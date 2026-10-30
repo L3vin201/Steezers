@@ -22,6 +22,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Pop off – hold A/D for 270 Out', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
+  { group: 'System', action: 'Take the lift after the finish / skip the ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
@@ -169,6 +170,9 @@ class Input {
     let slide = k('ShiftLeft', 'ShiftRight');
     let grab = k('KeyJ') ? 'mute' : k('KeyK') ? 'safety' : k('KeyL') ? 'japan' : k('KeyI') ? 'tail' : null;
     let respawn = this.pressed.has('KeyR');
+    let lift = this.pressed.has('KeyE') || this.pressed.has('Enter') || this.pressed.has('NumpadEnter');
+    // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
+    let skip = lift || this.pressed.has('Space');
     let pause = this.pressed.has('Escape');
 
     const pad = this.gamepad;
@@ -185,9 +189,11 @@ class Input {
       slide = slide || b[PAD.LB];
       if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : null;
       respawn = respawn || this.padEdges[PAD.SELECT];
+      lift = lift || this.padEdges[PAD.UP];
+      skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
     }
-    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, pause: !!pause };
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, pause: !!pause, lift: !!lift, skip: !!skip };
   }
 }
 

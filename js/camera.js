@@ -15,6 +15,8 @@ function buildShots() {
   const shots = [[[0, 9, -26], [0, 1, 40]]]; // Hinter dem Starttor, Blick die Linie hinunter
   LINE.features.forEach((f, i) => {
     const s = i % 2 ? 1 : -1;
+    // Lanes nebeneinander: nur die erste zeigen (sonst springt die Fahrt hin und her)
+    if (i > 0 && (f.type === 'kicker' ? f.lip : f.start) === (LINE.features[i - 1].type === 'kicker' ? LINE.features[i - 1].lip : LINE.features[i - 1].start)) return;
     if (f.type === 'kicker') {
       const a = f.lip - f.length;
       shots.push([[s * 5, 2.4, a - 40], [0, 1, a]]);               // Tief auf den Kicker zu
@@ -30,7 +32,7 @@ function buildShots() {
   return shots;
 }
 
-const DURATION = 78; // Sekunden für eine ganze Fahrt
+const DURATION = 150; // Sekunden für eine ganze Fahrt (Pisten sind lang)
 const FADE = 0.025;  // Anteil am Anfang/Ende für die Blende
 
 export class MenuCamera {
@@ -48,8 +50,11 @@ export class MenuCamera {
     const pos = [];
     const look = [];
     for (const [[px, py, pd], [lx, ly, ld]] of buildShots()) {
-      pos.push(new THREE.Vector3(px, park.heightAt(px, pd) + py, -pd));
-      look.push(new THREE.Vector3(lx, park.heightAt(lx, ld) + ly, -ld));
+      // x relativ zur Pistenmitte (Pisten haben Kurven)
+      const wx = park.centerX(pd) + px;
+      const lwx = park.centerX(ld) + lx;
+      pos.push(new THREE.Vector3(wx, park.heightAt(wx, pd) + py, -pd));
+      look.push(new THREE.Vector3(lwx, park.heightAt(lwx, ld) + ly, -ld));
     }
     this.posCurve = new THREE.CatmullRomCurve3(pos, false, 'centripetal');
     this.lookCurve = new THREE.CatmullRomCurve3(look, false, 'centripetal');

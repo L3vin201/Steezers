@@ -65,7 +65,7 @@ export const TUNING = {
   landYaw: THREE.MathUtils.degToRad(50),
   landPitch: THREE.MathUtils.degToRad(45),
   hardImpact: 15,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s)
-  maxX: 17.3,           // Pistenrand (Netze)
+  offPiste: 8,          // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   crashTime: 2.1,
   // Rails & Boxen
   railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
@@ -668,13 +668,15 @@ export class Player {
   // Start / Respawn
   // ------------------------------------------------------------------------
 
-  reset(d, speed = 0) {
-    this.pos.set(0, 0, -d);
-    this.pos.y = this.groundAt(0, -d, 50, this.normal);
-    this.heading = 0;
+  reset(d, speed = 0, lane = 0) {
+    // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
+    const x = this.park.centerX(d) + lane;
+    this.pos.set(x, 0, -d);
+    this.pos.y = this.groundAt(x, -d, 50, this.normal);
+    this.heading = Math.atan2(-this.park.centerX(d + 1) + this.park.centerX(d), 1);
     this.switch = false;
     this.state = 'ground';
-    this.vel.set(0, 0, -speed);
+    this.vel.set(-Math.sin(this.heading) * speed, 0, -Math.cos(this.heading) * speed);
     this.charge = 0;
     this.jumpHeld = false;
     this.sinceGround = 0;
@@ -761,6 +763,7 @@ export class Player {
   // ------------------------------------------------------------------------
 
   update(dt, c) {
+    if (this.state === 'lift') return; // im Sessellift: keine Physik (Game steuert)
     if (c.respawn && this.state !== 'crash') this.respawn(true);
 
     this._railCooldown = Math.max(0, this._railCooldown - dt);
@@ -781,6 +784,43 @@ export class Player {
     this._prevSteer = c.steer;
     this._prevPitch = c.pitch;
     this._updateVisual(dt, c);
+  }
+
+  /** In den Sessellift einsteigen (Physik aus, Spiel setzt die Position) */
+  enterLift() {
+    this.state = 'lift';
+    this.vel.set(0, 0, 0);
+    this.charge = 0;
+    this.grab = null;
+    this.rail = null;
+    this.railInfo = null;
+  }
+
+  /**
+   * Sitzend im Sessel darstellen. seat = Mitte der Sitzfläche, yaw = Blick
+   * des Sessels (bergauf). Oberschenkel waagerecht, Unterschenkel hängen.
+   */
+  seatAt(seat, yaw, t = 0) {
+    const rig = this.rig;
+    const SEAT_HIPS = 0.62; // Hüftgelenk über dem Boden der Figur im Sitzen
+    rig.root.position.set(seat.x, seat.y + 0.1 - SEAT_HIPS, seat.z);
+    rig.pivot.position.y = PIVOT_Y;
+    // Figur schaut nach -Z → um 180° drehen, damit sie in Fahrtrichtung schaut
+    rig.pivot.quaternion.setFromAxisAngle(UP, yaw + Math.PI);
+    const pose = {
+      ...basePose(), crouch: 0, lean: 0.08 + Math.sin(t * 0.9) * 0.03, twist: Math.sin(t * 0.4) * 0.12,
+      lsx: 0.75, lsz: -0.2, lel: 1.05, rsx: 0.75, rsz: 0.2, rel: 1.05, poleOff: 0.9,
+    };
+    applyPose(rig, pose);
+    for (const k of ['L', 'R']) {
+      rig.legs[k].hip.rotation.x = 1.5;
+      rig.legs[k].knee.rotation.x = -1.42 + Math.sin(t * 1.3 + (k === 'L' ? 0 : 1.5)) * 0.08; // Beine baumeln
+      rig.legs[k].ankle.rotation.x = 0;
+      rig.legs[k].ski.rotation.set(0, 0, 0);
+    }
+    rig.hips.position.y = SEAT_HIPS;
+    rig.head.rotation.y = Math.sin(t * 0.5) * 0.35; // schaut sich um
+    syncRig(rig);
   }
 
   /** Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null */
@@ -1284,10 +1324,16 @@ export class Player {
   }
 
   _keepInBounds() {
-    const m = TUNING.maxX;
-    if (Math.abs(this.pos.x) > m) {
-      // Ins Netz: abprallen und Tempo verlieren
-      this.pos.x = Math.sign(this.pos.x) * m;
+    // Neben der Piste: Tiefschnee bremst, weiter draussen stoppt der Wald
+    const d = this.d;
+    const cx = this.park.centerX(d);
+    const u = this.pos.x - cx;
+    const half = this.park.halfAt(d);
+    const deep = Math.abs(u) - half;
+    if (deep > 0 && this.state === 'ground') this.vel.multiplyScalar(1 - Math.min(0.03, deep * 0.004));
+    const m = half + TUNING.offPiste;
+    if (Math.abs(u) > m) {
+      this.pos.x = cx + Math.sign(u) * m;
       this.vel.x *= -0.3;
       this.vel.multiplyScalar(0.85);
       if (this.state === 'ground' && Math.hypot(this.vel.x, this.vel.z) > 0.3) {

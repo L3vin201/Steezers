@@ -37,6 +37,8 @@ export class Hud {
     this.trickName = q('hud-trick-name');
     this.trickRating = q('hud-trick-rating');
     this.trickPts = q('hud-trick-pts');
+    this.liftHintEl = q('hud-lifthint');
+    this.liftCard = q('liftcard');
 
     this._last = {};
     this._shownScore = 0;
@@ -155,6 +157,44 @@ export class Hud {
   // ------------------------------------------------------------------------
   // Meldungen aus dem Trick-System
   // ------------------------------------------------------------------------
+
+  /** Hinweis im Zielbereich: zum Lift fahren */
+  setLiftHint(on) {
+    this._set('liftHint', on, (v) => this.liftHintEl.classList.toggle('is-active', v));
+  }
+
+  /** Liftfahrt: Karte mit der letzten Fahrt links anzeigen */
+  showLiftCard(r, lineName) {
+    const q = (id) => this.liftCard.querySelector(`#${id}`);
+    const min = Math.floor(r.time / 60);
+    q('lc-line').textContent = lineName;
+    q('lc-time').textContent = `${min}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+    q('lc-score').textContent = fmt(r.score);
+    q('lc-badge').hidden = !r.newBest;
+    q('lc-tricks').textContent = String(r.trickCount);
+    q('lc-falls').textContent = String(r.falls);
+    q('lc-combo').textContent = `×${r.maxMult}`;
+    q('lc-best').textContent = fmt(r.best);
+    q('lc-besttrick').textContent = r.bestTrick || '—';
+    // Die besten Tricks (Stürze bleiben drin, damit man sieht, was es gekostet hat)
+    const list = r.tricks.filter((t) => t.quality !== 'bank').sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 5);
+    q('lc-list').innerHTML = list.length
+      ? list.map((t) => `<li class="${t.quality === 'fail' ? 'is-fail' : ''}"><span>${t.name}</span><b>${t.points > 0 ? '+' : ''}${fmt(t.points)}</b></li>`).join('')
+      : '<li><span>No tricks this run</span><b>0</b></li>';
+    q('lc-progress').style.width = '0%';
+    this.el.classList.add('is-lift');
+    this.liftCard.classList.add('is-active');
+    this.setLiftHint(false);
+  }
+
+  setLiftProgress(k) {
+    this.liftCard.querySelector('#lc-progress').style.width = `${(k * 100).toFixed(1)}%`;
+  }
+
+  hideLiftCard() {
+    this.el.classList.remove('is-lift');
+    this.liftCard.classList.remove('is-active');
+  }
 
   feed(f) {
     switch (f.type) {
