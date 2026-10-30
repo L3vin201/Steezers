@@ -12,6 +12,10 @@ export class Hud {
     this.stateEl = el.querySelector('#hud-state');
     this.msgEl = el.querySelector('#hud-msg');
     this.hintEl = el.querySelector('#hud-hint');
+    this.popEl = el.querySelector('#hud-pop');
+    this.popFill = el.querySelector('#hud-pop-fill');
+    this._lastCharge = -1;
+    this._popActive = false;
     this._lastSpeed = -1;
     this._lastState = '';
     this._hintTimer = null;
@@ -41,6 +45,19 @@ export class Hud {
       this.stateEl.classList.toggle('is-air', player.state === 'air');
       this.stateEl.classList.toggle('is-crash', player.state === 'crash');
       this._lastState = label;
+    }
+
+    // Pop-Balken: sichtbar, solange geladen wird
+    const charge = player.state === 'crash' ? 0 : Math.round(player.charge * 100) / 100;
+    const active = charge > 0.01;
+    if (active !== this._popActive) {
+      this.popEl.classList.toggle('is-active', active);
+      this._popActive = active;
+    }
+    if (active && charge !== this._lastCharge) {
+      this.popFill.style.transform = `scaleX(${charge})`;
+      this.popEl.classList.toggle('is-full', charge >= 1);
+      this._lastCharge = charge;
     }
   }
 

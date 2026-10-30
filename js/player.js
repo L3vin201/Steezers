@@ -43,7 +43,7 @@ export const TUNING = {
   landPitch: THREE.MathUtils.degToRad(50),
   hardImpact: 21,       // Aufprall-Tempo (m/s senkrecht) ab dem man stürzt
   maxX: 17.3,           // Pistenrand (Netze)
-  crashTime: 1.7,
+  crashTime: 2.1,      // so lange liegt man, bevor neu gestartet wird
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -305,6 +305,9 @@ export class Player {
     this._smoothUp.copy(this.normal);
     this._crashSpin = new THREE.Vector3();
     this._crashRot = new THREE.Quaternion();
+    this._crashLie = new THREE.Quaternion();
+    this._crashOver = false;
+    this._crashSeed = 0;
   }
 
   /** Respawn am letzten passierten Checkpoint */
@@ -563,6 +566,7 @@ export class Player {
     };
 
     if (!(forwardOk || switchOk) || !pitchOk || impact > T.hardImpact) {
+      this.normal.copy(n);
       this._crash(!(forwardOk || switchOk) ? 'drehung' : !pitchOk ? 'flip' : 'aufprall', info);
       return;
     }
@@ -596,10 +600,19 @@ export class Player {
     this.crashT = 0;
     this.grab = null;
     this.charge = 0;
-    // Weiterrutschen in Fahrtrichtung, Taumeln um zufällige Achse
+    this._crashOver = false;
+    this._crashSeed = Math.random() * 10;
+    // Weiterrutschen in Fahrtrichtung, Überschlag vor allem nach vorne
     this.vel.y = Math.max(this.vel.y, -2);
-    this._crashSpin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 9);
+    const sp = Math.min(1, this.speed / 14);
+    this._crashSpin.set(-(4 + Math.random() * 5) * sp, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 6);
     this._crashRot.copy(this.rig.pivot.quaternion);
+
+    // Endlage: auf dem Rücken, Füsse talwärts, am Hang ausgerichtet
+    const travel = Math.atan2(-this.vel.x, -this.vel.z);
+    this._crashLie.setFromUnitVectors(UP, this.normal);
+    this._crashLie.multiply(this._q2.setFromAxisAngle(UP, travel + (Math.random() - 0.5) * 0.8));
+    this._crashLie.multiply(this._q2.setFromAxisAngle(AXIS_X, Math.PI / 2));
     this.events.push({ type: 'crash', reason, ...info });
   }
 
@@ -619,8 +632,12 @@ export class Player {
       this.vel.y = Math.abs(this.vel.y) * 0.25; // kleiner Hüpfer
     }
     this._keepInBounds();
-    this._crashSpin.multiplyScalar(Math.exp(-2.2 * dt));
-    if (this.crashT > TUNING.crashTime) this.respawn();
+    this._crashSpin.multiplyScalar(Math.exp(-1.6 * dt));
+    if (this.crashT > TUNING.crashTime && !this._crashOver) {
+      // Spiel blendet ab und ruft dann respawn()
+      this._crashOver = true;
+      this.events.push({ type: 'crashOver' });
+    }
   }
 
   _keepInBounds() {
@@ -645,16 +662,7 @@ export class Player {
     rig.root.position.copy(this.pos);
 
     if (this.state === 'crash') {
-      // Taumeln: integrierte Drehung, die langsam zur Ruhe kommt
-      const w = this._crashSpin;
-      const angle = w.length() * dt;
-      if (angle > 0) {
-        this._q.setFromAxisAngle(this._tmp.copy(w).normalize(), angle);
-        this._crashRot.premultiply(this._q);
-      }
-      rig.pivot.quaternion.copy(this._crashRot);
-      rig.pivot.position.y = PIVOT_Y * Math.max(0.3, 1 - this.crashT * 1.5);
-      this._blendPose({ ...basePose(), crouch: 0.6, lean: 0.9, lsx: 2.4, rsx: 2.6, lsz: -1.2, rsz: 1.2 }, dt, 10);
+      this._updateCrashVisual(dt);
       return;
     }
     rig.pivot.position.y = PIVOT_Y;
@@ -692,6 +700,49 @@ export class Player {
       if (this.grab) target = { ...target, ...GRAB_POSES[this.grab] };
     }
     this._blendPose(target, dt, this.state === 'air' ? 16 : 12);
+  }
+
+  // Sturz wie eine Stoffpuppe: Überschlag, schlackernde Arme/Beine,
+  // dann Ausrutschen und Liegenbleiben auf dem Rücken.
+  _updateCrashVisual(dt) {
+    const rig = this.rig;
+    const t = this.crashT;
+    const s = this._crashSeed;
+
+    // Drehung integrieren (lokal, damit der Überschlag "nach vorne" geht)
+    const w = this._crashSpin;
+    const angle = w.length() * dt;
+    if (angle > 1e-5) {
+      this._q.setFromAxisAngle(this._tmp.copy(w).normalize(), angle);
+      this._crashRot.multiply(this._q);
+    }
+    // Mit der Zeit immer stärker in die Liegeposition ziehen
+    const settle = THREE.MathUtils.smoothstep(t, 0.35, 1.3);
+    this._crashRot.slerp(this._crashLie, settle * (1 - Math.exp(-dt * 7)));
+    rig.pivot.quaternion.copy(this._crashRot);
+
+    // Drehpunkt sinkt zum Boden, mit kleinen Aufschlägen
+    const bounce = Math.abs(Math.sin(t * 9)) * Math.exp(-t * 3.5) * 0.35;
+    rig.pivot.position.y = THREE.MathUtils.lerp(PIVOT_Y, 0.2, THREE.MathUtils.smoothstep(t, 0, 0.6)) + bounce;
+
+    // Schlackern: kräftig am Anfang, klingt ab
+    const a = Math.exp(-t * 1.7);
+    const sw = (f, ph) => Math.sin(t * f + s + ph) * a;
+    const target = {
+      crouch: 0.3 + sw(9.5, 0) * 0.35,
+      tuckLegs: 0.25 + sw(12, 1) * 0.45,
+      lean: 0.1 + sw(7, 2) * 0.7,
+      twist: sw(5.5, 3) * 0.8,
+      lsx: 0.4 + sw(11, 4) * 1.7,
+      lsz: -1.2 + sw(7.3, 5) * 0.9,
+      lel: 0.4 + sw(9, 6) * 0.8,
+      rsx: 0.5 + sw(10.4, 7) * 1.7,
+      rsz: 1.2 + sw(8.1, 8) * 0.9,
+      rel: 0.4 + sw(8.6, 9) * 0.8,
+      legBack: sw(8, 10) * 0.6,
+      skiSplay: 0.35 + sw(6, 11) * 0.4,
+    };
+    this._blendPose(target, dt, 20);
   }
 
   _blendPose(target, dt, rate) {

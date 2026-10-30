@@ -114,6 +114,10 @@ export class Game {
       case 'crash':
         this.hud.flash(CRASH_TEXT[e.reason] || 'Sturz', true);
         break;
+      case 'crashOver':
+        // Kurz abblenden, dann am letzten Feature neu
+        this._fadeThen(() => this.player.respawn());
+        break;
       case 'respawn':
         this.chase.snap();
         break;
