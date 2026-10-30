@@ -83,7 +83,7 @@ button {
 .scene-fade {
   position: fixed;
   inset: 0;
-  background: var(--snow);
+  background: var(--scene-fog, var(--snow));
   opacity: 0;
   pointer-events: none;
   z-index: 1;
