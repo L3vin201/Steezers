@@ -144,6 +144,12 @@ class Input {
     this.pressed.clear();
   }
 
+  /** Alle "gerade gedrückt"-Zustände verwerfen (z. B. nach dem Schliessen der Pause) */
+  consume() {
+    this.pressed.clear();
+    this.padEdges = this.padEdges.map(() => false);
+  }
+
   /**
    * Steuerzustand fürs Fahren – Tastatur und Controller zusammengeführt.
    * steer: -1 (links) .. 1 (rechts), pitch: -1 (zurück/bremsen) .. 1 (vor/Hocke)

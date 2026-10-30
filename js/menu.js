@@ -1,5 +1,5 @@
 // ==========================================================================
-// menu.js – Hauptmenü, Untermenüs, Intro, Wipe-Übergänge
+// menu.js – Hauptmenü, Untermenüs, Pause, Ladebildschirm, Intro, Wipes
 // Bedienung: Maus, Tastatur (Pfeile/Enter/Esc) und Gamepad.
 // Es gibt immer genau einen aktiven Punkt = das fokussierte DOM-Element.
 // Maus-Hover setzt den Fokus, damit Tastatur und Maus sich nie streiten.
@@ -8,6 +8,7 @@
 import { audio } from './audio.js';
 import { input, BINDINGS } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
+import { loadBest } from './tricks.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -18,17 +19,32 @@ const WIPE_LABELS = {
   main: 'Hauptmenü',
   settings: 'Einstellungen',
   controls: 'Steuerung',
+  pause: 'Pause',
 };
+
+// Ladebildschirm: Schritte und Tipps
+const LOAD_STEPS = ['Pistenmaschine fährt …', 'Kicker werden geshaped …', 'Box und Rail ausrichten …', 'Lift läuft an …', 'Startnummer 001 bereit'];
+const TIPS = [
+  'Drehungen leitest du direkt an der Kante ein. Tasten, die du vorher schon hältst, zählen nicht.',
+  'Zu schnell am Kicker? Kurz S antippen: Ski quer, Tempo raus.',
+  'Rails und Boxen rasten von selbst ein. Mit A/D hältst du die Balance.',
+  'Verschiedene Tricks bringen mehr als immer derselbe.',
+  'Ein Sturz kostet den ganzen Combo-Topf. Manchmal ist sauber besser als gross.',
+  'Grabs lange halten gibt Style-Punkte, aber vor der Landung loslassen.',
+];
+const LOAD_MS = 2400;
 
 export class Menu {
   /**
    * @param {HTMLElement} root  #ui
-   * @param {{ onStartGame?: () => void, onExitGame?: () => void, isTouch?: boolean }} opts
+   * @param {{ onStartGame?, onExitGame?, onResume?, onRestart?, isTouch?: boolean }} opts
    */
   constructor(root, opts = {}) {
     this.root = root;
     this.opts = opts;
     this.wipeEl = document.querySelector('.wipe');
+    this.loaderEl = document.querySelector('.loader');
+    this.sceneEl = document.getElementById('scene');
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
 
@@ -43,7 +59,14 @@ export class Menu {
     this._buildControls();
     this._buildBarcodes();
     this._bindPointer();
+    this.updateRecord();
     input.onMenu((action) => this._onAction(action));
+  }
+
+  /** Rekord auf dem Lift-Ticket aktualisieren */
+  updateRecord() {
+    const el = this.root.querySelector('#record');
+    if (el) el.textContent = loadBest().toLocaleString('de-CH');
   }
 
   get current() {
@@ -103,6 +126,7 @@ export class Menu {
 
     if (action === 'back') {
       if (this.stack.length > 1) this.back();
+      else if (this.current === 'pause') this.resume();
       return;
     }
 
@@ -160,9 +184,17 @@ export class Menu {
         }
         this.startGame();
         break;
-      case 'build':
-      case 'community':
+      case 'locked':
         this._deny(el);
+        break;
+      case 'resume':
+        this.resume();
+        break;
+      case 'restart':
+        this.resume(true);
+        break;
+      case 'main':
+        this.exitGame();
         break;
       case 'settings':
       case 'controls':
@@ -202,28 +234,110 @@ export class Menu {
     });
   }
 
-  /** Menü per Wipe ausblenden und den Run starten */
+  /** Wipe → Ladebildschirm → Run starten */
   async startGame() {
     if (this.busy) return;
     this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._transition('Fahren', () => {
-      this.inGame = true;
-      this.root.classList.add('is-playing');
       if (document.activeElement) document.activeElement.blur();
-      if (this.opts.onStartGame) this.opts.onStartGame();
+      this.loaderEl.hidden = false;
+    });
+    this.busy = true;
+    // Spiel schon hinter dem Ladebildschirm starten, damit alles bereit ist
+    this.inGame = true;
+    this.root.classList.add('is-playing');
+    if (this.opts.onStartGame) this.opts.onStartGame();
+    await this._runLoader();
+    // Ladebildschirm nach oben wegziehen
+    const anim = this.loaderEl.animate(
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(-101%)' }],
+      { duration: 420, easing: 'cubic-bezier(.76,0,.24,1)', fill: 'forwards' },
+    );
+    audio.play('wipe');
+    await anim.finished;
+    this.loaderEl.hidden = true;
+    anim.cancel();
+    this.busy = false;
+  }
+
+  /** Fortschritt, Schritte und Feature-Liste animieren */
+  _runLoader() {
+    const fill = this.loaderEl.querySelector('#loader-fill');
+    const pct = this.loaderEl.querySelector('#loader-pct');
+    const step = this.loaderEl.querySelector('#loader-step');
+    const items = [...this.loaderEl.querySelectorAll('.loader__list li')];
+    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+    items.forEach((li) => li.classList.remove('is-done'));
+    const duration = reducedMotion() ? 600 : LOAD_MS;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = (now) => {
+        const k = Math.min(1, (now - t0) / duration);
+        // Nicht linear: ruckelt wie ein echter Ladebalken
+        const shown = k < 1 ? Math.min(1, k + Math.sin(k * 9) * 0.03) : 1;
+        fill.style.transform = `scaleX(${shown.toFixed(3)})`;
+        pct.textContent = `${String(Math.round(shown * 100)).padStart(2, '0')} %`;
+        step.textContent = LOAD_STEPS[Math.min(LOAD_STEPS.length - 1, Math.floor(k * LOAD_STEPS.length))];
+        items.forEach((li, i) => li.classList.toggle('is-done', k > (i + 1) / (items.length + 1)));
+        if (k < 1) requestAnimationFrame(tick);
+        else setTimeout(resolve, 180);
+      };
+      requestAnimationFrame(tick);
     });
   }
 
-  /** Aus dem Spiel zurück ins Hauptmenü */
+  /** Pause öffnen (vom Spiel aufgerufen). stats: Werte für die Run-Karte */
+  openPause(stats) {
+    if (this.busy) return;
+    this.inGame = false;
+    this.root.classList.remove('is-playing');
+    this.root.classList.add('is-paused');
+    this.sceneEl.classList.add('is-paused');
+    this._fillRunCard(stats);
+    this.stack = ['pause'];
+    this._show('pause');
+    audio.play('back');
+  }
+
+  _fillRunCard(s) {
+    const set = (id, v) => { this.root.querySelector(`#${id}`).textContent = v; };
+    const n = (v) => Math.round(v).toLocaleString('de-CH');
+    set('run-score', n(s.score));
+    set('run-combo', s.combo ? `${n(s.combo)} ×${String(s.mult).replace('.', ',')}` : '—');
+    set('run-tricks', String(s.tricks));
+    set('run-falls', String(s.falls));
+    set('run-best', n(s.best));
+    set('run-besttrick', s.bestTrick || '—');
+  }
+
+  /** Pause schliessen; restart = Run neu starten */
+  resume(restart = false) {
+    if (this.busy) return;
+    this.screens.pause.hidden = true;
+    for (const el of Object.values(this.screens)) el.hidden = true;
+    this.root.classList.remove('is-paused');
+    this.root.classList.add('is-playing');
+    this.sceneEl.classList.remove('is-paused');
+    this.inGame = true;
+    if (document.activeElement) document.activeElement.blur();
+    input.consume(); // dieselbe Esc-Taste soll die Pause nicht gleich wieder öffnen
+    audio.play('confirm');
+    if (restart && this.opts.onRestart) this.opts.onRestart();
+    if (this.opts.onResume) this.opts.onResume();
+  }
+
+  /** Aus dem Spiel (bzw. der Pause) zurück ins Hauptmenü */
   async exitGame() {
-    if (this.busy || !this.inGame) return;
+    if (this.busy) return;
     audio.play('back');
     await this._transition(WIPE_LABELS.main, () => {
       if (this.opts.onExitGame) this.opts.onExitGame();
       this.inGame = false;
-      this.root.classList.remove('is-playing');
+      this.root.classList.remove('is-playing', 'is-paused');
+      this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
+      this.updateRecord();
       this._show('main');
     });
   }

@@ -1,7 +1,8 @@
 /* ==========================================================================
    STEEZERS – Menü-Styles
-   Richtung: Schweizer Skiposter × Lift-Ticket × Freeski-Magazin.
-   Harte Kanten, Raster, klare Typo. Animiert werden nur transform/opacity.
+   Hauptmenü als Magazin-Cover: Ausgabe-Zeile, Masthead, Cover-Zeilen,
+   Lift-Ticket als Sticker. Untermenüs, Pause und Ladebildschirm im selben
+   Poster-Stil. Animiert werden nur transform/opacity.
    ========================================================================== */
 
 :root {
@@ -20,11 +21,10 @@
 
   --line: 2px;
   --info-h: 28px;
-  --gutter: clamp(16px, 2.4vw, 40px);
+  --gutter: clamp(16px, 2.6vw, 44px);
 
-  /* Grösse des Schriftzugs und der Untermenü-Titel */
-  --wm: min(11vw, 19vh);
-  --st: min(7.5vw, 14vh);
+  --mast: min(13vw, 23vh);   /* Masthead-Grösse */
+  --st: min(7.5vw, 14vh);    /* Titel der Untermenüs */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -63,8 +63,14 @@ button {
   text-transform: uppercase;
 }
 
+/* Schnee-Kontur: Text bleibt vor jedem Bildteil lesbar, ohne Fläche */
+.knock {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px var(--snow);
+}
+
 /* --------------------------------------------------------------------------
-   Ebenen: Szene, Blende, UI, Wipe, Korn
+   Ebenen: Szene, Blenden, UI, Wipe, Korn
    -------------------------------------------------------------------------- */
 
 #scene {
@@ -84,13 +90,15 @@ button {
   z-index: 1;
 }
 
+/* Pause: Spiel entsättigt und leicht aufgehellt im Hintergrund */
+#scene.is-paused { filter: saturate(.18) brightness(1.06); }
+
 .ui {
   position: fixed;
   inset: 0;
   z-index: 10;
 }
 
-/* Feines Druckkorn wie bedrucktes Papier (statisch, kostet nichts) */
 .grain {
   position: fixed;
   inset: 0;
@@ -114,34 +122,60 @@ button {
 
 .screen[hidden] { display: none; }
 
-/* Vor dem Font-Load nichts zeigen (kein Springen der Typo) */
 .ui:not(.is-ready) .screen,
 .ui:not(.is-ready) .infobar { opacity: 0; }
 
-/* Im Spiel: Menü weg, nur HUD */
+/* Im Spiel: Menü weg, nur HUD. In der Pause: Pausenscreen, kein HUD */
 .ui.is-playing .screen,
 .ui.is-playing .infobar { display: none; }
+.ui.is-paused .screen:not([hidden]) { display: block; }
+.ui.is-paused .hud { display: none; }
+.ui.is-paused .infobar { display: none; }
 
 /* --------------------------------------------------------------------------
-   Schriftzug STEEZERS – oben links, ragt leicht über den linken Rand
+   Hauptmenü: Ausgabe-Zeile
    -------------------------------------------------------------------------- */
 
-.wordmark {
+.issue {
   position: absolute;
-  left: -.03em;
-  top: calc(var(--gutter) * .6);
+  left: var(--gutter);
+  right: var(--gutter);
+  top: calc(var(--gutter) * .7);
+  display: flex;
+  gap: clamp(14px, 2.4vw, 40px);
+  padding-bottom: 7px;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--snow);
+  z-index: 3;
+}
+
+.issue__mid { margin-left: auto; }
+
+/* --------------------------------------------------------------------------
+   Masthead – der Heft-Titel
+   -------------------------------------------------------------------------- */
+
+.masthead {
+  position: absolute;
+  left: calc(var(--gutter) - .035em);
+  top: calc(var(--gutter) * .7 + 26px);
   margin: 0;
   z-index: 3;
   font-family: var(--f-display);
   font-weight: 400;
-  font-size: var(--wm);
-  line-height: .9;
-  letter-spacing: .005em;
+  font-size: var(--mast);
+  line-height: .86;
+  letter-spacing: -.012em;
   white-space: nowrap;
   pointer-events: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 10px var(--snow);
 }
 
-.wordmark__clip {
+.masthead__clip {
   display: inline-flex;
   overflow: hidden;
   padding-top: .04em;
@@ -150,101 +184,121 @@ button {
 .wordmark__l { display: inline-block; }
 
 /* --------------------------------------------------------------------------
-   Panels (Papierflächen mit harter Kante)
+   Cover-Zeilen (Menü)
    -------------------------------------------------------------------------- */
 
-.panel {
+.cover {
   position: absolute;
-  left: 0;
-  bottom: 0;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) * 1.2);
+  width: min(600px, 46vw);
   display: flex;
   flex-direction: column;
-  background: var(--snow);
-  border-top: var(--line) solid var(--ink);
-  border-right: var(--line) solid var(--ink);
-  z-index: 2;
-}
-
-/* Hauptmenü: kompakter Block unten links, die Szene bleibt Hauptdarsteller */
-.panel--main {
-  width: clamp(320px, 33vw, 520px);
-}
-
-.panel__foot {
-  display: flex;
-  gap: 22px;
-  padding: 12px var(--gutter);
-  border-top: 1px solid var(--ink);
-  font-size: 10px;
-}
-
-.panel__foot b {
-  font-weight: 600;
-  padding: 1px 5px;
-  border: 1px solid var(--ink);
-  margin-right: 4px;
-}
-
-/* --------------------------------------------------------------------------
-   Hauptmenü-Liste
-   -------------------------------------------------------------------------- */
-
-.menu {
-  display: flex;
-  flex-direction: column;
-  padding: clamp(14px, 3vh, 32px) var(--gutter);
+  z-index: 3;
 }
 
 .menu__item {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: clamp(10px, 1vw, 16px);
-  padding: .04em 0;
+  padding: clamp(4px, .9vh, 9px) 0;
+  border-top: 1.5px solid var(--ink);
   outline: none;
   transition: transform .3s var(--ease-out);
 }
+
+.menu__item:last-child { border-bottom: 1.5px solid var(--ink); }
 
 /* Orangener Balken links – erscheint bei Fokus */
 .menu__item::before {
   content: '';
   position: absolute;
   left: calc(-1 * var(--gutter));
-  top: 16%;
+  top: 18%;
   bottom: 18%;
-  width: calc(var(--gutter) - 8px);
+  width: calc(var(--gutter) - 10px);
   background: var(--signal);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform .3s var(--ease-out);
 }
 
-.menu__item:focus { transform: translateX(16px); }
+.menu__item:focus { transform: translateX(14px); }
 .menu__item:focus::before { transform: scaleX(1); }
 
 .menu__num {
-  font-family: var(--f-mono);
-  font-size: 11px;
+  min-width: 5ch;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: .06em;
-  min-width: 2.2ch;
-  padding-top: .95em;
 }
 
-.menu__item:focus .menu__num { color: var(--signal); }
+.menu__item:focus .menu__num,
+.menu__item:focus .menu__kicker { color: var(--signal); }
 
 .menu__label {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--snow);
   font-family: var(--f-display);
-  font-size: clamp(1.7rem, min(3.1vw, 5.6vh), 3.4rem);
-  line-height: 1.08;
+  font-size: clamp(1.4rem, min(2.4vw, 4.4vh), 2.3rem);
+  line-height: 1.05;
   text-transform: uppercase;
   letter-spacing: .01em;
 }
 
-.menu__item.is-locked { cursor: default; }
-.menu__item.is-locked .menu__label { opacity: .26; }
+/* Titelgeschichte: Fahren */
+.menu__item--lead {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-bottom: clamp(8px, 1.6vh, 16px);
+  border-top-width: 3px;
+}
 
-/* "BALD"-Etikett wie ein abgerissener Ticket-Abschnitt */
+.menu__kicker {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.menu__item:focus .menu__kicker { background: var(--signal); color: var(--ink); }
+
+.menu__item--lead .menu__label {
+  -webkit-text-stroke-width: 8px;
+  font-size: clamp(3.4rem, min(7.4vw, 13vh), 7.2rem);
+  line-height: .95;
+}
+
+.menu__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: .03em;
+}
+
+.menu__item.is-locked { cursor: default; }
+.menu__item.is-locked .menu__label { opacity: .4; }
+
+.keycap {
+  display: inline-block;
+  padding: 2px 6px 1px;
+  border: 1.5px solid var(--ink);
+  border-bottom-width: 3px;
+  background: var(--snow);
+  font-family: var(--f-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* "BALD"-Etikett wie ein Stempel */
 .tag {
   position: relative;
   align-self: center;
@@ -271,27 +325,30 @@ button {
 
 .menu__item:focus .tag { background: var(--ice); }
 
-/* Ablehnung bei gesperrten Punkten */
 .is-denied { animation: deny .32s var(--ease-out); }
 
 @keyframes deny {
-  0%   { transform: translateX(16px); }
-  25%  { transform: translateX(6px); }
-  50%  { transform: translateX(24px); }
-  75%  { transform: translateX(11px); }
-  100% { transform: translateX(16px); }
+  0%   { transform: translateX(14px); }
+  25%  { transform: translateX(4px); }
+  50%  { transform: translateX(22px); }
+  75%  { transform: translateX(9px); }
+  100% { transform: translateX(14px); }
 }
 
 /* Hinweis für Touch-Geräte */
 .touch-note {
   display: none;
-  margin: 0 var(--gutter) 16px;
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  top: calc(var(--gutter) * .7 + 26px + var(--mast) * .95);
+  margin: 0;
   padding: 10px 12px 10px 18px;
-  position: relative;
   border: 1.5px solid var(--ink);
   background: var(--ice);
   font-size: 10px;
   line-height: 1.6;
+  z-index: 3;
 }
 
 .touch-note::before {
@@ -310,7 +367,7 @@ button {
 @keyframes flash { 50% { opacity: .2; } }
 
 /* --------------------------------------------------------------------------
-   Lift-Ticket unten rechts (bewusst schlicht)
+   Lift-Ticket als Sticker unten rechts
    -------------------------------------------------------------------------- */
 
 .ticket {
@@ -344,7 +401,6 @@ button {
   padding: 9px 12px 10px 15px;
 }
 
-/* Perforation zwischen Abschnitt und Ticket */
 .ticket__body::before {
   content: '';
   position: absolute;
@@ -354,7 +410,6 @@ button {
   border-left: 1.5px dashed var(--ink);
 }
 
-/* Kleine Signal-Ecke – einziger Orange-Akzent auf dem Ticket */
 .ticket__body::after {
   content: '';
   position: absolute;
@@ -372,6 +427,16 @@ button {
   font-size: 8px;
 }
 
+.ticket__record {
+  margin: 0 0 6px;
+  padding: 4px 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  font-size: 9px;
+}
+
+.ticket__record b { font-weight: 600; font-size: 11px; }
+
 .ticket__big {
   font-family: var(--f-display);
   font-size: 3.2rem;
@@ -382,13 +447,13 @@ button {
 .ticket__barcode svg {
   display: block;
   width: calc(100% - 20px);
-  height: 26px;
+  height: 24px;
 }
 
 .skip-hint {
   position: absolute;
   right: var(--gutter);
-  top: var(--gutter);
+  top: calc(var(--gutter) * .7 + 30px);
   margin: 0;
   font-size: 10px;
   opacity: 0;
@@ -457,9 +522,38 @@ button {
   text-transform: uppercase;
   pointer-events: none;
   overflow: hidden;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 8px var(--snow);
 }
 
 .subtitle__clip { display: inline-block; }
+
+.panel {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--snow);
+  border-top: var(--line) solid var(--ink);
+  border-right: var(--line) solid var(--ink);
+  z-index: 2;
+}
+
+.panel__foot {
+  display: flex;
+  gap: 22px;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--ink);
+  font-size: 10px;
+}
+
+.panel__foot b {
+  font-weight: 600;
+  padding: 1px 5px;
+  border: 1px solid var(--ink);
+  margin-right: 4px;
+}
 
 .panel--sub {
   top: calc(var(--gutter) * 1.4 + var(--st));
@@ -467,6 +561,7 @@ button {
 }
 
 .panel--wide { width: min(1100px, 76vw); }
+.panel--pause { width: min(560px, 44vw); }
 
 .rows {
   flex: 1;
@@ -539,8 +634,8 @@ button {
 
 .row--action { grid-template-columns: 3ch 1fr; }
 .row--minor .row__label { font-size: clamp(1rem, min(1.5vw, 3vh), 1.5rem); }
+.panel--pause .row__label { font-size: clamp(1.6rem, min(2.8vw, 5vh), 2.6rem); }
 
-/* Balken-Anzeige (Lautstärke usw.) wie ein Strichcode-Pegel */
 .gauge { display: flex; gap: 3px; }
 
 .gauge__cell {
@@ -552,7 +647,6 @@ button {
 .gauge__cell.is-on { background: var(--ink); }
 .row:focus .gauge__cell.is-last { background: var(--signal); border-color: var(--signal); }
 
-/* Auswahl-Segmente (Niedrig/Mittel/Hoch, An/Aus) */
 .choice {
   display: flex;
   border: 1.5px solid var(--ink);
@@ -645,6 +739,184 @@ button {
 .key-sep { font-size: 10px; opacity: .5; }
 
 /* --------------------------------------------------------------------------
+   Pause: Run-Karte rechts
+   -------------------------------------------------------------------------- */
+
+.runcard {
+  position: absolute;
+  right: var(--gutter);
+  top: calc(var(--gutter) * 1.4 + var(--st));
+  width: clamp(240px, 22vw, 320px);
+  background: var(--snow);
+  border: var(--line) solid var(--ink);
+  transform: rotate(1.5deg);
+  z-index: 2;
+}
+
+.runcard__head {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: 10px;
+}
+
+.runcard__score {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.runcard__score .mono { font-size: 9px; }
+
+.runcard__score b {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 3.4rem;
+  line-height: 1;
+}
+
+.runcard__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  font-size: 9px;
+}
+
+.runcard__grid div { padding: 8px 12px; border-bottom: 1px solid var(--ink); }
+.runcard__grid div:nth-child(odd) { border-right: 1px solid var(--ink); }
+.runcard__grid dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; }
+
+.runcard__best {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px 10px;
+  font-size: 9px;
+}
+
+.runcard__best b { font-size: 12px; font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   Ladebildschirm
+   -------------------------------------------------------------------------- */
+
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--gutter);
+  background: var(--ink);
+  color: var(--snow);
+}
+
+.loader[hidden] { display: none; }
+
+.loader__top {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 7px;
+  border-bottom: 1.5px solid var(--snow);
+  font-size: 10px;
+}
+
+.loader__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.loader__kicker {
+  padding: 2px 7px;
+  background: var(--signal);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.loader__title {
+  margin: 4px 0 0;
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: min(18vw, 32vh);
+  line-height: .9;
+  text-transform: uppercase;
+}
+
+.loader__sub { margin: 6px 0 18px; font-size: 11px; }
+
+.loader__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 10px;
+}
+
+.loader__list li {
+  padding: 4px 9px;
+  border: 1.5px solid var(--snow);
+  opacity: .25;
+  transition: opacity .2s linear;
+}
+
+.loader__list li.is-done { opacity: 1; }
+
+.loader__row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 10px;
+}
+
+/* Fortschritt als Strichcode-Balken */
+.loader__bar {
+  position: relative;
+  height: 22px;
+  border: 1.5px solid var(--snow);
+  overflow: hidden;
+}
+
+.loader__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--signal);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.loader__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--ink) 7px 9px, transparent 9px 13px, var(--ink) 13px 14px);
+  opacity: .55;
+}
+
+.loader__tip {
+  margin: 12px 0 0;
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: .03em;
+}
+
+.loader__tip b {
+  margin-right: 8px;
+  padding: 1px 6px;
+  background: var(--snow);
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+
+/* --------------------------------------------------------------------------
    Wipe-Übergang
    -------------------------------------------------------------------------- */
 
@@ -664,7 +936,6 @@ button {
   pointer-events: none;
 }
 
-/* Signal-Kante an der Vorderseite der Fläche */
 .wipe::after {
   content: '';
   position: absolute;
@@ -685,25 +956,22 @@ button {
 
 /* --------------------------------------------------------------------------
    Intro-Animation (max. 1.5 s, gestaffelt, überspringbar)
-   Animationen existieren nur, solange .is-intro gesetzt ist –
-   Entfernen der Klasse = sofort Endzustand.
    -------------------------------------------------------------------------- */
 
 @keyframes rise     { from { transform: translateY(104%); } to { transform: none; } }
 @keyframes slideIn  { from { transform: translateX(-48px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes panelIn  { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ruleIn   { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes ticketIn { from { transform: translateY(60px) rotate(5deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
 @keyframes hint     { 0%, 100% { opacity: 0; } 15%, 85% { opacity: .8; } }
 
+.is-intro .issue { animation: ruleIn .6s var(--ease-io) both; transform-origin: left center; }
+.is-intro .issue > * { animation: fadeIn .3s linear both .45s; }
+
 .is-intro .wordmark__l {
   animation: rise .72s var(--ease-out) both;
-  animation-delay: calc(var(--i) * 45ms);
-}
-
-.is-intro .panel--main {
-  animation: panelIn .55s var(--ease-io) both .2s;
-  transform-origin: left center;
+  animation-delay: calc(.1s + var(--i) * 45ms);
 }
 
 .is-intro .menu__item {
@@ -715,9 +983,9 @@ button {
 .is-intro .infobar { animation: fadeIn .4s linear both .9s; }
 .is-intro .skip-hint { animation: hint 1.5s linear both; }
 
-/* Eintritt der Untermenüs */
 .is-entering .subtitle__clip { animation: rise .55s var(--ease-out) both .05s; }
 .is-entering .panel--sub { animation: panelIn .45s var(--ease-io) both; transform-origin: left center; }
+.is-entering .runcard { animation: ticketIn .5s var(--ease-out) both .2s; }
 .is-entering .row,
 .is-entering .board { animation: slideIn .4s var(--ease-out) both; animation-delay: calc(.18s + var(--i, 0) * 45ms); }
 
@@ -727,24 +995,26 @@ button {
 
 @media (max-width: 1000px) {
   .ticket { display: none; }
+  .issue__right { display: none; }
+  .runcard { display: none; }
 }
 
 @media (max-width: 760px) {
   :root {
-    --wm: 22vw;
+    --mast: 22vw;
     --st: 13vw;
     --info-h: 26px;
   }
 
-  .panel--main,
+  .issue span:nth-child(n+3) { display: none; }
+  .cover { width: calc(100% - var(--gutter) * 2); }
   .panel--sub,
-  .panel--wide {
+  .panel--wide,
+  .panel--pause {
     width: 100%;
     border-right: 0;
   }
 
-  .menu__label { font-size: clamp(1.7rem, 8.5vw, 2.6rem); }
-  .menu__num { padding-top: .8em; }
   .boards { grid-template-columns: 1fr; }
   .board + .board { border-left: 0; border-top: 1.5px dashed var(--ink); }
 
@@ -756,7 +1026,7 @@ button {
   .panel__foot { display: none; }
 }
 
-@media (max-height: 520px) and (min-width: 761px) {
+@media (max-height: 560px) and (min-width: 761px) {
   .ticket { display: none; }
   .panel__foot { display: none; }
 }

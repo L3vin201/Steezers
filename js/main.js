@@ -141,9 +141,16 @@ async function boot() {
     },
     onExitGame: () => {
       mode = 'menu';
+      game.paused = false;
       game.stop();
       frameCamera();
       audio.setAmbience(0.09);
+    },
+    onResume: () => {
+      game.paused = false;
+    },
+    onRestart: () => {
+      game.restart();
     },
   });
 
@@ -270,9 +277,16 @@ async function boot() {
     let focus;
     let fade;
     if (mode === 'game') {
-      const controls = input.gameControls();
-      if (controls.pause && !menu.busy) menu.exitGame(); // Pausemenü folgt in Schritt 05
-      game.update(dt, camera, controls);
+      if (!game.paused) {
+        const controls = input.gameControls();
+        if (controls.pause && !menu.busy && menu.inGame) {
+          // Esc / Start: Pause statt direkt raus
+          game.paused = true;
+          menu.openPause(game.stats());
+        } else {
+          game.update(dt, camera, controls);
+        }
+      }
       focus = game.focus;
       fade = game.fade;
     } else {
