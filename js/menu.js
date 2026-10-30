@@ -25,7 +25,7 @@ const WIPE_LABELS = {
 // Ladebildschirm: Schritte und Tipps
 const LOAD_STEPS = ['Grooming the slope …', 'Shaping the kickers …', 'Lining up box and rail …', 'Starting the lift …', 'Bib 001 ready'];
 const TIPS = [
-  'Start spins and flips right at the lip. Keys you were already holding do not count.',
+  'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
   'Too fast for the kicker? Tap S: skis sideways, speed out.',
   'Rails and boxes lock on by themselves. Keep your balance with A/D.',
   'Mixing up your tricks scores more than repeating the same one.',
