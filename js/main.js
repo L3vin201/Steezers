@@ -435,6 +435,7 @@ async function boot() {
       menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
+      if (menu.current === 'parks') menu.renderMap(dt);
       focus = menuCam.focus;
       fade = menuCam.fade;
     }

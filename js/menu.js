@@ -11,7 +11,7 @@ import { settings, SETTINGS_SCHEMA } from './settings.js';
 import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
-import { mapSVG, MAP_LINES } from './parkmap.js';
+import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
 
 const INTRO_MS = 1500;
@@ -94,40 +94,31 @@ export class Menu {
 
   _buildMap() {
     const map = this.root.querySelector('#park-map');
-    map.innerHTML = mapSVG(LINES);
-    // Features als Punkte entlang der Linie auf der Karte
-    const ns = 'http://www.w3.org/2000/svg';
-    for (const line of LINES) {
-      const g = map.querySelector(`.mt-line[data-line="${line.id}"]`);
-      const path = g.querySelector('.mt-piste');
-      const len = path.getTotalLength();
-      for (const f of line.features) {
-        const d = f.type === 'kicker' ? f.lip : f.start + f.length / 2;
-        const pt = path.getPointAtLength(len * Math.min(0.95, d / line.finish));
-        const dot = document.createElementNS(ns, 'circle');
-        dot.setAttribute('cx', pt.x);
-        dot.setAttribute('cy', pt.y);
-        dot.setAttribute('r', f.type === 'kicker' ? 9 : 6);
-        dot.setAttribute('class', 'mt-dot');
-        dot.setAttribute('fill', f.type === 'kicker' ? MOODS[line.mood].ui.a : '#F2EFE8');
-        g.appendChild(dot);
-      }
+    // 3D-Bergmodell; ohne WebGL bleibt die Liste der Schilder
+    try {
+      this.map3d = new ParkMap3D(map, LINES);
+    } catch (err) {
+      this.map3d = null;
     }
     // Schilder (HTML, damit Fokus/Tastatur wie im restlichen Menü)
+    this.mapPins = new Map();
     LINES.forEach((line, i) => {
-      const m = MAP_LINES[line.id];
       const mood = MOODS[line.mood];
       const pin = document.createElement('button');
       pin.className = 'pin';
       pin.dataset.line = line.id;
-      pin.style.left = `${m.pin[0]}%`;
-      pin.style.top = `${m.pin[1]}%`;
       pin.style.setProperty('--i', i);
       pin.style.setProperty('--tilt', `${i % 2 ? 2 : -2}deg`);
       pin.style.setProperty('--pin-a', mood.ui.a);
       pin.innerHTML = `<span class="pin__num">${line.num}</span><span class="pin__name">${line.name}</span><span class="pin__mood mono">${mood.label} · ${line.style}</span>`;
       map.appendChild(pin);
+      this.mapPins.set(line.id, pin);
     });
+  }
+
+  /** Pro Frame, solange die Parkauswahl offen ist */
+  renderMap(dt) {
+    if (this.map3d) this.map3d.render(dt, this.mapPins);
   }
 
   /** Line wählen (Karte) – die 3D-Szene wechselt erst beim Verlassen der Karte */
@@ -167,9 +158,8 @@ export class Menu {
     set('#map-length', `${line.finish} m`);
     set('#map-level', line.level);
 
-    for (const el of this.root.querySelectorAll('.pin, .mt-line, .mt-glow')) {
-      el.classList.toggle('is-on', el.dataset.line === line.id);
-    }
+    for (const el of this.root.querySelectorAll('.pin')) el.classList.toggle('is-on', el.dataset.line === line.id);
+    if (this.map3d) this.map3d.select(line.id);
     this.updateRecord();
   }
 

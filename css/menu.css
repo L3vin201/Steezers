@@ -537,8 +537,14 @@ button {
 
 .screen--parks { background: var(--snow); }
 
-.map { position: absolute; inset: 0; overflow: hidden; }
-.map__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Himmel hinter dem 3D-Berg */
+  background: linear-gradient(180deg, #C4CEF0 0%, #E4E2F2 55%, #F2EFE8 100%);
+}
+.map__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .mt-far { fill: #C3C6E4; }
 .mt-snow { fill: #FAF8F3; }
@@ -2254,7 +2260,7 @@ button {
     padding: 76px var(--gutter) 14px;
     overflow: visible;
   }
-  .map__art { position: fixed; inset: 0; }
+  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
   .map__head { top: 14px; flex-wrap: wrap; gap: 2px 12px; }
   .map__brand { font-size: 1.9rem; }
   .pin {
@@ -2356,7 +2362,7 @@ button {
     padding: 56px 0 0 var(--gutter);
     width: 44vw;
   }
-  .map__art { width: 100vw; }
+  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
   .pin {
     position: relative;
     left: auto !important;
