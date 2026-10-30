@@ -1,15 +1,17 @@
 // ==========================================================================
-// lift.js – Vierer-Sessellift neben der Piste
+// lift.js – moderne Sechser-Sesselbahn neben der Piste
 //
 // Gerade Liftschneise von der Talstation (im Zielbereich) zur Bergstation
-// (neben dem Start). Stahlmasten mit Querträger und Rollenbatterien, Auf- und
-// Abseil mit leichtem Durchhang, Sessel mit Rückenlehne, Bügel und Fussraste,
-// die ständig fahren. Die Stationen haben ein grosses Umlenkrad.
+// (neben dem Start). Helle, konische Rohrmasten mit runden Querträgern und
+// Rollenbatterien, Seil mit Durchhang, Sessel mit Polstern in der Parkfarbe,
+// geschwungenem Gehänge und getönter Haube (Bubble). Stationen mit weisser
+// Haube über dem Umlenkrad, Betonplattform und Glasgebäude.
 // Für die Liftfahrt des Spielers liefert der Lift die Bahn (rideAt).
 // ==========================================================================
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MOODS } from './lines.js';
 
 const CABLE_OFF = 2.3;     // Abstand Seil ↔ Mastmitte (Auf- und Abseil)
@@ -17,21 +19,50 @@ const HANG = 2.5;          // Sitzfläche liegt so tief unter dem Seil
 const TOWER_STEP = 52;     // Abstand der Masten (m)
 const AMBIENT_SPEED = 4.5; // m/s der leeren Sessel
 
-/** Ein Vierer-Sessel als eine Geometrie (Ursprung = Klemme am Seil, Blick nach +z) */
-function chairGeometry() {
-  const parts = [];
-  const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  parts.push(box(0.35, 0.3, 0.5, 0, 0, 0));                 // Klemme
-  parts.push(box(0.09, HANG - 0.2, 0.09, 0, -HANG / 2, 0));  // Gehänge
-  parts.push(box(2.5, 0.09, 0.09, 0, -HANG + 0.95, -0.05));  // Querstange oben
-  for (const x of [-1.2, 1.2]) parts.push(box(0.08, 1.0, 0.08, x, -HANG + 0.45, -0.05)); // Seitenrohre
-  parts.push(box(2.5, 0.12, 0.62, 0, -HANG, 0.18));          // Sitzbank
-  parts.push(box(2.5, 0.7, 0.1, 0, -HANG + 0.42, -0.12));    // Rückenlehne
-  for (const x of [-1.2, 1.2]) parts.push(box(0.08, 0.08, 0.7, x, -HANG + 0.28, 0.2)); // Armlehnen
-  parts.push(box(2.4, 0.06, 0.06, 0, -HANG + 1.0, 0.75));    // Bügel vorne oben
-  for (const x of [-1.15, 1.15]) parts.push(box(0.06, 1.1, 0.06, x, -HANG + 0.45, 0.75)); // Bügelrohre
-  parts.push(box(2.2, 0.06, 0.35, 0, -HANG - 0.55, 0.75));   // Fussraste
-  return mergeGeometries(parts.map((g) => g.toNonIndexed()));
+// Bauteile eines Sessels, je Material eine Geometrie (Ursprung = Klemme am
+// Seil, Blick nach +z). Sitze und Lehnen bekommen die Farbe des Parks.
+const SEATS = 6;
+const SEAT_W = 0.5;
+function chairParts() {
+  const frame = [];
+  const pads = [];
+  const glass = [];
+  const rb = (w, h, d, r, x, y, z, rx = 0) => {
+    const g = new RoundedBoxGeometry(w, h, d, 2, r).toNonIndexed();
+    if (rx) g.rotateX(rx);
+    return g.translate(x, y, z);
+  };
+  // Klemme und geschwungenes Gehänge (Rohr hinter der Lehne nach unten)
+  frame.push(rb(0.42, 0.34, 0.75, 0.08, 0, 0, 0));
+  const hanger = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.1, 0),
+    new THREE.Vector3(0, -0.8, -0.2),
+    new THREE.Vector3(0, -1.7, -0.62),
+    new THREE.Vector3(0, -HANG + 0.55, -0.55),
+  ]);
+  frame.push(new THREE.TubeGeometry(hanger, 16, 0.07, 8, false).toNonIndexed());
+  const width = SEATS * SEAT_W + 0.2;
+  // Rahmen: Querrohr hinter den Lehnen, Seitenteile, Bügel, Fussraste
+  frame.push(new THREE.CylinderGeometry(0.05, 0.05, width, 8).toNonIndexed().rotateZ(Math.PI / 2).translate(0, -HANG + 0.55, -0.5));
+  for (const x of [-width / 2, width / 2]) {
+    frame.push(rb(0.08, 0.7, 0.75, 0.03, x, -HANG + 0.25, 0.05));
+    frame.push(new THREE.CylinderGeometry(0.035, 0.035, 1.25, 6).toNonIndexed().translate(x, -HANG + 0.4, 0.78));
+  }
+  frame.push(new THREE.CylinderGeometry(0.04, 0.04, width, 8).toNonIndexed().rotateZ(Math.PI / 2).translate(0, -HANG + 1.02, 0.78));
+  frame.push(rb(width - 0.1, 0.06, 0.4, 0.02, 0, -HANG - 0.55, 0.85));
+  // Gepolsterte Einzelsitze und Lehnen
+  for (let i = 0; i < SEATS; i++) {
+    const x = (i - (SEATS - 1) / 2) * SEAT_W;
+    pads.push(rb(SEAT_W - 0.05, 0.14, 0.58, 0.05, x, -HANG, 0.2));
+    pads.push(rb(SEAT_W - 0.07, 0.6, 0.12, 0.05, x, -HANG + 0.38, -0.32, -0.18));
+  }
+  // Wetterschutzhaube: halbe Röhre über den Sitzen (hochgeklappt)
+  const bubble = new THREE.CylinderGeometry(1.15, 1.15, width + 0.15, 28, 1, true, -Math.PI * 0.15, Math.PI * 0.95);
+  bubble.rotateZ(Math.PI / 2);
+  bubble.translate(0, -HANG + 0.5, 0.05);
+  glass.push(bubble.toNonIndexed());
+  const merge = (list) => mergeGeometries(list.map((g) => { g.deleteAttribute('uv'); return g; }));
+  return { frame: merge(frame), pads: merge(pads), glass: merge(glass) };
 }
 
 /**
@@ -62,9 +93,11 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
   const perp = new THREE.Vector3(-dir3.z, 0, dir3.x);                          // quer zur Schneise
   const yaw = Math.atan2(dir3.x, dir3.z);
 
-  // --- Masten
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5b6068, roughness: 0.45, metalness: 0.55 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.5, metalness: 0.4 });
+  // --- Masten: helle, konische Rohre mit rundem Querträger und Rollenbatterien
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd7dade, roughness: 0.35, metalness: 0.55 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.45, metalness: 0.5 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 });
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.95 });
   const towers = Math.max(4, Math.ceil(horiz / TOWER_STEP));
   const upPts = [];
   const downPts = [];
@@ -73,27 +106,39 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
     const p = at(u);
     const ground = heightAt(p.x, p.y);
     const station = i === 0 || i === towers;
-    const h = station ? 5.2 : 10 + 2 * Math.sin(i * 1.7);
+    const h = station ? 5.2 : 11 + 2 * Math.sin(i * 1.7);
     const pos = new THREE.Vector3(p.x, ground, -p.y);
     if (!station) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, h, 10), steel);
-      pole.position.copy(pos).add(new THREE.Vector3(0, h / 2, 0));
-      pole.castShadow = true;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(CABLE_OFF * 2 + 1.2, 0.35, 0.45), steel);
-      arm.position.copy(pos).add(new THREE.Vector3(0, h, 0));
-      arm.rotation.y = yaw + Math.PI / 2;
-      arm.castShadow = true;
-      group.add(pole, arm);
-      // Rollenbatterien an beiden Enden des Querträgers
-      for (const s of [-1, 1]) {
-        const sheave = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 2.4), dark);
-        sheave.position.copy(pos).addScaledVector(perp, s * CABLE_OFF).add(new THREE.Vector3(0, h - 0.25, 0));
-        sheave.rotation.y = yaw;
-        group.add(sheave);
+      const tg = new THREE.Group();
+      tg.position.copy(pos);
+      tg.rotation.y = yaw;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.62, h, 16), steel);
+      pole.position.y = h / 2;
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.35, 16), accentMat);
+      collar.position.y = 1.2;
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, CABLE_OFF * 2 + 0.4, 6, 12), steel);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.y = h;
+      const head = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.0, 1.1, 2, 0.2), steel);
+      head.position.y = h - 0.1;
+      tg.add(pole, collar, arm, head);
+      // Rollenbatterien: Träger + sichtbare Rollen
+      for (const s2 of [-1, 1]) {
+        const beam = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.32, 3.2, 2, 0.1), dark);
+        beam.position.set(s2 * CABLE_OFF, h - 0.32, 0);
+        tg.add(beam);
+        for (const z of [-1.2, -0.4, 0.4, 1.2]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12), dark);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(s2 * CABLE_OFF + s2 * 0.2, h - 0.42, z);
+          tg.add(wheel);
+        }
       }
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x9a9a96, roughness: 0.9 }));
-      foot.position.copy(pos).add(new THREE.Vector3(0, 0.1, 0));
-      group.add(foot);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.45, 0.8, 16), concrete);
+      foot.position.y = 0.1;
+      tg.add(foot);
+      tg.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+      group.add(tg);
     }
     const cableY = ground + h - 0.35;
     upPts.push(new THREE.Vector3(p.x, cableY, -p.y).addScaledVector(perp, side * CABLE_OFF));
@@ -120,40 +165,73 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
   group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(up), cableMat));
   group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(down), cableMat));
 
-  // --- Stationen: Haus mit Satteldach, Umlenkrad, Einstiegsplattform
+  // --- Stationen: weisse Haube über dem Umlenkrad auf zwei Stützen,
+  // Betonplattform mit Einstieg, Glasgebäude mit Holzwand und flachem Dach
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.35, metalness: 0.1 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x9fb8cc, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.55, clearcoat: 1 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 });
   const stationAt = (u, big) => {
     const p = at(u);
     const g = heightAt(p.x, p.y);
     const pos = new THREE.Vector3(p.x, g, -p.y);
     const sg = new THREE.Group();
     sg.position.copy(pos);
+    // +z der Station zeigt auf die Strecke
     sg.rotation.y = yaw + (u > 0.5 ? Math.PI : 0);
-    const w = big ? 9 : 7;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, 7), mats.pine);
-    body.position.set(0, 2.1, -7);
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, w * 0.62, 2.4, 4, 1), mats.ink);
-    roof.position.set(0, 5.4, -7);
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1, 1, 1.2);
-    const snowRoof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.3, 7.6), new THREE.MeshStandardMaterial({ color: 0xf5f6fa, roughness: 0.9 }));
-    snowRoof.position.set(0, 4.35, -7);
-    // Terminal: Dach über dem Einstieg, Umlenkrad
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(CABLE_OFF * 2 + 3, 0.4, 6), dark);
-    canopy.position.set(0, 6.2, 0.5);
-    for (const s of [-1, 1]) for (const z of [-2, 2.5]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.2, 0.3), steel);
-      post.position.set(s * (CABLE_OFF + 1.3), 3.1, z);
-      sg.add(post);
+    const sc = big ? 1 : 0.85;
+    // Betonplattform (unten etwas eingegraben, damit sie am Hang nicht schwebt)
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(CABLE_OFF * 2 + 9, 1.6, 15, 2, 0.2), concrete);
+    plinth.position.set(0, -0.5, -2);
+    // Einstiegsband zwischen den Seilen
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(CABLE_OFF * 2 + 1.5, 0.08, 6), rubber);
+    carpet.position.set(0, 0.34, 2.5);
+    // Leuchtende Kanten in der Parkfarbe markieren das Band
+    for (const sx of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 6), accentMat);
+      edge.position.set(sx * (CABLE_OFF + 0.75), 0.35, 2.5);
+      carpet.add(edge);
+      edge.position.sub(carpet.position);
     }
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(CABLE_OFF, 0.18, 8, 32), dark);
-    wheel.rotation.x = Math.PI / 2;
-    wheel.position.set(0, 4.85, 1.2);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 12), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 }));
-    hub.position.set(0, 4.85, 1.2);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(CABLE_OFF * 2 + 4, 0.3, 7), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.85 }));
-    deck.position.set(0, 0.12, 1.5);
-    for (const m of [body, roof, canopy, wheel, deck]) { m.castShadow = true; m.receiveShadow = true; }
-    sg.add(body, roof, snowRoof, canopy, wheel, hub, deck);
+    // Zwei Stützen + aerodynamische Haube über dem Umlenkrad
+    for (const sx of [-1, 1]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 5, 12), dark);
+      col.position.set(sx * 1.6, 2.5, -3.2);
+      sg.add(col);
+    }
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), white);
+    hood.scale.set(CABLE_OFF + 1.6, 1.25, 4.6);
+    hood.position.set(0, 5.6, -0.8);
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), accentMat);
+    stripe.rotation.x = Math.PI / 2;
+    stripe.scale.set(CABLE_OFF + 1.62, 4.62, 1);
+    stripe.position.set(0, 5.45, -0.8);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(CABLE_OFF + 0.6, CABLE_OFF + 0.6, 0.5, 32), dark);
+    skirt.scale.set(1, 1, 1.6);
+    skirt.position.set(0, 4.65, -0.8);
+    // Gebäude: Glasfront, Holzwand, flaches Dach mit Schnee
+    const bx = -(CABLE_OFF + 6.5) * side * (u > 0.5 ? -1 : 1);
+    const house = new THREE.Group();
+    house.position.set(bx, 0.3, -3);
+    house.scale.setScalar(sc);
+    const glassBox = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, 6), glassMat);
+    glassBox.position.y = 1.7;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, 0.4), wood);
+    back.position.set(0, 1.7, -3);
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.2, 6.2), dark);
+    frameTop.position.y = 3.45;
+    for (const [x, z] of [[-3.5, 3], [3.5, 3], [-3.5, -3], [3.5, -3], [0, 3]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.4, 0.15), dark);
+      post.position.set(x, 1.7, z);
+      house.add(post);
+    }
+    const roof = new THREE.Mesh(new RoundedBoxGeometry(9, 0.4, 8, 2, 0.12), white);
+    roof.position.set(0, 3.75, 0.3);
+    const snowCap = new THREE.Mesh(new RoundedBoxGeometry(8.6, 0.25, 7.6, 2, 0.1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
+    snowCap.position.set(0, 4.05, 0.3);
+    house.add(glassBox, back, frameTop, roof, snowCap);
+    sg.add(plinth, carpet, hood, stripe, skirt, house);
+    sg.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     group.add(sg);
     return pos;
   };
@@ -173,13 +251,30 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
     const t = (s - lens[k - 1]) / Math.max(0.001, lens[k] - lens[k - 1]);
     return out.lerpVectors(loop[k - 1], loop[k], t);
   };
-  const chairGeo = chairGeometry();
-  const chairMat = new THREE.MeshStandardMaterial({ color: 0x2b2e35, roughness: 0.5, metalness: 0.3 });
-  const COUNT = Math.round(total / 24);
-  const chairs = new THREE.InstancedMesh(chairGeo, chairMat, COUNT);
-  chairs.castShadow = true;
-  chairs.frustumCulled = false;
-  group.add(chairs);
+  const parts = chairParts();
+  const chairMats = {
+    frame: new THREE.MeshStandardMaterial({ color: 0x3a3e46, roughness: 0.35, metalness: 0.6 }),
+    pads: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x7fa6d6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }),
+  };
+  const COUNT = Math.round(total / 26);
+  const layers = ['frame', 'pads', 'glass'].map((k) => {
+    const im = new THREE.InstancedMesh(parts[k], chairMats[k], COUNT);
+    im.castShadow = k !== 'glass';
+    im.frustumCulled = false;
+    group.add(im);
+    return im;
+  });
+  /** Ein einzelner Sessel (für die Liftfahrt des Spielers) */
+  const makeChair = () => {
+    const g = new THREE.Group();
+    for (const k of ['frame', 'pads', 'glass']) {
+      const m = new THREE.Mesh(parts[k], chairMats[k]);
+      m.castShadow = k !== 'glass';
+      g.add(m);
+    }
+    return g;
+  };
 
   const m4 = new THREE.Matrix4();
   const qUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
@@ -197,9 +292,10 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
       pointOnLoop(s, pt);
       const scale = hideNear && pt.distanceToSquared(hideNear) < 36 ? 0.0001 : 1;
       one.setScalar(scale);
-      chairs.setMatrixAt(i, m4.compose(pt, s < upLen ? qUp : qDown, one));
+      m4.compose(pt, s < upLen ? qUp : qDown, one);
+      for (const im of layers) im.setMatrixAt(i, m4);
     }
-    chairs.instanceMatrix.needsUpdate = true;
+    for (const im of layers) im.instanceMatrix.needsUpdate = true;
   }
   update(0);
 
@@ -240,9 +336,10 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
     topPos,
     yaw,
     dir: dir3,
+    outward: perp.clone().multiplyScalar(side), // Seite des Aufseils (weg von der Mastmitte)
     rideLength: upTotal,
-    chairGeo,
-    chairMat,
+    makeChair,
+    hang: HANG,
     setHidden(p) { hideNear = p; },
   };
 }
