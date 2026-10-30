@@ -151,7 +151,7 @@ button {
   margin: 0;
   font-family: var(--f-display);
   font-weight: 400;
-  font-size: clamp(2.2rem, 3.6vw, 3.4rem);
+  font-size: clamp(3rem, 6vw, 6.2rem);
   line-height: .9;
   letter-spacing: .01em;
 }
@@ -165,8 +165,8 @@ button {
 .wordmark__l { display: inline-block; }
 
 .brand__meta {
-  padding-bottom: 4px;
-  font-size: 10px;
+  padding-bottom: 8px;
+  font-size: 11px;
   font-weight: 600;
   opacity: .75;
 }
@@ -335,8 +335,8 @@ button {
 
 .avatar {
   position: relative;
-  width: clamp(200px, 19vw, 300px);
-  height: clamp(300px, 52vh, 480px);
+  width: clamp(240px, 26vw, 440px);
+  height: clamp(340px, 68vh, 680px);
 }
 
 .avatar canvas {
@@ -368,7 +368,7 @@ button {
 
 .avatar__name {
   font-family: var(--f-display);
-  font-size: 1.2rem;
+  font-size: 1.5rem;
   line-height: 1;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -377,8 +377,8 @@ button {
 .ticket {
   position: relative;
   display: flex;
-  width: clamp(200px, 14vw, 240px);
-  margin-bottom: 4px;
+  width: clamp(240px, 19vw, 320px);
+  margin-bottom: 8px;
   background: var(--snow);
   border: var(--line) solid var(--ink);
   transform: rotate(-3deg);
@@ -441,7 +441,7 @@ button {
 
 .ticket__big {
   font-family: var(--f-display);
-  font-size: 3rem;
+  font-size: 4.2rem;
   line-height: 1;
   margin: 2px 0 6px;
 }
@@ -449,7 +449,7 @@ button {
 .ticket__barcode svg {
   display: block;
   width: calc(100% - 20px);
-  height: 22px;
+  height: 30px;
 }
 
 .skip-hint {
@@ -536,19 +536,10 @@ button {
   opacity: .45;
 }
 
-.dock__report {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-.dock__live {
-  padding: 2px 8px;
-  background: var(--signal);
-  color: var(--ink);
-  font-weight: 600;
+.dock__clock {
+  align-self: center;
+  font-size: 11px;
+  opacity: .7;
 }
 
 .fps {
@@ -1056,7 +1047,6 @@ button {
 @media (max-width: 1100px) {
   .ticket { display: none; }
   .runcard { display: none; }
-  .dock__report span:not(.dock__live):not(.dock__clock) { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -1067,7 +1057,7 @@ button {
 
   .menu { width: calc(100% - var(--gutter) * 2); }
   .showcase { display: none; }
-  .dock__report, .dock__more { display: none; }
+  .dock__more { display: none; }
   .panel--sub,
   .panel--wide,
   .panel--pause {
