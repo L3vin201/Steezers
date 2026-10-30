@@ -24,6 +24,7 @@ export class Hud {
     this.popFill = q('hud-pop-fill');
     this.balanceEl = q('hud-balance');
     this.balanceTrack = q('hud-balance-track');
+    this.railLabelEl = this.balanceEl.querySelector('.hud__balance-label');
     this.slideEl = q('hud-slide');
     this.scoreEl = q('hud-score');
     this.comboEl = q('hud-combo');
@@ -97,12 +98,13 @@ export class Hud {
       });
     }
 
-    // Balance auf Rail/Box
+    // Rail/Box: aktueller Trick + wie weit man schon gerutscht ist
     const onRail = player.state === 'rail';
     this._set('railActive', onRail, (v) => this.balanceEl.classList.toggle('is-active', v));
     if (onRail) {
-      const b = Math.max(-1, Math.min(1, player.balance));
-      this.balanceTrack.style.transform = `translateX(${(b * 50).toFixed(1)}%)`;
+      this._set('railLabel', player.railLabel, (v) => { this.railLabelEl.textContent = v; });
+      const k = Math.max(0, Math.min(1, player.railS / player.rail.len));
+      this.balanceTrack.style.transform = `scaleX(${k.toFixed(3)})`;
     }
     this._set('slideHint', nearRail && !onRail, (v) => this.slideEl.classList.toggle('is-active', v));
 

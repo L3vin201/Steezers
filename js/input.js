@@ -17,9 +17,10 @@ export const BINDINGS = [
   { group: 'Grabs', action: 'Safety (hold)', keys: ['K'], pad: ['B'] },
   { group: 'Grabs', action: 'Japan (hold)', keys: ['L'], pad: ['Y'] },
   { group: 'Grabs', action: 'Tail (hold)', keys: ['I'], pad: ['RB'] },
-  { group: 'Rails & Boxes', action: 'Lock on: automatic when you ride over', keys: ['—'], pad: ['—'] },
-  { group: 'Rails & Boxes', action: 'Keep balance', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Rails & Boxes', action: 'Jump off', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Rails & Boxes', action: 'Lock on: automatic – spin in the air for 270 On', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
+  { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
+  { group: 'Rails & Boxes', action: 'Pop off – hold A/D for 270 Out', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
@@ -159,7 +160,10 @@ class Input {
    */
   gameControls() {
     const k = (...codes) => codes.some((c) => this.keys.has(c));
-    let steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
+    // Kurz angetippt (zwischen zwei Frames gedrückt und losgelassen) zählt
+    // trotzdem einen Frame lang – wichtig für Swaps auf der Rail
+    const kt = (...codes) => codes.some((c) => this.keys.has(c) || this.pressed.has(c));
+    let steer = (kt('KeyD', 'ArrowRight') ? 1 : 0) - (kt('KeyA', 'ArrowLeft') ? 1 : 0);
     let pitch = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let jump = k('Space');
     let slide = k('ShiftLeft', 'ShiftRight');

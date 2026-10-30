@@ -36,7 +36,12 @@ export const SCORING = {
   rail: 220,
   box: 150,
   slidePerSec: 140,
-  boardslideFactor: 1.5,
+  boardslideFactor: 1.4,
+  railTurn: 170,             // je 90° Drehung auf der Rail (Swap / Switch-up)
+  pressPerSec: 220,          // Nose-/Tail-Press halten
+  pressMax: 2,               // Sekunden, die beim Press zählen
+  spinOnFactor: 0.9,         // 270 On usw.: Anteil der Spin-Punkte
+  spinOutFactor: 0.8,        // 270 Out usw.
   // Landung
   landing: {
     perfect: { factor: 1.2, label: 'Perfect' },
@@ -59,10 +64,13 @@ export const SCORING = {
 const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
 const BEST_KEY = 'steezers.best.v1';
 
+/** Punkte für eine Drehung; Zwischenwerte (90er von Rails) werden interpoliert */
 function spinPoints(deg) {
   const t = SCORING.spin;
   if (deg in t) return t[deg];
-  return t[1080] + ((deg - 1080) / 180) * 450;
+  if (deg > 1080) return t[1080] + ((deg - 1080) / 180) * 450;
+  const lo = Math.floor(deg / 180) * 180;
+  return t[lo] + (t[lo + 180] - t[lo]) * ((deg - lo) / 180);
 }
 
 const round10 = (n) => Math.round(n / 10) * 10;
@@ -174,7 +182,7 @@ export class TrickSystem {
         if (e.clean && e.time > 0.25) this._onRail(e);
         break;
       case 'crash':
-        this._fail(e.reason === 'balance' ? SCORING.railFallPenalty : SCORING.crashPenalty, e.reason === 'balance' ? 'Slipped off' : 'Crash');
+        this._fail(SCORING.crashPenalty, 'Crash');
         break;
       case 'respawn':
         if (e.manual) this._fail(SCORING.respawnPenalty, 'Respawn');
@@ -193,6 +201,10 @@ export class TrickSystem {
 
   _onLand(e) {
     const S = SCORING;
+    if (e.fromRail) {
+      this._onRailExit(e);
+      return;
+    }
     const spin = Math.max(0, e.spin);
     const flips = e.flips;
 
@@ -235,13 +247,40 @@ export class TrickSystem {
 
   _onRail(e) {
     const S = SCORING;
+    const board = e.board > e.fifty;
+    const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
+    const press = e.nose >= e.tail ? ['Nose Press', e.nose] : ['Tail Press', e.tail];
+
     let base = (e.kind === 'box' ? S.box : S.rail) + e.time * S.slidePerSec;
-    if (e.orient) base *= S.boardslideFactor;
-    if (e.switch) base *= S.switchFactor;
-    // Ruhige Balance = sauber
-    const quality = e.maxBalance < 0.35 ? 'perfect' : e.maxBalance > 0.75 ? 'sketchy' : 'clean';
-    const name = `${e.switch ? 'Switch ' : ''}${e.orient ? 'Boardslide' : '50-50'} ${e.kind === 'box' ? 'Box' : 'Rail'}`;
+    if (board) base *= S.boardslideFactor;
+    if (sw) base *= S.switchFactor;
+    base += e.turned * S.railTurn;
+    if (press[1] > 0.35) base += Math.min(press[1], S.pressMax) * S.pressPerSec;
+    if (e.spinIn >= 90) base += spinPoints(e.spinIn) * S.spinOnFactor;
+
+    // Name: "270 On Boardslide Rail · Switch-up · Nose Press"
+    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? 'Boardslide' : '50-50'} ${e.kind === 'box' ? 'Box' : 'Rail'}`;
+    if (e.turned === 1) name += ' · Swap';
+    else if (e.turned === 2) name += ' · Switch-up';
+    else if (e.turned > 2) name += ` · ${e.turned * 90} Swap`;
+    if (press[1] > 0.35) name += ` · ${press[0]}`;
+
+    // Ganz durchgezogen = perfekt, kurz angetippt = wackelig
+    const ratio = e.dist / e.len;
+    const quality = ratio > 0.85 ? 'perfect' : ratio < 0.35 ? 'sketchy' : 'clean';
     this._addTrick(name, base, quality, { slideTime: e.time });
+  }
+
+  /** Landung nach dem Absprung von einer Rail: Spin raus (90 / 270 / 450 Out) und Grabs */
+  _onRailExit(e) {
+    const S = SCORING;
+    const grabs = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1]);
+    const grab = grabs.length ? grabs[0][0] : null;
+    if (e.spin < 90 && !grab) return; // einfach runtergesprungen
+    let base = spinPoints(e.spin) * S.spinOutFactor + e.airTime * S.airtimePerSec;
+    if (grab) base += S.grabBase + Math.min(grabs[0][1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
+    const name = [e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? GRAB_NAMES[grab] : ''].filter(Boolean).join(' ');
+    this._addTrick(name, base, this._landingQuality(e.sloppiness, e.impact), { airTime: e.airTime });
   }
 
   // ------------------------------------------------------------------------

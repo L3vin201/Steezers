@@ -44,7 +44,10 @@ So schaltest du Accounts ein:
 - **Leertaste** halten = Absprung laden, loslassen = Pop
 - In der Luft: **A/D** halten = Spin, **W/S** halten = Front-/Backflip, loslassen = sauber stoppen
 - **J K L I** Grabs (Mute, Safety, Japan, Tail)
-- Rails und Boxen rasten automatisch ein, Balance mit **A/D**
+- Rails und Boxen rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
+- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **W/S** halten = Nose-/Tail-Press, **Leertaste** = Pop, dabei **A/D** = **270 Out**
+- Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
+- **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
 - **R** Respawn, **Esc** Pause
 - Controller (Standard-Layout) wird unterstützt
 

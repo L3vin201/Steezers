@@ -125,34 +125,37 @@
   transform: translate(-50%, 0);
 }
 
-.hud__balance-label { font-size: 10px; font-weight: 600; }
+.hud__balance-label {
+  padding: 3px 10px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--snow);
+  font-family: var(--f-display);
+  font-size: 1.15rem;
+  letter-spacing: .03em;
+}
 
+/* Fortschritt auf der Rail */
 .hud__balance-bar {
   position: relative;
   width: clamp(200px, 20vw, 300px);
-  height: 18px;
+  height: 10px;
   border: 2px solid var(--ink);
+  border-radius: 999px;
   overflow: hidden;
-  /* Harte Zonen: Mitte sicher (Eis), Ränder kritisch (Signal) */
-  background: linear-gradient(90deg,
-    var(--signal) 0 12%, var(--snow) 12% 36%, var(--mood-c) 36% 64%, var(--snow) 64% 88%, var(--signal) 88% 100%);
+  background: var(--snow);
 }
 
-/* Die Spur ist so breit wie der Balken: translateX(±50%) = Rand */
 .hud__balance-track {
   position: absolute;
   inset: 0;
-  transform: translateX(0);
+  background: var(--signal);
+  transform: scaleX(0);
+  transform-origin: left center;
 }
 
-.hud__balance-needle {
-  position: absolute;
-  left: calc(50% - 2px);
-  top: -2px;
-  bottom: -2px;
-  width: 4px;
-  background: var(--ink);
-}
+.hud__balance-keys { font-size: 9px; font-weight: 600; color: var(--ink); text-shadow: 0 0 6px var(--snow); }
+.hud__balance-keys b { padding: 0 4px; margin: 0 1px; border: 1px solid var(--ink); border-radius: 4px; background: var(--snow); }
 
 /* Hinweis kurz vor Rail/Box */
 .hud__slide {
