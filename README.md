@@ -68,7 +68,7 @@ js/lines.js       Parks (Lines) und ihre Stimmung (Tageszeit, Licht, Farben)
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts
-js/parkmap.js     gezeichnete Bergkarte für die Parkauswahl
+js/parkmap3d.js   Parkauswahl als 3D-Bergmodell (Pisten, Features, Lifte)
 assets/models/rider.glb   Fahrer-Modell (Blender, mit Skelett)
 tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der Datei)
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
