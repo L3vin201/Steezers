@@ -1,0 +1,823 @@
+// ==========================================================================
+// park.js – Gelände und Park "Grauhorn", Linie A
+//
+// Koordinaten: Die Strecke läuft bergab in Richtung -Z.
+// "d" = Distanz entlang der Linie in Metern (d = -z). Start bei d = 0.
+// Die Geländehöhe ist eine analytische Funktion (heightAt), damit später
+// die Arcade-Physik exakt dieselbe Oberfläche per Raycast/Abfrage nutzt,
+// die auch gerendert wird.
+// ==========================================================================
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Palette (3D nutzt Abmischungen derselben Farben)
+export const COLORS = {
+  snow: 0xF2EFE8,
+  ink: 0x111111,
+  signal: 0xFF4F1F,
+  ice: 0x9CC7D9,
+  pine: 0x1F3B2E,
+  sky: 0xD3E0E2, // snow + ice gemischt: Himmel & Nebel
+};
+
+// Die Linie – Reihenfolge der Features von oben nach unten
+export const LINE = {
+  start: 0,
+  finish: 440,
+  end: 470,
+  features: [
+    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 24 },
+    { id: 'box', type: 'box', num: '02', name: 'Box', start: 138, length: 12, height: 0.5, width: 0.7 },
+    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 30 },
+    { id: 'rail', type: 'rail', num: '04', name: 'Rail', start: 272, length: 14, height: 0.8 },
+    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 38 },
+  ],
+};
+
+// --------------------------------------------------------------------------
+// Hilfsfunktionen
+// --------------------------------------------------------------------------
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const mix = (a, b, t) => a + (b - a) * t;
+/** Weiches Fenster: 0 → 1 zwischen a-rIn..a, 1 → 0 zwischen b..b+rOut */
+const win = (d, a, b, rIn, rOut = rIn) => smooth(a - rIn, a, d) * (1 - smooth(b, b + rOut, d));
+
+/** Deterministischer Zufall, damit der Park immer gleich aussieht */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// --------------------------------------------------------------------------
+// Höhenprofil der Linie
+// Gefälle (Meter Abfall pro Meter) je nach Abschnitt, dann aufintegriert.
+// --------------------------------------------------------------------------
+
+function slopeAt(d) {
+  let s = 0.27;
+  s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
+  s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
+
+  for (const f of LINE.features) {
+    if (f.type === 'kicker') {
+      // Flachere Anfahrt, damit der Kicker gut lesbar ist ...
+      s = mix(s, 0.16, win(d, f.lip - f.length - 22, f.lip, 8, 4));
+      // ... und eine steile Landung direkt hinter der Kante
+      s = mix(s, 0.56, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 12));
+    } else {
+      s = mix(s, 0.22, win(d, f.start - 12, f.start + f.length + 6, 6));
+    }
+  }
+
+  s = mix(s, 0.07, smooth(LINE.finish - 25, LINE.finish + 5, d)); // Zielauslauf
+  s = mix(s, 0.02, smooth(LINE.end, LINE.end + 40, d));
+  s = mix(s, 0.14, smooth(LINE.end + 160, LINE.end + 320, d));   // Tal fällt weiter ab (Kulisse)
+  return s;
+}
+
+const D_MIN = -240;
+const D_MAX = 1000;
+const STEP = 0.5;
+const SAMPLES = Math.round((D_MAX - D_MIN) / STEP) + 1;
+const profile = new Float32Array(SAMPLES);
+
+for (let i = 1; i < SAMPLES; i++) {
+  const d = D_MIN + i * STEP;
+  profile[i] = profile[i - 1] - slopeAt(d - STEP / 2) * STEP;
+}
+const PROFILE_OFFSET = sampleProfile(0);
+
+function sampleProfile(d) {
+  const f = (clamp(d, D_MIN, D_MAX) - D_MIN) / STEP;
+  const i = Math.min(SAMPLES - 2, Math.floor(f));
+  const t = f - i;
+  return profile[i] + (profile[i + 1] - profile[i]) * t;
+}
+
+/** Höhe in der Mitte der Linie bei Distanz d */
+export function baseHeight(d) {
+  return sampleProfile(d) - PROFILE_OFFSET;
+}
+
+/** Geländehöhe an (x, d). Die Piste (|x| < 17) ist quer flach. */
+export function heightAt(x, d) {
+  const ax = Math.abs(x);
+  const a = Math.max(0, ax - 17);
+  let h = baseHeight(d) + a * a * 0.022 + a * 0.12;
+  const n = smooth(19, 34, ax);
+  if (n > 0) {
+    h += n * (
+      Math.sin(x * 0.13 + d * 0.047) * 1.6 +
+      Math.sin(d * 0.11 - x * 0.071) * 1.1 +
+      Math.sin(x * 0.37 + d * 0.29) * 0.35
+    );
+  }
+  return h;
+}
+
+// --------------------------------------------------------------------------
+// Materialien
+// --------------------------------------------------------------------------
+
+function makeMaterials() {
+  return {
+    snow: new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.95, flatShading: true, vertexColors: true }),
+    feature: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, vertexColors: true }),
+    ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
+    pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
+    signal: new THREE.MeshStandardMaterial({ color: COLORS.signal, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
+    ice: new THREE.MeshStandardMaterial({ color: COLORS.ice, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
+    tree: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true }),
+    rope: new THREE.LineBasicMaterial({ color: COLORS.ink }),
+  };
+}
+
+// --------------------------------------------------------------------------
+// Gelände
+// --------------------------------------------------------------------------
+
+function buildTerrain(mats) {
+  const W = 170;
+  const dFrom = D_MIN + 20;
+  const dTo = D_MAX - 20;
+  const L = dTo - dFrom;
+  const geo = new THREE.PlaneGeometry(W, L, 68, Math.round(L / 2.5));
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, -(dFrom + dTo) / 2);
+
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cSnow = new THREE.Color(COLORS.snow);
+  const cIce = new THREE.Color(COLORS.ice);
+  const c = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const d = -pos.getZ(i);
+    pos.setY(i, heightAt(x, d));
+
+    // Seitenhänge leicht ins Eisblaue, Piste bleibt sauber
+    const side = smooth(18, 42, Math.abs(x));
+    const vary = 0.5 + 0.5 * Math.sin(x * 0.21 + d * 0.13) * Math.cos(d * 0.07);
+    c.copy(cSnow).lerp(cIce, side * (0.12 + vary * 0.18));
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mats.snow);
+  mesh.receiveShadow = true;
+  mesh.name = 'terrain';
+  return mesh;
+}
+
+// --------------------------------------------------------------------------
+// Features: Rampen-Geometrie, die sich dem Gelände anschmiegt
+// profileFn(t) → Höhe über Gelände, t = 0..1 entlang der Länge
+// colorFn(part, i, segs) → THREE.Color für 'top' | 'side' | 'cap'
+// --------------------------------------------------------------------------
+
+function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2 }) {
+  const xl = x - width / 2;
+  const xr = x + width / 2;
+  const slices = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const d = dStart + length * t;
+    const base = baseHeight(d);
+    slices.push({ z: -d, top: base + profileFn(t), bottom: base - bury });
+  }
+
+  const pos = [];
+  const col = [];
+  const pushQuad = (a, b, c2, d2, color) => {
+    for (const p of [a, b, c2, a, c2, d2]) {
+      pos.push(p[0], p[1], p[2]);
+      col.push(color.r, color.g, color.b);
+    }
+  };
+
+  for (let i = 0; i < segs; i++) {
+    const s0 = slices[i];
+    const s1 = slices[i + 1];
+    const TL0 = [xl, s0.top, s0.z], TR0 = [xr, s0.top, s0.z];
+    const TL1 = [xl, s1.top, s1.z], TR1 = [xr, s1.top, s1.z];
+    const BL0 = [xl, s0.bottom, s0.z], BR0 = [xr, s0.bottom, s0.z];
+    const BL1 = [xl, s1.bottom, s1.z], BR1 = [xr, s1.bottom, s1.z];
+    pushQuad(TL0, TR0, TR1, TL1, colorFn('top', i, segs));
+    pushQuad(BR0, BR1, TR1, TR0, colorFn('side', i, segs));
+    pushQuad(BL0, TL0, TL1, BL1, colorFn('side', i, segs));
+  }
+  // Rückwand (talseitig) und Stirnseite (bergseitig)
+  const sN = slices[segs];
+  pushQuad([xl, sN.bottom, sN.z], [xl, sN.top, sN.z], [xr, sN.top, sN.z], [xr, sN.bottom, sN.z], colorFn('cap', segs, segs));
+  const s0 = slices[0];
+  if (s0.top - s0.bottom > bury + 0.01) {
+    pushQuad([xl, s0.bottom, s0.z], [xr, s0.bottom, s0.z], [xr, s0.top, s0.z], [xl, s0.top, s0.z], colorFn('cap', 0, segs));
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Farbstreifen quer über die Piste (z. B. Knuckle-Markierung wie Dye-Linien) */
+function dyeLine(d, width, mat) {
+  const geo = new THREE.PlaneGeometry(width, 0.35);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat);
+  // Am Gefälle ausrichten
+  const slope = (baseHeight(d - 0.5) - baseHeight(d + 0.5));
+  m.rotation.x = Math.atan(slope) * -1;
+  m.position.set(0, baseHeight(d) + 0.03, -d);
+  m.receiveShadow = true;
+  return m;
+}
+
+function buildKicker(f, mats) {
+  const group = new THREE.Group();
+  const cSnow = new THREE.Color(COLORS.snow);
+  const cSide = new THREE.Color(COLORS.snow).multiplyScalar(0.94);
+  const cIce = new THREE.Color(COLORS.ice);
+  const segs = 7;
+
+  // Übergang (Transition): Höhe = H * t^2 → Absprungwinkel ~30–35°
+  const geo = rampGeometry({
+    dStart: f.lip - f.length,
+    length: f.length,
+    width: f.width,
+    segs,
+    profileFn: (t) => f.height * t * t,
+    colorFn: (part, i) => {
+      if (part === 'top' && i === segs - 1) return cIce; // Dye-Linie an der Kante
+      return part === 'top' ? cSnow : cSide;
+    },
+    bury: f.height + 2,
+  });
+  const mesh = new THREE.Mesh(geo, mats.feature);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.feature = f;
+  group.add(mesh);
+
+  // Knuckle-Markierung am Anfang der Landung
+  group.add(dyeLine(f.lip + 3.5, f.width + 4, mats.ice));
+  return { group, colliders: [mesh] };
+}
+
+function buildBox(f, mats) {
+  const group = new THREE.Group();
+  const cTop = new THREE.Color(COLORS.ice);
+  const cSide = new THREE.Color(COLORS.pine);
+  const cSnow = new THREE.Color(COLORS.snow);
+
+  // Kleine Schneerampe als Einstieg
+  const ramp = new THREE.Mesh(rampGeometry({
+    dStart: f.start - 2,
+    length: 2,
+    width: 1.6,
+    segs: 3,
+    profileFn: (t) => f.height * 0.85 * t,
+    colorFn: () => cSnow,
+  }), mats.feature);
+  ramp.castShadow = true;
+  ramp.receiveShadow = true;
+
+  // Die Box selbst: Deck in Eisblau, Seiten Tannengrün
+  const box = new THREE.Mesh(rampGeometry({
+    dStart: f.start,
+    length: f.length,
+    width: f.width,
+    segs: 4,
+    profileFn: () => f.height,
+    colorFn: (part) => (part === 'top' ? cTop : cSide),
+    bury: 0.6,
+  }), mats.feature);
+  box.castShadow = true;
+  box.receiveShadow = true;
+  box.userData.feature = f;
+
+  group.add(ramp, box);
+  return { group, colliders: [box] };
+}
+
+function buildRail(f, mats) {
+  const group = new THREE.Group();
+  const d0 = f.start;
+  const d1 = f.start + f.length;
+  const a = new THREE.Vector3(0, baseHeight(d0) + f.height, -d0);
+  const b = new THREE.Vector3(0, baseHeight(d1) + f.height, -d1);
+
+  // Rohr
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 10), mats.metal);
+  tube.position.copy(a).addScaledVector(dir, 0.5);
+  tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  tube.castShadow = true;
+  tube.userData.feature = f;
+  group.add(tube);
+
+  // Stützen
+  for (const t of [0.04, 0.5, 0.96]) {
+    const d = mix(d0, d1, t);
+    const top = mix(a.y, b.y, t);
+    const ground = baseHeight(d);
+    const h = top - ground + 0.3;
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), mats.ink);
+    leg.position.set(0, ground - 0.3 + h / 2, -d);
+    leg.castShadow = true;
+    group.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.25), mats.ink);
+    foot.position.set(0, ground + 0.02, -d);
+    group.add(foot);
+  }
+
+  // Kleiner Absprung-Hügel vor der Rail
+  const cSnow = new THREE.Color(COLORS.snow);
+  const step = new THREE.Mesh(rampGeometry({
+    dStart: d0 - 4.5,
+    length: 3.2,
+    width: 2.2,
+    segs: 4,
+    profileFn: (t) => (f.height - 0.35) * Math.sin(t * Math.PI * 0.5),
+    colorFn: () => cSnow,
+  }), mats.feature);
+  step.castShadow = true;
+  step.receiveShadow = true;
+  group.add(step);
+
+  return { group, colliders: [], rail: { a: a.clone(), b: b.clone(), feature: f } };
+}
+
+// --------------------------------------------------------------------------
+// Schilder, Banner (Canvas-Texturen mit den UI-Schriften)
+// --------------------------------------------------------------------------
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const HEX = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const DISPLAY = '"Anton", Impact, "Arial Narrow Bold", sans-serif';
+const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+
+function featureSign(f) {
+  return canvasTexture(512, 640, (g, w, h) => {
+    g.fillStyle = HEX(COLORS.snow);
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = HEX(COLORS.ink);
+    g.lineWidth = 16;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = HEX(COLORS.ink);
+    g.font = `400 360px ${DISPLAY}`;
+    g.textBaseline = 'alphabetic';
+    g.fillText(f.num, 34, 380);
+    g.fillRect(34, 420, w - 68, 6);
+    g.font = `400 96px ${DISPLAY}`;
+    g.fillText(f.name.toUpperCase(), 34, 530);
+    g.font = `500 28px ${MONO}`;
+    g.fillText(`LINIE A — ${f.type.toUpperCase()}`, 36, 590);
+    g.fillStyle = HEX(COLORS.signal);
+    g.fillRect(w - 96, 34, 62, 62);
+  });
+}
+
+function bannerTexture(kind) {
+  return canvasTexture(2048, 220, (g, w, h) => {
+    if (kind === 'start') {
+      g.fillStyle = HEX(COLORS.ink);
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = HEX(COLORS.snow);
+      g.font = `400 170px ${DISPLAY}`;
+      g.textBaseline = 'middle';
+      g.fillText('STEEZERS PARK', 50, h / 2 + 6);
+      g.font = `500 42px ${MONO}`;
+      g.textAlign = 'right';
+      g.fillText('START — LINIE A — 2412 M Ü. M.', w - 160, h / 2);
+      g.fillStyle = HEX(COLORS.signal);
+      g.fillRect(w - 120, 0, 120, h);
+    } else {
+      g.fillStyle = HEX(COLORS.snow);
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = HEX(COLORS.ink);
+      g.font = `400 180px ${DISPLAY}`;
+      g.textBaseline = 'middle';
+      g.fillText('ZIEL', 60, h / 2 + 8);
+      // Strichcode-Streifen
+      const r = rng(77);
+      let x = 460;
+      while (x < w - 60) {
+        const bw = 6 + Math.floor(r() * 4) * 8;
+        g.fillRect(x, 30, bw, h - 60);
+        x += bw + 8 + Math.floor(r() * 3) * 8;
+      }
+      g.lineWidth = 10;
+      g.strokeRect(5, 5, w - 10, h - 10);
+    }
+  });
+}
+
+function buildGate(d, kind, mats) {
+  const group = new THREE.Group();
+  const y = baseHeight(d);
+  const span = 15;
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6, 0.35), mats.ink);
+    post.position.set(s * span / 2, y + 3, -d);
+    post.castShadow = true;
+    group.add(post);
+  }
+  const banner = new THREE.Mesh(
+    new THREE.PlaneGeometry(span, span * (220 / 2048)),
+    new THREE.MeshStandardMaterial({ map: bannerTexture(kind), roughness: 0.9, side: THREE.DoubleSide }),
+  );
+  banner.position.set(0, y + 5.2, -d);
+  banner.castShadow = true;
+  group.add(banner);
+  return group;
+}
+
+function buildSign(f, d, side, mats) {
+  const group = new THREE.Group();
+  const x = side * 13;
+  const y = heightAt(x, d);
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 2.375),
+    new THREE.MeshStandardMaterial({ map: featureSign(f), roughness: 0.9 }),
+  );
+  board.position.set(x, y + 2.6, -d);
+  board.rotation.y = side * -0.35;
+  board.castShadow = true;
+  group.add(board);
+  for (const o of [-0.7, 0.7]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), mats.ink);
+    post.position.set(x + o * Math.cos(board.rotation.y), y + 1.2, -d + o * Math.sin(board.rotation.y));
+    group.add(post);
+  }
+  return group;
+}
+
+// --------------------------------------------------------------------------
+// Fahnen, Netze, Tannen, Lift, Berge
+// --------------------------------------------------------------------------
+
+function buildFlag(x, d, mat, mats) {
+  const group = new THREE.Group();
+  const y = heightAt(x, d);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 5), mats.ink);
+  pole.position.y = 1.6;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(1.1, -0.35);
+  shape.lineTo(0, -0.7);
+  const cloth = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+  cloth.position.y = 3.15;
+  cloth.castShadow = true;
+  group.add(pole, cloth);
+  group.position.set(x, y, -d);
+  return { group, cloth, phase: d * 0.37 + x };
+}
+
+function buildNets(mats) {
+  const group = new THREE.Group();
+  const postGeo = new THREE.BoxGeometry(0.06, 1.35, 0.06);
+  const posts = [];
+  const zones = [];
+  for (const f of LINE.features) {
+    const a = (f.type === 'kicker' ? f.lip - f.length : f.start) - 20;
+    const b = (f.type === 'kicker' ? f.lip + f.landing : f.start + f.length) + 8;
+    zones.push([a, b]);
+  }
+  zones.push([LINE.finish - 30, LINE.finish + 18]);
+
+  for (const side of [-1, 1]) {
+    const x = side * 18.5;
+    const ropePts = [];
+    for (let d = -6; d <= LINE.finish + 18; d += 5) {
+      const y = heightAt(x, d);
+      posts.push(new THREE.Vector3(x, y + 0.6, -d));
+      ropePts.push(new THREE.Vector3(x, y + 1.1, -d));
+    }
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ropePts), mats.rope));
+
+    // Orange Sicherheitsnetze nur dort, wo Features stehen
+    for (const [a, b] of zones) {
+      const pos = [];
+      const idx = [];
+      let n = 0;
+      for (let d = a; d <= b + 0.01; d += 2.5) {
+        const y = heightAt(x, d);
+        pos.push(x, y + 0.15, -d, x, y + 1.2, -d);
+        if (n > 0) {
+          const i = n * 2;
+          idx.push(i - 2, i - 1, i, i - 1, i + 1, i);
+        }
+        n++;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const net = new THREE.Mesh(geo, mats.signal);
+      net.castShadow = true;
+      group.add(net);
+    }
+  }
+
+  const inst = new THREE.InstancedMesh(postGeo, mats.ink, posts.length);
+  const m = new THREE.Matrix4();
+  posts.forEach((p, i) => inst.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+  inst.castShadow = true;
+  group.add(inst);
+  return group;
+}
+
+function treeGeometry() {
+  const parts = [];
+  const pine = new THREE.Color(COLORS.pine);
+  const ink = new THREE.Color(COLORS.ink);
+  const paint = (geo, color) => {
+    const n = geo.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) arr.set([color.r, color.g, color.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return geo;
+  };
+  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 1.4, 5);
+  trunk.translate(0, 0.7, 0);
+  parts.push(paint(trunk, ink));
+  for (const [r, h, y] of [[1.9, 2.6, 1.1], [1.45, 2.3, 2.3], [0.95, 2.1, 3.4]]) {
+    const cone = new THREE.ConeGeometry(r, h, 7, 1);
+    cone.translate(0, y + h / 2, 0);
+    parts.push(paint(cone, pine));
+  }
+  return mergeGeometries(parts);
+}
+
+function buildTrees(mats, max) {
+  const geo = treeGeometry();
+  const mesh = new THREE.InstancedMesh(geo, mats.tree, max);
+  const r = rng(1312);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const tint = new THREE.Color();
+  let i = 0;
+  let guard = 0;
+  while (i < max && guard++ < max * 20) {
+    const side = r() < 0.5 ? -1 : 1;
+    // Dichter nahe der Piste, lichter weiter oben am Hang
+    const x = side * (21 + Math.pow(r(), 1.6) * 62);
+    const d = -120 + r() * 700;
+    if (Math.abs(x + 46) < 5) continue;        // Liftschneise frei lassen
+    if (Math.abs(x) < 26 && d > -20 && d < 8) continue; // Startbereich
+    const sc = 0.75 + r() * 0.95;
+    p.set(x, heightAt(x, d) - 0.2, -d);
+    q.setFromAxisAngle(up, r() * Math.PI * 2);
+    s.set(sc, sc * (0.9 + r() * 0.4), sc);
+    mesh.setMatrixAt(i, m.compose(p, q, s));
+    // Leichte Variation: manche Tannen dunkler, manche verschneiter
+    const v = r();
+    tint.setRGB(1, 1, 1).multiplyScalar(0.8 + v * 0.45);
+    mesh.setColorAt(i, tint);
+    i++;
+  }
+  mesh.count = i;
+  mesh.userData.max = i;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildLift(mats) {
+  const group = new THREE.Group();
+  const X = -46;
+  const tops = [];
+  for (let d = 530; d >= -70; d -= 46) {
+    const y = heightAt(X, d);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 10, 6), mats.ink);
+    tower.position.set(X, y + 5, -d);
+    tower.castShadow = true;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 0.3), mats.ink);
+    bar.position.set(X, y + 10, -d);
+    bar.castShadow = true;
+    group.add(tower, bar);
+    tops.push(new THREE.Vector3(X, y + 9.9, -d));
+  }
+
+  // Stationen
+  const station = (d, w, h, l) => {
+    const y = heightAt(X, d);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mats.pine);
+    body.position.set(X, y + h / 2 - 0.5, -d);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.5, l + 1), mats.ink);
+    roof.position.set(X, y + h - 0.2, -d);
+    body.castShadow = roof.castShadow = true;
+    group.add(body, roof);
+  };
+  station(540, 8, 5, 10);
+  station(-80, 7, 4.5, 8);
+
+  // Seile (bergauf rechts, bergab links)
+  const cables = [1.9, -1.9].map((off) => tops.map((p) => p.clone().add(new THREE.Vector3(off, 0, 0))));
+  for (const pts of cables) group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mats.rope));
+
+  // Sessel als InstancedMesh
+  const parts = [
+    new THREE.BoxGeometry(0.05, 1.7, 0.05).translate(0, -0.85, 0),
+    new THREE.BoxGeometry(1.3, 0.1, 0.55).translate(0, -1.75, 0.1),
+    new THREE.BoxGeometry(1.3, 0.6, 0.07).translate(0, -1.45, 0.38),
+    new THREE.BoxGeometry(1.3, 0.05, 0.05).translate(0, -1.2, -0.25),
+  ];
+  const chairGeo = mergeGeometries(parts);
+  const COUNT = 30;
+  const chairs = new THREE.InstancedMesh(chairGeo, mats.ink, COUNT);
+  chairs.castShadow = true;
+  chairs.frustumCulled = false;
+  group.add(chairs);
+
+  // Polylinie für die Sesselbewegung: hoch auf einem Seil, runter auf dem anderen
+  const up = [...cables[0]];
+  const down = [...cables[1]].reverse();
+  const path = [...up, ...down];
+  const lens = [0];
+  for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + path[i].distanceTo(path[i - 1]));
+  const total = lens[lens.length - 1] + path[0].distanceTo(path[path.length - 1]);
+  path.push(path[0]);
+  lens.push(total);
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  const pt = new THREE.Vector3();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  let offset = 0;
+
+  function update(dt) {
+    offset = (offset + dt * 2.6) % total;
+    for (let i = 0; i < COUNT; i++) {
+      const s = (offset + (i / COUNT) * total) % total;
+      let k = 1;
+      while (k < lens.length - 1 && lens[k] < s) k++;
+      const a = path[k - 1];
+      const b = path[k];
+      const t = (s - lens[k - 1]) / Math.max(0.001, lens[k] - lens[k - 1]);
+      pt.lerpVectors(a, b, t);
+      // Sessel schauen in Fahrtrichtung
+      q.setFromAxisAngle(upAxis, b.z < a.z ? 0 : Math.PI);
+      chairs.setMatrixAt(i, m.compose(pt, q, one));
+    }
+    chairs.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return { group, update };
+}
+
+function buildMountains() {
+  const group = new THREE.Group();
+  const r = rng(4242);
+  const layers = [
+    { count: 22, dist: [190, 300], color: new THREE.Color(COLORS.sky).lerp(new THREE.Color(COLORS.ice), 0.25), fogless: false },
+    { count: 26, dist: [340, 560], color: new THREE.Color(COLORS.sky).lerp(new THREE.Color(COLORS.ice), 0.5), fogless: true },
+  ];
+  for (const L of layers) {
+    const mat = new THREE.MeshLambertMaterial({ color: L.color, flatShading: true, fog: !L.fogless });
+    for (let i = 0; i < L.count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side * (L.dist[0] + r() * (L.dist[1] - L.dist[0]));
+      const d = -350 + r() * 1600;
+      const rad = 70 + r() * 110;
+      const h = 120 + r() * 230;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 5 + Math.floor(r() * 3), 1), mat);
+      cone.position.set(x, baseHeight(clamp(d, D_MIN, D_MAX)) + h / 2 - 40, -d);
+      cone.rotation.y = r() * Math.PI;
+      group.add(cone);
+    }
+    // Ein paar grosse Gipfel ganz unten im Tal als Abschluss
+    for (let i = 0; i < 6; i++) {
+      const x = -420 + i * 170 + r() * 60;
+      const d = 1150 + r() * 250;
+      const h = 260 + r() * 200;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(150 + r() * 80, h, 5, 1), mat);
+      cone.position.set(x, baseHeight(D_MAX) + h / 2 - 60, -d);
+      group.add(cone);
+    }
+  }
+  return group;
+}
+
+function buildStartHut(mats) {
+  const group = new THREE.Group();
+  const x = 11;
+  const d = -12;
+  const y = heightAt(x, d);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3.5), mats.pine);
+  body.position.set(x, y + 1.3, -d);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.6, 4, 1), mats.ink);
+  roof.position.set(x, y + 3.6, -d);
+  roof.rotation.y = Math.PI / 4;
+  body.castShadow = roof.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body, roof);
+  return group;
+}
+
+// --------------------------------------------------------------------------
+// Park zusammensetzen
+// --------------------------------------------------------------------------
+
+/**
+ * Baut den kompletten Park in die Szene.
+ * @returns {{ heightAt, baseHeight, colliders, rails, update, setQuality }}
+ */
+export function buildPark(scene, quality) {
+  const mats = makeMaterials();
+  const root = new THREE.Group();
+  root.name = 'park';
+
+  root.add(buildTerrain(mats));
+  root.add(buildMountains());
+
+  const colliders = [];
+  const rails = [];
+  for (const f of LINE.features) {
+    let built;
+    if (f.type === 'kicker') built = buildKicker(f, mats);
+    else if (f.type === 'box') built = buildBox(f, mats);
+    else built = buildRail(f, mats);
+    root.add(built.group);
+    colliders.push(...built.colliders);
+    if (built.rail) rails.push(built.rail);
+
+    // Nummerntafel vor jedem Feature, abwechselnd links/rechts
+    const dSign = (f.type === 'kicker' ? f.lip - f.length : f.start) - 14;
+    root.add(buildSign(f, dSign, Number(f.num) % 2 ? 1 : -1, mats));
+  }
+
+  // Fahnen an den Kanten der Kicker und am Ziel
+  const flags = [];
+  for (const f of LINE.features) {
+    const d = f.type === 'kicker' ? f.lip : f.start + f.length / 2;
+    const w = f.type === 'kicker' ? f.width / 2 + 2.2 : 3;
+    flags.push(buildFlag(-w, d, mats.signal, mats), buildFlag(w, d, mats.ice, mats));
+  }
+  for (const x of [-12, -4, 4, 12]) flags.push(buildFlag(x, LINE.finish + 6, x < 0 ? mats.signal : mats.ice, mats));
+  for (const fl of flags) {
+    fl.group.traverse((o) => { o.castShadow = true; });
+    root.add(fl.group);
+  }
+
+  root.add(buildNets(mats));
+  root.add(buildGate(0, 'start', mats));
+  root.add(buildGate(LINE.finish, 'finish', mats));
+  root.add(buildStartHut(mats));
+
+  const trees = buildTrees(mats, 900);
+  root.add(trees);
+
+  const lift = buildLift(mats);
+  root.add(lift.group);
+
+  scene.add(root);
+
+  function setQuality(q) {
+    trees.count = Math.min(q.trees, trees.userData.max);
+  }
+  setQuality(quality);
+
+  function update(dt, t) {
+    lift.update(dt);
+    for (const fl of flags) {
+      fl.cloth.rotation.y = Math.sin(t * 2.1 + fl.phase) * 0.35 + Math.sin(t * 5.3 + fl.phase) * 0.08;
+    }
+  }
+
+  return { root, heightAt, baseHeight, colliders, rails, update, setQuality };
+}

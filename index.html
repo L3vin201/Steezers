@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Steezers — v0.1</title>
+  <meta name="description" content="Steezers. Freestyle-Ski im Browser. Prototyp v0.1, Saison 26/27.">
+  <meta name="theme-color" content="#F2EFE8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF4F1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
+
+  <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/hud.css">
+
+  <!-- Three.js fest gepinnt auf r160 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- 3D-Szene (Park) liegt hinter allem -->
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <!-- Schwarzblende zwischen zwei Kamerafahrten (nur Opacity) -->
+  <div class="scene-fade" aria-hidden="true"></div>
+
+  <div id="ui" class="ui">
+
+    <!-- ============ HAUPTMENÜ ============ -->
+    <section class="screen screen--main" data-screen="main" aria-label="Hauptmenü">
+      <h1 class="wordmark" aria-label="Steezers">
+        <span class="wordmark__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
+      </h1>
+
+      <div class="sidenote mono" aria-hidden="true">
+        <span>46°36′N 8°35′E</span><span>Linie A — 5 Features — 470 m</span><span>Park Grauhorn</span>
+      </div>
+
+      <div class="panel panel--main">
+        <header class="panel__head mono">
+          <span>Hauptmenü</span>
+          <span>05 Punkte</span>
+        </header>
+
+        <nav class="menu" aria-label="Hauptmenü">
+          <button class="menu__item" data-action="drive" style="--i:0">
+            <span class="menu__num">01</span><span class="menu__label">Fahren</span>
+          </button>
+          <button class="menu__item is-locked" data-action="build" aria-disabled="true" style="--i:1">
+            <span class="menu__num">02</span><span class="menu__label">Park bauen</span><span class="tag">Bald</span>
+          </button>
+          <button class="menu__item is-locked" data-action="community" aria-disabled="true" style="--i:2">
+            <span class="menu__num">03</span><span class="menu__label">Community</span><span class="tag">Bald</span>
+          </button>
+          <button class="menu__item" data-action="settings" style="--i:3">
+            <span class="menu__num">04</span><span class="menu__label">Einstellungen</span>
+          </button>
+          <button class="menu__item" data-action="controls" style="--i:4">
+            <span class="menu__num">05</span><span class="menu__label">Steuerung</span>
+          </button>
+        </nav>
+
+        <p class="touch-note mono">
+          <strong>Am Computer spielen.</strong>
+          v0.1 braucht Tastatur oder Controller. Das Menü darfst du hier trotzdem anschauen.
+        </p>
+
+        <footer class="panel__foot mono">
+          <span><b>↑↓</b> Wählen</span><span><b>Enter</b> OK</span><span><b>Esc</b> Zurück</span>
+        </footer>
+      </div>
+
+      <!-- Lift-Ticket -->
+      <aside class="ticket" aria-label="Version 0.1, Saison 26/27">
+        <div class="ticket__stub mono">Tageskarte · 26/27</div>
+        <div class="ticket__body">
+          <div class="ticket__row mono"><span>Steezers Park</span><span>Nr. 000 001</span></div>
+          <div class="ticket__main">
+            <span class="ticket__big">v0.1</span>
+            <span class="ticket__meta mono">Prototyp<br>Build 0001</span>
+          </div>
+          <dl class="ticket__grid mono">
+            <div><dt>Saison</dt><dd>26/27</dd></div>
+            <div><dt>Zone</dt><dd>A — E</dd></div>
+            <div><dt>Höhe</dt><dd>2412 m</dd></div>
+          </dl>
+          <div class="ticket__barcode" data-barcode="STZ26270001"></div>
+          <div class="ticket__row ticket__fine mono"><span>STZ 2627 0001 01</span><span>Nicht übertragbar</span></div>
+        </div>
+      </aside>
+
+      <p class="skip-hint mono" aria-hidden="true">Taste drücken — Intro überspringen</p>
+    </section>
+
+    <!-- ============ EINSTELLUNGEN ============ -->
+    <section class="screen screen--sub" data-screen="settings" aria-label="Einstellungen" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Einstellungen</span></h2>
+      <div class="panel panel--sub">
+        <header class="panel__head mono">
+          <span>04 / Einstellungen</span>
+          <span>Speichert automatisch</span>
+        </header>
+        <div class="rows" id="settings-rows"></div>
+        <footer class="panel__foot mono">
+          <span><b>↑↓</b> Wählen</span><span><b>←→</b> Ändern</span><span><b>Esc</b> Zurück</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ============ STEUERUNG ============ -->
+    <section class="screen screen--sub screen--controls" data-screen="controls" aria-label="Steuerung" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Steuerung</span></h2>
+      <div class="panel panel--sub panel--wide">
+        <header class="panel__head mono">
+          <span>05 / Steuerung</span>
+          <span>Infotafel — Linie A</span>
+        </header>
+        <div class="boards" id="boards" tabindex="-1"></div>
+        <div class="rows rows--tail">
+          <button class="row row--action" data-action="back">
+            <span class="row__num">←</span><span class="row__label">Zurück</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAHREN (Platzhalter bis Schritt 2) ============ -->
+    <section class="screen screen--sub" data-screen="drive" aria-label="Fahren" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Am Start</span></h2>
+      <div class="panel panel--sub">
+        <header class="panel__head mono">
+          <span>01 / Fahren</span>
+          <span>Startnummer 001</span>
+        </header>
+        <div class="bib">
+          <span class="bib__num">001</span>
+          <p class="bib__text mono">
+            Die Strecke ist präpariert, die Kamera fährt sie schon ab.<br>
+            Fahrer, Steuerung und Kamera folgen in <b>Schritt 02</b>.
+          </p>
+        </div>
+        <div class="rows rows--tail">
+          <button class="row row--action" data-action="back">
+            <span class="row__num">←</span><span class="row__label">Zurück</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pistenbericht – dünne Infozeile unten, auf allen Screens -->
+    <footer class="infobar mono" aria-label="Pistenbericht">
+      <span class="infobar__tag">Pistenbericht</span>
+      <span>Grauhorn 2412 m ü. M.</span>
+      <span>Temp −7 °C</span>
+      <span>Neuschnee 34 cm</span>
+      <span>Schnee: Pulver</span>
+      <span>Wind NW 12 km/h</span>
+      <span>Lift 1/1 offen</span>
+      <span class="infobar__clock" id="clock">Ortszeit --:--</span>
+    </footer>
+
+    <div class="fps mono" id="fps" hidden>-- FPS</div>
+  </div>
+
+  <!-- Wipe-Übergang -->
+  <div class="wipe" aria-hidden="true">
+    <span class="wipe__meta mono">Steezers / v0.1</span>
+    <span class="wipe__label"></span>
+  </div>
+
+  <!-- Druckkorn über allem -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <noscript><p class="noscript mono">Steezers braucht JavaScript.</p></noscript>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
