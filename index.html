@@ -16,12 +16,13 @@
   <link rel="stylesheet" href="css/menu.css">
   <link rel="stylesheet" href="css/hud.css">
 
-  <!-- Three.js fest gepinnt auf r160 -->
+  <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
   {
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm"
     }
   }
   </script>
@@ -44,24 +45,49 @@
         <span class="brand__meta mono">v0.1 · Season 26/27</span>
       </header>
 
-      <!-- Hauptaktionen links unten -->
-      <nav class="menu" aria-label="Main menu">
-        <button class="menu__item menu__item--play" data-action="drive" style="--i:0">
-          <span class="menu__label">Play</span>
-          <span class="menu__meta mono">Line A · 5 features <span class="keycap">Enter</span></span>
+      <!-- Hub: Karten links unten. Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
+      <nav class="menu hub" aria-label="Main menu">
+        <button class="menu__item card card--park" data-action="parks" style="--i:0">
+          <span class="card__scene" aria-hidden="true">
+            <svg viewBox="0 0 400 140" preserveAspectRatio="xMidYMax slice">
+              <circle class="card__sun" cx="300" cy="62" r="26"/>
+              <path class="card__far" d="M0 140 L0 96 L48 70 L92 92 L150 46 L206 88 L252 64 L318 98 L372 58 L400 74 L400 140 Z"/>
+              <path class="card__near" d="M0 140 L0 118 L70 96 L132 116 L196 84 L262 112 L330 92 L400 108 L400 140 Z"/>
+            </svg>
+          </span>
+          <span class="card__top mono"><span class="card__chip" id="hub-park-num">Park 01</span><span id="hub-park-mood">Golden Hour</span></span>
+          <span class="card__title" id="hub-park-name">Grauhorn</span>
+          <span class="card__meta mono"><span id="hub-park-info">Mixed · 5 features</span><span class="card__link">Change park →</span></span>
         </button>
-        <button class="menu__item" data-action="settings" style="--i:1">
-          <span class="menu__num mono">02</span><span class="menu__label">Settings</span>
+
+        <button class="menu__item card card--locker" data-action="locker" style="--i:1">
+          <span class="card__badge">New</span>
+          <span class="card__icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path d="M17 7l-9 6 4 9 4-2v21h16V20l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z"/></svg>
+          </span>
+          <span class="card__title">Locker</span>
+          <span class="card__meta mono">Fit your rider</span>
         </button>
-        <button class="menu__item" data-action="controls" style="--i:2">
-          <span class="menu__num mono">03</span><span class="menu__label">Controls</span>
+
+        <button class="menu__item card card--controls" data-action="controls" style="--i:2">
+          <span class="card__icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><rect x="5" y="14" width="38" height="22" rx="4"/><path class="card__cut" d="M12 22h6M15 19v6M30 23h2M35 20h2M35 27h2"/></svg>
+          </span>
+          <span class="card__title">Controls</span>
+          <span class="card__meta mono">Keys + pad</span>
         </button>
-        <button class="menu__item is-locked" data-action="locked" aria-disabled="true" style="--i:3">
-          <span class="menu__num mono">04</span><span class="menu__label">Park Builder</span><span class="tag">Soon</span>
+
+        <button class="menu__item card card--ride" data-action="drive" style="--i:3">
+          <span class="card__title">Drop in</span>
+          <span class="card__meta mono"><span id="hub-ride-sub">Grauhorn · Golden Hour</span> <span class="keycap">Enter</span></span>
+          <span class="card__arrow" aria-hidden="true">↗</span>
         </button>
-        <button class="menu__item is-locked" data-action="locked" aria-disabled="true" style="--i:4">
-          <span class="menu__num mono">05</span><span class="menu__label">Community</span><span class="tag">Soon</span>
-        </button>
+
+        <div class="hub__chips">
+          <button class="menu__item chip" data-action="settings" style="--i:4">Settings</button>
+          <button class="menu__item chip is-locked" data-action="builder" style="--i:5">Park Builder <span class="tag">Soon</span></button>
+          <button class="menu__item chip is-locked" data-action="locked" aria-disabled="true" style="--i:6">Community <span class="tag">Soon</span></button>
+        </div>
       </nav>
 
       <p class="touch-note mono">
@@ -83,13 +109,119 @@
           <div class="ticket__body">
             <div class="ticket__row mono"><span>Steezers Park</span><span>26/27</span></div>
             <span class="ticket__big">v0.1</span>
-            <div class="ticket__row ticket__record mono"><span>Personal best</span><b id="record">0</b></div>
+            <div class="ticket__row ticket__record mono"><span id="record-label">Best · Grauhorn</span><b id="record">0</b></div>
             <div class="ticket__barcode" data-barcode="STZ26270001"></div>
           </div>
         </aside>
       </div>
 
       <p class="skip-hint mono" aria-hidden="true">Press any key to skip</p>
+    </section>
+
+    <!-- ============ PARKS (Karte) ============ -->
+    <section class="screen screen--parks" data-screen="parks" aria-label="Choose your park" hidden>
+      <div class="map" id="park-map"></div>
+      <header class="map__head">
+        <span class="map__brand">Steezers</span>
+        <h2 class="map__title">Choose your park</h2>
+      </header>
+      <aside class="map__panel" aria-live="polite">
+        <div class="map__panel-top mono"><span class="card__chip" id="map-num">Park 01</span><span id="map-mood">Golden Hour</span></div>
+        <h3 class="map__name" id="map-name">Grauhorn</h3>
+        <p class="map__desc" id="map-desc"></p>
+        <dl class="map__stats mono">
+          <div><dt>Style</dt><dd id="map-style">Mixed</dd></div>
+          <div><dt>Features</dt><dd id="map-features">5</dd></div>
+          <div><dt>Length</dt><dd id="map-length">440 m</dd></div>
+          <div><dt>Level</dt><dd id="map-level">Medium</dd></div>
+          <div><dt>Your best</dt><dd id="map-best">0</dd></div>
+        </dl>
+        <div class="map__actions">
+          <button class="menu__item card card--ride card--small" data-action="drive" style="--i:3">
+            <span class="card__title">Drop in</span>
+            <span class="card__meta mono"><span>Ride this park</span> <span class="keycap">Enter</span></span>
+            <span class="card__arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="menu__item chip" data-action="back" style="--i:4">← Back</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ============ ACCOUNT ============ -->
+    <section class="screen screen--account" data-screen="account" aria-label="Account" hidden>
+      <div class="acc">
+        <div class="acc__left">
+          <span class="acc__eyebrow mono" id="acc-eyebrow">Steezers account</span>
+          <h2 class="acc__title" id="acc-title">Join the park</h2>
+          <p class="acc__lead" id="acc-lead">One rider, everywhere. Your outfit and your best runs live in your account.</p>
+
+          <!-- Gast: Registrieren / Einloggen -->
+          <div class="acc__guest" id="acc-guest">
+            <div class="seg" role="tablist" aria-label="Account">
+              <button class="menu__item seg__btn is-on" data-action="acc-mode" data-mode="signup" role="tab">Create account</button>
+              <button class="menu__item seg__btn" data-action="acc-mode" data-mode="signin" role="tab">Sign in</button>
+            </div>
+            <form class="acc__form" id="acc-form" novalidate>
+              <label class="field" data-only="signup">
+                <span class="field__label mono">Rider name</span>
+                <input class="field__input" name="username" autocomplete="nickname" maxlength="16" spellcheck="false" placeholder="powder_kid">
+                <span class="field__hint mono" id="acc-name-hint">3–16 letters, numbers or _</span>
+              </label>
+              <label class="field">
+                <span class="field__label mono">Email</span>
+                <input class="field__input" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="you@mail.com">
+              </label>
+              <label class="field">
+                <span class="field__label mono">Password</span>
+                <input class="field__input" name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+              </label>
+              <p class="acc__msg mono" id="acc-msg" role="status"></p>
+              <button class="menu__item card card--ride card--small acc__submit" type="submit" data-action="acc-submit">
+                <span class="card__title" id="acc-submit-label">Create account</span>
+                <span class="card__meta mono"><span id="acc-submit-sub">Free · takes ten seconds</span></span>
+                <span class="card__arrow" aria-hidden="true">↗</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Eingeloggt -->
+          <div class="acc__member" id="acc-member" hidden>
+            <dl class="acc__stats mono" id="acc-stats"></dl>
+            <div class="acc__actions">
+              <span class="acc__sync mono" id="acc-sync">Synced</span>
+              <button class="menu__item chip" data-action="acc-signout">Sign out</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="acc__right">
+          <div class="pass" id="acc-pass">
+            <div class="pass__band">
+              <span class="pass__brand">Steezers</span>
+              <span class="pass__kind mono">Rider pass · 26/27</span>
+            </div>
+            <div class="pass__body">
+              <span class="pass__label mono">Rider</span>
+              <span class="pass__name" id="pass-name">Your name</span>
+              <div class="pass__grid mono">
+                <div><span>No.</span><b id="pass-no">—</b></div>
+                <div><span>Level</span><b id="pass-level">1</b></div>
+                <div><span>Since</span><b id="pass-since">—</b></div>
+              </div>
+              <div class="pass__xp" aria-label="XP"><span class="pass__xp-fill" id="pass-xp"></span></div>
+              <div class="pass__barcode" data-barcode="STZRIDERPASS2627"></div>
+            </div>
+            <span class="pass__stamp" id="pass-stamp">Guest</span>
+          </div>
+          <ul class="perks mono">
+            <li class="is-on"><b>✓</b>Outfit saved to your account</li>
+            <li class="is-on"><b>✓</b>Best runs on every park</li>
+            <li><b>Soon</b>Friends · ride together</li>
+            <li><b>Soon</b>XP &amp; levels</li>
+            <li><b>Soon</b>Build &amp; share your own parks</li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <!-- ============ PAUSE ============ -->
@@ -108,7 +240,7 @@
         </footer>
       </div>
       <aside class="runcard" aria-label="This run">
-        <div class="runcard__head mono"><span>This run</span><span>Line A</span></div>
+        <div class="runcard__head mono"><span>This run</span><span class="js-line-name">Grauhorn</span></div>
         <div class="runcard__score"><span class="mono">Style</span><b id="run-score">0</b></div>
         <dl class="runcard__grid mono">
           <div><dt>Combo</dt><dd id="run-combo">—</dd></div>
@@ -125,7 +257,7 @@
       <h2 class="subtitle"><span class="subtitle__clip">Run complete</span></h2>
       <div class="panel panel--sub panel--results">
         <div class="result">
-          <div class="result__head mono"><span>Line A · Grauhorn Park</span><span id="res-time">0:00</span></div>
+          <div class="result__head mono"><span class="js-line-name">Grauhorn</span><span id="res-time">0:00</span></div>
           <div class="result__score">
             <span class="mono">Style score</span>
             <b id="res-score">0</b>
@@ -197,9 +329,14 @@
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
+        <button class="dock__tab is-locked" data-action="locked">Friends <span class="dock__soon mono">Soon</span></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
+      <button class="dock__tab dock__account" data-action="account" aria-label="Account">
+        <span class="dock__avatar" id="dock-avatar">?</span>
+        <span id="dock-account">Sign in</span>
+      </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
 
@@ -246,18 +383,30 @@
 
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" aria-live="polite" hidden>
-    <div class="loader__top mono"><span>Steezers / v0.1</span><span>Grauhorn Park · 2412 m</span></div>
+    <!-- Key Art: gezeichnete Szene in den Farben des Parks + der eigene Fahrer (3D) -->
+    <div class="loader__art" aria-hidden="true">
+      <svg class="loader__scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+        <circle class="ls-sun" cx="1220" cy="280" r="96"/>
+        <path class="ls-far" d="M0 560 L150 420 L270 500 L430 350 L580 470 L720 380 L880 500 L1020 330 L1180 470 L1320 380 L1470 480 L1600 400 L1600 900 L0 900 Z"/>
+        <path class="ls-cap" d="M430 350 L470 388 L448 386 L430 404 L410 384 L392 388 Z M1020 330 L1062 372 L1040 368 L1020 392 L998 366 L978 372 Z M1320 380 L1352 410 L1334 408 L1320 424 L1306 408 L1290 412 Z"/>
+        <path class="ls-mid" d="M0 660 L170 570 L330 630 L520 530 L700 620 L900 550 L1080 650 L1280 560 L1460 630 L1600 590 L1600 900 L0 900 Z"/>
+        <g class="ls-trees">
+          <path d="M80 700 L104 640 L128 700 Z M140 712 L170 630 L200 712 Z M230 704 L252 652 L274 704 Z M1430 690 L1456 628 L1482 690 Z M1500 700 L1528 640 L1556 700 Z"/>
+        </g>
+        <path class="ls-slope" d="M0 900 L0 790 C 420 770, 920 700, 1600 540 L1600 900 Z"/>
+        <g class="ls-rail">
+          <path class="ls-post" d="M1030 708 L1030 668 M1250 652 L1250 610 M1470 596 L1470 552"/>
+          <path class="ls-tube" d="M990 670 L1540 534"/>
+        </g>
+      </svg>
+      <canvas id="loader-rider"></canvas>
+    </div>
+    <div class="loader__top mono"><span>Steezers / v0.1</span><span id="loader-place">Grauhorn · 2412 m</span></div>
     <div class="loader__main">
-      <span class="loader__kicker mono">Preparing your run</span>
-      <h2 class="loader__title">Line A</h2>
-      <p class="loader__sub mono">5 features — 470 m — powder, −7 °C</p>
-      <ol class="loader__list mono">
-        <li>01 Kicker S</li>
-        <li>02 Box</li>
-        <li>03 Kicker M</li>
-        <li>04 Rail</li>
-        <li>05 Kicker L</li>
-      </ol>
+      <span class="loader__kicker mono" id="loader-mood">Golden Hour</span>
+      <h2 class="loader__title">Steezers</h2>
+      <p class="loader__sub" id="loader-line">Park 01 — Grauhorn</p>
+      <ol class="loader__list mono" id="loader-list"></ol>
     </div>
     <div class="loader__foot">
       <div class="loader__row mono"><span class="loader__step" id="loader-step">Grooming the slope …</span><span id="loader-pct">00 %</span></div>

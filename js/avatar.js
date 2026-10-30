@@ -132,3 +132,78 @@ export class Avatar {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+// ==========================================================================
+// KeyArt – der eigene Fahrer im Sprung für den Ladebildschirm.
+// Gleiches Modell und Outfit wie im Spiel, Licht in den Farben der Stimmung
+// des gewählten Parks. Hintergrund ist eine gezeichnete Szene (CSS/SVG).
+// ==========================================================================
+
+export class KeyArt {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+
+    this.scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+    this.camera.position.set(0, 1.3, 6.4);
+    this.camera.lookAt(0, 1.15, 0);
+
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.8);
+    this.key = new THREE.DirectionalLight(0xffffff, 2.8);
+    this.key.position.set(3, 3, 3);
+    this.rim = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.rim.position.set(-3, 2, -3);
+    this.scene.add(this.hemi, this.key, this.rim);
+
+    this.rig = buildRider(outfit.get());
+    this.rig.root.traverse((o) => {
+      if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.5;
+    });
+    outfit.subscribe((o) => applyOutfit(this.rig, o));
+    this.scene.add(this.rig.root);
+
+    // Japan-Grab, Ski gekreuzt, leicht nach vorne gekippt
+    this.pose = {
+      ...basePose(), crouch: 0.3, tuckLegs: 0.85, lean: 0.55, twist: -0.3,
+      lsx: 1.25, lsz: 0.5, lel: 0.2, rsx: -0.3, rsz: 0.9, rel: 0.4, legBack: 0.55, skiSplay: 0.18,
+    };
+    this.t = 0;
+  }
+
+  /** Licht an die Stimmung des Parks anpassen */
+  setMood(mood) {
+    this.key.color.setHex(mood.sun.color);
+    this.hemi.color.setHex(mood.hemi.sky);
+    this.hemi.groundColor.setHex(mood.hemi.ground);
+    this.rim.color.setHex(mood.sky.horizon);
+  }
+
+  render(dt) {
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w) return;
+    if (w !== this._w || h !== this._h) {
+      this._w = w;
+      this._h = h;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+    this.t += dt;
+    // Langsames Schweben, als hinge er in der Luft
+    const root = this.rig.root;
+    root.rotation.y = 2.4 + Math.sin(this.t * 0.5) * 0.12;
+    root.position.y = Math.sin(this.t * 1.1) * 0.04;
+    this.rig.pivot.rotation.set(-0.22 + Math.sin(this.t * 0.7) * 0.03, 0, 0.28);
+    applyPose(this.rig, this.pose);
+    this.renderer.render(this.scene, this.camera);
+  }
+}

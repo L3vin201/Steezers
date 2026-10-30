@@ -26,6 +26,18 @@ Debug: `http://localhost:8080/?cam=0.5` startet die Menü-Kamerafahrt in der Mit
 
 Statischer Ordner, läuft so wie er ist auf Vercel, Netlify oder Cloudflare Pages (kein Build-Befehl, Output-Verzeichnis = Projektwurzel).
 
+## Accounts (Supabase)
+
+Ohne Einrichtung läuft das Spiel normal, die Account-Seite zeigt dann „bald“.
+So schaltest du Accounts ein:
+
+1. In Supabase: **SQL Editor → New query**, den Inhalt von `supabase/schema.sql` einfügen und **Run**.
+   Das legt die Tabelle `profiles` (Name, Outfit, Bestwerte, XP) mit Row Level Security an.
+2. **Project Settings → API**: Project URL und den `anon` / `publishable` Key in `js/config.js` eintragen.
+   Der Key darf öffentlich sein, den Zugriff regeln die Policies.
+3. **Authentication → URL Configuration**: Vercel-Adressen (Produktion + Vorschau) als Site URL / Redirect URLs eintragen,
+   damit der Bestätigungslink aus der E-Mail zurück ins Spiel führt.
+
 ## Spielen
 
 - **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
@@ -49,6 +61,11 @@ js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, T
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
+js/lines.js       Parks (Lines) und ihre Stimmung (Tageszeit, Licht, Farben)
+js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
+js/config.js      Supabase-URL und Key
+supabase/schema.sql   Datenbank für Accounts
+js/parkmap.js     gezeichnete Bergkarte für die Parkauswahl
 assets/models/rider.glb   Fahrer-Modell (Blender, mit Skelett)
 tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der Datei)
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)

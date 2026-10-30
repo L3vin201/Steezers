@@ -1,5 +1,5 @@
 // ==========================================================================
-// park.js – Gelände und Park "Grauhorn", Linie A
+// park.js – Gelände und Park der gewählten Line (siehe lines.js)
 //
 // Koordinaten: Die Strecke läuft bergab in Richtung -Z.
 // "d" = Distanz entlang der Linie in Metern (d = -z). Start bei d = 0.
@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LINES, MOODS } from './lines.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 export const COLORS = {
@@ -21,19 +22,12 @@ export const COLORS = {
   sky: 0xD3E0E2, // snow + ice gemischt: Himmel & Nebel
 };
 
-// Die Linie – Reihenfolge der Features von oben nach unten
-export const LINE = {
-  start: 0,
-  finish: 440,
-  end: 470,
-  features: [
-    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 32, speed: 10 },
-    { id: 'box', type: 'box', num: '02', name: 'Box', start: 138, length: 12, height: 0.5, width: 0.7 },
-    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 44, speed: 12 },
-    { id: 'rail', type: 'rail', num: '04', name: 'Rail', start: 272, length: 14, height: 0.8 },
-    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 52, speed: 13 },
-  ],
-};
+// Die aktuelle Line – wird von setLine aus lines.js befüllt. Das Objekt
+// bleibt dasselbe (andere Module importieren es), nur der Inhalt wechselt.
+export const LINE = { id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [] };
+
+// Dunst-Farbe der Berge (= Nebelfarbe der Stimmung)
+let HAZE = new THREE.Color(COLORS.sky);
 
 // --------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -92,12 +86,28 @@ const D_MAX = 1000;
 const STEP = 0.5;
 const SAMPLES = Math.round((D_MAX - D_MIN) / STEP) + 1;
 const profile = new Float32Array(SAMPLES);
+let PROFILE_OFFSET = 0;
 
-for (let i = 1; i < SAMPLES; i++) {
-  const d = D_MIN + i * STEP;
-  profile[i] = profile[i - 1] - slopeAt(d - STEP / 2) * STEP;
+function computeProfile() {
+  for (let i = 1; i < SAMPLES; i++) {
+    const d = D_MIN + i * STEP;
+    profile[i] = profile[i - 1] - slopeAt(d - STEP / 2) * STEP;
+  }
+  PROFILE_OFFSET = 0;
+  PROFILE_OFFSET = sampleProfile(0);
 }
-const PROFILE_OFFSET = sampleProfile(0);
+
+/** Line wechseln: Features übernehmen, Höhenprofil neu rechnen */
+export function setLine(def) {
+  Object.assign(LINE, {
+    id: def.id, name: def.name, alt: def.alt, mood: def.mood,
+    start: 0, finish: def.finish, end: def.end,
+    features: def.features.map((f) => ({ ...f })),
+  });
+  HAZE = new THREE.Color(MOODS[def.mood].fog.color);
+  computeProfile();
+}
+setLine(LINES[0]);
 
 function sampleProfile(d) {
   const f = (clamp(d, D_MIN, D_MAX) - D_MIN) / STEP;
@@ -512,7 +522,7 @@ function featureSign(f) {
     g.font = `400 96px ${DISPLAY}`;
     g.fillText(f.name.toUpperCase(), 34, 530);
     g.font = `500 28px ${MONO}`;
-    g.fillText(`LINE A — ${f.type.toUpperCase()}`, 36, 590);
+    g.fillText(`${LINE.name.toUpperCase()} — ${f.type.toUpperCase()}`, 36, 590);
     g.fillStyle = HEX(COLORS.signal);
     g.fillRect(w - 96, 34, 62, 62);
   });
@@ -529,7 +539,7 @@ function bannerTexture(kind) {
       g.fillText('STEEZERS PARK', 50, h / 2 + 6);
       g.font = `500 42px ${MONO}`;
       g.textAlign = 'right';
-      g.fillText('START — LINE A — 2412 M', w - 160, h / 2);
+      g.fillText(`START — ${LINE.name.toUpperCase()} — ${LINE.alt} M`, w - 160, h / 2);
       g.fillStyle = HEX(COLORS.signal);
       g.fillRect(w - 120, 0, 120, h);
     } else {
@@ -890,8 +900,8 @@ function buildMountains() {
   for (const L of layers) {
     // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: L.fog });
-    mat.color = new THREE.Color(0xffffff).lerp(new THREE.Color(COLORS.sky), L.haze);
-    mat.emissive = new THREE.Color(COLORS.sky).multiplyScalar(L.haze * 0.6);
+    mat.color = new THREE.Color(0xffffff).lerp(HAZE, L.haze);
+    mat.emissive = HAZE.clone().multiplyScalar(L.haze * 0.6);
     for (let i = 0; i < L.count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (L.dist[0] + r() * (L.dist[1] - L.dist[0]));
@@ -939,61 +949,122 @@ function buildStartHut(mats) {
  * Baut den kompletten Park in die Szene.
  * @returns {{ heightAt, baseHeight, colliders, rails, update, setQuality }}
  */
+// Laternen entlang der Piste (nur bei Abendstimmung): leuchtender Kopf + weicher Lichthof
+function buildLamps(mats) {
+  const group = new THREE.Group();
+  const glowTex = canvasTexture(128, 128, (g, w, h) => {
+    const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, 'rgba(255,220,170,1)');
+    grad.addColorStop(0.25, 'rgba(255,190,120,0.55)');
+    grad.addColorStop(1, 'rgba(255,170,100,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  });
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+  const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5, 6);
+  const bulbGeo = new THREE.SphereGeometry(0.22, 10, 8);
+  for (let d = 10; d <= LINE.finish + 20; d += 34) {
+    for (const side of [-1, 1]) {
+      const x = side * 20.5;
+      const y = heightAt(x, d);
+      const pole = new THREE.Mesh(poleGeo, mats.ink);
+      pole.position.set(x, y + 2.5, -d);
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(x - side * 0.5, y + 5, -d);
+      const glow = new THREE.Sprite(glowMat);
+      glow.position.copy(bulb.position);
+      glow.scale.set(4.5, 4.5, 1);
+      group.add(pole, bulb, glow);
+    }
+  }
+  return group;
+}
+
+/**
+ * Park bauen. load(line) baut alles für eine andere Line neu; colliders und
+ * rails bleiben dieselben Arrays (Spieler und Spiel halten Referenzen).
+ * @returns {{ heightAt, baseHeight, colliders, rails, update, setQuality, load }}
+ */
 export function buildPark(scene, quality) {
-  const mats = makeMaterials();
-  const root = new THREE.Group();
-  root.name = 'park';
-
-  root.add(buildTerrain(mats));
-  root.add(buildMountains());
-  root.add(buildRocks());
-
   const colliders = [];
   const rails = [];
-  for (const f of LINE.features) {
-    let built;
-    if (f.type === 'kicker') built = buildKicker(f, mats);
-    else if (f.type === 'box') built = buildBox(f, mats);
-    else built = buildRail(f, mats);
-    root.add(built.group);
-    colliders.push(...built.colliders);
-    if (built.rail) rails.push(built.rail);
+  let root = null;
+  let flags = [];
+  let trees = null;
+  let lift = null;
+  let q = quality;
 
-    // Nummerntafel vor jedem Feature, abwechselnd links/rechts
-    const dSign = (f.type === 'kicker' ? f.lip - f.length : f.start) - 14;
-    root.add(buildSign(f, dSign, Number(f.num) % 2 ? 1 : -1, mats));
+  function dispose(obj) {
+    obj.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of mats) {
+        if (m.map) m.map.dispose();
+        if (m.bumpMap) m.bumpMap.dispose();
+        m.dispose();
+      }
+    });
   }
 
-  // Fahnen an den Kanten der Kicker und am Ziel
-  const flags = [];
-  for (const f of LINE.features) {
-    const d = f.type === 'kicker' ? f.lip : f.start + f.length / 2;
-    const w = f.type === 'kicker' ? f.width / 2 + 2.2 : 3;
-    flags.push(buildFlag(-w, d, mats.signal, mats), buildFlag(w, d, mats.ice, mats));
+  function build() {
+    const mats = makeMaterials();
+    root = new THREE.Group();
+    root.name = 'park';
+    colliders.length = 0;
+    rails.length = 0;
+
+    root.add(buildTerrain(mats));
+    root.add(buildMountains());
+    root.add(buildRocks());
+
+    for (const f of LINE.features) {
+      let built;
+      if (f.type === 'kicker') built = buildKicker(f, mats);
+      else if (f.type === 'box') built = buildBox(f, mats);
+      else built = buildRail(f, mats);
+      root.add(built.group);
+      colliders.push(...built.colliders);
+      if (built.rail) rails.push(built.rail);
+
+      // Nummerntafel vor jedem Feature, abwechselnd links/rechts
+      const dSign = (f.type === 'kicker' ? f.lip - f.length : f.start) - 14;
+      root.add(buildSign(f, dSign, Number(f.num) % 2 ? 1 : -1, mats));
+    }
+
+    // Fahnen an den Kanten der Kicker und am Ziel
+    flags = [];
+    for (const f of LINE.features) {
+      const d = f.type === 'kicker' ? f.lip : f.start + f.length / 2;
+      const w = f.type === 'kicker' ? f.width / 2 + 2.2 : 3;
+      flags.push(buildFlag(-w, d, mats.signal, mats), buildFlag(w, d, mats.ice, mats));
+    }
+    for (const x of [-12, -4, 4, 12]) flags.push(buildFlag(x, LINE.finish + 6, x < 0 ? mats.signal : mats.ice, mats));
+    for (const fl of flags) {
+      fl.group.traverse((o) => { o.castShadow = true; });
+      root.add(fl.group);
+    }
+
+    root.add(buildNets(mats));
+    root.add(buildGate(0, 'start', mats));
+    root.add(buildGate(LINE.finish, 'finish', mats));
+    root.add(buildStartHut(mats));
+    if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats));
+
+    trees = buildTrees(mats, 900);
+    root.add(trees);
+
+    lift = buildLift(mats);
+    root.add(lift.group);
+
+    scene.add(root);
+    setQuality(q);
   }
-  for (const x of [-12, -4, 4, 12]) flags.push(buildFlag(x, LINE.finish + 6, x < 0 ? mats.signal : mats.ice, mats));
-  for (const fl of flags) {
-    fl.group.traverse((o) => { o.castShadow = true; });
-    root.add(fl.group);
-  }
 
-  root.add(buildNets(mats));
-  root.add(buildGate(0, 'start', mats));
-  root.add(buildGate(LINE.finish, 'finish', mats));
-  root.add(buildStartHut(mats));
-
-  const trees = buildTrees(mats, 900);
-  root.add(trees);
-
-  const lift = buildLift(mats);
-  root.add(lift.group);
-
-  scene.add(root);
-
-  function setQuality(q) {
+  function setQuality(quality2) {
+    q = quality2;
     trees.count = Math.min(q.trees, trees.userData.max);
   }
-  setQuality(quality);
 
   function update(dt, t) {
     lift.update(dt);
@@ -1002,5 +1073,15 @@ export function buildPark(scene, quality) {
     }
   }
 
-  return { root, heightAt, baseHeight, colliders, rails, update, setQuality };
+  function load(def) {
+    if (root) {
+      scene.remove(root);
+      dispose(root);
+    }
+    setLine(def);
+    build();
+  }
+
+  build();
+  return { get root() { return root; }, heightAt, baseHeight, colliders, rails, update, setQuality, load };
 }

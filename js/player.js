@@ -101,13 +101,16 @@ function snapGoal(angle, vel, step, back) {
 
 // Respawn-Punkte: Start und kurz vor jedem Feature.
 // "reached" = ab hier gilt das Feature als angefahren.
-const CHECKPOINTS = [
-  { d: LINE.start, reached: -Infinity, speed: 0 },
-  ...LINE.features.map((f) => {
-    const start = f.type === 'kicker' ? f.lip - f.length : f.start;
-    return { d: start - 32, reached: start - 2, speed: f.speed || 10 };
-  }),
-];
+// Als Funktion, weil die Line wechseln kann.
+function checkpoints() {
+  return [
+    { d: LINE.start, reached: -Infinity, speed: 0 },
+    ...LINE.features.map((f) => {
+      const start = f.type === 'kicker' ? f.lip - f.length : f.start;
+      return { d: start - 32, reached: start - 2, speed: f.speed || 10 };
+    }),
+  ];
+}
 
 // ==========================================================================
 // Figur – Freeskier mit richtiger Skikleidung
@@ -718,8 +721,9 @@ export class Player {
   /** Respawn am letzten Feature, das man erreicht hat */
   respawn(manual = false) {
     const furthest = this.maxD;
-    let cp = CHECKPOINTS[0];
-    for (const c of CHECKPOINTS) if (c.reached <= furthest) cp = c;
+    const cps = checkpoints();
+    let cp = cps[0];
+    for (const c of cps) if (c.reached <= furthest) cp = c;
     this.reset(cp.d, cp.speed);
     this.maxD = furthest;
     this.events.push({ type: 'respawn', manual });

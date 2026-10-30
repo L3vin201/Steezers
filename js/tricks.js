@@ -11,6 +11,8 @@
 // - Sturz = Topf weg + Strafpunkte. Wer zu viel will, verliert alles.
 // ==========================================================================
 
+import { LINE } from './park.js';
+
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
@@ -65,21 +67,31 @@ function spinPoints(deg) {
 
 const round10 = (n) => Math.round(n / 10) * 10;
 
-export function loadBest() {
+// Bestwert je Line (die erste Line behält den alten Schlüssel)
+const bestKey = (lineId) => (!lineId || lineId === 'grauhorn' ? BEST_KEY : `${BEST_KEY}.${lineId}`);
+
+export function loadBest(lineId = LINE.id) {
   try {
-    const v = Number(localStorage.getItem(BEST_KEY));
+    const v = Number(localStorage.getItem(bestKey(lineId)));
     return Number.isFinite(v) ? v : 0;
   } catch (err) {
     return 0;
   }
 }
 
-function saveBest(v) {
+/** Bestwert lokal speichern (auch vom Account-Abgleich genutzt) */
+export function storeBest(lineId, v) {
   try {
-    localStorage.setItem(BEST_KEY, String(v));
+    localStorage.setItem(bestKey(lineId), String(v));
   } catch (err) {
     // Speicher nicht verfügbar – Bestwert gilt nur für diese Sitzung
   }
+}
+
+function saveBest(v) {
+  storeBest(LINE.id, v);
+  // Account (falls eingeloggt) hört mit und speichert online
+  window.dispatchEvent(new CustomEvent('steezers:best', { detail: { lineId: LINE.id, score: v } }));
 }
 
 // --------------------------------------------------------------------------
@@ -121,6 +133,7 @@ export class TrickSystem {
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
     this.maxMult = 1;        // höchster gebuchter Combo-Multiplikator
+    this.best = loadBest();  // Line kann gewechselt haben
     this.prevBest = this.best;
     this.finished = false;
   }
