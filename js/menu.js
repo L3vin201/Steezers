@@ -202,7 +202,7 @@ export class Menu {
         this._deny(el);
         break;
       case 'home':
-        if (this.current !== 'main' && this.stack.length > 1) this.back();
+        this.openTab('main');
         break;
       case 'resume':
         this.resume();
@@ -217,7 +217,9 @@ export class Menu {
       case 'settings':
       case 'controls':
       case 'locker':
-        this.open(action);
+        // Aus der unteren Leiste: Tab wechseln statt Screens zu stapeln
+        if (el && el.classList.contains('dock__tab')) this.openTab(action);
+        else this.open(action);
         break;
       case 'random':
         outfit.randomize();
@@ -253,6 +255,17 @@ export class Menu {
     audio.play('confirm');
     await this._transition(WIPE_LABELS[name], () => {
       this.stack.push(name);
+      this._show(name);
+    });
+  }
+
+  /** Tab der unteren Leiste öffnen: Home, Locker oder Settings liegen direkt über dem Hauptmenü */
+  async openTab(name) {
+    if (this.busy || this.inGame || this.current === name || !this.screens[name]) return;
+    if (this.current === 'main') this.lastMainFocus = document.activeElement;
+    audio.play('confirm');
+    await this._transition(WIPE_LABELS[name], () => {
+      this.stack = name === 'main' ? ['main'] : ['main', name];
       this._show(name);
     });
   }
@@ -415,7 +428,7 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' ? 'locker' : 'home';
+    const tab = name === 'locker' || name === 'settings' ? name : 'home';
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
