@@ -21,8 +21,16 @@ const fadeEl = document.querySelector('.scene-fade');
 const fpsEl = document.getElementById('fps');
 const clockEl = document.getElementById('clock');
 
-const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-if (isTouch) document.body.classList.add('is-touch');
+// Nur echte Touch-Geräte ohne Maus (Laptops mit Touchscreen haben eine Maus).
+// Sobald eine Taste gedrückt wird, ist klar: Tastatur vorhanden → Hinweis weg.
+const touchState = { on: !window.matchMedia('(any-pointer: fine)').matches };
+if (touchState.on) {
+  document.body.classList.add('is-touch');
+  window.addEventListener('keydown', () => {
+    touchState.on = false;
+    document.body.classList.remove('is-touch');
+  }, { once: true });
+}
 
 // --------------------------------------------------------------------------
 // Schriften abwarten (Canvas-Texturen im Park nutzen Anton/Plex Mono),
@@ -140,7 +148,7 @@ async function boot() {
   };
 
   const menu = new Menu(ui, {
-    isTouch,
+    touchState,
     onStartGame: () => {
       mode = 'game';
       setMenuLook(false);

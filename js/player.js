@@ -47,16 +47,12 @@ export const TUNING = {
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 5.2,         // rad/s (~300°/s)
-  spinInit: 20,         // wie schnell man die Drehung beim Absprung aufbaut
-  flipMax: 3.6,         // ~1 Flip in 1.7 s
-  flipInit: 9,          // Flips baut man langsamer auf als Spins (ganzer Körper)
-  initWindow: 0.4,      // Sekunden nach dem Absprung, in denen man Drehung einleiten kann
-  airBoost: 1.2,        // gleiche Richtung halten: leicht schneller (rad/s²)
-  airCheck: 5,          // Gegenrichtung: Drehung abbremsen (rad/s²)
-  spotAccel: 6,         // Landung anvisieren: Korrektur der Drehung kurz vor dem Aufsetzen (rad/s²)
-  spotWindow: 0.9,      // so viele Sekunden vor der Landung wird korrigiert
-  spotRange: 1.2,       // max. Abweichung (rad, ~70°), die man noch retten kann
+  spinMax: 5.0,         // rad/s (~290°/s) solange A/D gehalten wird
+  spinAccel: 24,        // wie schnell die Drehung anläuft
+  flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
+  flipAccel: 18,
+  stopAccel: 30,        // Loslassen: Drehung stoppt so schnell auf der nächsten Stellung
+  snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
   airDrag: 0.0025,
   // Landung
   landYaw: THREE.MathUtils.degToRad(50),
@@ -87,6 +83,17 @@ const damp = (current, target, rate, dt) => current + (target - current) * (1 - 
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
+
+/**
+ * Nächste saubere Stellung in Drehrichtung (Vielfaches von step).
+ * back: knapp überdreht (weniger als dieser Anteil) → zurück statt weiter.
+ */
+function snapGoal(angle, vel, step, back) {
+  const k = angle / step;
+  if (vel > 0.3) return Math.ceil(k - back) * step;
+  if (vel < -0.3) return Math.floor(k + back) * step;
+  return Math.round(k) * step;
+}
 
 // Respawn-Punkte: Start und kurz vor jedem Feature.
 // "reached" = ab hier gilt das Feature als angefahren.
@@ -635,6 +642,8 @@ export class Player {
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
+    this._spinGoal = 0;
+    this._flipGoal = 0;
     // Tasten, die schon vor der Kante gehalten wurden (Carven mit A/D, Hocke mit W),
     // lösen keine Drehung aus. Erst loslassen und neu drücken.
     this._steerLock = (this._prevSteer || 0) !== 0;
@@ -667,32 +676,31 @@ export class Player {
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
 
-    // Drehimpuls: Einleiten nur kurz nach dem Absprung, danach nur noch
-    // leicht verstärken (gleiche Richtung) oder abbremsen (Gegenrichtung).
-    const early = this.airTime < T.initWindow;
-    const tLand = this._timeToLand();
+    // Direkte Steuerung: Taste halten = drehen, loslassen = Drehung stoppt
+    // auf der nächsten sauberen Stellung (Spin: 180er-Schritte, Flip: aufrecht).
+    // Tasten, die schon vor der Kante gehalten wurden, zählen erst nach Loslassen.
     if (this._steerLock && c.steer === 0) this._steerLock = false;
     if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
     const steerIn = this._steerLock ? 0 : c.steer;
     const pitchIn = this._pitchLock ? 0 : c.pitch;
-    const spinIn = -steerIn;
-    if (spinIn !== 0) {
-      const same = Math.sign(spinIn) === Math.sign(this.spinVel) || this.spinVel === 0;
-      if (early) this.spinVel = approach(this.spinVel, spinIn * T.spinMax, T.spinInit * dt);
-      else if (same) this.spinVel = approach(this.spinVel, Math.sign(spinIn) * T.spinMax * 1.15, T.airBoost * dt);
-      else this.spinVel = approach(this.spinVel, 0, T.airCheck * dt);
+
+    if (steerIn !== 0) {
+      this.spinVel = approach(this.spinVel, -steerIn * T.spinMax, T.spinAccel * dt);
+      this._spinGoal = null;
     } else {
-      this.spinVel = this._spot(this.spin, this.spinVel, Math.PI, tLand, dt);
+      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, T.snapBack);
+      const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -T.spinMax, T.spinMax);
+      this.spinVel = approach(this.spinVel, want, T.stopAccel * dt);
     }
     this.spin += this.spinVel * dt;
 
-    if (pitchIn !== 0 && this.airTime > 0.04) {
-      const same = Math.sign(pitchIn) === Math.sign(this.flipVel) || this.flipVel === 0;
-      if (early) this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipInit * dt);
-      else if (same) this.flipVel = approach(this.flipVel, Math.sign(pitchIn) * T.flipMax * 1.15, T.airBoost * dt);
-      else this.flipVel = approach(this.flipVel, 0, T.airCheck * dt);
-    } else if (this.airTime > T.initWindow) {
-      this.flipVel = this._spot(this.flip, this.flipVel, TAU, tLand, dt);
+    if (pitchIn !== 0) {
+      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
+      this._flipGoal = null;
+    } else {
+      if (this._flipGoal == null) this._flipGoal = snapGoal(this.flip, this.flipVel, TAU, T.snapBack);
+      const want = THREE.MathUtils.clamp((this._flipGoal - this.flip) * 6, -T.flipMax, T.flipMax);
+      this.flipVel = approach(this.flipVel, want, T.stopAccel * dt);
     }
     this.flip += this.flipVel * dt;
 
@@ -712,36 +720,6 @@ export class Player {
 
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     if (this.pos.y <= h && this.vel.y <= 0.5) this._land(h, this._n);
-  }
-
-  /**
-   * "Spotting": Ohne Input schätzt der Fahrer, wann er landet und wo seine
-   * Drehung dann stehen würde, und korrigiert kurz vor der Landung leicht auf
-   * die nächste saubere Stellung. Grob richtig muss die Drehung trotzdem sein.
-   */
-  _spot(angle, vel, step, tLand, dt) {
-    const T = TUNING;
-    if (tLand > T.spotWindow || tLand < 0.03) return vel;
-    const projected = angle + vel * tLand;
-    const goal = Math.round(projected / step) * step;
-    if (Math.abs(goal - projected) > T.spotRange * (step > Math.PI ? 1.35 : 1)) return vel;
-    const want = (goal - angle) / tLand;
-    return approach(vel, want, T.spotAccel * dt);
-  }
-
-  /** Grobe Vorhersage: wann trifft die Flugbahn das Gelände? (Sekunden) */
-  _timeToLand() {
-    const g = TUNING.gravity;
-    const h = 0.04;
-    let px = this.pos.x, py = this.pos.y, pz = this.pos.z, vy = this.vel.y;
-    for (let t = h; t <= 1.5; t += h) {
-      px += this.vel.x * h;
-      pz += this.vel.z * h;
-      vy -= g * h;
-      py += vy * h;
-      if (py <= this.park.heightAt(px, -pz)) return t;
-    }
-    return 99;
   }
 
   _land(h, n) {
