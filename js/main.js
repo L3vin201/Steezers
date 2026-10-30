@@ -12,6 +12,7 @@ import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar } from './avatar.js';
+import { loadRiderModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 
@@ -215,6 +216,12 @@ async function boot() {
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
+  // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
+  try {
+    await loadRiderModel();
+  } catch (err) {
+    console.warn('Rider model not loaded, using fallback', err);
+  }
   game = new Game({
     scene,
     park,
@@ -238,7 +245,7 @@ async function boot() {
   // Umgebungslicht dezent halten (sonst wirkt alles wie Plastik)
   scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    for (const m of mats) if (m.isMeshStandardMaterial) m.envMapIntensity = m.metalness > 0.5 ? 1 : 0.5;
+    for (const m of mats) if (m.isMeshStandardMaterial && !m.userData.keepEnv) m.envMapIntensity = m.metalness > 0.5 ? 1 : 0.5;
   });
 
   // --- Grafikqualität anwenden -------------------------------------------

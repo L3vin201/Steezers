@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildRider, basePose, applyPose, applyOutfit } from './player.js';
+import { buildRider, basePose, applyPose, applyOutfit, syncRig } from './player.js';
 import { COLORS } from './park.js';
 import { outfit } from './outfit.js';
 
@@ -59,7 +59,7 @@ export class Avatar {
     this.rig = buildRider(outfit.get());
     this.rig.root.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
-      if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.6;
+      if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
     });
     outfit.subscribe((o) => applyOutfit(this.rig, o));
     this.scene.add(this.rig.root);
@@ -127,6 +127,7 @@ export class Avatar {
     p.twist = Math.sin(this.t * 0.45) * 0.08;
     applyPose(this.rig, p);
     this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
+    syncRig(this.rig);
 
     this.renderer.render(this.scene, this.camera);
   }
