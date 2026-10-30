@@ -1,10 +1,11 @@
 // ==========================================================================
 // camera.js – Kameras
-// MenuCamera: filmische Fahrt durch den Park (Intro eines Ski-Movies).
-// Die Verfolgerkamera hinter dem Fahrer kommt in Schritt 02 dazu.
+// MenuCamera:  filmische Fahrt durch den Park (Intro eines Ski-Movies).
+// ChaseCamera: Third-Person hinter dem Fahrer, weich nachgeführt.
 // ==========================================================================
 
 import * as THREE from 'three';
+import { cameraDistanceMeters } from './settings.js';
 
 // Einstellungen der Fahrt: [x, Höhe über Gelände, d] für Position und Blickziel.
 // d = Distanz entlang der Linie (bergab).
@@ -72,5 +73,88 @@ export class MenuCamera {
     // Blende zum Schnitt am Ende/Anfang
     const u = this.u;
     this.fade = u < FADE ? 1 - u / FADE : u > 1 - FADE ? (u - (1 - FADE)) / FADE : 0;
+  }
+}
+
+// ==========================================================================
+// Verfolgerkamera
+// Folgt der Fahrtrichtung (nicht der Körperdrehung), damit Spins sichtbar
+// bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
+// ==========================================================================
+
+const FOV_BASE = 60;
+const FOV_FAST = 13;     // zusätzliche Grad bei Höchsttempo
+const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+
+export class ChaseCamera {
+  constructor(park) {
+    this.park = park;
+    this.pos = new THREE.Vector3();
+    this.look = new THREE.Vector3();
+    this.dir = new THREE.Vector3(0, 0, -1);
+    this.focus = new THREE.Vector3();
+    this.fov = FOV_BASE;
+    this.airBlend = 0;
+    this._desired = new THREE.Vector3();
+    this._lookTarget = new THREE.Vector3();
+    this._tmp = new THREE.Vector3();
+    this._needsSnap = true;
+  }
+
+  /** Beim Start/Respawn ohne Nachziehen direkt hinter den Fahrer setzen */
+  snap() {
+    this._needsSnap = true;
+  }
+
+  update(dt, camera, player, distSetting) {
+    const speed = player.speed;
+    const air = player.state === 'air';
+    this.airBlend = damp(this.airBlend, air ? 1 : 0, air ? 2.5 : 4, dt);
+
+    // Fahrtrichtung horizontal; bei Stillstand das Heading
+    const v = this._tmp.set(player.vel.x, 0, player.vel.z);
+    if (v.lengthSq() > 1) v.normalize();
+    else v.set(-Math.sin(player.heading), 0, -Math.cos(player.heading));
+    if (this._needsSnap) this.dir.copy(v);
+    else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
+
+    const dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.04;
+    const height = 1.4 + dist * 0.3 + this.airBlend * 1.0;
+
+    this._desired.copy(player.pos).addScaledVector(this.dir, -dist);
+    this._desired.y += height;
+    // Nie unter den Schnee
+    const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
+    if (this._desired.y < ground) this._desired.y = ground;
+
+    this._lookTarget.copy(player.pos).addScaledVector(this.dir, 2.5);
+    this._lookTarget.y += 1.0 - this.airBlend * 0.3;
+
+    if (this._needsSnap) {
+      this.pos.copy(this._desired);
+      this.look.copy(this._lookTarget);
+      this._needsSnap = false;
+    } else {
+      // Horizontal straff, vertikal weicher (Landungen federn)
+      const k = 1 - Math.exp(-dt * (air ? 8 : 9));
+      this.pos.x += (this._desired.x - this.pos.x) * k;
+      this.pos.z += (this._desired.z - this.pos.z) * k;
+      this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (air ? 2.5 : 5)));
+      if (this.pos.y < ground) this.pos.y = ground;
+      this.look.lerp(this._lookTarget, 1 - Math.exp(-dt * 10));
+    }
+
+    camera.position.copy(this.pos);
+    camera.lookAt(this.look);
+
+    // FOV steigt mit dem Tempo
+    const fast = THREE.MathUtils.clamp((speed - 8) / 18, 0, 1);
+    this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST, 3, dt);
+    if (Math.abs(camera.fov - this.fov) > 0.01) {
+      camera.fov = this.fov;
+      camera.updateProjectionMatrix();
+    }
+
+    this.focus.copy(player.pos);
   }
 }

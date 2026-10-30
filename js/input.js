@@ -1,7 +1,7 @@
 // ==========================================================================
 // input.js – Tastatur & Gamepad
-// Liefert Menü-Aktionen (up/down/left/right/confirm/back/any) und hält den
-// Tastenzustand für das Spiel (ab Schritt 02).
+// Liefert Menü-Aktionen (up/down/left/right/confirm/back/any) und den
+// Steuerzustand fürs Fahren (gameControls).
 // ==========================================================================
 
 // Tastenbelegung – Grundlage für die Steuerungs-Infotafel.
@@ -20,7 +20,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxen', action: 'Slide (halten)', keys: ['Shift'], pad: ['LB'] },
   { group: 'Rails & Boxen', action: 'Balance halten', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'System', action: 'Respawn am letzten Feature', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
+  { group: 'System', action: 'Pause / Menü', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menü', action: 'Wählen / Ändern', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menü', action: 'Bestätigen / Zurück', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
 ];
@@ -38,8 +38,9 @@ const MENU_KEYS = {
 const REPEATABLE = new Set(['up', 'down', 'left', 'right']);
 
 // Standard-Gamepad-Layout (W3C "standard" mapping)
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const STICK_THRESHOLD = 0.55;
+const STICK_DEADZONE = 0.18;
 const REPEAT_DELAY = 0.38;
 const REPEAT_RATE = 0.11;
 
@@ -47,7 +48,10 @@ class Input {
   constructor() {
     this.listeners = new Set();
     this.keys = new Set();          // aktuell gedrückte Tasten (event.code)
+    this.pressed = new Set();       // in diesem Frame neu gedrückt
     this.gamepad = null;            // letzter Gamepad-Snapshot
+    this.padButtons = [];           // gedrückt (bool je Taste)
+    this.padEdges = [];             // in diesem Frame neu gedrückt
     this._padPrev = [];
     this._padDir = null;
     this._padRepeat = 0;
@@ -73,8 +77,11 @@ class Input {
 
   _onKeyDown(e) {
     this.keys.add(e.code);
+    if (!e.repeat) this.pressed.add(e.code);
     // Tab bleibt nativ (Barrierefreiheit), Modifier-Kombis ignorieren
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Shift/Leertaste/Pfeile sollen die Seite nie scrollen
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     const action = MENU_KEYS[e.code];
     if (!action) {
       if (!e.repeat && e.code !== 'Tab') this._emit('any', 'keyboard');
@@ -85,20 +92,26 @@ class Input {
     this._emit(action, 'keyboard');
   }
 
-  /** Pro Frame aufrufen – Gamepad API hat keine Events für Tasten */
+  /** Am Anfang jedes Frames aufrufen – Gamepad API hat keine Events */
   poll(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let pad = null;
     for (const p of pads) if (p && p.connected) { pad = p; break; }
     this.gamepad = pad;
-    if (!pad) return;
+    if (!pad) {
+      this.padButtons = [];
+      this.padEdges = [];
+      return;
+    }
 
     const pressed = pad.buttons.map((b) => b.pressed || b.value > 0.5);
-    const edge = (i) => pressed[i] && !this._padPrev[i];
+    this.padButtons = pressed;
+    this.padEdges = pressed.map((p, i) => p && !this._padPrev[i]);
+    const edge = (i) => this.padEdges[i];
 
     if (edge(PAD.A) || edge(PAD.START)) this._emit('confirm', 'gamepad');
     else if (edge(PAD.B)) this._emit('back', 'gamepad');
-    else if (pressed.some((p, i) => p && !this._padPrev[i] && i < 12)) this._emit('any', 'gamepad');
+    else if (this.padEdges.some((p, i) => p && i < 12)) this._emit('any', 'gamepad');
 
     // Richtung: D-Pad oder linker Stick, mit Tasten-Wiederholung
     const lx = pad.axes[0] || 0;
@@ -122,6 +135,44 @@ class Input {
     }
 
     this._padPrev = pressed;
+  }
+
+  /** Am Ende jedes Frames aufrufen */
+  endFrame() {
+    this.pressed.clear();
+  }
+
+  /**
+   * Steuerzustand fürs Fahren – Tastatur und Controller zusammengeführt.
+   * steer: -1 (links) .. 1 (rechts), pitch: -1 (zurück/bremsen) .. 1 (vor/Hocke)
+   */
+  gameControls() {
+    const k = (...codes) => codes.some((c) => this.keys.has(c));
+    let steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
+    let pitch = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
+    let jump = k('Space');
+    let slide = k('ShiftLeft', 'ShiftRight');
+    let grab = k('KeyJ') ? 'mute' : k('KeyK') ? 'safety' : k('KeyL') ? 'japan' : k('KeyI') ? 'tail' : null;
+    let respawn = this.pressed.has('KeyR');
+    let pause = this.pressed.has('Escape');
+
+    const pad = this.gamepad;
+    if (pad) {
+      const dz = (v) => (Math.abs(v) < STICK_DEADZONE ? 0 : (v - Math.sign(v) * STICK_DEADZONE) / (1 - STICK_DEADZONE));
+      const lx = dz(pad.axes[0] || 0);
+      const ly = dz(pad.axes[1] || 0);
+      const b = this.padButtons;
+      if (b[PAD.LEFT]) steer = -1;
+      if (b[PAD.RIGHT]) steer = 1;
+      if (Math.abs(lx) > Math.abs(steer)) steer = lx;
+      if (Math.abs(ly) > Math.abs(pitch)) pitch = -ly;
+      jump = jump || b[PAD.A] || b[PAD.RT];
+      slide = slide || b[PAD.LB];
+      if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : null;
+      respawn = respawn || this.padEdges[PAD.SELECT];
+      pause = pause || this.padEdges[PAD.START];
+    }
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, pause: !!pause };
   }
 }
 

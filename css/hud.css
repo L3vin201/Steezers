@@ -1,14 +1,96 @@
 /* ==========================================================================
    STEEZERS – HUD im Spiel
-   Wird in Schritt 04 (Trick- & Style-System) ausgebaut.
+   Minimal, gleicher Stil wie das Menü. Score & Tricks folgen in Schritt 04.
    Nutzt dieselben Variablen wie menu.css (--snow, --ink, --signal ...).
    ========================================================================== */
 
 .hud {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 15;
   pointer-events: none;
 }
 
 .hud[hidden] { display: none; }
+
+/* Tempo unten links – grosse Zahl, kleine Einheit */
+.hud__speed {
+  position: absolute;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) + 22px);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hud__kmh {
+  font-family: var(--f-display);
+  font-size: clamp(2.6rem, 5vw, 4.4rem);
+  line-height: 1;
+  color: var(--ink);
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__unit { font-size: 10px; font-weight: 600; }
+
+/* Zustand (Boden / Luft / Switch) als kleines Ticket-Label */
+.hud__state {
+  position: absolute;
+  left: var(--gutter);
+  bottom: var(--gutter);
+  padding: 2px 8px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.hud__state.is-air { background: var(--ice); color: var(--ink); }
+.hud__state.is-crash { background: var(--signal); color: var(--ink); }
+
+/* Kurze Meldung in der Mitte (Landung, Sturz, Ziel) */
+.hud__msg {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  font-family: var(--f-display);
+  font-size: clamp(2.4rem, 6vw, 5rem);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0;
+  transform: translate(-50%, 0);
+}
+
+.hud__msg.is-show { animation: hudMsg 1.4s var(--ease-out) both; }
+.hud__msg.is-bad { color: var(--signal); }
+
+@keyframes hudMsg {
+  0%   { opacity: 0; transform: translate(-50%, 24px) scale(1.15); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  75%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -12px) scale(1); }
+}
+
+/* Tasten-Hinweis oben rechts, blendet nach ein paar Sekunden aus */
+.hud__hint {
+  position: absolute;
+  right: var(--gutter);
+  top: var(--gutter);
+  display: flex;
+  gap: 16px;
+  font-size: 10px;
+  transition: opacity .6s linear;
+}
+
+.hud__hint b {
+  font-weight: 600;
+  padding: 1px 5px;
+  border: 1px solid var(--ink);
+  margin-right: 4px;
+  background: var(--snow);
+}
+
+.hud__hint.is-faded { opacity: 0; }

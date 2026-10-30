@@ -29,7 +29,7 @@
 <body>
   <!-- 3D-Szene (Park) liegt hinter allem -->
   <canvas id="scene" aria-hidden="true"></canvas>
-  <!-- Schwarzblende zwischen zwei Kamerafahrten (nur Opacity) -->
+  <!-- Blende für Schnitte und Respawn (nur Opacity) -->
   <div class="scene-fade" aria-hidden="true"></div>
 
   <div id="ui" class="ui">
@@ -40,16 +40,7 @@
         <span class="wordmark__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
       </h1>
 
-      <div class="sidenote mono" aria-hidden="true">
-        <span>46°36′N 8°35′E</span><span>Linie A — 5 Features — 470 m</span><span>Park Grauhorn</span>
-      </div>
-
       <div class="panel panel--main">
-        <header class="panel__head mono">
-          <span>Hauptmenü</span>
-          <span>05 Punkte</span>
-        </header>
-
         <nav class="menu" aria-label="Hauptmenü">
           <button class="menu__item" data-action="drive" style="--i:0">
             <span class="menu__num">01</span><span class="menu__label">Fahren</span>
@@ -70,30 +61,17 @@
 
         <p class="touch-note mono">
           <strong>Am Computer spielen.</strong>
-          v0.1 braucht Tastatur oder Controller. Das Menü darfst du hier trotzdem anschauen.
+          v0.1 braucht Tastatur oder Controller.
         </p>
-
-        <footer class="panel__foot mono">
-          <span><b>↑↓</b> Wählen</span><span><b>Enter</b> OK</span><span><b>Esc</b> Zurück</span>
-        </footer>
       </div>
 
       <!-- Lift-Ticket -->
       <aside class="ticket" aria-label="Version 0.1, Saison 26/27">
-        <div class="ticket__stub mono">Tageskarte · 26/27</div>
+        <div class="ticket__stub mono">Tageskarte</div>
         <div class="ticket__body">
-          <div class="ticket__row mono"><span>Steezers Park</span><span>Nr. 000 001</span></div>
-          <div class="ticket__main">
-            <span class="ticket__big">v0.1</span>
-            <span class="ticket__meta mono">Prototyp<br>Build 0001</span>
-          </div>
-          <dl class="ticket__grid mono">
-            <div><dt>Saison</dt><dd>26/27</dd></div>
-            <div><dt>Zone</dt><dd>A — E</dd></div>
-            <div><dt>Höhe</dt><dd>2412 m</dd></div>
-          </dl>
+          <div class="ticket__row mono"><span>Steezers Park</span><span>Saison 26/27</span></div>
+          <span class="ticket__big">v0.1</span>
           <div class="ticket__barcode" data-barcode="STZ26270001"></div>
-          <div class="ticket__row ticket__fine mono"><span>STZ 2627 0001 01</span><span>Nicht übertragbar</span></div>
         </div>
       </aside>
 
@@ -104,10 +82,6 @@
     <section class="screen screen--sub" data-screen="settings" aria-label="Einstellungen" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Einstellungen</span></h2>
       <div class="panel panel--sub">
-        <header class="panel__head mono">
-          <span>04 / Einstellungen</span>
-          <span>Speichert automatisch</span>
-        </header>
         <div class="rows" id="settings-rows"></div>
         <footer class="panel__foot mono">
           <span><b>↑↓</b> Wählen</span><span><b>←→</b> Ändern</span><span><b>Esc</b> Zurück</span>
@@ -119,10 +93,6 @@
     <section class="screen screen--sub screen--controls" data-screen="controls" aria-label="Steuerung" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Steuerung</span></h2>
       <div class="panel panel--sub panel--wide">
-        <header class="panel__head mono">
-          <span>05 / Steuerung</span>
-          <span>Infotafel — Linie A</span>
-        </header>
         <div class="boards" id="boards" tabindex="-1"></div>
         <div class="rows rows--tail">
           <button class="row row--action" data-action="back">
@@ -132,40 +102,25 @@
       </div>
     </section>
 
-    <!-- ============ FAHREN (Platzhalter bis Schritt 2) ============ -->
-    <section class="screen screen--sub" data-screen="drive" aria-label="Fahren" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Am Start</span></h2>
-      <div class="panel panel--sub">
-        <header class="panel__head mono">
-          <span>01 / Fahren</span>
-          <span>Startnummer 001</span>
-        </header>
-        <div class="bib">
-          <span class="bib__num">001</span>
-          <p class="bib__text mono">
-            Die Strecke ist präpariert, die Kamera fährt sie schon ab.<br>
-            Fahrer, Steuerung und Kamera folgen in <b>Schritt 02</b>.
-          </p>
-        </div>
-        <div class="rows rows--tail">
-          <button class="row row--action" data-action="back">
-            <span class="row__num">←</span><span class="row__label">Zurück</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Pistenbericht – dünne Infozeile unten, auf allen Screens -->
+    <!-- Pistenbericht – dünne Infozeile unten im Menü -->
     <footer class="infobar mono" aria-label="Pistenbericht">
       <span class="infobar__tag">Pistenbericht</span>
-      <span>Grauhorn 2412 m ü. M.</span>
-      <span>Temp −7 °C</span>
-      <span>Neuschnee 34 cm</span>
-      <span>Schnee: Pulver</span>
-      <span>Wind NW 12 km/h</span>
-      <span>Lift 1/1 offen</span>
-      <span class="infobar__clock" id="clock">Ortszeit --:--</span>
+      <span>Grauhorn 2412 m</span>
+      <span>−7 °C</span>
+      <span>Pulver</span>
+      <span class="infobar__clock" id="clock">--:--</span>
     </footer>
+
+    <!-- ============ HUD IM SPIEL ============ -->
+    <div class="hud" id="hud" hidden>
+      <div class="hud__speed">
+        <span class="hud__kmh" id="hud-speed">0</span>
+        <span class="hud__unit mono">km/h</span>
+      </div>
+      <div class="hud__state mono" id="hud-state">Boden</div>
+      <div class="hud__msg" id="hud-msg" aria-live="polite"></div>
+      <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Menü</span><span><b>R</b> Respawn</span></div>
+    </div>
 
     <div class="fps mono" id="fps" hidden>-- FPS</div>
   </div>

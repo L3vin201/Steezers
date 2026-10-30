@@ -18,13 +18,12 @@ const WIPE_LABELS = {
   main: 'Hauptmenü',
   settings: 'Einstellungen',
   controls: 'Steuerung',
-  drive: 'Fahren',
 };
 
 export class Menu {
   /**
    * @param {HTMLElement} root  #ui
-   * @param {{ onDrive?: () => void, isTouch?: boolean }} opts
+   * @param {{ onStartGame?: () => void, onExitGame?: () => void, isTouch?: boolean }} opts
    */
   constructor(root, opts = {}) {
     this.root = root;
@@ -36,6 +35,7 @@ export class Menu {
     this.stack = ['main'];
     this.busy = false;
     this.introRunning = false;
+    this.inGame = false;
     this.silent = false;
     this.lastMainFocus = null;
 
@@ -99,7 +99,7 @@ export class Menu {
       this._endIntro();
       return;
     }
-    if (this.busy || action === 'any') return;
+    if (this.inGame || this.busy || action === 'any') return;
 
     if (action === 'back') {
       if (this.stack.length > 1) this.back();
@@ -158,8 +158,7 @@ export class Menu {
           note.classList.add('is-flash');
           return;
         }
-        this.open('drive');
-        if (this.opts.onDrive) this.opts.onDrive();
+        this.startGame();
         break;
       case 'build':
       case 'community':
@@ -200,6 +199,32 @@ export class Menu {
     await this._transition(WIPE_LABELS[name], () => {
       this.stack.push(name);
       this._show(name);
+    });
+  }
+
+  /** Menü per Wipe ausblenden und den Run starten */
+  async startGame() {
+    if (this.busy) return;
+    this.lastMainFocus = document.activeElement;
+    audio.play('confirm');
+    await this._transition('Fahren', () => {
+      this.inGame = true;
+      this.root.classList.add('is-playing');
+      if (document.activeElement) document.activeElement.blur();
+      if (this.opts.onStartGame) this.opts.onStartGame();
+    });
+  }
+
+  /** Aus dem Spiel zurück ins Hauptmenü */
+  async exitGame() {
+    if (this.busy || !this.inGame) return;
+    audio.play('back');
+    await this._transition(WIPE_LABELS.main, () => {
+      if (this.opts.onExitGame) this.opts.onExitGame();
+      this.inGame = false;
+      this.root.classList.remove('is-playing');
+      this.stack = ['main'];
+      this._show('main');
     });
   }
 
@@ -275,14 +300,14 @@ export class Menu {
     });
 
     this.root.addEventListener('pointerover', (e) => {
-      if (this.busy || this.introRunning) return;
+      if (this.busy || this.introRunning || this.inGame) return;
       const el = e.target.closest('.menu__item, .row');
       if (el && document.activeElement !== el) this._focus(el);
     });
 
     this.root.addEventListener('click', (e) => {
       // Tastatur-Klicks (detail === 0) laufen über input.js
-      if (e.detail === 0 || this.busy || this.introRunning) return;
+      if (e.detail === 0 || this.busy || this.introRunning || this.inGame) return;
 
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row');
