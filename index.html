@@ -153,6 +153,21 @@
       </aside>
     </section>
 
+    <!-- ============ LOCKER ============ -->
+    <section class="screen screen--sub screen--locker" data-screen="locker" aria-label="Locker" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Locker</span></h2>
+      <div class="panel panel--sub panel--locker">
+        <div class="rows" id="locker-rows"></div>
+        <footer class="panel__foot mono">
+          <span><b>↑↓</b> Select</span><span><b>←→</b> Change</span><span><b>Esc</b> Back</span>
+        </footer>
+      </div>
+      <div class="locker-stage">
+        <canvas id="avatar-locker" aria-label="Your rider"></canvas>
+        <span class="locker-stage__hint mono">Drag to rotate</span>
+      </div>
+    </section>
+
     <!-- ============ SETTINGS ============ -->
     <section class="screen screen--sub" data-screen="settings" aria-label="Settings" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Settings</span></h2>
@@ -181,7 +196,7 @@
     <footer class="dock" aria-label="Navigation">
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
-        <button class="dock__tab is-locked" data-action="locked">Locker <span class="dock__soon mono">Soon</span></button>
+        <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>

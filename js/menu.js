@@ -9,6 +9,7 @@ import { audio } from './audio.js';
 import { input, BINDINGS } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
 import { loadBest } from './tricks.js';
+import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -21,6 +22,7 @@ const WIPE_LABELS = {
   controls: 'Controls',
   pause: 'Paused',
   results: 'Results',
+  locker: 'Locker',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -57,6 +59,7 @@ export class Menu {
     this.lastMainFocus = null;
 
     this._buildSettings();
+    this._buildLocker();
     this._buildControls();
     this._buildBarcodes();
     this._bindPointer();
@@ -151,6 +154,10 @@ export class Menu {
     if (action === 'left' || action === 'right') {
       const el = document.activeElement;
       if (el && el.dataset.key) this._changeSetting(el.dataset.key, action === 'right' ? 1 : -1);
+      if (el && el.dataset.outfit) {
+        outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
+        audio.play('tick');
+      }
       return;
     }
 
@@ -166,6 +173,12 @@ export class Menu {
   _activate(el) {
     const action = el.dataset.action;
     const key = el.dataset.key;
+
+    if (el.dataset.outfit) {
+      outfit.cycle(el.dataset.outfit, 1);
+      audio.play('tick');
+      return;
+    }
 
     if (key) {
       const schema = SETTINGS_SCHEMA.find((s) => s.key === key);
@@ -203,7 +216,12 @@ export class Menu {
         break;
       case 'settings':
       case 'controls':
+      case 'locker':
         this.open(action);
+        break;
+      case 'random':
+        outfit.randomize();
+        audio.play('confirm');
         break;
       case 'reset':
         settings.reset();
@@ -396,6 +414,9 @@ export class Menu {
       el.hidden = key !== name;
     }
     const el = this.screens[name];
+    // Dock: aktiver Tab folgt dem Screen
+    const tab = name === 'locker' ? 'locker' : 'home';
+    for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
       void el.offsetWidth;
@@ -464,6 +485,11 @@ export class Menu {
 
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row');
+      if (cell && row && row.dataset.outfit) {
+        outfit.set(row.dataset.outfit, cell.dataset.value);
+        audio.play('tick');
+        return;
+      }
       if (cell && row && row.dataset.key) {
         this._setSettingFromCell(row.dataset.key, cell.dataset.value);
         return;
@@ -476,6 +502,62 @@ export class Menu {
   // ------------------------------------------------------------------------
   // Einstellungen
   // ------------------------------------------------------------------------
+
+  // ------------------------------------------------------------------------
+  // Locker – Ausrüstung
+  // ------------------------------------------------------------------------
+
+  _buildLocker() {
+    const wrap = this.screens.locker.querySelector('#locker-rows');
+    wrap.innerHTML = '';
+    OUTFIT_KEYS.forEach((k, i) => {
+      const row = document.createElement('div');
+      row.className = 'row row--locker';
+      row.tabIndex = 0;
+      row.dataset.outfit = k;
+      row.style.setProperty('--i', i);
+      row.setAttribute('aria-label', OUTFIT_OPTIONS[k].label);
+      row.innerHTML = `
+        <span class="row__num">${pad2(i + 1)}</span>
+        <span class="row__label">${OUTFIT_OPTIONS[k].label}<small class="row__sub mono"></small></span>
+        <span class="row__ctrl"></span>
+        <span class="row__value"></span>`;
+      wrap.appendChild(row);
+    });
+    const extra = [
+      { action: 'random', label: 'Randomize', num: pad2(OUTFIT_KEYS.length + 1), minor: true },
+      { action: 'back', label: 'Back', num: '←' },
+    ];
+    extra.forEach((x, j) => {
+      const btn = document.createElement('button');
+      btn.className = `row row--action${x.minor ? ' row--minor' : ''}`;
+      btn.dataset.action = x.action;
+      btn.style.setProperty('--i', OUTFIT_KEYS.length + j);
+      btn.innerHTML = `<span class="row__num">${x.num}</span><span class="row__label">${x.label}</span>`;
+      wrap.appendChild(btn);
+    });
+    this._renderLocker();
+    outfit.subscribe(() => this._renderLocker());
+  }
+
+  _renderLocker() {
+    const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+    for (const row of this.screens.locker.querySelectorAll('.row[data-outfit]')) {
+      const k = row.dataset.outfit;
+      const opts = OUTFIT_OPTIONS[k].options;
+      const cur = outfit.index(k);
+      row.querySelector('.row__sub').textContent = opts[cur].name;
+      row.querySelector('.row__value').textContent = `${pad2(cur + 1)}/${pad2(opts.length)}`;
+      row.querySelector('.row__ctrl').innerHTML = `<span class="swatches">${opts.map((o, i) => {
+        const cls = ['swatch'];
+        if (i === cur) cls.push('is-on');
+        if (o.type) cls.push(`swatch--${o.type}`);
+        if (o.accent !== undefined) cls.push('swatch--split');
+        const accent = o.accent !== undefined ? `--accent:${hex(o.accent)};` : '';
+        return `<span class="${cls.join(' ')}" data-value="${o.id}" title="${o.name}" style="background-color:${hex(o.color)};${accent}"></span>`;
+      }).join('')}</span>`;
+    }
+  }
 
   _buildSettings() {
     const wrap = this.screens.settings.querySelector('#settings-rows');
