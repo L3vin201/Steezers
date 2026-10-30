@@ -370,7 +370,7 @@ async function boot() {
   });
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings };
+  window.steezers = { game, park, settings, camera };
   setMenuLook(true);
 }
 
