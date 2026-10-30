@@ -1,0 +1,104 @@
+// ==========================================================================
+// settings.js – Einstellungen laden, speichern, verteilen
+// Alles landet in localStorage (immer mit try/catch – private Fenster
+// oder blockierte Speicher dürfen das Spiel nicht kaputt machen).
+// ==========================================================================
+
+const STORAGE_KEY = 'steezers.settings.v1';
+
+const DEFAULTS = {
+  master: 0.8,        // 0..1
+  sfx: 0.8,           // 0..1
+  quality: 'mid',     // 'low' | 'mid' | 'high'
+  camDistance: 0.5,   // 0..1 (wird im Spiel auf Meter umgerechnet)
+  showFps: false,
+};
+
+// Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)
+export const SETTINGS_SCHEMA = [
+  { key: 'master', label: 'Master-Lautstärke', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'sfx', label: 'Effekt-Lautstärke', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  {
+    key: 'quality', label: 'Grafikqualität', type: 'choice',
+    options: [['low', 'Niedrig'], ['mid', 'Mittel'], ['high', 'Hoch']],
+  },
+  { key: 'camDistance', label: 'Kamera-Abstand', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
+  { key: 'showFps', label: 'FPS-Anzeige', type: 'toggle' },
+];
+
+// Grafikstufen – wirken auf Pixel Ratio, Schatten, Partikel, Bäume
+export const QUALITY = {
+  low:  { pixelRatio: 1,    shadows: false, shadowSize: 0,    snow: 700,  trees: 260 },
+  mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 2200, trees: 560 },
+  high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 4500, trees: 900 },
+};
+
+/** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
+export function cameraDistanceMeters(v) {
+  return 3.5 + v * 4.5;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULTS };
+    const parsed = JSON.parse(raw);
+    // Nur bekannte Schlüssel übernehmen
+    const out = { ...DEFAULTS };
+    for (const k of Object.keys(DEFAULTS)) {
+      if (k in parsed && typeof parsed[k] === typeof DEFAULTS[k]) out[k] = parsed[k];
+    }
+    if (!QUALITY[out.quality]) out.quality = DEFAULTS.quality;
+    return out;
+  } catch (err) {
+    return { ...DEFAULTS };
+  }
+}
+
+function save(values) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+  } catch (err) {
+    // Speicher nicht verfügbar – Einstellungen gelten dann nur für diese Sitzung
+  }
+}
+
+class Settings {
+  constructor() {
+    this.values = load();
+    this.listeners = new Set();
+  }
+
+  get(key) {
+    return this.values[key];
+  }
+
+  all() {
+    return { ...this.values };
+  }
+
+  set(key, value) {
+    if (this.values[key] === value) return;
+    this.values[key] = value;
+    save(this.values);
+    this._emit(key);
+  }
+
+  reset() {
+    this.values = { ...DEFAULTS };
+    save(this.values);
+    this._emit(null);
+  }
+
+  /** Listener bekommt den geänderten Schlüssel (oder null bei Reset) */
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  _emit(key) {
+    for (const fn of this.listeners) fn(key, this.values);
+  }
+}
+
+export const settings = new Settings();

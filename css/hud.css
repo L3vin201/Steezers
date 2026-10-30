@@ -1,0 +1,14 @@
+/* ==========================================================================
+   STEEZERS – HUD im Spiel
+   Wird in Schritt 04 (Trick- & Style-System) ausgebaut.
+   Nutzt dieselben Variablen wie menu.css (--snow, --ink, --signal ...).
+   ========================================================================== */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.hud[hidden] { display: none; }
