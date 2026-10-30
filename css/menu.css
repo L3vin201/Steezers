@@ -1,7 +1,7 @@
 /* ==========================================================================
    STEEZERS – Menü-Styles
    Richtung: Schweizer Skiposter × Lift-Ticket × Freeski-Magazin.
-   Harte Kanten, Raster, grosse Typo. Animiert werden nur transform/opacity.
+   Harte Kanten, Raster, klare Typo. Animiert werden nur transform/opacity.
    ========================================================================== */
 
 :root {
@@ -19,12 +19,12 @@
   --ease-io: cubic-bezier(.76, 0, .24, 1);
 
   --line: 2px;
-  --info-h: 30px;
+  --info-h: 28px;
   --gutter: clamp(16px, 2.4vw, 40px);
 
-  /* Grösse des Schriftzugs – bestimmt das ganze Layout */
-  --wm: min(24.5vw, 40vh);
-  --st: min(13vw, 26vh);
+  /* Grösse des Schriftzugs und der Untermenü-Titel */
+  --wm: min(11vw, 19vh);
+  --st: min(7.5vw, 14vh);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -96,7 +96,7 @@ button {
   inset: 0;
   z-index: 100;
   pointer-events: none;
-  opacity: .28;
+  opacity: .24;
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.07  0 0 0 0 0.07  0 0 0 0 0.07  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
@@ -118,21 +118,25 @@ button {
 .ui:not(.is-ready) .screen,
 .ui:not(.is-ready) .infobar { opacity: 0; }
 
+/* Im Spiel: Menü weg, nur HUD */
+.ui.is-playing .screen,
+.ui.is-playing .infobar { display: none; }
+
 /* --------------------------------------------------------------------------
-   Schriftzug STEEZERS – angeschnitten am linken und oberen Rand
+   Schriftzug STEEZERS – oben links, ragt leicht über den linken Rand
    -------------------------------------------------------------------------- */
 
 .wordmark {
   position: absolute;
-  left: -.045em;
-  top: -.115em;
+  left: -.03em;
+  top: calc(var(--gutter) * .6);
   margin: 0;
   z-index: 3;
   font-family: var(--f-display);
   font-weight: 400;
   font-size: var(--wm);
   line-height: .9;
-  letter-spacing: -.01em;
+  letter-spacing: .005em;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -140,31 +144,10 @@ button {
 .wordmark__clip {
   display: inline-flex;
   overflow: hidden;
+  padding-top: .04em;
 }
 
 .wordmark__l { display: inline-block; }
-
-/* Vertikale Mono-Notiz am rechten Rand */
-.sidenote {
-  position: absolute;
-  right: calc(var(--gutter) - 4px);
-  top: calc(var(--wm) * .86);
-  display: flex;
-  gap: 22px;
-  writing-mode: vertical-rl;
-  font-size: 10px;
-  z-index: 2;
-}
-
-.sidenote span + span::before {
-  content: '';
-  display: inline-block;
-  width: 1px;
-  height: 14px;
-  margin-bottom: 22px;
-  background: var(--ink);
-  vertical-align: middle;
-}
 
 /* --------------------------------------------------------------------------
    Panels (Papierflächen mit harter Kante)
@@ -182,30 +165,17 @@ button {
   z-index: 2;
 }
 
+/* Hauptmenü: kompakter Block unten links, die Szene bleibt Hauptdarsteller */
 .panel--main {
-  top: calc(var(--wm) * .7);
-  width: clamp(340px, 41vw, 640px);
+  width: clamp(320px, 33vw, 520px);
 }
 
-.panel__head,
 .panel__foot {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px var(--gutter);
-  font-size: 10px;
-}
-
-.panel__head {
-  border-bottom: 1px solid var(--ink);
-  /* Platz für die Unterkante des Schriftzugs */
-  padding-top: calc(var(--wm) * .2);
-}
-
-.panel__foot {
-  border-top: 1px solid var(--ink);
-  justify-content: flex-start;
   gap: 22px;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--ink);
+  font-size: 10px;
 }
 
 .panel__foot b {
@@ -220,19 +190,16 @@ button {
    -------------------------------------------------------------------------- */
 
 .menu {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: clamp(6px, 2vh, 28px) var(--gutter);
-  min-height: 0;
+  padding: clamp(14px, 3vh, 32px) var(--gutter);
 }
 
 .menu__item {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: clamp(10px, 1.2vw, 20px);
+  gap: clamp(10px, 1vw, 16px);
   padding: .04em 0;
   outline: none;
   transition: transform .3s var(--ease-out);
@@ -243,35 +210,35 @@ button {
   content: '';
   position: absolute;
   left: calc(-1 * var(--gutter));
-  top: 14%;
+  top: 16%;
   bottom: 18%;
-  width: calc(var(--gutter) - 6px);
+  width: calc(var(--gutter) - 8px);
   background: var(--signal);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform .3s var(--ease-out);
 }
 
-.menu__item:focus { transform: translateX(20px); }
+.menu__item:focus { transform: translateX(16px); }
 .menu__item:focus::before { transform: scaleX(1); }
 
 .menu__num {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: .06em;
   min-width: 2.2ch;
-  padding-top: 1.05em;
+  padding-top: .95em;
 }
 
 .menu__item:focus .menu__num { color: var(--signal); }
 
 .menu__label {
   font-family: var(--f-display);
-  font-size: clamp(2rem, min(4.6vw, 7.2vh), 5.2rem);
-  line-height: 1.02;
+  font-size: clamp(1.7rem, min(3.1vw, 5.6vh), 3.4rem);
+  line-height: 1.08;
   text-transform: uppercase;
-  letter-spacing: .004em;
+  letter-spacing: .01em;
 }
 
 .menu__item.is-locked { cursor: default; }
@@ -281,12 +248,12 @@ button {
 .tag {
   position: relative;
   align-self: center;
-  margin-left: 4px;
-  padding: 4px 9px 4px 14px;
+  margin-left: 2px;
+  padding: 3px 8px 3px 13px;
   border: 1.5px solid var(--ink);
   background: var(--snow);
   font-family: var(--f-mono);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -308,11 +275,11 @@ button {
 .is-denied { animation: deny .32s var(--ease-out); }
 
 @keyframes deny {
-  0%   { transform: translateX(20px); }
-  25%  { transform: translateX(8px); }
-  50%  { transform: translateX(28px); }
-  75%  { transform: translateX(14px); }
-  100% { transform: translateX(20px); }
+  0%   { transform: translateX(16px); }
+  25%  { transform: translateX(6px); }
+  50%  { transform: translateX(24px); }
+  75%  { transform: translateX(11px); }
+  100% { transform: translateX(16px); }
 }
 
 /* Hinweis für Touch-Geräte */
@@ -343,15 +310,15 @@ button {
 @keyframes flash { 50% { opacity: .2; } }
 
 /* --------------------------------------------------------------------------
-   Lift-Ticket unten rechts
+   Lift-Ticket unten rechts (bewusst schlicht)
    -------------------------------------------------------------------------- */
 
 .ticket {
   position: absolute;
-  right: clamp(56px, 6vw, 110px);
-  bottom: clamp(24px, 6vh, 72px);
+  right: clamp(24px, 4vw, 72px);
+  bottom: clamp(24px, 5vh, 60px);
   display: flex;
-  width: clamp(270px, 21vw, 330px);
+  width: clamp(210px, 15vw, 250px);
   background: var(--snow);
   border: var(--line) solid var(--ink);
   transform: rotate(-3deg);
@@ -361,18 +328,20 @@ button {
 .ticket__stub {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  padding: 12px 7px;
+  padding: 10px 6px;
   background: var(--ink);
   color: var(--snow);
-  font-size: 9px;
-  letter-spacing: .2em;
+  font-size: 8px;
+  letter-spacing: .22em;
   text-align: center;
 }
 
 .ticket__body {
   flex: 1;
   position: relative;
-  padding: 10px 14px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 12px 10px 15px;
 }
 
 /* Perforation zwischen Abschnitt und Ticket */
@@ -390,9 +359,9 @@ button {
   content: '';
   position: absolute;
   right: 0;
-  top: 0;
-  width: 18px;
-  height: 18px;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
   background: var(--signal);
 }
 
@@ -400,53 +369,20 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 9px;
-  padding-right: 22px;
-}
-
-.ticket__main {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 2px 0 6px;
-  border-bottom: 1px solid var(--ink);
+  font-size: 8px;
 }
 
 .ticket__big {
   font-family: var(--f-display);
-  font-size: 4.4rem;
-  line-height: .95;
+  font-size: 3.2rem;
+  line-height: 1;
+  margin: 2px 0 6px;
 }
-
-.ticket__meta {
-  font-size: 9px;
-  line-height: 1.5;
-  text-align: right;
-  padding-bottom: 8px;
-}
-
-.ticket__grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 0 0 8px;
-  font-size: 9px;
-}
-
-.ticket__grid div + div { border-left: 1px solid var(--ink); padding-left: 8px; }
-.ticket__grid dt { opacity: .6; }
-.ticket__grid dd { margin: 2px 0 0; font-weight: 600; font-size: 11px; }
 
 .ticket__barcode svg {
   display: block;
-  width: 100%;
-  height: 38px;
-}
-
-.ticket__fine {
-  font-size: 8px;
-  margin-top: 4px;
-  padding-right: 0;
+  width: calc(100% - 20px);
+  height: 26px;
 }
 
 .skip-hint {
@@ -471,7 +407,7 @@ button {
   height: var(--info-h);
   display: flex;
   align-items: center;
-  gap: 26px;
+  gap: 24px;
   padding: 0 var(--gutter);
   background: var(--ink);
   color: var(--snow);
@@ -479,18 +415,6 @@ button {
   white-space: nowrap;
   overflow: hidden;
   z-index: 20;
-}
-
-/* Perforationslinie über der Infozeile */
-.infobar::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 3px;
-  height: 1px;
-  background-image: repeating-linear-gradient(90deg, var(--snow) 0 4px, transparent 4px 9px);
-  opacity: .45;
 }
 
 .infobar__tag {
@@ -521,14 +445,14 @@ button {
 
 .subtitle {
   position: absolute;
-  left: -.04em;
-  top: -.07em;
+  left: -.03em;
+  top: calc(var(--gutter) * .6);
   margin: 0;
   z-index: 3;
   font-family: var(--f-display);
   font-weight: 400;
   font-size: var(--st);
-  line-height: .9;
+  line-height: .95;
   white-space: nowrap;
   text-transform: uppercase;
   pointer-events: none;
@@ -538,12 +462,11 @@ button {
 .subtitle__clip { display: inline-block; }
 
 .panel--sub {
-  top: calc(var(--st) * .7);
-  width: min(900px, 62vw);
+  top: calc(var(--gutter) * 1.4 + var(--st));
+  width: min(820px, 56vw);
 }
 
-.panel--sub .panel__head { padding-top: calc(var(--st) * .22); }
-.panel--wide { width: min(1180px, 80vw); }
+.panel--wide { width: min(1100px, 76vw); }
 
 .rows {
   flex: 1;
@@ -567,7 +490,7 @@ button {
   align-items: center;
   gap: clamp(10px, 1.6vw, 24px);
   width: 100%;
-  padding: clamp(6px, 1.3vh, 14px) 0;
+  padding: clamp(6px, 1.2vh, 12px) 0;
   border-bottom: 1px solid var(--ink);
   outline: none;
   cursor: pointer;
@@ -582,19 +505,19 @@ button {
   left: calc(-1 * var(--gutter));
   top: 18%;
   bottom: 18%;
-  width: calc(var(--gutter) - 6px);
+  width: calc(var(--gutter) - 8px);
   background: var(--signal);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform .26s var(--ease-out);
 }
 
-.row:focus { transform: translateX(14px); }
+.row:focus { transform: translateX(12px); }
 .row:focus::before { transform: scaleX(1); }
 
 .row__num {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -602,27 +525,27 @@ button {
 
 .row__label {
   font-family: var(--f-display);
-  font-size: clamp(1.4rem, min(2.5vw, 4.6vh), 2.6rem);
-  line-height: 1.05;
+  font-size: clamp(1.2rem, min(2vw, 3.8vh), 2rem);
+  line-height: 1.1;
   text-transform: uppercase;
 }
 
 .row__value {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-align: right;
 }
 
 .row--action { grid-template-columns: 3ch 1fr; }
-.row--minor .row__label { font-size: clamp(1.1rem, min(1.8vw, 3.4vh), 1.8rem); }
+.row--minor .row__label { font-size: clamp(1rem, min(1.5vw, 3vh), 1.5rem); }
 
 /* Balken-Anzeige (Lautstärke usw.) wie ein Strichcode-Pegel */
 .gauge { display: flex; gap: 3px; }
 
 .gauge__cell {
-  width: clamp(9px, .9vw, 13px);
-  height: 26px;
+  width: clamp(8px, .8vw, 12px);
+  height: 22px;
   border: 1.5px solid var(--ink);
 }
 
@@ -636,9 +559,9 @@ button {
 }
 
 .choice__opt {
-  padding: 6px 11px;
+  padding: 5px 10px;
   font-family: var(--f-mono);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -676,7 +599,7 @@ button {
 
 .board__title {
   font-family: var(--f-display);
-  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  font-size: clamp(1.2rem, 1.8vw, 1.6rem);
   line-height: 1;
   text-transform: uppercase;
 }
@@ -722,30 +645,6 @@ button {
 .key-sep { font-size: 10px; opacity: .5; }
 
 /* --------------------------------------------------------------------------
-   Platzhalter "Fahren" – Startnummer
-   -------------------------------------------------------------------------- */
-
-.bib {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  padding: 16px var(--gutter);
-}
-
-.bib__num {
-  align-self: flex-start;
-  padding: 0 .12em;
-  border: var(--line) solid var(--ink);
-  font-family: var(--f-display);
-  font-size: clamp(5rem, 14vh, 10rem);
-  line-height: 1.05;
-}
-
-.bib__text { margin: 0; font-size: 11px; line-height: 1.8; text-transform: none; }
-
-/* --------------------------------------------------------------------------
    Wipe-Übergang
    -------------------------------------------------------------------------- */
 
@@ -778,8 +677,8 @@ button {
 
 .wipe__label {
   font-family: var(--f-display);
-  font-size: min(15vw, 26vh);
-  line-height: .86;
+  font-size: min(11vw, 20vh);
+  line-height: .9;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -807,10 +706,6 @@ button {
   transform-origin: left center;
 }
 
-.is-intro .panel--main .panel__head,
-.is-intro .panel--main .panel__foot,
-.is-intro .sidenote { animation: fadeIn .4s linear both .7s; }
-
 .is-intro .menu__item {
   animation: slideIn .5s var(--ease-out) both;
   animation-delay: calc(.55s + var(--i) * 70ms);
@@ -824,23 +719,20 @@ button {
 .is-entering .subtitle__clip { animation: rise .55s var(--ease-out) both .05s; }
 .is-entering .panel--sub { animation: panelIn .45s var(--ease-io) both; transform-origin: left center; }
 .is-entering .row,
-.is-entering .board,
-.is-entering .bib { animation: slideIn .4s var(--ease-out) both; animation-delay: calc(.18s + var(--i, 0) * 45ms); }
+.is-entering .board { animation: slideIn .4s var(--ease-out) both; animation-delay: calc(.18s + var(--i, 0) * 45ms); }
 
 /* --------------------------------------------------------------------------
    Responsive
    -------------------------------------------------------------------------- */
 
-@media (max-width: 1100px) {
-  .ticket { width: 250px; }
-  .ticket__big { font-size: 3.4rem; }
-  .sidenote { display: none; }
+@media (max-width: 1000px) {
+  .ticket { display: none; }
 }
 
 @media (max-width: 760px) {
   :root {
-    --wm: 31vw;
-    --st: 15vw;
+    --wm: 22vw;
+    --st: 13vw;
     --info-h: 26px;
   }
 
@@ -851,13 +743,7 @@ button {
     border-right: 0;
   }
 
-  /* Szene oben sichtbar lassen, Menü sitzt unten auf Inhaltshöhe */
-  .panel--main { top: auto; }
-  .panel--main .panel__head { padding-top: 12px; }
-  .menu { flex: 0 0 auto; padding-top: 14px; padding-bottom: 18px; }
-
-  .ticket { display: none; }
-  .menu__label { font-size: clamp(1.9rem, 9.5vw, 3rem); }
+  .menu__label { font-size: clamp(1.7rem, 8.5vw, 2.6rem); }
   .menu__num { padding-top: .8em; }
   .boards { grid-template-columns: 1fr; }
   .board + .board { border-left: 0; border-top: 1.5px dashed var(--ink); }
@@ -870,7 +756,7 @@ button {
   .panel__foot { display: none; }
 }
 
-@media (max-height: 560px) and (min-width: 761px) {
+@media (max-height: 520px) and (min-width: 761px) {
   .ticket { display: none; }
   .panel__foot { display: none; }
 }

@@ -1,6 +1,7 @@
 // ==========================================================================
 // main.js – Einstiegspunkt
-// Startet Renderer + Park-Szene, Menü, Audio und die Hauptschleife.
+// Startet Renderer + Park-Szene, Menü, Spiel, Audio und die Hauptschleife.
+// Zwei Modi: 'menu' (Kamerafahrt hinter dem Menü) und 'game' (Fahren).
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -9,6 +10,7 @@ import { buildPark, COLORS } from './park.js';
 import { Snow } from './snow.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
+import { Game } from './game.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 
@@ -51,7 +53,7 @@ audio.setVolumes(settings.get('master'), settings.get('sfx'));
 
 function tickClock() {
   const d = new Date();
-  clockEl.textContent = `Ortszeit ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  clockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 tickClock();
 setInterval(tickClock, 15000);
@@ -77,7 +79,25 @@ function createRenderer() {
 async function boot() {
   await fontsReady();
 
-  const menu = new Menu(ui, { isTouch });
+  let mode = 'menu';
+  let game = null;
+  let frameCamera = () => {};
+
+  const menu = new Menu(ui, {
+    isTouch,
+    onStartGame: () => {
+      mode = 'game';
+      frameCamera();
+      game.start();
+      audio.setAmbience(0.05);
+    },
+    onExitGame: () => {
+      mode = 'menu';
+      game.stop();
+      frameCamera();
+      audio.setAmbience(0.09);
+    },
+  });
 
   const renderer = createRenderer();
   if (!renderer) {
@@ -113,6 +133,7 @@ async function boot() {
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
+  game = new Game({ scene, park });
 
   // --- Grafikqualität anwenden -------------------------------------------
   function applyQuality() {
@@ -147,16 +168,21 @@ async function boot() {
   });
   fpsEl.hidden = !settings.get('showFps');
 
-  // Bildmitte nach rechts verschieben, damit die Kamerafahrt neben dem
-  // Menü-Panel stattfindet und nicht dahinter (auf schmalen Screens nicht)
-  function frameCamera() {
+  // Im Menü: Bildmitte nach rechts verschieben, damit die Kamerafahrt neben
+  // dem Menü-Panel stattfindet. Im Spiel: normale, zentrierte Kamera.
+  frameCamera = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
     camera.aspect = w / h;
-    if (w > 760) camera.setViewOffset(w, h, -w * 0.17, 0, w, h);
-    else camera.clearViewOffset();
+    if (mode === 'menu') {
+      camera.fov = 48;
+      if (w > 760) camera.setViewOffset(w, h, -w * 0.15, 0, w, h);
+      else camera.clearViewOffset();
+    } else {
+      camera.clearViewOffset();
+    }
     camera.updateProjectionMatrix();
-  }
+  };
   frameCamera();
 
   window.addEventListener('resize', () => {
@@ -177,17 +203,31 @@ async function boot() {
     elapsed += dt;
 
     input.poll(dt);
-    menuCam.update(dt, camera, elapsed);
-    fadeEl.style.opacity = menuCam.fade.toFixed(3);
+
+    let focus;
+    let fade;
+    if (mode === 'game') {
+      const controls = input.gameControls();
+      if (controls.pause && !menu.busy) menu.exitGame(); // Pausemenü folgt in Schritt 05
+      game.update(dt, camera, controls);
+      focus = game.focus;
+      fade = game.fade;
+    } else {
+      menuCam.update(dt, camera, elapsed);
+      focus = menuCam.focus;
+      fade = menuCam.fade;
+    }
+    fadeEl.style.opacity = fade.toFixed(3);
+
     park.update(dt, elapsed);
     snow.update(dt, camera.position, elapsed);
 
     // Sonne folgt dem Bildausschnitt (auf Texel gerastert gegen Flimmern)
-    const f = menuCam.focus;
-    sun.target.position.set(Math.round(f.x / texel) * texel, f.y, Math.round(f.z / texel) * texel);
+    sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     renderer.render(scene, camera);
+    input.endFrame();
 
     // FPS-Anzeige
     fpsFrames++;
@@ -209,6 +249,9 @@ async function boot() {
     frame(t);
     menu.startIntro();
   });
+
+  // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
+  window.steezers = { game, park, settings };
 }
 
 boot();

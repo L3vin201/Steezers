@@ -27,11 +27,11 @@ export const LINE = {
   finish: 440,
   end: 470,
   features: [
-    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 24 },
+    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 30 },
     { id: 'box', type: 'box', num: '02', name: 'Box', start: 138, length: 12, height: 0.5, width: 0.7 },
-    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 30 },
+    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 38 },
     { id: 'rail', type: 'rail', num: '04', name: 'Rail', start: 272, length: 14, height: 0.8 },
-    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 38 },
+    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 46 },
   ],
 };
 
@@ -75,7 +75,7 @@ function slopeAt(d) {
       // Flachere Anfahrt, damit der Kicker gut lesbar ist ...
       s = mix(s, 0.16, win(d, f.lip - f.length - 22, f.lip, 8, 4));
       // ... und eine steile Landung direkt hinter der Kante
-      s = mix(s, 0.56, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 12));
+      s = mix(s, 0.48, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 12));
     } else {
       s = mix(s, 0.22, win(d, f.start - 12, f.start + f.length + 6, 6));
     }
@@ -258,13 +258,13 @@ function buildKicker(f, mats) {
   const cIce = new THREE.Color(COLORS.ice);
   const segs = 7;
 
-  // Übergang (Transition): Höhe = H * t^2 → Absprungwinkel ~30–35°
+  // Übergang (Transition): Höhe = H * t^1.6 → Absprungwinkel ~25–30° zum Hang
   const geo = rampGeometry({
     dStart: f.lip - f.length,
     length: f.length,
     width: f.width,
     segs,
-    profileFn: (t) => f.height * t * t,
+    profileFn: (t) => f.height * Math.pow(t, 1.6),
     colorFn: (part, i) => {
       if (part === 'top' && i === segs - 1) return cIce; // Dye-Linie an der Kante
       return part === 'top' ? cSnow : cSide;
@@ -315,7 +315,7 @@ function buildBox(f, mats) {
   box.userData.feature = f;
 
   group.add(ramp, box);
-  return { group, colliders: [box] };
+  return { group, colliders: [ramp, box] };
 }
 
 function buildRail(f, mats) {
@@ -364,7 +364,7 @@ function buildRail(f, mats) {
   step.receiveShadow = true;
   group.add(step);
 
-  return { group, colliders: [], rail: { a: a.clone(), b: b.clone(), feature: f } };
+  return { group, colliders: [step], rail: { a: a.clone(), b: b.clone(), feature: f } };
 }
 
 // --------------------------------------------------------------------------
