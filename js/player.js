@@ -358,18 +358,20 @@ export class Player {
     this.railOrient = 0;     // 0 = 50-50 (Ski längs), ±PI/2 = Boardslide (quer)
     this.balance = 0;        // -1 (links runter) .. 1 (rechts runter)
     this.balanceVel = 0;
+    this.railMaxBal = 0;
     this._railCooldown = 0;
+    this.airGrabs = {};
   }
 
   /** Respawn am letzten passierten Checkpoint */
-  respawn() {
+  respawn(manual = false) {
     // Letztes Feature, das man erreicht hat – dort nochmal probieren
     const furthest = this.maxD;
     let cp = CHECKPOINTS[0];
     for (const c of CHECKPOINTS) if (c.reached <= furthest) cp = c;
     this.reset(cp.d, cp.d > LINE.start ? 11 : 0);
     this.maxD = furthest; // Fortschritt merken, damit der Punkt beim nächsten Sturz gleich bleibt
-    this.events.push({ type: 'respawn' });
+    this.events.push({ type: 'respawn', manual });
   }
 
   // ------------------------------------------------------------------------
@@ -408,7 +410,7 @@ export class Player {
 
   update(dt, c) {
     if (c.respawn && this.state !== 'crash') {
-      this.respawn();
+      this.respawn(true);
     }
 
     this._railCooldown = Math.max(0, this._railCooldown - dt);
@@ -547,9 +549,10 @@ export class Player {
     this._flipGoal = 0;
     this.grab = null;
     this.grabTime = 0;
+    this.airGrabs = {};      // Haltezeit je Grab in diesem Sprung (für den Style-Score)
     // Fahrtrichtung in der Luft = horizontale Geschwindigkeit
     if (Math.hypot(this.vel.x, this.vel.z) > 0.5) this.heading = Math.atan2(-this.vel.x, -this.vel.z);
-    this.events.push({ type: 'takeoff', popped, d: this.d });
+    this.events.push({ type: 'takeoff', popped, d: this.d, switch: this.switch });
   }
 
   _updateAir(dt, c) {
@@ -600,6 +603,7 @@ export class Player {
       if (this.grab !== c.grab) this.grabTime = 0;
       this.grab = c.grab;
       this.grabTime += dt;
+      this.airGrabs[c.grab] = (this.airGrabs[c.grab] || 0) + dt;
     } else {
       this.grab = null;
     }
@@ -632,6 +636,7 @@ export class Player {
       spinDir: Math.sign(this.spin),
       flips: Math.round(flipDeg / 360),
       grab: this.grab,
+      grabs: { ...this.airGrabs },
       airTime: this.airTime,
       wasSwitch: this.switch,
     };
@@ -752,6 +757,7 @@ export class Player {
       this.balance = THREE.MathUtils.clamp(side * 0.4, -0.3, 0.3);
       const kick = r.kind === 'box' ? TUNING.boxKick : TUNING.railKick;
       this.balanceVel = (Math.random() < 0.5 ? -1 : 1) * kick * (0.7 + Math.random() * 0.6);
+      this.railMaxBal = 0;
       this._wobbleSeed = Math.random() * 100;
       this.heading = Math.atan2(-r.dir.x, -r.dir.z);
       this.spin = 0;
@@ -784,6 +790,7 @@ export class Player {
     this.balanceVel += (this.balance * wobble + noise * wobble * 0.45 + c.steer * T.balanceForce) * dt;
     this.balanceVel *= Math.exp(-0.9 * dt);
     this.balance += this.balanceVel * dt;
+    if (this.railTime > 0.2) this.railMaxBal = Math.max(this.railMaxBal, Math.abs(this.balance));
 
     // Position auf der Linie
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
@@ -821,6 +828,7 @@ export class Player {
       time: this.railTime,
       dist: Math.min(this.railS, r.len),
       switch: this.switch,
+      maxBalance: this.railMaxBal,
       clean,
     });
   }
