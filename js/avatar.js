@@ -31,8 +31,10 @@ export class Avatar {
     this.camera.lookAt(0, 0.92, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
-    this.scene.add(new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7));
+    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
+    this.scene.add(this.hemi);
     const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
+    this.key = key;
     key.position.set(-2.5, 4, 3.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -43,6 +45,7 @@ export class Avatar {
     key.shadow.bias = -0.0005;
     this.scene.add(key);
     const rim = new THREE.DirectionalLight(COLORS.ice, 1.4);
+    this.rim = rim;
     rim.position.set(3, 2.5, -3);
     this.scene.add(rim);
 
@@ -74,6 +77,15 @@ export class Avatar {
     this._bindDrag();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Licht an die Stimmung des gewählten Parks anpassen (sanft, Fahrer bleibt gut lesbar) */
+  setMood(mood) {
+    const white = new THREE.Color(0xffffff);
+    this.key.color.setHex(mood.sun.color).lerp(white, 0.45);
+    this.hemi.color.setHex(mood.hemi.sky).lerp(white, 0.3);
+    this.hemi.groundColor.setHex(mood.hemi.ground).lerp(white, 0.4);
+    this.rim.color.setHex(mood.sky.horizon);
   }
 
   _bindDrag() {
