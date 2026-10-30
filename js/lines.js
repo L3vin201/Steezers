@@ -123,7 +123,7 @@ export const LINES = [
     desc: 'A narrow jib street through the forest under the lights. Rail after rail, two small kickers.',
     width: 24,
     slope: 0.17,
-    curve: [[30, 430, 0], [10, 170, 2.1]],
+    curve: [[26, 470, 0], [6, 230, 2.1]],
     sides: 'trees',
     lift: 1,
     finish: 930,

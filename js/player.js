@@ -43,7 +43,7 @@ export const TUNING = {
   edgeGrip: 9.5,        // max. Querbeschleunigung, die die Kante hält (m/s²)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
-  speedCheck: 3.5,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
+  speedCheck: 2.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
   // Stöcke
   poleThrust: 4.2,      // Schub während des Durchziehens (m/s²)
   pushMaxSpeed: 6,      // darüber bringen Stockschübe nichts mehr
@@ -65,7 +65,9 @@ export const TUNING = {
   landYaw: THREE.MathUtils.degToRad(50),
   landPitch: THREE.MathUtils.degToRad(45),
   hardImpact: 15,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s)
-  offPiste: 8,          // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
+  offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
+  deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
+  pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
   crashTime: 2.1,
   // Rails & Boxen
   railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
@@ -852,6 +854,7 @@ export class Player {
     const pivot = T.pivotRate * Math.max(0, 1 - speed / 7);
     const turnRate = Math.max(carveRate, pivot) + 0.25;
     this.heading -= c.steer * turnRate * dt;
+    this._pisteAssist(dt, c);
     const fwd = this._directions(n);
     const right = this._right;
 
@@ -909,11 +912,7 @@ export class Player {
       const f = this._nextKicker();
       if (f) {
         const ideal = f.speed * 1.04;
-        if (vf > ideal) {
-          const check = Math.min(vf - ideal, T.speedCheck * dt);
-          vf -= check;
-          this.braking = Math.max(this.braking, Math.min(0.5, (vf - ideal) * 0.4)); // Ski leicht quer (Optik)
-        }
+        if (vf > ideal) vf -= Math.min(vf - ideal, T.speedCheck * dt); // unauffällig, ohne die Ski quer zu stellen
       }
     }
 
@@ -939,7 +938,7 @@ export class Player {
 
     // --- Bewegen
     this.pos.addScaledVector(this.vel, dt);
-    this._keepInBounds();
+    this._keepInBounds(dt);
 
     // --- Bodenkontakt
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
@@ -1066,7 +1065,7 @@ export class Player {
     }
 
     this.pos.addScaledVector(this.vel, dt);
-    this._keepInBounds();
+    this._keepInBounds(dt);
 
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     if (this.pos.y <= h && this.vel.y <= 0.5) this._land(h, this._n);
@@ -1166,7 +1165,7 @@ export class Player {
       this.pos.y = h;
       this.vel.y = Math.abs(this.vel.y) * 0.25;
     }
-    this._keepInBounds();
+    this._keepInBounds(dt);
     this._crashSpin.multiplyScalar(Math.exp(-1.6 * dt));
     if (this.crashT > TUNING.crashTime && !this._crashOver) {
       this._crashOver = true;
@@ -1323,23 +1322,46 @@ export class Player {
     if (this._spinGoal !== orient) this.spinVel = Math.sign(this._spinGoal - orient) * T.spinMax;
   }
 
-  _keepInBounds() {
-    // Neben der Piste: Tiefschnee bremst, weiter draussen stoppt der Wald
+  _keepInBounds(dt = 1 / 120) {
+    // Neben der Piste: Tiefschnee bremst sanft (pro Sekunde, nicht pro Schritt),
+    // am Waldrand wird man weich abgefangen – ohne Umdrehen
     const d = this.d;
     const cx = this.park.centerX(d);
     const u = this.pos.x - cx;
     const half = this.park.halfAt(d);
     const deep = Math.abs(u) - half;
-    if (deep > 0 && this.state === 'ground') this.vel.multiplyScalar(1 - Math.min(0.03, deep * 0.004));
+    if (deep > 0 && this.state === 'ground') {
+      const sp = this.vel.length();
+      const decel = Math.min(TUNING.deepSnow, deep * 0.6) * dt;
+      if (sp > 0.01) this.vel.multiplyScalar(Math.max(0, sp - decel) / sp);
+    }
     const m = half + TUNING.offPiste;
     if (Math.abs(u) > m) {
       this.pos.x = cx + Math.sign(u) * m;
-      this.vel.x *= -0.3;
-      this.vel.multiplyScalar(0.85);
-      if (this.state === 'ground' && Math.hypot(this.vel.x, this.vel.z) > 0.3) {
-        this.heading = Math.atan2(-this.vel.x, -this.vel.z);
-      }
+      // nur den Anteil nach aussen wegnehmen, Tempo entlang der Piste bleibt
+      if (Math.sign(this.vel.x) === Math.sign(u)) this.vel.x = 0;
     }
+  }
+
+  /**
+   * Spur-Hilfe: ohne eigene Lenkung drehen die Ski sanft mit der Piste mit,
+   * nahe am Rand etwas stärker zur Mitte. Wer lenkt, hat die volle Kontrolle.
+   */
+  _pisteAssist(dt, c) {
+    if (Math.abs(c.steer) > 0.1 || this.speed < 2) return;
+    const d = this.d;
+    const park = this.park;
+    const u = this.pos.x - park.centerX(d);
+    const half = park.halfAt(d);
+    // Ziel: 15 m voraus, auf derselben Lane (zum Rand hin zur Mitte gezogen)
+    const edge = Math.max(0, Math.abs(u) - (half - 5));
+    const laneU = u - Math.sign(u) * Math.min(Math.abs(u), edge * 1.5);
+    const look = 15;
+    const tx = park.centerX(d + look) + laneU;
+    const want = Math.atan2(-(tx - this.pos.x), look);
+    const err = wrapAngle(want - this.heading);
+    const rate = TUNING.pisteAssist * (1 + edge * 0.3);
+    this.heading += Math.sign(err) * Math.min(Math.abs(err), rate * dt);
   }
 
   // ------------------------------------------------------------------------
