@@ -2,6 +2,7 @@
    STEEZERS – HUD im Spiel
    Minimal, gleicher Stil wie das Menü. Score & Tricks folgen in Schritt 04.
    Nutzt dieselben Variablen wie menu.css (--snow, --ink, --signal ...).
+   Helle Akzente (--mood-c) kommen aus der Stimmung des gewählten Parks.
    ========================================================================== */
 
 .hud {
@@ -48,7 +49,7 @@
   font-weight: 600;
 }
 
-.hud__state.is-air { background: var(--ice); color: var(--ink); }
+.hud__state.is-air { background: var(--mood-c); color: var(--ink); }
 .hud__state.is-crash { background: var(--signal); color: var(--ink); }
 
 /* Pop-Balken: füllt sich beim Halten der Leertaste (nur transform/opacity) */
@@ -134,7 +135,7 @@
   overflow: hidden;
   /* Harte Zonen: Mitte sicher (Eis), Ränder kritisch (Signal) */
   background: linear-gradient(90deg,
-    var(--signal) 0 12%, var(--snow) 12% 36%, var(--ice) 36% 64%, var(--snow) 64% 88%, var(--signal) 88% 100%);
+    var(--signal) 0 12%, var(--snow) 12% 36%, var(--mood-c) 36% 64%, var(--snow) 64% 88%, var(--signal) 88% 100%);
 }
 
 /* Die Spur ist so breit wie der Balken: translateX(±50%) = Rand */
@@ -262,7 +263,7 @@
   width: 100%;
   min-width: 110px;
   height: 3px;
-  background: var(--ice);
+  background: var(--mood-c);
   overflow: hidden;
 }
 
@@ -361,7 +362,7 @@
 }
 
 .hud__trick-rating:empty { display: none; }
-.hud__trick-rating.is-perfect { background: var(--ice); }
+.hud__trick-rating.is-perfect { background: var(--mood-c); }
 .hud__trick-rating.is-sketchy { border-style: dashed; }
 .hud__trick-pts { background: var(--ink); color: var(--snow); }
 .hud__trick.is-bad .hud__trick-pts { background: var(--signal); color: var(--ink); border-color: var(--signal); }

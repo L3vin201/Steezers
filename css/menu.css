@@ -435,7 +435,7 @@ button {
 }
 
 .card__icon svg { width: 100%; height: 100%; fill: currentColor; }
-.card__icon .card__cut { fill: none; stroke: var(--ice); stroke-width: 3; stroke-linecap: round; }
+.card__icon .card__cut { fill: none; stroke: var(--mood-c); stroke-width: 3; stroke-linecap: round; }
 
 /* Park: Stimmung als kleine Landschaft */
 .card--park {
@@ -470,10 +470,10 @@ button {
 /* Controls: Eisblau */
 .card--controls {
   color: var(--ink);
-  background: var(--ice);
+  background: var(--mood-c); /* heller Ton des gewählten Parks */
 }
 
-.card--controls .card__cut { stroke: var(--ice); }
+.card--controls .card__cut { stroke: var(--mood-c); }
 .card--controls .card__icon { color: var(--ink); }
 
 /* Drop in: die Hauptaktion */
@@ -1932,7 +1932,7 @@ button {
   justify-content: flex-end;
   gap: 10px;
   padding: var(--gutter) var(--gutter) calc(var(--info-h) + var(--gutter));
-  background: var(--ink);
+  background: linear-gradient(135deg, var(--mood-ink) 0%, var(--mood-b) 100%); /* Farben des Parks */
   color: var(--snow);
   transform: translateX(-101%);
   visibility: hidden;
@@ -1946,7 +1946,7 @@ button {
   bottom: 0;
   right: -16px;
   width: 16px;
-  background: var(--signal);
+  background: var(--mood-a);
 }
 
 .wipe__label {

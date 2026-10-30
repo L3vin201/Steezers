@@ -292,6 +292,8 @@ async function boot() {
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     keyArt = new KeyArt(document.getElementById('loader-rider'));
     keyArt.setMood(MOODS[LINE.mood]);
+    avatar.setMood(MOODS[LINE.mood]);
+    lockerAvatar.setMood(MOODS[LINE.mood]);
   } catch (err) {
     avatar = null;
   }
@@ -306,7 +308,8 @@ async function boot() {
 
   // Line wechseln (vor einem Run, hinter dem Ladebildschirm)
   selectLine = (id) => {
-    if (keyArt) keyArt.setMood(MOODS[lineById(id).mood]);
+    // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
+    for (const r of [keyArt, avatar, lockerAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
     if (id === LINE.id) return;
     const def = lineById(id);
     park.load(def);
