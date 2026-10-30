@@ -37,7 +37,7 @@ const LOAD_MS = 2400;
 export class Menu {
   /**
    * @param {HTMLElement} root  #ui
-   * @param {{ onStartGame?, onExitGame?, onResume?, onRestart?, isTouch?: boolean }} opts
+   * @param {{ onStartGame?, onExitGame?, onResume?, onRestart?, touchState?: { on: boolean } }} opts
    */
   constructor(root, opts = {}) {
     this.root = root;
@@ -174,7 +174,7 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        if (this.opts.isTouch) {
+        if (this.opts.touchState && this.opts.touchState.on) {
           this._deny(el);
           const note = this.screens.main.querySelector('.touch-note');
           note.classList.remove('is-flash');

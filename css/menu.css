@@ -159,7 +159,8 @@ button {
 .brand__clip {
   display: inline-flex;
   overflow: hidden;
-  padding-top: .05em;
+  padding-top: .14em;  /* Anton ist oben hoch: genug Luft, sonst wird das Logo abgeschnitten */
+  padding-bottom: .02em;
 }
 
 .wordmark__l { display: inline-block; }
