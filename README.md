@@ -48,6 +48,9 @@ js/avatar.js      3D-Avatar im Hauptmenü (eigener Renderer)
 js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, Tannen, Lift
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
+js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
+assets/models/rider.glb   Fahrer-Modell (Blender, mit Skelett)
+tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der Datei)
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
 js/game.js        Ablauf eines Runs
 js/hud.js         HUD im Spiel

@@ -19,6 +19,9 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
 
@@ -393,7 +396,7 @@ export function buildRider(outfitData) {
     add(pole, new THREE.TorusGeometry(0.03, 0.006, 6, 16), M.accent, 0, 0.1, 0.01).rotation.y = Math.PI / 2; // Schlaufe
     add(pole, new THREE.CylinderGeometry(0.009, 0.007, 1.1, 8), M.metal, 0, -0.55, 0);
     add(pole, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 14), M.dark, 0, -0.98, 0);       // Teller
-    arms[side < 0 ? 'L' : 'R'] = { shoulder, elbow, pole };
+    arms[side < 0 ? 'L' : 'R'] = { shoulder, elbow, hand, pole };
   }
 
   // --- Beine: Baggy-Hose staucht sich über den Schuhen, Bindung, Ski
@@ -418,8 +421,118 @@ export function buildRider(outfitData) {
   }
 
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
+  if (riderModel) attachModel(rig);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
+}
+
+// --------------------------------------------------------------------------
+// Blender-Modell (assets/models/rider.glb, gebaut mit tools/blender/build_rider.py)
+// Das Modell hat ein Skelett mit denselben Gelenkpunkten wie der Fahrer hier.
+// Die Gruppen (hips, torso, arms, legs …) bleiben das "Steuer-Skelett": Posen
+// drehen weiter die Gruppen, syncRig überträgt das auf die Knochen.
+// Ski und Stöcke bleiben aus dem Code.
+// --------------------------------------------------------------------------
+
+let riderModel = null;
+
+/** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
+export async function loadRiderModel(url = 'assets/models/rider.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  riderModel = gltf.scene;
+}
+
+// Materialname im Modell -> Material des Fahrers (Farben kommen aus dem Outfit)
+const MODEL_MATS = {
+  jacket: 'jacket', accent: 'accent', pants: 'pants', gloves: 'gloves', gaiter: 'gaiter', beanie: 'beanie',
+  helmet: 'helmet', goggleFrame: 'goggleFrame', strap: 'goggleFrame', lens: 'lens', skin: 'skin', lips: 'lips',
+  patch: 'patch', boot: 'boot', trim: 'dark', buckle: 'metal',
+};
+
+function attachModel(rig) {
+  // Code-Kleidung entfernen, nur Ski und Stöcke behalten
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const model = cloneSkinned(riderModel);
+  rig.root.add(model);
+
+  // Eigene Materialien je Fahrer: wie die Code-Materialien, plus gebackene
+  // Schatten (Vertex-Farben). Das Glas spiegelt mit leichtem Regenbogen-Schimmer.
+  const M = rig.materials;
+  const mats = {};
+  const matFor = (name) => {
+    if (mats[name]) return mats[name];
+    const src = MODEL_MATS[name] || 'jacket';
+    let m;
+    if (name === 'lens') {
+      m = new THREE.MeshPhysicalMaterial({
+        color: M.lens.color, metalness: 0.85, roughness: 0.1, iridescence: 1, iridescenceIOR: 1.6,
+        iridescenceThicknessRange: [250, 650], clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4,
+      });
+      m.userData.keepEnv = true; // Glas soll kräftig spiegeln
+    } else {
+      m = M[src].clone();
+      m.vertexColors = true;
+    }
+    m.userData.src = src;
+    mats[name] = m;
+    return m;
+  };
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = matFor(o.material.name);
+    o.castShadow = true;
+    o.frustumCulled = false; // Knochen bewegen das Mesh, die Ruhe-Box passt nicht immer
+  });
+  rig.modelMats = mats;
+  rig.helmet = model.getObjectByName('Helmet');
+  rig.beanie = model.getObjectByName('Beanie');
+  rig.gaiter = model.getObjectByName('Gaiter');
+
+  // Ruhepose der Gruppen = Ruhepose des Modells
+  rig.hips.position.y = 1.02;
+  rig.head.position.y = 0.56;
+  for (const [S, side] of [['L', -1], ['R', 1]]) rig.arms[S].shoulder.position.set(side * 0.235, 0.42, 0); // schmalere Schultern
+  rig.head.scale.setScalar(1);
+  rig.root.updateMatrixWorld(true);
+  const joints = { hips: rig.hips, torso: rig.torso, head: rig.head };
+  for (const S of ['L', 'R']) {
+    const a = rig.arms[S];
+    const l = rig.legs[S];
+    Object.assign(joints, {
+      [`shoulder_${S}`]: a.shoulder, [`elbow_${S}`]: a.elbow, [`hand_${S}`]: a.hand,
+      [`hip_${S}`]: l.hip, [`knee_${S}`]: l.knee, [`ankle_${S}`]: l.ankle,
+    });
+  }
+  const bones = [];
+  model.traverse((o) => {
+    const joint = o.isBone && joints[o.name];
+    if (!joint) return;
+    // Versatz Gelenk -> Knochen in Ruhe (bleibt konstant)
+    const offset = joint.matrixWorld.clone().invert().multiply(o.matrixWorld);
+    bones.push({ bone: o, joint, offset });
+  });
+  rig.model = { root: model, bones };
+}
+
+const _boneW = new THREE.Matrix4();
+const _parentInv = new THREE.Matrix4();
+
+/** Knochen des Modells auf die Gelenk-Gruppen setzen (nach jeder Pose aufrufen) */
+export function syncRig(rig) {
+  const mdl = rig.model;
+  if (!mdl) return;
+  rig.root.updateMatrixWorld(true);
+  for (const b of mdl.bones) {
+    _boneW.multiplyMatrices(b.joint.matrixWorld, b.offset);
+    _parentInv.copy(b.bone.parent.matrixWorld).invert();
+    b.bone.matrix.multiplyMatrices(_parentInv, _boneW);
+    b.bone.matrix.decompose(b.bone.position, b.bone.quaternion, b.bone.scale);
+    b.bone.matrixWorld.copy(_boneW);
+  }
 }
 
 /** Farben, Hautton und Kopfbedeckung aus dem Outfit übernehmen */
@@ -440,6 +553,7 @@ export function applyOutfit(rig, o) {
   rig.helmet.visible = helmet;
   rig.beanie.visible = !helmet;
   (helmet ? M.helmet : M.beanie).color.setHex(o.headwear.color);
+  if (rig.modelMats) for (const m of Object.values(rig.modelMats)) m.color.copy(M[m.userData.src].color);
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
@@ -508,6 +622,7 @@ export function applyPose(rig, p) {
   rig.arms.R.elbow.rotation.x = p.rel;
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
+  syncRig(rig);
 }
 
 // ==========================================================================
