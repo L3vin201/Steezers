@@ -22,8 +22,9 @@ import { COLORS, LINE } from './park.js';
 
 export const TUNING = {
   gravity: 14,          // mehr als real: Sprünge fühlen sich knackiger an
-  pushAccel: 5,         // Anschieben mit W bei niedrigem Tempo
-  pushMaxSpeed: 9,
+  pushAccel: 5,         // Anschieben mit den Stöcken (Durchschnitt, m/s²)
+  pushMaxSpeed: 9,      // bis ~32 km/h Stockschübe, darüber Hocke
+  poleRate: 1.5,        // Stockschübe pro Sekunde
   drag: 0.011,          // Luftwiderstand normal (k * v²) → ~55 km/h im Hang
   tuckDrag: 0.0068,     // in der Hocke → ~70 km/h
   friction: 0.3,        // Schneereibung (m/s²)
@@ -201,10 +202,38 @@ function buildRider() {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff'];
 
 function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0 };
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => t * t * (3 - 2 * t);
+
+/**
+ * Stockschub-Zyklus (Doppelstock): t = 0..1
+ * 0–0.4 ausholen und Stöcke vorne einstechen, 0.4–0.75 durchziehen
+ * (hier kommt der Schub), 0.75–1 Arme locker zurück.
+ */
+function polePose(t, target) {
+  let arm, elbow, lean, crouch, pole;
+  if (t < 0.4) {
+    const k = ease(t / 0.4);
+    arm = lerp(-0.4, 1.3, k); elbow = lerp(0.2, 0.55, k); lean = lerp(0.5, 0.3, k); crouch = 0.25; pole = lerp(-0.1, -0.75, k);
+  } else if (t < 0.75) {
+    const k = ease((t - 0.4) / 0.35);
+    arm = lerp(1.3, -0.5, k); elbow = lerp(0.55, 0.1, k); lean = lerp(0.3, 0.95, k); crouch = lerp(0.25, 0.5, k); pole = lerp(-0.75, -0.15, k);
+  } else {
+    const k = ease((t - 0.75) / 0.25);
+    arm = lerp(-0.5, -0.4, k); elbow = 0.2; lean = lerp(0.95, 0.5, k); crouch = lerp(0.5, 0.25, k); pole = -0.1;
+  }
+  target.lsx = arm; target.rsx = arm;
+  target.lel = elbow; target.rel = elbow;
+  target.lsz = -0.2; target.rsz = 0.2;
+  target.lean = lean;
+  target.crouch = crouch;
+  target.poleOff = pole;
 }
 
 // Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
@@ -244,8 +273,8 @@ function applyPose(rig, p) {
   rig.arms.R.shoulder.rotation.set(p.rsx, 0, p.rsz);
   rig.arms.R.elbow.rotation.x = p.rel;
   // Stöcke zeigen nach hinten-unten
-  rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5;
-  rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5;
+  rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
+  rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
 }
 
 // ==========================================================================
@@ -311,6 +340,8 @@ export class Player {
     this.visPitch = 0;
     this.landSquash = 0;
     this.braking = 0;
+    this.poling = false;
+    this.poleT = 0;
     this.crashT = 0;
     this.finished = false;
     this.maxD = d;
@@ -424,9 +455,23 @@ export class Player {
     let vf = this.vel.dot(fwd);
     let vl = this.vel.dot(right);
 
-    // Hocke (W): anschieben bei wenig Tempo, weniger Luftwiderstand
-    const tuck = c.pitch > 0.3 && !c.jump;
-    if (tuck && vf < T.pushMaxSpeed) vf += T.pushAccel * c.pitch * dt;
+    // W bei wenig Tempo: mit den Stöcken anschieben (Schub nur beim Durchziehen).
+    // Bei Tempo: Hocke mit weniger Luftwiderstand.
+    const wantsGo = c.pitch > 0.3 && !c.jump;
+    if (wantsGo && vf < T.pushMaxSpeed) this.poling = true;
+    if (this.poling) {
+      this.poleT += dt * T.poleRate;
+      if (this.poleT >= 1) {
+        this.poleT -= 1;
+        // Nach einem ganzen Zyklus prüfen, ob es weitergeht
+        if (!(wantsGo && vf < T.pushMaxSpeed)) {
+          this.poling = false;
+          this.poleT = 0;
+        }
+      }
+      if (this.poleT > 0.4 && this.poleT < 0.75) vf += T.pushAccel * 2.6 * dt;
+    }
+    const tuck = wantsGo && !this.poling;
     const k = tuck ? T.tuckDrag : T.drag;
     vf -= (k * vf * vf + T.friction) * dt;
 
@@ -489,6 +534,8 @@ export class Player {
 
   _takeoff(popped) {
     this.state = 'air';
+    this.poling = false;
+    this.poleT = 0;
     this.popped = popped;
     this.sinceGround = 0;
     this.airTime = 0;
@@ -847,7 +894,9 @@ export class Player {
     // Pose wählen
     this.landSquash = damp(this.landSquash, 0, 6, dt);
     let target = basePose();
-    if (this.state === 'ground') {
+    if (this.state === 'ground' && this.poling) {
+      polePose(this.poleT, target);
+    } else if (this.state === 'ground') {
       target.crouch = Math.max(c.pitch > 0.3 ? 0.7 : 0.28, this.charge * 0.85, this.landSquash);
       target.lean = c.pitch > 0.3 ? 0.55 : 0.25 + this.charge * 0.25;
       if (c.pitch > 0.3) { target.lsx = 0.9; target.rsx = 0.9; target.lsz = -0.1; target.rsz = 0.1; target.lel = 1.2; target.rel = 1.2; }
@@ -867,7 +916,7 @@ export class Player {
       target.lsx = 0.5; target.rsx = 0.5; target.lsz = -0.55; target.rsz = 0.55;
       if (this.grab) target = { ...target, ...GRAB_POSES[this.grab] };
     }
-    this._blendPose(target, dt, this.state === 'air' ? 16 : 12);
+    this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
   }
 
   // Sturz wie eine Stoffpuppe: Überschlag, schlackernde Arme/Beine,
