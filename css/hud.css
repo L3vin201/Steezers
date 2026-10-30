@@ -399,3 +399,137 @@
 }
 
 .hud__hint.is-faded { opacity: 0; }
+
+/* --------------------------------------------------------------------------
+   Zielbereich + Liftfahrt
+   -------------------------------------------------------------------------- */
+
+.hud__lifthint {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  padding: 9px 16px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--snow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity .2s linear, transform .3s var(--ease-out);
+  pointer-events: none;
+}
+
+.hud__lifthint.is-active { opacity: 1; transform: translate(-50%, 0); }
+.hud__lifthint b { padding: 1px 6px; margin: 0 2px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--mood-c); }
+.hud__lifthint-or { opacity: .55; margin: 0 4px; }
+
+/* Während der Liftfahrt: normales HUD weg, Karte links */
+.hud.is-lift > :not(.liftcard) { visibility: hidden; }
+
+.liftcard {
+  position: absolute;
+  left: clamp(14px, 2.6vw, 44px);
+  top: 50%;
+  width: min(360px, 34vw);
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--snow);
+  box-shadow: 8px 8px 0 var(--ink);
+  opacity: 0;
+  transform: translate(-30px, -50%) rotate(-2deg);
+  transition: opacity .3s linear, transform .5s var(--ease-out);
+  pointer-events: none;
+}
+
+.liftcard.is-active { opacity: 1; transform: translate(0, -50%) rotate(-1deg); }
+
+.liftcard__head {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px 8px;
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .1) 0 10px, transparent 10px 20px),
+    linear-gradient(120deg, var(--mood-b), var(--mood-a));
+  color: var(--snow);
+  border-bottom: 2.5px solid var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.liftcard__score { display: flex; flex-direction: column; align-items: flex-start; padding: 12px 14px 6px; }
+.liftcard__score .mono { font-size: 9px; opacity: .6; }
+
+.liftcard__score b {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 3.6rem;
+  line-height: .95;
+  transform: skewX(-7deg);
+  transform-origin: left bottom;
+}
+
+.liftcard__badge {
+  margin-top: 4px;
+  padding: 3px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--signal);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.liftcard__badge[hidden] { display: none; }
+
+.liftcard__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  border-top: 2px dashed var(--ink);
+  border-bottom: 2px dashed var(--ink);
+  font-size: 8px;
+}
+
+.liftcard__grid div { padding: 7px 0 7px 14px; }
+.liftcard__grid dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; }
+
+.liftcard__besttrick { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 4px; }
+.liftcard__besttrick .mono { font-size: 8px; opacity: .6; }
+.liftcard__besttrick b { font-family: var(--f-display); font-weight: 400; font-size: 1.3rem; text-transform: uppercase; }
+
+.liftcard__list {
+  margin: 0;
+  padding: 4px 14px 8px;
+  list-style: none;
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: .02em;
+}
+
+.liftcard__list li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed rgba(17, 17, 17, .2); }
+.liftcard__list li b { font-weight: 600; }
+.liftcard__list li.is-fail { color: var(--signal); }
+
+.liftcard__foot {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 11px;
+  border-top: 2px solid var(--ink);
+  background: #E6E2D8;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.liftcard__bar { height: 8px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--snow); }
+.liftcard__bar span { display: block; height: 100%; width: 0; background: var(--mood-a); }
+.liftcard__skip b { padding: 1px 5px; margin-right: 3px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--snow); }
+
+@media (max-width: 760px) {
+  .liftcard { width: auto; right: 14px; top: auto; bottom: 14px; transform: translateY(20px); }
+  .liftcard.is-active { transform: none; }
+  .liftcard__list { display: none; }
+}

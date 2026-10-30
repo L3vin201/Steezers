@@ -49,6 +49,7 @@ So schaltest du Accounts ein:
 - Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
 - **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
 - **R** Respawn, **Esc** Pause
+- Nach dem Ziel: in die Talstation fahren oder **E** = Sessellift. Während der Liftfahrt zeigt links eine Karte die letzte Fahrt; **Leertaste** überspringt, oben startet der nächste Run
 - Controller (Standard-Layout) wird unterstützt
 
 ## Struktur
@@ -64,7 +65,8 @@ js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, T
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
-js/lines.js       Parks (Lines) und ihre Stimmung (Tageszeit, Licht, Farben)
+js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes) und Stimmung
+js/lift.js        Vierer-Sessellift: Masten, Seile, Sessel, Stationen, Bahn für die Liftfahrt
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts

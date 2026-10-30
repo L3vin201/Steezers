@@ -377,6 +377,32 @@
         <span class="hud__pop-max mono">Max</span>
       </div>
       <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span><b>R</b> Respawn</span></div>
+
+      <!-- Zielbereich: zum Lift -->
+      <div class="hud__lifthint mono" id="hud-lifthint">Ride into the lift station <span class="hud__lifthint-or">or</span> <b>E</b> take the lift</div>
+
+      <!-- Liftfahrt: letzte Fahrt links -->
+      <aside class="liftcard" id="liftcard" aria-live="polite">
+        <div class="liftcard__head mono"><span>Last run · <span id="lc-line">Grauhorn</span></span><span id="lc-time">0:00</span></div>
+        <div class="liftcard__score">
+          <span class="mono">Style score</span>
+          <b id="lc-score">0</b>
+          <span class="liftcard__badge mono" id="lc-badge">New personal best</span>
+        </div>
+        <dl class="liftcard__grid mono">
+          <div><dt>Tricks</dt><dd id="lc-tricks">0</dd></div>
+          <div><dt>Crashes</dt><dd id="lc-falls">0</dd></div>
+          <div><dt>Max combo</dt><dd id="lc-combo">×1</dd></div>
+          <div><dt>Best</dt><dd id="lc-best">0</dd></div>
+        </dl>
+        <div class="liftcard__besttrick"><span class="mono">Best trick</span><b id="lc-besttrick">—</b></div>
+        <ol class="liftcard__list mono" id="lc-list"></ol>
+        <div class="liftcard__foot mono">
+          <span>To the top</span>
+          <span class="liftcard__bar"><span id="lc-progress"></span></span>
+          <span class="liftcard__skip"><b>Space</b> Skip</span>
+        </div>
+      </aside>
     </div>
 
     <div class="fps mono" id="fps" hidden>-- FPS</div>

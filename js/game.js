@@ -1,9 +1,13 @@
 // ==========================================================================
 // game.js – ein Run im Park
+// Ablauf: Fahrt → Ziel → Zielbereich (in die Talstation fahren oder E) →
+// Liftfahrt mit Karte der letzten Fahrt (Leertaste überspringt) → oben
+// startet der nächste Run.
 // Verbindet Fahrer, Verfolgerkamera, Trick-System und HUD.
 // Am Ende des Runs meldet er die Ergebnisse (onFinish) für den Ergebnis-Screen.
 // ==========================================================================
 
+import * as THREE from 'three';
 import { LINE } from './park.js';
 import { Player } from './player.js';
 import { ChaseCamera } from './camera.js';
@@ -18,7 +22,12 @@ const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: '
 export class Game {
   constructor({ scene, park, onFinish }) {
     this.onFinish = onFinish;
+    this.scene = scene;
     this.park = park;
+    this.phase = 'run';      // 'run' | 'base' (Zielbereich) | 'lift'
+    this.liftT = 0;
+    this.liftChair = null;
+    this._liftCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
     this.player = new Player(scene, park);
     this.player.setVisible(false);
     this.chase = new ChaseCamera(park);
@@ -48,6 +57,7 @@ export class Game {
   }
 
   stop() {
+    this._endLift();
     this.active = false;
     audio.ride(null);
     this.player.setVisible(false);
@@ -95,6 +105,9 @@ export class Game {
   }
 
   _newRun() {
+    this._endLift();
+    this.phase = 'run';
+    this.hud.setLiftHint(false);
     this.runTime = 0;
     this.player.reset(LINE.start);
     this.player.events.length = 0;
@@ -114,6 +127,13 @@ export class Game {
 
   update(dt, camera, controls) {
     const player = this.player;
+
+    // Im Sessellift: keine Fahrphysik, eigene Kamera
+    if (this.phase === 'lift') {
+      this._updateLift(dt, camera, controls);
+      this._updateFade(dt);
+      return;
+    }
 
     // Während der Blende keine Eingaben
     let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, respawn: false } : controls;
@@ -158,16 +178,34 @@ export class Game {
     }
     this.tricks.feed.length = 0;
 
-    // Nach dem Ziel kurz ausrollen lassen, dann Ergebnis-Screen
-    if (player.finished) {
-      this._finishTimer += dt;
-      if (this._finishTimer > 3.5 || (this._finishTimer > 2 && player.speed < 3)) {
-        this._finishTimer = -999;
-        if (this.onFinish) this.onFinish(this.results());
+    // Nach dem Ziel: Zielbereich. In die Talstation fahren oder E = Lift
+    if (player.finished && this.phase === 'run') this.phase = 'base';
+    if (this.phase === 'base' && !player.finished) {
+      // Nach dem Ziel gestürzt und zurückgesetzt: wieder normale Fahrt
+      this.phase = 'run';
+      this.hud.setLiftHint(false);
+    }
+    if (this.phase === 'base') {
+      const lift = this.park.lift;
+      const near = Math.hypot(player.pos.x - lift.zone.x, player.pos.z - lift.zone.z) < lift.zoneRadius;
+      this.hud.setLiftHint(player.state !== 'crash');
+      if ((near || c.lift) && player.state !== 'crash' && player.state !== 'air') {
+        // Kurz abblenden, dann sitzt man schon im Sessel ausserhalb der Station
+        this.phase = 'toLift';
+        this.hud.setLiftHint(false);
+        this._fadeThen(() => this._startLift());
       }
     }
 
-    // Blende
+    this._updateFade(dt);
+
+    if (this.phase !== 'lift') {
+      this.chase.update(dt, camera, player, settings.get('camDistance'));
+      this.hud.update(player, this._nearRail(player), this.tricks);
+    }
+  }
+
+  _updateFade(dt) {
     if (this._fadeDir !== 0) {
       this.fade += this._fadeDir * dt * 4;
       if (this.fade >= 1) {
@@ -180,9 +218,75 @@ export class Game {
         this._fadeDir = 0;
       }
     }
+  }
 
-    this.chase.update(dt, camera, player, settings.get('camDistance'));
-    this.hud.update(player, this._nearRail(player), this.tricks);
+  // ------------------------------------------------------------------------
+  // Sessellift
+  // ------------------------------------------------------------------------
+
+  _startLift() {
+    const lift = this.park.lift;
+    this.phase = 'lift';
+    this.liftT = 0;
+    this.liftDur = THREE.MathUtils.clamp(lift.rideLength / 46, 18, 28);
+    this._skipLock = 0.6; // derselbe Tastendruck soll nicht gleich überspringen
+    this.player.enterLift();
+    audio.ride(null);
+    this.hud.showLiftCard(this.results(), LINE.name);
+    this.liftChair = new THREE.Mesh(lift.chairGeo, lift.chairMat);
+    this.liftChair.castShadow = true;
+    this.liftChair.rotation.y = lift.yaw;
+    this.scene.add(this.liftChair);
+    this._liftCam.init = false;
+  }
+
+  _updateLift(dt, camera, c) {
+    const lift = this.park.lift;
+    this.liftT += dt;
+    this._skipLock -= dt;
+    const k = Math.min(1, this.liftT / this.liftDur);
+    // Start knapp nach der Talstation, Ende kurz vor der Bergstation (dort wird abgeblendet)
+    const u = 0.04 + 0.93 * (k * k * (3 - 2 * k));
+    const grip = lift.rideAt(u, this._tmpGrip || (this._tmpGrip = new THREE.Vector3()));
+    this.liftChair.position.copy(grip);
+    // leichtes Schaukeln
+    this.liftChair.rotation.x = Math.sin(this.liftT * 1.4) * 0.03;
+    const seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(lift.dir, 0.2);
+    this.player.seatAt(seat, lift.yaw, this.liftT);
+    lift.setHidden(grip);
+    this.hud.setLiftProgress(k);
+
+    // Kamera: schräg vor dem Sessel, Blick zurück bergab – man sieht den Fahrer
+    // von vorne und hinter ihm den Park mit den Features.
+    const side = new THREE.Vector3(-lift.dir.z, 0, lift.dir.x);
+    const toPark = Math.sign(side.dot(new THREE.Vector3(this.park.centerX(-grip.z) - grip.x, 0, 0))) || 1;
+    const wantPos = seat.clone().addScaledVector(side, -toPark * 5).addScaledVector(lift.dir, 6.5).add(new THREE.Vector3(0, 1.4, 0));
+    const wantLook = seat.clone().addScaledVector(side, toPark * 7).addScaledVector(lift.dir, -14).add(new THREE.Vector3(0, -6, 0));
+    const cam = this._liftCam;
+    if (!cam.init) {
+      cam.pos.copy(wantPos);
+      cam.look.copy(wantLook);
+      cam.init = true;
+    }
+    const a = 1 - Math.exp(-dt * 4);
+    cam.pos.lerp(wantPos, a);
+    cam.look.lerp(wantLook, a);
+    camera.position.copy(cam.pos);
+    camera.lookAt(cam.look);
+    this.chase.focus.copy(grip);
+
+    // Oben angekommen oder übersprungen: neuer Run am Start
+    const skip = this._skipLock <= 0 && c.skip;
+    if ((k >= 1 || skip) && this._fadeDir <= 0) this._fadeThen(() => this._newRun());
+  }
+
+  _endLift() {
+    if (this.liftChair) {
+      this.scene.remove(this.liftChair);
+      this.liftChair = null;
+    }
+    if (this.park.lift) this.park.lift.setHidden(null);
+    this.hud.hideLiftCard();
   }
 
   /** Steht eine Rail/Box direkt vor dem Fahrer? (für den Shift-Hinweis) */
@@ -191,7 +295,7 @@ export class Game {
     const d = player.d;
     return this.park.rails.some((r) => {
       const start = -r.a.z;
-      return d > start - 22 && d < start + 1 && Math.abs(player.pos.x) < 4;
+      return d > start - 22 && d < start + 1 && Math.abs(player.pos.x - r.a.x) < 4;
     });
   }
 
