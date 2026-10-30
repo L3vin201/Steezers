@@ -49,6 +49,60 @@
 .hud__state.is-air { background: var(--ice); color: var(--ink); }
 .hud__state.is-crash { background: var(--signal); color: var(--ink); }
 
+/* Pop-Balken: füllt sich beim Halten der Leertaste (nur transform/opacity) */
+.hud__pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity .12s linear, transform .2s var(--ease-out);
+}
+
+.hud__pop.is-active {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.hud__pop-label,
+.hud__pop-max {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.hud__pop-max { opacity: .35; }
+.hud__pop.is-full .hud__pop-max { opacity: 1; color: var(--signal); }
+
+.hud__pop-bar {
+  position: relative;
+  width: clamp(180px, 18vw, 260px);
+  height: 16px;
+  border: 2px solid var(--ink);
+  background: var(--snow);
+  overflow: hidden;
+}
+
+.hud__pop-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.hud__pop.is-full .hud__pop-fill { background: var(--signal); }
+
+/* Unterteilung in 10 Zellen wie ein Pegel auf dem Lift-Ticket */
+.hud__pop-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--snow) calc(10% - 2px) 10%);
+}
+
 /* Kurze Meldung in der Mitte (Landung, Sturz, Ziel) */
 .hud__msg {
   position: absolute;
