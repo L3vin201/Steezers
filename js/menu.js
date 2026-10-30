@@ -20,6 +20,7 @@ const WIPE_LABELS = {
   settings: 'Settings',
   controls: 'Controls',
   pause: 'Paused',
+  results: 'Results',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -194,6 +195,7 @@ export class Menu {
         this.resume();
         break;
       case 'restart':
+      case 'again':
         this.resume(true);
         break;
       case 'main':
@@ -297,10 +299,44 @@ export class Menu {
     this.root.classList.remove('is-playing');
     this.root.classList.add('is-paused');
     this.sceneEl.classList.add('is-paused');
+    audio.ride(null);
     this._fillRunCard(stats);
     this.stack = ['pause'];
     this._show('pause');
     audio.play('back');
+  }
+
+  /** Ergebnis-Screen nach dem Ziel */
+  openResults(r) {
+    this.inGame = false;
+    this.root.classList.remove('is-playing');
+    this.root.classList.add('is-paused');
+    this.sceneEl.classList.add('is-paused');
+    audio.ride(null);
+    const q = (id) => this.root.querySelector(`#${id}`);
+    const n = (v) => Math.round(v).toLocaleString('en-US');
+    const min = Math.floor(r.time / 60);
+    q('res-time').textContent = `${min}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+    q('res-score').textContent = n(r.score);
+    q('res-badge').hidden = !r.newBest;
+    q('res-tricks').textContent = String(r.trickCount);
+    q('res-falls').textContent = String(r.falls);
+    q('res-combo').textContent = `×${r.maxMult}`;
+    q('res-best').textContent = n(r.best);
+    q('res-besttrick').textContent = r.bestTrick || '—';
+    q('res-count').textContent = String(r.tricks.length);
+    q('res-total').textContent = n(r.score);
+    const labels = { perfect: 'perfect', clean: 'clean', sketchy: 'sketchy' };
+    q('res-list').innerHTML = r.tricks.length
+      ? r.tricks.map((t) => {
+        const cls = t.quality === 'fail' ? 'is-fail' : t.quality === 'bank' ? 'is-bank' : '';
+        const tag = labels[t.quality] ? `<small>${labels[t.quality]}</small>` : '';
+        const pts = t.points > 0 ? `+${n(t.points)}` : `−${n(-t.points)}`;
+        return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
+      }).join('')
+      : '<li><span>No tricks this run</span><b>0</b></li>';
+    this.stack = ['results'];
+    this._show('results');
   }
 
   _fillRunCard(s) {

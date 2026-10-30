@@ -215,7 +215,15 @@ async function boot() {
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
-  game = new Game({ scene, park });
+  game = new Game({
+    scene,
+    park,
+    onFinish: (results) => {
+      // Ziel: Spiel anhalten, Ergebnis zeigen
+      game.paused = true;
+      menu.openResults(results);
+    },
+  });
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;

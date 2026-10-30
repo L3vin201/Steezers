@@ -32,6 +32,7 @@ class AudioEngine {
       this.noise = this._makeNoise(2);
       this._applyVolumes();
       this._startWind();
+      this._buildRide();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
@@ -90,6 +91,78 @@ class AudioEngine {
     src.start();
     lfo.start();
     this.ambience.gain.setTargetAtTime(0.09, ctx.currentTime, 1.5);
+  }
+
+  // --- Fahrgeräusche (laufen dauerhaft, Lautstärke folgt dem Fahrer) ------
+
+  _buildRide() {
+    const ctx = this.ctx;
+    const loop = () => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      src.start(0, Math.random() * 1.5);
+      return src;
+    };
+
+    // Fahrtwind: tiefes Rauschen, wird mit dem Tempo lauter und heller
+    this.rideWindFilter = ctx.createBiquadFilter();
+    this.rideWindFilter.type = 'bandpass';
+    this.rideWindFilter.frequency.value = 400;
+    this.rideWindFilter.Q.value = 0.6;
+    this.rideWind = ctx.createGain();
+    this.rideWind.gain.value = 0;
+    loop().connect(this.rideWindFilter).connect(this.rideWind).connect(this.sfx);
+
+    // Ski auf Schnee: helles Zischen, stärker beim Carven/Rutschen
+    this.rideSkiFilter = ctx.createBiquadFilter();
+    this.rideSkiFilter.type = 'highpass';
+    this.rideSkiFilter.frequency.value = 2200;
+    this.rideSki = ctx.createGain();
+    this.rideSki.gain.value = 0;
+    loop().connect(this.rideSkiFilter).connect(this.rideSki).connect(this.sfx);
+
+    // Rail/Box: metallisches Schleifen (resonanter Bandpass + leichtes Pulsieren)
+    this.rideRailFilter = ctx.createBiquadFilter();
+    this.rideRailFilter.type = 'bandpass';
+    this.rideRailFilter.frequency.value = 1600;
+    this.rideRailFilter.Q.value = 9;
+    this.rideRail = ctx.createGain();
+    this.rideRail.gain.value = 0;
+    loop().connect(this.rideRailFilter).connect(this.rideRail).connect(this.sfx);
+  }
+
+  /**
+   * Pro Frame im Spiel aufrufen. state = null schaltet alles stumm (Pause, Menü).
+   * { speed (m/s), ground (bool), skid (0..1), rail ('rail'|'box'|null), air (bool) }
+   */
+  ride(state) {
+    if (!this.ctx || !this.rideWind) return;
+    const t = this.ctx.currentTime;
+    const k = 0.06;
+    if (!state) {
+      this.rideWind.gain.setTargetAtTime(0, t, 0.15);
+      this.rideSki.gain.setTargetAtTime(0, t, 0.1);
+      this.rideRail.gain.setTargetAtTime(0, t, 0.1);
+      return;
+    }
+    const v = Math.min(1, state.speed / 22);
+    this.rideWind.gain.setTargetAtTime(v * v * 0.55 + (state.air ? 0.05 : 0), t, k);
+    this.rideWindFilter.frequency.setTargetAtTime(300 + v * 900, t, k);
+    const ski = state.ground ? Math.min(1, state.speed / 10) * (0.08 + state.skid * 0.45) : 0;
+    this.rideSki.gain.setTargetAtTime(ski, t, 0.04);
+    this.rideSkiFilter.frequency.setTargetAtTime(2400 - state.skid * 1400, t, k);
+    const rail = state.rail ? 0.12 + Math.min(1, state.speed / 12) * 0.12 : 0;
+    this.rideRail.gain.setTargetAtTime(rail, t, 0.03);
+    this.rideRailFilter.frequency.setTargetAtTime(state.rail === 'box' ? 700 : 1700, t, k);
+  }
+
+  /** Landung: dumpfer Schlag + Schneeknirschen, je nach Aufprall lauter */
+  land(impact) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const s = Math.min(1, impact / 12);
+    this._tone({ from: 120, to: 50, dur: 0.18, gain: 0.15 + s * 0.35 });
+    this._noiseBurst({ dur: 0.22 + s * 0.15, gain: 0.12 + s * 0.3, type: 'lowpass', freq: 1800, toFreq: 500 });
   }
 
   /** Atmosphäre ein-/ausblenden (z. B. später im Spiel) */
@@ -167,6 +240,35 @@ class AudioEngine {
       case 'deny':
         this._tone({ type: 'square', from: 110, dur: 0.14, gain: 0.05, filter: { type: 'lowpass', freq: 700 } });
         this._tone({ type: 'square', from: 117, dur: 0.14, gain: 0.05, filter: { type: 'lowpass', freq: 700 } });
+        break;
+      case 'pop':
+        // Absprung: kurzes Klacken der Ski + Luftstoss
+        this._noiseBurst({ dur: 0.05, gain: 0.18, freq: 3000 });
+        this._tone({ from: 220, to: 420, dur: 0.08, gain: 0.08 });
+        break;
+      case 'railOn':
+        this._tone({ type: 'triangle', from: 1900, to: 1600, dur: 0.12, gain: 0.1 });
+        this._noiseBurst({ dur: 0.06, gain: 0.12, type: 'bandpass', freq: 2500, q: 4 });
+        break;
+      case 'crash':
+        this._tone({ from: 90, to: 40, dur: 0.35, gain: 0.4 });
+        this._noiseBurst({ dur: 0.6, gain: 0.35, type: 'lowpass', freq: 1400, toFreq: 300 });
+        this._noiseBurst({ dur: 0.25, gain: 0.15, type: 'bandpass', freq: 600, q: 1.2, at: 0.18 });
+        break;
+      case 'trick':
+        // Kurzer Zweiklang, wenn ein Trick zählt
+        this._tone({ type: 'triangle', from: 660, dur: 0.09, gain: 0.07 });
+        this._tone({ type: 'triangle', from: 990, dur: 0.12, gain: 0.07, at: 0.07 });
+        break;
+      case 'bank':
+        // Combo gutgeschrieben: drei aufsteigende Töne
+        [660, 880, 1320].forEach((f, i) => this._tone({ type: 'triangle', from: f, dur: 0.12, gain: 0.08, at: i * 0.07 }));
+        break;
+      case 'fail':
+        this._tone({ type: 'square', from: 220, to: 110, dur: 0.3, gain: 0.05, filter: { type: 'lowpass', freq: 900 } });
+        break;
+      case 'finish':
+        [523, 659, 784, 1046].forEach((f, i) => this._tone({ type: 'triangle', from: f, dur: 0.22, gain: 0.09, at: i * 0.09 }));
         break;
       case 'wipe':
         // Kurzes "Wusch" wie ein Ski, der über harten Schnee zieht

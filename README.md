@@ -24,25 +24,36 @@ Debug: `http://localhost:8080/?cam=0.5` startet die Menü-Kamerafahrt in der Mit
 
 ## Deploy
 
-Statischer Ordner, läuft so wie er ist auf Netlify oder Cloudflare Pages (kein Build-Befehl, Publish-Verzeichnis = Projektwurzel).
+Statischer Ordner, läuft so wie er ist auf Vercel, Netlify oder Cloudflare Pages (kein Build-Befehl, Output-Verzeichnis = Projektwurzel).
+
+## Spielen
+
+- **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
+- **Leertaste** halten = Absprung laden, loslassen = Pop
+- In der Luft: **A/D** halten = Spin, **W/S** halten = Front-/Backflip, loslassen = sauber stoppen
+- **J K L I** Grabs (Mute, Safety, Japan, Tail)
+- Rails und Boxen rasten automatisch ein, Balance mit **A/D**
+- **R** Respawn, **Esc** Pause
+- Controller (Standard-Layout) wird unterstützt
 
 ## Struktur
 
 ```
 index.html
-css/menu.css      Menü, Untermenüs, Intro, Wipe
-css/hud.css       HUD im Spiel (ab Schritt 04)
-js/main.js        Einstieg: Renderer, Szene, Hauptschleife
-js/menu.js        Menülogik, Navigation, Einstellungen, Steuerungstafel
-js/park.js        Gelände (Höhenfunktion), Kicker, Box, Rail, Tannen, Lift
-js/camera.js      Kamerafahrt im Menü (Verfolgerkamera folgt)
-js/snow.js        Schneefall-Partikel
-js/input.js       Tastatur + Gamepad, Tastenbelegung
-js/audio.js       Web-Audio-Sounds (alles generiert)
-js/settings.js    Einstellungen + localStorage
-js/game.js        Ablauf eines Runs (Fahrer, Kamera, HUD)
-js/player.js      Fahrer-Figur + Arcade-Physik (Feintuning in TUNING)
+css/menu.css      Menü, Untermenüs, Pause, Ergebnis, Ladebildschirm
+css/hud.css       HUD im Spiel
+js/main.js        Einstieg: Renderer, Szene, Himmel, Hauptschleife
+js/menu.js        Menülogik, Navigation, Pause, Ergebnis, Ladebildschirm
+js/avatar.js      3D-Avatar im Hauptmenü (eigener Renderer)
+js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, Tannen, Lift
+js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
+js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
+js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
+js/game.js        Ablauf eines Runs
 js/hud.js         HUD im Spiel
-js/tricks.js      Trick-Erkennung (folgt in Schritt 04)
-assets/           Sounds, Texturen (aktuell leer)
+js/effects.js     Skispuren + Schneespray
+js/snow.js        Schneefall
+js/input.js       Tastatur + Gamepad, Tastenbelegung
+js/audio.js       Alle Sounds (Web Audio API, generiert)
+js/settings.js    Einstellungen + localStorage
 ```
