@@ -116,8 +116,15 @@ export class Game {
     const player = this.player;
 
     // Während der Blende keine Eingaben
-    const c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, respawn: false } : controls;
-    player.update(dt, c);
+    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, respawn: false } : controls;
+    // Physik in festen kleinen Schritten (max. 1/120 s): gleiches Fahrgefühl
+    // bei 30 wie bei 144 FPS, und stabile Landungen auch bei Rucklern.
+    const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      player.update(h, c);
+      if (i === 0 && c.respawn) c = { ...c, respawn: false }; // Respawn nur einmal pro Frame
+    }
     if (!player.finished) this.runTime += dt;
 
     // Fahrgeräusche folgen dem Fahrer
@@ -132,9 +139,12 @@ export class Game {
     for (const e of player.events) this._onEvent(e);
     player.events.length = 0;
 
-    // Spuren und Schneespray
+    // Spuren und Schneespray (auf Rails/Boxen stäubt etwas Schnee von den Ski)
     this.tracks.update(player);
     this.spray.fromPlayer(dt, player);
+    if (player.state === 'rail' && Math.random() < dt * 25) {
+      this.spray.emit(player.pos, player.vel.clone().multiplyScalar(0.3), 2, 0.8, 0.6);
+    }
     this.spray.update(dt);
 
     // Trick-System: Combo-Zeitfenster, Bremsen
@@ -197,6 +207,7 @@ export class Game {
       case 'land':
         this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
         this.chase.shake(Math.min(0.5, (e.impact || 0) / 25));
+        this.chase.dip((e.impact || 0) * 0.035);
         audio.land(e.impact || 4);
         break;
       case 'pop':

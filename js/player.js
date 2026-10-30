@@ -1008,6 +1008,19 @@ export class Player {
       if (tuck) { target.lsx = 0.9; target.rsx = 0.9; target.lsz = -0.1; target.rsz = 0.1; target.lel = 1.2; target.rel = 1.2; }
       target.twist = -this.braking * 0.5;
       target.edge = this.edge;
+      // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
+      if (!tuck && Math.abs(this.lean) > 0.08) {
+        const l = THREE.MathUtils.clamp(this.lean / 0.5, -1, 1) * (this.switch ? -1 : 1);
+        target.lsx = 0.35 + Math.max(0, l) * 0.35;  target.lsz = -0.25 - Math.max(0, -l) * 0.35;
+        target.rsx = 0.35 + Math.max(0, -l) * 0.35; target.rsz = 0.25 + Math.max(0, l) * 0.35;
+        target.twist += l * 0.12;
+      }
+      // Langsam/stehend: lockeres Atmen statt starrer Pose
+      if (this.speed < 1.5 && !this.poling) {
+        const t = performance.now() / 1000;
+        target.crouch = Math.max(target.crouch, 0.12 + Math.sin(t * 1.7) * 0.03);
+        target.lean = 0.12 + Math.sin(t * 1.7) * 0.03;
+      }
     } else if (onRail) {
       target.crouch = 0.4 + this.charge * 0.4;
       target.lean = 0.15;
@@ -1019,7 +1032,27 @@ export class Player {
       target.crouch = 0.3;
       target.tuckLegs = 0.3 + this.charge * 0.3;
       target.lsx = 0.5; target.rsx = 0.5; target.lsz = -0.55; target.rsz = 0.55;
+      // Schneller Spin: Arme eng an den Körper (wie beim Eiskunstlauf)
+      const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
+      if (spinK > 0) {
+        target.lsz = lerp(target.lsz, -0.12, spinK); target.rsz = lerp(target.rsz, 0.12, spinK);
+        target.lsx = lerp(target.lsx, 0.8, spinK);   target.rsx = lerp(target.rsx, 0.8, spinK);
+        target.lel = lerp(0.5, 1.4, spinK);          target.rel = lerp(0.5, 1.4, spinK);
+        target.tuckLegs = Math.max(target.tuckLegs, 0.45 * spinK);
+      }
+      // Flip: kompakt zusammenziehen
+      const flipK = Math.min(1, Math.abs(this.flipVel) / 3);
+      if (flipK > 0) {
+        target.tuckLegs = Math.max(target.tuckLegs, 0.95 * flipK);
+        target.lean = lerp(target.lean, 0.7, flipK);
+      }
       if (this.grab) target = { ...target, ...GRAB_POSES[this.grab] };
+      // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
+      if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
+        target.tuckLegs = Math.min(target.tuckLegs, 0.1);
+        target.crouch = 0.35;
+        target.lsx = 0.6; target.rsx = 0.6; target.lsz = -0.45; target.rsz = 0.45;
+      }
     }
     this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
   }

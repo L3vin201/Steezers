@@ -100,6 +100,13 @@ export class ChaseCamera {
     this._tmp = new THREE.Vector3();
     this._needsSnap = true;
     this.shakeAmt = 0;
+    this.dipY = 0;       // Federweg nach der Landung
+    this.dipVel = 0;
+  }
+
+  /** Kamera federt bei der Landung kurz nach unten (Meter) */
+  dip(amount) {
+    this.dipVel = Math.min(this.dipVel - amount * 3, 0);
   }
 
   /** Kurzes Wackeln (Landung, Sturz). amount ~0..1 */
@@ -133,8 +140,8 @@ export class ChaseCamera {
     const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
     if (this._desired.y < ground) this._desired.y = ground;
 
-    this._lookTarget.copy(player.pos).addScaledVector(this.dir, 2.5);
-    this._lookTarget.y += 1.0 - this.airBlend * 0.3;
+    this._lookTarget.copy(player.pos).addScaledVector(this.dir, 2.5 + this.airBlend * 2);
+    this._lookTarget.y += 1.0 - this.airBlend * 0.9;
 
     if (this._needsSnap) {
       this.pos.copy(this._desired);
@@ -150,7 +157,12 @@ export class ChaseCamera {
       this.look.lerp(this._lookTarget, 1 - Math.exp(-dt * 10));
     }
 
+    // Feder für den Landungs-Dip (gedämpfte Schwingung zurück auf 0)
+    this.dipVel += (-this.dipY * 60 - this.dipVel * 11) * dt;
+    this.dipY += this.dipVel * dt;
+
     camera.position.copy(this.pos);
+    camera.position.y += this.dipY;
     camera.lookAt(this.look);
     if (this.shakeAmt > 0.001) {
       const a = this.shakeAmt * this.shakeAmt;
