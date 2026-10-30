@@ -22,6 +22,16 @@ export const CLOTH = {
 
 /** Kategorien in Locker-Reihenfolge. Jede Option hat id, Name und Farben. */
 export const OUTFIT_OPTIONS = {
+  skin: {
+    label: 'Skin',
+    options: [
+      { id: 'light', name: 'Light', color: 0xf0c8a6 },
+      { id: 'fair', name: 'Fair', color: 0xdcaa84 },
+      { id: 'tan', name: 'Tan', color: 0xc08560 },
+      { id: 'brown', name: 'Brown', color: 0x8a5a3c },
+      { id: 'deep', name: 'Deep', color: 0x5b3a27 },
+    ],
+  },
   jacket: {
     label: 'Jacket',
     options: [
@@ -71,6 +81,7 @@ export const OUTFIT_OPTIONS = {
   gaiter: {
     label: 'Neck gaiter',
     options: [
+      { id: 'none', name: 'None', color: null },
       { id: 'ink', name: 'Black', color: CLOTH.ink },
       { id: 'snow', name: 'White', color: CLOTH.snow },
       { id: 'signal', name: 'Signal', color: CLOTH.signal },
@@ -103,11 +114,12 @@ export const OUTFIT_OPTIONS = {
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
 const DEFAULT = {
+  skin: 'fair',
   jacket: 'signal',
   pants: 'pine',
   headwear: 'helmet-snow',
   goggles: 'ice',
-  gaiter: 'ink',
+  gaiter: 'none',
   gloves: 'ink',
   skis: 'ice',
 };

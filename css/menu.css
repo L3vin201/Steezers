@@ -912,8 +912,11 @@ button {
 .swatch--helmet { border-radius: 50% 50% 4px 4px; }
 .swatch--beanie { border-radius: 50% 50% 0 0; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .25); }
 
+/* Keins: durchgestrichen */
+.swatch--none { background: linear-gradient(135deg, transparent 0 45%, var(--ink) 45% 55%, transparent 55%); }
+
 /* Jacke: zweifarbig (Grundfarbe + Farbband) */
-.swatch--split { background-image: linear-gradient(180deg, transparent 0 55%, var(--accent) 55% 75%, transparent 75%); }
+.swatch--split { background-image: linear-gradient(180deg, var(--accent) 0 38%, transparent 38%); }
 
 .row__value--wide { min-width: 13ch; }
 
