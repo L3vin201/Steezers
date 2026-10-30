@@ -11,14 +11,15 @@ const STORAGE_KEY = 'steezers.line.v1';
 
 /**
  * Stimmungen. Farben als Hex-Zahl.
- * sky: Verlauf (bottom → horizon → mid → top), Sonnenhof (glow), Sterne (0..1)
+ * sky: Verlauf (bottom → horizon → mid → top), Sonnenhof (glow), Sterne (0..1),
+ *      moon (0..1): statt Sonne steht ein Mond am Himmel (Licht kommt von dort)
  * sun: Richtung (relativ zum Fahrer), Farbe, Stärke
  * ui: Farben für Karten, Parkkarte und Ladebildschirm (CSS)
  */
 export const MOODS = {
   golden: {
     label: 'Golden Hour',
-    sky: { top: 0x3c64a6, mid: 0x93a6cc, horizon: 0xffc492, bottom: 0xf2dccb, glow: 0xffb878, stars: 0 },
+    sky: { top: 0x3c64a6, mid: 0x93a6cc, horizon: 0xffc492, bottom: 0xf2dccb, glow: 0xffb878, stars: 0, moon: 0 },
     sun: { dir: [-62, 15, 34], color: 0xffb072, intensity: 3.1 },
     hemi: { sky: 0x9db3dc, ground: 0xffd8b6, intensity: 0.68 },
     fog: { color: 0xefcbb0, near: 110, far: 560 },
@@ -27,7 +28,7 @@ export const MOODS = {
   },
   dusk: {
     label: 'Blue Hour',
-    sky: { top: 0x141a44, mid: 0x4a4996, horizon: 0xf29a98, bottom: 0x4f4d80, glow: 0xff9c8a, stars: 1 },
+    sky: { top: 0x141a44, mid: 0x4a4996, horizon: 0xf29a98, bottom: 0x4f4d80, glow: 0xff9c8a, stars: 1, moon: 0 },
     sun: { dir: [-70, 5, 48], color: 0xff8676, intensity: 1.15 },
     hemi: { sky: 0x7d82dc, ground: 0x3c3f76, intensity: 1.2 },
     fog: { color: 0x6c68a6, near: 80, far: 470 },
@@ -37,12 +38,24 @@ export const MOODS = {
   },
   bluebird: {
     label: 'Bluebird',
-    sky: { top: 0x1c5bb5, mid: 0x5b98de, horizon: 0xd3e7f3, bottom: 0xeef3f4, glow: 0xfff3dc, stars: 0 },
+    sky: { top: 0x1c5bb5, mid: 0x5b98de, horizon: 0xd3e7f3, bottom: 0xeef3f4, glow: 0xfff3dc, stars: 0, moon: 0 },
     sun: { dir: [-40, 62, 28], color: 0xfff3e0, intensity: 3.2 },
     hemi: { sky: 0x8fc0ff, ground: 0xf2efe8, intensity: 0.72 },
     fog: { color: 0xc9def0, near: 120, far: 600 },
     exposure: 1.14,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
+  },
+  night: {
+    label: 'Night',
+    // Dunkler Himmel, viele Sterne, grosser Mond vor dem Fahrer; kaltes Mondlicht,
+    // die Piste ist mit Flutlicht-Laternen beleuchtet
+    sky: { top: 0x04071a, mid: 0x0f1840, horizon: 0x2c3c74, bottom: 0x161d3c, glow: 0xdde6ff, stars: 2, moon: 1 },
+    sun: { dir: [-20, 13, -80], color: 0xa9b8ff, intensity: 1.05 }, // tief über dem Tal: beim Fahren im Bild
+    hemi: { sky: 0x5b70c4, ground: 0x1d2448, intensity: 1.3 },
+    fog: { color: 0x131b3a, near: 70, far: 430 },
+    exposure: 1.38,
+    lamps: true,
+    ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
   },
 };
 
@@ -102,6 +115,24 @@ export const LINES = [
       { id: 'k2', type: 'kicker', num: '02', name: 'Kicker L', lip: 170, length: 9, height: 3.2, width: 11, landing: 52, speed: 13 },
       { id: 'r1', type: 'rail', num: '03', name: 'Rail', start: 262, length: 14, height: 0.8 },
       { id: 'k3', type: 'kicker', num: '04', name: 'Kicker XL', lip: 345, length: 10, height: 3.8, width: 12, landing: 60, speed: 14 },
+    ],
+  },
+  {
+    id: 'mondhorn',
+    num: '04',
+    name: 'Mondhorn',
+    mood: 'night',
+    style: 'Mega air',
+    level: 'Expert',
+    alt: 2840,
+    desc: 'Night session under the moon. Three giant kickers – the last one is huge.',
+    finish: 560,
+    end: 590,
+    features: [
+      { id: 'k1', type: 'kicker', num: '01', name: 'Kicker XL', lip: 90, length: 10, height: 3.8, width: 12, landing: 60, speed: 14 },
+      { id: 'k2', type: 'kicker', num: '02', name: 'Kicker XXL', lip: 210, length: 12, height: 4.6, width: 14, landing: 70, speed: 15 },
+      { id: 'r1', type: 'rail', num: '03', name: 'Rail', start: 320, length: 16, height: 0.9 },
+      { id: 'k3', type: 'kicker', num: '04', name: 'Mega Kicker', lip: 430, length: 14, height: 5.4, width: 16, landing: 82, speed: 16 },
     ],
   },
 ];

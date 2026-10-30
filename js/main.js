@@ -91,6 +91,7 @@ function buildSky(sunDir) {
       bottom: { value: new THREE.Color(0xeef1ee) },
       glow: { value: new THREE.Color(0xfff5e0) },
       stars: { value: 0 },
+      moon: { value: 0 },
       sunDir: { value: sunDir.clone().normalize() },
     },
     vertexShader: `
@@ -107,6 +108,7 @@ function buildSky(sunDir) {
       uniform vec3 bottom;
       uniform vec3 glow;
       uniform float stars;
+      uniform float moon;
       uniform vec3 sunDir;
       varying vec3 vDir;
       float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -120,13 +122,31 @@ function buildSky(sunDir) {
         } else {
           col = mix(horizon, bottom, smoothstep(0.0, -0.25, h));
         }
-        float s = max(dot(d, normalize(sunDir)), 0.0);
-        col += glow * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.22 + pow(s, 4.0) * 0.1);
-        // Sterne: einzelne Zellen hoch am Himmel
+        vec3 sd = normalize(sunDir);
+        float s = max(dot(d, sd), 0.0);
+        // Sterne: einzelne Zellen hoch am Himmel (mehr Sterne bei stars > 1)
         if (stars > 0.0) {
           vec3 cell = floor(d * 260.0);
-          float st = step(0.9975, hash(cell)) * smoothstep(0.12, 0.45, h);
-          col += vec3(0.9, 0.92, 1.0) * st * stars * (0.5 + 0.5 * hash(cell + 7.0));
+          float st = step(1.0 - 0.0025 * stars, hash(cell)) * smoothstep(0.08, 0.45, h);
+          col += vec3(0.9, 0.92, 1.0) * st * min(stars, 1.0) * (0.45 + 0.55 * hash(cell + 7.0));
+        }
+        if (moon > 0.0) {
+          // Mond: Scheibe mit Kratern und Randabdunklung, weicher Hof drumherum
+          vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0)));
+          vec3 t2 = cross(t1, sd);
+          vec2 uv = vec2(dot(d, t1), dot(d, t2)) / 0.03;
+          float r = length(uv);
+          float disc = (1.0 - smoothstep(0.96, 1.0, r)) * step(0.0, dot(d, sd));
+          float crater = 0.0;
+          crater += 1.0 - smoothstep(0.16, 0.2, length(uv - vec2(-0.32, 0.25)));
+          crater += 1.0 - smoothstep(0.1, 0.13, length(uv - vec2(0.3, -0.18)));
+          crater += 1.0 - smoothstep(0.22, 0.27, length(uv - vec2(0.12, 0.45)));
+          crater += 1.0 - smoothstep(0.08, 0.1, length(uv - vec2(-0.1, -0.5)));
+          vec3 moonCol = vec3(0.96, 0.97, 1.0) * (1.0 - 0.18 * crater) * (1.0 - 0.25 * r * r);
+          col = mix(col, moonCol * 1.25, disc * moon);
+          col += glow * (pow(s, 120.0) * 0.45 + pow(s, 12.0) * 0.12) * moon;
+        } else {
+          col += glow * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.22 + pow(s, 4.0) * 0.1);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -232,6 +252,7 @@ async function boot() {
       u.bottom.value.setHex(mood.sky.bottom);
       u.glow.value.setHex(mood.sky.glow);
       u.stars.value = mood.sky.stars;
+      u.moon.value = mood.sky.moon || 0;
       u.sunDir.value.set(...mood.sun.dir).normalize();
     }
     SUN_OFFSET.set(...mood.sun.dir);
@@ -245,6 +266,8 @@ async function boot() {
     scene.fog.near = mood.fog.near;
     scene.fog.far = mood.fog.far;
     renderer.toneMappingExposure = mood.exposure;
+    // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
+    document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
     const pmrem = new THREE.PMREMGenerator(renderer);
     if (scene.environment) scene.environment.dispose();
     scene.environment = pmrem.fromScene(envScene, 0.02).texture;

@@ -964,7 +964,8 @@ function buildLamps(mats) {
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 5, 6);
   const bulbGeo = new THREE.SphereGeometry(0.22, 10, 8);
-  for (let d = 10; d <= LINE.finish + 20; d += 34) {
+  const step = MOODS[LINE.mood].sky.moon ? 24 : 34; // Nachts dichteres Flutlicht
+  for (let d = 10; d <= LINE.finish + 20; d += step) {
     for (const side of [-1, 1]) {
       const x = side * 20.5;
       const y = heightAt(x, d);
