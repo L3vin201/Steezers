@@ -170,25 +170,128 @@ function skiGeometry() {
   return geo;
 }
 
+// --------------------------------------------------------------------------
+// Fahrer-Modell: Kleidung aus gedrehten Profilen (Lathe) mit Stofffalten
+// --------------------------------------------------------------------------
+
+/** Glatter Radius aus Stützpunkten [y, r] (Catmull-Rom), y aufsteigend */
+function radiusAt(keys, y) {
+  let i = 0;
+  while (i < keys.length - 2 && y > keys[i + 1][0]) i++;
+  const p0 = keys[Math.max(0, i - 1)][1];
+  const p1 = keys[i][1];
+  const p2 = keys[i + 1][1];
+  const p3 = keys[Math.min(keys.length - 1, i + 2)][1];
+  const t = THREE.MathUtils.clamp((y - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), 0, 1);
+  const t2 = t * t;
+  return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t2 * t);
+}
+
 /**
- * Fahrer aus weichen Grundformen (Kapseln, Kugeln, abgerundete Boxen):
- * weite Freeski-Jacke mit Farbband, Kapuze und Taschen, Baggy-Hose über den
- * Schuhen, Fäustlinge, Helm oder Beanie, verspiegelte Brille, Halstuch.
+ * Stoffröhre: Profil zwischen y0 und y1 gedreht, danach Falten eingedrückt.
+ * Die Falten hängen nur von Winkel und Höhe ab – angrenzende Teile mit
+ * gleichem Profil passen an der Naht zusammen.
+ */
+function clothTube(keys, y0, y1, { folds = 0.02, freq = 1, bunch = null, seg = 30, rows = 22 } = {}) {
+  const pts = [];
+  for (let i = 0; i <= rows; i++) {
+    const y = lerp(y0, y1, i / rows);
+    pts.push(new THREE.Vector2(radiusAt(keys, y), y));
+  }
+  const geo = new THREE.LatheGeometry(pts, seg);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const a = Math.atan2(x, z);
+    let k = folds * (Math.sin(a * 5 + y * 9 * freq) * 0.6 + Math.sin(a * 9 - y * 23 * freq + 1.3) * 0.4);
+    if (bunch) k += bunch(y) * (0.65 + 0.35 * Math.sin(a * 6 + 0.7));
+    p.setX(i, x * (1 + k));
+    p.setZ(i, z * (1 + k));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Quader um die y-Achse gebogen (Skibrille), Vorderseite zeigt nach -Z */
+function bentBox(w, h, d, R) {
+  const geo = new THREE.BoxGeometry(w, h, d, 24, 1, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i) / R;
+    const r = R - p.getZ(i);
+    p.setX(i, r * Math.sin(a));
+    p.setZ(i, -r * Math.cos(a));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Feine Gewebestruktur als Bump-Map, einmal erzeugt und geteilt
+let fabricTex = null;
+function fabricTexture() {
+  if (fabricTex) return fabricTex;
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const v = 128 + Math.sin(x * 1.57) * Math.sin(y * 1.57) * 22 + (Math.random() - 0.5) * 46;
+      const i = (y * S + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  fabricTex = new THREE.CanvasTexture(c);
+  fabricTex.wrapS = fabricTex.wrapT = THREE.RepeatWrapping;
+  fabricTex.repeat.set(10, 6);
+  return fabricTex;
+}
+
+// Profile [y, Radius]
+const TORSO = [[-0.27, 0.29], [-0.2, 0.297], [0, 0.287], [0.18, 0.28], [0.3, 0.292], [0.4, 0.278], [0.47, 0.24], [0.52, 0.17], [0.55, 0.132], [0.6, 0.124], [0.62, 0.127]];
+const SLEEVE = [[-0.34, 0.104], [-0.26, 0.1], [-0.12, 0.102], [-0.02, 0.104], [0.04, 0.094], [0.085, 0.064], [0.105, 0]];
+const FOREARM = [[-0.28, 0.086], [-0.22, 0.093], [-0.1, 0.09], [-0.02, 0.08], [0.03, 0.068]];
+const THIGH = [[-0.47, 0.146], [-0.42, 0.134], [-0.3, 0.134], [-0.1, 0.138], [0.05, 0.14]];
+const SHIN = [[-0.49, 0.165], [-0.4, 0.156], [-0.22, 0.14], [-0.04, 0.126], [0.0, 0.118], [0.05, 0.1]];
+
+/**
+ * Fahrer: weite Freeski-Jacke mit farbiger Schulterpasse, Kapuze, Taschen
+ * und Reissverschluss, Baggy-Hose die über die Schuhe fällt, Fäustlinge,
+ * Gesicht mit Helm oder Beanie, grosse gebogene Brille, optional Halstuch.
  * Gelenk-Struktur (hips, torso, head, arms, legs) bleibt für die Posen gleich.
  * Farben kommen aus dem Outfit (applyOutfit).
  */
 export function buildRider(outfitData) {
-  const cloth = (extra = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, ...extra });
+  const fabric = fabricTexture();
+  const cloth = (extra = {}) => new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    sheen: 1,
+    sheenRoughness: 0.6,
+    sheenColor: new THREE.Color(0x3a3a3a),
+    bumpMap: fabric,
+    bumpScale: 0.35,
+    side: THREE.DoubleSide,
+    ...extra,
+  });
   const M = {
     jacket: cloth(),
     accent: cloth(),
-    pants: cloth({ roughness: 0.95 }),
-    gloves: cloth({ roughness: 0.75 }),
-    gaiter: cloth({ roughness: 1 }),
-    helmet: cloth({ roughness: 0.35 }),
-    beanie: cloth({ roughness: 1 }),
-    goggleFrame: cloth({ roughness: 0.5 }),
-    lens: new THREE.MeshStandardMaterial({ color: 0x6fb3d6, roughness: 0.05, metalness: 0.95 }),
+    pants: cloth({ roughness: 0.9 }),
+    gloves: cloth({ roughness: 0.7 }),
+    gaiter: cloth({ roughness: 0.95 }),
+    beanie: cloth({ roughness: 0.95, bumpScale: 0.8 }),
+    helmet: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide }),
+    goggleFrame: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }),
+    lens: new THREE.MeshStandardMaterial({ color: 0x6fb3d6, roughness: 0.04, metalness: 0.95 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xe0ac86, roughness: 0.62 }),
+    lips: new THREE.MeshStandardMaterial({ color: 0xa86a5a, roughness: 0.5 }),
+    patch: new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.6 }),
     boot: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.3 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xa0a0a0, roughness: 0.25, metalness: 0.9 }),
@@ -218,68 +321,92 @@ export function buildRider(outfitData) {
 
   // --- Hüfte / Hosenbund (wird von der langen Jacke verdeckt)
   const hips = joint(body, 0, 0.98);
-  add(hips, cap(0.15, 0.14), M.pants, 0, 0.02, 0, 1, 1, 0.85).rotation.z = Math.PI / 2;
+  add(hips, cap(0.15, 0.08), M.pants, 0, 0.02, 0, 1, 1, 0.9).rotation.z = Math.PI / 2;
 
-  // --- Oberkörper: weite, lange Jacke
+  // --- Oberkörper: weite, lange Jacke (ovaler Querschnitt)
   const torso = joint(hips, 0, 0.08);
-  add(torso, cap(0.2, 0.3), M.jacket, 0, 0.32, 0, 1.18, 1, 0.8);
-  add(torso, new THREE.CylinderGeometry(0.245, 0.27, 0.2, 20), M.jacket, 0, 0.03, 0, 1, 1, 0.78); // langer Saum
-  add(torso, new THREE.CylinderGeometry(0.242, 0.242, 0.085, 22, 1, true), M.accent, 0, 0.4, 0, 1, 1, 0.8)
-    .material.side = THREE.DoubleSide;                                                              // Farbband
-  add(torso, rbox(0.022, 0.5, 0.02, 0.008), M.dark, 0, 0.3, -0.163);                               // Reissverschluss
-  for (const sx of [-1, 1]) add(torso, rbox(0.12, 0.09, 0.03, 0.012), M.jacket, sx * 0.12, 0.12, -0.17); // Taschen
-  add(torso, new THREE.SphereGeometry(0.15, 16, 10), M.jacket, 0, 0.6, 0.11, 1.35, 0.75, 1);       // Kapuze
-  add(torso, new THREE.CylinderGeometry(0.115, 0.13, 0.11, 16), M.jacket, 0, 0.66, 0);              // Kragen
+  const JX = 1.06;
+  const JZ = 0.78;
+  const tube = { folds: 0.022 };
+  add(torso, clothTube(TORSO, -0.27, 0.34, tube), M.jacket, 0, 0, 0, JX, 1, JZ);         // Rumpf
+  add(torso, clothTube(TORSO, 0.34, 0.52, tube), M.accent, 0, 0, 0, JX, 1, JZ);          // Schulterpasse
+  add(torso, clothTube(TORSO, 0.52, 0.62, tube), M.jacket, 0, 0, 0, JX, 1, JZ);          // Kragen
+  add(torso, new THREE.TorusGeometry(0.296, 0.012, 6, 36), M.jacket, 0, -0.265, 0, JX, JZ, 1).rotation.x = Math.PI / 2; // Saum
+  add(torso, rbox(0.016, 0.58, 0.014, 0.006), M.dark, 0, 0.05, -0.222);                  // Reissverschluss
+  add(torso, rbox(0.064, 0.034, 0.008, 0.004), M.patch, 0.11, 0.27, -0.212).rotation.y = -0.25; // Logo-Patch
+  for (const sx of [-1, 1]) {
+    const flap = add(torso, rbox(0.15, 0.04, 0.022, 0.008), M.jacket, sx * 0.14, 0.02, -0.2);   // Taschenklappe
+    flap.rotation.set(-0.08, sx * 0.38, 0);
+  }
+  add(torso, new THREE.SphereGeometry(0.15, 18, 10), M.jacket, 0, 0.5, 0.12, 1.25, 0.62, 0.8); // Kapuze
 
-  // --- Kopf
-  const head = joint(torso, 0, 0.79);
-  head.scale.setScalar(1.22); // Kopf passend zur dicken Jacke
-  add(head, new THREE.CylinderGeometry(0.11, 0.12, 0.2, 16), M.gaiter, 0, -0.12, 0);                // Halstuch übers Kinn
-  add(head, new THREE.SphereGeometry(0.135, 18, 14), M.gaiter, 0, -0.02, 0, 1, 1, 1.05);            // Gesicht/Sturmhaube
-  // Helm
+  // --- Kopf: Gesicht, Helm oder Beanie, Brille, optional Halstuch
+  const head = joint(torso, 0, 0.735);
+  head.scale.setScalar(1.32); // etwas grösser, passend zur weiten Kleidung
+  add(head, new THREE.CylinderGeometry(0.052, 0.058, 0.16, 14), M.skin, 0, -0.13, 0.01);      // Hals
+  add(head, new THREE.SphereGeometry(0.112, 24, 18), M.skin, 0, 0.01, 0, 0.93, 1.05, 1.04);   // Schädel
+  add(head, new THREE.SphereGeometry(0.09, 20, 14), M.skin, 0, -0.05, -0.018, 0.92, 0.85, 1); // Kiefer
+  add(head, new THREE.SphereGeometry(0.042, 14, 10), M.skin, 0, -0.09, -0.056, 1, 0.9, 1);    // Kinn
+  add(head, new THREE.SphereGeometry(0.022, 12, 10), M.skin, 0, -0.024, -0.11, 0.8, 1.2, 1);  // Nase
+  add(head, rbox(0.04, 0.009, 0.012, 0.004), M.lips, 0, -0.068, -0.094);                      // Mund
+  for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(0.028, 10, 8), M.skin, sx * 0.104, 0, 0.006, 0.45, 1, 0.8); // Ohren
+
+  // Helm: Schale mit Rand
   const helmet = joint(head, 0, 0);
-  add(helmet, new THREE.SphereGeometry(0.158, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), M.helmet, 0, 0.02, 0, 1, 1, 1.1);
-  add(helmet, rbox(0.2, 0.025, 0.06, 0.01), M.helmet, 0, 0.06, -0.165);                             // kleiner Schirm
-  for (const sx of [-1, 1]) add(helmet, rbox(0.035, 0.02, 0.07, 0.008), M.dark, sx * 0.05, 0.165, -0.02); // Lüftungsschlitze
-  // Beanie mit Bommel
-  const beanie = joint(head, 0, 0);
-  add(beanie, new THREE.SphereGeometry(0.152, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), M.beanie, 0, 0.02, 0, 1, 1.12, 1.08);
-  add(beanie, new THREE.CylinderGeometry(0.158, 0.158, 0.065, 22), M.beanie, 0, 0.0, 0, 1, 1, 1.08); // Umschlag
-  add(beanie, new THREE.SphereGeometry(0.048, 12, 10), M.beanie, 0, 0.2, 0);                         // Bommel
-  // Brille: Rahmen, verspiegeltes Glas, Band
-  add(head, rbox(0.3, 0.115, 0.08, 0.035), M.goggleFrame, 0, 0.0, -0.13);
-  add(head, rbox(0.27, 0.088, 0.03, 0.028), M.lens, 0, 0.0, -0.17);
-  add(head, new THREE.TorusGeometry(0.158, 0.016, 6, 28), M.dark, 0, 0.0, 0, 1, 1, 1.08).rotation.x = Math.PI / 2;
+  add(helmet, new THREE.SphereGeometry(0.132, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), M.helmet, 0, 0.025, 0.004, 1, 1, 1.1);
+  add(helmet, new THREE.TorusGeometry(0.123, 0.008, 6, 36), M.helmet, 0, -0.024, 0.004, 1, 1.1, 1).rotation.x = Math.PI / 2;
 
-  // --- Arme mit Fäustlingen und Stöcken
+  // Beanie: Strickmütze mit Umschlag und Bommel
+  const beanie = joint(head, 0, 0);
+  add(beanie, clothTube([[-0.03, 0.124], [0.03, 0.124], [0.1, 0.112], [0.15, 0.08], [0.18, 0.03], [0.185, 0.0]], -0.03, 0.185, { folds: 0.012, freq: 3 }),
+    M.beanie, 0, 0.02, 0.004, 1, 1, 1.1);
+  add(beanie, clothTube([[-0.035, 0.13], [0.035, 0.13]], -0.035, 0.035, { folds: 0.03, freq: 0, seg: 48, rows: 2 }), M.beanie, 0, 0.0, 0.004, 1, 1, 1.1); // Umschlag
+  add(beanie, new THREE.SphereGeometry(0.048, 14, 10), M.beanie, 0, 0.215, 0.004);           // Bommel
+
+  // Brille: gebogener Rahmen, verspiegeltes Glas, Band
+  const goggles = joint(head, 0, 0.022);
+  goggles.scale.z = 1.12;
+  add(goggles, bentBox(0.42, 0.1, 0.024, 0.14), M.goggleFrame);
+  add(goggles, bentBox(0.36, 0.08, 0.01, 0.155), M.lens);
+  add(goggles, new THREE.CylinderGeometry(0.137, 0.137, 0.036, 32, 1, true), M.dark, 0, 0, 0.004, 1, 1, 0.985);
+
+  // Halstuch über Kinn und Mund
+  const gaiter = joint(head, 0, 0);
+  add(gaiter, clothTube([[-0.19, 0.076], [-0.12, 0.084], [-0.06, 0.108], [-0.035, 0.112]], -0.19, -0.035, { folds: 0.05, freq: 2 }),
+    M.gaiter, 0, 0, -0.008, 1, 1, 1.12);
+
+  // --- Arme: weite Ärmel, Bündchen, Fäustlinge, Stöcke
   const arms = {};
   for (const side of [-1, 1]) {
-    const shoulder = joint(torso, side * 0.3, 0.52);
-    add(shoulder, new THREE.SphereGeometry(0.095, 14, 10), M.jacket, 0, 0, 0);                    // Schulter
-    add(shoulder, cap(0.082, 0.2), M.jacket, 0, -0.16, 0);
+    const shoulder = joint(torso, side * 0.3, 0.44);
+    add(shoulder, clothTube(SLEEVE, -0.34, 0.105, { folds: 0.045, freq: 1.6 }), M.jacket); // Ärmel mit runder Schulter
     const elbow = joint(shoulder, 0, -0.3);
-    add(elbow, cap(0.076, 0.17), M.jacket, 0, -0.13, 0);
-    add(elbow, new THREE.CylinderGeometry(0.08, 0.08, 0.05, 14), M.accent, 0, -0.25, 0);          // Bündchen
+    add(elbow, new THREE.SphereGeometry(0.084, 14, 10), M.jacket);
+    add(elbow, clothTube(FOREARM, -0.22, 0.03, { folds: 0.045, freq: 1.6 }), M.jacket);
+    add(elbow, clothTube(FOREARM, -0.28, -0.22, { folds: 0.045, freq: 1.6 }), M.accent);       // Bündchen
     const hand = joint(elbow, 0, -0.3);
-    add(hand, cap(0.058, 0.06), M.gloves, 0, -0.01, 0, 1, 1, 1.25);                              // Fäustling
-    add(hand, new THREE.SphereGeometry(0.03, 10, 8), M.gloves, side * -0.045, 0.01, -0.04);       // Daumen
+    add(hand, new THREE.CylinderGeometry(0.074, 0.068, 0.08, 16), M.gloves, 0, 0.03, 0);       // Stulpe
+    add(hand, rbox(0.088, 0.13, 0.105, 0.042), M.gloves, 0, -0.05, -0.005);                    // Fäustling
+    add(hand, cap(0.022, 0.04), M.gloves, side * -0.04, -0.03, -0.05).rotation.x = 0.5;       // Daumen
     const pole = joint(hand, 0, -0.02);
-    add(pole, new THREE.CylinderGeometry(0.022, 0.02, 0.15, 10), M.dark, 0, 0.02, 0);              // Griff
-    add(pole, new THREE.CylinderGeometry(0.009, 0.007, 1.1, 6), M.metal, 0, -0.55, 0);
-    add(pole, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 12), M.dark, 0, -0.98, 0);          // Teller
+    add(pole, new THREE.CylinderGeometry(0.02, 0.018, 0.14, 12), M.dark, 0, 0.02, 0);           // Griff
+    add(pole, new THREE.TorusGeometry(0.03, 0.006, 6, 16), M.accent, 0, 0.1, 0.01).rotation.y = Math.PI / 2; // Schlaufe
+    add(pole, new THREE.CylinderGeometry(0.009, 0.007, 1.1, 8), M.metal, 0, -0.55, 0);
+    add(pole, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 14), M.dark, 0, -0.98, 0);       // Teller
     arms[side < 0 ? 'L' : 'R'] = { shoulder, elbow, pole };
   }
 
-  // --- Beine: Baggy-Hose über den Schuhen, Bindung, Ski
+  // --- Beine: Baggy-Hose staucht sich über den Schuhen, Bindung, Ski
   const skiGeo = skiGeometry();
+  const bunch = (y) => (y < -0.25 ? 0.07 * Math.sin((y + 0.25) * 52) * Math.min(1, (-0.25 - y) / 0.12) : 0);
   const legs = {};
   for (const side of [-1, 1]) {
-    const hip = joint(hips, side * 0.11, 0);
-    add(hip, cap(0.112, 0.26), M.pants, 0, -L_THIGH / 2, 0);
-    add(hip, rbox(0.06, 0.12, 0.13, 0.02), M.pants, side * 0.11, -0.2, 0);                        // Cargo-Tasche
+    const hip = joint(hips, side * 0.12, 0);
+    add(hip, clothTube(THIGH, -0.47, 0.05, { folds: 0.035 }), M.pants);
+    add(hip, rbox(0.04, 0.14, 0.15, 0.02), M.pants, side * 0.132, -0.28, 0);                   // Cargo-Tasche
     const knee = joint(hip, 0, -L_THIGH);
-    add(knee, new THREE.SphereGeometry(0.11, 14, 10), M.pants, 0, 0, 0);
-    add(knee, new THREE.CylinderGeometry(0.105, 0.125, L_SHIN - 0.02, 16), M.pants, 0, -L_SHIN / 2 + 0.02, 0); // weit über dem Schuh
+    add(knee, new THREE.SphereGeometry(0.122, 16, 12), M.pants);
+    add(knee, clothTube(SHIN, -0.49, 0.05, { folds: 0.03, bunch }), M.pants);
     const ankle = joint(knee, 0, -L_SHIN);
     add(ankle, rbox(0.15, 0.17, 0.32, 0.045), M.boot, 0, -0.03, -0.03);
     for (const bz of [-0.12, 0.0]) add(ankle, rbox(0.16, 0.018, 0.035, 0.006), M.metal, 0, 0.0, bz);
@@ -290,22 +417,25 @@ export function buildRider(outfitData) {
     legs[side < 0 ? 'L' : 'R'] = { hip, knee, ankle, ski };
   }
 
-  const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie };
+  const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
 
-/** Farben und Kopfbedeckung aus dem Outfit übernehmen */
+/** Farben, Hautton und Kopfbedeckung aus dem Outfit übernehmen */
 export function applyOutfit(rig, o) {
   const M = rig.materials;
   M.jacket.color.setHex(o.jacket.color);
   M.accent.color.setHex(o.jacket.accent);
   M.pants.color.setHex(o.pants.color);
   M.gloves.color.setHex(o.gloves.color);
-  M.gaiter.color.setHex(o.gaiter.color);
   M.lens.color.setHex(o.goggles.color);
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
+  M.skin.color.setHex(o.skin.color);
+  M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
+  rig.gaiter.visible = o.gaiter.color != null;
+  if (rig.gaiter.visible) M.gaiter.color.setHex(o.gaiter.color);
   const helmet = o.headwear.type === 'helmet';
   rig.helmet.visible = helmet;
   rig.beanie.visible = !helmet;

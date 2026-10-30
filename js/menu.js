@@ -553,8 +553,9 @@ export class Menu {
         if (i === cur) cls.push('is-on');
         if (o.type) cls.push(`swatch--${o.type}`);
         if (o.accent !== undefined) cls.push('swatch--split');
+        if (o.color == null) cls.push('swatch--none');
         const accent = o.accent !== undefined ? `--accent:${hex(o.accent)};` : '';
-        return `<span class="${cls.join(' ')}" data-value="${o.id}" title="${o.name}" style="background-color:${hex(o.color)};${accent}"></span>`;
+        return `<span class="${cls.join(' ')}" data-value="${o.id}" title="${o.name}" style="${o.color == null ? '' : `background-color:${hex(o.color)};`}${accent}"></span>`;
       }).join('')}</span>`;
     }
   }
