@@ -95,8 +95,8 @@ export const LINES = [
       { id: 'b1', type: 'box', num: '01', name: 'Box', start: 62, length: 12, height: 0.5, width: 0.7 },
       { id: 'r1', type: 'rail', num: '02', name: 'Flat Rail', start: 124, length: 16, height: 0.8 },
       { id: 'k1', type: 'kicker', num: '03', name: 'Kicker M', lip: 200, length: 6.5, height: 2.1, width: 9, landing: 44, speed: 12 },
-      { id: 'b2', type: 'box', num: '04', name: 'Long Box', start: 268, length: 18, height: 0.5, width: 0.7 },
-      { id: 'r2', type: 'rail', num: '05', name: 'Rail', start: 334, length: 16, height: 0.9 },
+      { id: 'b2', type: 'box', num: '04', name: 'Down Box', start: 268, length: 18, height: 0.9, width: 0.7, drop: 0.4 },
+      { id: 'r2', type: 'rail', num: '05', name: 'Down Rail', start: 334, length: 16, height: 1.25, drop: 0.7 },
     ],
   },
   {
@@ -113,7 +113,7 @@ export const LINES = [
     features: [
       { id: 'k1', type: 'kicker', num: '01', name: 'Kicker M', lip: 78, length: 6.5, height: 2.1, width: 9, landing: 44, speed: 12 },
       { id: 'k2', type: 'kicker', num: '02', name: 'Kicker L', lip: 170, length: 9, height: 3.2, width: 11, landing: 52, speed: 13 },
-      { id: 'r1', type: 'rail', num: '03', name: 'Rail', start: 262, length: 14, height: 0.8 },
+      { id: 'r1', type: 'rail', num: '03', name: 'Down Rail', start: 262, length: 14, height: 1.15, drop: 0.6 },
       { id: 'k3', type: 'kicker', num: '04', name: 'Kicker XL', lip: 345, length: 10, height: 3.8, width: 12, landing: 60, speed: 14 },
     ],
   },

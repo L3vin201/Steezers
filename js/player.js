@@ -14,7 +14,9 @@
 //   oder leicht verstärkt werden. Landung muss in Fahrtrichtung oder genau
 //   rückwärts (Switch) passieren, sonst Sturz.
 // - Rails/Boxen: man rastet automatisch ein, wenn man darüber fährt oder
-//   darauf landet. Dann mit A/D die Balance halten.
+//   darauf landet (aus einem Spin heraus: 270 On usw.). Kein Balancieren:
+//   A/D dreht auf der Rail in 90°-Schritten (Swap, Switch-up), W/S = Nose-/
+//   Tail-Press, Leertaste = Pop runter, A/D in der Luft = Spin raus (270 Out).
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -41,6 +43,7 @@ export const TUNING = {
   edgeGrip: 9.5,        // max. Querbeschleunigung, die die Kante hält (m/s²)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
+  speedCheck: 3.5,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
   // Stöcke
   poleThrust: 4.2,      // Schub während des Durchziehens (m/s²)
   pushMaxSpeed: 6,      // darüber bringen Stockschübe nichts mehr
@@ -65,13 +68,9 @@ export const TUNING = {
   maxX: 17.3,           // Pistenrand (Netze)
   crashTime: 2.1,
   // Rails & Boxen
-  railFriction: 0.6,
-  boxFriction: 1.2,
-  railWobble: 4.2,
-  boxWobble: 2.6,
-  railKick: 1.3,
-  boxKick: 0.8,
-  balanceForce: 5.5,
+  railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
+  boxFriction: 0.7,
+  railTurnRate: 11,     // Drehen auf der Rail (rad/s) – ein 90°-Schritt ~0.15 s
   railHop: 1.2,
 };
 
@@ -711,11 +710,10 @@ export class Player {
     this.railSpeed = 0;
     this.railTime = 0;
     this.railOrient = 0;     // 0 = 50-50 (Ski längs), ±PI/2 = Boardslide (quer)
-    this.balance = 0;        // -1 (links runter) .. 1 (rechts runter)
-    this.balanceVel = 0;
-    this.railMaxBal = 0;
+    this.railTarget = 0;     // Ziel-Drehung auf der Rail (90°-Schritte)
+    this.railInfo = null;    // was auf der aktuellen Rail passiert (für die Wertung)
+    this.railPress = 0;      // -1 Tail-Press … 1 Nose-Press
     this._railCooldown = 0;
-    this._wobbleSeed = 0;
   }
 
   /** Respawn am letzten Feature, das man erreicht hat */
@@ -783,6 +781,17 @@ export class Player {
     this._prevSteer = c.steer;
     this._prevPitch = c.pitch;
     this._updateVisual(dt, c);
+  }
+
+  /** Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null */
+  _nextKicker() {
+    const d = this.d;
+    for (const f of LINE.features) {
+      if (f.type !== 'kicker') continue;
+      const start = f.lip - f.length;
+      if (d > start - 45 && d < start - 2) return f;
+    }
+    return null;
   }
 
   _directions(n) {
@@ -854,6 +863,20 @@ export class Player {
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
+    // --- Speed-Check vor Kickern: wer nicht in der Hocke ist, wird sanft auf
+    // das ideale Tempo gebracht (wie ein kurzes Anbremsen). Mit W: volles Risiko.
+    if (!tuck && vf > 0) {
+      const f = this._nextKicker();
+      if (f) {
+        const ideal = f.speed * 1.04;
+        if (vf > ideal) {
+          const check = Math.min(vf - ideal, T.speedCheck * dt);
+          vf -= check;
+          this.braking = Math.max(this.braking, Math.min(0.5, (vf - ideal) * 0.4)); // Ski leicht quer (Optik)
+        }
+      }
+    }
+
     // --- Rückwärts rutschen = jetzt Switch fahren
     if (vf < -0.4) {
       this.heading += Math.PI;
@@ -906,6 +929,8 @@ export class Player {
     this._tmp.copy(n).lerp(UP, 0.4).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
+    // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
+    if (this._prevSteer) this._windup = 1;
     this.events.push({ type: 'pop', charge: this.charge });
     this.charge = 0;
   }
@@ -924,6 +949,7 @@ export class Player {
     this.flipVel = 0;
     this._spinGoal = 0;
     this._flipGoal = 0;
+    this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -965,8 +991,11 @@ export class Player {
     const steerIn = this._steerLock ? 0 : c.steer;
     const pitchIn = this._pitchLock ? 0 : c.pitch;
 
+    // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
+    this._windup = Math.max(0, (this._windup || 0) - dt * 2);
     if (steerIn !== 0) {
-      this.spinVel = approach(this.spinVel, -steerIn * T.spinMax, T.spinAccel * dt);
+      const max = T.spinMax * (1 + 0.6 * this._windup);
+      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else {
       if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, T.snapBack);
@@ -1012,15 +1041,19 @@ export class Player {
     const yawDiff = wrapAngle(facing - travel);
     const pitch = wrapAngle(this.flip);
     const ad = Math.abs(yawDiff);
-    const forwardOk = ad < T.landYaw;
-    const switchOk = ad > Math.PI - T.landYaw;
+    // Kurzer Abgang von einer Rail: Ski drehen beim Aufsetzen noch nach (wacklig, aber kein Sturz)
+    const yawTol = this._spinStart != null && this.airTime < 0.35 ? Math.PI / 2 - 0.05 : T.landYaw;
+    const forwardOk = ad < yawTol;
+    const switchOk = ad > Math.PI - yawTol;
     const pitchOk = Math.abs(pitch) < T.landPitch;
     const impact = Math.max(0, -this.vel.dot(n));
 
-    const spinDeg = Math.abs(THREE.MathUtils.radToDeg(this.spin));
+    const fromRail = this._spinStart != null;
+    const spinDeg = Math.abs(THREE.MathUtils.radToDeg(this.spin - (fromRail ? this._spinStart : 0)));
     const flipDeg = THREE.MathUtils.radToDeg(this.flip);
     const info = {
-      spin: Math.round(spinDeg / 180) * 180,
+      spin: fromRail ? Math.round(spinDeg / 90) * 90 : Math.round(spinDeg / 180) * 180,
+      fromRail,
       spinDir: Math.sign(this.spin),
       flips: Math.round(flipDeg / 360),
       grab: this.grab,
@@ -1114,8 +1147,7 @@ export class Player {
       const px = r.a.x + r.dir.x * s;
       const py = r.a.y + r.dir.y * s;
       const pz = r.a.z + r.dir.z * s;
-      const side = this.pos.x - px;
-      if (Math.hypot(side, this.pos.z - pz) > r.catchRadius) continue;
+      if (Math.hypot(this.pos.x - px, this.pos.z - pz) > r.catchRadius) continue;
       // Füsse müssen auf Höhe der Oberkante sein (von oben kommend oder knapp darunter)
       // Bis ~60 cm unter der Oberkante wird man noch "hochgezogen" (vom Absprunghügel)
       const dy = this.pos.y - py;
@@ -1124,25 +1156,31 @@ export class Player {
       const along = this.vel.dot(r.dir);
       if (along < 2 || along < this.speed * 0.6) continue;
 
-      // Quer (Boardslide), wenn man aus der Luft ~90° verdreht ankommt
-      let orient = 0;
-      const facingOff = wrapAngle((this.switch ? Math.PI : 0) + this.spin);
-      if (this.state === 'air' && Math.abs(Math.abs(facingOff) - Math.PI / 2) < 0.9) {
-        orient = Math.sign(facingOff) * Math.PI / 2;
-      }
-      if (this.state === 'air' && orient === 0) this.switch = Math.abs(facingOff) > Math.PI / 2;
+      // Körperdrehung relativ zur Rail, auf 90° gerastet:
+      // 0 = 50-50, ±90° = Boardslide, 180° = Switch 50-50
+      const facing = wrapAngle((this.switch ? Math.PI : 0) + (this.state === 'air' ? this.spin : 0));
+      const orient = wrapAngle(Math.round(facing / (Math.PI / 2)) * (Math.PI / 2));
+      // Aus einem Spin heraus aufgesprungen: 90 / 270 / 450 On
+      const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
       this.state = 'rail';
       this.rail = r;
       this.railS = Math.max(0, s);
       this.railSpeed = along;
       this.railTime = 0;
+      this.switch = false;          // auf der Rail steckt alles in railOrient
       this.railOrient = orient;
-      this.balance = THREE.MathUtils.clamp(side * 0.4, -0.3, 0.3);
-      const kick = r.kind === 'box' ? TUNING.boxKick : TUNING.railKick;
-      this.balanceVel = (Math.random() < 0.5 ? -1 : 1) * kick * (0.7 + Math.random() * 0.6);
-      this.railMaxBal = 0;
-      this._wobbleSeed = Math.random() * 100;
+      this.railTarget = orient;
+      this.railInfo = {
+        spinIn,
+        startOrient: orient,
+        turned: 0,                  // gedrehte 90°-Schritte auf der Rail
+        nose: 0,                    // Sekunden Nose-Press
+        tail: 0,                    // Sekunden Tail-Press
+        board: 0,                   // Sekunden quer (Boardslide)
+        fifty: 0,                   // Sekunden längs (50-50)
+      };
+      this.railPress = 0;           // -1 Tail … 1 Nose (für die Darstellung)
       this.heading = Math.atan2(-r.dir.x, -r.dir.z);
       this.spin = 0;
       this.spinVel = 0;
@@ -1152,15 +1190,28 @@ export class Player {
       this.braking = 0;
       this.poling = false;
       this.landSquash = 0.4;
-      this.events.push({ type: 'railOn', kind: r.kind, orient, switch: this.switch });
+      this.events.push({ type: 'railOn', kind: r.kind, orient, spinIn });
       return true;
     }
     return false;
   }
 
+  /** Aktueller Rail-Trick als Text (für das HUD) */
+  get railLabel() {
+    if (this.state !== 'rail' || !this.railInfo) return '';
+    const o = Math.abs(wrapAngle(this.railOrient));
+    const board = Math.abs(o - Math.PI / 2) < Math.PI / 4;
+    const sw = !board && o > Math.PI / 2;
+    let name = board ? 'Boardslide' : `${sw ? 'Switch ' : ''}50-50`;
+    if (this.railPress > 0.5) name = 'Nose Press';
+    else if (this.railPress < -0.5) name = 'Tail Press';
+    return name;
+  }
+
   _updateRail(dt, c) {
     const T = TUNING;
     const r = this.rail;
+    const info = this.railInfo;
     this.railTime += dt;
 
     // Tempo entlang der Linie: Gefälle beschleunigt, Reibung bremst
@@ -1168,14 +1219,23 @@ export class Player {
     this.railSpeed -= (r.kind === 'box' ? T.boxFriction : T.railFriction) * dt;
     this.railS += this.railSpeed * dt;
 
-    // Balance: kippt von selbst und wird mit der Zeit wackliger. A/D steuern dagegen.
-    const wobble = (r.kind === 'box' ? T.boxWobble : T.railWobble) * (1 + this.railTime * 0.35);
-    const t = this.railTime + this._wobbleSeed;
-    const noise = Math.sin(t * 2.3) * 0.8 + Math.sin(t * 5.7 + 1.3) * 0.4;
-    this.balanceVel += (this.balance * wobble + noise * wobble * 0.45 + c.steer * T.balanceForce) * dt;
-    this.balanceVel *= Math.exp(-0.9 * dt);
-    this.balance += this.balanceVel * dt;
-    if (this.railTime > 0.2) this.railMaxBal = Math.max(this.railMaxBal, Math.abs(this.balance));
+    // A/D antippen: 90° weiterdrehen (Swap); zweimal = Switch-up
+    const steerEdge = c.steer !== 0 && (this._prevSteer || 0) === 0;
+    if (steerEdge && Math.abs(this.railTarget - this.railOrient) < 0.2) {
+      this.railTarget += -Math.sign(c.steer) * Math.PI / 2;
+      info.turned += 1;
+    }
+    const diff = this.railTarget - this.railOrient;
+    this.railOrient += Math.sign(diff) * Math.min(Math.abs(diff), T.railTurnRate * dt);
+
+    // W/S halten: Nose-/Tail-Press
+    const pressIn = c.pitch > 0.3 ? 1 : c.pitch < -0.3 ? -1 : 0;
+    this.railPress = damp(this.railPress, pressIn, 10, dt);
+    if (pressIn > 0) info.nose += dt;
+    if (pressIn < 0) info.tail += dt;
+    const o = Math.abs(wrapAngle(this.railOrient));
+    if (Math.abs(o - Math.PI / 2) < Math.PI / 4) info.board += dt;
+    else info.fifty += dt;
 
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
@@ -1183,48 +1243,44 @@ export class Player {
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
     const released = this.jumpHeld && !c.jump && this.railTime > 0.15;
 
-    if (Math.abs(this.balance) >= 1) {
-      // Abgerutscht: seitlich runterfallen
-      const side = Math.sign(this.balance);
-      this._right.crossVectors(r.dir, UP).normalize();
-      this.pos.addScaledVector(this._right, side * 0.5);
-      this.vel.addScaledVector(this._right, side * 2);
-      this._railEvent(false);
-      this.rail = null;
-      this._crash('balance');
-      return;
-    }
-
     if (this.railS >= r.len) this._leaveRail(T.railHop, true);
     else if (released) this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true);
-    else if (this.railSpeed < 0.5) this._leaveRail(0.5, false);
-  }
-
-  _railEvent(clean) {
-    const r = this.rail;
-    this.events.push({
-      type: 'railOff',
-      kind: r.kind,
-      orient: this.railOrient,
-      time: this.railTime,
-      dist: Math.min(this.railS, r.len),
-      switch: this.switch,
-      maxBalance: this.railMaxBal,
-      clean,
-    });
+    else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
 
   _leaveRail(hop, clean) {
-    this._railEvent(clean);
-    const orient = this.railOrient;
-    this.vel.copy(this.rail.dir).multiplyScalar(this.railSpeed);
+    const T = TUNING;
+    const r = this.rail;
+    const info = this.railInfo;
+    this.events.push({
+      type: 'railOff',
+      kind: r.kind,
+      time: this.railTime,
+      dist: Math.min(this.railS, r.len),
+      len: r.len,
+      clean,
+      ...info,
+    });
+    // Restdrehung zu Ende bringen, dann als Startwert für den Spin raus nehmen
+    const orient = wrapAngle(this.railTarget);
+    this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
     this.vel.y += hop;
     this.rail = null;
+    this.railInfo = null;
     this.railOrient = 0;
+    this.railTarget = 0;
+    this.railPress = 0;
     this.charge = 0;
     this._railCooldown = 0.5;
     this._takeoff(true);
-    this.visYaw += orient;
+    // In der Luft geht es von der Rail-Stellung aus weiter: aus dem Boardslide
+    // dreht man ohne Eingabe 90° zurück nach vorne (90 Out), mit A/D z. B. 270 Out
+    this.spin = orient;
+    this._spinStart = orient;
+    this._spinGoal = Math.abs(Math.abs(orient) - Math.PI / 2) < 0.1 ? 0 : snapGoal(orient, 0, Math.PI, 0);
+    // Schon mit Schwung in die Gegendrehung starten: auch kurze Abgänge
+    // (Ende einer Down-Rail) reichen, um sauber gerade zu landen
+    if (this._spinGoal !== orient) this.spinVel = Math.sign(this._spinGoal - orient) * T.spinMax;
   }
 
   _keepInBounds() {
@@ -1272,9 +1328,11 @@ export class Player {
     q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch)));
     if (this.state === 'ground') q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
     if (onRail) {
-      const tilt = -this.balance * 0.55;
-      if (this.railOrient === 0) q.multiply(this._q2.setFromAxisAngle(AXIS_Z, tilt));
-      else q.multiply(this._q2.setFromAxisAngle(AXIS_X, tilt * Math.sign(this.railOrient)));
+      // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
+      q.multiply(this._q2.setFromAxisAngle(AXIS_X, -this.railPress * 0.24));
+      // Beim Drehen auf der Rail ein kleiner Hüpfer
+      const turning = Math.min(1, Math.abs(this.railTarget - this.railOrient) / (Math.PI / 2));
+      rig.pivot.position.y = PIVOT_Y + Math.sin(turning * Math.PI) * 0.12;
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
@@ -1304,9 +1362,10 @@ export class Player {
     } else if (onRail) {
       target.crouch = 0.4 + this.charge * 0.4;
       target.lean = 0.15;
-      target.lsx = 0.25; target.lsz = -1.15 + this.balance * 0.4; target.lel = 0.2;
-      target.rsx = 0.25; target.rsz = 1.15 + this.balance * 0.4; target.rel = 0.2;
-      target.twist = -this.railOrient * 0.55;
+      target.lsx = 0.25; target.lsz = -1.0; target.lel = 0.2;
+      target.rsx = 0.25; target.rsz = 1.0; target.rel = 0.2;
+      target.lean = 0.15 + this.railPress * 0.3;
+      target.twist = -Math.sin(this.railOrient) * 0.7; // im Boardslide schaut der Oberkörper die Rail hinunter
       target.skiSplay = 0.04;
     } else {
       target.crouch = 0.3;
