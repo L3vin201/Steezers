@@ -1344,23 +1344,21 @@ export class Player {
   }
 
   /**
-   * Spur-Hilfe: ohne eigene Lenkung drehen die Ski sanft mit der Piste mit,
-   * nahe am Rand etwas stärker zur Mitte. Wer lenkt, hat die volle Kontrolle.
+   * Rand-Hilfe: nur wer ohne Lenkung bis an den Pistenrand kommt, wird sanft
+   * zurück zur Piste gedreht. Auf der Piste selbst lenkt nichts ausser dir.
    */
   _pisteAssist(dt, c) {
-    if (Math.abs(c.steer) > 0.1 || this.speed < 2) return;
+    if (c.steer !== 0 || this.speed < 2) return;
     const d = this.d;
     const park = this.park;
     const u = this.pos.x - park.centerX(d);
-    const half = park.halfAt(d);
-    // Ziel: 15 m voraus, auf derselben Lane (zum Rand hin zur Mitte gezogen)
-    const edge = Math.max(0, Math.abs(u) - (half - 5));
-    const laneU = u - Math.sign(u) * Math.min(Math.abs(u), edge * 1.5);
+    const edge = Math.abs(u) - (park.halfAt(d) - 1.5);
+    if (edge <= 0) return;
     const look = 15;
-    const tx = park.centerX(d + look) + laneU;
+    const tx = park.centerX(d + look) + u - Math.sign(u) * Math.min(Math.abs(u), edge * 1.5 + 2);
     const want = Math.atan2(-(tx - this.pos.x), look);
     const err = wrapAngle(want - this.heading);
-    const rate = TUNING.pisteAssist * (1 + edge * 0.3);
+    const rate = TUNING.pisteAssist * Math.min(1, edge / 4);
     this.heading += Math.sign(err) * Math.min(Math.abs(err), rate * dt);
   }
 
