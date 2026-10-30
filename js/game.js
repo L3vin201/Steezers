@@ -12,7 +12,7 @@ import { TrickSystem } from './tricks.js';
 import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
 
-const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart', balance: 'Abgerutscht', grab: 'Grab zu lang' };
+const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: 'Too hard', balance: 'Slipped off', grab: 'Held the grab' };
 
 export class Game {
   constructor({ scene, park }) {
@@ -25,6 +25,7 @@ export class Game {
     this.tracks = new SkiTracks(scene);
     this.spray = new SnowSpray(scene);
     this.active = false;
+    this.paused = false;
     this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
     this._fadeDir = 0;
     this._pending = null;   // Aktion, wenn die Blende voll ist
@@ -49,6 +50,28 @@ export class Game {
     this.player.setVisible(false);
     this.hud.hide();
     this.fade = 0;
+  }
+
+  /** Neu starten (aus dem Pausenmenü) */
+  restart() {
+    this._newRun();
+    this.fade = 0;
+    this._fadeDir = 0;
+    this.paused = false;
+  }
+
+  /** Werte für die Run-Karte im Pausenmenü */
+  stats() {
+    const t = this.tricks;
+    return {
+      score: t.total,
+      combo: t.combo ? t.combo.pot : 0,
+      mult: t.multiplier,
+      tricks: t.tricks.filter((x) => x.quality !== 'fail').length,
+      falls: t.tricks.filter((x) => x.quality === 'fail').length,
+      best: Math.max(t.best, t.total),
+      bestTrick: t.bestTrick ? t.bestTrick.name : null,
+    };
   }
 
   _newRun() {

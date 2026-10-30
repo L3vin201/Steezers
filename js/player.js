@@ -51,7 +51,7 @@ export const TUNING = {
   spinInit: 20,         // wie schnell man die Drehung beim Absprung aufbaut
   flipMax: 3.6,         // ~1 Flip in 1.7 s
   flipInit: 9,          // Flips baut man langsamer auf als Spins (ganzer Körper)
-  initWindow: 0.3,      // Sekunden nach dem Absprung, in denen man Drehung einleiten kann
+  initWindow: 0.4,      // Sekunden nach dem Absprung, in denen man Drehung einleiten kann
   airBoost: 1.2,        // gleiche Richtung halten: leicht schneller (rad/s²)
   airCheck: 5,          // Gegenrichtung: Drehung abbremsen (rad/s²)
   spotAccel: 6,         // Landung anvisieren: Korrektur der Drehung kurz vor dem Aufsetzen (rad/s²)
@@ -164,7 +164,7 @@ function skiGeometry() {
   return geo;
 }
 
-function buildRider() {
+export function buildRider() {
   const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
   const M = {
     jacket: mat(COLORS.signal, { roughness: 0.9 }),
@@ -278,7 +278,7 @@ function buildRider() {
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
 const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge'];
 
-function basePose() {
+export function basePose() {
   return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0 };
 }
 
@@ -315,7 +315,7 @@ const GRAB_POSES = {
   tail:   { tuckLegs: 0.7, lean: 0.1, twist: 0.45, rsx: -0.75, rsz: 0.2, rel: 0.05, lsx: 0.5, lsz: -0.8, lel: 0.3, legBack: -0.25 },
 };
 
-function applyPose(rig, p) {
+export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
   const bend = Math.min(legAngle, 1.35);
@@ -493,6 +493,8 @@ export class Player {
     }
 
     this.jumpHeld = c.jump;
+    this._prevSteer = c.steer;
+    this._prevPitch = c.pitch;
     this._updateVisual(dt, c);
   }
 
@@ -633,6 +635,10 @@ export class Player {
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
+    // Tasten, die schon vor der Kante gehalten wurden (Carven mit A/D, Hocke mit W),
+    // lösen keine Drehung aus. Erst loslassen und neu drücken.
+    this._steerLock = (this._prevSteer || 0) !== 0;
+    this._pitchLock = (this._prevPitch || 0) !== 0;
     this.grab = null;
     this.grabTime = 0;
     this.airGrabs = {};
@@ -665,7 +671,11 @@ export class Player {
     // leicht verstärken (gleiche Richtung) oder abbremsen (Gegenrichtung).
     const early = this.airTime < T.initWindow;
     const tLand = this._timeToLand();
-    const spinIn = -c.steer;
+    if (this._steerLock && c.steer === 0) this._steerLock = false;
+    if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
+    const steerIn = this._steerLock ? 0 : c.steer;
+    const pitchIn = this._pitchLock ? 0 : c.pitch;
+    const spinIn = -steerIn;
     if (spinIn !== 0) {
       const same = Math.sign(spinIn) === Math.sign(this.spinVel) || this.spinVel === 0;
       if (early) this.spinVel = approach(this.spinVel, spinIn * T.spinMax, T.spinInit * dt);
@@ -676,10 +686,10 @@ export class Player {
     }
     this.spin += this.spinVel * dt;
 
-    if (c.pitch !== 0 && this.airTime > 0.04) {
-      const same = Math.sign(c.pitch) === Math.sign(this.flipVel) || this.flipVel === 0;
-      if (early) this.flipVel = approach(this.flipVel, c.pitch * T.flipMax, T.flipInit * dt);
-      else if (same) this.flipVel = approach(this.flipVel, Math.sign(c.pitch) * T.flipMax * 1.15, T.airBoost * dt);
+    if (pitchIn !== 0 && this.airTime > 0.04) {
+      const same = Math.sign(pitchIn) === Math.sign(this.flipVel) || this.flipVel === 0;
+      if (early) this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipInit * dt);
+      else if (same) this.flipVel = approach(this.flipVel, Math.sign(pitchIn) * T.flipMax * 1.15, T.airBoost * dt);
       else this.flipVel = approach(this.flipVel, 0, T.airCheck * dt);
     } else if (this.airTime > T.initWindow) {
       this.flipVel = this._spot(this.flip, this.flipVel, TAU, tLand, dt);

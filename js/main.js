@@ -11,6 +11,7 @@ import { Snow } from './snow.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
+import { Avatar } from './avatar.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 
@@ -130,20 +131,36 @@ async function boot() {
   let mode = 'menu';
   let game = null;
   let frameCamera = () => {};
+  let applyResolution = () => {};
+
+  // Im Menü ist die Szene unscharf: dann reicht eine geringere Auflösung
+  const setMenuLook = (on) => {
+    canvas.classList.toggle('is-blurred', on);
+    applyResolution();
+  };
 
   const menu = new Menu(ui, {
     isTouch,
     onStartGame: () => {
       mode = 'game';
+      setMenuLook(false);
       frameCamera();
       game.start();
       audio.setAmbience(0.05);
     },
     onExitGame: () => {
       mode = 'menu';
+      game.paused = false;
       game.stop();
+      setMenuLook(true);
       frameCamera();
       audio.setAmbience(0.09);
+    },
+    onResume: () => {
+      game.paused = false;
+    },
+    onRestart: () => {
+      game.restart();
     },
   });
 
@@ -192,6 +209,14 @@ async function boot() {
   const menuCam = new MenuCamera(park, camStart);
   game = new Game({ scene, park });
 
+  // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
+  let avatar = null;
+  try {
+    avatar = new Avatar(document.getElementById('avatar'));
+  } catch (err) {
+    avatar = null;
+  }
+
   // Umgebungslicht dezent halten (sonst wirkt alles wie Plastik)
   scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -199,10 +224,16 @@ async function boot() {
   });
 
   // --- Grafikqualität anwenden -------------------------------------------
+  applyResolution = () => {
+    const q = quality();
+    const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
+    renderer.setPixelRatio(mode === 'menu' ? Math.min(full, 0.75) : full);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  };
+
   function applyQuality() {
     const q = quality();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    applyResolution();
 
     const size = q.shadowSize || 512;
     if (renderer.shadowMap.enabled !== q.shadows || sun.shadow.mapSize.x !== size) {
@@ -270,13 +301,21 @@ async function boot() {
     let focus;
     let fade;
     if (mode === 'game') {
-      const controls = input.gameControls();
-      if (controls.pause && !menu.busy) menu.exitGame(); // Pausemenü folgt in Schritt 05
-      game.update(dt, camera, controls);
+      if (!game.paused) {
+        const controls = input.gameControls();
+        if (controls.pause && !menu.busy && menu.inGame) {
+          // Esc / Start: Pause statt direkt raus
+          game.paused = true;
+          menu.openPause(game.stats());
+        } else {
+          game.update(dt, camera, controls);
+        }
+      }
       focus = game.focus;
       fade = game.fade;
     } else {
       menuCam.update(dt, camera, elapsed);
+      if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       focus = menuCam.focus;
       fade = menuCam.fade;
     }
@@ -316,6 +355,7 @@ async function boot() {
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { game, park, settings };
+  setMenuLook(true);
 }
 
 boot();

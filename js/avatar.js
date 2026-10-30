@@ -1,0 +1,119 @@
+// ==========================================================================
+// avatar.js – der eigene Fahrer im Hauptmenü
+// Eigener kleiner Renderer mit transparentem Hintergrund, damit der Fahrer
+// scharf bleibt, während die Park-Szene dahinter unscharf ist.
+// Mit der Maus (oder dem Finger) lässt er sich drehen.
+// ==========================================================================
+
+import * as THREE from 'three';
+import { buildRider, basePose, applyPose } from './player.js';
+import { COLORS } from './park.js';
+
+export class Avatar {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    this.camera.position.set(0, 1.15, 5.2);
+    this.camera.lookAt(0, 0.92, 0);
+
+    // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
+    this.scene.add(new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.1));
+    const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
+    key.position.set(-2.5, 4, 3.5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -2;
+    key.shadow.camera.right = 2;
+    key.shadow.camera.top = 3;
+    key.shadow.camera.bottom = -1;
+    key.shadow.bias = -0.0005;
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(COLORS.ice, 1.4);
+    rim.position.set(3, 2.5, -3);
+    this.scene.add(rim);
+
+    // Kleiner Schneehügel als Sockel (empfängt den Schatten)
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.05, 1.25, 0.18, 40),
+      new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.9 }),
+    );
+    base.position.y = -0.09;
+    base.receiveShadow = true;
+    this.scene.add(base);
+
+    // Fahrer
+    this.rig = buildRider();
+    this.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.scene.add(this.rig.root);
+    this.pose = { ...basePose(), crouch: 0.05, lean: 0.05, lsx: 0.15, lsz: -0.18, lel: 0.35, rsx: 0.15, rsz: 0.18, rel: 0.35, poleOff: 0.55 };
+
+    // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
+    this.homeYaw = Math.PI - 0.45;
+    this.yaw = this.homeYaw;
+    this.yawVel = 0;
+    this.dragging = false;
+    this.t = 0;
+    this._bindDrag();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  _bindDrag() {
+    let lastX = 0;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.dragging = true;
+      lastX = e.clientX;
+      this.canvas.setPointerCapture(e.pointerId);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      this.yaw += dx * 0.012;
+      this.yawVel = dx * 0.6;
+    });
+    const stop = () => { this.dragging = false; };
+    this.canvas.addEventListener('pointerup', stop);
+    this.canvas.addEventListener('pointercancel', stop);
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Pro Frame aufrufen, solange der Home-Screen sichtbar ist */
+  render(dt) {
+    if (!this.canvas.clientWidth) return;
+    this.t += dt;
+    // Nach dem Ziehen ausrollen, sonst langsam zurück in die Grundstellung pendeln
+    if (!this.dragging) {
+      this.yawVel *= Math.exp(-4 * dt);
+      this.yaw += this.yawVel * dt * 0.02;
+      if (Math.abs(this.yawVel) < 2) this.yaw += (this.homeYaw + Math.sin(this.t * 0.35) * 0.18 - this.yaw) * (1 - Math.exp(-dt * 0.8));
+    }
+    this.rig.root.rotation.y = this.yaw;
+
+    // Ruhiges Atmen und leichtes Gewichtverlagern
+    const p = this.pose;
+    p.lean = 0.05 + Math.sin(this.t * 1.6) * 0.02;
+    p.crouch = 0.06 + Math.sin(this.t * 0.8) * 0.02;
+    p.twist = Math.sin(this.t * 0.45) * 0.08;
+    applyPose(this.rig, p);
+    this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}

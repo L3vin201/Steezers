@@ -16,14 +16,14 @@ const DEFAULTS = {
 
 // Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)
 export const SETTINGS_SCHEMA = [
-  { key: 'master', label: 'Master-Lautstärke', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
-  { key: 'sfx', label: 'Effekt-Lautstärke', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'master', label: 'Master volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'sfx', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   {
-    key: 'quality', label: 'Grafikqualität', type: 'choice',
-    options: [['low', 'Niedrig'], ['mid', 'Mittel'], ['high', 'Hoch']],
+    key: 'quality', label: 'Graphics', type: 'choice',
+    options: [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']],
   },
-  { key: 'camDistance', label: 'Kamera-Abstand', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
-  { key: 'showFps', label: 'FPS-Anzeige', type: 'toggle' },
+  { key: 'camDistance', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
+  { key: 'showFps', label: 'FPS counter', type: 'toggle' },
 ];
 
 // Grafikstufen – wirken auf Pixel Ratio, Schatten, Partikel, Bäume

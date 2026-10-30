@@ -7,24 +7,24 @@
 // Tastenbelegung – Grundlage für die Steuerungs-Infotafel.
 // '/' trennt Alternativen, alle anderen Einträge sind einzelne Tasten.
 export const BINDINGS = [
-  { group: 'Boden', action: 'Beschleunigen / Abfahrtsposition', keys: ['W', '/', '↑'], pad: ['LS ↑'] },
-  { group: 'Boden', action: 'Bremsen', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
-  { group: 'Boden', action: 'Carven', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
-  { group: 'Boden', action: 'Absprung laden (halten), Pop (loslassen)', keys: ['Leertaste'], pad: ['RT', '/', 'A'] },
-  { group: 'Luft', action: 'Spin einleiten (direkt beim Absprung)', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Luft', action: 'Flip einleiten (direkt beim Absprung)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
-  { group: 'Luft', action: 'Drehung bremsen: Gegenrichtung', keys: ['A', 'D', 'W', 'S'], pad: ['LS'] },
-  { group: 'Grabs', action: 'Mute (halten)', keys: ['J'], pad: ['X'] },
-  { group: 'Grabs', action: 'Safety (halten)', keys: ['K'], pad: ['B'] },
-  { group: 'Grabs', action: 'Japan (halten)', keys: ['L'], pad: ['Y'] },
-  { group: 'Grabs', action: 'Tail (halten)', keys: ['I'], pad: ['RB'] },
-  { group: 'Rails & Boxen', action: 'Einrasten: automatisch beim Drüberfahren', keys: ['—'], pad: ['—'] },
-  { group: 'Rails & Boxen', action: 'Balance halten', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Rails & Boxen', action: 'Abspringen', keys: ['Leertaste'], pad: ['RT', '/', 'A'] },
-  { group: 'System', action: 'Respawn am letzten Feature', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Pause / Menü', keys: ['Esc'], pad: ['Start'] },
-  { group: 'Menü', action: 'Wählen / Ändern', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
-  { group: 'Menü', action: 'Bestätigen / Zurück', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
+  { group: 'Ground', action: 'Accelerate / tuck (pole push when slow)', keys: ['W', '/', '↑'], pad: ['LS ↑'] },
+  { group: 'Ground', action: 'Brake (skis sideways)', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
+  { group: 'Ground', action: 'Carve', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
+  { group: 'Ground', action: 'Charge jump (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Air', action: 'Start a spin (right at the lip)', keys: ['A', 'D'], pad: ['LS ←→'] },
+  { group: 'Air', action: 'Start a flip (right at the lip)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
+  { group: 'Air', action: 'Slow a rotation: opposite direction', keys: ['A', 'D', 'W', 'S'], pad: ['LS'] },
+  { group: 'Grabs', action: 'Mute (hold)', keys: ['J'], pad: ['X'] },
+  { group: 'Grabs', action: 'Safety (hold)', keys: ['K'], pad: ['B'] },
+  { group: 'Grabs', action: 'Japan (hold)', keys: ['L'], pad: ['Y'] },
+  { group: 'Grabs', action: 'Tail (hold)', keys: ['I'], pad: ['RB'] },
+  { group: 'Rails & Boxes', action: 'Lock on: automatic when you ride over', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Keep balance', keys: ['A', 'D'], pad: ['LS ←→'] },
+  { group: 'Rails & Boxes', action: 'Jump off', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
+  { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
+  { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
+  { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
 ];
 
 // Tastatur → Menü-Aktion
@@ -142,6 +142,12 @@ class Input {
   /** Am Ende jedes Frames aufrufen */
   endFrame() {
     this.pressed.clear();
+  }
+
+  /** Alle "gerade gedrückt"-Zustände verwerfen (z. B. nach dem Schliessen der Pause) */
+  consume() {
+    this.pressed.clear();
+    this.padEdges = this.padEdges.map(() => false);
   }
 
   /**

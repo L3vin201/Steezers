@@ -4,12 +4,12 @@
 // Balance. DOM wird nur angefasst, wenn sich ein Wert wirklich ändert.
 // ==========================================================================
 
-const STATE_LABELS = { ground: 'Boden', air: 'Luft', rail: 'Rail', crash: 'Sturz' };
+const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
 const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
 
-/** 12345 → "12 345" (Schweizer Schreibweise mit schmalem Abstand) */
+/** 12345 → "12,345" */
 const fmt = (n) => {
-  const s = Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const s = Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return n < 0 ? `−${s}` : s;
 };
 
@@ -39,7 +39,7 @@ export class Hud {
 
     this._last = {};
     this._shownScore = 0;
-    this._crashReason = 'Sturz';
+    this._crashReason = 'Crash';
     this._hintTimer = null;
   }
 
@@ -138,7 +138,7 @@ export class Hud {
     if (combo) {
       this._set('pot', combo.pot, (v) => { this.comboPot.textContent = fmt(v); });
       this._set('mult', tricks.multiplier, (v) => {
-        this.comboMult.textContent = `×${v.toString().replace('.', ',')}`;
+        this.comboMult.textContent = `×${v}`;
         this._restart(this.comboMult, 'is-bump');
       });
       this._set('comboTime', Math.round(tricks.comboTimeLeft * 100) / 100, (v) => {
@@ -157,10 +157,10 @@ export class Hud {
   feed(f) {
     switch (f.type) {
       case 'trick':
-        this._showTrick(f.name, f.repeat ? `${f.rating} · Wiederholt` : f.rating, `+${fmt(f.points)}`, f.quality, false);
+        this._showTrick(f.name, f.repeat ? `${f.rating} · Repeat` : f.rating, `+${fmt(f.points)}`, f.quality, false);
         break;
       case 'bank':
-        this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${String(f.multiplier).replace('.', ',')}` : ''}`, false);
+        this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${f.multiplier}` : ''}`, false);
         this._restart(this.scoreEl, 'is-pulse');
         break;
       case 'fail': {
@@ -171,7 +171,7 @@ export class Hud {
         break;
       }
       case 'finish':
-        this._showTrick('Ziel', f.newBest ? 'Neuer Bestwert' : `Bestwert ${fmt(f.best)}`, fmt(f.total), f.newBest ? 'perfect' : 'clean', false);
+        this._showTrick('Finish', f.newBest ? 'New personal best' : `Best ${fmt(f.best)}`, fmt(f.total), f.newBest ? 'perfect' : 'clean', false);
         break;
       default:
         break;
