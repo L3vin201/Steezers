@@ -940,7 +940,7 @@ button {
    -------------------------------------------------------------------------- */
 
 .screen--account {
-  overflow: hidden;
+  overflow: clip;
   background:
     radial-gradient(circle at 78% 30%, var(--mood-c) 0, transparent 38%),
     linear-gradient(135deg, var(--mood-ink) 0%, var(--mood-b) 45%, var(--mood-a) 100%);
@@ -1956,6 +1956,152 @@ button {
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+/* --------------------------------------------------------------------------
+   Untermenüs im neuen Look (wie Hub und Account): Parkfarben als Grund,
+   Sticker-Karten mit runden Ecken und hartem Schatten, schräge Titel,
+   grosser Schriftzug als Wasserzeichen. Überschreibt die Regeln oben.
+   -------------------------------------------------------------------------- */
+
+:root { --st: min(5.2vw, 9.5vh); }
+
+.screen--sub {
+  overflow: clip; /* nicht "hidden": sonst scrollt der Fokus den Screen samt Titel weg */
+  background:
+    radial-gradient(circle at 80% 20%, var(--mood-c) 0, transparent 34%),
+    linear-gradient(135deg, var(--mood-ink) 0%, var(--mood-b) 48%, var(--mood-a) 100%);
+}
+
+/* Pause: Spiel bleibt dahinter sichtbar */
+.screen--pause {
+  background:
+    linear-gradient(90deg, rgba(17, 17, 17, .55) 0%, rgba(17, 17, 17, .15) 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--mood-ink) 60%, transparent), color-mix(in srgb, var(--mood-a) 35%, transparent));
+}
+
+.screen--sub::before {
+  content: attr(data-mark);
+  position: absolute;
+  right: -2vw;
+  bottom: -5vh;
+  font-family: var(--f-display);
+  font-size: 19vw;
+  line-height: .8;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(242, 239, 232, .2);
+  transform: skewX(-8deg);
+  pointer-events: none;
+}
+
+.subtitle {
+  left: var(--gutter);
+  top: calc(var(--gutter) * .7);
+  overflow: visible;
+  color: var(--snow);
+  -webkit-text-stroke: 0;
+  text-shadow: 4px 4px 0 var(--ink);
+  transform: skewX(-8deg);
+  transform-origin: left bottom;
+}
+
+.panel {
+  left: var(--gutter);
+  bottom: var(--gutter);
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 8px 8px 0 var(--ink);
+  overflow: hidden;
+}
+
+.panel--sub {
+  top: calc(var(--gutter) * 1.6 + var(--st));
+  bottom: auto;  /* Karte so hoch wie ihr Inhalt … */
+  max-height: calc(100% - var(--gutter) * 2.6 - var(--st)); /* … aber nie über den Rand */
+}
+
+/* Pause und Ergebnis: keine untere Leiste, Screen bis ganz unten */
+.screen--pause,
+.screen--results { bottom: 0; }
+
+.rows { padding: 10px 14px 12px; }
+.rows--tail { border-top: 2px dashed var(--ink); }
+
+.row {
+  padding-left: 12px;
+  padding-right: 12px;
+  border-bottom: 2px dashed rgba(17, 17, 17, .18);
+  border-radius: 10px;
+  transition: transform .22s var(--ease-out), background .15s linear, box-shadow .22s var(--ease-out);
+}
+
+.row::before { display: none; }
+
+.row:focus {
+  transform: translateX(4px);
+  background: #FFFFFF;
+  border-bottom-color: transparent;
+  box-shadow: inset 5px 0 0 var(--signal), 3px 3px 0 var(--ink);
+}
+
+.row__label { transform: skewX(-6deg); transform-origin: left bottom; }
+
+.panel__foot {
+  border-top: 2px dashed var(--ink);
+  background: #E6E2D8;
+}
+
+.panel__foot b { border-radius: 5px; border-width: 1.5px; border-bottom-width: 3px; }
+
+/* Regler, Auswahl, Tasten: rund */
+.gauge__cell { border-radius: 4px; }
+.choice { border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.choice__opt + .choice__opt { border-left: 2px solid var(--ink); }
+.key, .keycap { border-radius: 6px; }
+.tag { border-radius: 999px; }
+
+/* Steuerung */
+.boards { padding: 6px 4px; }
+.board + .board { border-left: 2px dashed var(--ink); }
+.board__head { border-radius: 10px; padding: 8px 12px 6px; }
+.board__title { transform: skewX(-6deg); }
+.board__group { border-bottom: 2px solid var(--ink); }
+.bind { border-bottom: 1px dashed rgba(17, 17, 17, .3); }
+
+/* Run-Karte (Pause) und Kassenzettel (Ergebnis): Tickets wie der Rider Pass */
+.runcard,
+.receipt {
+  top: calc(var(--gutter) * 1.6 + var(--st));
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.runcard__head,
+.receipt__head {
+  padding: 10px 14px 8px;
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .1) 0 10px, transparent 10px 20px),
+    linear-gradient(120deg, var(--mood-b), var(--mood-a));
+  border-bottom: 2.5px solid var(--ink);
+}
+
+.runcard__score b,
+.result__score b { transform: skewX(-7deg); transform-origin: left bottom; display: inline-block; }
+
+/* Ergebnis */
+.result__head { border-bottom: 2px dashed var(--ink); }
+.result__badge { border: 2px solid var(--ink); border-radius: 999px; }
+.result__grid { border-top: 2px dashed var(--ink); border-bottom: 2px dashed var(--ink); }
+.result__grid div + div { border-left: 2px dashed rgba(17, 17, 17, .25); }
+
+/* Locker: Fahrer steht vor den Parkfarben, Farbfelder rund */
+.locker-stage { left: calc(min(620px, 46vw) + var(--gutter)); }
+.locker-stage__hint { border-radius: 999px; padding: 5px 12px; }
+.swatch { border-width: 2px; border-radius: 6px; }
+.swatch.is-on { outline-offset: 2px; border-radius: 6px; }
 
 /* --------------------------------------------------------------------------
    Intro-Animation (max. 1.5 s, gestaffelt, überspringbar)
