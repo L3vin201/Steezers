@@ -6,8 +6,10 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { buildRider, basePose, applyPose } from './player.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildRider, basePose, applyPose, applyOutfit } from './player.js';
 import { COLORS } from './park.js';
+import { outfit } from './outfit.js';
 
 export class Avatar {
   constructor(canvas) {
@@ -20,12 +22,16 @@ export class Avatar {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
+    // Weiches Studiolicht als Umgebung: Brillenglas und Helm spiegeln
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 1.15, 5.2);
     this.camera.lookAt(0, 0.92, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
-    this.scene.add(new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.1));
+    this.scene.add(new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7));
     const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
     key.position.set(-2.5, 4, 3.5);
     key.castShadow = true;
@@ -50,8 +56,12 @@ export class Avatar {
     this.scene.add(base);
 
     // Fahrer
-    this.rig = buildRider();
-    this.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.rig = buildRider(outfit.get());
+    this.rig.root.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+      if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.6;
+    });
+    outfit.subscribe((o) => applyOutfit(this.rig, o));
     this.scene.add(this.rig.root);
     this.pose = { ...basePose(), crouch: 0.05, lean: 0.05, lsx: 0.15, lsz: -0.18, lel: 0.35, rsx: 0.15, rsz: 0.18, rel: 0.35, poleOff: 0.55 };
 
@@ -88,6 +98,8 @@ export class Avatar {
   resize() {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
+    this._w = this.canvas.clientWidth;
+    this._h = this.canvas.clientHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -97,6 +109,8 @@ export class Avatar {
   /** Pro Frame aufrufen, solange der Home-Screen sichtbar ist */
   render(dt) {
     if (!this.canvas.clientWidth) return;
+    // Canvas war evtl. versteckt (Locker) → Grösse bei Bedarf nachziehen
+    if (this.canvas.clientWidth !== this._w || this.canvas.clientHeight !== this._h) this.resize();
     this.t += dt;
     // Nach dem Ziehen ausrollen, sonst langsam zurück in die Grundstellung pendeln
     if (!this.dragging) {

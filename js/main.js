@@ -227,8 +227,10 @@ async function boot() {
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
+  let lockerAvatar = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'));
+    lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
   } catch (err) {
     avatar = null;
   }
@@ -332,6 +334,7 @@ async function boot() {
     } else {
       menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
+      if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       focus = menuCam.focus;
       fade = menuCam.fade;
     }

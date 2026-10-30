@@ -685,6 +685,14 @@ button {
 }
 
 .row--action { grid-template-columns: 3ch 1fr; }
+
+.row__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .65;
+}
 .row--minor .row__label { font-size: clamp(1rem, min(1.5vw, 3vh), 1.5rem); }
 .panel--pause .row__label { font-size: clamp(1.6rem, min(2.8vw, 5vh), 2.6rem); }
 
@@ -850,6 +858,64 @@ button {
 }
 
 .runcard__best b { font-size: 12px; font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   Locker: Ausrüstung wählen, Fahrer rechts in 3D
+   -------------------------------------------------------------------------- */
+
+.panel--locker { width: min(620px, 46vw); }
+
+.locker-stage {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  left: min(620px, 46vw);
+  z-index: 1;
+}
+
+.locker-stage canvas {
+  position: absolute;
+  inset: 4% 4% 6% 4%;
+  width: 92%;
+  height: 90%;
+  cursor: grab;
+}
+
+.locker-stage canvas:active { cursor: grabbing; }
+
+.locker-stage__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: 9px;
+}
+
+/* Farbfelder einer Kategorie */
+.swatches { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+
+.swatch.is-on { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.row:focus .swatch.is-on { outline-color: var(--signal); }
+
+/* Kopfbedeckung: Helm rund, Beanie mit Strich oben */
+.swatch--helmet { border-radius: 50% 50% 4px 4px; }
+.swatch--beanie { border-radius: 50% 50% 0 0; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .25); }
+
+/* Jacke: zweifarbig (Grundfarbe + Farbband) */
+.swatch--split { background-image: linear-gradient(180deg, transparent 0 55%, var(--accent) 55% 75%, transparent 75%); }
+
+.row__value--wide { min-width: 13ch; }
 
 /* --------------------------------------------------------------------------
    Ergebnis nach dem Run
@@ -1199,6 +1265,8 @@ button {
   .runcard { display: none; }
   .receipt { display: none; }
   .panel--results { width: 100%; }
+  .panel--locker { width: 56vw; }
+  .locker-stage { left: 56vw; }
 }
 
 @media (max-width: 760px) {
@@ -1223,6 +1291,14 @@ button {
   .row { grid-template-columns: 3ch minmax(0, 1fr) 6ch; }
   .row .row__ctrl { grid-column: 2 / 4; grid-row: 2; }
   .row--action { grid-template-columns: 3ch 1fr; }
+
+.row__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .65;
+}
 
   .panel__foot { display: none; }
 }
