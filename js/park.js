@@ -238,6 +238,17 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
   return geo;
 }
 
+/**
+ * Gleitfläche für Rails/Boxen: gerade Linie von a nach b (Oberkante).
+ * catchRadius = wie nah man seitlich sein muss, um einzurasten.
+ */
+function slideLine(a, b, kind, feature, catchRadius) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  dir.normalize();
+  return { a: a.clone(), b: b.clone(), dir, len, kind, feature, catchRadius };
+}
+
 /** Farbstreifen quer über die Piste (z. B. Knuckle-Markierung wie Dye-Linien) */
 function dyeLine(d, width, mat) {
   const geo = new THREE.PlaneGeometry(width, 0.35);
@@ -315,7 +326,9 @@ function buildBox(f, mats) {
   box.userData.feature = f;
 
   group.add(ramp, box);
-  return { group, colliders: [ramp, box] };
+  const a = new THREE.Vector3(0, baseHeight(f.start) + f.height, -f.start);
+  const b = new THREE.Vector3(0, baseHeight(f.start + f.length) + f.height, -(f.start + f.length));
+  return { group, colliders: [ramp, box], rail: slideLine(a, b, 'box', f, 0.95) };
 }
 
 function buildRail(f, mats) {
@@ -364,7 +377,9 @@ function buildRail(f, mats) {
   step.receiveShadow = true;
   group.add(step);
 
-  return { group, colliders: [step], rail: { a: a.clone(), b: b.clone(), feature: f } };
+  // Oberkante des Rohrs = Mitte + Radius
+  const top = new THREE.Vector3(0, 0.05, 0);
+  return { group, colliders: [step], rail: slideLine(a.clone().add(top), b.clone().add(top), 'rail', f, 0.75) };
 }
 
 // --------------------------------------------------------------------------

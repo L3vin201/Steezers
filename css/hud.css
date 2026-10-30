@@ -103,6 +103,82 @@
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--snow) calc(10% - 2px) 10%);
 }
 
+/* Balance-Anzeige auf Rails/Boxen: Nadel wandert, Ränder = Absturz */
+.hud__balance {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity .12s linear, transform .2s var(--ease-out);
+}
+
+.hud__balance.is-active {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.hud__balance-label { font-size: 10px; font-weight: 600; }
+
+.hud__balance-bar {
+  position: relative;
+  width: clamp(200px, 20vw, 300px);
+  height: 18px;
+  border: 2px solid var(--ink);
+  overflow: hidden;
+  /* Harte Zonen: Mitte sicher (Eis), Ränder kritisch (Signal) */
+  background: linear-gradient(90deg,
+    var(--signal) 0 12%, var(--snow) 12% 36%, var(--ice) 36% 64%, var(--snow) 64% 88%, var(--signal) 88% 100%);
+}
+
+/* Die Spur ist so breit wie der Balken: translateX(±50%) = Rand */
+.hud__balance-track {
+  position: absolute;
+  inset: 0;
+  transform: translateX(0);
+}
+
+.hud__balance-needle {
+  position: absolute;
+  left: calc(50% - 2px);
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: var(--ink);
+}
+
+/* Hinweis kurz vor Rail/Box */
+.hud__slide {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  padding: 4px 10px;
+  background: var(--snow);
+  border: 1.5px solid var(--ink);
+  font-size: 10px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity .2s linear, transform .25s var(--ease-out);
+}
+
+.hud__slide b {
+  font-weight: 600;
+  padding: 0 5px;
+  margin-right: 4px;
+  background: var(--ink);
+  color: var(--snow);
+}
+
+.hud__slide.is-active {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 /* Kurze Meldung in der Mitte (Landung, Sturz, Ziel) */
 .hud__msg {
   position: absolute;

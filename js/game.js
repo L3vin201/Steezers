@@ -11,7 +11,7 @@ import { Hud } from './hud.js';
 import { settings } from './settings.js';
 
 const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
-const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart' };
+const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart', balance: 'Abgerutscht' };
 
 export class Game {
   constructor({ scene, park }) {
@@ -95,7 +95,17 @@ export class Game {
     }
 
     this.chase.update(dt, camera, player, settings.get('camDistance'));
-    this.hud.update(player);
+    this.hud.update(player, this._nearRail(player));
+  }
+
+  /** Steht eine Rail/Box direkt vor dem Fahrer? (für den Shift-Hinweis) */
+  _nearRail(player) {
+    if (player.state !== 'ground' && player.state !== 'air') return false;
+    const d = player.d;
+    return this.park.rails.some((r) => {
+      const start = -r.a.z;
+      return d > start - 22 && d < start + 1 && Math.abs(player.pos.x) < 4;
+    });
   }
 
   _onEvent(e) {
@@ -113,6 +123,12 @@ export class Game {
       }
       case 'crash':
         this.hud.flash(CRASH_TEXT[e.reason] || 'Sturz', true);
+        break;
+      case 'railOff':
+        if (e.clean && e.time > 0.25) {
+          const name = e.orient ? 'Boardslide' : '50-50';
+          this.hud.flash(`${e.switch ? 'Switch ' : ''}${name} ${e.kind === 'box' ? 'Box' : 'Rail'}`);
+        }
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu
