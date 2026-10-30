@@ -644,10 +644,11 @@ export class Player {
     this.flipVel = 0;
     this._spinGoal = 0;
     this._flipGoal = 0;
-    // Tasten, die schon vor der Kante gehalten wurden (Carven mit A/D, Hocke mit W),
-    // lösen keine Drehung aus. Erst loslassen und neu drücken.
-    this._steerLock = (this._prevSteer || 0) !== 0;
-    this._pitchLock = (this._prevPitch || 0) !== 0;
+    // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
+    // Erst loslassen und neu drücken.
+    // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
+    this._steerLock = false;
+    this._pitchLock = (this._prevPitch || 0) > 0;
     this.grab = null;
     this.grabTime = 0;
     this.airGrabs = {};
@@ -678,7 +679,7 @@ export class Player {
 
     // Direkte Steuerung: Taste halten = drehen, loslassen = Drehung stoppt
     // auf der nächsten sauberen Stellung (Spin: 180er-Schritte, Flip: aufrecht).
-    // Tasten, die schon vor der Kante gehalten wurden, zählen erst nach Loslassen.
+    // W aus der Hocke vor der Kante zählt erst nach Loslassen.
     if (this._steerLock && c.steer === 0) this._steerLock = false;
     if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
     const steerIn = this._steerLock ? 0 : c.steer;
