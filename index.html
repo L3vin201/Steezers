@@ -113,6 +113,27 @@
 
     <!-- ============ HUD IM SPIEL ============ -->
     <div class="hud" id="hud" hidden>
+      <!-- Style-Score oben links, darunter der Combo-Topf -->
+      <div class="hud__score">
+        <span class="hud__score-label mono">Style</span>
+        <span class="hud__score-num" id="hud-score">0</span>
+        <div class="hud__combo" id="hud-combo">
+          <span class="hud__combo-pot" id="hud-combo-pot">0</span>
+          <span class="hud__combo-mult mono" id="hud-combo-mult">×1</span>
+          <span class="hud__combo-timer"><span class="hud__combo-fill" id="hud-combo-fill"></span></span>
+        </div>
+        <div class="hud__delta mono" id="hud-delta"></div>
+      </div>
+      <!-- Live-Anzeige in der Luft: Rotation + Grab -->
+      <div class="hud__live mono" id="hud-live"></div>
+      <!-- Trick-Name nach der Landung -->
+      <div class="hud__trick" id="hud-trick" aria-live="polite">
+        <span class="hud__trick-name" id="hud-trick-name"></span>
+        <span class="hud__trick-meta mono">
+          <span class="hud__trick-rating" id="hud-trick-rating"></span>
+          <span class="hud__trick-pts" id="hud-trick-pts"></span>
+        </span>
+      </div>
       <div class="hud__speed">
         <span class="hud__kmh" id="hud-speed">0</span>
         <span class="hud__unit mono">km/h</span>
@@ -128,7 +149,6 @@
         <span class="hud__pop-bar"><span class="hud__pop-fill" id="hud-pop-fill"></span></span>
         <span class="hud__pop-max mono">Max</span>
       </div>
-      <div class="hud__msg" id="hud-msg" aria-live="polite"></div>
       <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Menü</span><span><b>R</b> Respawn</span></div>
     </div>
 

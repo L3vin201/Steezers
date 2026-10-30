@@ -1,6 +1,295 @@
 // ==========================================================================
 // tricks.js – Trick-Erkennung und Style-Score
-// Folgt in Schritt 04.
+//
+// Prinzip (Risiko gegen Belohnung):
+// - Jeder gelandete Trick bekommt Punkte: Rotation, Flip, Grab (+ Haltedauer),
+//   Airtime, Switch – multipliziert mit Landequalität und Abwechslung.
+// - Tricks wandern zuerst in den COMBO-TOPF. Der Topf wächst mit jedem Trick
+//   und bekommt einen Multiplikator (Flow).
+// - Gutgeschrieben wird der Topf erst, wenn die Combo endet: zu lange ohne
+//   Trick, Bremsen oder Ziel.
+// - Sturz = Topf weg + Strafpunkte. Wer zu viel will, verliert alles.
 // ==========================================================================
 
-export class TrickSystem {}
+// --------------------------------------------------------------------------
+// Punktetabellen – alles hier feintunen
+// --------------------------------------------------------------------------
+
+export const SCORING = {
+  // Spin (Grad → Punkte); darüber wird linear weitergerechnet
+  spin: { 0: 0, 180: 100, 360: 250, 540: 450, 720: 700, 900: 1000, 1080: 1400 },
+  frontflip: 600,
+  backflip: 650,
+  flipSpinBonus: 1.25,       // Flip + Spin kombiniert (Rodeo, Misty ...)
+  grabBase: 150,
+  grabHoldMax: 350,          // zusätzlich bei voller Haltedauer
+  grabHoldFull: 1.5,         // Sekunden bis volle Haltedauer
+  grabMinTime: 0.2,          // kürzer gilt nicht als Grab
+  grabExtra: 100,            // jeder weitere, andere Grab im selben Sprung
+  straightAirMin: 0.6,       // Sekunden Airtime für "Straight Air"
+  straightAir: 50,
+  airtimePerSec: 40,
+  switchFactor: 1.2,
+  // Rails & Boxen
+  rail: 220,
+  box: 150,
+  slidePerSec: 140,
+  boardslideFactor: 1.5,
+  // Landung
+  landing: {
+    perfect: { factor: 1.2, label: 'Perfekt' },
+    clean: { factor: 1.0, label: 'Sauber' },
+    sketchy: { factor: 0.6, label: 'Wackelig' },
+  },
+  // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
+  repeat: [1, 0.7, 0.45, 0.25],
+  // Combo
+  comboStep: 0.5,            // +0.5x pro zusätzlichem Trick in der Combo
+  comboMax: 5,
+  comboWindow: 6,            // Sekunden am Boden ohne Trick → Combo wird gebucht
+  brakeEndsCombo: 0.35,      // so lange bremsen → Combo wird gebucht
+  // Strafen
+  crashPenalty: 300,
+  railFallPenalty: 200,
+  respawnPenalty: 100,
+};
+
+const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
+const BEST_KEY = 'steezers.best.v1';
+
+function spinPoints(deg) {
+  const t = SCORING.spin;
+  if (deg in t) return t[deg];
+  return t[1080] + ((deg - 1080) / 180) * 450;
+}
+
+const round10 = (n) => Math.round(n / 10) * 10;
+
+export function loadBest() {
+  try {
+    const v = Number(localStorage.getItem(BEST_KEY));
+    return Number.isFinite(v) ? v : 0;
+  } catch (err) {
+    return 0;
+  }
+}
+
+function saveBest(v) {
+  try {
+    localStorage.setItem(BEST_KEY, String(v));
+  } catch (err) {
+    // Speicher nicht verfügbar – Bestwert gilt nur für diese Sitzung
+  }
+}
+
+// --------------------------------------------------------------------------
+// Trick-Namen
+// --------------------------------------------------------------------------
+
+/** Name eines Sprungs, z. B. "Switch 540 Mute" oder "Rodeo 540 Japan" */
+function airTrickName(spin, flips, grab, isSwitch) {
+  const parts = [];
+  if (isSwitch) parts.push('Switch');
+  const n = Math.abs(flips);
+  if (n > 0 && spin >= 540) {
+    // Klassische Freeski-Namen für Flip + viel Rotation
+    parts.push(`${n > 1 ? 'Double ' : ''}${flips < 0 ? 'Rodeo' : 'Misty'} ${spin}`);
+  } else {
+    if (n > 0) parts.push(`${n > 1 ? (n > 2 ? 'Triple ' : 'Double ') : ''}${flips < 0 ? 'Backflip' : 'Frontflip'}`);
+    if (spin > 0) parts.push(String(spin));
+  }
+  if (grab) parts.push(GRAB_NAMES[grab]);
+  if (!spin && !n && !grab) parts.push('Straight Air');
+  return parts.join(' ');
+}
+
+// ==========================================================================
+
+export class TrickSystem {
+  constructor() {
+    this.best = loadBest();
+    this.reset();
+  }
+
+  reset() {
+    this.total = 0;
+    this.tricks = [];        // alle Tricks + Stürze des Runs (für den Ergebnis-Screen)
+    this.counts = new Map(); // wie oft welcher Trick schon kam
+    this.combo = null;       // { pot, count, names[] }
+    this.groundTime = 0;
+    this.brakeTime = 0;
+    this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
+    this.bestTrick = null;
+    this.finished = false;
+  }
+
+  /** Aktueller Combo-Multiplikator */
+  get multiplier() {
+    if (!this.combo) return 1;
+    return Math.min(SCORING.comboMax, 1 + (this.combo.count - 1) * SCORING.comboStep);
+  }
+
+  /** Restzeit der Combo 0..1 (für die kleine Zeitleiste im HUD) */
+  get comboTimeLeft() {
+    if (!this.combo) return 0;
+    return Math.max(0, 1 - this.groundTime / SCORING.comboWindow);
+  }
+
+  // ------------------------------------------------------------------------
+
+  update(dt, player, controls) {
+    if (!this.combo || this.finished) return;
+    if (player.state === 'ground') {
+      this.groundTime += dt;
+      if (controls.pitch < -0.3) this.brakeTime += dt;
+      if (this.brakeTime > SCORING.brakeEndsCombo) this._bank('Gebremst');
+      else if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
+    } else if (player.state === 'air' || player.state === 'rail') {
+      this.groundTime = 0;
+    }
+  }
+
+  onEvent(e) {
+    if (this.finished) return;
+    switch (e.type) {
+      case 'land':
+        this._onLand(e);
+        break;
+      case 'railOff':
+        if (e.clean && e.time > 0.25) this._onRail(e);
+        break;
+      case 'crash':
+        this._fail(e.reason === 'balance' ? SCORING.railFallPenalty : SCORING.crashPenalty, e.reason === 'balance' ? 'Abgerutscht' : 'Sturz');
+        break;
+      case 'respawn':
+        if (e.manual) this._fail(SCORING.respawnPenalty, 'Respawn');
+        break;
+      case 'finish':
+        this._finish();
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Sprünge
+  // ------------------------------------------------------------------------
+
+  _onLand(e) {
+    const S = SCORING;
+    const spin = Math.max(0, e.spin);
+    const flips = e.flips;
+
+    // Längster Grab zählt als Haupt-Grab, weitere Grabs geben einen Bonus
+    const grabs = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1]);
+    const mainGrab = grabs.length ? grabs[0][0] : null;
+    const holdTime = grabs.length ? grabs[0][1] : 0;
+
+    let base = spinPoints(spin);
+    base += Math.abs(flips) * (flips < 0 ? S.backflip : S.frontflip);
+    if (spin > 0 && flips !== 0) base *= S.flipSpinBonus;
+    if (mainGrab) {
+      base += S.grabBase + Math.min(holdTime, S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
+      base += (grabs.length - 1) * S.grabExtra;
+    }
+    if (base === 0) {
+      // Kleine Hüpfer sind kein Trick (zählen aber auch nicht gegen die Combo)
+      if (e.airTime < S.straightAirMin) return;
+      base = S.straightAir;
+    }
+    base += e.airTime * S.airtimePerSec;
+
+    const quality = this._landingQuality(e.sloppiness, e.impact);
+    const name = airTrickName(spin, flips, mainGrab, e.wasSwitch);
+    this._addTrick(name, base * (e.wasSwitch ? S.switchFactor : 1), quality, {
+      grabTime: holdTime,
+      airTime: e.airTime,
+    });
+  }
+
+  _landingQuality(sloppiness = 0, impact = 0) {
+    if (sloppiness > 0.6 || impact > 17) return 'sketchy';
+    if (sloppiness < 0.25 && impact < 13) return 'perfect';
+    return 'clean';
+  }
+
+  // ------------------------------------------------------------------------
+  // Rails & Boxen
+  // ------------------------------------------------------------------------
+
+  _onRail(e) {
+    const S = SCORING;
+    let base = (e.kind === 'box' ? S.box : S.rail) + e.time * S.slidePerSec;
+    if (e.orient) base *= S.boardslideFactor;
+    if (e.switch) base *= S.switchFactor;
+    // Ruhige Balance = sauber
+    const quality = e.maxBalance < 0.35 ? 'perfect' : e.maxBalance > 0.75 ? 'sketchy' : 'clean';
+    const name = `${e.switch ? 'Switch ' : ''}${e.orient ? 'Boardslide' : '50-50'} ${e.kind === 'box' ? 'Box' : 'Rail'}`;
+    this._addTrick(name, base, quality, { slideTime: e.time });
+  }
+
+  // ------------------------------------------------------------------------
+  // Combo, Buchung, Strafen
+  // ------------------------------------------------------------------------
+
+  _addTrick(name, base, quality, extra) {
+    const S = SCORING;
+    const seen = this.counts.get(name) || 0;
+    this.counts.set(name, seen + 1);
+    const repeatF = S.repeat[Math.min(seen, S.repeat.length - 1)];
+    const landing = S.landing[quality];
+    const points = round10(base * landing.factor * repeatF);
+
+    if (!this.combo) this.combo = { pot: 0, count: 0, names: [] };
+    this.combo.pot += points;
+    this.combo.count += 1;
+    this.combo.names.push(name);
+    this.groundTime = 0;
+    this.brakeTime = 0;
+
+    const trick = { name, points, quality, repeat: seen, ...extra };
+    this.tricks.push(trick);
+    if (!this.bestTrick || points > this.bestTrick.points) this.bestTrick = trick;
+
+    this.feed.push({
+      type: 'trick',
+      name,
+      points,
+      rating: landing.label,
+      quality,
+      repeat: seen > 0,
+      multiplier: this.multiplier,
+    });
+  }
+
+  _bank(reason) {
+    if (!this.combo) return;
+    const mult = this.multiplier;
+    const points = round10(this.combo.pot * mult);
+    this.total += points;
+    this.feed.push({ type: 'bank', points, multiplier: mult, count: this.combo.count, reason });
+    this.combo = null;
+    this.groundTime = 0;
+    this.brakeTime = 0;
+  }
+
+  _fail(penalty, label) {
+    const lost = this.combo ? round10(this.combo.pot * this.multiplier) : 0;
+    this.combo = null;
+    this.total -= penalty;
+    this.tricks.push({ name: label, points: -penalty, quality: 'fail', lost });
+    this.feed.push({ type: 'fail', label, penalty, lost });
+  }
+
+  _finish() {
+    this._bank('Ziel');
+    this.finished = true;
+    const newBest = this.total > this.best;
+    if (newBest) {
+      this.best = this.total;
+      saveBest(this.total);
+    }
+    this.feed.push({ type: 'finish', total: this.total, best: this.best, newBest });
+  }
+}

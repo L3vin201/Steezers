@@ -1,28 +1,45 @@
 // ==========================================================================
-// hud.js – minimales HUD im Spiel
-// Tempo, Zustand, kurze Meldungen. Style-Score & Trick-Namen: Schritt 04.
+// hud.js – HUD im Spiel
+// Oben links Style-Score + Combo, Mitte Trick-Namen, unten Tempo, Pop,
+// Balance. DOM wird nur angefasst, wenn sich ein Wert wirklich ändert.
 // ==========================================================================
 
 const STATE_LABELS = { ground: 'Boden', air: 'Luft', rail: 'Rail', crash: 'Sturz' };
+const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
+
+/** 12345 → "12 345" (Schweizer Schreibweise mit schmalem Abstand) */
+const fmt = (n) => {
+  const s = Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return n < 0 ? `−${s}` : s;
+};
 
 export class Hud {
   constructor(el) {
     this.el = el;
-    this.speedEl = el.querySelector('#hud-speed');
-    this.stateEl = el.querySelector('#hud-state');
-    this.msgEl = el.querySelector('#hud-msg');
-    this.hintEl = el.querySelector('#hud-hint');
-    this.popEl = el.querySelector('#hud-pop');
-    this.popFill = el.querySelector('#hud-pop-fill');
-    this._lastCharge = -1;
-    this._popActive = false;
-    this.balanceEl = el.querySelector('#hud-balance');
-    this.balanceTrack = el.querySelector('#hud-balance-track');
-    this.slideEl = el.querySelector('#hud-slide');
-    this._balanceActive = false;
-    this._slideActive = false;
-    this._lastSpeed = -1;
-    this._lastState = '';
+    const q = (id) => el.querySelector(`#${id}`);
+    this.speedEl = q('hud-speed');
+    this.stateEl = q('hud-state');
+    this.hintEl = q('hud-hint');
+    this.popEl = q('hud-pop');
+    this.popFill = q('hud-pop-fill');
+    this.balanceEl = q('hud-balance');
+    this.balanceTrack = q('hud-balance-track');
+    this.slideEl = q('hud-slide');
+    this.scoreEl = q('hud-score');
+    this.comboEl = q('hud-combo');
+    this.comboPot = q('hud-combo-pot');
+    this.comboMult = q('hud-combo-mult');
+    this.comboFill = q('hud-combo-fill');
+    this.deltaEl = q('hud-delta');
+    this.liveEl = q('hud-live');
+    this.trickEl = q('hud-trick');
+    this.trickName = q('hud-trick-name');
+    this.trickRating = q('hud-trick-rating');
+    this.trickPts = q('hud-trick-pts');
+
+    this._last = {};
+    this._shownScore = 0;
+    this._crashReason = 'Sturz';
     this._hintTimer = null;
   }
 
@@ -37,61 +54,151 @@ export class Hud {
     this.el.hidden = true;
   }
 
-  update(player, nearRail = false) {
-    // DOM nur anfassen, wenn sich etwas ändert
-    const kmh = Math.round(player.speed * 3.6);
-    if (kmh !== this._lastSpeed) {
-      this.speedEl.textContent = String(kmh);
-      this._lastSpeed = kmh;
-    }
+  resetScore() {
+    this._shownScore = 0;
+    this._last = {};
+    this.scoreEl.textContent = '0';
+    this.scoreEl.classList.remove('is-minus');
+  }
+
+  setCrashReason(text) {
+    this._crashReason = text;
+  }
+
+  /** Setzt einen Wert nur, wenn er sich geändert hat */
+  _set(key, value, fn) {
+    if (this._last[key] === value) return;
+    this._last[key] = value;
+    fn(value);
+  }
+
+  // ------------------------------------------------------------------------
+  // Pro Frame
+  // ------------------------------------------------------------------------
+
+  update(player, nearRail, tricks) {
+    // Tempo & Zustand
+    this._set('speed', Math.round(player.speed * 3.6), (v) => { this.speedEl.textContent = String(v); });
     const base = player.state === 'rail' && player.rail?.kind === 'box' ? 'Box' : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
-    if (label !== this._lastState) {
-      this.stateEl.textContent = label;
+    this._set('state', label, (v) => {
+      this.stateEl.textContent = v;
       this.stateEl.classList.toggle('is-air', player.state === 'air' || player.state === 'rail');
       this.stateEl.classList.toggle('is-crash', player.state === 'crash');
-      this._lastState = label;
-    }
+    });
 
-    // Pop-Balken: sichtbar, solange geladen wird
+    // Pop-Balken
     const charge = player.state === 'crash' ? 0 : Math.round(player.charge * 100) / 100;
-    const active = charge > 0.01;
-    if (active !== this._popActive) {
-      this.popEl.classList.toggle('is-active', active);
-      this._popActive = active;
-    }
-    if (active && charge !== this._lastCharge) {
-      this.popFill.style.transform = `scaleX(${charge})`;
-      this.popEl.classList.toggle('is-full', charge >= 1);
-      this._lastCharge = charge;
+    this._set('popActive', charge > 0.01, (v) => this.popEl.classList.toggle('is-active', v));
+    if (charge > 0.01) {
+      this._set('charge', charge, (v) => {
+        this.popFill.style.transform = `scaleX(${v})`;
+        this.popEl.classList.toggle('is-full', v >= 1);
+      });
     }
 
     // Balance auf Rail/Box
     const onRail = player.state === 'rail';
-    if (onRail !== this._balanceActive) {
-      this.balanceEl.classList.toggle('is-active', onRail);
-      this._balanceActive = onRail;
-    }
+    this._set('railActive', onRail, (v) => this.balanceEl.classList.toggle('is-active', v));
     if (onRail) {
       const b = Math.max(-1, Math.min(1, player.balance));
       this.balanceTrack.style.transform = `translateX(${(b * 50).toFixed(1)}%)`;
     }
+    this._set('slideHint', nearRail && !onRail, (v) => this.slideEl.classList.toggle('is-active', v));
 
-    // Hinweis "Shift halten" kurz vor Rail/Box
-    const showSlide = nearRail && !onRail;
-    if (showSlide !== this._slideActive) {
-      this.slideEl.classList.toggle('is-active', showSlide);
-      this._slideActive = showSlide;
+    // Live-Anzeige in der Luft: bisherige Rotation (abgerundet) + Grab
+    let live = '';
+    if (player.state === 'air' && player.airTime > 0.15) {
+      const parts = [];
+      const deg = Math.floor(Math.abs(player.spin) / Math.PI + 0.15) * 180;
+      if (deg >= 180) parts.push(String(deg));
+      const flips = Math.floor(Math.abs(player.flip) / (Math.PI * 2) + 0.2);
+      if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
+      if (player.grab) parts.push(GRAB_NAMES[player.grab]);
+      live = parts.join(' · ');
+    }
+    this._set('live', live, (v) => {
+      this.liveEl.textContent = v;
+      this.liveEl.classList.toggle('is-active', v !== '');
+    });
+
+    // Score zählt sichtbar hoch/runter
+    const target = tricks.total;
+    if (this._shownScore !== target) {
+      const diff = target - this._shownScore;
+      const step = Math.sign(diff) * Math.max(10, Math.abs(diff) * 0.12);
+      this._shownScore = Math.abs(step) >= Math.abs(diff) ? target : this._shownScore + step;
+      this.scoreEl.textContent = fmt(this._shownScore);
+      this.scoreEl.classList.toggle('is-minus', this._shownScore < 0);
+    }
+
+    // Combo-Topf
+    const combo = tricks.combo;
+    this._set('comboActive', !!combo, (v) => this.comboEl.classList.toggle('is-active', v));
+    if (combo) {
+      this._set('pot', combo.pot, (v) => { this.comboPot.textContent = fmt(v); });
+      this._set('mult', tricks.multiplier, (v) => {
+        this.comboMult.textContent = `×${v.toString().replace('.', ',')}`;
+        this._restart(this.comboMult, 'is-bump');
+      });
+      this._set('comboTime', Math.round(tricks.comboTimeLeft * 100) / 100, (v) => {
+        this.comboFill.style.transform = `scaleX(${v})`;
+      });
+    } else {
+      this._last.pot = undefined;
+      this._last.mult = undefined;
     }
   }
 
-  /** Kurze Meldung in der Mitte, z. B. "360" oder "Sturz" */
-  flash(text, bad = false) {
-    const el = this.msgEl;
-    el.textContent = text;
-    el.classList.toggle('is-bad', bad);
-    el.classList.remove('is-show');
-    void el.offsetWidth; // Animation neu starten
-    el.classList.add('is-show');
+  // ------------------------------------------------------------------------
+  // Meldungen aus dem Trick-System
+  // ------------------------------------------------------------------------
+
+  feed(f) {
+    switch (f.type) {
+      case 'trick':
+        this._showTrick(f.name, f.repeat ? `${f.rating} · Wiederholt` : f.rating, `+${fmt(f.points)}`, f.quality, false);
+        break;
+      case 'bank':
+        this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${String(f.multiplier).replace('.', ',')}` : ''}`, false);
+        this._restart(this.scoreEl, 'is-pulse');
+        break;
+      case 'fail': {
+        const title = f.label === 'Respawn' ? 'Respawn' : this._crashReason;
+        const lost = f.lost > 0 ? ` · Combo −${fmt(f.lost)}` : '';
+        this._showTrick(title, '', `−${fmt(f.penalty)}${lost}`, 'fail', true);
+        this._delta(`−${fmt(f.penalty + f.lost)}`, true);
+        break;
+      }
+      case 'finish':
+        this._showTrick('Ziel', f.newBest ? 'Neuer Bestwert' : `Bestwert ${fmt(f.best)}`, fmt(f.total), f.newBest ? 'perfect' : 'clean', false);
+        break;
+      default:
+        break;
+    }
+  }
+
+  _showTrick(name, rating, pts, quality, bad) {
+    this.trickName.textContent = name;
+    this.trickRating.textContent = rating;
+    this.trickRating.classList.toggle('is-perfect', quality === 'perfect');
+    this.trickRating.classList.toggle('is-sketchy', quality === 'sketchy');
+    this.trickPts.textContent = pts;
+    this.trickEl.classList.toggle('is-bad', bad);
+    this._restart(this.trickEl, 'is-show');
+  }
+
+  _delta(text, minus) {
+    this.deltaEl.textContent = text;
+    this.deltaEl.classList.toggle('is-plus', !minus);
+    this.deltaEl.classList.toggle('is-minus', minus);
+    this._restart(this.deltaEl, 'is-show');
+  }
+
+  /** CSS-Animation neu starten */
+  _restart(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
   }
 }
