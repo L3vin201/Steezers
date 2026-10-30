@@ -6,12 +6,13 @@
 
 import * as THREE from 'three';
 import { settings, QUALITY } from './settings.js';
-import { buildPark, COLORS } from './park.js';
+import { buildPark, setLine, LINE, COLORS } from './park.js';
+import { lineById, loadLineId, MOODS } from './lines.js';
 import { Snow } from './snow.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
-import { Avatar } from './avatar.js';
+import { Avatar, KeyArt } from './avatar.js';
 import { loadRiderModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
@@ -73,8 +74,9 @@ setInterval(tickClock, 15000);
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
-// Himmel: Verlauf von tiefem Eisblau oben zu hellem Dunst am Horizont,
-// dazu ein weicher Sonnenhof. Wird auch als Umgebungslicht genutzt.
+// Himmel: Verlauf Boden → Horizont → Mitte → oben, weicher Sonnenhof in der
+// Farbe der Stimmung, bei Nacht Sterne. Wird auch als Umgebungslicht genutzt.
+// Farben kommen aus der Stimmung der Line (lines.js, setSkyMood).
 // --------------------------------------------------------------------------
 
 function buildSky(sunDir) {
@@ -84,8 +86,11 @@ function buildSky(sunDir) {
     fog: false,
     uniforms: {
       top: { value: new THREE.Color(0x7fb2c8) },
+      mid: { value: new THREE.Color(0xa9cad6) },
       horizon: { value: new THREE.Color(COLORS.sky) },
       bottom: { value: new THREE.Color(0xeef1ee) },
+      glow: { value: new THREE.Color(0xfff5e0) },
+      stars: { value: 0 },
       sunDir: { value: sunDir.clone().normalize() },
     },
     vertexShader: `
@@ -97,18 +102,32 @@ function buildSky(sunDir) {
       }`,
     fragmentShader: `
       uniform vec3 top;
+      uniform vec3 mid;
       uniform vec3 horizon;
       uniform vec3 bottom;
+      uniform vec3 glow;
+      uniform float stars;
       uniform vec3 sunDir;
       varying vec3 vDir;
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
-        vec3 col = h > 0.0
-          ? mix(horizon, top, pow(smoothstep(0.0, 0.7, h), 0.75))
-          : mix(horizon, bottom, smoothstep(0.0, -0.25, h));
+        vec3 col;
+        if (h > 0.0) {
+          col = mix(horizon, mid, smoothstep(0.0, 0.22, h));
+          col = mix(col, top, pow(smoothstep(0.12, 0.85, h), 0.8));
+        } else {
+          col = mix(horizon, bottom, smoothstep(0.0, -0.25, h));
+        }
         float s = max(dot(d, normalize(sunDir)), 0.0);
-        col += vec3(1.0, 0.96, 0.88) * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.18 + pow(s, 4.0) * 0.05);
+        col += glow * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.22 + pow(s, 4.0) * 0.1);
+        // Sterne: einzelne Zellen hoch am Himmel
+        if (stars > 0.0) {
+          vec3 cell = floor(d * 260.0);
+          float st = step(0.9975, hash(cell)) * smoothstep(0.12, 0.45, h);
+          col += vec3(0.9, 0.92, 1.0) * st * stars * (0.5 + 0.5 * hash(cell + 7.0));
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -139,6 +158,7 @@ async function boot() {
 
   let mode = 'menu';
   let game = null;
+  let selectLine = () => {};
   let frameCamera = () => {};
   let applyResolution = () => {};
 
@@ -150,7 +170,9 @@ async function boot() {
 
   const menu = new Menu(ui, {
     touchState,
-    onStartGame: () => {
+    onSelectLine: (id) => selectLine(id),
+    onStartGame: (lineId) => {
+      if (lineId) selectLine(lineId);
       mode = 'game';
       setMenuLook(false);
       frameCamera();
@@ -188,7 +210,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 2500);
 
   // Licht: kühler Himmel, warme tiefe Sonne
-  const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // tief und seitlich: Streiflicht zeigt Schneestruktur
+  const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // wird von der Stimmung gesetzt
   const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.9);
@@ -197,10 +219,37 @@ async function boot() {
   const sky = buildSky(SUN_OFFSET);
   scene.add(sky);
   const envScene = new THREE.Scene();
-  envScene.add(buildSky(SUN_OFFSET));
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-  pmrem.dispose();
+  const envSky = buildSky(SUN_OFFSET);
+  envScene.add(envSky);
+
+  // Stimmung der Line: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung
+  function applyMood(mood) {
+    for (const m of [sky.material, envSky.material]) {
+      const u = m.uniforms;
+      u.top.value.setHex(mood.sky.top);
+      u.mid.value.setHex(mood.sky.mid);
+      u.horizon.value.setHex(mood.sky.horizon);
+      u.bottom.value.setHex(mood.sky.bottom);
+      u.glow.value.setHex(mood.sky.glow);
+      u.stars.value = mood.sky.stars;
+      u.sunDir.value.set(...mood.sun.dir).normalize();
+    }
+    SUN_OFFSET.set(...mood.sun.dir);
+    sun.color.setHex(mood.sun.color);
+    sun.intensity = mood.sun.intensity;
+    hemi.color.setHex(mood.hemi.sky);
+    hemi.groundColor.setHex(mood.hemi.ground);
+    hemi.intensity = mood.hemi.intensity;
+    scene.background.setHex(mood.fog.color);
+    scene.fog.color.setHex(mood.fog.color);
+    scene.fog.near = mood.fog.near;
+    scene.fog.far = mood.fog.far;
+    renderer.toneMappingExposure = mood.exposure;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    if (scene.environment) scene.environment.dispose();
+    scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+    pmrem.dispose();
+  }
   sun.shadow.camera.left = -55;
   sun.shadow.camera.right = 55;
   sun.shadow.camera.top = 55;
@@ -211,6 +260,8 @@ async function boot() {
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
 
+  // Gespeicherte Line zuerst setzen, damit der Park gleich richtig gebaut wird
+  setLine(lineById(loadLineId()));
   const park = buildPark(scene, quality());
   const snow = new Snow(scene, QUALITY.high.snow);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
@@ -235,18 +286,34 @@ async function boot() {
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
   let lockerAvatar = null;
+  let keyArt = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'));
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
+    keyArt = new KeyArt(document.getElementById('loader-rider'));
+    keyArt.setMood(MOODS[LINE.mood]);
   } catch (err) {
     avatar = null;
   }
 
   // Umgebungslicht dezent halten (sonst wirkt alles wie Plastik)
-  scene.traverse((o) => {
+  const tuneEnv = () => scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     for (const m of mats) if (m.isMeshStandardMaterial && !m.userData.keepEnv) m.envMapIntensity = m.metalness > 0.5 ? 1 : 0.5;
   });
+  tuneEnv();
+  applyMood(MOODS[LINE.mood]);
+
+  // Line wechseln (vor einem Run, hinter dem Ladebildschirm)
+  selectLine = (id) => {
+    if (keyArt) keyArt.setMood(MOODS[lineById(id).mood]);
+    if (id === LINE.id) return;
+    const def = lineById(id);
+    park.load(def);
+    menuCam.rebuild(park);
+    applyMood(MOODS[def.mood]);
+    tuneEnv();
+  };
 
   // --- Grafikqualität anwenden -------------------------------------------
   applyResolution = () => {
@@ -346,6 +413,8 @@ async function boot() {
       fade = menuCam.fade;
     }
     fadeEl.style.opacity = fade.toFixed(3);
+    // Ladebildschirm: Fahrer im Sprung
+    if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
 
     park.update(dt, elapsed);
     snow.update(dt, camera.position, elapsed);
@@ -380,7 +449,7 @@ async function boot() {
   });
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings, camera };
+  window.steezers = { game, park, settings, camera, menu, selectLine: (id) => selectLine(id) };
   setMenuLook(true);
 }
 

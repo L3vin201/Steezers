@@ -11,6 +11,8 @@
 // - Sturz = Topf weg + Strafpunkte. Wer zu viel will, verliert alles.
 // ==========================================================================
 
+import { LINE } from './park.js';
+
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
@@ -65,9 +67,12 @@ function spinPoints(deg) {
 
 const round10 = (n) => Math.round(n / 10) * 10;
 
-export function loadBest() {
+// Bestwert je Line (die erste Line behält den alten Schlüssel)
+const bestKey = (lineId) => (!lineId || lineId === 'grauhorn' ? BEST_KEY : `${BEST_KEY}.${lineId}`);
+
+export function loadBest(lineId = LINE.id) {
   try {
-    const v = Number(localStorage.getItem(BEST_KEY));
+    const v = Number(localStorage.getItem(bestKey(lineId)));
     return Number.isFinite(v) ? v : 0;
   } catch (err) {
     return 0;
@@ -76,7 +81,7 @@ export function loadBest() {
 
 function saveBest(v) {
   try {
-    localStorage.setItem(BEST_KEY, String(v));
+    localStorage.setItem(bestKey(LINE.id), String(v));
   } catch (err) {
     // Speicher nicht verfügbar – Bestwert gilt nur für diese Sitzung
   }
@@ -121,6 +126,7 @@ export class TrickSystem {
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
     this.maxMult = 1;        // höchster gebuchter Combo-Multiplikator
+    this.best = loadBest();  // Line kann gewechselt haben
     this.prevBest = this.best;
     this.finished = false;
   }

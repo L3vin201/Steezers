@@ -6,43 +6,53 @@
 
 import * as THREE from 'three';
 import { cameraDistanceMeters } from './settings.js';
+import { LINE } from './park.js';
 
 // Einstellungen der Fahrt: [x, Höhe über Gelände, d] für Position und Blickziel.
-// d = Distanz entlang der Linie (bergab).
-const SHOTS = [
-  // Position             Blickziel
-  [[0, 9, -26], [0, 1, 40]],      // Hinter dem Starttor, Blick die Linie hinunter
-  [[-5, 2.4, 30], [0, 1, 70]],    // Tief auf den kleinen Kicker zu
-  [[6, 1.6, 66], [0, 1.6, 80]],   // Seitlich an der Kante vorbei
-  [[-3, 3.2, 104], [0, 0.6, 142]],
-  [[3.5, 1.1, 132], [0, 0.6, 150]], // Ganz tief neben der Box
-  [[-7, 3, 166], [0, 1.5, 203]],
-  [[5, 4.5, 200], [0, 0, 236]],   // Über die Kante des mittleren Kickers
-  [[-6, 2.2, 252], [0, 0.9, 280]],
-  [[2.5, 1.3, 274], [0, 0.9, 292]], // Entlang der Rail
-  [[-10, 6, 312], [0, 2.5, 348]],
-  [[0, 7, 344], [0, -2, 400]],    // Über den grossen Kicker hinaus
-  [[7, 4, 395], [0, 3, 445]],
-  [[0, 9, 430], [0, 4, 520]],     // Durchs Ziel ins Tal
-];
+// d = Distanz entlang der Linie (bergab). Aus den Features der Line gebaut,
+// damit jede Line ihre eigene Fahrt bekommt.
+function buildShots() {
+  const shots = [[[0, 9, -26], [0, 1, 40]]]; // Hinter dem Starttor, Blick die Linie hinunter
+  LINE.features.forEach((f, i) => {
+    const s = i % 2 ? 1 : -1;
+    if (f.type === 'kicker') {
+      const a = f.lip - f.length;
+      shots.push([[s * 5, 2.4, a - 40], [0, 1, a]]);               // Tief auf den Kicker zu
+      shots.push([[-s * 6, 1.6, f.lip - 6], [0, 1.6, f.lip + 8]]); // Seitlich an der Kante vorbei
+      shots.push([[s * 7, 3.5, f.lip + 16], [0, 0.4, f.lip + 48]]); // Über die Landung
+    } else {
+      shots.push([[s * 3, 3.2, f.start - 34], [0, 0.6, f.start + 4]]);
+      shots.push([[-s * 3.5, 1.1, f.start - 6], [0, 0.6, f.start + f.length + 4]]); // Ganz tief daneben
+    }
+  });
+  shots.push([[7, 4, LINE.finish - 45], [0, 3, LINE.finish + 5]]);
+  shots.push([[0, 9, LINE.finish - 10], [0, 4, LINE.finish + 80]]); // Durchs Ziel ins Tal
+  return shots;
+}
 
 const DURATION = 78; // Sekunden für eine ganze Fahrt
 const FADE = 0.025;  // Anteil am Anfang/Ende für die Blende
 
 export class MenuCamera {
   constructor(park, startU = 0) {
+    this.rebuild(park);
+    this.u = startU % 1;
+    this.focus = new THREE.Vector3();
+    this.fade = 1;
+    this._look = new THREE.Vector3();
+    this._smoothedLook = null;
+  }
+
+  /** Kamerafahrt für die aktuelle Line neu aufbauen */
+  rebuild(park) {
     const pos = [];
     const look = [];
-    for (const [[px, py, pd], [lx, ly, ld]] of SHOTS) {
+    for (const [[px, py, pd], [lx, ly, ld]] of buildShots()) {
       pos.push(new THREE.Vector3(px, park.heightAt(px, pd) + py, -pd));
       look.push(new THREE.Vector3(lx, park.heightAt(lx, ld) + ly, -ld));
     }
     this.posCurve = new THREE.CatmullRomCurve3(pos, false, 'centripetal');
     this.lookCurve = new THREE.CatmullRomCurve3(look, false, 'centripetal');
-    this.u = startU % 1;
-    this.focus = new THREE.Vector3();
-    this.fade = 1;
-    this._look = new THREE.Vector3();
     this._smoothedLook = null;
   }
 

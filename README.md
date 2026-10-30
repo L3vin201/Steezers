@@ -49,6 +49,8 @@ js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, T
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
+js/lines.js       Parks (Lines) und ihre Stimmung (Tageszeit, Licht, Farben)
+js/parkmap.js     gezeichnete Bergkarte für die Parkauswahl
 assets/models/rider.glb   Fahrer-Modell (Blender, mit Skelett)
 tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der Datei)
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)

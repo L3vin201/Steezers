@@ -10,6 +10,8 @@ import { input, BINDINGS } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
 import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
+import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
+import { mapSVG, MAP_LINES } from './parkmap.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -23,6 +25,7 @@ const WIPE_LABELS = {
   pause: 'Paused',
   results: 'Results',
   locker: 'Locker',
+  parks: 'Parks',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -57,7 +60,11 @@ export class Menu {
     this.inGame = false;
     this.silent = false;
     this.lastMainFocus = null;
+    this.lineId = loadLineId();     // gewählte Line
+    this.sceneLineId = this.lineId; // Line, die gerade in der 3D-Szene steht
 
+    this._buildMap();
+    this._renderLine();
     this._buildSettings();
     this._buildLocker();
     this._buildControls();
@@ -67,10 +74,107 @@ export class Menu {
     input.onMenu((action) => this._onAction(action));
   }
 
-  /** Rekord auf dem Lift-Ticket aktualisieren */
+  /** Rekord auf dem Lift-Ticket aktualisieren (je Line) */
   updateRecord() {
+    const best = loadBest(this.lineId).toLocaleString('en-US');
     const el = this.root.querySelector('#record');
-    if (el) el.textContent = loadBest().toLocaleString('en-US');
+    if (el) el.textContent = best;
+    const label = this.root.querySelector('#record-label');
+    if (label) label.textContent = `Best · ${lineById(this.lineId).name}`;
+    const mapBest = this.root.querySelector('#map-best');
+    if (mapBest) mapBest.textContent = best;
+  }
+
+  // ------------------------------------------------------------------------
+  // Parks: Auswahl, Karte, Stimmungsfarben
+  // ------------------------------------------------------------------------
+
+  _buildMap() {
+    const map = this.root.querySelector('#park-map');
+    map.innerHTML = mapSVG(LINES);
+    // Features als Punkte entlang der Linie auf der Karte
+    const ns = 'http://www.w3.org/2000/svg';
+    for (const line of LINES) {
+      const g = map.querySelector(`.mt-line[data-line="${line.id}"]`);
+      const path = g.querySelector('.mt-piste');
+      const len = path.getTotalLength();
+      for (const f of line.features) {
+        const d = f.type === 'kicker' ? f.lip : f.start + f.length / 2;
+        const pt = path.getPointAtLength(len * Math.min(0.95, d / line.finish));
+        const dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', pt.x);
+        dot.setAttribute('cy', pt.y);
+        dot.setAttribute('r', f.type === 'kicker' ? 9 : 6);
+        dot.setAttribute('class', 'mt-dot');
+        dot.setAttribute('fill', f.type === 'kicker' ? MOODS[line.mood].ui.a : '#F2EFE8');
+        g.appendChild(dot);
+      }
+    }
+    // Schilder (HTML, damit Fokus/Tastatur wie im restlichen Menü)
+    LINES.forEach((line, i) => {
+      const m = MAP_LINES[line.id];
+      const mood = MOODS[line.mood];
+      const pin = document.createElement('button');
+      pin.className = 'pin';
+      pin.dataset.line = line.id;
+      pin.style.left = `${m.pin[0]}%`;
+      pin.style.top = `${m.pin[1]}%`;
+      pin.style.setProperty('--i', i);
+      pin.style.setProperty('--tilt', `${i % 2 ? 2 : -2}deg`);
+      pin.style.setProperty('--pin-a', mood.ui.a);
+      pin.innerHTML = `<span class="pin__num">${line.num}</span><span class="pin__name">${line.name}</span><span class="pin__mood mono">${mood.label} · ${line.style}</span>`;
+      map.appendChild(pin);
+    });
+  }
+
+  /** Line wählen (Karte) – die 3D-Szene wechselt erst beim Verlassen der Karte */
+  selectLine(id) {
+    if (id === this.lineId) return;
+    this.lineId = id;
+    saveLineId(id);
+    audio.play('tick');
+    this._renderLine();
+  }
+
+  /** Alle Stellen, die die gewählte Line zeigen */
+  _renderLine() {
+    const line = lineById(this.lineId);
+    const mood = MOODS[line.mood];
+    const set = (sel, text) => { for (const el of this.root.querySelectorAll(sel)) el.textContent = text; };
+    // Stimmungsfarben für Karten, Karte und Ladebildschirm
+    const st = document.documentElement.style;
+    st.setProperty('--mood-a', mood.ui.a);
+    st.setProperty('--mood-b', mood.ui.b);
+    st.setProperty('--mood-c', mood.ui.c);
+    st.setProperty('--mood-ink', mood.ui.ink);
+
+    set('#hub-park-num', `Park ${line.num}`);
+    set('#hub-park-mood', mood.label);
+    set('#hub-park-name', line.name);
+    set('#hub-park-info', `${line.style} · ${line.features.length} features`);
+    set('#hub-ride-sub', `${line.name} · ${mood.label}`);
+    set('.js-line-name', line.name);
+
+    set('#map-num', `Park ${line.num}`);
+    set('#map-mood', mood.label);
+    set('#map-name', line.name);
+    set('#map-desc', line.desc);
+    set('#map-style', line.style);
+    set('#map-features', String(line.features.length));
+    set('#map-length', `${line.finish} m`);
+    set('#map-level', line.level);
+
+    for (const el of this.root.querySelectorAll('.pin, .mt-line, .mt-glow')) {
+      el.classList.toggle('is-on', el.dataset.line === line.id);
+    }
+    this.updateRecord();
+  }
+
+  /** Beim Verlassen der Karte: 3D-Szene auf die gewählte Line umbauen (hinter dem Wipe) */
+  _syncScene() {
+    if (this.sceneLineId === this.lineId) return;
+    this.sceneLineId = this.lineId;
+    if (this.opts.onSelectLine) this.opts.onSelectLine(this.lineId);
   }
 
   get current() {
@@ -105,7 +209,7 @@ export class Menu {
 
   _focusables(name = this.current) {
     const screen = this.screens[name];
-    return [...screen.querySelectorAll('.menu__item, .row')];
+    return [...screen.querySelectorAll('.menu__item, .row, .pin')];
   }
 
   _focus(el, silent = false) {
@@ -117,7 +221,9 @@ export class Menu {
 
   _focusFirst(name) {
     const items = this._focusables(name);
-    const target = name === 'main' && this.lastMainFocus ? this.lastMainFocus : items[0];
+    let target = items[0];
+    if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
+    if (name === 'parks') target = this.screens.parks.querySelector(`.pin[data-line="${this.lineId}"]`);
     this._focus(target, true);
   }
 
@@ -158,6 +264,14 @@ export class Menu {
         outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
         audio.play('tick');
       }
+      // Karte: links/rechts springt zum nächsten Park
+      if (this.current === 'parks') {
+        const pins = [...this.screens.parks.querySelectorAll('.pin')];
+        const i = pins.findIndex((p) => p.dataset.line === this.lineId);
+        const next = pins[(i + (action === 'right' ? 1 : -1) + pins.length) % pins.length];
+        this.selectLine(next.dataset.line);
+        this._focus(next);
+      }
       return;
     }
 
@@ -173,6 +287,13 @@ export class Menu {
   _activate(el) {
     const action = el.dataset.action;
     const key = el.dataset.key;
+
+    // Park-Schild: Enter fährt los
+    if (el.dataset.line) {
+      this.selectLine(el.dataset.line);
+      this.startGame();
+      return;
+    }
 
     if (el.dataset.outfit) {
       outfit.cycle(el.dataset.outfit, 1);
@@ -214,6 +335,7 @@ export class Menu {
       case 'main':
         this.exitGame();
         break;
+      case 'parks':
       case 'settings':
       case 'controls':
       case 'locker':
@@ -266,6 +388,7 @@ export class Menu {
     audio.play('confirm');
     await this._transition(WIPE_LABELS[name], () => {
       this.stack = name === 'main' ? ['main'] : ['main', name];
+      this._syncScene();
       this._show(name);
     });
   }
@@ -275,15 +398,17 @@ export class Menu {
     if (this.busy) return;
     this.lastMainFocus = document.activeElement;
     audio.play('confirm');
-    await this._transition('Fahren', () => {
+    await this._transition('Drop in', () => {
       if (document.activeElement) document.activeElement.blur();
+      this._fillLoader();
       this.loaderEl.hidden = false;
     });
     this.busy = true;
     // Spiel schon hinter dem Ladebildschirm starten, damit alles bereit ist
     this.inGame = true;
     this.root.classList.add('is-playing');
-    if (this.opts.onStartGame) this.opts.onStartGame();
+    this.sceneLineId = this.lineId;
+    if (this.opts.onStartGame) this.opts.onStartGame(this.lineId);
     await this._runLoader();
     // Ladebildschirm nach oben wegziehen
     const anim = this.loaderEl.animate(
@@ -295,6 +420,16 @@ export class Menu {
     this.loaderEl.hidden = true;
     anim.cancel();
     this.busy = false;
+  }
+
+  /** Ladebildschirm mit der gewählten Line beschriften */
+  _fillLoader() {
+    const line = lineById(this.lineId);
+    const mood = MOODS[line.mood];
+    this.loaderEl.querySelector('#loader-place').textContent = `${line.name} · ${line.alt} m`;
+    this.loaderEl.querySelector('#loader-mood').textContent = `${mood.label} · ${line.style}`;
+    this.loaderEl.querySelector('#loader-line').textContent = `Park ${line.num} — ${line.name}`;
+    this.loaderEl.querySelector('#loader-list').innerHTML = line.features.map((f) => `<li>${f.num} ${f.name}</li>`).join('');
   }
 
   /** Fortschritt, Schritte und Feature-Liste animieren */
@@ -309,9 +444,9 @@ export class Menu {
     return new Promise((resolve) => {
       const t0 = performance.now();
       const tick = (now) => {
-        const k = Math.min(1, (now - t0) / duration);
+        const k = Math.min(1, Math.max(0, (now - t0) / duration)); // rAF-Zeit kann vor t0 liegen
         // Nicht linear: ruckelt wie ein echter Ladebalken
-        const shown = k < 1 ? Math.min(1, k + Math.sin(k * 9) * 0.03) : 1;
+        const shown = k < 1 ? Math.max(0, Math.min(1, k + Math.sin(k * 9) * 0.03)) : 1;
         fill.style.transform = `scaleX(${shown.toFixed(3)})`;
         pct.textContent = `${String(Math.round(shown * 100)).padStart(2, '0')} %`;
         step.textContent = LOAD_STEPS[Math.min(LOAD_STEPS.length - 1, Math.floor(k * LOAD_STEPS.length))];
@@ -418,6 +553,7 @@ export class Menu {
     const target = this.stack[this.stack.length - 2];
     await this._transition(WIPE_LABELS[target], () => {
       this.stack.pop();
+      if (target !== 'parks') this._syncScene();
       this._show(target);
     });
   }
@@ -483,12 +619,14 @@ export class Menu {
   _bindPointer() {
     // Fokus-Sound für alle Wege (Maus, Tastatur, Gamepad)
     this.root.addEventListener('focusin', (e) => {
-      if (e.target.matches('.menu__item, .row') && !this.silent) audio.play('hover');
+      if (e.target.matches('.menu__item, .row, .pin') && !this.silent) audio.play('hover');
+      // Park-Schild mit Tastatur/Maus fokussiert: gleich auswählen
+      if (e.target.matches('.pin')) this.selectLine(e.target.dataset.line);
     });
 
     this.root.addEventListener('pointerover', (e) => {
       if (this.busy || this.introRunning || this.inGame) return;
-      const el = e.target.closest('.menu__item, .row');
+      const el = e.target.closest('.menu__item, .row, .pin');
       if (el && document.activeElement !== el) this._focus(el);
     });
 
@@ -505,6 +643,13 @@ export class Menu {
       }
       if (cell && row && row.dataset.key) {
         this._setSettingFromCell(row.dataset.key, cell.dataset.value);
+        return;
+      }
+      // Park-Schild anklicken: nur auswählen (losfahren mit "Drop in")
+      const pin = e.target.closest('.pin');
+      if (pin) {
+        this.selectLine(pin.dataset.line);
+        this._focus(pin);
         return;
       }
       const el = e.target.closest('.menu__item, .row, .dock__tab');
