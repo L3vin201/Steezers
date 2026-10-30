@@ -62,6 +62,54 @@ setInterval(tickClock, 15000);
 // 3D-Szene
 // --------------------------------------------------------------------------
 
+// --------------------------------------------------------------------------
+// Himmel: Verlauf von tiefem Eisblau oben zu hellem Dunst am Horizont,
+// dazu ein weicher Sonnenhof. Wird auch als Umgebungslicht genutzt.
+// --------------------------------------------------------------------------
+
+function buildSky(sunDir) {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      top: { value: new THREE.Color(0x7fb2c8) },
+      horizon: { value: new THREE.Color(COLORS.sky) },
+      bottom: { value: new THREE.Color(0xeef1ee) },
+      sunDir: { value: sunDir.clone().normalize() },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = p.xyww; // immer ganz hinten
+      }`,
+    fragmentShader: `
+      uniform vec3 top;
+      uniform vec3 horizon;
+      uniform vec3 bottom;
+      uniform vec3 sunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 col = h > 0.0
+          ? mix(horizon, top, pow(smoothstep(0.0, 0.7, h), 0.75))
+          : mix(horizon, bottom, smoothstep(0.0, -0.25, h));
+        float s = max(dot(d, normalize(sunDir)), 0.0);
+        col += vec3(1.0, 0.96, 0.88) * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.18 + pow(s, 4.0) * 0.05);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
 function createRenderer() {
   try {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -109,15 +157,24 @@ async function boot() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
-  scene.fog = new THREE.Fog(COLORS.sky, 70, 420);
+  scene.fog = new THREE.Fog(COLORS.sky, 90, 520);
 
   const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 2500);
 
   // Licht: kühler Himmel, warme tiefe Sonne
-  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.35);
+  const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // tief und seitlich: Streiflicht zeigt Schneestruktur
+  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1df, 2.4);
-  const SUN_OFFSET = new THREE.Vector3(-40, 62, 30);
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.9);
+
+  // Himmel + daraus gerechnetes Umgebungslicht (weiche Reflexe auf Schnee, Metall, Brille)
+  const sky = buildSky(SUN_OFFSET);
+  scene.add(sky);
+  const envScene = new THREE.Scene();
+  envScene.add(buildSky(SUN_OFFSET));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+  pmrem.dispose();
   sun.shadow.camera.left = -55;
   sun.shadow.camera.right = 55;
   sun.shadow.camera.top = 55;
@@ -134,6 +191,12 @@ async function boot() {
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
   game = new Game({ scene, park });
+
+  // Umgebungslicht dezent halten (sonst wirkt alles wie Plastik)
+  scene.traverse((o) => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats) if (m.isMeshStandardMaterial) m.envMapIntensity = m.metalness > 0.5 ? 1 : 0.5;
+  });
 
   // --- Grafikqualität anwenden -------------------------------------------
   function applyQuality() {
@@ -221,6 +284,7 @@ async function boot() {
 
     park.update(dt, elapsed);
     snow.update(dt, camera.position, elapsed);
+    sky.position.copy(camera.position);
 
     // Sonne folgt dem Bildausschnitt (auf Texel gerastert gegen Flimmern)
     sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);

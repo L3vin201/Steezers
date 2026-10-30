@@ -27,11 +27,11 @@ export const LINE = {
   finish: 440,
   end: 470,
   features: [
-    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 30 },
+    { id: 'k1', type: 'kicker', num: '01', name: 'Kicker S', lip: 72, length: 4.5, height: 1.3, width: 7, landing: 32, speed: 10 },
     { id: 'box', type: 'box', num: '02', name: 'Box', start: 138, length: 12, height: 0.5, width: 0.7 },
-    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 38 },
+    { id: 'k2', type: 'kicker', num: '03', name: 'Kicker M', lip: 205, length: 6.5, height: 2.1, width: 9, landing: 44, speed: 12 },
     { id: 'rail', type: 'rail', num: '04', name: 'Rail', start: 272, length: 14, height: 0.8 },
-    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 46 },
+    { id: 'k3', type: 'kicker', num: '05', name: 'Kicker L', lip: 350, length: 9, height: 3.2, width: 11, landing: 52, speed: 13 },
   ],
 };
 
@@ -66,14 +66,14 @@ function rng(seed) {
 // --------------------------------------------------------------------------
 
 function slopeAt(d) {
-  let s = 0.27;
+  let s = 0.22;
   s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
   s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
 
   for (const f of LINE.features) {
     if (f.type === 'kicker') {
       // Flachere Anfahrt, damit der Kicker gut lesbar ist ...
-      s = mix(s, 0.16, win(d, f.lip - f.length - 22, f.lip, 8, 4));
+      s = mix(s, 0.12, win(d, f.lip - f.length - 26, f.lip, 8, 4));
       // ... und eine steile Landung direkt hinter der Kante
       s = mix(s, 0.48, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 12));
     } else {
@@ -131,10 +131,92 @@ export function heightAt(x, d) {
 // Materialien
 // --------------------------------------------------------------------------
 
+/**
+ * Feines Schneekorn als Bump-Map (Canvas, kachelbar).
+ * Grobe Wellen + feines Korn, damit die Oberfläche nicht wie Plastik wirkt.
+ */
+function snowBumpTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const r = rng(99);
+  // Grobe, weiche Flecken: kleines Zufallsbild hochskaliert
+  const small = document.createElement('canvas');
+  small.width = small.height = 32;
+  const sg = small.getContext('2d');
+  const img = sg.createImageData(32, 32);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 110 + r() * 40;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  sg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(small, 0, 0, size, size);
+  // Feines Korn
+  const fine = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < fine.data.length; i += 4) {
+    const n = (r() - 0.5) * 70;
+    fine.data[i] = fine.data[i + 1] = fine.data[i + 2] = Math.max(0, Math.min(255, fine.data[i] + n));
+  }
+  g.putImageData(fine, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Schnee-Material: weich schattiert, Korn als Bump, auf der Piste
+ * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
+ * Rillen/Glitzern entstehen im Shader aus der Weltposition.
+ */
+function snowMaterial(bump, { corduroy = false } = {}) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.88,
+    metalness: 0,
+    vertexColors: true,
+    bumpMap: bump,
+    bumpScale: 1.6,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vSnowWorld;
+        float snowHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 w = vSnowWorld;
+          ${corduroy ? `
+          // Kordsamt: feine Rillen längs der Fahrtrichtung + breite Bahnen der Pistenmaschine
+          float piste = 1.0 - smoothstep(15.5, 17.5, abs(w.x));
+          float ridge = 0.5 + 0.5 * sin(w.x * 210.0);
+          float lane = 0.5 + 0.5 * sin(w.x * 0.78 + 1.3);
+          diffuseColor.rgb *= 1.0 - piste * (0.035 * ridge + 0.025 * lane);
+          ` : ''}
+          // Glitzern: einzelne Kristalle, die je nach Blickwinkel aufblitzen
+          vec2 cell = floor(w.xz * 34.0);
+          float h = snowHash(cell);
+          float tw = snowHash(cell + floor(cameraPosition.xz * 0.7));
+          float sparkle = step(0.9965, h) * step(0.5, tw);
+          diffuseColor.rgb += sparkle * 0.55;
+        }`);
+  };
+  return mat;
+}
+
 function makeMaterials() {
+  const bump = snowBumpTexture();
+  bump.repeat.set(1, 1);
   return {
-    snow: new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.95, flatShading: true, vertexColors: true }),
-    feature: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, vertexColors: true }),
+    snow: snowMaterial(bump, { corduroy: true }),
+    snowPlain: snowMaterial(bump),
+    feature: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 }),
     ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
@@ -154,25 +236,39 @@ function buildTerrain(mats) {
   const dFrom = D_MIN + 20;
   const dTo = D_MAX - 20;
   const L = dTo - dFrom;
-  const geo = new THREE.PlaneGeometry(W, L, 68, Math.round(L / 2.5));
+  const segX = 96;
+  const segZ = Math.round(L / 1.5);
+  const geo = new THREE.PlaneGeometry(2, L, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, -(dFrom + dTo) / 2);
 
+  // x ungleichmässig verteilen: Piste (|x| < 18) fein, Seitenhänge grober
+  const mapX = (u) => {
+    const a = Math.abs(u);
+    const x = a < 0.45 ? (a / 0.45) * 18 : 18 + ((a - 0.45) / 0.55) * (W / 2 - 18);
+    return Math.sign(u) * x;
+  };
+
   const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
   const colors = new Float32Array(pos.count * 3);
   const cSnow = new THREE.Color(COLORS.snow);
+  const cWhite = new THREE.Color(0xffffff);
   const cIce = new THREE.Color(COLORS.ice);
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
+    const x = mapX(pos.getX(i));
     const d = -pos.getZ(i);
+    pos.setX(i, x);
     pos.setY(i, heightAt(x, d));
+    uv.setXY(i, x / 3, d / 3); // Kachelung in Weltmetern
 
-    // Seitenhänge leicht ins Eisblaue, Piste bleibt sauber
-    const side = smooth(18, 42, Math.abs(x));
+    // Piste: frisch präpariert, fast weiss. Hänge: leicht ins Eisblaue,
+    // in Mulden etwas mehr (wirkt wie Schatten im Tiefschnee)
+    const side = smooth(17, 40, Math.abs(x));
     const vary = 0.5 + 0.5 * Math.sin(x * 0.21 + d * 0.13) * Math.cos(d * 0.07);
-    c.copy(cSnow).lerp(cIce, side * (0.12 + vary * 0.18));
+    c.copy(cWhite).lerp(cSnow, 0.55).lerp(cIce, side * (0.1 + vary * 0.16));
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -267,7 +363,7 @@ function buildKicker(f, mats) {
   const cSnow = new THREE.Color(COLORS.snow);
   const cSide = new THREE.Color(COLORS.snow).multiplyScalar(0.94);
   const cIce = new THREE.Color(COLORS.ice);
-  const segs = 7;
+  const segs = 18;
 
   // Übergang (Transition): Höhe = H * t^1.6 → Absprungwinkel ~25–30° zum Hang
   const geo = rampGeometry({
@@ -277,7 +373,7 @@ function buildKicker(f, mats) {
     segs,
     profileFn: (t) => f.height * Math.pow(t, 1.6),
     colorFn: (part, i) => {
-      if (part === 'top' && i === segs - 1) return cIce; // Dye-Linie an der Kante
+      if (part === 'top' && i >= segs - 2) return cIce; // Dye-Linie an der Kante
       return part === 'top' ? cSnow : cSide;
     },
     bury: f.height + 2,
@@ -583,13 +679,18 @@ function treeGeometry() {
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 1.4, 5);
+  const snow = new THREE.Color(0xffffff);
+  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 1.4, 6);
   trunk.translate(0, 0.7, 0);
   parts.push(paint(trunk, ink));
   for (const [r, h, y] of [[1.9, 2.6, 1.1], [1.45, 2.3, 2.3], [0.95, 2.1, 3.4]]) {
-    const cone = new THREE.ConeGeometry(r, h, 7, 1);
+    const cone = new THREE.ConeGeometry(r, h, 8, 1);
     cone.translate(0, y + h / 2, 0);
     parts.push(paint(cone, pine));
+    // Schneekappe: etwas kleinerer, flacher Kegel oben auf jeder Etage
+    const cap = new THREE.ConeGeometry(r * 0.72, h * 0.42, 8, 1);
+    cap.translate(0, y + h - h * 0.21 + 0.04, 0);
+    parts.push(paint(cap, snow));
   }
   return mergeGeometries(parts);
 }
@@ -626,6 +727,33 @@ function buildTrees(mats, max) {
   }
   mesh.count = i;
   mesh.userData.max = i;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Ein paar dunkle Felsen an den Hängen, halb im Schnee */
+function buildRocks() {
+  const geo = new THREE.DodecahedronGeometry(1, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3b3f3d, roughness: 0.95, flatShading: true });
+  const COUNT = 70;
+  const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
+  const r = rng(777);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const sc = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  for (let i = 0; i < COUNT; i++) {
+    const side = r() < 0.5 ? -1 : 1;
+    const x = side * (24 + r() * 55);
+    const d = -100 + r() * 650;
+    const size = 0.6 + r() * 2.2;
+    p.set(x, heightAt(x, d) - size * 0.45, -d);
+    q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
+    sc.set(size * (0.8 + r() * 0.6), size * (0.5 + r() * 0.4), size * (0.8 + r() * 0.6));
+    mesh.setMatrixAt(i, m.compose(p, q, sc));
+  }
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -715,34 +843,73 @@ function buildLift(mats) {
   return { group, update };
 }
 
+/**
+ * Berge rundherum: zerklüftete Kegel (Ecken verschoben), unten Fels,
+ * oben Schnee. Weiter entfernte Ketten blasser (Luftperspektive).
+ */
+function mountainGeometry(rad, h, r) {
+  const geo = new THREE.ConeGeometry(rad, h, 9, 5);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const k = 1 - (y + h / 2) / h; // 1 unten, 0 Spitze
+    if (k > 0.02) {
+      pos.setX(i, pos.getX(i) * (0.8 + r() * 0.4));
+      pos.setZ(i, pos.getZ(i) * (0.8 + r() * 0.4));
+      pos.setY(i, y + (r() - 0.5) * h * 0.08 * k);
+    }
+  }
+  const geo2 = geo.toNonIndexed();
+  geo2.computeVertexNormals();
+  const p2 = geo2.attributes.position;
+  const n2 = geo2.attributes.normal;
+  const cols = new Float32Array(p2.count * 3);
+  const rock = new THREE.Color(0x56605e);
+  const white = new THREE.Color(0xffffff);
+  const c = new THREE.Color();
+  for (let f = 0; f < p2.count; f += 3) {
+    // Pro Dreieck: steil = Fels, flach oder hoch = Schnee
+    const yAvg = (p2.getY(f) + p2.getY(f + 1) + p2.getY(f + 2)) / 3;
+    const hRel = (yAvg + h / 2) / h;
+    const steep = 1 - Math.abs(n2.getY(f));
+    const snowy = hRel > 0.45 + steep * 0.4 + (r() - 0.5) * 0.15 || steep < 0.35;
+    c.copy(snowy ? white : rock);
+    for (let k = 0; k < 3; k++) cols.set([c.r, c.g, c.b], (f + k) * 3);
+  }
+  geo2.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo2;
+}
+
 function buildMountains() {
   const group = new THREE.Group();
   const r = rng(4242);
   const layers = [
-    { count: 22, dist: [190, 300], color: new THREE.Color(COLORS.sky).lerp(new THREE.Color(COLORS.ice), 0.25), fogless: false },
-    { count: 26, dist: [340, 560], color: new THREE.Color(COLORS.sky).lerp(new THREE.Color(COLORS.ice), 0.5), fogless: true },
+    { count: 22, dist: [190, 300], haze: 0.15, fog: true },
+    { count: 26, dist: [340, 560], haze: 0.45, fog: false },
   ];
   for (const L of layers) {
-    const mat = new THREE.MeshLambertMaterial({ color: L.color, flatShading: true, fog: !L.fogless });
+    // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: L.fog });
+    mat.color = new THREE.Color(0xffffff).lerp(new THREE.Color(COLORS.sky), L.haze);
+    mat.emissive = new THREE.Color(COLORS.sky).multiplyScalar(L.haze * 0.6);
     for (let i = 0; i < L.count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (L.dist[0] + r() * (L.dist[1] - L.dist[0]));
       const d = -350 + r() * 1600;
-      const rad = 70 + r() * 110;
-      const h = 120 + r() * 230;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 5 + Math.floor(r() * 3), 1), mat);
-      cone.position.set(x, baseHeight(clamp(d, D_MIN, D_MAX)) + h / 2 - 40, -d);
-      cone.rotation.y = r() * Math.PI;
-      group.add(cone);
+      const rad = 80 + r() * 120;
+      const h = 130 + r() * 230;
+      const m = new THREE.Mesh(mountainGeometry(rad, h, r), mat);
+      m.position.set(x, baseHeight(clamp(d, D_MIN, D_MAX)) + h / 2 - 40, -d);
+      m.rotation.y = r() * Math.PI;
+      group.add(m);
     }
-    // Ein paar grosse Gipfel ganz unten im Tal als Abschluss
     for (let i = 0; i < 6; i++) {
       const x = -420 + i * 170 + r() * 60;
       const d = 1150 + r() * 250;
       const h = 260 + r() * 200;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(150 + r() * 80, h, 5, 1), mat);
-      cone.position.set(x, baseHeight(D_MAX) + h / 2 - 60, -d);
-      group.add(cone);
+      const m = new THREE.Mesh(mountainGeometry(150 + r() * 80, h, r), mat);
+      m.position.set(x, baseHeight(D_MAX) + h / 2 - 60, -d);
+      group.add(m);
     }
   }
   return group;
@@ -779,6 +946,7 @@ export function buildPark(scene, quality) {
 
   root.add(buildTerrain(mats));
   root.add(buildMountains());
+  root.add(buildRocks());
 
   const colliders = [];
   const rails = [];

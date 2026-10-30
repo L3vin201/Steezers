@@ -9,9 +9,10 @@ import { Player } from './player.js';
 import { ChaseCamera } from './camera.js';
 import { Hud } from './hud.js';
 import { TrickSystem } from './tricks.js';
+import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
 
-const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart', balance: 'Abgerutscht' };
+const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart', balance: 'Abgerutscht', grab: 'Grab zu lang' };
 
 export class Game {
   constructor({ scene, park }) {
@@ -21,6 +22,8 @@ export class Game {
     this.chase = new ChaseCamera(park);
     this.hud = new Hud(document.getElementById('hud'));
     this.tricks = new TrickSystem();
+    this.tracks = new SkiTracks(scene);
+    this.spray = new SnowSpray(scene);
     this.active = false;
     this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
     this._fadeDir = 0;
@@ -52,6 +55,7 @@ export class Game {
     this.player.reset(LINE.start);
     this.player.events.length = 0;
     this.tricks.reset();
+    this.tracks.clear();
     this.hud.resetScore();
     this.chase.snap();
     this._finishTimer = 0;
@@ -73,6 +77,11 @@ export class Game {
 
     for (const e of player.events) this._onEvent(e);
     player.events.length = 0;
+
+    // Spuren und Schneespray
+    this.tracks.update(player);
+    this.spray.fromPlayer(dt, player);
+    this.spray.update(dt);
 
     // Trick-System: Combo-Zeitfenster, Bremsen
     this.tricks.update(dt, player, c);
@@ -122,6 +131,10 @@ export class Game {
     switch (e.type) {
       case 'crash':
         this.hud.setCrashReason(CRASH_TEXT[e.reason] || 'Sturz');
+        this.spray.burst(this.player.pos, this.player.vel, 10);
+        break;
+      case 'land':
+        this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu
