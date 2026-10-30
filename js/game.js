@@ -1,7 +1,7 @@
 // ==========================================================================
 // game.js – ein Run im Park
 // Verbindet Fahrer, Verfolgerkamera, Trick-System und HUD.
-// Pausemenü und Ergebnis-Screen folgen in Schritt 05.
+// Am Ende des Runs meldet er die Ergebnisse (onFinish) für den Ergebnis-Screen.
 // ==========================================================================
 
 import { LINE } from './park.js';
@@ -11,11 +11,13 @@ import { Hud } from './hud.js';
 import { TrickSystem } from './tricks.js';
 import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
+import { audio } from './audio.js';
 
 const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: 'Too hard', balance: 'Slipped off', grab: 'Held the grab' };
 
 export class Game {
-  constructor({ scene, park }) {
+  constructor({ scene, park, onFinish }) {
+    this.onFinish = onFinish;
     this.park = park;
     this.player = new Player(scene, park);
     this.player.setVisible(false);
@@ -47,6 +49,7 @@ export class Game {
 
   stop() {
     this.active = false;
+    audio.ride(null);
     this.player.setVisible(false);
     this.hud.hide();
     this.fade = 0;
@@ -74,7 +77,25 @@ export class Game {
     };
   }
 
+  /** Alle Werte für den Ergebnis-Screen */
+  results() {
+    const t = this.tricks;
+    return {
+      score: t.total,
+      prevBest: t.prevBest,
+      best: Math.max(t.best, t.total),
+      newBest: t.total > t.prevBest && t.total > 0,
+      tricks: t.tricks.slice(),
+      trickCount: t.tricks.filter((x) => x.quality !== 'fail' && x.quality !== 'bank').length,
+      falls: t.tricks.filter((x) => x.quality === 'fail').length,
+      maxMult: t.maxMult,
+      bestTrick: t.bestTrick ? `${t.bestTrick.name} · ${t.bestTrick.points}` : null,
+      time: this.runTime,
+    };
+  }
+
   _newRun() {
+    this.runTime = 0;
     this.player.reset(LINE.start);
     this.player.events.length = 0;
     this.tricks.reset();
@@ -97,6 +118,16 @@ export class Game {
     // Während der Blende keine Eingaben
     const c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, respawn: false } : controls;
     player.update(dt, c);
+    if (!player.finished) this.runTime += dt;
+
+    // Fahrgeräusche folgen dem Fahrer
+    audio.ride({
+      speed: player.speed,
+      ground: player.state === 'ground',
+      skid: Math.max(player.skid, player.braking),
+      rail: player.state === 'rail' ? player.rail.kind : null,
+      air: player.state === 'air',
+    });
 
     for (const e of player.events) this._onEvent(e);
     player.events.length = 0;
@@ -108,16 +139,21 @@ export class Game {
 
     // Trick-System: Combo-Zeitfenster, Bremsen
     this.tricks.update(dt, player, c);
-    for (const f of this.tricks.feed) this.hud.feed(f);
+    for (const f of this.tricks.feed) {
+      this.hud.feed(f);
+      if (f.type === 'trick') audio.play('trick');
+      else if (f.type === 'bank' && f.count > 1) audio.play('bank');
+      else if (f.type === 'fail') audio.play('fail');
+      else if (f.type === 'finish') audio.play('finish');
+    }
     this.tricks.feed.length = 0;
 
-    // Nach dem Ziel ausrollen lassen, dann oben neu starten
-    // (Ergebnis-Screen folgt in Schritt 05)
+    // Nach dem Ziel kurz ausrollen lassen, dann Ergebnis-Screen
     if (player.finished) {
       this._finishTimer += dt;
-      if (this._finishTimer > 4.5 || (this._finishTimer > 3 && player.speed < 2)) {
+      if (this._finishTimer > 3.5 || (this._finishTimer > 2 && player.speed < 3)) {
         this._finishTimer = -999;
-        this._fadeThen(() => this._newRun());
+        if (this.onFinish) this.onFinish(this.results());
       }
     }
 
@@ -153,11 +189,21 @@ export class Game {
     this.tricks.onEvent(e);
     switch (e.type) {
       case 'crash':
-        this.hud.setCrashReason(CRASH_TEXT[e.reason] || 'Sturz');
+        this.hud.setCrashReason(CRASH_TEXT[e.reason] || 'Crash');
         this.spray.burst(this.player.pos, this.player.vel, 10);
+        this.chase.shake(0.6);
+        audio.play('crash');
         break;
       case 'land':
         this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
+        this.chase.shake(Math.min(0.5, (e.impact || 0) / 25));
+        audio.land(e.impact || 4);
+        break;
+      case 'pop':
+        audio.play('pop');
+        break;
+      case 'railOn':
+        audio.play('railOn');
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu

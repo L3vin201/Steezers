@@ -120,6 +120,39 @@
       </aside>
     </section>
 
+    <!-- ============ ERGEBNIS NACH DEM RUN ============ -->
+    <section class="screen screen--sub screen--results" data-screen="results" aria-label="Run results" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Run complete</span></h2>
+      <div class="panel panel--sub panel--results">
+        <div class="result">
+          <div class="result__head mono"><span>Line A · Grauhorn Park</span><span id="res-time">0:00</span></div>
+          <div class="result__score">
+            <span class="mono">Style score</span>
+            <b id="res-score">0</b>
+            <span class="result__badge mono" id="res-badge" hidden>New personal best</span>
+          </div>
+          <dl class="result__grid mono">
+            <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>
+            <div><dt>Crashes</dt><dd id="res-falls">0</dd></div>
+            <div><dt>Max combo</dt><dd id="res-combo">×1</dd></div>
+            <div><dt>Personal best</dt><dd id="res-best">0</dd></div>
+          </dl>
+          <div class="result__best mono"><span>Best trick</span><b id="res-besttrick">—</b></div>
+        </div>
+        <div class="rows rows--tail">
+          <button class="row row--action" data-action="again" style="--i:0"><span class="row__num">01</span><span class="row__label">Play again</span></button>
+          <button class="row row--action" data-action="main" style="--i:1"><span class="row__num">02</span><span class="row__label">Main Menu</span></button>
+        </div>
+      </div>
+      <!-- Trick-Liste als Kassenzettel -->
+      <aside class="receipt" aria-label="All tricks">
+        <div class="receipt__head mono"><span>Trick list</span><span id="res-count">0</span></div>
+        <ol class="receipt__list mono" id="res-list"></ol>
+        <div class="receipt__total mono"><span>Total</span><b id="res-total">0</b></div>
+        <div class="receipt__barcode" data-barcode="STZRUN0001"></div>
+      </aside>
+    </section>
+
     <!-- ============ SETTINGS ============ -->
     <section class="screen screen--sub" data-screen="settings" aria-label="Settings" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Settings</span></h2>

@@ -852,6 +852,155 @@ button {
 .runcard__best b { font-size: 12px; font-weight: 600; }
 
 /* --------------------------------------------------------------------------
+   Ergebnis nach dem Run
+   -------------------------------------------------------------------------- */
+
+.panel--results { width: min(640px, 48vw); }
+
+.result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px var(--gutter);
+  overflow-y: auto;
+}
+
+.result__head {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 10px;
+}
+
+.result__score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 0 10px;
+}
+
+.result__score .mono { font-size: 10px; }
+
+.result__score b {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: clamp(4rem, 9vw, 7.5rem);
+  line-height: .95;
+}
+
+.result__badge {
+  margin-top: 4px;
+  padding: 3px 9px;
+  background: var(--signal);
+  font-size: 10px;
+  font-weight: 600;
+  animation: badge .5s var(--ease-out) both .4s;
+}
+
+.result__badge[hidden] { display: none; }
+
+@keyframes badge {
+  from { transform: scale(1.4) rotate(-6deg); opacity: 0; }
+  to { transform: rotate(-2deg); opacity: 1; }
+}
+
+.result__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  font-size: 9px;
+}
+
+.result__grid div { padding: 8px 10px 8px 0; }
+.result__grid div + div { padding-left: 10px; border-left: 1px solid var(--ink); }
+.result__grid dd { margin: 3px 0 0; font-size: 15px; font-weight: 600; }
+
+.result__best {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 10px;
+  font-size: 9px;
+}
+
+.result__best b {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 1.8rem;
+  letter-spacing: .02em;
+}
+
+/* Trick-Liste wie ein Kassenzettel */
+.receipt {
+  position: absolute;
+  right: var(--gutter);
+  top: calc(var(--gutter) * 1.4 + var(--st));
+  bottom: calc(var(--gutter) * .6);
+  width: clamp(260px, 24vw, 340px);
+  display: flex;
+  flex-direction: column;
+  background: var(--snow);
+  border: var(--line) solid var(--ink);
+  transform: rotate(1.2deg);
+  z-index: 2;
+}
+
+.receipt__head,
+.receipt__total {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 12px;
+  font-size: 10px;
+}
+
+.receipt__head { background: var(--ink); color: var(--snow); }
+
+.receipt__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px 12px;
+  list-style: none;
+  font-size: 10px;
+  scrollbar-width: thin;
+}
+
+.receipt__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px dotted var(--ink);
+  text-transform: none;
+  letter-spacing: .02em;
+}
+
+.receipt__list li b { font-weight: 600; }
+.receipt__list li.is-fail { color: var(--signal); }
+.receipt__list li small { opacity: .6; font-size: 9px; margin-left: 6px; }
+.receipt__list li.is-bank { font-weight: 600; border-bottom-style: solid; }
+
+.receipt__total {
+  border-top: 1.5px solid var(--ink);
+  font-weight: 600;
+}
+
+.receipt__total b { font-size: 14px; }
+
+.receipt__barcode svg {
+  display: block;
+  width: calc(100% - 24px);
+  height: 26px;
+  margin: 0 12px 10px;
+}
+
+.is-entering .receipt { animation: ticketIn .5s var(--ease-out) both .2s; }
+
+/* --------------------------------------------------------------------------
    Ladebildschirm
    -------------------------------------------------------------------------- */
 
@@ -1048,6 +1197,8 @@ button {
 @media (max-width: 1100px) {
   .ticket { display: none; }
   .runcard { display: none; }
+  .receipt { display: none; }
+  .panel--results { width: 100%; }
 }
 
 @media (max-width: 760px) {

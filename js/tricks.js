@@ -120,6 +120,8 @@ export class TrickSystem {
     this.brakeTime = 0;
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
+    this.maxMult = 1;        // höchster gebuchter Combo-Multiplikator
+    this.prevBest = this.best;
     this.finished = false;
   }
 
@@ -268,6 +270,8 @@ export class TrickSystem {
     const mult = this.multiplier;
     const points = round10(this.combo.pot * mult);
     this.total += points;
+    this.maxMult = Math.max(this.maxMult, mult);
+    if (this.combo.count > 1) this.tricks.push({ name: `Combo ×${mult}`, points, quality: 'bank' });
     this.feed.push({ type: 'bank', points, multiplier: mult, count: this.combo.count, reason });
     this.combo = null;
     this.groundTime = 0;

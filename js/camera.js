@@ -99,6 +99,12 @@ export class ChaseCamera {
     this._lookTarget = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
     this._needsSnap = true;
+    this.shakeAmt = 0;
+  }
+
+  /** Kurzes Wackeln (Landung, Sturz). amount ~0..1 */
+  shake(amount) {
+    this.shakeAmt = Math.max(this.shakeAmt, amount);
   }
 
   /** Beim Start/Respawn ohne Nachziehen direkt hinter den Fahrer setzen */
@@ -146,6 +152,13 @@ export class ChaseCamera {
 
     camera.position.copy(this.pos);
     camera.lookAt(this.look);
+    if (this.shakeAmt > 0.001) {
+      const a = this.shakeAmt * this.shakeAmt;
+      camera.position.x += (Math.random() - 0.5) * a * 0.5;
+      camera.position.y += (Math.random() - 0.5) * a * 0.5;
+      camera.rotateZ((Math.random() - 0.5) * a * 0.06);
+      this.shakeAmt *= Math.exp(-dt * 7);
+    }
 
     // FOV steigt mit dem Tempo
     const fast = THREE.MathUtils.clamp((speed - 8) / 18, 0, 1);
