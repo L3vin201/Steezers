@@ -37,9 +37,9 @@ export const SCORING = {
   boardslideFactor: 1.5,
   // Landung
   landing: {
-    perfect: { factor: 1.2, label: 'Perfekt' },
-    clean: { factor: 1.0, label: 'Sauber' },
-    sketchy: { factor: 0.6, label: 'Wackelig' },
+    perfect: { factor: 1.2, label: 'Perfect' },
+    clean: { factor: 1.0, label: 'Clean' },
+    sketchy: { factor: 0.6, label: 'Sketchy' },
   },
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
   repeat: [1, 0.7, 0.45, 0.25],
@@ -142,7 +142,7 @@ export class TrickSystem {
     if (player.state === 'ground') {
       this.groundTime += dt;
       if (controls.pitch < -0.3) this.brakeTime += dt;
-      if (this.brakeTime > SCORING.brakeEndsCombo) this._bank('Gebremst');
+      if (this.brakeTime > SCORING.brakeEndsCombo) this._bank('Braked');
       else if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
     } else if (player.state === 'air' || player.state === 'rail') {
       this.groundTime = 0;
@@ -159,7 +159,7 @@ export class TrickSystem {
         if (e.clean && e.time > 0.25) this._onRail(e);
         break;
       case 'crash':
-        this._fail(e.reason === 'balance' ? SCORING.railFallPenalty : SCORING.crashPenalty, e.reason === 'balance' ? 'Abgerutscht' : 'Sturz');
+        this._fail(e.reason === 'balance' ? SCORING.railFallPenalty : SCORING.crashPenalty, e.reason === 'balance' ? 'Slipped off' : 'Crash');
         break;
       case 'respawn':
         if (e.manual) this._fail(SCORING.respawnPenalty, 'Respawn');
@@ -283,7 +283,7 @@ export class TrickSystem {
   }
 
   _finish() {
-    this._bank('Ziel');
+    this._bank('Finish');
     this.finished = true;
     const newBest = this.total > this.best;
     if (newBest) {

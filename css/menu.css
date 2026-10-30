@@ -20,11 +20,10 @@
   --ease-io: cubic-bezier(.76, 0, .24, 1);
 
   --line: 2px;
-  --info-h: 28px;
+  --info-h: 58px;
   --gutter: clamp(16px, 2.6vw, 44px);
 
-  --mast: min(13vw, 23vh);   /* Masthead-Grösse */
-  --st: min(7.5vw, 14vh);    /* Titel der Untermenüs */
+  --st: min(6vw, 11vh);      /* Titel der Untermenüs */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -90,8 +89,10 @@ button {
   z-index: 1;
 }
 
-/* Pause: Spiel entsättigt und leicht aufgehellt im Hintergrund */
-#scene.is-paused { filter: saturate(.18) brightness(1.06); }
+/* Menü: Hintergrund unscharf (leicht vergrössert, damit die Ränder nicht ausfransen).
+   Pause: Spiel entsättigt und leicht unscharf. */
+#scene.is-blurred { filter: blur(8px) saturate(1.05); transform: scale(1.04); }
+#scene.is-paused { filter: saturate(.18) brightness(1.06) blur(2px); }
 
 .ui {
   position: fixed;
@@ -123,153 +124,129 @@ button {
 .screen[hidden] { display: none; }
 
 .ui:not(.is-ready) .screen,
-.ui:not(.is-ready) .infobar { opacity: 0; }
+.ui:not(.is-ready) .dock { opacity: 0; }
 
 /* Im Spiel: Menü weg, nur HUD. In der Pause: Pausenscreen, kein HUD */
 .ui.is-playing .screen,
-.ui.is-playing .infobar { display: none; }
+.ui.is-playing .dock { display: none; }
 .ui.is-paused .screen:not([hidden]) { display: block; }
 .ui.is-paused .hud { display: none; }
-.ui.is-paused .infobar { display: none; }
+.ui.is-paused .dock { display: none; }
 
 /* --------------------------------------------------------------------------
-   Hauptmenü: Ausgabe-Zeile
+   Home: Logo oben links
    -------------------------------------------------------------------------- */
 
-.issue {
+.brand {
   position: absolute;
   left: var(--gutter);
-  right: var(--gutter);
-  top: calc(var(--gutter) * .7);
+  top: var(--gutter);
   display: flex;
-  gap: clamp(14px, 2.4vw, 40px);
-  padding-bottom: 7px;
-  border-bottom: 1.5px solid var(--ink);
-  font-size: 10px;
-  font-weight: 600;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 3px var(--snow);
+  align-items: flex-end;
+  gap: 14px;
   z-index: 3;
 }
 
-.issue__mid { margin-left: auto; }
-
-/* --------------------------------------------------------------------------
-   Masthead – der Heft-Titel
-   -------------------------------------------------------------------------- */
-
-.masthead {
-  position: absolute;
-  left: calc(var(--gutter) - .035em);
-  top: calc(var(--gutter) * .7 + 26px);
+.brand__logo {
   margin: 0;
-  z-index: 3;
   font-family: var(--f-display);
   font-weight: 400;
-  font-size: var(--mast);
-  line-height: .86;
-  letter-spacing: -.012em;
-  white-space: nowrap;
-  pointer-events: none;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 10px var(--snow);
+  font-size: clamp(2.2rem, 3.6vw, 3.4rem);
+  line-height: .9;
+  letter-spacing: .01em;
 }
 
-.masthead__clip {
+.brand__clip {
   display: inline-flex;
   overflow: hidden;
-  padding-top: .04em;
+  padding-top: .05em;
 }
 
 .wordmark__l { display: inline-block; }
 
+.brand__meta {
+  padding-bottom: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .75;
+}
+
 /* --------------------------------------------------------------------------
-   Cover-Zeilen (Menü)
+   Home: Menü links unten
    -------------------------------------------------------------------------- */
 
-.cover {
+.menu {
   position: absolute;
   left: var(--gutter);
-  bottom: calc(var(--gutter) * 1.2);
-  width: min(600px, 46vw);
+  bottom: calc(var(--gutter) * 1.1);
+  width: min(400px, 36vw);
   display: flex;
   flex-direction: column;
+  gap: 2px;
   z-index: 3;
 }
 
 .menu__item {
   position: relative;
   display: flex;
-  align-items: baseline;
-  gap: clamp(10px, 1vw, 16px);
-  padding: clamp(4px, .9vh, 9px) 0;
-  border-top: 1.5px solid var(--ink);
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px 7px 16px;
   outline: none;
-  transition: transform .3s var(--ease-out);
+  transition: transform .25s var(--ease-out);
 }
 
-.menu__item:last-child { border-bottom: 1.5px solid var(--ink); }
-
-/* Orangener Balken links – erscheint bei Fokus */
+/* Fokus: schlichte helle Fläche mit Signal-Kante links */
 .menu__item::before {
   content: '';
   position: absolute;
-  left: calc(-1 * var(--gutter));
-  top: 18%;
-  bottom: 18%;
-  width: calc(var(--gutter) - 10px);
-  background: var(--signal);
-  transform: scaleX(0);
+  inset: 0;
+  background: var(--snow);
+  border-left: 4px solid var(--signal);
+  opacity: 0;
+  transform: scaleX(.96);
   transform-origin: left center;
-  transition: transform .3s var(--ease-out);
+  transition: opacity .2s linear, transform .25s var(--ease-out);
+  z-index: -1;
 }
 
-.menu__item:focus { transform: translateX(14px); }
-.menu__item:focus::before { transform: scaleX(1); }
+.menu__item:focus { transform: translateX(6px); }
+.menu__item:focus::before { opacity: 1; transform: none; }
 
 .menu__num {
-  min-width: 5ch;
+  min-width: 2.4ch;
   font-size: 10px;
   font-weight: 600;
+  opacity: .6;
 }
 
-.menu__item:focus .menu__num,
-.menu__item:focus .menu__kicker { color: var(--signal); }
+.menu__item:focus .menu__num { color: var(--signal); opacity: 1; }
 
 .menu__label {
-  paint-order: stroke fill;
-  -webkit-text-stroke: 5px var(--snow);
   font-family: var(--f-display);
-  font-size: clamp(1.4rem, min(2.4vw, 4.4vh), 2.3rem);
-  line-height: 1.05;
+  font-size: clamp(1.15rem, 1.6vw, 1.5rem);
+  line-height: 1.1;
   text-transform: uppercase;
-  letter-spacing: .01em;
+  letter-spacing: .02em;
 }
 
-/* Titelgeschichte: Fahren */
-.menu__item--lead {
+/* Play: Hauptaktion, etwas grösser, immer als Fläche sichtbar */
+.menu__item--play {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding-bottom: clamp(8px, 1.6vh, 16px);
-  border-top-width: 3px;
-}
-
-.menu__kicker {
-  display: inline-block;
-  padding: 2px 7px;
+  margin-bottom: 8px;
+  padding: 12px 16px 12px 18px;
   background: var(--ink);
   color: var(--snow);
-  font-size: 10px;
-  font-weight: 600;
 }
 
-.menu__item:focus .menu__kicker { background: var(--signal); color: var(--ink); }
+.menu__item--play::before { background: var(--signal); border-left-color: var(--ink); }
+.menu__item--play:focus { color: var(--ink); }
 
-.menu__item--lead .menu__label {
-  -webkit-text-stroke-width: 8px;
-  font-size: clamp(3.4rem, min(7.4vw, 13vh), 7.2rem);
-  line-height: .95;
+.menu__item--play .menu__label {
+  font-size: clamp(2rem, 3vw, 2.8rem);
+  line-height: 1;
 }
 
 .menu__meta {
@@ -278,12 +255,12 @@ button {
   gap: 10px;
   font-size: 10px;
   font-weight: 600;
-  text-transform: none;
-  letter-spacing: .03em;
 }
 
+.menu__item--play .keycap { color: var(--ink); }
+
 .menu__item.is-locked { cursor: default; }
-.menu__item.is-locked .menu__label { opacity: .4; }
+.menu__item.is-locked .menu__label { opacity: .45; }
 
 .keycap {
   display: inline-block;
@@ -298,29 +275,15 @@ button {
   text-transform: uppercase;
 }
 
-/* "BALD"-Etikett wie ein Stempel */
 .tag {
-  position: relative;
-  align-self: center;
-  margin-left: 2px;
-  padding: 3px 8px 3px 13px;
+  margin-left: auto;
+  padding: 2px 7px;
   border: 1.5px solid var(--ink);
-  background: var(--snow);
   font-family: var(--f-mono);
   font-size: 9px;
   font-weight: 600;
-  letter-spacing: .16em;
+  letter-spacing: .14em;
   text-transform: uppercase;
-  transform: rotate(-4deg);
-}
-
-.tag::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 3px;
-  bottom: 3px;
-  border-left: 1.5px dashed var(--ink);
 }
 
 .menu__item:focus .tag { background: var(--ice); }
@@ -328,36 +291,26 @@ button {
 .is-denied { animation: deny .32s var(--ease-out); }
 
 @keyframes deny {
-  0%   { transform: translateX(14px); }
-  25%  { transform: translateX(4px); }
-  50%  { transform: translateX(22px); }
-  75%  { transform: translateX(9px); }
-  100% { transform: translateX(14px); }
+  0%   { transform: translateX(6px); }
+  25%  { transform: translateX(-4px); }
+  50%  { transform: translateX(10px); }
+  75%  { transform: translateX(0); }
+  100% { transform: translateX(6px); }
 }
 
-/* Hinweis für Touch-Geräte */
 .touch-note {
   display: none;
   position: absolute;
   left: var(--gutter);
   right: var(--gutter);
-  top: calc(var(--gutter) * .7 + 26px + var(--mast) * .95);
+  top: calc(var(--gutter) + 64px);
   margin: 0;
-  padding: 10px 12px 10px 18px;
-  border: 1.5px solid var(--ink);
-  background: var(--ice);
+  padding: 10px 12px;
+  border-left: 4px solid var(--signal);
+  background: var(--snow);
   font-size: 10px;
   line-height: 1.6;
   z-index: 3;
-}
-
-.touch-note::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 6px;
-  bottom: 6px;
-  border-left: 1.5px dashed var(--ink);
 }
 
 .touch-note strong { display: block; font-weight: 600; }
@@ -367,19 +320,68 @@ button {
 @keyframes flash { 50% { opacity: .2; } }
 
 /* --------------------------------------------------------------------------
-   Lift-Ticket als Sticker unten rechts
+   Home: Avatar + Lift-Ticket unten rechts
    -------------------------------------------------------------------------- */
 
-.ticket {
+.showcase {
   position: absolute;
-  right: clamp(24px, 4vw, 72px);
-  bottom: clamp(24px, 5vh, 60px);
+  right: var(--gutter);
+  bottom: calc(var(--gutter) * 1.1);
   display: flex;
-  width: clamp(210px, 15vw, 250px);
+  align-items: flex-end;
+  gap: clamp(8px, 1.5vw, 24px);
+  z-index: 3;
+}
+
+.avatar {
+  position: relative;
+  width: clamp(200px, 19vw, 300px);
+  height: clamp(300px, 52vh, 480px);
+}
+
+.avatar canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% - 34px);
+  display: block;
+  cursor: grab;
+}
+
+.avatar canvas:active { cursor: grabbing; }
+
+.avatar__plate {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: var(--ink);
+  color: var(--snow);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.avatar__num { font-size: 9px; opacity: .7; }
+
+.avatar__name {
+  font-family: var(--f-display);
+  font-size: 1.2rem;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.ticket {
+  position: relative;
+  display: flex;
+  width: clamp(200px, 14vw, 240px);
+  margin-bottom: 4px;
   background: var(--snow);
   border: var(--line) solid var(--ink);
   transform: rotate(-3deg);
-  z-index: 2;
 }
 
 .ticket__stub {
@@ -439,7 +441,7 @@ button {
 
 .ticket__big {
   font-family: var(--f-display);
-  font-size: 3.2rem;
+  font-size: 3rem;
   line-height: 1;
   margin: 2px 0 6px;
 }
@@ -447,13 +449,13 @@ button {
 .ticket__barcode svg {
   display: block;
   width: calc(100% - 20px);
-  height: 24px;
+  height: 22px;
 }
 
 .skip-hint {
   position: absolute;
   right: var(--gutter);
-  top: calc(var(--gutter) * .7 + 30px);
+  top: var(--gutter);
   margin: 0;
   font-size: 10px;
   opacity: 0;
@@ -461,35 +463,93 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   Infozeile unten (Pistenbericht)
+   Untere Leiste: Navigation + Pistenbericht
    -------------------------------------------------------------------------- */
 
-.infobar {
+.dock {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   height: var(--info-h);
   display: flex;
-  align-items: center;
-  gap: 24px;
+  align-items: stretch;
+  justify-content: space-between;
   padding: 0 var(--gutter);
   background: var(--ink);
   color: var(--snow);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
   z-index: 20;
 }
 
-.infobar__tag {
-  background: var(--signal);
-  color: var(--ink);
-  padding: 2px 8px;
-  font-weight: 600;
+.dock__nav {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
 }
 
-.infobar__clock { margin-left: auto; }
+.dock__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  font-family: var(--f-display);
+  font-size: 1.15rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--snow);
+  outline: none;
+}
+
+/* Aktiver Tab: Signal-Linie oben */
+.dock__tab::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 0;
+  height: 4px;
+  background: var(--signal);
+  transform: scaleX(0);
+  transition: transform .25s var(--ease-out);
+}
+
+.dock__tab.is-current::after,
+.dock__tab:hover::after,
+.dock__tab:focus-visible::after { transform: none; }
+
+.dock__tab:not(.is-current):hover::after,
+.dock__tab:not(.is-current):focus-visible::after { background: var(--ice); }
+
+.dock__tab.is-locked { color: rgba(242, 239, 232, .5); cursor: default; }
+
+.dock__soon {
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  font-size: 8px;
+}
+
+.dock__more {
+  align-self: center;
+  margin-left: 10px;
+  font-size: 9px;
+  opacity: .45;
+}
+
+.dock__report {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.dock__live {
+  padding: 2px 8px;
+  background: var(--signal);
+  color: var(--ink);
+  font-weight: 600;
+}
 
 .fps {
   position: absolute;
@@ -966,21 +1026,21 @@ button {
 @keyframes ticketIn { from { transform: translateY(60px) rotate(5deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
 @keyframes hint     { 0%, 100% { opacity: 0; } 15%, 85% { opacity: .8; } }
 
-.is-intro .issue { animation: ruleIn .6s var(--ease-io) both; transform-origin: left center; }
-.is-intro .issue > * { animation: fadeIn .3s linear both .45s; }
-
 .is-intro .wordmark__l {
-  animation: rise .72s var(--ease-out) both;
-  animation-delay: calc(.1s + var(--i) * 45ms);
+  animation: rise .7s var(--ease-out) both;
+  animation-delay: calc(.1s + var(--i) * 40ms);
 }
+
+.is-intro .brand__meta { animation: fadeIn .4s linear both .5s; }
 
 .is-intro .menu__item {
   animation: slideIn .5s var(--ease-out) both;
-  animation-delay: calc(.55s + var(--i) * 70ms);
+  animation-delay: calc(.45s + var(--i) * 70ms);
 }
 
+.is-intro .avatar { animation: fadeIn .6s linear both .6s; }
 .is-intro .ticket { animation: ticketIn .6s var(--ease-out) both .85s; }
-.is-intro .infobar { animation: fadeIn .4s linear both .9s; }
+.is-intro .dock { animation: fadeIn .4s linear both .9s; }
 .is-intro .skip-hint { animation: hint 1.5s linear both; }
 
 .is-entering .subtitle__clip { animation: rise .55s var(--ease-out) both .05s; }
@@ -993,21 +1053,21 @@ button {
    Responsive
    -------------------------------------------------------------------------- */
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .ticket { display: none; }
-  .issue__right { display: none; }
   .runcard { display: none; }
+  .dock__report span:not(.dock__live):not(.dock__clock) { display: none; }
 }
 
 @media (max-width: 760px) {
   :root {
-    --mast: 22vw;
     --st: 13vw;
-    --info-h: 26px;
+    --info-h: 50px;
   }
 
-  .issue span:nth-child(n+3) { display: none; }
-  .cover { width: calc(100% - var(--gutter) * 2); }
+  .menu { width: calc(100% - var(--gutter) * 2); }
+  .showcase { display: none; }
+  .dock__report, .dock__more { display: none; }
   .panel--sub,
   .panel--wide,
   .panel--pause {
@@ -1022,7 +1082,6 @@ button {
   .row .row__ctrl { grid-column: 2 / 4; grid-row: 2; }
   .row--action { grid-template-columns: 3ch 1fr; }
 
-  .infobar span:nth-child(n+4):not(.infobar__clock) { display: none; }
   .panel__foot { display: none; }
 }
 

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers — v0.1</title>
-  <meta name="description" content="Steezers. Freestyle-Ski im Browser. Prototyp v0.1, Saison 26/27.">
+  <meta name="description" content="Steezers. Freestyle skiing in the browser. Prototype v0.1, season 26/27.">
   <meta name="theme-color" content="#F2EFE8">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF4F1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
 
@@ -27,132 +27,142 @@
   </script>
 </head>
 <body>
-  <!-- 3D-Szene (Park) liegt hinter allem -->
+  <!-- 3D-Szene (Park) liegt hinter allem; im Menü unscharf -->
   <canvas id="scene" aria-hidden="true"></canvas>
   <!-- Blende für Schnitte und Respawn (nur Opacity) -->
   <div class="scene-fade" aria-hidden="true"></div>
 
   <div id="ui" class="ui">
 
-    <!-- ============ HAUPTMENÜ: Magazin-Cover ============ -->
-    <section class="screen screen--main" data-screen="main" aria-label="Hauptmenü">
+    <!-- ============ HOME ============ -->
+    <section class="screen screen--main" data-screen="main" aria-label="Main menu">
 
-      <!-- Ausgabe-Zeile wie oben auf einem Heft -->
-      <header class="issue mono">
-        <span>Ausgabe 26/27</span>
-        <span>Nr. 001</span>
-        <span class="issue__mid">Freeski · Park · Style</span>
-        <span class="issue__right">Park Grauhorn · 2412 m</span>
+      <header class="brand">
+        <h1 class="brand__logo" aria-label="Steezers">
+          <span class="brand__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
+        </h1>
+        <span class="brand__meta mono">v0.1 · Season 26/27</span>
       </header>
 
-      <h1 class="masthead" aria-label="Steezers">
-        <span class="masthead__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
-      </h1>
-
-      <!-- Cover-Zeilen = Menü -->
-      <nav class="cover" aria-label="Hauptmenü">
-        <button class="menu__item menu__item--lead" data-action="drive" style="--i:0">
-          <span class="menu__kicker mono">Titelgeschichte · Linie A</span>
-          <span class="menu__label">Fahren</span>
-          <span class="menu__meta mono">5 Features, 470 Meter, ein Style-Score <span class="keycap">Enter</span></span>
+      <!-- Hauptaktionen links unten -->
+      <nav class="menu" aria-label="Main menu">
+        <button class="menu__item menu__item--play" data-action="drive" style="--i:0">
+          <span class="menu__label">Play</span>
+          <span class="menu__meta mono">Line A · 5 features <span class="keycap">Enter</span></span>
         </button>
         <button class="menu__item" data-action="settings" style="--i:1">
-          <span class="menu__num mono">S. 04</span><span class="menu__label">Einstellungen</span>
+          <span class="menu__num mono">02</span><span class="menu__label">Settings</span>
         </button>
         <button class="menu__item" data-action="controls" style="--i:2">
-          <span class="menu__num mono">S. 05</span><span class="menu__label">Steuerung</span>
+          <span class="menu__num mono">03</span><span class="menu__label">Controls</span>
         </button>
         <button class="menu__item is-locked" data-action="locked" aria-disabled="true" style="--i:3">
-          <span class="menu__num mono">S. 12</span><span class="menu__label">Park bauen</span><span class="tag">Bald</span>
+          <span class="menu__num mono">04</span><span class="menu__label">Park Builder</span><span class="tag">Soon</span>
         </button>
         <button class="menu__item is-locked" data-action="locked" aria-disabled="true" style="--i:4">
-          <span class="menu__num mono">S. 18</span><span class="menu__label">Community</span><span class="tag">Bald</span>
+          <span class="menu__num mono">05</span><span class="menu__label">Community</span><span class="tag">Soon</span>
         </button>
       </nav>
 
       <p class="touch-note mono">
-        <strong>Am Computer spielen.</strong>
-        v0.1 braucht Tastatur oder Controller.
+        <strong>Play on a computer.</strong>
+        v0.1 needs a keyboard or controller.
       </p>
 
-      <!-- Lift-Ticket als Sticker, mit persönlichem Rekord -->
-      <aside class="ticket" aria-label="Version 0.1, Saison 26/27">
-        <div class="ticket__stub mono">Tageskarte</div>
-        <div class="ticket__body">
-          <div class="ticket__row mono"><span>Steezers Park</span><span>Saison 26/27</span></div>
-          <span class="ticket__big">v0.1</span>
-          <div class="ticket__row ticket__record mono"><span>Rekord</span><b id="record">0</b></div>
-          <div class="ticket__barcode" data-barcode="STZ26270001"></div>
+      <!-- Avatar (eigener Renderer, bleibt scharf) + Lift-Ticket -->
+      <div class="showcase">
+        <div class="avatar">
+          <canvas id="avatar" aria-label="Your rider"></canvas>
+          <div class="avatar__plate">
+            <span class="avatar__num mono">#001</span>
+            <span class="avatar__name">Guest</span>
+          </div>
         </div>
-      </aside>
+        <aside class="ticket" aria-label="Version 0.1, season 26/27">
+          <div class="ticket__stub mono">Day pass</div>
+          <div class="ticket__body">
+            <div class="ticket__row mono"><span>Steezers Park</span><span>26/27</span></div>
+            <span class="ticket__big">v0.1</span>
+            <div class="ticket__row ticket__record mono"><span>Personal best</span><b id="record">0</b></div>
+            <div class="ticket__barcode" data-barcode="STZ26270001"></div>
+          </div>
+        </aside>
+      </div>
 
-      <p class="skip-hint mono" aria-hidden="true">Taste drücken — Intro überspringen</p>
+      <p class="skip-hint mono" aria-hidden="true">Press any key to skip</p>
     </section>
 
     <!-- ============ PAUSE ============ -->
     <section class="screen screen--sub screen--pause" data-screen="pause" aria-label="Pause" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Pause</span></h2>
+      <h2 class="subtitle"><span class="subtitle__clip">Paused</span></h2>
       <div class="panel panel--sub panel--pause">
         <div class="rows">
-          <button class="row row--action" data-action="resume" style="--i:0"><span class="row__num">01</span><span class="row__label">Weiter</span></button>
-          <button class="row row--action" data-action="restart" style="--i:1"><span class="row__num">02</span><span class="row__label">Neu starten</span></button>
-          <button class="row row--action" data-action="settings" style="--i:2"><span class="row__num">03</span><span class="row__label">Einstellungen</span></button>
-          <button class="row row--action" data-action="controls" style="--i:3"><span class="row__num">04</span><span class="row__label">Steuerung</span></button>
-          <button class="row row--action" data-action="main" style="--i:4"><span class="row__num">05</span><span class="row__label">Hauptmenü</span></button>
+          <button class="row row--action" data-action="resume" style="--i:0"><span class="row__num">01</span><span class="row__label">Resume</span></button>
+          <button class="row row--action" data-action="restart" style="--i:1"><span class="row__num">02</span><span class="row__label">Restart</span></button>
+          <button class="row row--action" data-action="settings" style="--i:2"><span class="row__num">03</span><span class="row__label">Settings</span></button>
+          <button class="row row--action" data-action="controls" style="--i:3"><span class="row__num">04</span><span class="row__label">Controls</span></button>
+          <button class="row row--action" data-action="main" style="--i:4"><span class="row__num">05</span><span class="row__label">Main Menu</span></button>
         </div>
         <footer class="panel__foot mono">
-          <span><b>↑↓</b> Wählen</span><span><b>Enter</b> OK</span><span><b>Esc</b> Weiter</span>
+          <span><b>↑↓</b> Select</span><span><b>Enter</b> OK</span><span><b>Esc</b> Resume</span>
         </footer>
       </div>
-      <aside class="runcard" aria-label="Dieser Run">
-        <div class="runcard__head mono"><span>Dieser Run</span><span>Linie A</span></div>
+      <aside class="runcard" aria-label="This run">
+        <div class="runcard__head mono"><span>This run</span><span>Line A</span></div>
         <div class="runcard__score"><span class="mono">Style</span><b id="run-score">0</b></div>
         <dl class="runcard__grid mono">
           <div><dt>Combo</dt><dd id="run-combo">—</dd></div>
           <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
-          <div><dt>Stürze</dt><dd id="run-falls">0</dd></div>
-          <div><dt>Bestwert</dt><dd id="run-best">0</dd></div>
+          <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
+          <div><dt>Best</dt><dd id="run-best">0</dd></div>
         </dl>
-        <div class="runcard__best mono"><span>Bester Trick</span><b id="run-besttrick">—</b></div>
+        <div class="runcard__best mono"><span>Best trick</span><b id="run-besttrick">—</b></div>
       </aside>
     </section>
 
-    <!-- ============ EINSTELLUNGEN ============ -->
-    <section class="screen screen--sub" data-screen="settings" aria-label="Einstellungen" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Einstellungen</span></h2>
+    <!-- ============ SETTINGS ============ -->
+    <section class="screen screen--sub" data-screen="settings" aria-label="Settings" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Settings</span></h2>
       <div class="panel panel--sub">
         <div class="rows" id="settings-rows"></div>
         <footer class="panel__foot mono">
-          <span><b>↑↓</b> Wählen</span><span><b>←→</b> Ändern</span><span><b>Esc</b> Zurück</span>
+          <span><b>↑↓</b> Select</span><span><b>←→</b> Change</span><span><b>Esc</b> Back</span>
         </footer>
       </div>
     </section>
 
-    <!-- ============ STEUERUNG ============ -->
-    <section class="screen screen--sub screen--controls" data-screen="controls" aria-label="Steuerung" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Steuerung</span></h2>
+    <!-- ============ CONTROLS ============ -->
+    <section class="screen screen--sub screen--controls" data-screen="controls" aria-label="Controls" hidden>
+      <h2 class="subtitle"><span class="subtitle__clip">Controls</span></h2>
       <div class="panel panel--sub panel--wide">
         <div class="boards" id="boards" tabindex="-1"></div>
         <div class="rows rows--tail">
           <button class="row row--action" data-action="back">
-            <span class="row__num">←</span><span class="row__label">Zurück</span>
+            <span class="row__num">←</span><span class="row__label">Back</span>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Pistenbericht – dünne Infozeile unten im Menü -->
-    <footer class="infobar mono" aria-label="Pistenbericht">
-      <span class="infobar__tag">Pistenbericht</span>
-      <span>Grauhorn 2412 m</span>
-      <span>−7 °C</span>
-      <span>Pulver</span>
-      <span class="infobar__clock" id="clock">--:--</span>
+    <!-- Untere Leiste: Navigation + Pistenbericht -->
+    <footer class="dock" aria-label="Navigation">
+      <nav class="dock__nav">
+        <button class="dock__tab is-current" data-action="home">Home</button>
+        <button class="dock__tab is-locked" data-action="locked">Locker <span class="dock__soon mono">Soon</span></button>
+        <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
+        <span class="dock__more mono">More coming</span>
+      </nav>
+      <div class="dock__report mono">
+        <span class="dock__live">Snow report</span>
+        <span>Grauhorn 2412 m</span>
+        <span>−7 °C</span>
+        <span>Powder</span>
+        <span class="dock__clock" id="clock">--:--</span>
+      </div>
     </footer>
 
-    <!-- ============ HUD IM SPIEL ============ -->
+    <!-- ============ HUD ============ -->
     <div class="hud" id="hud" hidden>
-      <!-- Style-Score oben links, darunter der Combo-Topf -->
       <div class="hud__score">
         <span class="hud__score-label mono">Style</span>
         <span class="hud__score-num" id="hud-score">0</span>
@@ -163,9 +173,7 @@
         </div>
         <div class="hud__delta mono" id="hud-delta"></div>
       </div>
-      <!-- Live-Anzeige in der Luft: Rotation + Grab -->
       <div class="hud__live mono" id="hud-live"></div>
-      <!-- Trick-Name nach der Landung -->
       <div class="hud__trick" id="hud-trick" aria-live="polite">
         <span class="hud__trick-name" id="hud-trick-name"></span>
         <span class="hud__trick-meta mono">
@@ -177,12 +185,12 @@
         <span class="hud__kmh" id="hud-speed">0</span>
         <span class="hud__unit mono">km/h</span>
       </div>
-      <div class="hud__state mono" id="hud-state">Boden</div>
+      <div class="hud__state mono" id="hud-state">Ground</div>
       <div class="hud__balance" id="hud-balance">
         <span class="hud__balance-label mono">Balance</span>
         <span class="hud__balance-bar"><span class="hud__balance-track" id="hud-balance-track"><span class="hud__balance-needle"></span></span></span>
       </div>
-      <div class="hud__slide mono" id="hud-slide">Rail voraus — Balance mit <b>A</b><b>D</b></div>
+      <div class="hud__slide mono" id="hud-slide">Rail ahead — balance with <b>A</b><b>D</b></div>
       <div class="hud__pop" id="hud-pop">
         <span class="hud__pop-label mono">Pop</span>
         <span class="hud__pop-bar"><span class="hud__pop-fill" id="hud-pop-fill"></span></span>
@@ -196,23 +204,23 @@
 
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" aria-live="polite" hidden>
-    <div class="loader__top mono"><span>Steezers / v0.1</span><span>Park Grauhorn · 2412 m</span></div>
+    <div class="loader__top mono"><span>Steezers / v0.1</span><span>Grauhorn Park · 2412 m</span></div>
     <div class="loader__main">
-      <span class="loader__kicker mono">Run wird vorbereitet</span>
-      <h2 class="loader__title">Linie A</h2>
-      <p class="loader__sub mono">5 Features — 470 m — Pulver, −7 °C</p>
+      <span class="loader__kicker mono">Preparing your run</span>
+      <h2 class="loader__title">Line A</h2>
+      <p class="loader__sub mono">5 features — 470 m — powder, −7 °C</p>
       <ol class="loader__list mono">
-        <li style="--i:0">01 Kicker S</li>
-        <li style="--i:1">02 Box</li>
-        <li style="--i:2">03 Kicker M</li>
-        <li style="--i:3">04 Rail</li>
-        <li style="--i:4">05 Kicker L</li>
+        <li>01 Kicker S</li>
+        <li>02 Box</li>
+        <li>03 Kicker M</li>
+        <li>04 Rail</li>
+        <li>05 Kicker L</li>
       </ol>
     </div>
     <div class="loader__foot">
-      <div class="loader__row mono"><span class="loader__step" id="loader-step">Pistenmaschine fährt …</span><span id="loader-pct">00 %</span></div>
+      <div class="loader__row mono"><span class="loader__step" id="loader-step">Grooming the slope …</span><span id="loader-pct">00 %</span></div>
       <div class="loader__bar"><span class="loader__fill" id="loader-fill"></span></div>
-      <p class="loader__tip mono"><b>Tipp</b> <span id="loader-tip"></span></p>
+      <p class="loader__tip mono"><b>Tip</b> <span id="loader-tip"></span></p>
     </div>
   </div>
 
@@ -225,7 +233,7 @@
   <!-- Druckkorn über allem -->
   <div class="grain" aria-hidden="true"></div>
 
-  <noscript><p class="noscript mono">Steezers braucht JavaScript.</p></noscript>
+  <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
   <script type="module" src="js/main.js"></script>
 </body>

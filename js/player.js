@@ -164,7 +164,7 @@ function skiGeometry() {
   return geo;
 }
 
-function buildRider() {
+export function buildRider() {
   const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
   const M = {
     jacket: mat(COLORS.signal, { roughness: 0.9 }),
@@ -278,7 +278,7 @@ function buildRider() {
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
 const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge'];
 
-function basePose() {
+export function basePose() {
   return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0 };
 }
 
@@ -315,7 +315,7 @@ const GRAB_POSES = {
   tail:   { tuckLegs: 0.7, lean: 0.1, twist: 0.45, rsx: -0.75, rsz: 0.2, rel: 0.05, lsx: 0.5, lsz: -0.8, lel: 0.3, legBack: -0.25 },
 };
 
-function applyPose(rig, p) {
+export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
   const bend = Math.min(legAngle, 1.35);

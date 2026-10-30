@@ -12,7 +12,7 @@ import { TrickSystem } from './tricks.js';
 import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
 
-const CRASH_TEXT = { drehung: 'Verdreht', flip: 'Überdreht', aufprall: 'Zu hart', balance: 'Abgerutscht', grab: 'Grab zu lang' };
+const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: 'Too hard', balance: 'Slipped off', grab: 'Held the grab' };
 
 export class Game {
   constructor({ scene, park }) {

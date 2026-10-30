@@ -16,21 +16,21 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 // Beschriftung der Wipe-Fläche je Ziel
 const WIPE_LABELS = {
-  main: 'Hauptmenü',
-  settings: 'Einstellungen',
-  controls: 'Steuerung',
-  pause: 'Pause',
+  main: 'Home',
+  settings: 'Settings',
+  controls: 'Controls',
+  pause: 'Paused',
 };
 
 // Ladebildschirm: Schritte und Tipps
-const LOAD_STEPS = ['Pistenmaschine fährt …', 'Kicker werden geshaped …', 'Box und Rail ausrichten …', 'Lift läuft an …', 'Startnummer 001 bereit'];
+const LOAD_STEPS = ['Grooming the slope …', 'Shaping the kickers …', 'Lining up box and rail …', 'Starting the lift …', 'Bib 001 ready'];
 const TIPS = [
-  'Drehungen leitest du direkt an der Kante ein. Tasten, die du vorher schon hältst, zählen nicht.',
-  'Zu schnell am Kicker? Kurz S antippen: Ski quer, Tempo raus.',
-  'Rails und Boxen rasten von selbst ein. Mit A/D hältst du die Balance.',
-  'Verschiedene Tricks bringen mehr als immer derselbe.',
-  'Ein Sturz kostet den ganzen Combo-Topf. Manchmal ist sauber besser als gross.',
-  'Grabs lange halten gibt Style-Punkte, aber vor der Landung loslassen.',
+  'Start spins and flips right at the lip. Keys you were already holding do not count.',
+  'Too fast for the kicker? Tap S: skis sideways, speed out.',
+  'Rails and boxes lock on by themselves. Keep your balance with A/D.',
+  'Mixing up your tricks scores more than repeating the same one.',
+  'A crash costs your whole combo. Sometimes clean beats big.',
+  'Hold grabs longer for more style, but let go before you land.',
 ];
 const LOAD_MS = 2400;
 
@@ -66,7 +66,7 @@ export class Menu {
   /** Rekord auf dem Lift-Ticket aktualisieren */
   updateRecord() {
     const el = this.root.querySelector('#record');
-    if (el) el.textContent = loadBest().toLocaleString('de-CH');
+    if (el) el.textContent = loadBest().toLocaleString('en-US');
   }
 
   get current() {
@@ -187,6 +187,9 @@ export class Menu {
       case 'locked':
         this._deny(el);
         break;
+      case 'home':
+        if (this.current !== 'main' && this.stack.length > 1) this.back();
+        break;
       case 'resume':
         this.resume();
         break;
@@ -302,9 +305,9 @@ export class Menu {
 
   _fillRunCard(s) {
     const set = (id, v) => { this.root.querySelector(`#${id}`).textContent = v; };
-    const n = (v) => Math.round(v).toLocaleString('de-CH');
+    const n = (v) => Math.round(v).toLocaleString('en-US');
     set('run-score', n(s.score));
-    set('run-combo', s.combo ? `${n(s.combo)} ×${String(s.mult).replace('.', ',')}` : '—');
+    set('run-combo', s.combo ? `${n(s.combo)} ×${s.mult}` : '—');
     set('run-tricks', String(s.tricks));
     set('run-falls', String(s.falls));
     set('run-best', n(s.best));
@@ -429,7 +432,7 @@ export class Menu {
         this._setSettingFromCell(row.dataset.key, cell.dataset.value);
         return;
       }
-      const el = e.target.closest('.menu__item, .row');
+      const el = e.target.closest('.menu__item, .row, .dock__tab');
       if (el) this._activate(el);
     });
   }
@@ -458,8 +461,8 @@ export class Menu {
     });
 
     const extra = [
-      { action: 'reset', label: 'Zurücksetzen', num: pad2(SETTINGS_SCHEMA.length + 1), minor: true },
-      { action: 'back', label: 'Zurück', num: '←' },
+      { action: 'reset', label: 'Reset to default', num: pad2(SETTINGS_SCHEMA.length + 1), minor: true },
+      { action: 'back', label: 'Back', num: '←' },
     ];
     extra.forEach((x, j) => {
       const btn = document.createElement('button');
@@ -499,9 +502,9 @@ export class Menu {
         val.textContent = pad2(s.options.findIndex(([k]) => k === v) + 1) + '/' + pad2(s.options.length);
       } else {
         ctrl.innerHTML = `<span class="choice">
-          <span class="choice__opt${v ? ' is-on' : ''}" data-value="true">An</span>
-          <span class="choice__opt${!v ? ' is-on' : ''}" data-value="false">Aus</span></span>`;
-        val.textContent = v ? 'AN' : 'AUS';
+          <span class="choice__opt${v ? ' is-on' : ''}" data-value="true">On</span>
+          <span class="choice__opt${!v ? ' is-on' : ''}" data-value="false">Off</span></span>`;
+        val.textContent = v ? 'ON' : 'OFF';
       }
     }
   }
@@ -573,7 +576,7 @@ export class Menu {
       return `${html}</div>`;
     };
 
-    boards.innerHTML = board('Tastatur', 'Tafel A', 'keys', false, 0) + board('Controller', 'Tafel B', 'pad', true, 1);
+    boards.innerHTML = board('Keyboard', 'Board A', 'keys', false, 0) + board('Controller', 'Board B', 'pad', true, 1);
   }
 
   // ------------------------------------------------------------------------

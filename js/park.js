@@ -512,7 +512,7 @@ function featureSign(f) {
     g.font = `400 96px ${DISPLAY}`;
     g.fillText(f.name.toUpperCase(), 34, 530);
     g.font = `500 28px ${MONO}`;
-    g.fillText(`LINIE A — ${f.type.toUpperCase()}`, 36, 590);
+    g.fillText(`LINE A — ${f.type.toUpperCase()}`, 36, 590);
     g.fillStyle = HEX(COLORS.signal);
     g.fillRect(w - 96, 34, 62, 62);
   });
@@ -529,7 +529,7 @@ function bannerTexture(kind) {
       g.fillText('STEEZERS PARK', 50, h / 2 + 6);
       g.font = `500 42px ${MONO}`;
       g.textAlign = 'right';
-      g.fillText('START — LINIE A — 2412 M Ü. M.', w - 160, h / 2);
+      g.fillText('START — LINE A — 2412 M', w - 160, h / 2);
       g.fillStyle = HEX(COLORS.signal);
       g.fillRect(w - 120, 0, 120, h);
     } else {
@@ -538,7 +538,7 @@ function bannerTexture(kind) {
       g.fillStyle = HEX(COLORS.ink);
       g.font = `400 180px ${DISPLAY}`;
       g.textBaseline = 'middle';
-      g.fillText('ZIEL', 60, h / 2 + 8);
+      g.fillText('FINISH', 60, h / 2 + 8);
       // Strichcode-Streifen
       const r = rng(77);
       let x = 460;
