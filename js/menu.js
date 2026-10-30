@@ -12,6 +12,7 @@ import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { mapSVG, MAP_LINES } from './parkmap.js';
+import { auth, USERNAME_RE } from './auth.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -26,6 +27,7 @@ const WIPE_LABELS = {
   results: 'Results',
   locker: 'Locker',
   parks: 'Parks',
+  account: 'Account',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -69,6 +71,7 @@ export class Menu {
     this._buildLocker();
     this._buildControls();
     this._buildBarcodes();
+    this._bindAccount();
     this._bindPointer();
     this.updateRecord();
     input.onMenu((action) => this._onAction(action));
@@ -209,7 +212,8 @@ export class Menu {
 
   _focusables(name = this.current) {
     const screen = this.screens[name];
-    return [...screen.querySelectorAll('.menu__item, .row, .pin')];
+    // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
+    return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
   }
 
   _focus(el, silent = false) {
@@ -335,6 +339,27 @@ export class Menu {
       case 'main':
         this.exitGame();
         break;
+      case 'acc-mode':
+        this._setAccMode(el.dataset.mode);
+        break;
+      case 'acc-submit':
+        this.screens.account.querySelector('#acc-form').requestSubmit();
+        break;
+      case 'acc-signout':
+        audio.play('back');
+        auth.signOut();
+        break;
+      case 'builder':
+        // Eigene Parks bauen braucht ein Konto
+        if (!auth.signedIn) {
+          this._setAccMode('signup');
+          this._accMsg('Create an account to build your own parks.', 'ok');
+          this.openTab('account');
+        } else {
+          this._deny(el);
+        }
+        break;
+      case 'account':
       case 'parks':
       case 'settings':
       case 'controls':
@@ -564,7 +589,7 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'settings' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' ? name : 'home';
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
@@ -715,6 +740,159 @@ export class Menu {
         const accent = o.accent !== undefined ? `--accent:${hex(o.accent)};` : '';
         return `<span class="${cls.join(' ')}" data-value="${o.id}" title="${o.name}" style="${o.color == null ? '' : `background-color:${hex(o.color)};`}${accent}"></span>`;
       }).join('')}</span>`;
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Account
+  // ------------------------------------------------------------------------
+
+  _bindAccount() {
+    const scr = this.screens.account;
+    this.accMode = 'signup';
+    this._accBusy = false;
+    const form = scr.querySelector('#acc-form');
+    const nameInput = form.elements.username;
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this._submitAccount();
+    });
+
+    // Name live auf den Rider Pass schreiben, Verfügbarkeit prüfen
+    let checkTimer = 0;
+    nameInput.addEventListener('input', () => {
+      nameInput.value = nameInput.value.replace(/[^A-Za-z0-9_]/g, '');
+      this._renderPassName(nameInput.value);
+      const hint = scr.querySelector('#acc-name-hint');
+      hint.className = 'field__hint mono';
+      hint.textContent = '3–16 letters, numbers or _';
+      clearTimeout(checkTimer);
+      const name = nameInput.value;
+      if (!USERNAME_RE.test(name) || !auth.client) return;
+      checkTimer = setTimeout(async () => {
+        const free = await auth.nameAvailable(name);
+        if (nameInput.value !== name || free === null) return;
+        hint.className = `field__hint mono ${free ? 'is-ok' : 'is-bad'}`;
+        hint.textContent = free ? `${name} is free` : `${name} is taken`;
+      }, 400);
+    });
+
+    auth.subscribe(() => this._renderAccount());
+    this._renderAccount();
+  }
+
+  _setAccMode(mode) {
+    this.accMode = mode;
+    const scr = this.screens.account;
+    for (const b of scr.querySelectorAll('.seg__btn')) b.classList.toggle('is-on', b.dataset.mode === mode);
+    scr.querySelector('[data-only="signup"]').hidden = mode !== 'signup';
+    scr.querySelector('input[name="password"]').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+    scr.querySelector('#acc-submit-label').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+    scr.querySelector('#acc-submit-sub').textContent = mode === 'signup' ? 'Free · takes ten seconds' : 'Welcome back';
+    this._accMsg('');
+    audio.play('tick');
+  }
+
+  _accMsg(text, kind = '') {
+    const el = this.screens.account.querySelector('#acc-msg');
+    el.textContent = text;
+    el.className = `acc__msg mono${kind ? ` is-${kind}` : ''}`;
+  }
+
+  async _submitAccount() {
+    if (this._accBusy) return;
+    const form = this.screens.account.querySelector('#acc-form');
+    const username = form.elements.username.value.trim();
+    const email = form.elements.email.value.trim();
+    const password = form.elements.password.value;
+    if (!auth.configured) {
+      this._accMsg('Accounts are not switched on yet. Soon!', 'bad');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      this._accMsg('Enter a valid email.', 'bad');
+      return;
+    }
+    if (this.accMode === 'signup' ? password.length < 6 : !password) {
+      this._accMsg(this.accMode === 'signup' ? 'Password needs at least 6 characters.' : 'Enter your password.', 'bad');
+      return;
+    }
+    const btn = form.querySelector('.acc__submit');
+    this._accBusy = true;
+    btn.classList.add('is-busy');
+    this._accMsg(this.accMode === 'signup' ? 'Creating your rider …' : 'Signing in …');
+    const res = this.accMode === 'signup'
+      ? await auth.signUp({ username, email, password })
+      : await auth.signIn({ email, password });
+    this._accBusy = false;
+    btn.classList.remove('is-busy');
+    if (!res.ok) {
+      this._accMsg(res.error, 'bad');
+      audio.play('deny');
+      return;
+    }
+    audio.play('confirm');
+    form.elements.password.value = '';
+    if (res.confirm) {
+      this._accMsg('Almost there – confirm the link in your email, then sign in.', 'ok');
+      this._setAccMode('signin');
+      this._accMsg('Almost there – confirm the link in your email, then sign in.', 'ok');
+    } else {
+      this._accMsg('');
+    }
+  }
+
+  _renderPassName(name) {
+    const el = this.screens.account.querySelector('#pass-name');
+    el.textContent = name || 'Your name';
+    el.classList.toggle('is-empty', !name);
+  }
+
+  /** Alles, was vom Account abhängt: Leiste, Avatar-Schild, Account-Seite */
+  _renderAccount() {
+    const scr = this.screens.account;
+    const p = auth.signedIn ? auth.profile : null;
+    const set = (sel, text) => { const el = this.root.querySelector(sel); if (el) el.textContent = text; };
+
+    // Untere Leiste
+    const dockBtn = this.root.querySelector('.dock__account');
+    dockBtn.classList.toggle('is-in', Boolean(p));
+    set('#dock-account', p ? p.username : auth.status === 'loading' ? '…' : 'Sign in');
+    set('#dock-avatar', p ? p.username[0].toUpperCase() : '?');
+
+    // Schild unter dem Avatar im Hauptmenü
+    set('.avatar__num', p ? `#${String(p.rider_no).padStart(3, '0')}` : '#001');
+    set('.avatar__name', p ? p.username : 'Guest');
+
+    // Account-Seite
+    scr.querySelector('#acc-guest').hidden = Boolean(p);
+    scr.querySelector('#acc-member').hidden = !p;
+    scr.querySelector('#acc-pass').classList.toggle('is-member', Boolean(p));
+    set('#pass-stamp', p ? 'Member' : 'Guest');
+    if (p) {
+      set('#acc-eyebrow', 'Your account');
+      set('#acc-title', `Hey ${p.username}`);
+      set('#acc-lead', 'Your outfit and best runs are saved. Friends, XP and your own parks are on the way.');
+      this._renderPassName(p.username);
+      set('#pass-no', `#${String(p.rider_no).padStart(3, '0')}`);
+      set('#pass-level', String(1 + Math.floor((p.xp || 0) / 1000)));
+      set('#pass-since', new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }));
+      scr.querySelector('#pass-xp').style.width = `${Math.max(6, ((p.xp || 0) % 1000) / 10)}%`;
+      const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
+      const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div><div><dt>Rider no.</dt><dd>#${String(p.rider_no).padStart(3, '0')}</dd></div>${bests}`;
+    } else {
+      set('#acc-eyebrow', 'Steezers account');
+      set('#acc-title', 'Join the park');
+      set('#acc-lead', auth.configured
+        ? 'One rider, everywhere. Your outfit and your best runs live in your account.'
+        : 'Accounts are switching on soon. Then your outfit and best runs follow you everywhere.');
+      set('#pass-no', '—');
+      set('#pass-level', '1');
+      set('#pass-since', '—');
+      scr.querySelector('#pass-xp').style.width = '6%';
+      this._renderPassName(scr.querySelector('input[name="username"]').value);
     }
   }
 

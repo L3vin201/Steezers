@@ -16,12 +16,13 @@
   <link rel="stylesheet" href="css/menu.css">
   <link rel="stylesheet" href="css/hud.css">
 
-  <!-- Three.js fest gepinnt auf r160 -->
+  <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
   {
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm"
     }
   }
   </script>
@@ -84,7 +85,7 @@
 
         <div class="hub__chips">
           <button class="menu__item chip" data-action="settings" style="--i:4">Settings</button>
-          <button class="menu__item chip is-locked" data-action="locked" aria-disabled="true" style="--i:5">Park Builder <span class="tag">Soon</span></button>
+          <button class="menu__item chip is-locked" data-action="builder" style="--i:5">Park Builder <span class="tag">Soon</span></button>
           <button class="menu__item chip is-locked" data-action="locked" aria-disabled="true" style="--i:6">Community <span class="tag">Soon</span></button>
         </div>
       </nav>
@@ -144,6 +145,83 @@
           <button class="menu__item chip" data-action="back" style="--i:4">← Back</button>
         </div>
       </aside>
+    </section>
+
+    <!-- ============ ACCOUNT ============ -->
+    <section class="screen screen--account" data-screen="account" aria-label="Account" hidden>
+      <div class="acc">
+        <div class="acc__left">
+          <span class="acc__eyebrow mono" id="acc-eyebrow">Steezers account</span>
+          <h2 class="acc__title" id="acc-title">Join the park</h2>
+          <p class="acc__lead" id="acc-lead">One rider, everywhere. Your outfit and your best runs live in your account.</p>
+
+          <!-- Gast: Registrieren / Einloggen -->
+          <div class="acc__guest" id="acc-guest">
+            <div class="seg" role="tablist" aria-label="Account">
+              <button class="menu__item seg__btn is-on" data-action="acc-mode" data-mode="signup" role="tab">Create account</button>
+              <button class="menu__item seg__btn" data-action="acc-mode" data-mode="signin" role="tab">Sign in</button>
+            </div>
+            <form class="acc__form" id="acc-form" novalidate>
+              <label class="field" data-only="signup">
+                <span class="field__label mono">Rider name</span>
+                <input class="field__input" name="username" autocomplete="nickname" maxlength="16" spellcheck="false" placeholder="powder_kid">
+                <span class="field__hint mono" id="acc-name-hint">3–16 letters, numbers or _</span>
+              </label>
+              <label class="field">
+                <span class="field__label mono">Email</span>
+                <input class="field__input" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="you@mail.com">
+              </label>
+              <label class="field">
+                <span class="field__label mono">Password</span>
+                <input class="field__input" name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+              </label>
+              <p class="acc__msg mono" id="acc-msg" role="status"></p>
+              <button class="menu__item card card--ride card--small acc__submit" type="submit" data-action="acc-submit">
+                <span class="card__title" id="acc-submit-label">Create account</span>
+                <span class="card__meta mono"><span id="acc-submit-sub">Free · takes ten seconds</span></span>
+                <span class="card__arrow" aria-hidden="true">↗</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Eingeloggt -->
+          <div class="acc__member" id="acc-member" hidden>
+            <dl class="acc__stats mono" id="acc-stats"></dl>
+            <div class="acc__actions">
+              <span class="acc__sync mono" id="acc-sync">Synced</span>
+              <button class="menu__item chip" data-action="acc-signout">Sign out</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="acc__right">
+          <div class="pass" id="acc-pass">
+            <div class="pass__band">
+              <span class="pass__brand">Steezers</span>
+              <span class="pass__kind mono">Rider pass · 26/27</span>
+            </div>
+            <div class="pass__body">
+              <span class="pass__label mono">Rider</span>
+              <span class="pass__name" id="pass-name">Your name</span>
+              <div class="pass__grid mono">
+                <div><span>No.</span><b id="pass-no">—</b></div>
+                <div><span>Level</span><b id="pass-level">1</b></div>
+                <div><span>Since</span><b id="pass-since">—</b></div>
+              </div>
+              <div class="pass__xp" aria-label="XP"><span class="pass__xp-fill" id="pass-xp"></span></div>
+              <div class="pass__barcode" data-barcode="STZRIDERPASS2627"></div>
+            </div>
+            <span class="pass__stamp" id="pass-stamp">Guest</span>
+          </div>
+          <ul class="perks mono">
+            <li class="is-on"><b>✓</b>Outfit saved to your account</li>
+            <li class="is-on"><b>✓</b>Best runs on every park</li>
+            <li><b>Soon</b>Friends · ride together</li>
+            <li><b>Soon</b>XP &amp; levels</li>
+            <li><b>Soon</b>Build &amp; share your own parks</li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <!-- ============ PAUSE ============ -->
@@ -251,10 +329,14 @@
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
-        <button class="dock__tab" data-action="settings">Settings</button>
+        <button class="dock__tab is-locked" data-action="locked">Friends <span class="dock__soon mono">Soon</span></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
+      <button class="dock__tab dock__account" data-action="account" aria-label="Account">
+        <span class="dock__avatar" id="dock-avatar">?</span>
+        <span id="dock-account">Sign in</span>
+      </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
 

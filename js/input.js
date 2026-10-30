@@ -77,6 +77,10 @@ class Input {
   }
 
   _onKeyDown(e) {
+    // In Textfeldern (Account-Formular) tippt man – keine Menü-/Spieltasten.
+    // Nur Esc bleibt "zurück".
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && e.code !== 'Escape') return;
     this.keys.add(e.code);
     if (!e.repeat) this.pressed.add(e.code);
     // Tab bleibt nativ (Barrierefreiheit), Modifier-Kombis ignorieren

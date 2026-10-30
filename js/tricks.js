@@ -79,12 +79,19 @@ export function loadBest(lineId = LINE.id) {
   }
 }
 
-function saveBest(v) {
+/** Bestwert lokal speichern (auch vom Account-Abgleich genutzt) */
+export function storeBest(lineId, v) {
   try {
-    localStorage.setItem(bestKey(LINE.id), String(v));
+    localStorage.setItem(bestKey(lineId), String(v));
   } catch (err) {
     // Speicher nicht verfügbar – Bestwert gilt nur für diese Sitzung
   }
+}
+
+function saveBest(v) {
+  storeBest(LINE.id, v);
+  // Account (falls eingeloggt) hört mit und speichert online
+  window.dispatchEvent(new CustomEvent('steezers:best', { detail: { lineId: LINE.id, score: v } }));
 }
 
 // --------------------------------------------------------------------------

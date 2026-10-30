@@ -167,6 +167,18 @@ class OutfitStore {
     this.set(key, opts[i].id);
   }
 
+  /** Ganzes Outfit setzen (z. B. aus dem Account); unbekannte Werte bleiben */
+  replace(ids) {
+    let changed = false;
+    for (const k of OUTFIT_KEYS) {
+      if (ids && ids[k] && ids[k] !== this.ids[k] && OUTFIT_OPTIONS[k].options.some((o) => o.id === ids[k])) {
+        this.ids[k] = ids[k];
+        changed = true;
+      }
+    }
+    if (changed) this._save();
+  }
+
   randomize() {
     for (const k of OUTFIT_KEYS) {
       const opts = OUTFIT_OPTIONS[k].options;
