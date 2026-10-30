@@ -65,6 +65,26 @@ function terrainH(x, z) {
   return h;
 }
 
+// Rechteck des Dioramas (fein aufgelöstes Gelände); ausserhalb liegt das Umland
+const INNER = { x0: -300, x1: 300, z0: -255, z1: 185 };
+
+/** Umland rund ums Diorama: Hügel und Vorberge, die bis zu den Ketten ansteigen */
+function outerH(x, z) {
+  const ex = Math.max(INNER.x0 - x, x - INNER.x1, 0);
+  const ez = Math.max(INNER.z0 - z, z - INNER.z1, 0);
+  const e = Math.hypot(ex, ez);
+  const n = Math.sin(x * 0.012 + z * 0.008) * 0.5 + Math.sin(x * 0.031 - z * 0.017) * 0.3 + Math.cos(z * 0.021 + x * 0.006) * 0.2;
+  // hinten steigen die Vorberge an, vorne bleibt das Tal flach
+  const back = smooth(INNER.z1, INNER.z0 - 60, z);
+  let h = terrainH(x, z) + e * (0.08 + 0.28 * back) * (0.75 + 0.45 * n) + n * 5 * smooth(0, 60, e);
+  // innerhalb des Dioramas knapp darunter (unsichtbar)
+  if (e === 0) {
+    const inside = Math.min(x - INNER.x0, INNER.x1 - x, z - INNER.z0, INNER.z1 - z);
+    h -= 3 * smooth(0, 12, inside);
+  }
+  return h;
+}
+
 /** Pistenverlauf einer Line: vom Gipfel bis ins Tal */
 function linePath(id) {
   const L = LINE_LAYOUT[id];
@@ -122,8 +142,8 @@ export class ParkMap3D {
     this.renderer = r;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xdfe3f3, 600, 1200);
-    this.camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
+    this.scene.fog = new THREE.Fog(0xdfe3f3, 900, 2600);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
     this.target = new THREE.Vector3(0, 30, -30);
     this.lookX = 0;
 
@@ -138,6 +158,7 @@ export class ParkMap3D {
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.hemi, this.sun);
 
+    this._buildSky();
     this._buildTerrain();
     this._buildFarRange();
     this._buildLake();
@@ -182,19 +203,177 @@ export class ParkMap3D {
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     this.scene.add(mesh);
+
+    // Umland (gröber), damit das Diorama nicht in der Luft hängt
+    const og = new THREE.PlaneGeometry(3600, 1500, 240, 100);
+    og.rotateX(-Math.PI / 2);
+    og.translate(0, 0, -100);
+    const op = og.attributes.position;
+    for (let i = 0; i < op.count; i++) op.setY(i, outerH(op.getX(i), op.getZ(i)));
+    og.computeVertexNormals();
+    const on = og.attributes.normal;
+    const oc = new Float32Array(op.count * 3);
+    for (let i = 0; i < op.count; i++) {
+      const steep = 1 - on.getY(i);
+      c.copy(snow).lerp(shade, smooth(0.08, 0.3, steep) * 0.7);
+      if (steep > 0.4) c.lerp(rock, smooth(0.4, 0.6, steep) * 0.8);
+      oc.set([c.r, c.g, c.b], i * 3);
+    }
+    og.setAttribute('color', new THREE.BufferAttribute(oc, 3));
+    const outer = new THREE.Mesh(og, mesh.material);
+    outer.receiveShadow = true;
+    this.scene.add(outer);
+  }
+
+  _buildSky() {
+    // Himmelskuppel mit Verlauf in den Farben der Stimmung, nachts mit Sternen
+    this.skyUni = {
+      top: { value: new THREE.Color(0x6f8fd0) },
+      horizon: { value: new THREE.Color(0xe6e2f2) },
+      bottom: { value: new THREE.Color(0xf2efe8) },
+      glow: { value: new THREE.Color(0xfff0dc) },
+      stars: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.skyUni,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 top, horizon, bottom, glow;
+        uniform float stars;
+        varying vec3 vDir;
+        float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        void main() {
+          float y = vDir.y;
+          vec3 c = mix(horizon, top, smoothstep(0.02, 0.55, y));
+          c = mix(c, bottom, smoothstep(0.02, -0.15, y));
+          // warmer Schein über dem Horizont hinter den Bergen
+          c += glow * 0.22 * exp(-abs(y - 0.06) * 9.0);
+          if (stars > 0.0) {
+            vec3 q = floor(vDir * 260.0);
+            float h = hash(q);
+            float s = step(0.9965, h) * smoothstep(0.08, 0.35, y);
+            c += vec3(s * stars * (0.5 + 0.5 * hash(q + 3.1)));
+          }
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), mat);
+    sky.renderOrder = -10;
+    this.sky = sky;
+    this.scene.add(sky);
   }
 
   _buildFarRange() {
-    // Hintere Bergkette im Dunst
-    const r = rng(77);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xd9dbef, roughness: 1, flatShading: true });
-    for (let i = 0; i < 16; i++) {
-      const h = 70 + r() * 80;
-      const geo = new THREE.ConeGeometry(70 + r() * 50, h, 5 + Math.floor(r() * 3));
+    // Mehrere gezackte Bergketten hintereinander, mit Schnee auf den Graten.
+    // Je weiter hinten, desto höher und desto mehr im Dunst (Luftperspektive).
+    // Kein Szenen-Nebel: der Dunst wird pro Kette im Shader beigemischt.
+    this.rangeMats = [];
+    const LAYERS = [
+      { z: -330, depth: 150, base: 70, amp: 120, width: 1500, seed: 11, haze: 0.06 },
+      { z: -500, depth: 200, base: 110, amp: 190, width: 2100, seed: 23, haze: 0.2 },
+      { z: -760, depth: 260, base: 130, amp: 220, width: 2900, seed: 37, haze: 0.36 },
+      { z: -1080, depth: 300, base: 120, amp: 240, width: 3600, seed: 51, haze: 0.5 },
+    ];
+    const snow = new THREE.Color(0xf7f7fb);
+    const snowShade = new THREE.Color(0xd5d8ee);
+    const rock = new THREE.Color(0x6d7190);
+    const c = new THREE.Color();
+    for (const L of LAYERS) {
+      const r = rng(L.seed);
+      // Grat: einige Gipfel unterschiedlicher Höhe + feine Zacken
+      const peaks = [];
+      for (let x = -L.width / 2; x < L.width / 2; x += 70 + r() * 110) {
+        peaks.push({ x, h: 0.35 + r() * 0.65, w: 50 + r() * 90 });
+      }
+      const ph1 = r() * 10;
+      const ph2 = r() * 10;
+      const ridge = (x) => {
+        let h = 0;
+        for (const p of peaks) {
+          const t = Math.abs(x - p.x) / p.w;
+          h = Math.max(h, p.h * Math.max(0, 1 - Math.pow(t, 0.85)));
+        }
+        const jag = 1 - Math.abs(Math.sin(x * 0.031 + ph1));
+        const jag2 = 1 - Math.abs(Math.sin(x * 0.083 + ph2));
+        return L.base + L.amp * (h * 0.85 + jag * 0.1 + jag2 * 0.05);
+      };
+      const nx = Math.round(L.width / 9);
+      const nz = 18;
+      const geo = new THREE.PlaneGeometry(L.width, L.depth, nx, nz);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        // Querschnitt: Grat in der Mitte, Flanken nach vorne und hinten
+        const q = Math.abs(z) / (L.depth / 2);
+        const fall = Math.pow(Math.max(0, 1 - q), 1.25);
+        const wob = Math.sin(x * 0.05 + z * 0.09 + L.seed) * 6 + Math.sin(x * 0.13 - z * 0.05) * 3;
+        pos.setY(i, Math.max(-20, ridge(x + z * 0.35) * fall + wob * fall - 25));
+      }
+      geo.computeVertexNormals();
+      const nrm = geo.attributes.normal;
+      const cols = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const steep = 1 - nrm.getY(i);
+        const line = L.base * 0.55 + Math.sin(pos.getX(i) * 0.04) * 12; // Schneegrenze
+        c.copy(rock);
+        if (y > line) c.copy(snow).lerp(snowShade, smooth(0.2, 0.55, steep));
+        if (steep > 0.55) c.lerp(rock, smooth(0.55, 0.75, steep) * 0.85);
+        cols.set([c.r, c.g, c.b], i * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, fog: false });
+      const uni = { hazeColor: { value: new THREE.Color(0xdfe3f3) }, haze: { value: L.haze } };
+      mat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, uni);
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 hazeColor;\nuniform float haze;')
+          .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, haze);');
+      };
+      mat.customProgramCacheKey = () => 'range';
+      this.rangeMats.push({ uni, base: L.haze });
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(-520 + i * 68 + r() * 30, h / 2 - 10, -400 - r() * 90);
-      m.rotation.y = r() * Math.PI;
+      m.position.set(0, 0, L.z);
+      m.receiveShadow = false;
       this.scene.add(m);
+    }
+
+    // Wolkenbänder zwischen den Ketten, ziehen langsam seitwärts
+    const cloudTex = circleTexture((g) => {
+      const r = rng(5);
+      for (let i = 0; i < 9; i++) {
+        const x = 24 + r() * 80;
+        const y = 58 + r() * 22;
+        const rad = 16 + r() * 22;
+        const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+        grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 128, 128);
+      }
+    });
+    this.clouds = [];
+    const r = rng(91);
+    this.cloudMat = new THREE.SpriteMaterial({ map: cloudTex, fog: false, transparent: true, depthWrite: false, opacity: 0.5 });
+    for (let i = 0; i < 14; i++) {
+      const s = new THREE.Sprite(this.cloudMat);
+      const sz = 120 + r() * 160;
+      s.scale.set(sz * 1.8, sz * 0.7, 1);
+      const z = -380 - r() * 520;
+      s.position.set(-1100 + r() * 2200, 150 + r() * 160 + (-z - 380) * 0.18, z);
+      this.clouds.push({ s, speed: 3 + r() * 5 });
+      this.scene.add(s);
     }
   }
 
@@ -343,32 +522,6 @@ export class ParkMap3D {
       group.add(hut, roof);
     }
 
-    // Sonne bzw. Mond über dem Gipfel in den Farben der Stimmung
-    const peak = PEAKS[L.peak];
-    const orbTex = circleTexture((g) => {
-      if (mood.sky.moon || mood.sky.stars) {
-        g.fillStyle = '#F4F6FF';
-        g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2); g.fill();
-        g.fillStyle = mood.sky.moon ? '#D5DBF2' : `#${mood.sky.mid.toString(16).padStart(6, '0')}`;
-        if (mood.sky.moon) {
-          for (const [x, y, rr] of [[48, 52, 10], [80, 74, 7], [70, 40, 5]]) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
-        } else {
-          g.beginPath(); g.arc(86, 50, 40, 0, Math.PI * 2); g.fill();
-        }
-      } else {
-        const grad = g.createRadialGradient(64, 64, 20, 64, 64, 64);
-        const c = `#${mood.sky.glow.toString(16).padStart(6, '0')}`;
-        grad.addColorStop(0, c);
-        grad.addColorStop(0.6, c);
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 128, 128);
-      }
-    });
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, fog: false, transparent: true }));
-    orb.scale.set(26, 26, 1);
-    orb.position.set(peak.x + 38, peak.h + 62, peak.z - 30);
-    group.add(orb);
 
     this.scene.add(group);
     this.lineObjs[line.id] = {
@@ -413,6 +566,20 @@ export class ParkMap3D {
       // Gruppen: lieber dort, wo schon Bäume stehen
       if (r() < 0.35 && !spots.some((s) => Math.abs(s[0] - x) < 18 && Math.abs(s[1] - z) < 18) && spots.length > 30) continue;
       spots.push([x, z, h, 0.7 + r() * 0.7]);
+    }
+    // Wald im Umland: grössere Gruppen an den sanften Hängen
+    const inner = spots.length;
+    for (let i = 0; i < 9000 && spots.length < inner + 2200; i++) {
+      const x = -1400 + r() * 2800;
+      const z = -330 + r() * 700;
+      if (x > INNER.x0 - 4 && x < INNER.x1 + 4 && z > INNER.z0 - 4 && z < INNER.z1 + 4) continue;
+      const h = outerH(x, z);
+      const slope = Math.abs(outerH(x + 3, z) - outerH(x - 3, z)) + Math.abs(outerH(x, z + 3) - outerH(x, z - 3));
+      if (slope > 7 || h > 150) continue;
+      if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 1.1) continue;
+      // Waldflecken über ein grobes Muster
+      if (Math.sin(x * 0.02) * Math.cos(z * 0.025) + Math.sin(x * 0.007 + z * 0.01) * 0.6 < 0.15) continue;
+      spots.push([x, z, h, 1 + r() * 1.1]);
     }
     const inst = new THREE.InstancedMesh(geo, mat, spots.length);
     const m = new THREE.Matrix4();
@@ -460,14 +627,29 @@ export class ParkMap3D {
     this.hemi.intensity += ((mood.sky.moon ? 0.75 : 1.1) - this.hemi.intensity) * k;
     this.sun.intensity += ((mood.sky.moon ? 1.1 : 2.4) - this.sun.intensity) * k;
     this.scene.fog.color.lerp(new THREE.Color(mood.fog.color).lerp(new THREE.Color(0xe6e8f4), 0.5), k);
+    // Himmel und Dunst der hinteren Ketten
+    const night = mood.sky.moon || mood.sky.stars > 1;
+    const u = this.skyUni;
+    u.top.value.lerp(new THREE.Color(mood.sky.top).lerp(new THREE.Color(0xffffff), night ? 0.05 : 0.18), k);
+    u.horizon.value.lerp(new THREE.Color(mood.sky.horizon).lerp(new THREE.Color(0xffffff), night ? 0.1 : 0.3), k);
+    u.bottom.value.lerp(new THREE.Color(mood.fog.color).lerp(new THREE.Color(0xffffff), night ? 0.15 : 0.45), k);
+    u.glow.value.lerp(new THREE.Color(mood.sky.glow), k);
+    u.stars.value += ((mood.sky.stars ? Math.min(1, mood.sky.stars * 0.5) : 0) - u.stars.value) * k;
+    const haze = new THREE.Color(mood.sky.horizon).lerp(new THREE.Color(mood.fog.color), 0.5).lerp(new THREE.Color(0xffffff), night ? 0.05 : 0.25);
+    for (const m of this.rangeMats) m.uni.hazeColor.value.lerp(haze, k);
+    this.cloudMat.color.lerp(night ? new THREE.Color(0x56608e) : new THREE.Color(mood.sky.glow).lerp(new THREE.Color(0xffffff), 0.6), k);
+    for (const cl of this.clouds) {
+      cl.s.position.x += cl.speed * dt;
+      if (cl.s.position.x > 1200) cl.s.position.x -= 2400;
+    }
 
     // Kamera: leichtes Schweben, schaut etwas zur gewählten Line
     const sel = this.lineObjs[this.selected];
     this.lookX += (sel.pts[0].x * 0.35 - this.lookX) * k;
     const portrait = w / h < 1;
     const dist = portrait ? 1.35 : 1;
-    this.camera.position.set(this.lookX * 0.5 + Math.sin(this.t * 0.12) * 10, 330 * dist, 610 * dist);
-    this.target.set(this.lookX * 0.8, 46, -70);
+    this.camera.position.set(this.lookX * 0.5 + Math.sin(this.t * 0.12) * 10, 340 * dist, 700 * dist);
+    this.target.set(this.lookX * 0.8, 108, -70);
     this.camera.lookAt(this.target);
 
     // Gewählte Line leuchtet, Sessel fahren

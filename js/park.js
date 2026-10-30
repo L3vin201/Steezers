@@ -105,6 +105,18 @@ function computeCenter() {
     }
     cxTable[i] = x;
   }
+  // Glätten (2× gleitender Mittelwert über ±18 m): keine Knicke an den
+  // Zonenrändern, die geraden Abschnitte bleiben praktisch gerade
+  for (let pass = 0; pass < 2; pass++) {
+    const src = cxTable.slice();
+    const R = 18;
+    let sum = 0;
+    for (let i = -R; i <= R; i++) sum += src[clamp(i, 0, n - 1)];
+    for (let i = 0; i < n; i++) {
+      cxTable[i] = sum / (2 * R + 1);
+      sum += src[clamp(i + R + 1, 0, n - 1)] - src[clamp(i - R, 0, n - 1)];
+    }
+  }
 }
 
 /** x der Pistenmitte bei Distanz d */

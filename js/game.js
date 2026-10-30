@@ -233,8 +233,7 @@ export class Game {
     this.player.enterLift();
     audio.ride(null);
     this.hud.showLiftCard(this.results(), LINE.name);
-    this.liftChair = new THREE.Mesh(lift.chairGeo, lift.chairMat);
-    this.liftChair.castShadow = true;
+    this.liftChair = lift.makeChair();
     this.liftChair.rotation.y = lift.yaw;
     this.scene.add(this.liftChair);
     this._liftCam.init = false;
@@ -256,12 +255,11 @@ export class Game {
     lift.setHidden(grip);
     this.hud.setLiftProgress(k);
 
-    // Kamera: schräg vor dem Sessel, Blick zurück bergab – man sieht den Fahrer
-    // von vorne und hinter ihm den Park mit den Features.
-    const side = new THREE.Vector3(-lift.dir.z, 0, lift.dir.x);
-    const toPark = Math.sign(side.dot(new THREE.Vector3(this.park.centerX(-grip.z) - grip.x, 0, 0))) || 1;
-    const wantPos = seat.clone().addScaledVector(side, -toPark * 5).addScaledVector(lift.dir, 6.5).add(new THREE.Vector3(0, 1.4, 0));
-    const wantLook = seat.clone().addScaledVector(side, toPark * 7).addScaledVector(lift.dir, -14).add(new THREE.Vector3(0, -6, 0));
+    // Kamera: schräg vor dem Sessel auf der Aussenseite des Aufseils (die Masten
+    // stehen so immer hinter dem Fahrer), Blick zurück bergab – man sieht den
+    // Fahrer von vorne und hinter ihm den Park.
+    const wantPos = seat.clone().addScaledVector(lift.outward, 5).addScaledVector(lift.dir, 6.5).add(new THREE.Vector3(0, 1.4, 0));
+    const wantLook = seat.clone().addScaledVector(lift.outward, -7).addScaledVector(lift.dir, -14).add(new THREE.Vector3(0, -6, 0));
     const cam = this._liftCam;
     if (!cam.init) {
       cam.pos.copy(wantPos);

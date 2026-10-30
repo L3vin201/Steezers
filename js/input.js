@@ -43,7 +43,7 @@ const REPEATABLE = new Set(['up', 'down', 'left', 'right']);
 // Standard-Gamepad-Layout (W3C "standard" mapping)
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const STICK_THRESHOLD = 0.55;
-const STICK_DEADZONE = 0.18;
+const STICK_DEADZONE = 0.26; // grosszügig: alte Controller driften oft um 0.2
 const REPEAT_DELAY = 0.38;
 const REPEAT_RATE = 0.11;
 
