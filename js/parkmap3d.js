@@ -466,6 +466,12 @@ export class ParkMap3D {
           holder.add(leg);
         }
         rail.castShadow = true;
+      } else if (f.type === 'tube') {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 12, 14), boxMat);
+        t.rotation.x = Math.PI / 2;
+        t.position.y = 1.6;
+        t.castShadow = true;
+        holder.add(t);
       } else {
         const box = new THREE.Mesh(new THREE.BoxGeometry(3, 1.6, 13), boxMat);
         box.position.y = 1.1;

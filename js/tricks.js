@@ -17,7 +17,9 @@ import { LINE } from './park.js';
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
 
-export const SCORING = {
+export const KIND_NAMES = { rail: 'Rail', box: 'Box', tube: 'Tube' };
+
+const SCORING = {
   // Spin (Grad → Punkte); darüber wird linear weitergerechnet
   spin: { 0: 0, 180: 100, 360: 250, 540: 450, 720: 700, 900: 1000, 1080: 1400 },
   frontflip: 600,
@@ -251,7 +253,7 @@ export class TrickSystem {
     const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
     const press = e.nose >= e.tail ? ['Nose Press', e.nose] : ['Tail Press', e.tail];
 
-    let base = (e.kind === 'box' ? S.box : S.rail) + e.time * S.slidePerSec;
+    let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
     if (board) base *= S.boardslideFactor;
     if (sw) base *= S.switchFactor;
     base += e.turned * S.railTurn;
@@ -259,7 +261,8 @@ export class TrickSystem {
     if (e.spinIn >= 90) base += spinPoints(e.spinIn) * S.spinOnFactor;
 
     // Name: "270 On Boardslide Rail · Switch-up · Nose Press"
-    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? 'Boardslide' : '50-50'} ${e.kind === 'box' ? 'Box' : 'Rail'}`;
+    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? 'Boardslide' : '50-50'} ${KIND_NAMES[e.kind] || 'Rail'}`;
+    if (e.part > 0) name += ' · Gap';
     if (e.turned === 1) name += ' · Swap';
     else if (e.turned === 2) name += ' · Switch-up';
     else if (e.turned > 2) name += ` · ${e.turned * 90} Swap`;
