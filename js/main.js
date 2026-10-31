@@ -443,7 +443,7 @@ async function boot() {
     // Ladebildschirm: Fahrer im Sprung
     if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
 
-    park.update(dt, elapsed);
+    park.update(dt, elapsed, camera.position);
     snow.update(dt, camera.position, elapsed);
     sky.position.copy(camera.position);
 
@@ -474,6 +474,16 @@ async function boot() {
     frame(t);
     menu.startIntro();
   });
+
+  // Tab gewechselt oder Fenster verlassen: automatisch Pause
+  const autoPause = () => {
+    if (mode === 'game' && !game.paused && !menu.busy && menu.inGame) {
+      game.paused = true;
+      menu.openPause(game.stats());
+    }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+  window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { game, park, settings, camera, menu, selectLine: (id) => selectLine(id) };

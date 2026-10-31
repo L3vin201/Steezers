@@ -341,7 +341,13 @@ export class Game {
         audio.play('pop');
         break;
       case 'railOn':
-        audio.play('railOn');
+        audio.hit(e.kind);
+        break;
+      case 'railOff':
+        audio.railOff(e.kind);
+        break;
+      case 'railSwap':
+        audio.swap(e.kind);
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu

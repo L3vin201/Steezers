@@ -101,9 +101,21 @@ export class SkiTracks {
     const yaw = mode === 'skid' ? Math.atan2(-player.vel.x, -player.vel.z) : player.heading;
     this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     this._right.crossVectors(this._fwd, n).normalize();
-    const points = mode === 'skid'
-      ? [{ off: 0, w: 1.3 * skid + 0.3 }]
-      : [{ off: -0.13, w: 0.11 }, { off: 0.13, w: 0.11 }];
+    let points;
+    if (mode === 'skid') {
+      points = [{ off: 0, w: 1.3 * skid + 0.3 }];
+    } else {
+      // Rillen genau unter den Ski: seitlicher Versatz aus der Figur
+      const legs = player.rig && player.rig.legs;
+      points = ['L', 'R'].map((k, i) => {
+        let off = i ? 0.13 : -0.13;
+        if (legs) {
+          this._p.setFromMatrixPosition(legs[k].ski.matrixWorld).sub(player.pos);
+          off = this._p.dot(this._right);
+        }
+        return { off, w: 0.11 };
+      });
+    }
 
     if (!this.strips || mode !== this.mode) {
       // neues Band beginnen (nach Sprung, Sturz oder Wechsel Rutschen/Carven)
