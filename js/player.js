@@ -562,10 +562,10 @@ export function applyOutfit(rig, o) {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch'];
 
 export function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0 };
 }
 
 /**
@@ -595,10 +595,19 @@ function polePose(t, target) {
 
 // Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
 const GRAB_POSES = {
-  mute:   { tuckLegs: 0.95, lean: 0.55, twist: 0.25, rsx: 1.15, rsz: -0.55, rel: 0.25, lsx: 0.2, lsz: -0.7, lel: 0.3 },
-  safety: { tuckLegs: 1.05, lean: 0.5, twist: 0, rsx: 0.75, rsz: 0.12, rel: 0.1, lsx: 0.3, lsz: -0.75, lel: 0.4 },
-  japan:  { tuckLegs: 0.8, lean: 0.6, twist: -0.3, lsx: 1.25, lsz: 0.5, lel: 0.2, rsx: -0.2, rsz: 0.8, rel: 0.4, legBack: 0.6 },
-  tail:   { tuckLegs: 0.7, lean: 0.1, twist: 0.45, rsx: -0.75, rsz: 0.2, rel: 0.05, lsx: 0.5, lsz: -0.8, lel: 0.3, legBack: -0.25 },
+  mute:   { skiPitch: 0.15, tuckLegs: 1.15, lean: 0.85, twist: 0.3, rsx: 1.0, rsz: -0.3, rel: 0.3, lsx: 0.2, lsz: -0.9, lel: 0.3 },
+  safety: { tuckLegs: 1.2, lean: 0.8, twist: -0.1, rsx: 0.6, rsz: 0.2, rel: 0.2, lsx: 0.3, lsz: -0.9, lel: 0.4 },
+  japan:  { tuckLegs: 1.05, lean: 0.85, twist: -0.35, lsx: 1.0, lsz: 0.3, lel: 0.3, rsx: -0.2, rsz: 0.9, rel: 0.4, legBack: 0.35 },
+  tail:   { tuckLegs: 1.2, lean: 0.6, twist: 0.55, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 0.6, lsz: -0.9, lel: 0.3, legBack: -0.2, skiPitch: -0.75 },
+};
+
+// Wo die Hand den Ski greift: Hand, Ski und Punkt auf dem Ski (x nach aussen
+// positiv, z: − = Spitze, + = Ende). Die Hand wird per IK genau dorthin gesetzt.
+const GRAB_IK = {
+  mute: { hand: 'R', ski: 'L', x: 0.0, z: -0.3 },
+  safety: { hand: 'R', ski: 'R', x: 0.07, z: 0.05 },
+  japan: { hand: 'L', ski: 'R', x: 0.0, z: -0.22 },
+  tail: { hand: 'R', ski: 'R', x: 0.03, z: 0.55 },
 };
 
 export function applyPose(rig, p) {
@@ -611,8 +620,11 @@ export function applyPose(rig, p) {
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
     leg.hip.rotation.z = side * -0.03;
-    leg.ski.rotation.y = side * p.skiSplay;
-    leg.ski.rotation.z = p.edge; // Aufkanten in der Kurve
+    if (!leg.ski.userData.free) {
+      leg.ski.rotation.y = side * p.skiSplay;
+      leg.ski.rotation.z = p.edge; // Aufkanten in der Kurve
+      leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
+    }
   }
   const groundBend = 0.15 + p.crouch * 0.95;
   rig.hips.position.y = (L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + ANKLE_H + 0.03;
@@ -657,6 +669,10 @@ export class Player {
     this._smoothUp = UP.clone();
     this._q = new THREE.Quaternion();
     this._q2 = new THREE.Quaternion();
+    this._ikT = new THREE.Vector3();
+    this._qCrash = new THREE.Quaternion();
+    this._qFlat = new THREE.Quaternion();
+    this._ikG = new THREE.Vector3();
     this._pose = basePose();
 
     this.reset(LINE.start);
@@ -672,6 +688,7 @@ export class Player {
   // ------------------------------------------------------------------------
 
   reset(d, speed = 0, lane = 0) {
+    this._reattachSkis();
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
     const x = this.park.centerX(d) + lane;
     this.pos.set(x, 0, -d);
@@ -973,6 +990,7 @@ export class Player {
     // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
     if (this._prevSteer) this._windup = 1;
     this.events.push({ type: 'pop', charge: this.charge });
+    this._popExt = 0.4 + this.charge * 0.6; // Beine explosiv strecken (Darstellung)
     this.charge = 0;
   }
 
@@ -1143,14 +1161,98 @@ export class Player {
     this._crashOver = false;
     this._crashSeed = Math.random() * 10;
     this.vel.y = Math.max(this.vel.y, -2);
-    const sp = Math.min(1, this.speed / 14);
-    this._crashSpin.set(-(4 + Math.random() * 5) * sp, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 6);
+    const sp = this.speed;
     this._crashRot.copy(this.rig.pivot.quaternion);
-    const travel = Math.atan2(-this.vel.x, -this.vel.z);
-    this._crashLie.setFromUnitVectors(UP, this.normal);
-    this._crashLie.multiply(this._q2.setFromAxisAngle(UP, travel + (Math.random() - 0.5) * 0.8));
-    this._crashLie.multiply(this._q2.setFromAxisAngle(AXIS_X, Math.PI / 2));
+    // Sturzrichtung: über die Spitzen (Aufprall, Frontflip), nach hinten
+    // (Backflip, Grab) oder seitlich (quer gelandet)
+    const flipDir = Math.sign(this.flip || this.flipVel || 0);
+    let fall = reason === 'drehung' ? 'side' : reason === 'grab' ? 'back' : reason === 'flip' ? (flipDir < 0 ? 'back' : 'front') : 'front';
+    if (fall === 'front' && Math.random() < 0.25) fall = 'side';
+    this._crashFall = fall;
+    this._crashSideSign = Math.random() < 0.5 ? -1 : 1;
+    this._crashYaw = Math.atan2(-this.vel.x, -this.vel.z) + (Math.random() - 0.5) * 0.5;
+    // Bei viel Tempo nach vorne: ein ganzer Überschlag
+    this._crashTumble = fall === 'front' && sp > 11 ? Math.PI * 2 : 0;
+    this._crashRoll = 0;
+    this._crashRollVel = (fall === 'side' ? 1 : 0.4) * Math.min(1, sp / 10) * 9 * (Math.random() < 0.5 ? -1 : 1);
+    this._crashRestRoll = fall === 'back' ? 0 : fall === 'front' ? Math.PI : this._crashSideSign * Math.PI / 2;
+    this._ejectSkis(sp, reason);
     this.events.push({ type: 'crash', reason, ...info });
+  }
+
+  /** Bindung geht auf: Ski fliegen weg und rutschen alleine weiter */
+  _ejectSkis(sp, reason) {
+    const scene = this.rig.root.parent;
+    if (!scene) return;
+    this._skiFree = this._skiFree || [];
+    const both = sp > 9 || reason === 'flip' || Math.random() < 0.6;
+    const which = both ? ['L', 'R'] : [Math.random() < 0.5 ? 'L' : 'R'];
+    this.rig.root.updateMatrixWorld(true);
+    for (const S of which) {
+      const leg = this.rig.legs[S];
+      const obj = leg.ski;
+      if (obj.userData.free) continue;
+      scene.attach(obj);
+      obj.userData.free = true;
+      const side = S === 'L' ? -1 : 1;
+      const right = this._tmp.set(-Math.cos(this._crashYaw), 0, Math.sin(this._crashYaw));
+      const vel = this.vel.clone().multiplyScalar(0.75 + Math.random() * 0.3)
+        .addScaledVector(right, side * (1 + Math.random() * 2.5))
+        .add(new THREE.Vector3(0, 2.5 + Math.random() * 3, 0));
+      const ang = new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 16);
+      this._skiFree.push({ obj, leg, vel, ang, rest: false });
+    }
+  }
+
+  /** Lose Ski: fliegen, prallen auf, rutschen aus und bleiben flach liegen */
+  _updateFreeSkis(dt) {
+    if (!this._skiFree || !this._skiFree.length) return;
+    const g = TUNING.gravity;
+    for (const k of this._skiFree) {
+      if (k.rest) continue;
+      const o = k.obj;
+      k.vel.y -= g * dt;
+      o.position.addScaledVector(k.vel, dt);
+      const a = k.ang.length() * dt;
+      if (a > 1e-6) o.quaternion.premultiply(this._q.setFromAxisAngle(this._tmp.copy(k.ang).normalize(), a));
+      const h = this.groundAt(o.position.x, o.position.z, o.position.y + 1, this._n) + 0.03;
+      if (o.position.y <= h) {
+        o.position.y = h;
+        if (k.vel.y < -2) {
+          k.vel.y = -k.vel.y * 0.3;           // kleiner Aufpraller
+          k.ang.multiplyScalar(0.55);
+        } else {
+          k.vel.y = 0;
+          k.ang.multiplyScalar(Math.exp(-6 * dt));
+          // flach auf den Schnee legen, Richtung beibehalten
+          const fwd = this._tmp.set(0, 0, 1).applyQuaternion(o.quaternion);
+          const yaw = Math.atan2(fwd.x, fwd.z);
+          const flat = this._q2.setFromUnitVectors(UP, this._n).multiply(this._qFlat.setFromAxisAngle(UP, yaw));
+          o.quaternion.slerp(flat, 1 - Math.exp(-8 * dt));
+          // Reibung (rutscht noch ein Stück längs)
+          const hv = Math.hypot(k.vel.x, k.vel.z);
+          if (hv > 0) {
+            const nv = Math.max(0, hv - 0.32 * g * dt);
+            k.vel.x *= nv / hv;
+            k.vel.z *= nv / hv;
+          }
+          if (hv < 0.05 && k.ang.lengthSq() < 0.01) k.rest = true;
+        }
+      }
+    }
+  }
+
+  /** Ski wieder an die Schuhe (nach dem Respawn) */
+  _reattachSkis() {
+    if (!this._skiFree) return;
+    for (const k of this._skiFree) {
+      const o = k.obj;
+      k.leg.ankle.add(o);
+      o.position.set(0, -ANKLE_H - 0.01, 0);
+      o.quaternion.identity();
+      o.userData.free = false;
+    }
+    this._skiFree.length = 0;
   }
 
   _updateCrash(dt) {
@@ -1165,11 +1267,15 @@ export class Player {
     this.vel.y -= TUNING.gravity * dt;
     this.pos.addScaledVector(this.vel, dt);
     if (this.pos.y < h) {
+      // kein Hüpfen: der Körper bleibt am Boden und rutscht
       this.pos.y = h;
-      this.vel.y = Math.abs(this.vel.y) * 0.25;
+      this.vel.y = 0;
     }
     this._keepInBounds(dt);
-    this._crashSpin.multiplyScalar(Math.exp(-1.6 * dt));
+    this._updateFreeSkis(dt);
+    // Rollen um die Körperachse, abhängig vom Rutschtempo
+    const slide = Math.hypot(this.vel.x, this.vel.z);
+    this._crashRollVel *= Math.exp(-(slide > 3 ? 0.8 : 3.5) * dt);
     if (this.crashT > TUNING.crashTime && !this._crashOver) {
       this._crashOver = true;
       this.events.push({ type: 'crashOver' });
@@ -1428,14 +1534,23 @@ export class Player {
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
+    this._popExt = this.state === 'air' ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
     if (this.state === 'ground' && this.poling) {
       polePose(this.poleT, target);
     } else if (this.state === 'ground') {
       const tuck = c.pitch > 0.3;
-      target.crouch = Math.max(tuck ? 0.7 : 0.28 + Math.abs(this.lean) * 0.3, this.charge * 0.85, this.landSquash);
-      target.lean = tuck ? 0.55 : 0.25 + this.charge * 0.25;
+      // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
+      // voll geladen leichtes Zittern in den Beinen
+      const ch = ease(this.charge);
+      target.crouch = Math.max(tuck ? 0.7 : 0.28 + Math.abs(this.lean) * 0.3, ch * 1.2, this.landSquash);
+      if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
+      target.lean = tuck ? 0.55 : 0.25 + ch * 0.5;
       if (tuck) { target.lsx = 0.9; target.rsx = 0.9; target.lsz = -0.1; target.rsz = 0.1; target.lel = 1.2; target.rel = 1.2; }
+      else if (ch > 0) {
+        target.lsx = lerp(target.lsx, 0.95, ch); target.rsx = lerp(target.rsx, 0.95, ch);
+        target.lel = lerp(target.lel, 0.9, ch); target.rel = lerp(target.rel, 0.9, ch);
+      }
       target.twist = -this.braking * 0.5;
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
@@ -1452,7 +1567,7 @@ export class Player {
         target.lean = 0.12 + Math.sin(t * 1.7) * 0.03;
       }
     } else if (onRail) {
-      target.crouch = 0.4 + this.charge * 0.4;
+      target.crouch = 0.4 + ease(this.charge) * 0.75;
       target.lean = 0.15;
       target.lsx = 0.25; target.lsz = -1.0; target.lel = 0.2;
       target.rsx = 0.25; target.rsz = 1.0; target.rel = 0.2;
@@ -1477,6 +1592,14 @@ export class Player {
         target.tuckLegs = Math.max(target.tuckLegs, 0.95 * flipK);
         target.lean = lerp(target.lean, 0.7, flipK);
       }
+      // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
+      if (this._popExt > 0.01) {
+        const k = this._popExt;
+        target.crouch = lerp(target.crouch, 0.02, k);
+        target.tuckLegs = lerp(target.tuckLegs, 0, k);
+        target.lean = lerp(target.lean, 0.05, k);
+        target.lsx = lerp(target.lsx, 1.4, k); target.rsx = lerp(target.rsx, 1.4, k);
+      }
       if (this.grab) target = { ...target, ...GRAB_POSES[this.grab] };
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
       if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
@@ -1486,45 +1609,112 @@ export class Player {
       }
     }
     this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
+    this._grabIK(dt);
   }
 
-  // Sturz wie eine Stoffpuppe: Überschlag, schlackernde Arme/Beine,
-  // dann Ausrutschen und Liegenbleiben auf dem Rücken.
+  /**
+   * Grab: die Hand greift wirklich an den Ski. Kleine numerische IK
+   * (Schulter x/z + Ellbogen), warm gestartet vom letzten Frame,
+   * weich ein- und ausgeblendet.
+   */
+  _grabIK(dt) {
+    const want = this.state === 'air' && this.grab ? this.grab : null;
+    if (want && want !== this._ikGrab) { this._ikGrab = want; this._ikSol = null; }
+    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 22 : 12, dt);
+    if (this._ikW < 0.01 || !this._ikGrab) return;
+    const G = GRAB_IK[this._ikGrab];
+    const rig = this.rig;
+    const arm = rig.arms[G.hand];
+    const ski = rig.legs[G.ski].ski;
+    rig.root.updateMatrixWorld(true);
+    const side = G.ski === 'R' ? 1 : -1;
+    const target = this._ikT.set(G.x * side, 0.05, G.z).applyMatrix4(ski.matrixWorld);
+    const grip = this._ikG;
+    const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x];
+    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5]];
+    const err = (v) => {
+      arm.shoulder.rotation.set(v[0], 0, v[1]);
+      arm.elbow.rotation.x = v[2];
+      arm.shoulder.updateMatrixWorld(true);
+      return grip.set(0, -0.07, 0).applyMatrix4(arm.hand.matrixWorld).distanceToSquared(target);
+    };
+    const v = (this._ikSol || pose).slice();
+    let best = err(v);
+    let step = this._ikSol ? 0.12 : 0.5;
+    for (let it = 0; it < 26 && best > 1e-5; it++) {
+      let improved = false;
+      for (let i = 0; i < 3; i++) {
+        for (const sg of [1, -1]) {
+          const old = v[i];
+          v[i] = THREE.MathUtils.clamp(old + sg * step, LIM[i][0], LIM[i][1]);
+          const e = err(v);
+          if (e < best) { best = e; improved = true; break; }
+          v[i] = old;
+        }
+      }
+      if (!improved) step *= 0.5;
+    }
+    this._ikSol = v.slice();
+    this._ikErr = Math.sqrt(best);
+    const w = ease(this._ikW);
+    const f = [lerp(pose[0], v[0], w), lerp(pose[1], v[1], w), lerp(pose[2], v[2], w)];
+    arm.shoulder.rotation.set(f[0], 0, f[1]);
+    arm.elbow.rotation.x = f[2];
+    arm.pole.rotation.x = -0.6 - f[0] * 0.5 + this._pose.poleOff;
+    syncRig(rig);
+  }
+
+  // Sturz: Kippen (über die Spitzen, nach hinten oder seitlich), bei Tempo
+  // ein Überschlag, dann Rollen und Ausrutschen, am Ende flach liegen.
   _updateCrashVisual(dt) {
     const rig = this.rig;
     const t = this.crashT;
     const s = this._crashSeed;
 
-    const w = this._crashSpin;
-    const angle = w.length() * dt;
-    if (angle > 1e-5) {
-      this._q.setFromAxisAngle(this._tmp.copy(w).normalize(), angle);
-      this._crashRot.multiply(this._q);
-    }
-    const settle = THREE.MathUtils.smoothstep(t, 0.35, 1.3);
-    this._crashRot.slerp(this._crashLie, settle * (1 - Math.exp(-dt * 7)));
-    rig.pivot.quaternion.copy(this._crashRot);
+    // Kippen um die Füsse: beschleunigt wie ein fallender Körper
+    const kFall = Math.min(1, t / 0.42);
+    const fallAng = (kFall * kFall) * Math.PI / 2;
+    const tumble = this._crashTumble * ease(THREE.MathUtils.clamp((t - 0.25) / 0.75, 0, 1));
+    this._crashRoll += this._crashRollVel * dt;
+    // Wenn es langsam wird: auf Rücken, Bauch oder Seite zur Ruhe kommen
+    const restK = THREE.MathUtils.smoothstep(t, 1.0, 2.0);
+    const rest = this._crashRestRoll + Math.round((this._crashRoll - this._crashRestRoll) / Math.PI) * Math.PI;
+    const roll = lerp(this._crashRoll, rest, restK);
 
-    const bounce = Math.abs(Math.sin(t * 9)) * Math.exp(-t * 3.5) * 0.35;
-    rig.pivot.position.y = THREE.MathUtils.lerp(PIVOT_Y, 0.2, THREE.MathUtils.smoothstep(t, 0, 0.6)) + bounce;
+    const q = this._qCrash.setFromUnitVectors(UP, this.normal);
+    q.multiply(this._q2.setFromAxisAngle(UP, this._crashYaw));
+    const f = this._crashFall;
+    if (f === 'front') q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(fallAng + tumble)));
+    else if (f === 'back') q.multiply(this._q2.setFromAxisAngle(AXIS_X, fallAng));
+    else q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._crashSideSign * fallAng));
+    q.multiply(this._q2.setFromAxisAngle(UP, roll));
+    // Am Anfang aus der Luft-/Fahrhaltung heraus überblenden
+    const kIn = THREE.MathUtils.smoothstep(t, 0, 0.18);
+    rig.pivot.quaternion.copy(this._crashRot).slerp(q, kIn);
 
-    const a = Math.exp(-t * 1.7);
-    const sw = (f, ph) => Math.sin(t * f + s + ph) * a;
+    // Hüfte sinkt zum Boden; beim Überschlag kurz etwas höher
+    rig.pivot.position.y = lerp(PIVOT_Y, 0.24, ease(kFall)) + Math.sin(Math.min(1, tumble / (Math.PI * 2 || 1)) * Math.PI) * 0.35;
+
+    // Glieder: erst abfangen (Arme vor), dann schlackern (langsam, nicht zappelig),
+    // am Ende locker liegen
+    const flail = Math.exp(-t * 1.2) * (1 - restK);
+    const sw = (fq, ph) => Math.sin(t * fq + s + ph) * flail;
+    const brace = 1 - THREE.MathUtils.smoothstep(t, 0.25, 0.6);
     const target = {
-      crouch: 0.3 + sw(9.5, 0) * 0.35,
-      tuckLegs: 0.25 + sw(12, 1) * 0.45,
-      lean: 0.1 + sw(7, 2) * 0.7,
-      twist: sw(5.5, 3) * 0.8,
-      lsx: 0.4 + sw(11, 4) * 1.7,
-      lsz: -1.2 + sw(7.3, 5) * 0.9,
-      lel: 0.4 + sw(9, 6) * 0.8,
-      rsx: 0.5 + sw(10.4, 7) * 1.7,
-      rsz: 1.2 + sw(8.1, 8) * 0.9,
-      rel: 0.4 + sw(8.6, 9) * 0.8,
-      legBack: sw(8, 10) * 0.6,
-      skiSplay: 0.35 + sw(6, 11) * 0.4,
+      crouch: lerp(0.2 + sw(4.2, 0) * 0.3, 0.25 + 0.15 * Math.sin(s), restK),
+      tuckLegs: lerp(0.15 + sw(3.6, 1) * 0.35, 0.2 + 0.2 * Math.sin(s * 1.3), restK),
+      lean: lerp(0.3 + sw(3.1, 2) * 0.4, 0.05, restK),
+      twist: sw(2.7, 3) * 0.5,
+      lsx: lerp(lerp(0.6 + sw(4.4, 4) * 1.1, 1.5, brace), 0.9 + 0.6 * Math.sin(s * 2.1), restK),
+      lsz: lerp(-1.0 + sw(3.3, 5) * 0.6, -1.3, restK),
+      lel: lerp(0.4 + sw(3.8, 6) * 0.5, 0.35, restK),
+      rsx: lerp(lerp(0.7 + sw(4.0, 7) * 1.1, 1.5, brace), 0.6 + 0.6 * Math.sin(s * 1.7), restK),
+      rsz: lerp(1.0 + sw(3.5, 8) * 0.6, 1.25, restK),
+      rel: lerp(0.4 + sw(3.4, 9) * 0.5, 0.45, restK),
+      legBack: sw(3.2, 10) * 0.4,
+      skiSplay: 0.25 + sw(2.6, 11) * 0.3,
     };
-    this._blendPose(target, dt, 20);
+    this._blendPose(target, dt, 10);
   }
 
   _blendPose(target, dt, rate) {
