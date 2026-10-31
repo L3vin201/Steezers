@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildRider, basePose, applyPose, applyOutfit, syncRig } from './player.js';
+import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis } from './player.js';
 import { COLORS } from './park.js';
 import { outfit } from './outfit.js';
 
@@ -144,6 +144,9 @@ export class Avatar {
     applyPose(this.rig, p);
     this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
+    // Stockspitzen auf dem Podest aufsetzen, nicht hineinstecken (Oberkante y = 0)
+    polesBesideSkis(this.rig, 0.3);
+    keepPolesAbove(this.rig, 0.012);
 
     this.renderer.render(this.scene, this.camera);
   }

@@ -436,6 +436,7 @@ export function buildRider(outfitData) {
     (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
   }
   if (skiModel) fitSkis(rig);
+  if (poleModel) fitPoles(rig);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -449,6 +450,121 @@ export function buildRider(outfitData) {
 // --------------------------------------------------------------------------
 
 let riderModel = null;
+let poleModel = null;  // { geo } – Meshy-Stock (assets/models/pole.glb), sonst Code-Stock
+
+/** gltfpack speichert Positionen/Normalen als Ganzzahlen → Float-Kopie in Weltlage */
+function floatGeometry(mesh) {
+  const geo = new THREE.BufferGeometry();
+  const get = ['getX', 'getY', 'getZ', 'getW'];
+  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
+    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  geo.setIndex(mesh.geometry.index);
+  geo.applyMatrix4(mesh.matrixWorld);
+  return geo;
+}
+
+/**
+ * Stock-Modell laden. Das Meshy-Modell hat einen riesigen Griff (fast ein
+ * Drittel der Länge): Griff und Teller werden auf echte Grösse skaliert, nur
+ * der Schaft wird gestreckt → 1.15 m lang, 18 cm Griff. Ursprung = Griffmitte
+ * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
+ * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
+ */
+const POLE_LEN = 1.15;
+export async function loadPoleModel(url = 'assets/models/pole.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  const geo = floatGeometry(mesh);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const H = bb.max.y - bb.min.y;
+  // Abschnitte im Modell (relativ zur Höhe): Spitze+Teller | Schaft | Griff+Schlaufe
+  const yBasket = bb.min.y + H * 0.08;   // Oberkante Teller
+  const yGrip = bb.min.y + H * 0.69;     // Unterkante Griff
+  const yTip = bb.min.y + H * 0.035;     // unter dem Teller: Metallspitze
+  const k = 0.3;                          // Massstab Griff/Teller/Dicke
+  const shaft = (POLE_LEN - (bb.max.y - yGrip) * k - (yBasket - bb.min.y) * k) / (yGrip - yBasket);
+  const gripMid = yGrip + (bb.max.y - yGrip) * 0.45;
+  const p = geo.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const cx = (bb.min.x + bb.max.x) / 2;
+  const cz = (bb.min.z + bb.max.z) / 2;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    let ny;
+    if (y >= yGrip) ny = (y - gripMid) * k;
+    else if (y >= yBasket) ny = (yGrip - gripMid) * k - (yGrip - y) * shaft;
+    else ny = (yGrip - gripMid) * k - (yGrip - yBasket) * shaft - (yBasket - y) * k;
+    p.setXYZ(i, (p.getX(i) - cx) * k, ny, (p.getZ(i) - cz) * k);
+    const c = y >= yGrip || (y < yBasket && y > yTip) ? 0.05 : y <= yTip ? 0.55 : 0.82;
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.deleteAttribute('uv');
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  poleModel = { geo, tipY: -(POLE_LEN - (bb.max.y - gripMid) * k) };
+}
+
+const POLE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, side: THREE.DoubleSide });
+
+/** Meshy-Stöcke in die Hände (ersetzt die Code-Stöcke) */
+function fitPoles(rig) {
+  for (const a of Object.values(rig.arms)) {
+    for (const c of [...a.pole.children]) a.pole.remove(c);
+    const m = new THREE.Mesh(poleModel.geo, POLE_MAT);
+    m.castShadow = true;
+    a.pole.add(m);
+  }
+  rig.poleTip = poleModel.tipY;
+}
+
+const _tip = new THREE.Vector3();
+const _rootInv = new THREE.Matrix4();
+/**
+ * Stand-Pose (Menü/Locker): Stöcke seitlich so neigen, dass die Spitzen
+ * neben den Ski stehen (Abstand dist von der Körpermitte), nicht weit draussen.
+ */
+export function polesBesideSkis(rig, dist = 0.3) {
+  const tipY = rig.poleTip ?? -1.1;
+  rig.root.updateMatrixWorld(true);
+  _rootInv.copy(rig.root.matrixWorld).invert();
+  for (const a of Object.values(rig.arms)) {
+    const lx = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; };
+    a.pole.rotation.z = 0;
+    const x0 = lx();
+    a.pole.rotation.z = 0.05;
+    const slope = (lx() - x0) / 0.05;
+    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((Math.sign(x0) * dist - x0) / slope, -0.6, 0.6) : 0;
+  }
+}
+/**
+ * Stöcke so neigen, dass die Spitzen nicht unter groundY (Welt) stecken –
+ * für den Stand auf dem Podest im Menü / Locker. Nach applyPose aufrufen.
+ */
+export function keepPolesAbove(rig, groundY) {
+  const tipY = rig.poleTip ?? -1.1;
+  for (const a of Object.values(rig.arms)) {
+    const tipAt = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).y; };
+    let y = tipAt();
+    if (y >= groundY) continue;
+    // Richtung bestimmen, in der die Spitze steigt, dann schrittweise neigen
+    const r0 = a.pole.rotation.x;
+    a.pole.rotation.x = r0 + 0.05;
+    const dir = tipAt() > y ? 1 : -1;
+    a.pole.rotation.x = r0;
+    for (let i = 0; i < 40 && y < groundY; i++) {
+      a.pole.rotation.x += dir * 0.025;
+      y = tipAt();
+    }
+  }
+}
 let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
 
 /**
@@ -466,16 +582,7 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
   if (!mesh) return;
   const S = 0.94;
-  // gltfpack speichert Positionen/Normalen als Ganzzahlen → erst in Float umwandeln
-  const geo = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
-    const out = new Float32Array(a.count * a.itemSize);
-    const get = ['getX', 'getY', 'getZ', 'getW'];
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
-    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
-  }
-  geo.setIndex(mesh.geometry.index);
-  geo.applyMatrix4(mesh.matrixWorld);
+  const geo = floatGeometry(mesh);
   // Bindungsbereich flach drücken (Oberkante der Platte im Modell: y = -0.026)
   const p = geo.attributes.position;
   const n = geo.attributes.normal;
@@ -1176,10 +1283,10 @@ export function applyOutfit(rig, o) {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross'];
 
 export function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0 };
 }
 
 /**
@@ -1208,20 +1315,38 @@ function polePose(t, target) {
 }
 
 // Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
+// Die greifende Hand setzt die IK an den Ski; hier zählen Körper, Beine und
+// der freie Arm (Stil-Geste). TWEAK kommt mit der Haltedauer dazu.
 const GRAB_POSES = {
-  mute:   { skiPitch: 0.15, tuckLegs: 1.15, lean: 0.85, twist: 0.3, rsx: 1.0, rsz: -0.3, rel: 0.3, lsx: 0.2, lsz: -0.9, lel: 0.3 },
-  safety: { tuckLegs: 1.2, lean: 0.8, twist: -0.1, rsx: 0.6, rsz: 0.2, rel: 0.2, lsx: 0.3, lsz: -0.9, lel: 0.4 },
-  japan:  { tuckLegs: 1.05, lean: 0.85, twist: -0.35, lsx: 1.0, lsz: 0.3, lel: 0.3, rsx: -0.2, rsz: 0.9, rel: 0.4, legBack: 0.35 },
-  tail:   { tuckLegs: 1.2, lean: 0.6, twist: 0.55, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 0.6, lsz: -0.9, lel: 0.3, legBack: -0.2, skiPitch: -0.75 },
+  // rechte Hand an die Aussenkante des linken Ski vor der Bindung, Knie hoch, linker Arm weit raus
+  mute:   { tuckLegs: 1.45, lean: 0.6, twist: 0.35, skiPitch: 0.12, rsx: 1.0, rsz: -0.3, rel: 0.4, lsx: -0.35, lsz: -1.35, lel: 0.25 },
+  // rechte Hand an den rechten Ski unter dem Schuh, kompakt, linker Arm seitlich
+  safety: { tuckLegs: 1.5, lean: 0.65, twist: -0.15, rsx: 0.6, rsz: 0.2, rel: 0.4, lsx: 0.35, lsz: -1.25, lel: 0.2 },
+  // linke Hand an die Spitze des rechten Ski, Ski nach hinten gezogen, rechter Arm hoch
+  japan:  { tuckLegs: 1.3, lean: 0.75, twist: -0.4, legBack: 0.5, lsx: 1.0, lsz: 0.3, rel: 0.25, rsx: 1.7, rsz: 0.9, lel: 0.4 },
+  // rechte Hand ans Ende des rechten Ski, Spitzen nach unten, linker Arm nach vorne
+  tail:   { tuckLegs: 1.25, lean: 0.45, twist: 0.5, skiPitch: -0.8, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
+  // Iron Cross: Spitzen gekreuzt, rechte Hand an die Kreuzung, linker Arm hinten raus
+  cross:  { tuckLegs: 1.35, lean: 0.7, cross: 1, skiPitch: 0.25, twist: 0.15, rsx: 1.1, rsz: -0.2, rel: 0.5, lsx: -0.4, lsz: -1.25, lel: 0.2 },
+};
+// Tweak: je länger gehalten, desto mehr (voll nach ~0.6 s)
+const GRAB_TWEAK = {
+  mute: { twist: 0.3, edge: 0.4, skiPitch: 0.15 },
+  safety: { skiPitch: 0.35, twist: -0.2, edge: -0.2 },
+  japan: { legBack: 0.4, twist: -0.25, edge: -0.35 },
+  tail: { skiPitch: -0.3, twist: 0.25 },
+  cross: { cross: 0.25, skiPitch: 0.2, lean: 0.1 },
 };
 
 // Wo die Hand den Ski greift: Hand, Ski und Punkt auf dem Ski (x nach aussen
-// positiv, z: − = Spitze, + = Ende). Die Hand wird per IK genau dorthin gesetzt.
+// positiv, z: − = Spitze, + = Ende). Arm UND Bein werden per IK so bewegt,
+// dass die Hand genau dort sitzt (der Ski kommt zur Hand hoch).
 const GRAB_IK = {
-  mute: { hand: 'R', ski: 'L', x: 0.0, z: -0.3 },
-  safety: { hand: 'R', ski: 'R', x: 0.07, z: 0.05 },
-  japan: { hand: 'L', ski: 'R', x: 0.0, z: -0.22 },
-  tail: { hand: 'R', ski: 'R', x: 0.03, z: 0.55 },
+  mute: { hand: 'R', ski: 'L', x: 0.05, z: -0.32 },
+  safety: { hand: 'R', ski: 'R', x: 0.06, z: 0.04 },
+  japan: { hand: 'L', ski: 'R', x: -0.02, z: -0.4 },
+  tail: { hand: 'R', ski: 'R', x: 0.03, z: 0.6 },
+  cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
 export function applyPose(rig, p) {
@@ -1234,9 +1359,16 @@ export function applyPose(rig, p) {
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
     leg.hip.rotation.z = side * -0.03;
+    // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
+    const cr = p.cross || 0;
+    if (cr) {
+      const up = side < 0 ? 0.16 * cr : -0.04 * cr;
+      leg.hip.rotation.x += up;
+      leg.ankle.rotation.x -= up;
+    }
     if (!leg.ski.userData.free) {
-      leg.ski.rotation.y = side * p.skiSplay;
-      leg.ski.rotation.z = p.edge; // Aufkanten in der Kurve
+      leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr);
+      leg.ski.rotation.z = p.edge + side * 0.12 * cr; // Aufkanten in der Kurve
       leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
     }
   }
@@ -2305,7 +2437,11 @@ export class Player {
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 1.4, k); target.rsx = lerp(target.rsx, 1.4, k);
       }
-      if (this.grab) target = { ...target, ...GRAB_POSES[this.grab] };
+      if (this.grab) {
+        target = { ...target, ...GRAB_POSES[this.grab] };
+        const tw = THREE.MathUtils.smoothstep(this.grabTime, 0.12, 0.6);
+        for (const [k, v] of Object.entries(GRAB_TWEAK[this.grab] || {})) target[k] = (target[k] || 0) + v * tw;
+      }
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
       if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
         target.tuckLegs = Math.min(target.tuckLegs, 0.1);
@@ -2318,37 +2454,57 @@ export class Player {
   }
 
   /**
-   * Grab: die Hand greift wirklich an den Ski. Kleine numerische IK
-   * (Schulter x/z + Ellbogen), warm gestartet vom letzten Frame,
-   * weich ein- und ausgeblendet.
+   * Grab: die Hand greift wirklich an den Ski. Kleine numerische IK über
+   * Arm (Schulter x/z, Ellbogen), das gegriffene Bein (Hüfte x/z, Knie –
+   * der Ski behält dabei seine Lage) und den Oberkörper (Vorlage). So kommt
+   * der Ski zur Hand hoch, statt dass der Arm ins Leere greift. Warm
+   * gestartet vom letzten Frame, weich ein- und ausgeblendet.
    */
   _grabIK(dt) {
     const want = this.state === 'air' && this.grab ? this.grab : null;
     if (want && want !== this._ikGrab) { this._ikGrab = want; this._ikSol = null; }
-    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 22 : 12, dt);
+    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 16 : 12, dt);
     if (this._ikW < 0.01 || !this._ikGrab) return;
     const G = GRAB_IK[this._ikGrab];
     const rig = this.rig;
     const arm = rig.arms[G.hand];
-    const ski = rig.legs[G.ski].ski;
-    rig.root.updateMatrixWorld(true);
+    const leg = rig.legs[G.ski];
+    const ski = leg.ski;
     const side = G.ski === 'R' ? 1 : -1;
-    const target = this._ikT.set(G.x * side, 0.05, G.z).applyMatrix4(ski.matrixWorld);
-    const grip = this._ikG;
-    const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x];
-    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5]];
-    const err = (v) => {
+    // Ausgangslage aus der Pose
+    const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x,
+      leg.hip.rotation.x, leg.hip.rotation.z, leg.knee.rotation.x, rig.torso.rotation.x, rig.torso.rotation.y, rig.torso.rotation.z];
+    const skiPitch0 = leg.hip.rotation.x + leg.knee.rotation.x + leg.ankle.rotation.x;
+    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5], [-0.6, 2.6], [-0.6, 0.6], [-2.7, 0], [-1.4, 0.3], [-0.9, 0.9], [-0.5, 0.5]];
+    // Abweichung von der Pose kostet (Bein/Oberkörper nur so viel wie nötig)
+    const REG = [0.001, 0.001, 0.001, 0.006, 0.02, 0.006, 0.012, 0.012, 0.02];
+    const N = LIM.length;
+    const set = (v) => {
       arm.shoulder.rotation.set(v[0], 0, v[1]);
       arm.elbow.rotation.x = v[2];
-      arm.shoulder.updateMatrixWorld(true);
-      return grip.set(0, -0.07, 0).applyMatrix4(arm.hand.matrixWorld).distanceToSquared(target);
+      leg.hip.rotation.x = v[3];
+      leg.hip.rotation.z = v[4];
+      leg.knee.rotation.x = v[5];
+      leg.ankle.rotation.x = skiPitch0 - v[3] - v[5];   // Ski bleibt in seiner Lage
+      rig.torso.rotation.set(v[6], v[7], v[8]);
+    };
+    const target = this._ikT;
+    const grip = this._ikG;
+    const err = (v) => {
+      set(v);
+      rig.root.updateMatrixWorld(true);
+      target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+      grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
+      let e = grip.distanceToSquared(target);
+      for (let i = 0; i < N; i++) e += REG[i] * (v[i] - pose[i]) ** 2;
+      return e;
     };
     const v = (this._ikSol || pose).slice();
     let best = err(v);
-    let step = this._ikSol ? 0.12 : 0.5;
-    for (let it = 0; it < 26 && best > 1e-5; it++) {
+    let step = this._ikSol ? 0.1 : 0.4;
+    for (let it = 0; it < 45 && step > 0.003; it++) {
       let improved = false;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < N; i++) {
         for (const sg of [1, -1]) {
           const old = v[i];
           v[i] = THREE.MathUtils.clamp(old + sg * step, LIM[i][0], LIM[i][1]);
@@ -2360,11 +2516,14 @@ export class Player {
       if (!improved) step *= 0.5;
     }
     this._ikSol = v.slice();
-    this._ikErr = Math.sqrt(best);
+    set(v);
+    rig.root.updateMatrixWorld(true);
+    target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+    this._ikErr = grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceTo(target);
+    // weich einblenden
     const w = ease(this._ikW);
-    const f = [lerp(pose[0], v[0], w), lerp(pose[1], v[1], w), lerp(pose[2], v[2], w)];
-    arm.shoulder.rotation.set(f[0], 0, f[1]);
-    arm.elbow.rotation.x = f[2];
+    const f = pose.map((p0, i) => lerp(p0, v[i], w));
+    set(f);
     arm.pole.rotation.x = -0.6 - f[0] * 0.5 + this._pose.poleOff;
     syncRig(rig);
   }

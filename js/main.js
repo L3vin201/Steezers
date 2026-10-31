@@ -13,7 +13,7 @@ import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar, KeyArt } from './avatar.js';
-import { loadRiderModel, loadSkiModel } from './player.js';
+import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { createPost } from './post.js';
@@ -299,6 +299,7 @@ async function boot() {
   await Promise.all([
     loadRiderModel().catch((err) => console.warn('Rider model not loaded, using fallback', err)),
     loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
+    loadPoleModel().catch((err) => console.warn('Pole model not loaded, using fallback', err)),
   ]);
   game = new Game({
     scene,

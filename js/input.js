@@ -17,6 +17,7 @@ export const BINDINGS = [
   { group: 'Grabs', action: 'Safety (hold)', keys: ['K'], pad: ['B'] },
   { group: 'Grabs', action: 'Japan (hold)', keys: ['L'], pad: ['Y'] },
   { group: 'Grabs', action: 'Tail (hold)', keys: ['I'], pad: ['RB'] },
+  { group: 'Grabs', action: 'Iron Cross – tips crossed (hold)', keys: ['U'], pad: ['LT'] },
   { group: 'Rails & Boxes', action: 'Lock on: automatic – spin in the air for 270 On', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
@@ -169,7 +170,7 @@ class Input {
     let pitch = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let jump = k('Space');
     let slide = k('ShiftLeft', 'ShiftRight');
-    let grab = k('KeyJ') ? 'mute' : k('KeyK') ? 'safety' : k('KeyL') ? 'japan' : k('KeyI') ? 'tail' : null;
+    let grab = k('KeyJ') ? 'mute' : k('KeyK') ? 'safety' : k('KeyL') ? 'japan' : k('KeyI') ? 'tail' : k('KeyU') ? 'cross' : null;
     let respawn = this.pressed.has('KeyR');
     let lift = this.pressed.has('KeyE') || this.pressed.has('Enter') || this.pressed.has('NumpadEnter');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
@@ -189,7 +190,7 @@ class Input {
       if (Math.abs(ly) > Math.abs(pitch)) pitch = -ly;
       jump = jump || b[PAD.A] || b[PAD.RT];
       slide = slide || b[PAD.LB];
-      if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : null;
+      if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : b[PAD.LT] ? 'cross' : null;
       respawn = respawn || this.padEdges[PAD.SELECT];
       lift = lift || this.padEdges[PAD.UP];
       skip = skip || lift || this.padEdges[PAD.A];
