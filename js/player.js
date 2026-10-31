@@ -430,6 +430,17 @@ export function buildRider(outfitData) {
   }
 
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
+  if (skiModel) {
+    // Meshy-Ski statt Code-Ski (Bindungen sind im Modell)
+    rig.skiTint = new THREE.Color(1, 1, 1);
+    const mat = skiMaterial(rig.skiTint);
+    for (const l of Object.values(legs)) {
+      for (const c of [...l.ski.children]) l.ski.remove(c);
+      const m = new THREE.Mesh(skiModel.geo, mat);
+      m.castShadow = true;
+      l.ski.add(m);
+    }
+  }
   if (riderModel) {
     const kind = riderModel.userData.kind;
     (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
@@ -447,6 +458,60 @@ export function buildRider(outfitData) {
 // --------------------------------------------------------------------------
 
 let riderModel = null;
+let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
+
+/**
+ * Ski-Modell laden. Das Modell liegt entlang x (Spitze bei -x), Belag bei
+ * y = -0.0425, Bindungsplatte 2 cm darüber, Schuhmitte bei x = 0.125.
+ * Umgerechnet auf unseren Ski: Spitze nach -z, Platte unter der Sohle, Schuhmitte
+ * bei z = -0.03 und etwas kürzer (1.79 m).
+ */
+export async function loadSkiModel(url = 'assets/models/ski.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  const S = 0.94;
+  // gltfpack speichert Positionen/Normalen als Ganzzahlen → erst in Float umwandeln
+  const geo = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
+    const out = new Float32Array(a.count * a.itemSize);
+    const get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
+    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  geo.setIndex(mesh.geometry.index);
+  geo.applyMatrix4(mesh.matrixWorld);
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-0.125, 0.0425, 0));
+  geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
+  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.011, -0.03));   // Sohle (1 cm über Ski-Null) steht auf der Bindungsplatte
+  geo.computeBoundingSphere();
+  const mat = mesh.material;
+  mat.side = THREE.FrontSide;
+  mat.metalness = 0.05;
+  mat.roughness = 0.42;
+  mat.envMapIntensity = 0.8;
+  skiModel = { geo, mat };
+}
+
+/** Ski-Material, dessen helle Grafik in der Locker-Farbe eingefärbt wird */
+function skiMaterial(tint) {
+  const mat = skiModel.mat.clone();
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.skiTint = { value: tint };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * skiTint, smoothstep(0.12, 0.45, l));
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'ski-tint';
+  return mat;
+}
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
@@ -1016,6 +1081,7 @@ export function applyOutfit(rig, o) {
   M.lens.color.setHex(o.goggles.color);
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
+  if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   M.skin.color.setHex(o.skin.color);
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   rig.gaiter.visible = o.gaiter.color != null;

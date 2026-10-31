@@ -13,7 +13,7 @@ import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar, KeyArt } from './avatar.js';
-import { loadRiderModel } from './player.js';
+import { loadRiderModel, loadSkiModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { createPost } from './post.js';
@@ -295,11 +295,11 @@ async function boot() {
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
-  try {
-    await loadRiderModel();
-  } catch (err) {
-    console.warn('Rider model not loaded, using fallback', err);
-  }
+  // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
+  await Promise.all([
+    loadRiderModel().catch((err) => console.warn('Rider model not loaded, using fallback', err)),
+    loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
+  ]);
   game = new Game({
     scene,
     park,
