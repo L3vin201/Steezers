@@ -453,20 +453,18 @@ export class Menu {
   _fillLoader() {
     const line = lineById(this.lineId);
     const mood = MOODS[line.mood];
-    this.loaderEl.querySelector('#loader-place').textContent = `${line.name} · ${line.alt} m`;
-    this.loaderEl.querySelector('#loader-mood').textContent = `${mood.label} · ${line.style}`;
-    this.loaderEl.querySelector('#loader-line').textContent = `Park ${line.num} — ${line.name}`;
-    this.loaderEl.querySelector('#loader-list').innerHTML = line.features.map((f) => `<li>${f.num} ${f.name}</li>`).join('');
+    this.loaderEl.querySelector('#loader-place').textContent = `${line.style} · ${line.level}`;
+    this.loaderEl.querySelector('#loader-mood').textContent = mood.label;
+    this.loaderEl.querySelector('#loader-name').textContent = line.name;
+    this.loaderEl.querySelector('#loader-line').textContent = `Park ${line.num} · ${line.alt} m · ${line.features.length} features`;
   }
 
-  /** Fortschritt, Schritte und Feature-Liste animieren */
+  /** Fortschritt und Schritte animieren */
   _runLoader() {
     const fill = this.loaderEl.querySelector('#loader-fill');
     const pct = this.loaderEl.querySelector('#loader-pct');
     const step = this.loaderEl.querySelector('#loader-step');
-    const items = [...this.loaderEl.querySelectorAll('.loader__list li')];
     this.loaderEl.querySelector('#loader-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
-    items.forEach((li) => li.classList.remove('is-done'));
     const duration = reducedMotion() ? 600 : LOAD_MS;
     return new Promise((resolve) => {
       const t0 = performance.now();
@@ -477,7 +475,6 @@ export class Menu {
         fill.style.transform = `scaleX(${shown.toFixed(3)})`;
         pct.textContent = `${String(Math.round(shown * 100)).padStart(2, '0')} %`;
         step.textContent = LOAD_STEPS[Math.min(LOAD_STEPS.length - 1, Math.floor(k * LOAD_STEPS.length))];
-        items.forEach((li, i) => li.classList.toggle('is-done', k > (i + 1) / (items.length + 1)));
         if (k < 1) requestAnimationFrame(tick);
         else setTimeout(resolve, 180);
       };

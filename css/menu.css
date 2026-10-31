@@ -2048,21 +2048,16 @@ button {
 /* Key Art liegt hinter Text und Balken */
 .loader__art { position: absolute; inset: 0; z-index: 0; }
 .loader__scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ls-sun { fill: var(--mood-c); opacity: .85; }
-.ls-far { fill: var(--mood-ink); opacity: .4; }
-.ls-cap { fill: var(--snow); opacity: .55; }
-.ls-mid { fill: var(--mood-ink); opacity: .72; }
-.ls-trees path { fill: var(--mood-ink); }
+.ls-sun { fill: var(--mood-c); opacity: .7; }
+.ls-far { fill: var(--mood-ink); opacity: .45; }
 .ls-slope { fill: var(--snow); }
-.ls-post { stroke: var(--ink); stroke-width: 10; }
-.ls-tube { stroke: var(--signal); stroke-width: 22; stroke-linecap: round; }
 
 #loader-rider {
   position: absolute;
-  right: 4%;
-  bottom: 18%;
-  width: min(52vw, 820px);
-  height: min(78vh, 760px);
+  right: 6%;
+  bottom: 16%;
+  width: min(46vw, 720px);
+  height: min(70vh, 680px);
 }
 
 .loader > :not(.loader__art) { position: relative; z-index: 1; }
@@ -2096,41 +2091,21 @@ button {
   margin: 6px 0 0;
   font-family: var(--f-display);
   font-weight: 400;
-  font-size: min(14vw, 26vh);
+  font-size: min(11vw, 20vh);
   line-height: .9;
   text-transform: uppercase;
   transform: skewX(-8deg);
   transform-origin: left bottom;
-  text-shadow: 6px 6px 0 var(--mood-ink);
+  text-shadow: 5px 5px 0 var(--mood-ink);
 }
 
 .loader__sub {
-  margin: 10px 0 16px;
-  font-family: var(--f-display);
-  font-size: clamp(1.2rem, 2vw, 1.8rem);
-  text-transform: uppercase;
-  transform: skewX(-8deg);
+  margin: 12px 0 0;
+  font-size: 11px;
+  opacity: .8;
 }
 
-.loader__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 10px;
-}
-
-.loader__list li {
-  padding: 4px 10px;
-  border: 1.5px solid var(--snow);
-  border-radius: 999px;
-  opacity: .35;
-  transition: opacity .2s linear, background .2s linear;
-}
-
-.loader__list li.is-done { opacity: 1; background: rgba(17, 17, 17, .35); }
+.loader__brand { font-weight: 700; letter-spacing: .2em; }
 
 .loader__foot { color: var(--ink); }
 
@@ -2144,7 +2119,7 @@ button {
 /* Fortschritt als Strichcode-Balken */
 .loader__bar {
   position: relative;
-  height: 22px;
+  height: 12px;
   border: 2px solid var(--ink);
   border-radius: 999px;
   background: var(--snow);
@@ -2552,8 +2527,7 @@ button {
     height: 44vh;
   }
   .loader__main { padding-top: 2vh; }
-  .loader__title { font-size: 21vw; }
-  .loader__list li { padding: 3px 8px; }
+  .loader__title { font-size: 17vw; }
 
   /* Account: etwas mehr Luft unten (Leiste) */
   .acc { padding: var(--gutter); }
@@ -2649,8 +2623,7 @@ button {
 
   /* Ladebildschirm */
   .loader__main { padding-top: 0; }
-  .loader__title { font-size: 20vh; }
-  .loader__list { display: none; }
+  .loader__title { font-size: 16vh; }
   #loader-rider { height: 80vh; bottom: 10%; }
 }
 
