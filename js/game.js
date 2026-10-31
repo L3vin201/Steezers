@@ -277,8 +277,19 @@ export class Game {
     this.liftChair.rotation.y = fr.yaw;
     // leichtes Schaukeln
     this.liftChair.rotation.x = Math.sin(this.liftT * 1.4) * 0.03;
-    const seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(fr.dir, 0.2);
-    this.player.seatAt(seat, fr.yaw, this.liftT);
+    let seat;
+    if (lift.type === 'tbar') {
+      // Schlepplift: Fahrer steht auf dem Schnee vor dem Bügel
+      const fx = grip.x + fr.dir.x * 0.3;
+      const fz = grip.z + fr.dir.z * 0.3;
+      const n = this._tmpN || (this._tmpN = new THREE.Vector3());
+      const gy = this.player.groundAt(fx, fz, grip.y, n);
+      this.player.tbarAt(new THREE.Vector3(fx, gy, fz), n, fr.yaw, this.liftT);
+      seat = new THREE.Vector3(fx, gy + 1.0, fz);
+    } else {
+      seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(fr.dir, 0.2);
+      this.player.seatAt(seat, fr.yaw, this.liftT);
+    }
     this.hud.setLiftProgress(k);
 
     // Kamera: fest am Sessel (kein Nachziehen), mehrere Einstellungen.

@@ -45,6 +45,16 @@ export const MOODS = {
     exposure: 1.14,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
+  sunrise: {
+    label: 'Sunrise',
+    // Früher Morgen: rosa Horizont, tiefe Sonne seitlich vorne, lange Schatten
+    sky: { top: 0x2b4c8c, mid: 0x8f9fd6, horizon: 0xffb7a3, bottom: 0xf6d8d2, glow: 0xffc4a8, stars: 0, moon: 0 },
+    sun: { dir: [55, 16, -60], color: 0xffc9a8, intensity: 2.7 },
+    hemi: { sky: 0xa9b9ee, ground: 0xf6d6d0, intensity: 0.78 },
+    fog: { color: 0xf0d2cc, near: 130, far: 620 },
+    exposure: 1.12,
+    ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
+  },
   night: {
     label: 'Night',
     // Dunkler Himmel, viele Sterne, grosser Mond vor dem Fahrer; kaltes Mondlicht,
@@ -67,7 +77,9 @@ export const MOODS = {
  *   slope  Grundgefälle (m pro m)
  *   curve  Kurven der Pistenmitte: [Amplitude m, Wellenlänge m, Phase]
  *   sides  'trees' (Wald dicht am Rand), 'bowl' (Schneewände), 'open' (weit, wenig Bäume)
- *   lift   Seite des Sessellifts (-1 links, 1 rechts)
+ *   lift   Seite des Lifts (-1 links, 1 rechts)
+ *   liftType 'chair' (Sessellift, Standard) oder 'tbar' (Schlepplift)
+ *   inrun  [von, bis, Gefälle]: langer, steiler Anlauf (Schanze)
  */
 const K = {
   S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 10 },
@@ -76,6 +88,7 @@ const K = {
   XL: { height: 3.8, length: 10, width: 12, landing: 60, speed: 14 },
   XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 15 },
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 16 },
+  GIANT: { height: 8, length: 20, width: 20, landing: 120, speed: 21 },
 };
 const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -223,6 +236,28 @@ export const LINES = [
       kicker('k4', '09', 'Kicker XXL', 'XXL', 750),
       kicker('k5', '10', 'Mega Kicker', 'MEGA', 920),
       rail('r4', '11', 'Night Rail', 1028, 28, 0, { height: 0.85 }),
+    ],
+  },
+  {
+    id: 'bigair',
+    num: '05',
+    name: 'Adlerhorst',
+    mood: 'sunrise',
+    style: 'Big air',
+    level: 'Pro',
+    alt: 2560,
+    desc: 'One steep in-run from the start tower, one giant jump. Go big, stomp it, take the T-bar back up.',
+    width: 34,
+    slope: 0.18,
+    curve: [],
+    sides: 'open',
+    lift: -1,
+    liftType: 'tbar',
+    inrun: [12, 210, 0.52],
+    finish: 470,
+    end: 560,
+    features: [
+      kicker('k1', '01', 'Giant Kicker', 'GIANT', 262),
     ],
   },
 ];

@@ -72,7 +72,7 @@ js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes)
 js/post.js        Nachbearbeitung je Grafikstufe: Bloom, Farbkorrektur je Park, Vignette, GTAO
 js/sfx.js         Spielsounds, beim Start physikalisch berechnet (Metall, Schnee, Grinden)
 js/village.js     Start- und Zielbereich je Park: Restaurant, Hütten, Container-Bar, Lodge, Sternwarte …
-js/lift.js        4er-Sessellift entlang dem Pistenrand: Masthöhen aus dem Gelände, Winkelmasten, Stationen, Einstiegsbereich, synchrone Liftfahrt
+js/lift.js        Lifte: 4er-Sessellift oder Schlepplift (Adlerhorst) entlang dem Pistenrand: Masthöhen aus dem Gelände, Winkelmasten, Stationen, Einstiegsbereich, synchrone Liftfahrt
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-/Statistik-Abgleich, Freunde
 js/stats.js       Statistiken des Fahrers (Runs, Tricks, Airtime, Rails, Distanz, Topspeed …)
 js/friends-ui.js  Freunde-Seite: Suche, Anfragen, Liste, Vergleich der Statistiken, Party (bald)

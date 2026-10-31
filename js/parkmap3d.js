@@ -18,6 +18,7 @@ const PEAKS = [
   { x: -55, z: -140, h: 160, sx: 74, sz: 66 },
   { x: 68, z: -122, h: 138, sx: 70, sz: 62 },
   { x: 182, z: -142, h: 172, sx: 72, sz: 64 },
+  { x: -262, z: -30, h: 92, sx: 40, sz: 52 },   // Schanzenhang vorne links (Adlerhorst)
 ];
 
 // Je Line: Gipfel, an dem sie startet, und seitliche Schwingung der Piste
@@ -26,6 +27,7 @@ const LINE_LAYOUT = {
   eisbach: { peak: 1, swing: -12, endX: -48 },
   bigsky: { peak: 2, swing: 16, endX: 62 },
   mondhorn: { peak: 3, swing: -14, endX: 168 },
+  bigair: { peak: 4, swing: 6, endX: -272 },
 };
 
 const LAKE = { x: -205, z: 95, r: 55 };
