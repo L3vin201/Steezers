@@ -50,8 +50,8 @@ export const MOODS = {
     // Dunkler Himmel, viele Sterne, grosser Mond vor dem Fahrer; kaltes Mondlicht,
     // die Piste ist mit Flutlicht-Laternen beleuchtet
     sky: { top: 0x04071a, mid: 0x0f1840, horizon: 0x2c3c74, bottom: 0x161d3c, glow: 0xdde6ff, stars: 2, moon: 1 },
-    sun: { dir: [-20, 13, -80], color: 0xa9b8ff, intensity: 1.05 }, // tief über dem Tal: beim Fahren im Bild
-    hemi: { sky: 0x5b70c4, ground: 0x1d2448, intensity: 1.3 },
+    sun: { dir: [-20, 13, -80], color: 0xa9b8ff, intensity: 0.75 }, // tief über dem Tal: beim Fahren im Bild
+    hemi: { sky: 0x5b70c4, ground: 0x1d2448, intensity: 0.7 },
     fog: { color: 0x131b3a, near: 70, far: 430 },
     exposure: 1.38,
     lamps: true,

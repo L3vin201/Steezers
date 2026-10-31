@@ -122,14 +122,38 @@ class AudioEngine {
     this.rideSki.gain.value = 0;
     loop().connect(this.rideSkiFilter).connect(this.rideSki).connect(this.sfx);
 
-    // Rail/Box: metallisches Schleifen (resonanter Bandpass + leichtes Pulsieren)
-    this.rideRailFilter = ctx.createBiquadFilter();
-    this.rideRailFilter.type = 'bandpass';
-    this.rideRailFilter.frequency.value = 1600;
-    this.rideRailFilter.Q.value = 9;
-    this.rideRail = ctx.createGain();
-    this.rideRail.gain.value = 0;
-    loop().connect(this.rideRailFilter).connect(this.rideRail).connect(this.sfx);
+    // Rail: metallisches Schleifen – Rauschen durch mehrere schmale Resonatoren
+    // (unharmonische Teiltöne eines Stahlrohrs), dazu ein rauhes Kratzen
+    this.grind = {};
+    const resonators = (freqs, q, gains) => {
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      const src = loop();
+      freqs.forEach((f, i) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = f;
+        bp.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.value = gains[i];
+        src.connect(bp).connect(g).connect(out);
+      });
+      // unruhige Lautstärke (Rattern über Schweissnähte und Schnee)
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sawtooth';
+      lfo.frequency.value = 13;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.25;
+      const am = ctx.createGain();
+      am.gain.value = 0.75;
+      lfo.connect(depth).connect(am.gain);
+      lfo.start();
+      out.connect(am).connect(this.sfx);
+      return { out, lfo };
+    };
+    this.grind.rail = resonators([1180, 2650, 4100, 6900], 28, [1.6, 1.1, 0.7, 0.4]);
+    this.grind.box = resonators([420, 780, 1500, 3200], 3, [0.9, 0.7, 0.45, 0.25]);
+    this.grind.tube = resonators([190, 380, 640, 1300], 9, [1.4, 0.9, 0.5, 0.3]);
   }
 
   /**
@@ -143,7 +167,7 @@ class AudioEngine {
     if (!state) {
       this.rideWind.gain.setTargetAtTime(0, t, 0.15);
       this.rideSki.gain.setTargetAtTime(0, t, 0.1);
-      this.rideRail.gain.setTargetAtTime(0, t, 0.1);
+      for (const g of Object.values(this.grind)) g.out.gain.setTargetAtTime(0, t, 0.08);
       return;
     }
     const v = Math.min(1, state.speed / 22);
@@ -152,17 +176,70 @@ class AudioEngine {
     const ski = state.ground ? Math.min(1, state.speed / 10) * (0.08 + state.skid * 0.45) : 0;
     this.rideSki.gain.setTargetAtTime(ski, t, 0.04);
     this.rideSkiFilter.frequency.setTargetAtTime(2400 - state.skid * 1400, t, k);
-    const rail = state.rail ? 0.12 + Math.min(1, state.speed / 12) * 0.12 : 0;
-    this.rideRail.gain.setTargetAtTime(rail, t, 0.03);
-    this.rideRailFilter.frequency.setTargetAtTime(state.rail === 'box' ? 700 : 1700, t, k);
+    const amp = 0.1 + Math.min(1, state.speed / 12) * 0.14;
+    for (const [kind, g] of Object.entries(this.grind)) {
+      g.out.gain.setTargetAtTime(state.rail === kind ? amp * (kind === 'rail' ? 0.9 : 1.3) : 0, t, 0.03);
+      g.lfo.frequency.setTargetAtTime(6 + state.speed * 1.4, t, k);
+    }
   }
 
-  /** Landung: dumpfer Schlag + Schneeknirschen, je nach Aufprall lauter */
+  /**
+   * Landung: tiefer "Wumms" (Körper + Ski auf Schnee), kurzes Klatschen der
+   * Ski und knirschender Schnee aus vielen kleinen Körnern. Je härter, desto
+   * lauter und tiefer.
+   */
   land(impact) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const s = Math.min(1, impact / 12);
-    this._tone({ from: 120, to: 50, dur: 0.18, gain: 0.15 + s * 0.35 });
-    this._noiseBurst({ dur: 0.22 + s * 0.15, gain: 0.12 + s * 0.3, type: 'lowpass', freq: 1800, toFreq: 500 });
+    this._tone({ from: 95 - s * 25, to: 38, dur: 0.22 + s * 0.12, gain: 0.25 + s * 0.4 });
+    this._noiseBurst({ dur: 0.16 + s * 0.12, gain: 0.25 + s * 0.35, type: 'lowpass', freq: 520, toFreq: 140, q: 0.7 });
+    this._noiseBurst({ dur: 0.035, gain: 0.12 + s * 0.12, type: 'bandpass', freq: 2600, q: 1.5 }); // Ski klatschen
+    this._crunch(0.02, 0.18 + s * 0.2, 10 + Math.round(s * 14), 0.05 + s * 0.06);
+  }
+
+  /** Schneeknirschen: viele winzige, zufällige Rausch-Körner */
+  _crunch(at, dur, grains, gain) {
+    for (let i = 0; i < grains; i++) {
+      const tt = at + Math.random() * dur;
+      this._noiseBurst({ dur: 0.012 + Math.random() * 0.02, gain: gain * (0.5 + Math.random()), type: 'bandpass', freq: 1800 + Math.random() * 3800, q: 2.5, at: tt });
+    }
+  }
+
+  /** Aufsetzen auf Rail/Box/Tube: Klang je nach Material */
+  hit(kind) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (kind === 'rail') {
+      // Stahlrohr: unharmonische Teiltöne, klingen kurz nach
+      [[1180, 0.12, 0.5], [2650, 0.08, 0.35], [4100, 0.05, 0.25], [6900, 0.03, 0.15]].forEach(([f, g, d]) => this._tone({ from: f, dur: d, gain: g }));
+      this._noiseBurst({ dur: 0.04, gain: 0.2, type: 'bandpass', freq: 3500, q: 2 });
+      this._tone({ from: 140, to: 70, dur: 0.09, gain: 0.18 });
+    } else if (kind === 'tube') {
+      // hohles Kunststoffrohr: dumpfer "Bong"
+      this._tone({ from: 210, to: 160, dur: 0.3, gain: 0.3 });
+      this._tone({ from: 430, to: 380, dur: 0.18, gain: 0.1 });
+      this._noiseBurst({ dur: 0.07, gain: 0.18, type: 'lowpass', freq: 900 });
+    } else {
+      // Box: Kunststoffdeck auf Holz – trockenes Klopfen
+      this._noiseBurst({ dur: 0.06, gain: 0.3, type: 'bandpass', freq: 850, q: 2 });
+      this._tone({ from: 160, to: 90, dur: 0.11, gain: 0.25 });
+      this._noiseBurst({ dur: 0.03, gain: 0.1, type: 'bandpass', freq: 3200, q: 2, at: 0.01 });
+    }
+  }
+
+  /** Absprung von der Rail: kurzes Abklacken, beim Stahl ein Nachklingen */
+  railOff(kind) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (kind === 'rail') {
+      this._tone({ from: 2650, dur: 0.25, gain: 0.04 });
+      this._tone({ from: 1180, dur: 0.35, gain: 0.05 });
+    }
+    this._noiseBurst({ dur: 0.03, gain: 0.12, type: 'bandpass', freq: 2200, q: 2 });
+  }
+
+  /** Swap auf der Rail: Kratzen der Ski */
+  swap(kind) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._noiseBurst({ dur: 0.09, gain: 0.12, type: 'bandpass', freq: kind === 'rail' ? 3000 : 1200, toFreq: kind === 'rail' ? 1800 : 700, q: 3 });
   }
 
   /** Atmosphäre ein-/ausblenden (z. B. später im Spiel) */
@@ -251,9 +328,15 @@ class AudioEngine {
         this._noiseBurst({ dur: 0.06, gain: 0.12, type: 'bandpass', freq: 2500, q: 4 });
         break;
       case 'crash':
-        this._tone({ from: 90, to: 40, dur: 0.35, gain: 0.4 });
-        this._noiseBurst({ dur: 0.6, gain: 0.35, type: 'lowpass', freq: 1400, toFreq: 300 });
-        this._noiseBurst({ dur: 0.25, gain: 0.15, type: 'bandpass', freq: 600, q: 1.2, at: 0.18 });
+        // Aufprall, dann ein paar Überschläge im Schnee und Ausrutschen
+        this._tone({ from: 85, to: 36, dur: 0.35, gain: 0.45 });
+        this._noiseBurst({ dur: 0.25, gain: 0.35, type: 'lowpass', freq: 600, toFreq: 160 });
+        for (const [at, g] of [[0.32, 0.25], [0.58, 0.16], [0.8, 0.1]]) {
+          this._tone({ from: 75, to: 40, dur: 0.18, gain: g, at });
+          this._noiseBurst({ dur: 0.14, gain: g * 0.8, type: 'lowpass', freq: 700, toFreq: 220, at });
+        }
+        this._crunch(0.05, 0.9, 26, 0.07);
+        this._noiseBurst({ dur: 0.9, gain: 0.12, type: 'bandpass', freq: 1400, toFreq: 500, q: 0.8, at: 0.2 }); // Rutschen
         break;
       case 'trick':
         // Kurzer Zweiklang, wenn ein Trick zählt

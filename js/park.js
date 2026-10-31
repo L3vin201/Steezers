@@ -14,6 +14,7 @@ import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
+const DYE = 0x2f7fd6; // Markierungsfarbe der Shaper (Lip, Kanten, Knuckle)
 export const COLORS = {
   snow: 0xF2EFE8,
   ink: 0x111111,
@@ -286,7 +287,14 @@ function featureHeight(x, d, base) {
 
 /** Geländehöhe an (x, d). Die Piste (|x| < 17) ist quer flach. */
 // Seitenränder je nach Charakter der Line: [quadratisch, linear]
-const SIDES = { trees: [0.022, 0.14], bowl: [0.03, 0.42], open: [0.008, 0.06] };
+// Gelände neben der Piste: sanft ansteigende, wellige Hänge statt Wände.
+// rise: Anstieg pro Meter, far: zusätzlicher Anstieg weit draussen,
+// hill: Höhe der Hügel und Mulden
+const SIDES = {
+  trees: { rise: 0.1, far: 30, hill: 4.5 },
+  bowl: { rise: 0.2, far: 55, hill: 3.5 },
+  open: { rise: 0.05, far: 22, hill: 5.5 },
+};
 
 export function heightAt(x, d) {
   const u = x - centerX(d);            // seitlich relativ zur Pistenmitte
@@ -294,15 +302,19 @@ export function heightAt(x, d) {
   const half = halfAt(d);
   const a = Math.max(0, ax - half);
   const base0 = baseHeight(d);
-  const [q, l] = SIDES[LINE.sides] || SIDES.trees;
-  let h = (ax < half ? featureHeight(u, d, base0) : base0) + a * a * q + a * l;
-  const n = smooth(half + 2, half + 17, ax);
-  if (n > 0) {
-    h += n * (
-      Math.sin(x * 0.13 + d * 0.047) * 1.6 +
-      Math.sin(d * 0.11 - x * 0.071) * 1.1 +
-      Math.sin(x * 0.37 + d * 0.29) * 0.35
+  const S = SIDES[LINE.sides] || SIDES.trees;
+  let h = (ax < half ? featureHeight(u, d, base0) : base0);
+  if (a > 0) {
+    // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
+    const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
+    const rise = a * S.rise + S.far * smooth(30, 220, a);
+    const k = smooth(3, 45, a);
+    const hills = k * S.hill * (
+      Math.sin(x * 0.034 + d * 0.021) * 0.6 +
+      Math.sin(d * 0.043 - x * 0.027 + 1.3) * 0.45 +
+      Math.sin(x * 0.091 + d * 0.067) * 0.18
     );
+    h += berm + rise + hills + k * S.hill * 0.5;
   }
   return h;
 }
@@ -393,13 +405,56 @@ function snowMaterial(bump, { corduroy = false } = {}) {
   return mat;
 }
 
+// Flutlicht: weiche Lichtkegel auf Schnee und Features. Die nächsten Masten
+// zur Kamera werden jedes Frame in die Uniforms geschrieben.
+const LAMP_N = 10;
+const lampUniforms = {
+  lampPos: { value: Array.from({ length: LAMP_N }, () => new THREE.Vector4(0, -9999, 0, 0)) },
+  lampColor: { value: new THREE.Color(0xffe9cc) },
+  lampOn: { value: 0 },
+};
+let lampSpots = [];
+
+/** Lichtkegel in ein Material einbauen (behält vorhandene Shader-Anpassungen) */
+function addLampPools(mat) {
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+    ? mat.customProgramCacheKey.bind(mat) : () => '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    Object.assign(sh.uniforms, lampUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLampWorld;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform vec4 lampPos[${LAMP_N}];
+        uniform vec3 lampColor;
+        uniform float lampOn;
+        varying vec3 vLampWorld;`)
+      .replace('#include <opaque_fragment>', `
+        if (lampOn > 0.0) {
+          float L = 0.0;
+          for (int i = 0; i < ${LAMP_N}; i++) {
+            vec3 dv = vLampWorld - lampPos[i].xyz;
+            float dd = dot(dv.xz, dv.xz);
+            L += lampPos[i].w * exp(-dd / 120.0) * (1.0 - smoothstep(4.0, 12.0, abs(dv.y)));
+          }
+          outgoingLight += diffuseColor.rgb * lampColor * L * lampOn;
+        }
+        #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => prevKey() + '-lamps';
+  return mat;
+}
+
 function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   return {
-    snow: snowMaterial(bump, { corduroy: true }),
-    snowPlain: snowMaterial(bump),
-    feature: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 }),
+    snow: addLampPools(snowMaterial(bump, { corduroy: true })),
+    snowPlain: addLampPools(snowMaterial(bump)),
+    feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
     railPaint: new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.28, metalness: 0.75 }), // abgefahrener Stahl
@@ -417,11 +472,11 @@ function makeMaterials() {
 
 function buildTerrain(mats) {
   // Raster in Pistenkoordinaten (u quer, d längs), dann auf die Pistenmitte gelegt
-  const side = LINE.half + 110;
+  const side = LINE.half + 260;
   const dFrom = -150;
   const dTo = LINE.end + 300;
   const L = dTo - dFrom;
-  const segX = 128;
+  const segX = 168;
   const segZ = Math.round(L / 1.1); // ~1 m: Tischkanten und Knuckles bleiben scharf
   const geo = new THREE.PlaneGeometry(2, L, segX, segZ);
   geo.rotateX(-Math.PI / 2);
@@ -545,7 +600,7 @@ function buildKicker(f, mats) {
   const cSnow = new THREE.Color(COLORS.snow);
   const cSide = new THREE.Color(COLORS.snow).multiplyScalar(0.94);
   // Übergang (Transition): Kreisbogen-ähnlich, Absprung ~28° zum Hang.
-  // Seitenwände schräg wie gebauter Schnee. Keine Farbmarkierungen.
+  // Seitenwände schräg wie gebauter Schnee.
   const geo = rampGeometry({
     dStart: f.lip - f.length,
     length: f.length,
@@ -561,6 +616,28 @@ function buildKicker(f, mats) {
   mesh.receiveShadow = true;
   mesh.userData.feature = f;
   group.add(mesh);
+
+  // Blaue Farblinien wie in echten Parks: quer über die Kante, entlang der
+  // beiden Absprungkanten und quer über den Knuckle (Ende des Tisches)
+  const dye = new THREE.Color(DYE);
+  const kc = kickerCurve(f);
+  const prof = (u) => f.height * Math.pow(Math.max(0, u), kc);
+  const line = (dStart, length, width, xOff, profileFn) => {
+    const m = new THREE.Mesh(rampGeometry({
+      dStart, length, width, segs: Math.max(2, Math.round(length * 2)),
+      x: (d) => centerX(d) + f.x + xOff,
+      profileFn, colorFn: () => dye, bury: 0.03,
+    }), mats.feature);
+    m.receiveShadow = true;
+    group.add(m);
+  };
+  line(f.lip - 0.45, 0.4, f.width - 0.5, 0, (t) => prof((f.length - 0.45 + 0.4 * t) / f.length) + 0.02);
+  const sideLen = f.length * 0.8;
+  for (const sx of [-1, 1]) {
+    line(f.lip - sideLen, sideLen - 0.1, 0.16, sx * (f.width / 2 - 0.3), (t) => prof((f.length - sideLen + (sideLen - 0.1) * t) / f.length) + 0.02);
+  }
+  const dk = f.lip + kickerGap(f) - 0.5;
+  line(dk, 0.35, f.width - 0.5, 0, () => heightAt(centerX(dk) + f.x, dk) - baseHeight(dk) + 0.025);
   return { group, colliders: [mesh] };
 }
 
@@ -819,30 +896,59 @@ function canvasTexture(w, h, draw) {
 }
 
 function treeGeometry() {
+  // Fichte: schlanker Stamm, sieben leicht unregelmässige Etagen, die nach
+  // oben schmaler werden; auf jeder Etage liegt etwas Schnee
   const parts = [];
-  const pine = new THREE.Color(COLORS.pine);
-  const ink = new THREE.Color(COLORS.ink);
-  const paint = (geo, color) => {
+  const r = rng(77);
+  const pine = new THREE.Color(0x1d3a2c);
+  const pineDark = new THREE.Color(0x132a20);
+  const bark = new THREE.Color(0x3a2a20);
+  const snow = new THREE.Color(0xf4f6fb);
+  const paint = (geo, color, shade = null) => {
     const n = geo.attributes.position.count;
     const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) arr.set([color.r, color.g, color.b], i * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      c.copy(color);
+      // unten an jeder Etage dunkler (Schatten unter den Ästen)
+      if (shade) c.lerp(shade, geo.attributes.position.getY(i) < shade.y ? 0.7 : 0);
+      arr.set([c.r, c.g, c.b], i * 3);
+    }
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  const snow = new THREE.Color(0xffffff);
-  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 1.4, 6);
-  trunk.translate(0, 0.7, 0);
-  parts.push(paint(trunk, ink));
-  for (const [r, h, y] of [[1.9, 2.6, 1.1], [1.45, 2.3, 2.3], [0.95, 2.1, 3.4]]) {
-    const cone = new THREE.ConeGeometry(r, h, 8, 1);
+  const jitter = (geo, amt) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getX(i)) + Math.abs(p.getZ(i)) < 0.01) continue; // Spitze
+      const k = 1 + (r() - 0.5) * amt;
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * k);
+    }
+    return geo;
+  };
+  const trunk = new THREE.CylinderGeometry(0.1, 0.17, 1.6, 6);
+  trunk.translate(0, 0.8, 0);
+  parts.push(paint(trunk, bark));
+  const tiers = 7;
+  for (let i = 0; i < tiers; i++) {
+    const k = i / (tiers - 1);
+    const rad = 1.75 * (1 - k * 0.8);
+    const h = 1.5 - k * 0.35;
+    const y = 0.9 + i * 0.88;
+    const cone = jitter(new THREE.ConeGeometry(rad, h, 9, 1).toNonIndexed(), 0.22);
     cone.translate(0, y + h / 2, 0);
-    parts.push(paint(cone, pine));
-    // Schneekappe: etwas kleinerer, flacher Kegel oben auf jeder Etage
-    const cap = new THREE.ConeGeometry(r * 0.72, h * 0.42, 8, 1);
-    cap.translate(0, y + h - h * 0.21 + 0.04, 0);
+    const sh = pineDark.clone();
+    sh.y = y + 0.18;
+    parts.push(paint(cone, pine, sh));
+    const cap = jitter(new THREE.ConeGeometry(rad * 0.62, h * 0.38, 9, 1).toNonIndexed(), 0.25);
+    cap.translate(0, y + h * 0.81 + 0.03, 0);
     parts.push(paint(cap, snow));
   }
-  return mergeGeometries(parts);
+  return mergeGeometries(parts.map((g) => {
+    g.deleteAttribute('uv');
+    return g.index ? g.toNonIndexed() : g;
+  }));
 }
 
 /**
@@ -851,6 +957,9 @@ function treeGeometry() {
  * Lift-Schneise, Start und Zielbereich bleiben frei.
  */
 function buildTrees(mats, max, lift) {
+  // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
+  // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
+  // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
   const geo = treeGeometry();
   const mesh = new THREE.InstancedMesh(geo, mats.tree, max);
   const r = rng(1312);
@@ -861,40 +970,51 @@ function buildTrees(mats, max, lift) {
   const up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color();
   const style = LINE.sides;
-  const gapIn = style === 'trees' ? 1.5 : style === 'bowl' ? 9 : 16; // Abstand vom Pistenrand
-  const spread = style === 'open' ? 90 : 70;
-  const skip = style === 'open' ? 0.55 : 0;                           // offen: lichter Wald
-  const treeLine = style === 'trees' ? 16 : 10;                       // m über der Piste
-  let i = 0;
-  let guard = 0;
-  while (i < max && guard++ < max * 25) {
-    const d = -140 + r() * (LINE.end + 260);
+  const groups = style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
+  const near = style === 'trees' ? 6 : 14;                            // nächster Abstand zum Pistenrand
+  const treeLine = style === 'bowl' ? 22 : 30;                         // m über der Piste
+  const okAt = (x, d) => {
     const half = halfAt(d);
-    const sideSign = r() < 0.5 ? -1 : 1;
-    // Dichter nahe der Piste, lichter weiter oben am Hang
-    const u = sideSign * (half + gapIn + Math.pow(r(), 1.7) * spread);
-    const x = centerX(d) + u;
-    if (r() < skip) continue;
-    if (lift && lift.near(x, d, 7)) continue;                          // Liftschneise frei
-    if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) continue; // Einstiegsbereich frei
-    if (d > -45 && d < 15 && Math.abs(u) < half + 20) continue;        // Startbereich
-    if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 6) continue; // Zielbereich
-    // Baumgrenze: Wald nur am Fuss der Hänge, nicht oben in den Flanken
-    // und nicht in Steilhängen (wie in echten Skigebieten)
-    const h = heightAt(x, d);
-    const rise = h - baseHeight(d);
-    if (r() < smooth(treeLine * 0.45, treeLine, rise)) continue;
+    const u = x - centerX(d);
+    if (Math.abs(u) < half + near) return false;
+    if (lift && lift.near(x, d, 7)) return false;
+    if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) return false;
+    if (d > -45 && d < 15 && Math.abs(u) < half + 20) return false;
+    if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 8) return false;
+    const rise = heightAt(x, d) - baseHeight(d);
+    if (rise > treeLine) return false;
     const steep = Math.abs(heightAt(x + 1.5, d) - heightAt(x - 1.5, d)) / 3;
-    if (steep > 0.75 || (steep > 0.5 && r() < 0.7)) continue;
-    const sc = 0.75 + r() * 1.0;
-    p.set(x, h - 0.2, -d);
+    return steep < 0.55;
+  };
+  let i = 0;
+  const plant = (x, d, sc) => {
+    if (i >= max || !okAt(x, d)) return;
+    p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
-    s.set(sc, sc * (0.9 + r() * 0.45), sc);
+    s.set(sc, sc * (0.85 + r() * 0.4), sc);
     mesh.setMatrixAt(i, m.compose(p, q, s));
-    // Leichte Variation: manche Tannen dunkler, manche verschneiter
-    tint.setRGB(1, 1, 1).multiplyScalar(0.8 + r() * 0.45);
+    tint.setRGB(1, 1, 1).multiplyScalar(0.85 + r() * 0.3);
     mesh.setColorAt(i, tint);
     i++;
+  };
+  for (let g = 0; g < groups; g++) {
+    const d = -120 + r() * (LINE.end + 220);
+    const side = r() < 0.5 ? -1 : 1;
+    const cx = centerX(d) + side * (halfAt(d) + near + 4 + Math.pow(r(), 1.4) * 150);
+    const n = 3 + Math.floor(r() * 12);
+    const R = 5 + n * 1.3;
+    // grosser Baum in der Mitte, kleinere aussen
+    for (let k = 0; k < n; k++) {
+      const ang = r() * Math.PI * 2;
+      const dist = Math.sqrt(r()) * R;
+      plant(cx + Math.cos(ang) * dist, d + Math.sin(ang) * dist, (1.15 - dist / R * 0.5) * (0.75 + r() * 0.6));
+    }
+  }
+  // vereinzelte Bäume
+  for (let k = 0; k < groups * 1.5; k++) {
+    const d = -120 + r() * (LINE.end + 220);
+    const side = r() < 0.5 ? -1 : 1;
+    plant(centerX(d) + side * (halfAt(d) + near + r() * 170), d, 0.6 + r() * 0.8);
   }
   mesh.count = i;
   mesh.userData.max = i;
@@ -903,11 +1023,48 @@ function buildTrees(mats, max, lift) {
   return mesh;
 }
 
+/**
+ * Pistenstangen: schlanke orange Stangen mit schwarzem Band am Pistenrand,
+ * paarweise etwa alle 32 m (wie die Markierung echter Pisten).
+ */
+function buildPoles(lift) {
+  const geo = new THREE.CylinderGeometry(0.035, 0.04, 1.7, 6).toNonIndexed();
+  geo.translate(0, 0.85, 0);
+  const col = new Float32Array(geo.attributes.position.count * 3);
+  const orange = new THREE.Color(0xff5a1f);
+  const black = new THREE.Color(0x15161a);
+  for (let i = 0; i < geo.attributes.position.count; i++) {
+    const y = geo.attributes.position.getY(i);
+    const c = y > 1.25 && y < 1.5 ? black : orange;
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+  const spots = [];
+  for (let d = 8; d < LINE.finish - 5; d += 32) {
+    for (const side of [-1, 1]) {
+      const x = centerX(d) + side * (halfAt(d) + 1.4);
+      if (lift && lift.near(x, d, 0)) continue;
+      spots.push([x, d]);
+    }
+  }
+  const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  spots.forEach(([x, d], i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), (Math.sin(d * 1.7 + x) * 0.05));
+    m.compose(new THREE.Vector3(x, heightAt(x, d) - 0.15, -d), q, new THREE.Vector3(1, 1, 1));
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.castShadow = true;
+  return mesh;
+}
+
 /** Dunkle Felsen an den Hängen, halb im Schnee */
 function buildRocks(lift) {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({ color: 0x3b3f3d, roughness: 0.95, flatShading: true });
-  const COUNT = 140;
+  const COUNT = 70;
   const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
   const r = rng(777);
   const m = new THREE.Matrix4();
@@ -922,7 +1079,7 @@ function buildRocks(lift) {
     const x = centerX(d) + u;
     const size = 0.6 + r() * 2.4;
     if (lift && (lift.near(x, d, 10) || Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 6)) continue;
-    p.set(x, heightAt(x, d) - size * 0.45, -d);
+    p.set(x, heightAt(x, d) - size * 0.6, -d);
     q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
     sc.set(size * (0.8 + r() * 0.6), size * (0.5 + r() * 0.4), size * (0.8 + r() * 0.6));
     mesh.setMatrixAt(placed++, m.compose(p, q, sc));
@@ -938,7 +1095,7 @@ function buildRocks(lift) {
  * oben Schnee. Weiter entfernte Ketten blasser (Luftperspektive).
  */
 function mountainGeometry(rad, h, r) {
-  const geo = new THREE.ConeGeometry(rad, h, 9, 5);
+  const geo = new THREE.ConeGeometry(rad, h, 13, 7);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
@@ -962,7 +1119,7 @@ function mountainGeometry(rad, h, r) {
     const yAvg = (p2.getY(f) + p2.getY(f + 1) + p2.getY(f + 2)) / 3;
     const hRel = (yAvg + h / 2) / h;
     const steep = 1 - Math.abs(n2.getY(f));
-    const snowy = hRel > 0.45 + steep * 0.4 + (r() - 0.5) * 0.15 || steep < 0.35;
+    const snowy = hRel > 0.32 + steep * 0.35 + (r() - 0.5) * 0.15 || steep < 0.45;
     c.copy(snowy ? white : rock);
     for (let k = 0; k < 3; k++) cols.set([c.r, c.g, c.b], (f + k) * 3);
   }
@@ -974,8 +1131,8 @@ function buildMountains() {
   const group = new THREE.Group();
   const r = rng(4242);
   const layers = [
-    { count: 34, dist: [200, 320], haze: 0.15, fog: true },
-    { count: 40, dist: [360, 600], haze: 0.45, fog: false },
+    { count: 30, dist: [300, 440], haze: 0.22, fog: true },
+    { count: 40, dist: [480, 700], haze: 0.5, fog: false },
   ];
   const len = LINE.end + 600;
   for (const L of layers) {
@@ -1007,38 +1164,88 @@ function buildMountains() {
   return group;
 }
 
-// Laternen entlang der Piste (Abend/Nacht): leuchtender Kopf + weicher Lichthof
-function buildLamps(mats) {
+// Flutlichtmasten entlang der Piste (Abend/Nacht): schlanker Mast, Querträger
+// mit zwei Strahlern, die schräg auf die Piste zeigen. Das Licht selbst sind
+// weiche Kegel auf dem Schnee (siehe addLampPools), keine schwebenden Kugeln.
+function buildLamps(mats, lift) {
   const group = new THREE.Group();
-  const glowTex = canvasTexture(128, 128, (g, w, h) => {
+  const night = MOODS[LINE.mood].sky.moon;
+  const step = night ? 46 : 58;
+  const H = 12;
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.5 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.4, metalness: 0.5 });
+  const lensMat = new THREE.MeshBasicMaterial({ color: 0xfff1d8 });
+  const glowTex = canvasTexture(64, 64, (g, w, h) => {
     const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    grad.addColorStop(0, 'rgba(255,220,170,1)');
-    grad.addColorStop(0.25, 'rgba(255,190,120,0.55)');
-    grad.addColorStop(1, 'rgba(255,170,100,0)');
+    grad.addColorStop(0, 'rgba(255,240,215,0.9)');
+    grad.addColorStop(0.3, 'rgba(255,225,180,0.25)');
+    grad.addColorStop(1, 'rgba(255,220,170,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
   });
-  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
-  const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 6, 6);
-  const bulbGeo = new THREE.SphereGeometry(0.25, 10, 8);
-  const step = MOODS[LINE.mood].sky.moon ? 26 : 34; // Nachts dichteres Flutlicht
-  for (let d = 10; d <= LINE.finish + 60; d += step) {
-    for (const side of [-1, 1]) {
-      const half = halfAt(d);
-      const x = centerX(d) + side * (half + 3);
-      const y = heightAt(x, d);
-      const pole = new THREE.Mesh(poleGeo, mats.ink);
-      pole.position.set(x, y + 3, -d);
-      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-      bulb.position.set(x - side * 0.6, y + 6, -d);
-      const glow = new THREE.Sprite(glowMat);
-      glow.position.copy(bulb.position);
-      glow.scale.set(5, 5, 1);
-      group.add(pole, bulb, glow);
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: true, opacity: 0.8 });
+  const parts = { pole: [], head: [], lens: [] };
+  lampSpots = [];
+  let k = 0;
+  for (let d = 15; d <= LINE.end + 20; d += step) {
+    const side = k++ % 2 === 0 ? -1 : 1; // abwechselnd links und rechts
+    const half = halfAt(d);
+    const x = centerX(d) + side * (half + 4.5);
+    if (lift && lift.near(x, d, 2)) continue;
+    const y = heightAt(x, d);
+    const pole = new THREE.CylinderGeometry(0.11, 0.18, H, 8);
+    pole.translate(x, y + H / 2, -d);
+    parts.pole.push(pole);
+    const bar = new THREE.BoxGeometry(0.12, 0.12, 2.2);
+    bar.translate(x, y + H - 0.2, -d);
+    parts.pole.push(bar);
+    for (const dz of [-0.8, 0.8]) {
+      // Strahler: Gehäuse nach innen geneigt, helle Scheibe unten
+      const head = new THREE.BoxGeometry(0.7, 0.32, 0.55);
+      head.rotateZ(side * 0.55);
+      head.translate(x - side * 0.35, y + H - 0.45, -d + dz);
+      parts.head.push(head);
+      const lens = new THREE.PlaneGeometry(0.58, 0.45);
+      lens.rotateX(Math.PI / 2);
+      lens.rotateZ(side * 0.55);
+      lens.translate(x - side * 0.42, y + H - 0.62, -d + dz);
+      parts.lens.push(lens);
     }
+    const glow = new THREE.Sprite(glowMat);
+    glow.position.set(x - side * 0.4, y + H - 0.7, -d);
+    glow.scale.set(2.6, 2.6, 1);
+    group.add(glow);
+    // Lichtkegel auf der Piste, etwas zur Mitte hin
+    const sx = centerX(d) + side * half * 0.35;
+    lampSpots.push(new THREE.Vector3(sx, heightAt(sx, d), -d));
+  }
+  for (const [kk, mat] of [['pole', poleMat], ['head', headMat], ['lens', lensMat]]) {
+    const m = new THREE.Mesh(mergeGeometries(parts[kk]), mat);
+    m.castShadow = kk !== 'lens';
+    group.add(m);
   }
   return group;
+}
+
+// Ein echtes Licht am nächsten Mast: beleuchtet auch Fahrer, Rails und Bäume
+const lampLight = new THREE.PointLight(0xffe9cc, 0, 34, 1.4);
+
+/** Nächste Lichtkegel zur Kamera in die Uniforms */
+function updateLampPools(cam) {
+  if (!lampSpots.length || !cam) return;
+  const strength = MOODS[LINE.mood].sky.moon ? 0.9 : 0.55;
+  const sorted = lampSpots
+    .map((p) => ({ p, d: (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 }))
+    .sort((a, b) => a.d - b.d);
+  for (let i = 0; i < LAMP_N; i++) {
+    const v = lampUniforms.lampPos.value[i];
+    const e = sorted[i];
+    if (e) v.set(e.p.x, e.p.y, e.p.z, strength);
+    else v.set(0, -9999, 0, 0);
+  }
+  const n = sorted[0].p;
+  lampLight.position.lerp(new THREE.Vector3(n.x, n.y + 9, n.z), 0.15);
+  lampLight.intensity = strength * 55;
 }
 
 /**
@@ -1086,7 +1293,6 @@ export function buildPark(scene, quality) {
       if (built.rails) rails.push(...built.rails);
     }
 
-    if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats));
 
     lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
     root.add(lift.group);
@@ -1095,6 +1301,12 @@ export function buildPark(scene, quality) {
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
     root.add(buildRocks(lift));
+    root.add(buildPoles(lift));
+    lampSpots = [];
+    if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
+    lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
+    lampLight.intensity = 0;
+    if (MOODS[LINE.mood].lamps) root.add(lampLight);
 
     scene.add(root);
     setQuality(q);
@@ -1105,8 +1317,9 @@ export function buildPark(scene, quality) {
     trees.count = Math.min(Math.round(q.trees * 3.5), trees.userData.max);
   }
 
-  function update(dt) {
+  function update(dt, elapsed, camPos) {
     lift.update(dt);
+    if (lampUniforms.lampOn.value) updateLampPools(camPos);
   }
 
   function load(def) {

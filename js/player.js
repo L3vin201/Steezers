@@ -670,6 +670,7 @@ export class Player {
     this._q = new THREE.Quaternion();
     this._q2 = new THREE.Quaternion();
     this._ikT = new THREE.Vector3();
+    this._tmp2 = new THREE.Vector3();
     this._qCrash = new THREE.Quaternion();
     this._qFlat = new THREE.Quaternion();
     this._ikG = new THREE.Vector3();
@@ -825,7 +826,7 @@ export class Player {
     const rig = this.rig;
     const SEAT_HIPS = 0.62; // Hüftgelenk über dem Boden der Figur im Sitzen
     rig.root.position.set(seat.x, seat.y + 0.1 - SEAT_HIPS, seat.z);
-    rig.pivot.position.y = PIVOT_Y;
+    rig.pivot.position.set(0, PIVOT_Y, 0);
     // Figur schaut nach -Z → um 180° drehen, damit sie in Fahrtrichtung schaut
     rig.pivot.quaternion.setFromAxisAngle(UP, yaw + Math.PI);
     const pose = {
@@ -1322,6 +1323,7 @@ export class Player {
       this.switch = false;          // auf der Rail steckt alles in railOrient
       this.railOrient = orient;
       this.railTarget = orient;
+      this._railArmed = false;
       this.railInfo = {
         spinIn,
         startOrient: orient,
@@ -1370,11 +1372,18 @@ export class Player {
     this.railSpeed -= (r.kind === 'rail' ? T.railFriction : T.boxFriction) * dt;
     this.railS += this.railSpeed * dt;
 
-    // A/D antippen: 90° weiterdrehen (Swap); zweimal = Switch-up
-    const steerEdge = c.steer !== 0 && (this._prevSteer || 0) === 0;
-    if (steerEdge && Math.abs(this.railTarget - this.railOrient) < 0.2) {
+    // A/D antippen: 90° weiterdrehen (Swap); zweimal = Switch-up.
+    // A/D halten: dreht immer weiter (180, 270, 360 … auf der Rail), beim
+    // Loslassen wird die laufende Viertelumdrehung noch fertig gedreht.
+    // Lenken, das schon vor der Rail gehalten wurde, dreht nicht (erst loslassen)
+    if (c.steer === 0) this._railArmed = true;
+    const steerEdge = this._railArmed && c.steer !== 0 && (this._prevSteer || 0) === 0;
+    const left = Math.abs(this.railTarget - this.railOrient);
+    const sameDir = Math.sign(this.railTarget - this.railOrient) === -Math.sign(c.steer);
+    if ((steerEdge && left < 0.2) || (this._railArmed && c.steer !== 0 && !steerEdge && left < 0.35 && (left < 0.01 || sameDir))) {
       this.railTarget += -Math.sign(c.steer) * Math.PI / 2;
       info.turned += 1;
+      this.events.push({ type: 'railSwap', kind: r.kind });
     }
     const diff = this.railTarget - this.railOrient;
     this.railOrient += Math.sign(diff) * Math.min(Math.abs(diff), T.railTurnRate * dt);
@@ -1506,7 +1515,7 @@ export class Player {
       this._updateCrashVisual(dt);
       return;
     }
-    rig.pivot.position.y = PIVOT_Y;
+    rig.pivot.position.set(0, PIVOT_Y, 0);
 
     const upTarget = this.state === 'ground' ? this.normal : UP;
     const onRail = this.state === 'rail';
@@ -1524,7 +1533,14 @@ export class Player {
     q.copy(qAlign);
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
     q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch)));
-    if (this.state === 'ground') q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
+    if (this.state === 'ground') {
+      // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
+      // in der Spur bleiben und der Körper sich nach innen legt
+      this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
+      const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
+      rig.pivot.position.set(0, PIVOT_Y, 0).add(this._tmp).sub(feet);
+    }
     if (onRail) {
       // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
       q.multiply(this._q2.setFromAxisAngle(AXIS_X, -this.railPress * 0.24));
@@ -1693,6 +1709,8 @@ export class Player {
     rig.pivot.quaternion.copy(this._crashRot).slerp(q, kIn);
 
     // Hüfte sinkt zum Boden; beim Überschlag kurz etwas höher
+    rig.pivot.position.x = 0;
+    rig.pivot.position.z = 0;
     rig.pivot.position.y = lerp(PIVOT_Y, 0.24, ease(kFall)) + Math.sin(Math.min(1, tumble / (Math.PI * 2 || 1)) * Math.PI) * 0.35;
 
     // Glieder: erst abfangen (Arme vor), dann schlackern (langsam, nicht zappelig),
