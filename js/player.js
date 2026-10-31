@@ -457,6 +457,56 @@ export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
   let mixamo = false;
   riderModel.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
   riderModel.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+  if (mixamo) {
+    // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
+    // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
+    try {
+      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb$/, '_mask.png'));
+      tex.flipY = false;
+      tex.magFilter = tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.NoColorSpace;
+      riderModel.userData.mask = tex;
+    } catch (err) {
+      console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
+    }
+  }
+}
+
+// Farbzonen der Maske (Wert im Rotkanal) → Outfit
+const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
+// mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
+// Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask.py)
+const SLOT_REF = [1, 0.3197, 0.007, 0.0335, 0.0137, 0.9186, 0.2397, 0.0086, 0.524];
+
+/** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
+function recolorMaterial(mat, mask) {
+  const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.slotMask = { value: mask };
+    sh.uniforms.slotCol = { value: cols };
+    sh.uniforms.slotRef = { value: SLOT_REF };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D slotMask;
+        uniform vec3 slotCol[${SLOTS.length}];
+        uniform float slotRef[${SLOTS.length}];`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        {
+          int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          if (sid > 0 && sid < ${SLOTS.length}) {
+            float ref = slotRef[sid];
+            float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
+            float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            diffuseColor.rgb = slotCol[sid] * s;
+          }
+        }
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'rider-recolor';
+  return cols;
 }
 
 // --------------------------------------------------------------------------
@@ -550,19 +600,43 @@ function attachMixamo(rig) {
     list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
   }
 
+  const mask = riderModel.userData.mask;
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
     o.frustumCulled = false;
     if (o.material) {
+      o.material = o.material.clone();   // jeder Fahrer hat sein eigenes Outfit
       o.material.side = THREE.FrontSide;
       o.material.envMapIntensity = 0.6;
+      if (mask) rig.slotColors = recolorMaterial(o.material, mask);
     }
   });
   rig.root.add(model);
-  rig.helmet = new THREE.Group();   // Kopfbedeckung und Halstuch sind aufgemalt
-  rig.beanie = new THREE.Group();
-  rig.gaiter = new THREE.Group();
+
+  // Mütze und Halstuch als eigene Teile über dem Modell (Masse vom Modellkopf:
+  // Scheitel 1.71 m, Brille 1.53–1.59 m, Kopf ±0.105 m breit, ±0.13 m tief)
+  const M = rig.materials;
+  const headRest = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(rootInv, rig.head.matrixWorld));
+  const onHead = (x, y, z) => new THREE.Vector3(-x, y, -z).sub(headRest);   // Modellmass → Kopfgelenk (umgedreht)
+  const part = (parent, geo, mat, p, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(p);
+    m.scale.set(1, 1, sz);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const beanie = new THREE.Group();
+  part(beanie, clothTube([[0, 0.111], [0.05, 0.109], [0.095, 0.09], [0.13, 0.052], [0.15, 0.0]], 0, 0.15, { folds: 0.012, freq: 3 }), M.beanie, onHead(0, 1.588, 0.008), 1.2);
+  part(beanie, clothTube([[0, 0.116], [0.04, 0.114]], 0, 0.04, { folds: 0.02, freq: 0, seg: 48, rows: 2 }), M.beanie, onHead(0, 1.582, 0.008), 1.2);   // Umschlag
+  part(beanie, new THREE.SphereGeometry(0.042, 14, 10), M.beanie, onHead(0, 1.742, 0.008));                                                            // Bommel
+  const gaiter = new THREE.Group();
+  part(gaiter, clothTube([[0, 0.116], [0.035, 0.106], [0.07, 0.102], [0.095, 0.1]], 0, 0.095, { folds: 0.035, freq: 2 }), M.gaiter, onHead(0, 1.435, -0.012), 1.16);
+  rig.head.add(beanie, gaiter);
+  rig.helmet = new THREE.Group();   // Helm ist aufgemalt (wird über die Maske umgefärbt)
+  rig.beanie = beanie;
+  rig.gaiter = gaiter;
   rig.model = { root: model, bones: list };
   syncRig(rig);
 }
@@ -951,6 +1025,19 @@ export function applyOutfit(rig, o) {
   rig.beanie.visible = !helmet;
   (helmet ? M.helmet : M.beanie).color.setHex(o.headwear.color);
   if (rig.modelMats) for (const m of Object.values(rig.modelMats)) m.color.copy(M[m.userData.src].color);
+  if (rig.slotColors) {
+    // bemaltes Modell: Zonen der Maske umfärben. Bei der Mütze bekommt der
+    // aufgemalte Helm die Mützenfarbe (er schaut unten an den Ohren hervor)
+    const C = rig.slotColors;
+    C[1].setHex(o.jacket.color);
+    C[2].setHex(o.jacket.accent);
+    C[3].setHex(o.pants.color);
+    C[4].setHex(o.gloves.color);
+    C[5].setHex(o.headwear.color);
+    C[6].setHex(o.goggles.color);
+    C[7].setHex(o.goggles.frame);
+    C[8].setHex(o.skin.color);
+  }
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
