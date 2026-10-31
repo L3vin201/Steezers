@@ -35,6 +35,7 @@ export const TUNING = {
   gravity: 9.81,
   // Widerstände
   snowFriction: 0.045,  // Gleitreibung Ski auf Schnee (μ)
+  tuckOverspeed: 1.25,  // in der Hocke vor Kickern höchstens so viel schneller als ideal
   drag: 0.0048,         // Luftwiderstand aufrecht (k in a = k·v²)
   tuckDrag: 0.0028,     // in der Hocke
   // Kante / Kurven
@@ -1711,8 +1712,10 @@ export class Player {
     // das ideale Tempo gebracht (wie ein kurzes Anbremsen). Mit W: volles Risiko.
     if (vf > 0) {
       const f = this._nextKicker();
-      if (f && !tuck) {
-        const ideal = f.speed * 1.04;
+      if (f) {
+        // In der Hocke: mehr Tempo erlaubt (mehr Airtime), aber nie so viel,
+        // dass man über die ganze Landung ins Flache fliegt
+        const ideal = f.speed * (tuck ? T.tuckOverspeed : 1.04);
         if (vf > ideal) vf -= Math.min(vf - ideal, T.speedCheck * dt); // unauffällig, ohne die Ski quer zu stellen
       }
       // Schanzen-Anlauf: auch in der Hocke nie schneller als die Landung verträgt
