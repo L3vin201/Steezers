@@ -440,7 +440,7 @@ function addLampPools(mat) {
           for (int i = 0; i < ${LAMP_N}; i++) {
             vec3 dv = vLampWorld - lampPos[i].xyz;
             float dd = dot(dv.xz, dv.xz);
-            L += lampPos[i].w * exp(-dd / 120.0) * (1.0 - smoothstep(4.0, 12.0, abs(dv.y)));
+            L += lampPos[i].w * exp(-dd / 520.0) * (1.0 - smoothstep(4.0, 12.0, abs(dv.y)));
           }
           outgoingLight += diffuseColor.rgb * lampColor * L * lampOn;
         }
@@ -1228,7 +1228,7 @@ function buildLamps(mats, lift) {
   const H = 12;
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.5 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.4, metalness: 0.5 });
-  const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1d8).multiplyScalar(4) }); // hell genug für Bloom
+  const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1d8).multiplyScalar(2.2) }); // hell genug für Bloom
   const glowTex = canvasTexture(64, 64, (g, w, h) => {
     const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     grad.addColorStop(0, 'rgba(255,240,215,0.9)');
@@ -1282,25 +1282,31 @@ function buildLamps(mats, lift) {
   return group;
 }
 
-// Ein echtes Licht am nächsten Mast: beleuchtet auch Fahrer, Rails und Bäume
-const lampLight = new THREE.PointLight(0xffe9cc, 0, 34, 1.4);
+// Ein echtes Licht über der Kamera, so hell wie das Flutlicht an dieser Stelle:
+// beleuchtet Fahrer, Rails und Bäume, ohne von Mast zu Mast zu springen
+const lampLight = new THREE.PointLight(0xffe9cc, 0, 30, 1.6);
+const LAMP_FADE = [130, 190]; // Lichtkegel blenden mit der Entfernung weich aus (m)
+const POOL_R2 = 520;          // Grösse eines Lichtkegels (wie im Shader)
 
-/** Nächste Lichtkegel zur Kamera in die Uniforms */
+/** Nächste Lichtkegel zur Kamera in die Uniforms (weich ein- und ausgeblendet) */
 function updateLampPools(cam) {
   if (!lampSpots.length || !cam) return;
-  const strength = MOODS[LINE.mood].sky.moon ? 0.9 : 0.55;
+  const strength = MOODS[LINE.mood].sky.moon ? 0.2 : 0.16;
   const sorted = lampSpots
-    .map((p) => ({ p, d: (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 }))
+    .map((p) => ({ p, d: Math.sqrt((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2) }))
     .sort((a, b) => a.d - b.d);
+  let here = 0;
   for (let i = 0; i < LAMP_N; i++) {
     const v = lampUniforms.lampPos.value[i];
     const e = sorted[i];
-    if (e) v.set(e.p.x, e.p.y, e.p.z, strength);
-    else v.set(0, -9999, 0, 0);
+    if (!e) { v.set(0, -9999, 0, 0); continue; }
+    // Wer neu dazukommt oder rausfällt, ist so weit weg, dass sein Gewicht ~0 ist
+    const w = strength * (1 - smooth(LAMP_FADE[0], LAMP_FADE[1], e.d));
+    v.set(e.p.x, e.p.y, e.p.z, w);
+    here += w * Math.exp(-(e.d * e.d) / POOL_R2);
   }
-  const n = sorted[0].p;
-  lampLight.position.lerp(new THREE.Vector3(n.x, n.y + 9, n.z), 0.15);
-  lampLight.intensity = strength * 55;
+  lampLight.position.set(cam.x, cam.y + 7, cam.z);
+  lampLight.intensity += (Math.min(1, here / strength) * 8 - lampLight.intensity) * 0.05;
 }
 
 /**
