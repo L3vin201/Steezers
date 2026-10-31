@@ -63,7 +63,7 @@ const SCORING = {
   respawnPenalty: 100,
 };
 
-const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail' };
+const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
 const BEST_KEY = 'steezers.best.v1';
 
 /** Punkte für eine Drehung; Zwischenwerte (90er von Rails) werden interpoliert */
