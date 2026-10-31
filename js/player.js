@@ -872,6 +872,17 @@ export class Player {
     syncRig(rig);
   }
 
+  /** Kicker, auf dessen Rampe man gerade fährt (für das Tempolimit an Schanzen) */
+  _kickerRamp() {
+    const d = this.d;
+    for (const f of LINE.features) {
+      // Schanzen mit Tempolimit: über den ganzen Anlauf, sonst nur auf der Rampe
+      const from = f.maxSpeed ? f.lip - 240 : f.lip - f.length - 2;
+      if (f.type === 'kicker' && d > from && d < f.lip) return f;
+    }
+    return null;
+  }
+
   /** Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null */
   _nextKicker() {
     const d = this.d;
@@ -955,12 +966,15 @@ export class Player {
 
     // --- Speed-Check vor Kickern: wer nicht in der Hocke ist, wird sanft auf
     // das ideale Tempo gebracht (wie ein kurzes Anbremsen). Mit W: volles Risiko.
-    if (!tuck && vf > 0) {
+    if (vf > 0) {
       const f = this._nextKicker();
-      if (f) {
+      if (f && !tuck) {
         const ideal = f.speed * 1.04;
         if (vf > ideal) vf -= Math.min(vf - ideal, T.speedCheck * dt); // unauffällig, ohne die Ski quer zu stellen
       }
+      // Schanzen-Anlauf: auch in der Hocke nie schneller als die Landung verträgt
+      const g = f || this._kickerRamp();
+      if (g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
     }
 
     // --- Rückwärts rutschen = jetzt Switch fahren

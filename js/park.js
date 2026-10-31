@@ -172,7 +172,13 @@ function slopeAt(d) {
       s = mix(s, inrun, win(d, f.lip - f.length - 26 - f.height * 6, f.lip - f.length - 6, 10, 6));
       s = mix(s, 0.12, win(d, f.lip - f.length - 8, f.lip, 4, 4));
       // ... und eine steile, lange Landung hinter dem Tisch (auch weite Sprünge landen weich)
-      s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
+      if (f.landSlope) {
+        // Schanze: steile Landung, die über eine lange Strecke weich in den
+        // Auslauf übergeht (bei hohem Tempo kein Knick)
+        s = mix(s, f.landSlope, win(d, f.lip + 2.5, f.lip + f.landing * 0.45, 2.5, f.landing * 0.55));
+      } else {
+        s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
+      }
     } else {
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
     }
@@ -181,6 +187,7 @@ function slopeAt(d) {
   // Wellen (Rollers) auf der Piste zwischen den Features – nicht in Anläufen,
   // Landungen oder am Start/Ziel
   let free = smooth(12, 30, d) * (1 - smooth(LINE.finish - 55, LINE.finish - 35, d));
+  if (LINE.inrun) free *= 1 - win(d, LINE.inrun[0] - 10, LINE.inrun[1] + 10, 8); // Schanzenanlauf glatt
   for (const f of LINE.features) {
     const a = f.type === 'kicker' ? f.lip - f.length - 32 - f.height * 6 : f.start - 26;
     const b = f.type === 'kicker' ? f.lip + f.landing + 10 : f.start + f.length + 12;
@@ -256,7 +263,7 @@ export function kickerGap(f) {
 }
 
 /** Form des Übergangs: grosse Kicker sind am Ende steiler (mehr Pop, mehr Airtime) */
-const kickerCurve = (f) => 1.5 + 0.13 * f.height;
+const kickerCurve = (f) => f.curve || 1.5 + 0.13 * f.height;
 
 /** Tisch liegt tiefer als die Kante – bei grossen Kickern mehr (längerer Flug) */
 const tableDrop = (f) => 0.3 + 0.22 * f.height;
@@ -270,8 +277,10 @@ function kickerBuild(f, d) {
   if (e <= gap) return top - TABLE_SLOPE * e;
   // Knuckle: Gefälle wächst gleichmässig von TABLE_SLOPE auf LAND_SLOPE
   const k = e - gap;
-  const dS = LAND_SLOPE - TABLE_SLOPE;
-  const drop = TABLE_SLOPE * k + dS * (Math.min(k, KNUCKLE) ** 2) / (2 * KNUCKLE) + dS * Math.max(0, k - KNUCKLE);
+  const land = f.landSlope || LAND_SLOPE;
+  const kn = f.knuckle || KNUCKLE;
+  const dS = land - TABLE_SLOPE;
+  const drop = TABLE_SLOPE * k + dS * (Math.min(k, kn) ** 2) / (2 * kn) + dS * Math.max(0, k - kn);
   return top - TABLE_SLOPE * gap - drop;
 }
 
