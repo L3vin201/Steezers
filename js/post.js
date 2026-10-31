@@ -1,0 +1,130 @@
+// ==========================================================================
+// post.js – Nachbearbeitung des Bildes (je nach Grafikstufe)
+//
+//   low:  direkt rendern (wie bisher)
+//   mid:  Bloom (Lichter, Fenster, Sonne und Schneeglitzern leuchten weich)
+//         + Farbkorrektur je Park + Vignette
+//   high: zusätzlich Umgebungsverdeckung (GTAO): weiche Schatten in Ecken
+//         und Kanten, Kicker und Gebäude bekommen Tiefe
+// Reihenfolge: Szene → GTAO → Bloom → Tonemapping/sRGB → Farbkorrektur
+// ==========================================================================
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+// Farbkorrektur: Schatten und Lichter leicht einfärben (Split Toning),
+// Sättigung, Kontrast, Vignette. Arbeitet im fertigen sRGB-Bild.
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    shadowTint: { value: new THREE.Color(0.2, 0.2, 0.5) },
+    highTint: { value: new THREE.Color(1, 0.85, 0.7) },
+    saturation: { value: 1.08 },
+    contrast: { value: 1.05 },
+    vignette: { value: 0.22 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec3 shadowTint;
+    uniform vec3 highTint;
+    uniform float saturation;
+    uniform float contrast;
+    uniform float vignette;
+    varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      c = (c - 0.5) * contrast + 0.5;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, saturation);
+      // Split Toning: Schatten kühler/farbiger, Lichter wärmer
+      c += (shadowTint - 0.5) * (1.0 - smoothstep(0.0, 0.55, l)) * 0.12;
+      c += (highTint - 0.5) * smoothstep(0.45, 1.0, l) * 0.06;
+      // Vignette (oval, weich)
+      vec2 d = (vUv - 0.5) * vec2(1.0, 0.82);
+      c *= 1.0 - vignette * smoothstep(0.28, 0.78, length(d));
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+
+// Stimmung je Park: Bloom (Schwelle im HDR-Bild vor dem Tonemapping) und Farben
+const LOOKS = {
+  golden: { bloom: [0.22, 0.5, 3.2], shadow: [0.36, 0.26, 0.6], high: [1.0, 0.72, 0.45], sat: 1.08, contrast: 1.06, vignette: 0.22 },
+  dusk: { bloom: [0.6, 0.55, 0.85], shadow: [0.3, 0.28, 0.7], high: [1.0, 0.62, 0.7], sat: 1.1, contrast: 1.05, vignette: 0.28 },
+  bluebird: { bloom: [0.18, 0.45, 3.6], shadow: [0.2, 0.36, 0.62], high: [1.0, 0.96, 0.86], sat: 1.12, contrast: 1.08, vignette: 0.16 },
+  night: { bloom: [0.85, 0.6, 0.7], shadow: [0.14, 0.2, 0.55], high: [1.0, 0.82, 0.58], sat: 1.04, contrast: 1.1, vignette: 0.34 },
+};
+
+export function createPost(renderer, scene, camera) {
+  const size = new THREE.Vector2();
+  renderer.getSize(size);
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+
+  const gtao = new GTAOPass(scene, camera, size.x, size.y);
+  gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.6, thickness: 1.5, scale: 1.0, samples: 12 });
+  gtao.blendIntensity = 0.85;
+  composer.addPass(gtao);
+  // Durchsichtiges (Sprites, Schneeflocken, Glas, Nebel) für die AO-Berechnung
+  // ausblenden – sonst wirft es dunkle Rechtecke
+  let hideList = [];
+  let hideAge = 1e9;
+  const gtaoRender = gtao.render.bind(gtao);
+  gtao.render = (...args) => {
+    if (hideAge++ > 90) {
+      hideAge = 0;
+      hideList = [];
+      scene.traverse((o) => {
+        if (o.isSprite || o.isPoints || o.isLine || (o.material && !Array.isArray(o.material) && o.material.transparent)) hideList.push(o);
+      });
+    }
+    const was = hideList.map((o) => o.visible);
+    for (const o of hideList) o.visible = false;
+    gtaoRender(...args);
+    hideList.forEach((o, i) => { o.visible = was[i]; });
+  };
+
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.5, 2.5);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GradeShader);
+  composer.addPass(grade);
+
+  let on = true;
+  return {
+    /** Grafikstufe: 'low' | 'mid' | 'high' */
+    setQuality(level) {
+      on = level !== 'low';
+      gtao.enabled = level === 'high';
+    },
+    /** Stimmung des Parks (Schlüssel aus MOODS) */
+    setMood(key) {
+      const L = LOOKS[key] || LOOKS.golden;
+      [bloom.strength, bloom.radius, bloom.threshold] = L.bloom;
+      const u = grade.uniforms;
+      u.shadowTint.value.setRGB(...L.shadow);
+      u.highTint.value.setRGB(...L.high);
+      u.saturation.value = L.sat;
+      u.contrast.value = L.contrast;
+      u.vignette.value = L.vignette;
+    },
+    setSize(w, h, pixelRatio) {
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(w, h);
+    },
+    render(dt) {
+      if (on) composer.render(dt);
+      else renderer.render(scene, camera);
+    },
+  };
+}

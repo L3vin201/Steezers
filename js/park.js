@@ -1156,6 +1156,37 @@ function buildMountains() {
       m.rotation.y = r() * Math.PI;
       group.add(m);
     }
+    // Nebelbänke tief zwischen den Bergen (weiche, breite Schleier)
+    if (L === layers[0]) {
+      // weiche, flache Ellipse, Alpha pro Pixel gesetzt
+      const fogTex = canvasTexture(256, 64, (g, w, h) => {
+        const img = g.createImageData(w, h);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const dx = (x / (w - 1) - 0.5) * 2;
+            const dy = (y / (h - 1) - 0.5) * 2;
+            const rr = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+            const a = Math.pow(1 - rr, 1.6);
+            const i = (y * w + x) * 4;
+            img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+            img.data[i + 3] = Math.round(a * 200);
+          }
+        }
+        g.putImageData(img, 0, 0);
+      });
+      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity: MOODS[LINE.mood].sky.moon ? 0.25 : 0.5, depthWrite: false, fog: false });
+      for (let i = 0; i < 26; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const d = -200 + r() * (len + 200);
+        const x = centerX(clamp(d, D_MIN, D_MAX)) + side * (LINE.half + 230 + r() * 260);
+        const sp = new THREE.Sprite(fogMat);
+        const dd = clamp(d, D_MIN, D_MAX);
+        sp.position.set(x, heightAt(x, dd) + 18 + r() * 20, -d);
+        sp.scale.set(260 + r() * 200, 40 + r() * 30, 1);
+        sp.renderOrder = -1;
+        group.add(sp);
+      }
+    }
     // Abschluss hinten im Tal
     for (let i = 0; i < 7; i++) {
       const d = LINE.end + 450 + r() * 250;
@@ -1179,7 +1210,7 @@ function buildLamps(mats, lift) {
   const H = 12;
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.5 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.4, metalness: 0.5 });
-  const lensMat = new THREE.MeshBasicMaterial({ color: 0xfff1d8 });
+  const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1d8).multiplyScalar(4) }); // hell genug für Bloom
   const glowTex = canvasTexture(64, 64, (g, w, h) => {
     const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     grad.addColorStop(0, 'rgba(255,240,215,0.9)');

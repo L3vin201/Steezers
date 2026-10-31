@@ -55,7 +55,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     dark: new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.6, metalness: 0.3 }),
     steel: new THREE.MeshStandardMaterial({ color: 0xb8bdc4, roughness: 0.4, metalness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x2f4152, roughness: 0.08, metalness: 0.7 }),
-    window: new THREE.MeshStandardMaterial({ color: lit ? 0xffd9a0 : 0x3a4a5a, emissive: 0xffb860, emissiveIntensity: lit ? 1.4 : 0, roughness: 0.3 }),
+    window: new THREE.MeshStandardMaterial({ color: lit ? 0xffd9a0 : 0x3a4a5a, emissive: 0xffb860, emissiveIntensity: lit ? 2.6 : 0, roughness: 0.3 }),
     accent: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.6 }),
     red: new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.7 }),
     white: new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.5 }),
@@ -63,8 +63,8 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     blue: new THREE.MeshStandardMaterial({ color: 0x2f6fb8, roughness: 0.6 }),
     green: new THREE.MeshStandardMaterial({ color: 0x3f7a4e, roughness: 0.6 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xe0b23a, roughness: 0.6 }),
-    fire: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
-    bulb: new THREE.MeshBasicMaterial({ color: 0xffe0a0 }),
+    fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(3) }),
+    bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe0a0).multiplyScalar(3.5) }),
   };
   const parts = {};
   for (const k of Object.keys(M)) parts[k] = [];
