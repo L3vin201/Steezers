@@ -430,7 +430,21 @@ export function buildRider(outfitData) {
   }
 
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
-  if (riderModel) attachModel(rig);
+  if (skiModel) {
+    // Meshy-Ski statt Code-Ski (Bindungen sind im Modell)
+    rig.skiTint = new THREE.Color(1, 1, 1);
+    const mat = skiMaterial(rig.skiTint);
+    for (const l of Object.values(legs)) {
+      for (const c of [...l.ski.children]) l.ski.remove(c);
+      const m = new THREE.Mesh(skiModel.geo, mat);
+      m.castShadow = true;
+      l.ski.add(m);
+    }
+  }
+  if (riderModel) {
+    const kind = riderModel.userData.kind;
+    (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
+  }
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -444,11 +458,524 @@ export function buildRider(outfitData) {
 // --------------------------------------------------------------------------
 
 let riderModel = null;
+let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
+
+/**
+ * Ski-Modell laden. Das Modell liegt entlang x (Spitze bei -x), Belag bei
+ * y = -0.0425, Bindungsplatte 2 cm darüber, Schuhmitte bei x = 0.125.
+ * Umgerechnet auf unseren Ski: Spitze nach -z, Platte unter der Sohle, Schuhmitte
+ * bei z = -0.03 und etwas kürzer (1.79 m).
+ */
+export async function loadSkiModel(url = 'assets/models/ski.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  const S = 0.94;
+  // gltfpack speichert Positionen/Normalen als Ganzzahlen → erst in Float umwandeln
+  const geo = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
+    const out = new Float32Array(a.count * a.itemSize);
+    const get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
+    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  geo.setIndex(mesh.geometry.index);
+  geo.applyMatrix4(mesh.matrixWorld);
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-0.125, 0.0425, 0));
+  geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
+  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.011, -0.03));   // Sohle (1 cm über Ski-Null) steht auf der Bindungsplatte
+  geo.computeBoundingSphere();
+  const mat = mesh.material;
+  mat.side = THREE.FrontSide;
+  mat.metalness = 0.05;
+  mat.roughness = 0.42;
+  mat.envMapIntensity = 0.8;
+  skiModel = { geo, mat };
+}
+
+/** Ski-Material, dessen helle Grafik in der Locker-Farbe eingefärbt wird */
+function skiMaterial(tint) {
+  const mat = skiModel.mat.clone();
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.skiTint = { value: tint };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * skiTint, smoothstep(0.12, 0.45, l));
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'ski-tint';
+  return mat;
+}
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   riderModel = gltf.scene;
+  let rigged = false;
+  riderModel.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
+  let mixamo = false;
+  riderModel.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
+  riderModel.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+  if (mixamo) {
+    // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
+    // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
+    try {
+      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb$/, '_mask.png'));
+      tex.flipY = false;
+      tex.magFilter = tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.NoColorSpace;
+      riderModel.userData.mask = tex;
+    } catch (err) {
+      console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
+    }
+  }
+}
+
+// Farbzonen der Maske (Wert im Rotkanal) → Outfit
+const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
+// mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
+// Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask.py)
+const SLOT_REF = [1, 0.3197, 0.007, 0.0335, 0.0137, 0.9186, 0.2397, 0.0086, 0.524];
+
+/** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
+function recolorMaterial(mat, mask) {
+  const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.slotMask = { value: mask };
+    sh.uniforms.slotCol = { value: cols };
+    sh.uniforms.slotRef = { value: SLOT_REF };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D slotMask;
+        uniform vec3 slotCol[${SLOTS.length}];
+        uniform float slotRef[${SLOTS.length}];`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        {
+          int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          if (sid > 0 && sid < ${SLOTS.length}) {
+            float ref = slotRef[sid];
+            float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
+            float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            diffuseColor.rgb = slotCol[sid] * s;
+          }
+        }
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'rider-recolor';
+  return cols;
+}
+
+// --------------------------------------------------------------------------
+// Fahrer aus Meshy (assets/models/rider_meshy.glb): fertig bemalt, Mixamo-
+// Skelett. Die Knochen werden unseren Gelenken zugeordnet (mehrere Knochen
+// können an einem Gelenk hängen, z. B. drei Wirbel am Oberkörper). Das Modell
+// schaut nach +Z und wird umgedreht; Arme und Beine werden so gedreht, dass
+// sie in Ruhe gerade nach unten hängen wie beim Steuer-Skelett.
+// --------------------------------------------------------------------------
+function attachMixamo(rig) {
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const model = cloneSkinned(riderModel);
+  model.updateMatrixWorld(true);
+  const F = new THREE.Matrix4().makeRotationY(Math.PI);
+  const bones = {};
+  model.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o; });
+  const W = {};   // Ruhelage jedes Knochens (umgedreht)
+  for (const [n, b] of Object.entries(bones)) W[n] = new THREE.Matrix4().multiplyMatrices(F, b.matrixWorld);
+  const P = (n) => new THREE.Vector3().setFromMatrixPosition(W[n]);
+  let footY = Infinity;
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); footY = Math.min(footY, o.geometry.boundingBox.min.y); } });
+  if (!isFinite(footY)) footY = 0;
+  const side = { L: 'Left', R: 'Right' };
+  const d = (a, b) => P(a).distanceTo(P(b));
+
+  // Steuer-Skelett auf die Masse des Modells
+  rig.hips.position.set(0, P('Hips').y, 0);
+  rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
+  rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
+  rig.head.scale.setScalar(1);
+  for (const S of ['L', 'R']) {
+    const n = side[S];
+    const a = rig.arms[S];
+    a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
+    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
+    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
+    a.pole.position.set(0, -0.07, 0.02);
+    const l = rig.legs[S];
+    l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
+    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
+    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`), 0);
+    l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01, 0);
+  }
+  rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
+  rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY);
+  rig.skiY = -(P('LeftFoot').y - footY) - 0.01;
+  rig.root.updateMatrixWorld(true);
+  const rootInv = rig.root.matrixWorld.clone().invert();
+
+  // Knochen → [Gelenk, Ankerknochen (liegt am Gelenk), Glied für die Drehung]
+  const down = new THREE.Vector3(0, -1, 0);
+  const limb = (a, b) => new THREE.Quaternion().setFromUnitVectors(P(b).sub(P(a)).normalize(), down);
+  const targets = (n) => {
+    const m = n.match(/^(Left|Right)/);
+    const S = m ? (m[1] === 'Left' ? 'L' : 'R') : null;
+    const x = m ? m[1] : '';
+    if (n === 'Hips') return [rig.hips, 'Hips', null];
+    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
+    if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
+    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
+    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`)];
+    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`)];
+    if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, limb(`${x}Leg`, `${x}Foot`)];
+    return null;
+  };
+  // Zusatzknochen ohne Mixamo-Namen hängen am nächsten Eltern-Knochen mit Zuordnung
+  const resolve = (b) => {
+    let o = b;
+    while (o && o.isBone) {
+      const t = targets(o.name.replace(/^mixamorig:?/, ''));
+      if (t) return t;
+      o = o.parent;
+    }
+    return [rig.hips, 'Hips', null];
+  };
+  const list = [];
+  for (const [n, b] of Object.entries(bones)) {
+    const [joint, anchor, q] = resolve(b);
+    const J0 = new THREE.Matrix4().multiplyMatrices(rootInv, joint.matrixWorld);
+    const a = P(anchor);
+    // gewünschte Ruhelage: am Gelenk, um den Anker gedreht (Glied nach unten)
+    const D = new THREE.Matrix4().makeTranslation(...new THREE.Vector3().setFromMatrixPosition(J0).toArray());
+    if (q) D.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q));
+    D.multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)).multiply(W[n]);
+    list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
+  }
+
+  const mask = riderModel.userData.mask;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.frustumCulled = false;
+    if (o.material) {
+      o.material = o.material.clone();   // jeder Fahrer hat sein eigenes Outfit
+      o.material.side = THREE.FrontSide;
+      o.material.envMapIntensity = 0.6;
+      if (mask) rig.slotColors = recolorMaterial(o.material, mask);
+    }
+  });
+  rig.root.add(model);
+
+  // Mütze und Halstuch als eigene Teile über dem Modell (Masse vom Modellkopf:
+  // Scheitel 1.71 m, Brille 1.53–1.59 m, Kopf ±0.105 m breit, ±0.13 m tief)
+  const M = rig.materials;
+  const headRest = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(rootInv, rig.head.matrixWorld));
+  const onHead = (x, y, z) => new THREE.Vector3(-x, y, -z).sub(headRest);   // Modellmass → Kopfgelenk (umgedreht)
+  const part = (parent, geo, mat, p, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(p);
+    m.scale.set(1, 1, sz);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const beanie = new THREE.Group();
+  part(beanie, clothTube([[0, 0.111], [0.05, 0.109], [0.095, 0.09], [0.13, 0.052], [0.15, 0.0]], 0, 0.15, { folds: 0.012, freq: 3 }), M.beanie, onHead(0, 1.588, 0.008), 1.2);
+  part(beanie, clothTube([[0, 0.116], [0.04, 0.114]], 0, 0.04, { folds: 0.02, freq: 0, seg: 48, rows: 2 }), M.beanie, onHead(0, 1.582, 0.008), 1.2);   // Umschlag
+  part(beanie, new THREE.SphereGeometry(0.042, 14, 10), M.beanie, onHead(0, 1.742, 0.008));                                                            // Bommel
+  const gaiter = new THREE.Group();
+  part(gaiter, clothTube([[0, 0.116], [0.035, 0.106], [0.07, 0.102], [0.095, 0.1]], 0, 0.095, { folds: 0.035, freq: 2 }), M.gaiter, onHead(0, 1.435, -0.012), 1.16);
+  rig.head.add(beanie, gaiter);
+  rig.helmet = new THREE.Group();   // Helm ist aufgemalt (wird über die Maske umgefärbt)
+  rig.beanie = beanie;
+  rig.gaiter = gaiter;
+  rig.model = { root: model, bones: list };
+  syncRig(rig);
+}
+
+// --------------------------------------------------------------------------
+// Fahrer mit eigenem Skelett (assets/models/rider_rigged.glb): Knochen heissen
+// wie unsere Gelenke (hips, torso, head, shoulder_L …). Das Modell schaut
+// nach +Z und steht in der A-Pose. Beim Einbau:
+//  - Gelenke des Steuer-Skeletts auf die Masse des Modells setzen
+//  - Modell umdrehen (schaut dann nach -Z wie der Fahrer); links/rechts tauschen
+//  - Arme/Beine so drehen, dass sie in Ruhe gerade nach unten hängen
+// Danach folgen die Knochen den Gelenken (syncRig), wie beim alten Modell.
+// --------------------------------------------------------------------------
+function attachRigged(rig) {
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const model = cloneSkinned(riderModel);
+  model.updateMatrixWorld(true);
+  const bones = {};
+  model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  // Knochen-Positionen im Modell, umgedreht (x → -x, z → -z)
+  const pos = {};
+  for (const [n, b] of Object.entries(bones)) {
+    const p = b.getWorldPosition(new THREE.Vector3());
+    pos[n] = new THREE.Vector3(-p.x, p.y, -p.z);
+  }
+  let footY = 0;
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); footY = Math.min(footY, o.geometry.boundingBox.min.y); } });
+  // Modell-Seite _L liegt nach dem Umdrehen rechts (+x) → unser 'R'
+  const sideOf = { L: 'R', R: 'L' };
+  const dist = (a, b) => pos[a].distanceTo(pos[b]);
+
+  // Steuer-Skelett auf die Masse des Modells
+  rig.hips.position.y = pos.hips.y;
+  rig.torso.position.copy(pos.torso).sub(pos.hips);
+  rig.head.position.copy(pos.head).sub(pos.torso);
+  rig.head.scale.setScalar(1);
+  for (const m of ['L', 'R']) {
+    const a = rig.arms[sideOf[m]];
+    a.shoulder.position.copy(pos[`shoulder_${m}`]).sub(pos.torso);
+    a.elbow.position.set(0, -dist(`shoulder_${m}`, `elbow_${m}`), 0);
+    a.hand.position.set(0, -dist(`elbow_${m}`, `hand_${m}`), 0);
+    a.pole.position.set(0, -0.06, 0.02);
+    const l = rig.legs[sideOf[m]];
+    l.hip.position.copy(pos[`hip_${m}`]).sub(pos.hips);
+    l.knee.position.set(0, -dist(`hip_${m}`, `knee_${m}`), 0);
+    l.ankle.position.set(0, -dist(`knee_${m}`, `ankle_${m}`), 0);
+    l.ski.position.set(0, -(pos[`ankle_${m}`].y - footY) - 0.01, 0);
+  }
+  rig.legLen = dist('hip_L', 'knee_L') + dist('knee_L', 'ankle_L');
+  rig.hipsExtra = (pos.hips.y - pos.hip_L.y) + (pos.ankle_L.y - footY);
+  rig.skiY = -(pos.ankle_L.y - footY) - 0.01;
+  rig.root.updateMatrixWorld(true);
+
+  // Versatz Gelenk → Knochen: Umdrehen + Glied aus der A-Pose nach unten drehen
+  const flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  const down = new THREE.Vector3(0, -1, 0);
+  const segOf = (name) => {
+    const m = name.slice(-1);
+    if (name.startsWith('shoulder_')) return [`shoulder_${m}`, `elbow_${m}`];
+    if (name.startsWith('elbow_') || name.startsWith('hand_')) return [`elbow_${m}`, `hand_${m}`];
+    if (name.startsWith('hip_')) return [`hip_${m}`, `knee_${m}`];
+    if (name.startsWith('knee_')) return [`knee_${m}`, `ankle_${m}`];
+    return null; // hips, torso, head, ankle: nur umdrehen
+  };
+  const list = [];
+  for (const [n, b] of Object.entries(bones)) {
+    let joint;
+    if (n === 'hips' || n === 'torso' || n === 'head') joint = rig[n];
+    else {
+      const [base, m] = [n.slice(0, -2), n.slice(-1)];
+      const grp = base === 'shoulder' || base === 'elbow' || base === 'hand' ? rig.arms[sideOf[m]] : rig.legs[sideOf[m]];
+      joint = grp[base === 'hip' ? 'hip' : base];
+    }
+    if (!joint) continue;
+    const seg = segOf(n);
+    const q = new THREE.Quaternion();
+    if (seg) q.setFromUnitVectors(pos[seg[1]].clone().sub(pos[seg[0]]).normalize(), down);
+    q.multiply(flip);
+    const offset = new THREE.Matrix4().makeRotationFromQuaternion(q);
+    list.push({ bone: b, joint, offset });
+  }
+
+  // Materialien: flach schattiert (Low-Poly), Farben aus dem Outfit
+  const M = rig.materials;
+  const mats = {};
+  const matFor = (src) => {
+    if (mats[src]) return mats[src];
+    let m;
+    if (src === 'lens') {
+      m = new THREE.MeshPhysicalMaterial({
+        color: M.lens.color, metalness: 0.85, roughness: 0.1, iridescence: 1, iridescenceIOR: 1.6,
+        iridescenceThicknessRange: [250, 650], clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, flatShading: true,
+      });
+      m.userData.keepEnv = true;
+    } else {
+      m = new THREE.MeshStandardMaterial({ color: M[src].color.clone(), roughness: src === 'helmet' ? 0.45 : 0.85, flatShading: true });
+    }
+    m.userData.src = src;
+    mats[src] = m;
+    return m;
+  };
+  let helmet = null;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    // Halswärmer gehört zum Look (immer schwarz), die Outfit-Option färbt ihn nicht
+    const src = name === 'gaiter' ? 'dark' : MODEL_MATS[name] || 'jacket';
+    o.material = matFor(src);
+    o.castShadow = true;
+    o.frustumCulled = false;
+    if (name === 'helmet') helmet = o;
+  });
+  rig.root.add(model);
+
+  // Mütze statt Helm (Outfit): einfache Low-Poly-Form am Kopf
+  const beanie = new THREE.Group();
+  const bm = matFor('beanie');
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), bm);
+  cap.position.y = 0.06;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.07, 9), bm);
+  band.position.y = 0.06;
+  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), bm);
+  pom.position.y = 0.26;
+  beanie.add(cap, band, pom);
+  beanie.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  rig.head.add(beanie);
+
+  rig.modelMats = mats;
+  rig.helmet = helmet || new THREE.Group();
+  rig.beanie = beanie;
+  rig.gaiter = new THREE.Group(); // Outfit-Halstuch: beim Modell fest eingebaut
+  rig.model = { root: model, bones: list };
+  syncRig(rig);
+}
+
+// --------------------------------------------------------------------------
+// Low-Poly-Fahrer (assets/models/rider_lowpoly.glb): einzelne, starre Teile
+// ohne Skelett, A-Pose, Blick nach +Z. Jedes Teil hängt an einem Gelenk des
+// Steuer-Skeletts; Gliedmassen werden aus der A-Pose in die Ruhelage des
+// Skeletts (Arme/Beine gerade nach unten) gedreht. Die Gelenke bekommen die
+// Masse des Modells, damit es 1:1 so aussieht.
+// --------------------------------------------------------------------------
+
+// Gelenkpunkte im Modell (Meter, Seite rechts = +x nach dem Umdrehen auf -Z)
+const LP = {
+  hips: [0, 0.86], torso: [0, 0.94], head: [0, 1.69],
+  shoulder: [0.27, 1.5], elbow: [0.57, 1.25], wrist: [0.785, 1.045],
+  hip: [0.14, 0.86], knee: [0.145, 0.47], ankle: [0.13, 0.14],
+};
+// Teil → [Gelenk, Segment von→bis (für Drehung), Material-Ersatz]
+function lpPart(name) {
+  const base = name.replace(/_-?1$/, '');
+  const rigid = (joint, from) => ({ joint, seg: null, from });
+  if (/^boot/.test(base)) return { ...rigid('ankle', 'ankle'), mat: base === 'boot_sole' ? 'dark' : null };
+  if (base === 'pants_upper' || base === 'pants_fold') return { joint: 'hip', seg: ['hip', 'knee'] };
+  if (base === 'pants_lower' || base === 'knee_fold') return { joint: 'knee', seg: ['knee', 'ankle'] };
+  if (base === 'pants_waist') return rigid('hips', 'hips');
+  if (base === 'sleeve_upper' || base === 'elbow_volume') return { joint: 'shoulder', seg: ['shoulder', 'elbow'] };
+  if (base === 'sleeve_lower' || base === 'cuff') return { joint: 'elbow', seg: ['elbow', 'wrist'] };
+  if (base === 'mitten') return { joint: 'hand', seg: ['elbow', 'wrist'], origin: 'wrist' };
+  if (/^(head|face_gaiter|helmet|goggle)/.test(base)) return { ...rigid('head', 'head'), mat: base === 'helmet_edge' ? 'dark' : null };
+  if (base === 'neck_gaiter') return { ...rigid('torso', 'torso'), mat: 'dark' };
+  return rigid('torso', 'torso'); // Jacke, Reissverschluss, Schulterpasse, Kragen, Brusttasche
+}
+
+function attachLowpoly(rig) {
+  // Code-Kleidung entfernen, nur Ski und Stöcke behalten
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const V = (a, side = 1) => new THREE.Vector3(a[0] * side, a[1], 0);
+  const len = (a, b) => V(LP[a]).distanceTo(V(LP[b]));
+  // Skelett auf die Masse des Modells bringen
+  rig.legLen = len('hip', 'knee') + len('knee', 'ankle');
+  rig.torso.position.y = LP.torso[1] - LP.hips[1];
+  rig.head.position.y = LP.head[1] - LP.torso[1];
+  rig.head.scale.setScalar(1);
+  for (const [S, side] of [['L', -1], ['R', 1]]) {
+    const a = rig.arms[S];
+    a.shoulder.position.set(side * LP.shoulder[0], LP.shoulder[1] - LP.torso[1], 0);
+    a.elbow.position.set(0, -len('shoulder', 'elbow'), 0);
+    a.hand.position.set(0, -len('elbow', 'wrist'), 0);
+    a.pole.position.set(0, -0.08, 0.01);
+    const l = rig.legs[S];
+    l.hip.position.set(side * LP.hip[0], 0, 0);
+    l.knee.position.set(0, -len('hip', 'knee'), 0);
+    l.ankle.position.set(0, -len('knee', 'ankle'), 0);
+  }
+
+  // Materialien: flach schattiert (Low-Poly), Farben kommen aus dem Outfit
+  const M = rig.materials;
+  const mats = {};
+  const matFor = (src) => {
+    if (mats[src]) return mats[src];
+    let m;
+    if (src === 'lens') {
+      m = new THREE.MeshPhysicalMaterial({
+        color: M.lens.color, metalness: 0.85, roughness: 0.1, iridescence: 1, iridescenceIOR: 1.6,
+        iridescenceThicknessRange: [250, 650], clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, flatShading: true,
+      });
+      m.userData.keepEnv = true;
+    } else {
+      m = new THREE.MeshStandardMaterial({ color: M[src].color.clone(), roughness: src === 'helmet' ? 0.45 : 0.85, flatShading: true });
+    }
+    m.userData.src = src;
+    mats[src] = m;
+    return m;
+  };
+
+  const helmet = new THREE.Group();
+  const gaiter = new THREE.Group();
+  rig.head.add(helmet, gaiter);
+  const q = new THREE.Quaternion();
+  const down = new THREE.Vector3(0, -1, 0);
+  const flip = new THREE.Matrix4().makeRotationY(Math.PI); // Modell schaut nach +Z, Fahrer nach -Z
+  riderModel.updateMatrixWorld(true);
+  riderModel.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = o.name || (o.parent && o.parent.name) || '';
+    const part = lpPart(name);
+    // Seite nach dem Umdrehen: "-1" (links im Modell) liegt dann rechts
+    const sideTag = /_-1$/.test(name) ? 1 : /_1$/.test(name) ? -1 : 0;
+    const S = sideTag > 0 ? 'R' : 'L';
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(flip);
+    const P = (k) => V(LP[k], sideTag || 1);
+    const m4 = new THREE.Matrix4();
+    if (part.seg) {
+      const a = P(part.seg[0]);
+      const b = P(part.seg[1]);
+      q.setFromUnitVectors(b.clone().sub(a).normalize(), down);
+      const origin = P(part.origin || part.seg[0]);
+      // Drehung um den Ursprung des Gelenks (bei der Hand: Handgelenk)
+      m4.makeRotationFromQuaternion(q).multiply(new THREE.Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z));
+    } else {
+      const origin = P(part.from);
+      m4.makeTranslation(-origin.x, -origin.y, -origin.z);
+    }
+    geo.applyMatrix4(m4);
+    geo.computeVertexNormals();
+    const src = part.mat || MODEL_MATS[o.material.name] || 'jacket';
+    const mesh = new THREE.Mesh(geo, matFor(src));
+    mesh.castShadow = true;
+    mesh.name = name;
+    const j = part.joint;
+    let parent = j === 'hips' ? rig.hips : j === 'torso' ? rig.torso : j === 'head' ? rig.head
+      : j in rig.arms[S] ? rig.arms[S][j] : rig.legs[S][j];
+    if (/^helmet/.test(name)) parent = helmet;
+    if (/^face_gaiter/.test(name)) parent = gaiter;
+    parent.add(mesh);
+  });
+
+  // Mütze (statt Helm wählbar): einfache Low-Poly-Form passend zum Modell
+  const beanie = new THREE.Group();
+  const bm = matFor('beanie');
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.158, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), bm);
+  cap.position.y = 0.02;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.162, 0.06, 9), bm);
+  band.position.y = 0.02;
+  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), bm);
+  pom.position.y = 0.19;
+  beanie.add(cap, band, pom);
+  beanie.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  rig.head.add(beanie);
+
+  rig.modelMats = mats;
+  rig.helmet = helmet;
+  rig.beanie = beanie;
+  rig.gaiter = gaiter;
 }
 
 // Materialname im Modell -> Material des Fahrers (Farben kommen aus dem Outfit)
@@ -554,6 +1081,7 @@ export function applyOutfit(rig, o) {
   M.lens.color.setHex(o.goggles.color);
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
+  if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   M.skin.color.setHex(o.skin.color);
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   rig.gaiter.visible = o.gaiter.color != null;
@@ -563,6 +1091,19 @@ export function applyOutfit(rig, o) {
   rig.beanie.visible = !helmet;
   (helmet ? M.helmet : M.beanie).color.setHex(o.headwear.color);
   if (rig.modelMats) for (const m of Object.values(rig.modelMats)) m.color.copy(M[m.userData.src].color);
+  if (rig.slotColors) {
+    // bemaltes Modell: Zonen der Maske umfärben. Bei der Mütze bekommt der
+    // aufgemalte Helm die Mützenfarbe (er schaut unten an den Ohren hervor)
+    const C = rig.slotColors;
+    C[1].setHex(o.jacket.color);
+    C[2].setHex(o.jacket.accent);
+    C[3].setHex(o.pants.color);
+    C[4].setHex(o.gloves.color);
+    C[5].setHex(o.headwear.color);
+    C[6].setHex(o.goggles.color);
+    C[7].setHex(o.goggles.frame);
+    C[8].setHex(o.skin.color);
+  }
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
@@ -631,7 +1172,7 @@ export function applyPose(rig, p) {
     }
   }
   const groundBend = 0.15 + p.crouch * 0.95;
-  rig.hips.position.y = (L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + ANKLE_H + 0.03;
+  rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + (rig.hipsExtra ?? ANKLE_H + 0.03);
 
   rig.torso.rotation.x = -p.lean;
   rig.torso.rotation.y = p.twist;
@@ -1290,7 +1831,7 @@ export class Player {
     for (const k of this._skiFree) {
       const o = k.obj;
       k.leg.ankle.add(o);
-      o.position.set(0, -ANKLE_H - 0.01, 0);
+      o.position.set(0, this.rig.skiY ?? -ANKLE_H - 0.01, 0);
       o.quaternion.identity();
       o.userData.free = false;
     }
