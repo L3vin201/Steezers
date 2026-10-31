@@ -2,8 +2,7 @@
 // friends-ui.js – Freunde-Seite
 //
 // Links: Fahrer suchen und hinzufügen, Freunde / Anfragen. Rechts: deine
-// Statistiken im direkten Vergleich mit dem gewählten Freund, darunter die
-// Party (kommt bald). Ohne Account: Hinweis zum Einloggen, rechts nur die
+// Statistiken im direkten Vergleich mit dem gewählten Freund. Ohne Account: Hinweis zum Einloggen, rechts nur die
 // eigenen Statistiken.
 // ==========================================================================
 
@@ -80,8 +79,6 @@ export class FriendsView {
     this.$('#fr-gate-text').textContent = auth.configured
       ? 'Sign in to add friends, see their stats and ride together.'
       : 'Accounts are switching on soon. Then you can add friends and compare your stats.';
-    const me = inn ? auth.profile : { username: 'You', outfit: null };
-    this.$('#party-me').textContent = me.username[0].toUpperCase();
     if (inn) {
       this.state = await auth.friendsState();
       if (this.state.error) this._msg(this.state.error, 'bad');
@@ -240,10 +237,6 @@ export class FriendsView {
         this._renderVs();
         return true;
       }
-      case 'fr-party':
-        this.menu._deny(el);
-        this._msg('Parties are coming soon – ride together with your crew.', 'ok');
-        return true;
       default:
         return false;
     }

@@ -148,7 +148,7 @@
     </section>
 
     <!-- ============ ACCOUNT ============ -->
-    <!-- Freunde: Suche, Anfragen, Liste links; Vergleich und Party rechts -->
+    <!-- Freunde: Suche, Anfragen, Liste links; Vergleich rechts -->
     <section class="screen screen--friends" data-screen="friends" aria-label="Friends" hidden>
       <div class="fr">
         <div class="fr__left">
@@ -197,15 +197,6 @@
             <footer class="vs__foot mono" id="vs-foot">Your stats · tap a friend to compare</footer>
           </article>
 
-          <article class="party">
-            <div class="party__band">
-              <span class="party__title">Party</span>
-              <span class="dock__soon mono">Soon</span>
-            </div>
-            <p class="party__text">Invite friends, drop into the same park and ride together. Coming soon.</p>
-            <div class="party__slots" aria-hidden="true"><span class="party__slot is-me" id="party-me">?</span><span class="party__slot">+</span><span class="party__slot">+</span><span class="party__slot">+</span></div>
-            <button class="menu__item chip party__btn" data-action="fr-party">Invite to party</button>
-          </article>
         </div>
       </div>
     </section>
@@ -393,6 +384,7 @@
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="friends">Friends</button>
+        <button class="dock__tab is-locked" data-action="locked">Party <span class="dock__soon mono">Soon</span></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
