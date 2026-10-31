@@ -172,7 +172,13 @@ function slopeAt(d) {
       s = mix(s, inrun, win(d, f.lip - f.length - 26 - f.height * 6, f.lip - f.length - 6, 10, 6));
       s = mix(s, 0.12, win(d, f.lip - f.length - 8, f.lip, 4, 4));
       // ... und eine steile, lange Landung hinter dem Tisch (auch weite Sprünge landen weich)
-      s = mix(s, f.landSlope || 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
+      if (f.landSlope) {
+        // Schanze: steile Landung, die über eine lange Strecke weich in den
+        // Auslauf übergeht (bei hohem Tempo kein Knick)
+        s = mix(s, f.landSlope, win(d, f.lip + 2.5, f.lip + f.landing * 0.45, 2.5, f.landing * 0.55));
+      } else {
+        s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
+      }
     } else {
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
     }
