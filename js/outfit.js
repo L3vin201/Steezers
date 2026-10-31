@@ -101,6 +101,7 @@ export const OUTFIT_OPTIONS = {
   skis: {
     label: 'Skis',
     options: [
+      { id: 'original', name: 'Steezers Original', color: 0xffffff },
       { id: 'ice', name: 'Glacier', color: CLOTH.ice },
       { id: 'snow', name: 'White', color: CLOTH.snow },
       { id: 'signal', name: 'Signal', color: CLOTH.signal },
@@ -121,7 +122,7 @@ const DEFAULT = {
   goggles: 'ice',
   gaiter: 'none',
   gloves: 'ink',
-  skis: 'ice',
+  skis: 'original',
 };
 
 function load() {

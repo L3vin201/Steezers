@@ -490,6 +490,9 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
   geo.computeBoundingSphere();
   const mat = mesh.material;
+  // Ski sieht man fast immer flach von hinten: ohne anisotrope Filterung
+  // verschwimmt die Grafik zu Matsch
+  for (const t of [mat.map, mat.normalMap]) if (t) { t.anisotropy = 16; t.needsUpdate = true; }
   mat.side = THREE.FrontSide;
   mat.metalness = 0.05;
   mat.roughness = 0.42;
