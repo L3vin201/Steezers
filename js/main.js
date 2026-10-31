@@ -16,6 +16,7 @@ import { Avatar, KeyArt } from './avatar.js';
 import { loadRiderModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
+import { createPost } from './post.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -228,6 +229,8 @@ async function boot() {
   scene.fog = new THREE.Fog(COLORS.sky, 90, 520);
 
   const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 2500);
+  // Nachbearbeitung (Bloom, Farbkorrektur, Umgebungsverdeckung) je nach Grafikstufe
+  const post = createPost(renderer, scene, camera);
 
   // Licht: kühler Himmel, warme tiefe Sonne
   const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // wird von der Stimmung gesetzt
@@ -244,6 +247,7 @@ async function boot() {
 
   // Stimmung der Line: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung
   function applyMood(mood) {
+    post.setMood(Object.keys(MOODS).find((k) => MOODS[k] === mood));
     for (const m of [sky.material, envSky.material]) {
       const u = m.uniforms;
       u.top.value.setHex(mood.sky.top);
@@ -345,12 +349,15 @@ async function boot() {
   applyResolution = () => {
     const q = quality();
     const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
-    renderer.setPixelRatio(mode === 'menu' ? Math.min(full, 0.75) : full);
+    const pr = mode === 'menu' ? Math.min(full, 0.75) : full;
+    renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    post.setSize(window.innerWidth, window.innerHeight, pr);
   };
 
   function applyQuality() {
     const q = quality();
+    post.setQuality(settings.get('quality'));
     applyResolution();
 
     const size = q.shadowSize || 512;
@@ -451,7 +458,7 @@ async function boot() {
     sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
-    renderer.render(scene, camera);
+    post.render(dt);
     input.endFrame();
 
     // FPS-Anzeige
