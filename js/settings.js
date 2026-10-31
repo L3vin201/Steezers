@@ -35,7 +35,7 @@ export const QUALITY = {
 
 /** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
 export function cameraDistanceMeters(v) {
-  return 3.5 + v * 4.5;
+  return 2.4 + v * 4;   // Standard (0.5) = 4.4 m: Fahrer gut sichtbar
 }
 
 function load() {

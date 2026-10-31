@@ -126,6 +126,7 @@ const L_THIGH = 0.44;
 const L_SHIN = 0.44;
 const ANKLE_H = 0.11;
 const PIVOT_Y = 0.9; // Drehpunkt für Spins/Flips (ungefähr Hüfte)
+const _footAlign = new THREE.Vector3();
 
 /**
  * Ski als eigene Geometrie: Taillierung (vorne/hinten breiter),
@@ -2194,6 +2195,9 @@ export class Player {
     const onRail = this.state === 'rail';
     this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * 14)).normalize();
     const qAlign = this._q.setFromUnitVectors(UP, this._smoothUp);
+    // Hangneigung um die Füsse kippen, nicht um die Hüfte: sonst rutschen die
+    // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
+    rig.pivot.position.copy(_footAlign.set(0, PIVOT_Y, 0).applyQuaternion(qAlign));
 
     this.visYaw = damp(this.visYaw, 0, 9, dt);
     this.visPitch = damp(this.visPitch, 0, 9, dt);
@@ -2212,7 +2216,7 @@ export class Player {
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
-      rig.pivot.position.set(0, PIVOT_Y, 0).add(this._tmp).sub(feet);
+      rig.pivot.position.add(this._tmp).sub(feet);
     }
     if (onRail) {
       // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
