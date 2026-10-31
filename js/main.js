@@ -315,7 +315,7 @@ async function boot() {
   let lockerAvatar = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'));
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     keyArt = new KeyArt(document.getElementById('loader-rider'));
     keyArt.setMood(MOODS[LINE.mood]);

@@ -455,7 +455,7 @@ let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), so
  * y = -0.0425, Schuhmitte bei x = 0.125. Die klobigen Bindungen aus dem
  * Modell werden flach auf den Ski gedrückt (bleiben als dunkle Montageplatte)
  * – die eigentliche Bindung baut fitSkis() passend zum Schuh.
- * Ergebnis: Spitze nach -z, Belag bei y = 0, Schuhmitte bei z = 0, 1.79 m lang.
+ * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.79 m lang.
  */
 const SKI_PLATE = 0.0155;   // Höhe der flachen Platte über dem Belag
 export async function loadSkiModel(url = 'assets/models/ski.glb') {
@@ -485,7 +485,7 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
       if (n) n.setXYZ(i, 0, 1, 0);
     }
   }
-  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-0.125, 0.0425, 0));
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.0425, 0));   // Freestyle: Schuh in der Skimitte (Meshy hatte 12.5 cm dahinter montiert)
   geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
   geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
   geo.computeBoundingSphere();

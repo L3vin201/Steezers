@@ -12,7 +12,8 @@ import { COLORS } from './park.js';
 import { outfit } from './outfit.js';
 
 export class Avatar {
-  constructor(canvas) {
+  /** dist: Kameraabstand (kleiner = Fahrer grösser im Bild) */
+  constructor(canvas, { dist = 5.2 } = {}) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,8 +28,8 @@ export class Avatar {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    this.camera.position.set(0, 1.15, 5.2);
-    this.camera.lookAt(0, 0.92, 0);
+    this.camera.position.set(0, 1.15 * dist / 5.2, dist);
+    this.camera.lookAt(0, dist < 5.2 ? 0.8 : 0.92, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
     this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
@@ -55,6 +56,9 @@ export class Avatar {
       new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.9 }),
     );
     base.position.y = -0.09;
+    // nähere Kamera (Hauptmenü): Sockel schmaler, damit er nicht am Bildrand abgeschnitten wird
+    const ps = dist < 5.2 ? 0.56 : 1;
+    base.scale.set(ps, 1, ps);
     base.receiveShadow = true;
     this.scene.add(base);
 
