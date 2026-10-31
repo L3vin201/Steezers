@@ -75,6 +75,7 @@ export const TUNING = {
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
+  railHeldDelay: 0.12,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
@@ -2167,9 +2168,11 @@ export class Player {
     // drehen (wird mit der Zeit etwas schneller), ohne Einrasten – beim
     // Loslassen bleibt die Stellung, nur ganz nahe an 0/90/180° wird sanft
     // ausgerichtet. Lenken, das schon vor der Rail gehalten wurde, dreht
-    // nicht (erst loslassen).
+    // nach einem kurzen Moment auf der Rail ebenfalls (nicht loslassen nötig);
+    // der kurze Moment verhindert, dass ein Spin aus der Luft ungewollt
+    // weiterdreht.
     const Q = Math.PI / 2;
-    if (c.steer === 0) this._railArmed = true;
+    if (c.steer === 0 || this.railTime > T.railHeldDelay) this._railArmed = true;
     const pressing = this._railArmed && c.steer !== 0;
     const prev = this._railPressDir || 0;
     if (pressing && prev === 0) this._railHold = 0;
