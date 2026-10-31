@@ -430,21 +430,11 @@ export function buildRider(outfitData) {
   }
 
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
-  if (skiModel) {
-    // Meshy-Ski statt Code-Ski (Bindungen sind im Modell)
-    rig.skiTint = new THREE.Color(1, 1, 1);
-    const mat = skiMaterial(rig.skiTint);
-    for (const l of Object.values(legs)) {
-      for (const c of [...l.ski.children]) l.ski.remove(c);
-      const m = new THREE.Mesh(skiModel.geo, mat);
-      m.castShadow = true;
-      l.ski.add(m);
-    }
-  }
   if (riderModel) {
     const kind = riderModel.userData.kind;
     (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
   }
+  if (skiModel) fitSkis(rig);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -462,10 +452,12 @@ let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), so
 
 /**
  * Ski-Modell laden. Das Modell liegt entlang x (Spitze bei -x), Belag bei
- * y = -0.0425, Bindungsplatte 2 cm darüber, Schuhmitte bei x = 0.125.
- * Umgerechnet auf unseren Ski: Spitze nach -z, Platte unter der Sohle, Schuhmitte
- * bei z = -0.03 und etwas kürzer (1.79 m).
+ * y = -0.0425, Schuhmitte bei x = 0.125. Die klobigen Bindungen aus dem
+ * Modell werden flach auf den Ski gedrückt (bleiben als dunkle Montageplatte)
+ * – die eigentliche Bindung baut fitSkis() passend zum Schuh.
+ * Ergebnis: Spitze nach -z, Belag bei y = 0, Schuhmitte bei z = 0, 1.79 m lang.
  */
+const SKI_PLATE = 0.0155;   // Höhe der flachen Platte über dem Belag
 export async function loadSkiModel(url = 'assets/models/ski.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -483,10 +475,19 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   }
   geo.setIndex(mesh.geometry.index);
   geo.applyMatrix4(mesh.matrixWorld);
+  // Bindungsbereich flach drücken (Oberkante der Platte im Modell: y = -0.026)
+  const p = geo.attributes.position;
+  const n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    if (x > -0.2 && x < 0.45 && p.getY(i) > -0.026) {
+      p.setY(i, -0.026);
+      if (n) n.setXYZ(i, 0, 1, 0);
+    }
+  }
   geo.applyMatrix4(new THREE.Matrix4().makeTranslation(-0.125, 0.0425, 0));
   geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
   geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
-  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.011, -0.03));   // Sohle (1 cm über Ski-Null) steht auf der Bindungsplatte
   geo.computeBoundingSphere();
   const mat = mesh.material;
   mat.side = THREE.FrontSide;
@@ -494,6 +495,52 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   mat.roughness = 0.42;
   mat.envMapIntensity = 0.8;
   skiModel = { geo, mat };
+}
+
+/**
+ * Meshy-Ski an die Schuhe setzen und eine schlanke Bindung passend zum
+ * Schuh bauen. rig.boot (vom Modell, relativ zum Knöchel, vorne = -z):
+ * toe/heel = Sohlen-Enden, w = Sohlenbreite. Die Ski-Gruppe liegt 1 cm
+ * (+ rig.skiLift) unter der Sohle.
+ */
+const BIND_MATS = {
+  body: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.38, metalness: 0.15 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.25, metalness: 0.9 }),
+};
+function fitSkis(rig) {
+  const boot = rig.boot || { toe: -0.19, heel: 0.13, w: 0.12 };   // Code-Fahrer: Schuhkasten
+  const mid = (boot.toe + boot.heel) / 2;
+  const sole = 0.01 + (rig.skiLift || 0);   // Sohle über dem Ursprung der Ski-Gruppe
+  rig.skiTint = new THREE.Color(1, 1, 1);
+  const mat = skiMaterial(rig.skiTint);
+  const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
+  const geos = {
+    toeBase: rb(0.05, 0.016, 0.055, 0.007),
+    toeWing: rb(boot.w * 0.8, 0.02, 0.026, 0.008),
+    heelBase: rb(0.052, 0.022, 0.06, 0.008),
+    heelCup: rb(boot.w * 0.75, 0.026, 0.024, 0.009),
+    rail: rb(0.05, 0.004, boot.heel - boot.toe - 0.06, 0.002),
+  };
+  for (const l of Object.values(rig.legs)) {
+    for (const c of [...l.ski.children]) l.ski.remove(c);
+    const add = (geo, m, x, y, z) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.set(x, y, z);
+      o.castShadow = true;
+      l.ski.add(o);
+      return o;
+    };
+    // Ski: Platte genau unter der Sohle, Schuhmitte über der Ski-Mitte
+    add(skiModel.geo, mat, 0, sole - SKI_PLATE, mid);
+    // Vorderbacken: flacher Sockel vor der Schuhspitze, Flügel fasst die Spitze
+    add(geos.toeBase, BIND_MATS.body, 0, sole + 0.005, boot.toe - 0.022);
+    add(geos.toeWing, BIND_MATS.body, 0, sole + 0.014, boot.toe - 0.006);
+    // Fersenautomat: Sockel hinter dem Schuh, Schale fasst die Ferse
+    add(geos.heelBase, BIND_MATS.body, 0, sole + 0.008, boot.heel + 0.026);
+    add(geos.heelCup, BIND_MATS.body, 0, sole + 0.024, boot.heel + 0.006);
+    // dünne Metallschiene unter dem Schuh
+    add(geos.rail, BIND_MATS.metal, 0, sole + 0.001, mid);
+  }
 }
 
 /** Ski-Material, dessen helle Grafik in der Locker-Farbe eingefärbt wird */
@@ -598,6 +645,8 @@ function attachMixamo(rig) {
   let footY = Infinity;
   model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); footY = Math.min(footY, o.geometry.boundingBox.min.y); } });
   if (!isFinite(footY)) footY = 0;
+  // Meshy-Ski ist dünn: Fahrer 2 cm höher, damit Belag und Platte über dem Schnee liegen
+  const lift = skiModel ? 0.02 : 0;
   const side = { L: 'Left', R: 'Right' };
   const d = (a, b) => P(a).distanceTo(P(b));
 
@@ -617,11 +666,14 @@ function attachMixamo(rig) {
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
     l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`), 0);
-    l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01, 0);
+    l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
   rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
-  rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY);
-  rig.skiY = -(P('LeftFoot').y - footY) - 0.01;
+  rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
+  rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
+  rig.skiLift = lift;
+  // Schuhsohle relativ zum Knöchel (umgedreht: vorne = -z), aus dem Modell gemessen
+  rig.boot = { toe: -0.237, heel: 0.046, w: 0.13 };
   rig.root.updateMatrixWorld(true);
   const rootInv = rig.root.matrixWorld.clone().invert();
 
@@ -640,7 +692,8 @@ function attachMixamo(rig) {
     if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`)];
     if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`)];
-    if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, limb(`${x}Leg`, `${x}Foot`)];
+    // Schuh nicht mit dem Unterschenkel gerade drehen: Sohle bleibt flach wie im Modell
+    if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, null];
     return null;
   };
   // Zusatzknochen ohne Mixamo-Namen hängen am nächsten Eltern-Knochen mit Zuordnung
