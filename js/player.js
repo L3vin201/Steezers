@@ -1309,13 +1309,18 @@ export class Player {
       const dy = this.pos.y - py;
       if (dy < -0.62 || dy > 0.6) continue;
       if (this.state === 'air' && this.vel.y > 1.5 && dy < 0) continue;
+      // Im Sprung erst im Fallen einrasten: so bleibt Zeit, vorher anzudrehen
+      if (this.state === 'air' && this.vel.y > 0.6 && this.airTime < 0.45) continue;
       const along = this.vel.dot(r.dir);
       if (along < 2 || along < this.speed * 0.6) continue;
 
-      // Körperdrehung relativ zur Rail, auf 90° gerastet:
+      // Körperdrehung relativ zur Rail – genau so, wie man aufkommt (auch schräg):
       // 0 = 50-50, ±90° = Boardslide, 180° = Switch 50-50
-      const facing = wrapAngle((this.switch ? Math.PI : 0) + (this.state === 'air' ? this.spin : 0));
-      const orient = wrapAngle(Math.round(facing / (Math.PI / 2)) * (Math.PI / 2));
+      const railYaw = Math.atan2(-r.dir.x, -r.dir.z);
+      const facing = wrapAngle((this.switch ? Math.PI : 0) + (this.state === 'air' ? this.spin : 0) + wrapAngle(this.heading - railYaw));
+      // ganz nahe an einer Viertelstellung: sauber ausrichten
+      const snap = wrapAngle(Math.round(facing / (Math.PI / 2)) * (Math.PI / 2));
+      const orient = Math.abs(wrapAngle(facing - snap)) < 0.15 ? snap : facing;
       // Aus einem Spin heraus aufgesprungen: 90 / 270 / 450 On
       const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
