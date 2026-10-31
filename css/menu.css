@@ -615,7 +615,12 @@ button {
 
 .pin:focus,
 .pin.is-on { transform: translate(-50%, -50%) rotate(0deg) scale(1.08); box-shadow: 7px 7px 0 var(--ink); }
-.pin.is-on { background: var(--pin-a); color: var(--snow); }
+.pin.is-on { z-index: 3; background: var(--pin-a); color: var(--snow); }
+/* nicht gewählte Schilder kompakter: nur Nummer und Name */
+.pin:not(.is-on) { min-width: 0; padding: 6px 14px 6px 6px; gap: 0 10px; }
+.pin:not(.is-on) .pin__num { width: 40px; height: 40px; font-size: 1.3rem; }
+.pin:not(.is-on) .pin__name { font-size: 1.25rem; }
+.pin:not(.is-on) .pin__mood { display: none; }
 
 .pin__num {
   grid-row: 1 / 3;

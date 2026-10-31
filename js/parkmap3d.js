@@ -680,14 +680,23 @@ export class ParkMap3D {
       if (cl.s.position.x > 1200) cl.s.position.x -= 2400;
     }
 
-    // Kamera: leichtes Schweben, schaut etwas zur gewählten Line
+    // Kamera: leichtes Schweben, fährt etwas näher an die gewählte Line
     const sel = this.lineObjs[this.selected];
-    this.lookX += (sel.pts[0].x * 0.35 - this.lookX) * k;
+    const mid = sel.pts[Math.floor(sel.pts.length * 0.45)];
+    this.lookX += (mid.x * 0.25 - this.lookX) * k;
     const portrait = w / h < 1;
-    const dist = portrait ? 1.35 : 1;
-    this.camera.position.set(this.lookX * 0.5 + Math.sin(this.t * 0.12) * 10, 340 * dist, 700 * dist);
-    this.target.set(this.lookX * 0.8, 108, -70);
+    const dist = portrait ? 1.35 : 1.0;
+    this.camera.position.set(this.lookX * 0.55 + Math.sin(this.t * 0.12) * 10, 330 * dist, 690 * dist);
+    this.target.set(this.lookX * 0.9, 100, -60);
     this.camera.lookAt(this.target);
+    // Breitbild: rechts liegt das Info-Panel → Bildmitte nach links schieben,
+    // damit keine Piste darunter verschwindet
+    const panel = portrait ? 0 : Math.min(420, w * 0.34) * 0.5;
+    if (panel !== this._panelShift) {
+      this._panelShift = panel;
+      if (panel) this.camera.setViewOffset(w, h, panel, 0, w, h);
+      else this.camera.clearViewOffset();
+    }
 
     // Gewählte Line leuchtet, Sessel fahren
     for (const [id, o] of Object.entries(this.lineObjs)) {
@@ -704,10 +713,36 @@ export class ParkMap3D {
 
     // Schilder an die Startpunkte der Lines heften
     const v = new THREE.Vector3();
+    const boxes = [];
     for (const [id, el] of pins) {
       v.copy(this.lineObjs[id].anchor).project(this.camera);
-      el.style.left = `${((v.x + 1) / 2) * w}px`;
-      el.style.top = `${((1 - v.y) / 2) * h}px`;
+      boxes.push({ id, el, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, w: el.offsetWidth * 1.04, h: el.offsetHeight * 1.04 });
+    }
+    // Schilder dürfen sich nicht überdecken: überlappende auseinanderschieben
+    // (das gewählte bleibt an seinem Punkt, die anderen weichen nach oben aus)
+    for (let it = 0; it < 8; it++) {
+      let moved = false;
+      for (const a of boxes) {
+        for (const b of boxes) {
+          if (a === b) continue;
+          const ox = (a.w + b.w) / 2 - Math.abs(a.x - b.x);
+          const oy = (a.h + b.h) / 2 - Math.abs(a.y - b.y);
+          if (ox <= 0 || oy <= 0) continue;
+          const mover = b.id === this.selected ? a : a.id === this.selected ? b : (a.y < b.y ? a : b);
+          const other = mover === a ? b : a;
+          mover.y += (mover.y <= other.y ? -1 : 1) * (oy + 2);
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    for (const bx of boxes) {
+      // weich nachziehen, damit die Schilder nicht springen
+      const p = bx.el._pos || (bx.el._pos = { x: bx.x, y: bx.y });
+      p.x += (bx.x - p.x) * Math.min(1, dt * 10);
+      p.y += (bx.y - p.y) * Math.min(1, dt * 10);
+      bx.el.style.left = `${p.x}px`;
+      bx.el.style.top = `${p.y}px`;
     }
   }
 }
