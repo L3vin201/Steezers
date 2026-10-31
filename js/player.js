@@ -74,6 +74,7 @@ export const TUNING = {
   boxFriction: 0.7,
   railTurnRate: 11,     // Drehen auf der Rail (rad/s) – ein 90°-Schritt ~0.15 s
   railHop: 1.2,
+  railSideHop: 3.2,     // seitlich weg beim Absprung mit A/D (m/s)
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -678,6 +679,7 @@ export class Player {
     this.heading = Math.atan2(-this.park.centerX(d + 1) + this.park.centerX(d), 1);
     this.switch = false;
     this.state = 'ground';
+    this._noRail = null;
     this.vel.set(-Math.sin(this.heading) * speed, 0, -Math.cos(this.heading) * speed);
     this.charge = 0;
     this.jumpHeld = false;
@@ -1123,6 +1125,7 @@ export class Player {
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     this.normal.copy(n);
     this.state = 'ground';
+    this._noRail = null;
     this.spin = 0;
     this.spinVel = 0;
     this.flip = 0;
@@ -1178,8 +1181,11 @@ export class Player {
   // ------------------------------------------------------------------------
 
   _tryLockRail() {
-    if (this._railCooldown > 0) return false;
+    const last = this._lastRail;
     for (const r of this.park.rails) {
+      // gerade verlassenes Stück kurz sperren, das nächste (Gap) sofort frei
+      if (this._railCooldown > 0 && last && r.feature === last.feature && r.part === last.part) continue;
+      if (this._noRail && r.feature === this._noRail.feature && r.part === this._noRail.part) continue;
       const ap = this._tmp.subVectors(this.pos, r.a);
       const s = ap.dot(r.dir);
       if (s < -0.4 || s > r.len - 0.6) continue;
@@ -1255,7 +1261,7 @@ export class Player {
 
     // Tempo entlang der Linie: Gefälle beschleunigt, Reibung bremst
     this.railSpeed += -T.gravity * r.dir.y * dt;
-    this.railSpeed -= (r.kind === 'box' ? T.boxFriction : T.railFriction) * dt;
+    this.railSpeed -= (r.kind === 'rail' ? T.railFriction : T.boxFriction) * dt;
     this.railS += this.railSpeed * dt;
 
     // A/D antippen: 90° weiterdrehen (Swap); zweimal = Switch-up
@@ -1280,14 +1286,26 @@ export class Player {
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
 
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
-    const released = this.jumpHeld && !c.jump && this.railTime > 0.15;
+    const released = this.jumpHeld && !c.jump && this.railTime > 0.05;
 
-    if (this.railS >= r.len) this._leaveRail(T.railHop, true);
-    else if (released) this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true);
+    if (this.railS >= r.len && r.next) {
+      // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
+      this.railS -= r.len;
+      this.rail = r.next;
+      this.railSpeed = Math.max(0.6, this.railSpeed * Math.max(0.85, r.dir.dot(r.next.dir)));
+      this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
+      this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
+    } else if (this.railS >= r.len) this._leaveRail(T.railHop, true);
+    else if (released) {
+      // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
+      // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
+      this._noRail = r;
+      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true, c.steer);
+    }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
 
-  _leaveRail(hop, clean) {
+  _leaveRail(hop, clean, side = 0) {
     const T = TUNING;
     const r = this.rail;
     const info = this.railInfo;
@@ -1295,8 +1313,9 @@ export class Player {
       type: 'railOff',
       kind: r.kind,
       time: this.railTime,
-      dist: Math.min(this.railS, r.len),
-      len: r.len,
+      dist: (r.s0 || 0) + Math.min(this.railS, r.len),
+      len: r.total || r.len,
+      part: r.part || 0,
       clean,
       ...info,
     });
@@ -1304,6 +1323,12 @@ export class Player {
     const orient = wrapAngle(this.railTarget);
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
     this.vel.y += hop;
+    if (side) {
+      // quer zur Rail (rechts = +side)
+      const k = TUNING.railSideHop * Math.sign(side);
+      this.vel.x += -r.dir.z * k / Math.hypot(r.dir.x, r.dir.z);
+      this.vel.z += r.dir.x * k / Math.hypot(r.dir.x, r.dir.z);
+    }
     this.rail = null;
     this.railInfo = null;
     this.railOrient = 0;
@@ -1311,6 +1336,7 @@ export class Player {
     this.railPress = 0;
     this.charge = 0;
     this._railCooldown = 0.5;
+    this._lastRail = r;
     this._takeoff(true);
     // In der Luft geht es von der Rail-Stellung aus weiter: aus dem Boardslide
     // dreht man ohne Eingabe 90° zurück nach vorne (90 Out), mit A/D z. B. 270 Out

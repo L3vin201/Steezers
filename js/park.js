@@ -82,40 +82,54 @@ function computeCenter() {
   const zones = LINE.features.map((f) => (f.type === 'kicker'
     ? [f.lip - f.length - 48 - f.height * 6, f.lip + kickerGap(f) + 10]
     : [f.start - 42, f.start + f.length + 8]));
-  zones.push([LINE.finish - 30, LINE.end + 300]);
+  zones.push([LINE.finish - 30, LINE.end + 400]);
   zones.sort((a, b) => a[0] - b[0]);
+  // Zonen mit kurzer Lücke zusammenlegen: für eine Kurve braucht es Platz
+  const GAP = 34;
   const merged = [];
   for (const z of zones) {
     const last = merged[merged.length - 1];
-    if (last && z[0] <= last[1]) last[1] = Math.max(last[1], z[1]);
+    if (last && z[0] <= last[1] + GAP) last[1] = Math.max(last[1], z[1]);
     else merged.push([...z]);
   }
+  // Jede Zone ist eine Gerade (Sehne der Kurve); der Zielbereich läuft gerade aus
+  const segs = merged.map(([a, b]) => {
+    const xa = rawCenter(a);
+    const xb = b > LINE.finish ? xa : rawCenter(b);
+    return { a, b, xa, m: (xb - xa) / (b - a) };
+  });
+  const lineAt = (sg, d) => sg.xa + sg.m * (d - sg.a);
+  // Hermite-Übergang (Lage + Richtung stimmen an beiden Enden)
+  const hermite = (d0, x0, m0, d1, x1, m1, d) => {
+    const h = d1 - d0;
+    const t = (d - d0) / h;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * x0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * x1 + (t3 - t2) * h * m1;
+  };
+  const rawSlope = (d) => rawCenter(d + 0.5) - rawCenter(d - 0.5);
+
   const n = Math.ceil(LINE.end + 400 - CX_FROM) + 2;
   cxTable = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const d = CX_FROM + i;
-    let x = rawCenter(d);
-    for (const [a, b] of merged) {
-      const w = smooth(a - 14, a, d) * (1 - smooth(b, b + 14, d));
-      if (w <= 0) continue;
-      const xa = rawCenter(a);
-      const xb = b > LINE.finish ? xa : rawCenter(b); // Zielbereich: gerade weiter
-      const lin = xa + (xb - xa) * clamp((d - a) / (b - a), 0, 1);
-      x = mix(x, lin, w);
+    let x;
+    const k = segs.findIndex((sg) => d < sg.b);
+    if (k < 0) {
+      x = lineAt(segs[segs.length - 1], d);
+    } else if (d >= segs[k].a) {
+      x = lineAt(segs[k], d);
+    } else if (k > 0) {
+      const p = segs[k - 1];
+      const q = segs[k];
+      x = hermite(p.b, lineAt(p, p.b), p.m, q.a, q.xa, q.m, d);
+    } else {
+      // vor der ersten Zone: aus der freien Kurve sanft in die Gerade
+      const q = segs[0];
+      const d0 = Math.max(CX_FROM, q.a - 40);
+      x = d <= d0 ? rawCenter(d) : hermite(d0, rawCenter(d0), rawSlope(d0), q.a, q.xa, q.m, d);
     }
     cxTable[i] = x;
-  }
-  // Glätten (2× gleitender Mittelwert über ±18 m): keine Knicke an den
-  // Zonenrändern, die geraden Abschnitte bleiben praktisch gerade
-  for (let pass = 0; pass < 2; pass++) {
-    const src = cxTable.slice();
-    const R = 18;
-    let sum = 0;
-    for (let i = -R; i <= R; i++) sum += src[clamp(i, 0, n - 1)];
-    for (let i = 0; i < n; i++) {
-      cxTable[i] = sum / (2 * R + 1);
-      sum += src[clamp(i + R + 1, 0, n - 1)] - src[clamp(i - R, 0, n - 1)];
-    }
   }
 }
 
@@ -550,131 +564,242 @@ function buildKicker(f, mats) {
   return { group, colliders: [mesh] };
 }
 
-function buildBox(f, mats) {
-  const group = new THREE.Group();
-  const drop = f.drop || 0;               // Down-Box: Ende liegt tiefer
-  const cPlate = new THREE.Color(0xe6eaee); // Kunststoff-Deck
-  const cSide = new THREE.Color(COLORS.pine);
-  const cSnow = new THREE.Color(COLORS.snow);
-  const cEdge = new THREE.Color(0x2a2d31);
+// --------------------------------------------------------------------------
+// Jibs: Rails, Boxen, Tubes – mit Knicks (profile) und Lücken (parts/gap)
+// --------------------------------------------------------------------------
 
-  // Schneerampe als Einstieg (Kicker-in)
+/**
+ * Teilstücke eines Jibs. Jedes Teilstück ist eine Liste von Knickpunkten
+ * { d, h } (h = Höhe der Oberkante über dem Hang). Ohne profile läuft das
+ * Feature gerade von height auf height - drop.
+ */
+function jibPieces(f) {
+  const prof = f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]];
+  const hAt = (t) => {
+    for (let i = 1; i < prof.length; i++) {
+      if (t <= prof[i][0] || i === prof.length - 1) {
+        const [t0, h0] = prof[i - 1];
+        const [t1, h1] = prof[i];
+        return h0 + (h1 - h0) * clamp((t - t0) / Math.max(1e-6, t1 - t0), 0, 1);
+      }
+    }
+    return f.height;
+  };
+  const parts = f.parts || 1;
+  const gap = f.gap || 0;
+  const partLen = (f.length - gap * (parts - 1)) / parts;
+  const pieces = [];
+  for (let k = 0; k < parts; k++) {
+    const t0 = (k * (partLen + gap)) / f.length;
+    const t1 = (k * (partLen + gap) + partLen) / f.length;
+    const ts = [t0, ...prof.map((p) => p[0]).filter((t) => t > t0 + 1e-4 && t < t1 - 1e-4), t1];
+    pieces.push(ts.map((t) => ({ d: f.start + t * f.length, h: hAt(t) })));
+  }
+  return pieces;
+}
+
+/** Weltpunkt der Oberkante an einem Knickpunkt */
+function jibPoint(f, k, lift = 0) {
+  return new THREE.Vector3(centerX(k.d) + f.x, baseHeight(k.d) + k.h + lift, -k.d);
+}
+
+/** Gleitlinien eines Teilstücks, verkettet (next), mit Gesamtlänge fürs Scoring */
+function pieceLines(f, piece, kind, catchRadius, lift, index) {
+  const lines = [];
+  for (let i = 1; i < piece.length; i++) {
+    lines.push(slideLine(jibPoint(f, piece[i - 1], lift), jibPoint(f, piece[i], lift), kind, f, catchRadius));
+  }
+  let s0 = 0;
+  for (let i = 0; i < lines.length; i++) {
+    lines[i].s0 = s0;
+    lines[i].next = lines[i + 1] || null;
+    lines[i].part = index;
+    s0 += lines[i].len;
+  }
+  for (const l of lines) l.total = s0;
+  return lines;
+}
+
+/** Profilfunktion (t über ein Teilstück) für rampGeometry */
+function pieceProfile(piece) {
+  const d0 = piece[0].d;
+  const len = piece[piece.length - 1].d - d0;
+  return (t) => {
+    const d = d0 + t * len;
+    for (let i = 1; i < piece.length; i++) {
+      if (d <= piece[i].d || i === piece.length - 1) {
+        const a = piece[i - 1];
+        const b = piece[i];
+        return a.h + (b.h - a.h) * clamp((d - a.d) / Math.max(1e-6, b.d - a.d), 0, 1);
+      }
+    }
+    return piece[0].h;
+  };
+}
+
+/** Schneerampe vor dem Feature (Kicker-in) */
+function jibRamp(f, mats, d0, h, width) {
   const ramp = new THREE.Mesh(rampGeometry({
-    dStart: f.start - 2.6,
+    dStart: d0 - 2.6,
     length: 2.6,
-    width: f.width + 0.9,
+    width,
     x: (d) => centerX(d) + f.x,
     segs: 5,
-    profileFn: (t) => f.height * 0.92 * Math.sin(t * Math.PI * 0.5),
-    colorFn: () => cSnow,
+    profileFn: (t) => h * 0.92 * Math.sin(t * Math.PI * 0.5),
+    colorFn: () => new THREE.Color(COLORS.snow),
     sideSlope: SIDE_SLOPE,
   }), mats.feature);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
-
-  // Box: helles Deck, farbige Seitenwände
-  const profile = (t) => f.height - drop * t;
-  const box = new THREE.Mesh(rampGeometry({
-    dStart: f.start,
-    length: f.length,
-    width: f.width,
-    x: (d) => centerX(d) + f.x,
-    segs: 8,
-    profileFn: profile,
-    colorFn: (part) => (part === 'top' ? cPlate : cSide),
-    bury: 0.6,
-  }), mats.feature);
-  box.castShadow = true;
-  box.receiveShadow = true;
-  box.userData.feature = f;
-  group.add(ramp, box);
-
-  // Stahlkanten links und rechts am Deck
-  for (const sx of [-1, 1]) {
-    const edge = new THREE.Mesh(rampGeometry({
-      dStart: f.start,
-      length: f.length,
-      width: 0.035,
-      x: (d) => centerX(d) + f.x + sx * (f.width / 2),
-      segs: 8,
-      profileFn: (t) => profile(t) + 0.012,
-      colorFn: () => cEdge,
-      bury: 0.05,
-    }), mats.feature);
-    group.add(edge);
-  }
-
-  const a = new THREE.Vector3(centerX(f.start) + f.x, baseHeight(f.start) + f.height, -f.start);
-  const b = new THREE.Vector3(centerX(f.start + f.length) + f.x, baseHeight(f.start + f.length) + f.height - drop, -(f.start + f.length));
-  return { group, colliders: [ramp, box], rail: slideLine(a, b, 'box', f, 1.15) };
+  return ramp;
 }
 
-function buildRail(f, mats) {
-  const group = new THREE.Group();
-  const d0 = f.start;
-  const d1 = f.start + f.length;
-  const drop = f.drop || 0;               // Down-Rail: Ende liegt tiefer als der Hang
-  const a = new THREE.Vector3(centerX(d0) + f.x, baseHeight(d0) + f.height, -d0);
-  const b = new THREE.Vector3(centerX(d1) + f.x, baseHeight(d1) + f.height - drop, -d1);
-
-  // Rohr + runde Endkappen
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const len = dir.length();
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, len, 14), mats.railPaint);
-  tube.position.copy(a).addScaledVector(dir, 0.5);
-  tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-  tube.castShadow = true;
-  tube.userData.feature = f;
-  group.add(tube);
-  for (const p of [a, b]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.railPaint);
-    cap.position.copy(p);
-    group.add(cap);
-  }
-
-  // Stützen wie bei echten Park-Rails: A-Bock aus zwei Rohren auf einer breiten Fussplatte
-  const legGeo = new THREE.CylinderGeometry(0.03, 0.03, 1, 8);
-  const supports = f.length > 12 ? [0.1, 0.5, 0.9] : [0.12, 0.88];
-  for (const t of supports) {
-    const d = mix(d0, d1, t);
-    const cx = mix(a.x, b.x, t);
-    const top = new THREE.Vector3(cx, mix(a.y, b.y, t) - 0.04, -d);
-    const ground = baseHeight(d) - 0.25;
-    for (const sx of [-1, 1]) {
-      const footP = new THREE.Vector3(cx + sx * 0.45, ground, -d);
-      const leg = new THREE.Mesh(legGeo, mats.ink);
-      const v = new THREE.Vector3().subVectors(top, footP);
-      leg.scale.y = v.length();
-      leg.position.copy(footP).addScaledVector(v, 0.5);
-      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
-      leg.castShadow = true;
-      group.add(leg);
-    }
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.3), mats.ink);
-    foot.position.set(cx, baseHeight(d) + 0.02, -d);
-    group.add(foot);
-  }
-
-  // Kleiner Kicker vor der Rail mit Lücke: man fliegt kurz und kann
-  // vorher andrehen (90 / 270 On). Ohne Eingabe rastet man trotzdem ein.
-  const cSnow = new THREE.Color(COLORS.snow);
+/** Kleiner Absprunghügel mit Lücke vor einer Rail (90 / 270 On möglich) */
+function jibStep(f, mats, d0, h) {
   const step = new THREE.Mesh(rampGeometry({
     dStart: d0 - 6,
     length: 3.6,
     width: 2.4,
     x: (d) => centerX(d) + f.x,
     segs: 8,
-    profileFn: (t) => (f.height - 0.12) * Math.pow(t, 1.4),
-    colorFn: () => cSnow,
+    profileFn: (t) => (h - 0.12) * Math.pow(t, 1.4),
+    colorFn: () => new THREE.Color(COLORS.snow),
     sideSlope: SIDE_SLOPE,
   }), mats.feature);
   step.castShadow = true;
   step.receiveShadow = true;
-  group.add(step);
+  return step;
+}
 
-  // Oberkante des Rohrs = Mitte + Radius
-  const lift = new THREE.Vector3(0, 0.045, 0);
-  return { group, colliders: [step], rail: slideLine(a.clone().add(lift), b.clone().add(lift), 'rail', f, 1.05) };
+function buildBox(f, mats) {
+  const group = new THREE.Group();
+  const cPlate = new THREE.Color(0xe6eaee); // Kunststoff-Deck
+  const cSide = new THREE.Color(f.color || COLORS.pine);
+  const cEdge = new THREE.Color(0x2a2d31);
+  const pieces = jibPieces(f);
+  const colliders = [];
+  const lines = [];
+  pieces.forEach((piece, k) => {
+    const d0 = piece[0].d;
+    const len = piece[piece.length - 1].d - d0;
+    const profile = pieceProfile(piece);
+    // Vor jedem Teilstück eine Schneerampe (bei Gap-Boxen nur vor dem ersten)
+    if (k === 0) {
+      const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
+      group.add(ramp);
+      colliders.push(ramp);
+    }
+    const segs = Math.max(8, Math.round(len * 1.2));
+    const box = new THREE.Mesh(rampGeometry({
+      dStart: d0,
+      length: len,
+      width: f.width,
+      x: (d) => centerX(d) + f.x,
+      segs,
+      profileFn: profile,
+      colorFn: (part) => (part === 'top' ? cPlate : cSide),
+      bury: 0.6,
+    }), mats.feature);
+    box.castShadow = true;
+    box.receiveShadow = true;
+    box.userData.feature = f;
+    group.add(box);
+    colliders.push(box);
+    // Stahlkanten links und rechts am Deck
+    for (const sx of [-1, 1]) {
+      group.add(new THREE.Mesh(rampGeometry({
+        dStart: d0,
+        length: len,
+        width: 0.035,
+        x: (d) => centerX(d) + f.x + sx * (f.width / 2),
+        segs,
+        profileFn: (t) => profile(t) + 0.012,
+        colorFn: () => cEdge,
+        bury: 0.05,
+      }), mats.feature));
+    }
+    lines.push(...pieceLines(f, piece, 'box', Math.max(1.15, f.width / 2 + 0.75), 0, k));
+  });
+  return { group, colliders, rails: lines };
+}
+
+/** Rohr von a nach b */
+function pipe(a, b, r, mat, radial = 14) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dir.length(), radial), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m.castShadow = true;
+  return m;
+}
+
+function buildRail(f, mats) {
+  const group = new THREE.Group();
+  const tube = f.type === 'tube';
+  const r = f.radius || (tube ? 0.32 : 0.045);
+  const mat = tube ? new THREE.MeshStandardMaterial({ color: f.color || MOODS[LINE.mood].ui.a, roughness: 0.4, metalness: 0.05 }) : mats.railPaint;
+  const pieces = jibPieces(f);
+  const colliders = [];
+  const lines = [];
+  const legGeo = new THREE.CylinderGeometry(tube ? 0.06 : 0.03, tube ? 0.06 : 0.03, 1, 8);
+  pieces.forEach((piece, k) => {
+    // Rohrmitte liegt um den Radius unter der Oberkante
+    const pts = piece.map((kp) => jibPoint(f, kp, -r));
+    for (let i = 1; i < pts.length; i++) {
+      const seg = pipe(pts[i - 1], pts[i], r, mat, tube ? 24 : 14);
+      seg.userData.feature = f;
+      group.add(seg);
+    }
+    for (const p of pts) {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * (tube ? 1 : 1.1), tube ? 20 : 10, tube ? 12 : 8), mat);
+      cap.position.copy(p);
+      group.add(cap);
+    }
+    if (tube) {
+      // dunkle Ringe an den Enden wie bei einem Kunststoffrohr
+      const ringMat = mats.ink;
+      for (const [p, q] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, 0.05, 8, 24), ringMat);
+        const dir = new THREE.Vector3().subVectors(q, p).normalize();
+        ring.position.copy(p).addScaledVector(dir, 0.35);
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        group.add(ring);
+      }
+    }
+    // Stützen: A-Böcke auf breiten Fussplatten, über die Länge verteilt
+    const d0 = piece[0].d;
+    const d1 = piece[piece.length - 1].d;
+    const n = Math.max(2, Math.round((d1 - d0) / 6) + 1);
+    const prof = pieceProfile(piece);
+    for (let i = 0; i < n; i++) {
+      const t = 0.08 + 0.84 * (i / (n - 1));
+      const d = mix(d0, d1, t);
+      const cx = centerX(d) + f.x;
+      const top = new THREE.Vector3(cx, baseHeight(d) + prof(t) - r * (tube ? 1.6 : 1.8), -d);
+      const ground = baseHeight(d) - 0.25;
+      const spread = tube ? 0.35 : 0.45;
+      for (const sx of [-1, 1]) {
+        const footP = new THREE.Vector3(cx + sx * spread, ground, -d);
+        const leg = new THREE.Mesh(legGeo, mats.ink);
+        const v = new THREE.Vector3().subVectors(top, footP);
+        leg.scale.y = v.length();
+        leg.position.copy(footP).addScaledVector(v, 0.5);
+        leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+        leg.castShadow = true;
+        group.add(leg);
+      }
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.3), mats.ink);
+      foot.position.set(cx, baseHeight(d) + 0.02, -d);
+      group.add(foot);
+    }
+    if (k === 0) {
+      const step = jibStep(f, mats, d0, piece[0].h);
+      group.add(step);
+      colliders.push(step);
+    }
+    lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 1.3 : 1.05, 0, k));
+  });
+  return { group, colliders, rails: lines };
 }
 
 // --------------------------------------------------------------------------
@@ -739,6 +864,7 @@ function buildTrees(mats, max, lift) {
   const gapIn = style === 'trees' ? 1.5 : style === 'bowl' ? 9 : 16; // Abstand vom Pistenrand
   const spread = style === 'open' ? 90 : 70;
   const skip = style === 'open' ? 0.55 : 0;                           // offen: lichter Wald
+  const treeLine = style === 'trees' ? 16 : 10;                       // m über der Piste
   let i = 0;
   let guard = 0;
   while (i < max && guard++ < max * 25) {
@@ -752,8 +878,15 @@ function buildTrees(mats, max, lift) {
     if (lift && lift.near(x, d, 7)) continue;                          // Liftschneise frei
     if (d > -45 && d < 15 && Math.abs(u) < half + 20) continue;        // Startbereich
     if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 6) continue; // Zielbereich
+    // Baumgrenze: Wald nur am Fuss der Hänge, nicht oben in den Flanken
+    // und nicht in Steilhängen (wie in echten Skigebieten)
+    const h = heightAt(x, d);
+    const rise = h - baseHeight(d);
+    if (r() < smooth(treeLine * 0.45, treeLine, rise)) continue;
+    const steep = Math.abs(heightAt(x + 1.5, d) - heightAt(x - 1.5, d)) / 3;
+    if (steep > 0.75 || (steep > 0.5 && r() < 0.7)) continue;
     const sc = 0.75 + r() * 1.0;
-    p.set(x, heightAt(x, d) - 0.2, -d);
+    p.set(x, h - 0.2, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
     s.set(sc, sc * (0.9 + r() * 0.45), sc);
     mesh.setMatrixAt(i, m.compose(p, q, s));
@@ -947,7 +1080,7 @@ export function buildPark(scene, quality) {
       else built = buildRail(f, mats);
       root.add(built.group);
       colliders.push(...built.colliders);
-      if (built.rail) rails.push(built.rail);
+      if (built.rails) rails.push(...built.rails);
     }
 
     if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats));

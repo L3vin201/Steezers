@@ -82,7 +82,7 @@ export class Hud {
   update(player, nearRail, tricks) {
     // Tempo & Zustand
     this._set('speed', Math.round(player.speed * 3.6), (v) => { this.speedEl.textContent = String(v); });
-    const base = player.state === 'rail' && player.rail?.kind === 'box' ? 'Box' : STATE_LABELS[player.state];
+    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : 'Box') : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
     this._set('state', label, (v) => {
       this.stateEl.textContent = v;
