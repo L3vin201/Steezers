@@ -88,7 +88,7 @@ const K = {
   XL: { height: 3.8, length: 10, width: 12, landing: 60, speed: 14 },
   XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 15 },
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 16 },
-  GIANT: { height: 8, length: 20, width: 20, landing: 120, speed: 21 },
+  GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
 };
 const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -253,9 +253,9 @@ export const LINES = [
     sides: 'open',
     lift: -1,
     liftType: 'tbar',
-    inrun: [12, 210, 0.52],
-    finish: 470,
-    end: 560,
+    inrun: [12, 210, 0.46],
+    finish: 500,
+    end: 590,
     features: [
       kicker('k1', '01', 'Giant Kicker', 'GIANT', 262),
     ],
