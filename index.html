@@ -469,27 +469,17 @@
     <!-- Key Art: gezeichnete Szene in den Farben des Parks + der eigene Fahrer (3D) -->
     <div class="loader__art" aria-hidden="true">
       <svg class="loader__scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
-        <circle class="ls-sun" cx="1220" cy="280" r="96"/>
-        <path class="ls-far" d="M0 560 L150 420 L270 500 L430 350 L580 470 L720 380 L880 500 L1020 330 L1180 470 L1320 380 L1470 480 L1600 400 L1600 900 L0 900 Z"/>
-        <path class="ls-cap" d="M430 350 L470 388 L448 386 L430 404 L410 384 L392 388 Z M1020 330 L1062 372 L1040 368 L1020 392 L998 366 L978 372 Z M1320 380 L1352 410 L1334 408 L1320 424 L1306 408 L1290 412 Z"/>
-        <path class="ls-mid" d="M0 660 L170 570 L330 630 L520 530 L700 620 L900 550 L1080 650 L1280 560 L1460 630 L1600 590 L1600 900 L0 900 Z"/>
-        <g class="ls-trees">
-          <path d="M80 700 L104 640 L128 700 Z M140 712 L170 630 L200 712 Z M230 704 L252 652 L274 704 Z M1430 690 L1456 628 L1482 690 Z M1500 700 L1528 640 L1556 700 Z"/>
-        </g>
-        <path class="ls-slope" d="M0 900 L0 790 C 420 770, 920 700, 1600 540 L1600 900 Z"/>
-        <g class="ls-rail">
-          <path class="ls-post" d="M1030 708 L1030 668 M1250 652 L1250 610 M1470 596 L1470 552"/>
-          <path class="ls-tube" d="M990 670 L1540 534"/>
-        </g>
+        <circle class="ls-sun" cx="1180" cy="250" r="88"/>
+        <path class="ls-far" d="M0 600 L220 470 L400 540 L620 420 L840 530 L1060 440 L1300 540 L1600 450 L1600 900 L0 900 Z"/>
+        <path class="ls-slope" d="M0 900 L0 800 C 480 780, 980 720, 1600 600 L1600 900 Z"/>
       </svg>
       <canvas id="loader-rider"></canvas>
     </div>
-    <div class="loader__top mono"><span>Steezers / v0.1</span><span id="loader-place">Grauhorn · 2412 m</span></div>
+    <div class="loader__top mono"><span class="loader__brand">Steezers</span><span id="loader-place">Dropping in</span></div>
     <div class="loader__main">
       <span class="loader__kicker mono" id="loader-mood">Golden Hour</span>
-      <h2 class="loader__title">Steezers</h2>
-      <p class="loader__sub" id="loader-line">Park 01 — Grauhorn</p>
-      <ol class="loader__list mono" id="loader-list"></ol>
+      <h2 class="loader__title" id="loader-name">Grauhorn</h2>
+      <p class="loader__sub mono" id="loader-line">Park 01 · 2412 m</p>
     </div>
     <div class="loader__foot">
       <div class="loader__row mono"><span class="loader__step" id="loader-step">Grooming the slope …</span><span id="loader-pct">00 %</span></div>

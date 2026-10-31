@@ -181,10 +181,10 @@ export class KeyArt {
     outfit.subscribe((o) => applyOutfit(this.rig, o));
     this.scene.add(this.rig.root);
 
-    // Japan-Grab, Ski gekreuzt, leicht nach vorne gekippt
+    // Ruhige Sprung-Haltung: Knie leicht angezogen, Ski parallel, Arme offen
     this.pose = {
-      ...basePose(), crouch: 0.3, tuckLegs: 0.85, lean: 0.55, twist: -0.3,
-      lsx: 1.25, lsz: 0.5, lel: 0.2, rsx: -0.3, rsz: 0.9, rel: 0.4, legBack: 0.55, skiSplay: 0.18,
+      ...basePose(), crouch: 0.32, tuckLegs: 0.4, lean: 0.3, twist: 0.1,
+      lsx: 0.55, lsz: -0.75, lel: 0.35, rsx: 0.55, rsz: 0.75, rel: 0.35, legBack: 0, skiSplay: 0, skiPitch: 0.08,
     };
     this.t = 0;
   }
@@ -212,9 +212,9 @@ export class KeyArt {
     this.t += dt;
     // Langsames Schweben, als hinge er in der Luft
     const root = this.rig.root;
-    root.rotation.y = 2.4 + Math.sin(this.t * 0.5) * 0.12;
+    root.rotation.y = 2.1 + Math.sin(this.t * 0.5) * 0.08;
     root.position.y = Math.sin(this.t * 1.1) * 0.04;
-    this.rig.pivot.rotation.set(-0.22 + Math.sin(this.t * 0.7) * 0.03, 0, 0.28);
+    this.rig.pivot.rotation.set(-0.12 + Math.sin(this.t * 0.7) * 0.02, 0, 0.12);
     applyPose(this.rig, this.pose);
     this.renderer.render(this.scene, this.camera);
   }
