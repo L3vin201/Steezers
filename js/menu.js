@@ -13,6 +13,8 @@ import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
+import { FriendsView } from './friends-ui.js';
+import { stats } from './stats.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -28,6 +30,7 @@ const WIPE_LABELS = {
   locker: 'Locker',
   parks: 'Parks',
   account: 'Account',
+  friends: 'Friends',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -55,6 +58,7 @@ export class Menu {
     this.sceneEl = document.getElementById('scene');
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
+    this.friendsView = new FriendsView(this.screens.friends, this);
 
     this.stack = ['main'];
     this.busy = false;
@@ -282,6 +286,13 @@ export class Menu {
     const action = el.dataset.action;
     const key = el.dataset.key;
 
+    // Freunde-Seite hat eigene Aktionen
+    if (action && action.startsWith('fr-')) {
+      audio.play('tick');
+      this.friendsView.action(action, el);
+      return;
+    }
+
     // Park-Schild: Enter fährt los
     if (el.dataset.line) {
       this.selectLine(el.dataset.line);
@@ -350,6 +361,7 @@ export class Menu {
         }
         break;
       case 'account':
+      case 'friends':
       case 'parks':
       case 'settings':
       case 'controls':
@@ -579,7 +591,8 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'friends' ? name : 'home';
+    if (name === 'friends') this.friendsView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
@@ -769,6 +782,7 @@ export class Menu {
     });
 
     auth.subscribe(() => this._renderAccount());
+    stats.subscribe(() => this._renderAccount());
     this._renderAccount();
   }
 
@@ -839,6 +853,23 @@ export class Menu {
     el.classList.toggle('is-empty', !name);
   }
 
+  /** Statistiken als Einträge für die Account-Seite */
+  _statsHtml() {
+    const s = stats.data;
+    const n = (v) => Math.round(v || 0).toLocaleString('en-US');
+    const rows = [
+      ['Runs', n(s.runs)],
+      ['Best run', n(s.bestRun)],
+      ['Tricks landed', n(s.tricks)],
+      ['Biggest combo', `×${n(s.bestCombo)}`],
+      ['Airtime', `${n(s.airTime)} s`],
+      ['Top speed', `${n(s.topSpeed)} km/h`],
+      ['Rails & boxes', n(s.rails)],
+      ['Distance', `${((s.distance || 0) / 1000).toFixed(1)} km`],
+    ];
+    return rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  }
+
   /** Alles, was vom Account abhängt: Leiste, Avatar-Schild, Account-Seite */
   _renderAccount() {
     const scr = this.screens.account;
@@ -863,7 +894,7 @@ export class Menu {
     if (p) {
       set('#acc-eyebrow', 'Your account');
       set('#acc-title', `Hey ${p.username}`);
-      set('#acc-lead', 'Your outfit and best runs are saved. Friends, XP and your own parks are on the way.');
+      set('#acc-lead', 'Your outfit, best runs and stats are saved. Add friends to compare. XP and your own parks are on the way.');
       this._renderPassName(p.username);
       set('#pass-no', `#${String(p.rider_no).padStart(3, '0')}`);
       set('#pass-level', String(1 + Math.floor((p.xp || 0) / 1000)));
@@ -871,7 +902,7 @@ export class Menu {
       scr.querySelector('#pass-xp').style.width = `${Math.max(6, ((p.xp || 0) % 1000) / 10)}%`;
       const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div><div><dt>Rider no.</dt><dd>#${String(p.rider_no).padStart(3, '0')}</dd></div>${bests}`;
+      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div><div><dt>Rider no.</dt><dd>#${String(p.rider_no).padStart(3, '0')}</dd></div>${this._statsHtml()}${bests}`;
     } else {
       set('#acc-eyebrow', 'Steezers account');
       set('#acc-title', 'Join the park');

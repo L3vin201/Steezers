@@ -148,6 +148,68 @@
     </section>
 
     <!-- ============ ACCOUNT ============ -->
+    <!-- Freunde: Suche, Anfragen, Liste links; Vergleich und Party rechts -->
+    <section class="screen screen--friends" data-screen="friends" aria-label="Friends" hidden>
+      <div class="fr">
+        <div class="fr__left">
+          <span class="acc__eyebrow mono" id="fr-eyebrow">Your crew</span>
+          <h2 class="acc__title fr__title">Friends</h2>
+
+          <div class="fr__gate" id="fr-gate" hidden>
+            <p class="acc__lead" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
+            <button class="menu__item card card--ride card--small" data-action="fr-signin">
+              <span class="card__title">Sign in</span>
+              <span class="card__meta mono">Free account · takes ten seconds</span>
+              <span class="card__arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+
+          <div class="fr__body" id="fr-body">
+            <label class="field fr__search">
+              <span class="field__label mono">Add a rider</span>
+              <input class="field__input" id="fr-query" autocomplete="off" maxlength="16" spellcheck="false" placeholder="Search by rider name">
+            </label>
+            <ul class="fr__results" id="fr-results" aria-live="polite"></ul>
+
+            <div class="seg fr__seg" role="tablist" aria-label="Friends">
+              <button class="menu__item seg__btn is-on" data-action="fr-tab" data-tab="friends" role="tab">Friends <b class="fr__count mono" id="fr-n-friends">0</b></button>
+              <button class="menu__item seg__btn" data-action="fr-tab" data-tab="requests" role="tab">Requests <b class="fr__count mono" id="fr-n-requests">0</b></button>
+            </div>
+            <ul class="fr__list" id="fr-list"></ul>
+            <p class="acc__msg mono" id="fr-msg" role="status"></p>
+          </div>
+        </div>
+
+        <div class="fr__right">
+          <article class="vs" id="fr-vs">
+            <header class="vs__head">
+              <div class="vs__rider">
+                <span class="fr-avatar" id="vs-me-av">?</span>
+                <span class="vs__name" id="vs-me">You</span>
+              </div>
+              <span class="vs__mid mono">vs</span>
+              <div class="vs__rider vs__rider--them">
+                <span class="fr-avatar" id="vs-them-av">?</span>
+                <span class="vs__name" id="vs-them">Pick a friend</span>
+              </div>
+            </header>
+            <dl class="vs__rows mono" id="vs-rows"></dl>
+            <footer class="vs__foot mono" id="vs-foot">Your stats · tap a friend to compare</footer>
+          </article>
+
+          <article class="party">
+            <div class="party__band">
+              <span class="party__title">Party</span>
+              <span class="dock__soon mono">Soon</span>
+            </div>
+            <p class="party__text">Invite friends, drop into the same park and ride together. Coming soon.</p>
+            <div class="party__slots" aria-hidden="true"><span class="party__slot is-me" id="party-me">?</span><span class="party__slot">+</span><span class="party__slot">+</span><span class="party__slot">+</span></div>
+            <button class="menu__item chip party__btn" data-action="fr-party">Invite to party</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="screen screen--account" data-screen="account" aria-label="Account" hidden>
       <div class="acc">
         <div class="acc__left">
@@ -216,7 +278,8 @@
           <ul class="perks mono">
             <li class="is-on"><b>✓</b>Outfit saved to your account</li>
             <li class="is-on"><b>✓</b>Best runs on every park</li>
-            <li><b>Soon</b>Friends · ride together</li>
+            <li class="is-on"><b>✓</b>Stats &amp; friends</li>
+            <li><b>Soon</b>Parties · ride together</li>
             <li><b>Soon</b>XP &amp; levels</li>
             <li><b>Soon</b>Build &amp; share your own parks</li>
           </ul>
@@ -329,7 +392,7 @@
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
-        <button class="dock__tab is-locked" data-action="locked">Friends <span class="dock__soon mono">Soon</span></button>
+        <button class="dock__tab" data-action="friends">Friends</button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
