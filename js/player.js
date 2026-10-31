@@ -72,11 +72,11 @@ export const TUNING = {
   // Rails & Boxen
   railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
   boxFriction: 0.7,
-  railTurnRate: 8,      // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
+  railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
-  railSpinMin: 2.4,     // freies Drehen auf der Rail (rad/s) beim Halten …
-  railSpinMax: 4.6,     // … steigt bis hierhin
+  railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
+  railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
   railSideHop: 3.2,     // seitlich weg beim Absprung mit A/D (m/s)
 };
@@ -1392,7 +1392,7 @@ export class Player {
     if (pressing) this._railHold += dt;
     if (pressing && this._railHold > T.railTapTime) {
       // freies Drehen
-      const k = Math.min(1, (this._railHold - T.railTapTime) / 0.7);
+      const k = Math.min(1, (this._railHold - T.railTapTime) / 0.45);
       const step = -Math.sign(c.steer) * lerp(T.railSpinMin, T.railSpinMax, k) * dt;
       const before = Math.floor(this._railSpun / Q);
       this.railOrient += step;
