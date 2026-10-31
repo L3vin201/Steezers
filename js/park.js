@@ -876,6 +876,7 @@ function buildTrees(mats, max, lift) {
     const x = centerX(d) + u;
     if (r() < skip) continue;
     if (lift && lift.near(x, d, 7)) continue;                          // Liftschneise frei
+    if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) continue; // Einstiegsbereich frei
     if (d > -45 && d < 15 && Math.abs(u) < half + 20) continue;        // Startbereich
     if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 6) continue; // Zielbereich
     // Baumgrenze: Wald nur am Fuss der Hänge, nicht oben in den Flanken

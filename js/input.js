@@ -23,6 +23,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Pop off – hold A/D for 270 Out', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Take the lift after the finish / skip the ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
+  { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
@@ -174,6 +175,7 @@ class Input {
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
     let skip = lift || this.pressed.has('Space');
     let pause = this.pressed.has('Escape');
+    let cam = this.pressed.has('KeyC');
 
     const pad = this.gamepad;
     if (pad) {
@@ -192,8 +194,9 @@ class Input {
       lift = lift || this.padEdges[PAD.UP];
       skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
+      cam = cam || this.padEdges[PAD.Y];
     }
-    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, pause: !!pause, lift: !!lift, skip: !!skip };
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam };
   }
 }
 

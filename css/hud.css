@@ -514,7 +514,7 @@
 
 .liftcard__foot {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 10px;
   padding: 9px 14px 11px;
@@ -529,6 +529,8 @@
 .liftcard__skip b { padding: 1px 5px; margin-right: 3px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--snow); }
 
 @media (max-width: 760px) {
+  .liftcard__foot { grid-template-columns: auto 1fr auto; }
+  .liftcard__skip:nth-last-child(2) { display: none; } /* Kamera-Taste: auf dem Handy ohne Tastatur */
   .liftcard { width: auto; right: 14px; top: auto; bottom: 14px; transform: translateY(20px); }
   .liftcard.is-active { transform: none; }
   .liftcard__list { display: none; }

@@ -19,6 +19,16 @@ import { audio } from './audio.js';
 
 const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: 'Too hard', balance: 'Slipped off', grab: 'Held the grab' };
 
+// Kamera-Einstellungen auf dem Lift, relativ zum Sitz:
+// p/l = [entlang Seil bergauf, nach aussen (weg von der Mastmitte), Höhe]
+const LIFT_SHOTS = [
+  { p: [-5.5, 1.2, 2.0], l: [10, 0.4, 0.2] },     // von hinten, Blick bergauf über die Schulter
+  { p: [1.2, 5.2, 0.9], l: [0, -2, -1.2] },       // seitlich, Fahrer im Profil, Park dahinter
+  { p: [6.5, 4.5, 1.4], l: [-14, -7, -6] },       // von vorne, Blick zurück auf den Park
+  { p: [-9, 13, 7], l: [3, 0, -1] },              // weit, schräg von oben
+];
+const LIFT_SHOT_TIME = 7;
+
 export class Game {
   constructor({ scene, park, onFinish }) {
     this.onFinish = onFinish;
@@ -27,7 +37,10 @@ export class Game {
     this.phase = 'run';      // 'run' | 'base' (Zielbereich) | 'lift'
     this.liftT = 0;
     this.liftChair = null;
-    this._liftCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+    this._liftCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false, shot: 0, t: 0, blend: 1 };
+    this._up = new THREE.Vector3();
+    this._tmpA = new THREE.Vector3();
+    this._tmpB = new THREE.Vector3();
     this.player = new Player(scene, park);
     this.player.setVisible(false);
     this.chase = new ChaseCamera(park);
@@ -236,7 +249,7 @@ export class Game {
     this.liftChair = lift.makeChair();
     this.liftChair.rotation.y = lift.yaw;
     this.scene.add(this.liftChair);
-    this._liftCam.init = false;
+    Object.assign(this._liftCam, { init: false, shot: 0, t: 0, blend: 1 });
   }
 
   _updateLift(dt, camera, c) {
@@ -255,20 +268,30 @@ export class Game {
     lift.setHidden(grip);
     this.hud.setLiftProgress(k);
 
-    // Kamera: schräg vor dem Sessel auf der Aussenseite des Aufseils (die Masten
-    // stehen so immer hinter dem Fahrer), Blick zurück bergab – man sieht den
-    // Fahrer von vorne und hinter ihm den Park.
-    const wantPos = seat.clone().addScaledVector(lift.outward, 5).addScaledVector(lift.dir, 6.5).add(new THREE.Vector3(0, 1.4, 0));
-    const wantLook = seat.clone().addScaledVector(lift.outward, -7).addScaledVector(lift.dir, -14).add(new THREE.Vector3(0, -6, 0));
+    // Kamera: fest am Sessel (kein Nachziehen), mehrere Einstellungen.
+    // Wechselt alle paar Sekunden selbst, mit C / Y von Hand; weicher Übergang.
     const cam = this._liftCam;
-    if (!cam.init) {
-      cam.pos.copy(wantPos);
-      cam.look.copy(wantLook);
-      cam.init = true;
+    cam.t += dt;
+    if (c.cam) { cam.shot = (cam.shot + 1) % LIFT_SHOTS.length; cam.t = 0; cam.blend = 0; }
+    else if (cam.t > LIFT_SHOT_TIME) { cam.shot = (cam.shot + 1) % LIFT_SHOTS.length; cam.t = 0; cam.blend = 0; }
+    cam.blend = Math.min(1, cam.blend + dt / 0.8);
+    const shotPos = (i, out) => {
+      const o = LIFT_SHOTS[i];
+      return out.copy(seat).addScaledVector(lift.dir, o.p[0]).addScaledVector(lift.outward, o.p[1]).add(this._up.set(0, o.p[2], 0));
+    };
+    const shotLook = (i, out) => {
+      const o = LIFT_SHOTS[i];
+      return out.copy(seat).addScaledVector(lift.dir, o.l[0]).addScaledVector(lift.outward, o.l[1]).add(this._up.set(0, o.l[2], 0));
+    };
+    const kb = cam.blend * cam.blend * (3 - 2 * cam.blend);
+    const prev = (cam.shot + LIFT_SHOTS.length - 1) % LIFT_SHOTS.length;
+    shotPos(cam.shot, cam.pos);
+    shotLook(cam.shot, cam.look);
+    if (kb < 1 && cam.init) {
+      cam.pos.lerp(shotPos(prev, this._tmpA), 1 - kb);
+      cam.look.lerp(shotLook(prev, this._tmpB), 1 - kb);
     }
-    const a = 1 - Math.exp(-dt * 4);
-    cam.pos.lerp(wantPos, a);
-    cam.look.lerp(wantLook, a);
+    cam.init = true;
     camera.position.copy(cam.pos);
     camera.lookAt(cam.look);
     this.chase.focus.copy(grip);

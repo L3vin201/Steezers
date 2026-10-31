@@ -66,6 +66,58 @@ function chairParts() {
 }
 
 /**
+ * Einstiegsbereich vor der Talstation: farbige Fläche auf dem Schnee mit
+ * pulsierendem Rand und Pfeilen. Wer hineinfährt, sitzt im Lift.
+ * Die Fläche folgt dem Gelände (Ecken aus heightAt).
+ */
+function buildZone(center, R, accent, heightAt, toward) {
+  const g = new THREE.Group();
+  const lay = (geo, lift) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = center.x + p.getX(i);
+      const z = center.z + p.getZ(i);
+      p.setY(i, heightAt(x, -z) + lift - center.y);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const mat = (opacity) => new THREE.MeshBasicMaterial({
+    color: accent, transparent: true, opacity, depthWrite: false, fog: true,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const fillGeo = new THREE.CircleGeometry(R, 64, 0, Math.PI * 2);
+  fillGeo.rotateX(-Math.PI / 2);
+  const fill = new THREE.Mesh(lay(fillGeo, 0.06), mat(0.26));
+  const ringGeo = new THREE.RingGeometry(R - 0.7, R, 96, 1);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(lay(ringGeo, 0.08), mat(0.7));
+  // Pfeile (Chevrons) Richtung Station
+  const shapes = [];
+  for (let i = 0; i < 3; i++) {
+    const sh = new THREE.Shape();
+    const z = 3 - i * 3.2;
+    sh.moveTo(-2.4, z + 1.2);
+    sh.lineTo(0, z - 1.2);
+    sh.lineTo(2.4, z + 1.2);
+    sh.lineTo(2.4, z + 2.2);
+    sh.lineTo(0, z - 0.2);
+    sh.lineTo(-2.4, z + 2.2);
+    shapes.push(sh);
+  }
+  const arrowGeo = new THREE.ShapeGeometry(shapes);
+  arrowGeo.rotateX(-Math.PI / 2);
+  arrowGeo.rotateY(Math.atan2(toward.x - center.x, toward.z - center.z)); // Spitzen zur Station
+  const arrows = new THREE.Mesh(lay(arrowGeo, 0.1), mat(0.6));
+  arrows.material.color = new THREE.Color(0xffffff).lerp(accent, 0.25);
+  g.add(fill, ring, arrows);
+  for (const m of [fill, ring, arrows]) m.renderOrder = 2;
+  g.position.copy(center);
+  g.userData = { fill, ring, arrows };
+  return g;
+}
+
+/**
  * @param {{ heightAt, centerX, halfAt, LINE, mats }} ctx
  */
 export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
@@ -285,7 +337,15 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
   let offset = 0;
   let hideNear = null; // Sessel, in dem der Spieler sitzt, ausblenden
 
+  let zoneT = 0;
   function update(dt) {
+    zoneT += dt;
+    const zm = group.userData.zone;
+    if (zm) {
+      zm.ring.material.opacity = 0.55 + Math.sin(zoneT * 3) * 0.3;
+      zm.fill.material.opacity = 0.38 + Math.sin(zoneT * 3) * 0.08;
+      zm.arrows.material.opacity = 0.5 + Math.sin(zoneT * 3 - 1) * 0.35;
+    }
     offset = (offset + dt * AMBIENT_SPEED) % total;
     for (let i = 0; i < COUNT; i++) {
       const s = (offset + (i / COUNT) * total) % total;
@@ -313,7 +373,11 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
   }
 
   // Einstieg: vor der Talstation, auf der Pistenseite
-  const zone = basePos.clone().addScaledVector(dir3, -9).addScaledVector(perp, -side * 3);
+  const ZONE_R = 13;
+  const zone = basePos.clone().addScaledVector(dir3, -4).addScaledVector(perp, side * 21);
+  const zoneMesh = buildZone(zone, ZONE_R, accent, heightAt, basePos);
+  group.add(zoneMesh);
+  group.userData.zone = zoneMesh.userData;
 
   /** Liegt (x, d) in der Liftschneise? (für Bäume) */
   function near(x, d, r) {
@@ -331,7 +395,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE, mats }) {
     near,
     rideAt,
     zone,
-    zoneRadius: 9,
+    zoneRadius: ZONE_R,
     basePos,
     topPos,
     yaw,

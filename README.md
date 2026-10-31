@@ -44,12 +44,13 @@ So schaltest du Accounts ein:
 - **Leertaste** halten = Absprung laden, loslassen = Pop
 - In der Luft: **A/D** halten = Spin, **W/S** halten = Front-/Backflip, loslassen = sauber stoppen
 - **J K L I** Grabs (Mute, Safety, Japan, Tail)
-- Rails und Boxen rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
-- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **W/S** halten = Nose-/Tail-Press, **Leertaste** = Pop, dabei **A/D** = **270 Out**
+- Rails, Boxen und Tubes rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
+- Viele Formen: dünne und dicke Rails, breite Boxen, Tubes, Kinks (Flat-Down, Down-Flat-Down), A-Frame, Rainbow, Mega-Rails und Gap-Rails mit Lücken zum Drüberspringen
+- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **W/S** halten = Nose-/Tail-Press, **Leertaste** = Pop (jederzeit runter), dabei **A/D** = seitlich weg bzw. **270 Out**
 - Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
 - **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
 - **R** Respawn, **Esc** Pause
-- Nach dem Ziel: in die Talstation fahren oder **E** = Sessellift. Während der Liftfahrt zeigt links eine Karte die letzte Fahrt; **Leertaste** überspringt, oben startet der nächste Run
+- Nach dem Ziel: in den farbigen Bereich vor der Talstation fahren oder **E** = Sessellift. Während der Liftfahrt zeigt links eine Karte die letzte Fahrt; **C** wechselt die Kamera, **Leertaste** überspringt, oben startet der nächste Run
 - Controller (Standard-Layout) wird unterstützt
 
 ## Struktur
@@ -66,7 +67,7 @@ js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
 js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes) und Stimmung
-js/lift.js        Vierer-Sessellift: Masten, Seile, Sessel, Stationen, Bahn für die Liftfahrt
+js/lift.js        6er-Sessellift: Masten, Seile, Bubble-Sessel, Stationen, Einstiegsbereich, Bahn für die Liftfahrt
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts
