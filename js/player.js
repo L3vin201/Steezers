@@ -430,7 +430,10 @@ export function buildRider(outfitData) {
   }
 
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
-  if (riderModel) (riderModel.userData.lowpoly ? attachLowpoly : attachModel)(rig);
+  if (riderModel) {
+    const kind = riderModel.userData.kind;
+    (kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
+  }
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -449,7 +452,144 @@ let riderModel = null;
 export async function loadRiderModel(url = 'assets/models/rider.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   riderModel = gltf.scene;
-  riderModel.userData.lowpoly = /lowpoly/.test(url);
+  let rigged = false;
+  riderModel.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
+  riderModel.userData.kind = rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+}
+
+// --------------------------------------------------------------------------
+// Fahrer mit eigenem Skelett (assets/models/rider_rigged.glb): Knochen heissen
+// wie unsere Gelenke (hips, torso, head, shoulder_L …). Das Modell schaut
+// nach +Z und steht in der A-Pose. Beim Einbau:
+//  - Gelenke des Steuer-Skeletts auf die Masse des Modells setzen
+//  - Modell umdrehen (schaut dann nach -Z wie der Fahrer); links/rechts tauschen
+//  - Arme/Beine so drehen, dass sie in Ruhe gerade nach unten hängen
+// Danach folgen die Knochen den Gelenken (syncRig), wie beim alten Modell.
+// --------------------------------------------------------------------------
+function attachRigged(rig) {
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const model = cloneSkinned(riderModel);
+  model.updateMatrixWorld(true);
+  const bones = {};
+  model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  // Knochen-Positionen im Modell, umgedreht (x → -x, z → -z)
+  const pos = {};
+  for (const [n, b] of Object.entries(bones)) {
+    const p = b.getWorldPosition(new THREE.Vector3());
+    pos[n] = new THREE.Vector3(-p.x, p.y, -p.z);
+  }
+  let footY = 0;
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); footY = Math.min(footY, o.geometry.boundingBox.min.y); } });
+  // Modell-Seite _L liegt nach dem Umdrehen rechts (+x) → unser 'R'
+  const sideOf = { L: 'R', R: 'L' };
+  const dist = (a, b) => pos[a].distanceTo(pos[b]);
+
+  // Steuer-Skelett auf die Masse des Modells
+  rig.hips.position.y = pos.hips.y;
+  rig.torso.position.copy(pos.torso).sub(pos.hips);
+  rig.head.position.copy(pos.head).sub(pos.torso);
+  rig.head.scale.setScalar(1);
+  for (const m of ['L', 'R']) {
+    const a = rig.arms[sideOf[m]];
+    a.shoulder.position.copy(pos[`shoulder_${m}`]).sub(pos.torso);
+    a.elbow.position.set(0, -dist(`shoulder_${m}`, `elbow_${m}`), 0);
+    a.hand.position.set(0, -dist(`elbow_${m}`, `hand_${m}`), 0);
+    a.pole.position.set(0, -0.06, 0.02);
+    const l = rig.legs[sideOf[m]];
+    l.hip.position.copy(pos[`hip_${m}`]).sub(pos.hips);
+    l.knee.position.set(0, -dist(`hip_${m}`, `knee_${m}`), 0);
+    l.ankle.position.set(0, -dist(`knee_${m}`, `ankle_${m}`), 0);
+    l.ski.position.set(0, -(pos[`ankle_${m}`].y - footY) - 0.01, 0);
+  }
+  rig.legLen = dist('hip_L', 'knee_L') + dist('knee_L', 'ankle_L');
+  rig.hipsExtra = (pos.hips.y - pos.hip_L.y) + (pos.ankle_L.y - footY);
+  rig.skiY = -(pos.ankle_L.y - footY) - 0.01;
+  rig.root.updateMatrixWorld(true);
+
+  // Versatz Gelenk → Knochen: Umdrehen + Glied aus der A-Pose nach unten drehen
+  const flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  const down = new THREE.Vector3(0, -1, 0);
+  const segOf = (name) => {
+    const m = name.slice(-1);
+    if (name.startsWith('shoulder_')) return [`shoulder_${m}`, `elbow_${m}`];
+    if (name.startsWith('elbow_') || name.startsWith('hand_')) return [`elbow_${m}`, `hand_${m}`];
+    if (name.startsWith('hip_')) return [`hip_${m}`, `knee_${m}`];
+    if (name.startsWith('knee_')) return [`knee_${m}`, `ankle_${m}`];
+    return null; // hips, torso, head, ankle: nur umdrehen
+  };
+  const list = [];
+  for (const [n, b] of Object.entries(bones)) {
+    let joint;
+    if (n === 'hips' || n === 'torso' || n === 'head') joint = rig[n];
+    else {
+      const [base, m] = [n.slice(0, -2), n.slice(-1)];
+      const grp = base === 'shoulder' || base === 'elbow' || base === 'hand' ? rig.arms[sideOf[m]] : rig.legs[sideOf[m]];
+      joint = grp[base === 'hip' ? 'hip' : base];
+    }
+    if (!joint) continue;
+    const seg = segOf(n);
+    const q = new THREE.Quaternion();
+    if (seg) q.setFromUnitVectors(pos[seg[1]].clone().sub(pos[seg[0]]).normalize(), down);
+    q.multiply(flip);
+    const offset = new THREE.Matrix4().makeRotationFromQuaternion(q);
+    list.push({ bone: b, joint, offset });
+  }
+
+  // Materialien: flach schattiert (Low-Poly), Farben aus dem Outfit
+  const M = rig.materials;
+  const mats = {};
+  const matFor = (src) => {
+    if (mats[src]) return mats[src];
+    let m;
+    if (src === 'lens') {
+      m = new THREE.MeshPhysicalMaterial({
+        color: M.lens.color, metalness: 0.85, roughness: 0.1, iridescence: 1, iridescenceIOR: 1.6,
+        iridescenceThicknessRange: [250, 650], clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, flatShading: true,
+      });
+      m.userData.keepEnv = true;
+    } else {
+      m = new THREE.MeshStandardMaterial({ color: M[src].color.clone(), roughness: src === 'helmet' ? 0.45 : 0.85, flatShading: true });
+    }
+    m.userData.src = src;
+    mats[src] = m;
+    return m;
+  };
+  let helmet = null;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    // Halswärmer gehört zum Look (immer schwarz), die Outfit-Option färbt ihn nicht
+    const src = name === 'gaiter' ? 'dark' : MODEL_MATS[name] || 'jacket';
+    o.material = matFor(src);
+    o.castShadow = true;
+    o.frustumCulled = false;
+    if (name === 'helmet') helmet = o;
+  });
+  rig.root.add(model);
+
+  // Mütze statt Helm (Outfit): einfache Low-Poly-Form am Kopf
+  const beanie = new THREE.Group();
+  const bm = matFor('beanie');
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), bm);
+  cap.position.y = 0.06;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.07, 9), bm);
+  band.position.y = 0.06;
+  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), bm);
+  pom.position.y = 0.26;
+  beanie.add(cap, band, pom);
+  beanie.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  rig.head.add(beanie);
+
+  rig.modelMats = mats;
+  rig.helmet = helmet || new THREE.Group();
+  rig.beanie = beanie;
+  rig.gaiter = new THREE.Group(); // Outfit-Halstuch: beim Modell fest eingebaut
+  rig.model = { root: model, bones: list };
+  syncRig(rig);
 }
 
 // --------------------------------------------------------------------------
@@ -769,7 +909,7 @@ export function applyPose(rig, p) {
     }
   }
   const groundBend = 0.15 + p.crouch * 0.95;
-  rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + ANKLE_H + 0.03;
+  rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + (rig.hipsExtra ?? ANKLE_H + 0.03);
 
   rig.torso.rotation.x = -p.lean;
   rig.torso.rotation.y = p.twist;
@@ -1428,7 +1568,7 @@ export class Player {
     for (const k of this._skiFree) {
       const o = k.obj;
       k.leg.ankle.add(o);
-      o.position.set(0, -ANKLE_H - 0.01, 0);
+      o.position.set(0, this.rig.skiY ?? -ANKLE_H - 0.01, 0);
       o.quaternion.identity();
       o.userData.free = false;
     }
