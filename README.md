@@ -46,7 +46,7 @@ So schaltest du Accounts ein:
 - **J K L I** Grabs (Mute, Safety, Japan, Tail)
 - Rails, Boxen und Tubes rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
 - Viele Formen: dünne und dicke Rails, breite Boxen, Tubes, Kinks (Flat-Down, Down-Flat-Down), A-Frame, Rainbow, Mega-Rails und Gap-Rails mit Lücken zum Drüberspringen
-- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **W/S** halten = Nose-/Tail-Press, **Leertaste** = Pop (jederzeit runter), dabei **A/D** = seitlich weg bzw. **270 Out**
+- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **A/D** halten = frei drehen, **W/S** halten = Nose-/Tail-Press, **Leertaste** = Pop (jederzeit runter), dabei **A/D** = seitlich weg bzw. **270 Out**
 - Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
 - **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
 - **R** Respawn, **Esc** Pause

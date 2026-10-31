@@ -70,8 +70,18 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
   for (const k of Object.keys(M)) parts[k] = [];
 
   // Geometrie lokal bauen, dann in ein Weltkoordinatensystem (Objekt) setzen
-  const obj = (x, y, z, yaw) => new THREE.Matrix4().compose(
-    new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1));
+  const obj = (x, y, z, yaw) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1));
+    m.yaw = yaw;
+    return m;
+  };
+  // Feste Grundflächen (gedrehte Rechtecke), gegen die der Fahrer prallt
+  const solids = [];
+  const solid = (f, cx, cz, w, dep, top) => {
+    const c = new THREE.Vector3(cx, 0, cz).applyMatrix4(f);
+    solids.push({ x: c.x, z: c.z, yaw: f.yaw, hw: w / 2, hd: dep / 2, top });
+  };
   const put = (frame, mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
     const g = geo.index ? geo.toNonIndexed() : geo;
     g.deleteAttribute('uv');
@@ -97,6 +107,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
       hi = Math.max(hi, h);
     }
     spots.push({ x, d, rad: Math.hypot(w, dep) / 2 + 3 });
+    solids.push({ x, z: -d, yaw, hw: w / 2 + 0.2, hd: dep / 2 + 0.2, top: hi + 60 });
     return { y: hi + 0.15, lo };
   };
   // Blickrichtung zur Pistenmitte (lokal +z schaut dorthin)
@@ -181,6 +192,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
 
   /** Holzterrasse vor einem Gebäude (lokal vor der Front) */
   const deck = (f, y, w, dep, z0) => {
+    solid(f, 0, z0 + dep / 2, w, dep, y + 1);
     box(f, 'woodLight', w, 0.2, dep, 0, y - 0.1, z0 + dep / 2);
     for (const sx of [-1, 1]) for (const sz of [0, 1]) box(f, 'woodDark', 0.2, 1.4, 0.2, sx * (w / 2 - 0.2), y - 0.8, z0 + sz * (dep - 0.2));
     for (let i = 0; i <= 10; i++) box(f, 'woodLight', 0.08, 0.9, 0.08, -w / 2 + (i / 10) * w, y + 0.45, z0 + dep - 0.05);
@@ -457,5 +469,42 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     return spots.some((s) => Math.hypot(x - s.x, d - s.d) < s.rad + pad);
   }
 
-  return { group, update, occupied };
+  /**
+   * Fahrer gegen Gebäude: aus der Grundfläche schieben, Tempo in die Wand
+   * wegnehmen. Rückgabe: Aufpralltempo (m/s) in die Wand, 0 = kein Kontakt.
+   */
+  function collide(pos, vel, rad = 0.45) {
+    let hit = 0;
+    for (const b of solids) {
+      if (pos.y > b.top) continue;
+      const dx = pos.x - b.x;
+      const dz = pos.z - b.z;
+      if (Math.abs(dx) > b.hw + b.hd + 2 || Math.abs(dz) > b.hw + b.hd + 2) continue;
+      const c = Math.cos(b.yaw);
+      const sn = Math.sin(b.yaw);
+      const lx = dx * c - dz * sn;
+      const lz = dx * sn + dz * c;
+      const px = b.hw + rad - Math.abs(lx);
+      const pz = b.hd + rad - Math.abs(lz);
+      if (px <= 0 || pz <= 0) continue;
+      const nlx = px < pz ? Math.sign(lx) || 1 : 0;
+      const nlz = px < pz ? 0 : Math.sign(lz) || 1;
+      const nx = nlx * c + nlz * sn;
+      const nz = -nlx * sn + nlz * c;
+      const pen = Math.min(px, pz);
+      pos.x += nx * pen;
+      pos.z += nz * pen;
+      const vn = vel.x * nx + vel.z * nz;
+      if (vn < 0) {
+        hit = Math.max(hit, -vn);
+        vel.x -= nx * vn;
+        vel.z -= nz * vn;
+        vel.x *= 0.85;
+        vel.z *= 0.85;
+      }
+    }
+    return hit;
+  }
+
+  return { group, update, occupied, collide };
 }

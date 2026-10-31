@@ -1342,6 +1342,8 @@ export function buildPark(scene, quality) {
   }
 
   build();
-  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load });
+  /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
+  const collide = (pos, vel) => (village ? village.collide(pos, vel) : 0);
+  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

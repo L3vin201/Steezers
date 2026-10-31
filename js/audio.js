@@ -151,9 +151,10 @@ class AudioEngine {
       out.connect(am).connect(this.sfx);
       return { out, lfo };
     };
-    this.grind.rail = resonators([1180, 2650, 4100, 6900], 28, [1.6, 1.1, 0.7, 0.4]);
-    this.grind.box = resonators([420, 780, 1500, 3200], 3, [0.9, 0.7, 0.45, 0.25]);
-    this.grind.tube = resonators([190, 380, 640, 1300], 9, [1.4, 0.9, 0.5, 0.3]);
+    // Schmale Bandpässe lassen nur wenig vom Rauschen durch – daher kräftig verstärkt
+    this.grind.rail = resonators([1180, 2650, 4100, 6900], 10, [4.2, 2.2, 1.3, 0.6]);
+    this.grind.box = resonators([420, 780, 1500, 3200], 3, [3.2, 2.3, 1.3, 0.5]);
+    this.grind.tube = resonators([190, 380, 640, 1300], 6, [7.5, 4.2, 2.1, 0.8]);
   }
 
   /**
@@ -176,9 +177,9 @@ class AudioEngine {
     const ski = state.ground ? Math.min(1, state.speed / 10) * (0.08 + state.skid * 0.45) : 0;
     this.rideSki.gain.setTargetAtTime(ski, t, 0.04);
     this.rideSkiFilter.frequency.setTargetAtTime(2400 - state.skid * 1400, t, k);
-    const amp = 0.1 + Math.min(1, state.speed / 12) * 0.14;
+    const amp = 0.35 + Math.min(1, state.speed / 12) * 0.3;
     for (const [kind, g] of Object.entries(this.grind)) {
-      g.out.gain.setTargetAtTime(state.rail === kind ? amp * (kind === 'rail' ? 0.9 : 1.3) : 0, t, 0.03);
+      g.out.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
       g.lfo.frequency.setTargetAtTime(6 + state.speed * 1.4, t, k);
     }
   }

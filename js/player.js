@@ -72,7 +72,11 @@ export const TUNING = {
   // Rails & Boxen
   railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
   boxFriction: 0.7,
-  railTurnRate: 11,     // Drehen auf der Rail (rad/s) – ein 90°-Schritt ~0.15 s
+  railTurnRate: 8,      // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
+  wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
+  railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
+  railSpinMin: 2.4,     // freies Drehen auf der Rail (rad/s) beim Halten …
+  railSpinMax: 4.6,     // … steigt bis hierhin
   railHop: 1.2,
   railSideHop: 3.2,     // seitlich weg beim Absprung mit A/D (m/s)
 };
@@ -1324,6 +1328,9 @@ export class Player {
       this.railOrient = orient;
       this.railTarget = orient;
       this._railArmed = false;
+      this._railSpun = 0;
+      this._railHold = 0;
+      this._railPressDir = 0;
       this.railInfo = {
         spinIn,
         startOrient: orient,
@@ -1372,21 +1379,42 @@ export class Player {
     this.railSpeed -= (r.kind === 'rail' ? T.railFriction : T.boxFriction) * dt;
     this.railS += this.railSpeed * dt;
 
-    // A/D antippen: 90° weiterdrehen (Swap); zweimal = Switch-up.
-    // A/D halten: dreht immer weiter (180, 270, 360 … auf der Rail), beim
-    // Loslassen wird die laufende Viertelumdrehung noch fertig gedreht.
-    // Lenken, das schon vor der Rail gehalten wurde, dreht nicht (erst loslassen)
+    // A/D kurz antippen: sauberer 90°-Swap. A/D halten: frei und gleichmässig
+    // drehen (wird mit der Zeit etwas schneller), ohne Einrasten – beim
+    // Loslassen bleibt die Stellung, nur ganz nahe an 0/90/180° wird sanft
+    // ausgerichtet. Lenken, das schon vor der Rail gehalten wurde, dreht
+    // nicht (erst loslassen).
+    const Q = Math.PI / 2;
     if (c.steer === 0) this._railArmed = true;
-    const steerEdge = this._railArmed && c.steer !== 0 && (this._prevSteer || 0) === 0;
-    const left = Math.abs(this.railTarget - this.railOrient);
-    const sameDir = Math.sign(this.railTarget - this.railOrient) === -Math.sign(c.steer);
-    if ((steerEdge && left < 0.2) || (this._railArmed && c.steer !== 0 && !steerEdge && left < 0.35 && (left < 0.01 || sameDir))) {
-      this.railTarget += -Math.sign(c.steer) * Math.PI / 2;
-      info.turned += 1;
-      this.events.push({ type: 'railSwap', kind: r.kind });
+    const pressing = this._railArmed && c.steer !== 0;
+    const prev = this._railPressDir || 0;
+    if (pressing && prev === 0) this._railHold = 0;
+    if (pressing) this._railHold += dt;
+    if (pressing && this._railHold > T.railTapTime) {
+      // freies Drehen
+      const k = Math.min(1, (this._railHold - T.railTapTime) / 0.7);
+      const step = -Math.sign(c.steer) * lerp(T.railSpinMin, T.railSpinMax, k) * dt;
+      const before = Math.floor(this._railSpun / Q);
+      this.railOrient += step;
+      this.railTarget = this.railOrient;
+      this._railSpun += Math.abs(step);
+      if (Math.floor(this._railSpun / Q) > before) this.events.push({ type: 'railSwap', kind: r.kind });
+    } else if (!pressing && prev !== 0) {
+      if (this._railHold <= T.railTapTime) {
+        // Antippen: zur nächsten Viertelstellung in diese Richtung
+        this.railTarget = Math.round((this.railOrient - Math.sign(prev) * Q) / Q) * Q;
+        this._railSpun += Math.abs(this.railTarget - this.railOrient);
+        this.events.push({ type: 'railSwap', kind: r.kind });
+      } else {
+        // nach freiem Drehen: nur ausrichten, wenn sehr nahe an einer Viertelstellung
+        const snap = Math.round(this.railOrient / Q) * Q;
+        this.railTarget = Math.abs(snap - this.railOrient) < 0.18 ? snap : this.railOrient;
+      }
     }
+    this._railPressDir = pressing ? Math.sign(c.steer) : 0;
     const diff = this.railTarget - this.railOrient;
     this.railOrient += Math.sign(diff) * Math.min(Math.abs(diff), T.railTurnRate * dt);
+    info.turned = Math.round(this._railSpun / Q);
 
     // W/S halten: Nose-/Tail-Press
     const pressIn = c.pitch > 0.3 ? 1 : c.pitch < -0.3 ? -1 : 0;
@@ -1464,6 +1492,12 @@ export class Player {
   }
 
   _keepInBounds(dt = 1 / 120) {
+    // Gebäude sind fest: abprallen, bei viel Tempo Sturz
+    const hit = this.park.collide ? this.park.collide(this.pos, this.vel) : 0;
+    if (hit > TUNING.wallCrash && (this.state === 'ground' || this.state === 'air')) {
+      this._crash('aufprall', { impact: hit });
+      return;
+    }
     // Neben der Piste: Tiefschnee bremst sanft (pro Sekunde, nicht pro Schritt),
     // am Waldrand wird man weich abgefangen – ohne Umdrehen
     const d = this.d;
