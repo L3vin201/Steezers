@@ -904,7 +904,7 @@ function buildTrees(mats, max, lift) {
 }
 
 /** Dunkle Felsen an den Hängen, halb im Schnee */
-function buildRocks() {
+function buildRocks(lift) {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({ color: 0x3b3f3d, roughness: 0.95, flatShading: true });
   const COUNT = 140;
@@ -915,16 +915,19 @@ function buildRocks() {
   const e = new THREE.Euler();
   const sc = new THREE.Vector3();
   const p = new THREE.Vector3();
-  for (let i = 0; i < COUNT; i++) {
+  let placed = 0;
+  for (let i = 0; i < COUNT * 4 && placed < COUNT; i++) {
     const d = -100 + r() * (LINE.end + 200);
     const u = (r() < 0.5 ? -1 : 1) * (halfAt(d) + 8 + r() * 60);
     const x = centerX(d) + u;
     const size = 0.6 + r() * 2.4;
+    if (lift && (lift.near(x, d, 10) || Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 6)) continue;
     p.set(x, heightAt(x, d) - size * 0.45, -d);
     q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
     sc.set(size * (0.8 + r() * 0.6), size * (0.5 + r() * 0.4), size * (0.8 + r() * 0.6));
-    mesh.setMatrixAt(i, m.compose(p, q, sc));
+    mesh.setMatrixAt(placed++, m.compose(p, q, sc));
   }
+  mesh.count = placed;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -1072,7 +1075,6 @@ export function buildPark(scene, quality) {
 
     root.add(buildTerrain(mats));
     root.add(buildMountains());
-    root.add(buildRocks());
 
     for (const f of LINE.features) {
       let built;
@@ -1092,6 +1094,7 @@ export function buildPark(scene, quality) {
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
+    root.add(buildRocks(lift));
 
     scene.add(root);
     setQuality(q);

@@ -1,6 +1,6 @@
 // ==========================================================================
 // effects.js – Skispuren und Schneespray
-// Beides als ein Draw-Call (InstancedMesh bzw. Points) mit Ringpuffer,
+// Beides als ein Draw-Call (Band-Mesh bzw. Points) mit Ringpuffer,
 // damit es auch bei langer Fahrt nichts kostet.
 // ==========================================================================
 
@@ -35,10 +35,27 @@ function trackAlpha() {
 }
 
 export class SkiTracks {
-  constructor(scene, max = 2400) {
+  /**
+   * Durchgehende Bänder (eins je Ski) statt einzelner Stempel: jedes neue
+   * Stück verbindet den letzten Punkt mit dem aktuellen, so folgt die Spur
+   * jeder Kurve sauber. Ringpuffer aus Vierecken, ein Draw-Call.
+   */
+  constructor(scene, max = 4000) {
     this.max = max;
-    const geo = new THREE.PlaneGeometry(1, 1);
-    geo.rotateX(-Math.PI / 2);
+    const pos = new Float32Array(max * 4 * 3);
+    const uv = new Float32Array(max * 4 * 2);
+    const idx = new Uint32Array(max * 6);
+    for (let i = 0; i < max; i++) {
+      uv.set([0, 0.5, 1, 0.5, 0, 0.5, 1, 0.5], i * 8);
+      const v = i * 4;
+      idx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6);
+    }
+    const geo = new THREE.BufferGeometry();
+    this.posAttr = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.posAttr);
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(max * 4 * 3).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const mat = new THREE.MeshStandardMaterial({
       alphaMap: trackAlpha(),
       color: new THREE.Color(COLORS.ice).lerp(new THREE.Color(COLORS.snow), 0.35),
@@ -46,73 +63,84 @@ export class SkiTracks {
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
+      side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    this.mesh = new THREE.InstancedMesh(geo, mat, max);
+    this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < max; i++) this.mesh.setMatrixAt(i, zero);
     scene.add(this.mesh);
 
     this.index = 0;
-    this.last = new THREE.Vector3(1e9, 0, 0);
-    this._m = new THREE.Matrix4();
-    this._q = new THREE.Quaternion();
-    this._q2 = new THREE.Quaternion();
-    this._p = new THREE.Vector3();
-    this._s = new THREE.Vector3();
+    this.strips = null;      // letzter Punkt je Band: { p, r, w }
+    this.mode = '';
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
+    this._p = new THREE.Vector3();
   }
 
   clear() {
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < this.max; i++) this.mesh.setMatrixAt(i, zero);
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.last.set(1e9, 0, 0);
+    this.posAttr.array.fill(0);
+    this.posAttr.clearUpdateRanges();
+    this.posAttr.needsUpdate = true;
+    this.strips = null;
   }
 
   update(player) {
     if (player.state !== 'ground' || player.speed < 0.8) {
-      if (player.state !== 'ground') this.last.set(1e9, 0, 0);
+      this.strips = null;
       return;
     }
-    const step = 0.4;
-    const dist = this.last.distanceTo(player.pos);
-    if (dist < step) return;
-    // Bei einem Sprung keine Linie quer über den Hang ziehen
-    const len = dist > 3 ? step : dist;
-    this.last.copy(player.pos);
-
     const n = player.normal;
-    // Spuren folgen der tatsächlichen Bewegung (beim Rutschen nicht der Skirichtung)
-    const yaw = Math.atan2(-player.vel.x, -player.vel.z);
+    // Rutschen/Bremsen: eine breite Spur in Bewegungsrichtung; sonst zwei
+    // Rillen unter den Ski (quer zur Skirichtung versetzt)
+    const skid = Math.max(player.skid, player.braking);
+    const mode = skid > 0.45 ? 'skid' : 'carve';
+    const yaw = mode === 'skid' ? Math.atan2(-player.vel.x, -player.vel.z) : player.heading;
     this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     this._right.crossVectors(this._fwd, n).normalize();
-    this._q.setFromUnitVectors(UP, n).multiply(this._q2.setFromAxisAngle(UP, yaw));
+    const points = mode === 'skid'
+      ? [{ off: 0, w: 1.3 * skid + 0.3 }]
+      : [{ off: -0.13, w: 0.11 }, { off: 0.13, w: 0.11 }];
 
-    // Rutschen/Bremsen: breiter, eine gemeinsame Spur
-    const skid = Math.max(player.skid, player.braking);
-    if (skid > 0.45) {
-      this._stamp(player.pos, n, 1.3 * skid + 0.3, len * 1.6);
-    } else {
-      for (const side of [-1, 1]) {
-        this._p.copy(player.pos).addScaledVector(this._right, side * 0.13);
-        this._stamp(this._p, n, 0.11, len * 1.5);
-      }
+    if (!this.strips || mode !== this.mode) {
+      // neues Band beginnen (nach Sprung, Sturz oder Wechsel Rutschen/Carven)
+      this.mode = mode;
+      this.strips = points.map((q) => ({
+        p: player.pos.clone().addScaledVector(this._right, q.off).addScaledVector(n, 0.025),
+        r: this._right.clone(),
+        w: q.w,
+      }));
+      return;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
+    // nur alle ~35 cm ein neues Stück
+    const step = this.strips[0].p.distanceTo(this._p.copy(player.pos).addScaledVector(this._right, points[0].off).addScaledVector(n, 0.025));
+    if (step < 0.35) return;
+    if (step > 3) { this.strips = null; return; } // Sprung/Teleport: keine Linie quer über den Hang
 
-  _stamp(pos, n, width, length) {
-    this._p.copy(pos).addScaledVector(n, 0.025);
-    this._s.set(width, 1, length);
-    this._m.compose(this._p, this._q, this._s);
-    this.mesh.setMatrixAt(this.index, this._m);
-    this.index = (this.index + 1) % this.max;
+    const arr = this.posAttr.array;
+    const first = this.index;
+    points.forEach((q, k) => {
+      const st = this.strips[k];
+      const p = this._p.copy(player.pos).addScaledVector(this._right, q.off).addScaledVector(n, 0.025);
+      const o = this.index * 12;
+      const hw0 = st.w / 2;
+      const hw1 = q.w / 2;
+      arr[o] = st.p.x - st.r.x * hw0; arr[o + 1] = st.p.y - st.r.y * hw0; arr[o + 2] = st.p.z - st.r.z * hw0;
+      arr[o + 3] = st.p.x + st.r.x * hw0; arr[o + 4] = st.p.y + st.r.y * hw0; arr[o + 5] = st.p.z + st.r.z * hw0;
+      arr[o + 6] = p.x - this._right.x * hw1; arr[o + 7] = p.y - this._right.y * hw1; arr[o + 8] = p.z - this._right.z * hw1;
+      arr[o + 9] = p.x + this._right.x * hw1; arr[o + 10] = p.y + this._right.y * hw1; arr[o + 11] = p.z + this._right.z * hw1;
+      this.index = (this.index + 1) % this.max;
+      st.p.copy(p);
+      st.r.copy(this._right);
+      st.w = q.w;
+    });
+    // nur die neuen Vierecke hochladen (three leert die Liste nach dem Hochladen)
+    if (this.index > first) this.posAttr.addUpdateRange(first * 12, (this.index - first) * 12);
+    else this.posAttr.clearUpdateRanges(); // Umlauf im Ringpuffer: alles hochladen
+    this.posAttr.needsUpdate = true;
   }
 }
 

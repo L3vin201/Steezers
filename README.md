@@ -67,7 +67,7 @@ js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
 js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes) und Stimmung
-js/lift.js        6er-Sessellift: Masten, Seile, Bubble-Sessel, Stationen, Einstiegsbereich, Bahn für die Liftfahrt
+js/lift.js        4er-Sessellift entlang dem Pistenrand: Masthöhen aus dem Gelände, Winkelmasten, Stationen, Einstiegsbereich, synchrone Liftfahrt
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts
