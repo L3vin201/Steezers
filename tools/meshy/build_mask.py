@@ -32,6 +32,7 @@ img=np.asarray(Image.open(io.BytesIO(b[bv.get('byteOffset',0):bv.get('byteOffset
 S=img.shape[0]
 reg=np.full((S,S),255,np.uint8)
 zt=np.zeros((S,S),np.float32)   # mittlere Tiefe (z, vorne = +) je Texel
+yt=np.zeros((S,S),np.float32)   # mittlere Höhe je Texel
 for t in idx.reshape(-1,3):
   r=np.bincount(vr[t],minlength=len(REG)).argmax()
   if REG[r]=='head' and pos[t][:,1].mean()<1.475: r=REG.index('neck')   # Kragen unter dem Kinn
@@ -49,8 +50,9 @@ for t in idx.reshape(-1,3):
   m=(l1>=e)&(l2>=e)&(l3>=e)
   reg[ys[m],xs[m]]=r
   zt[ys[m],xs[m]]=pos[t][:,2].mean()
+  yt[ys[m],xs[m]]=pos[t][:,1].mean()
 # Farbklassen: nächster Referenzwert (sRGB)
-REF={'orange':(1.0,0.45,0.12),'dark':(0.08,0.08,0.08),'green':(0.12,0.22,0.17),'white':(0.95,0.95,0.95),'grey':(0.5,0.5,0.52),'skin':(0.95,0.7,0.58),'blue':(0.05,0.6,0.8),'blue2':(0.15,0.2,0.85)}
+REF={'orange':(1.0,0.45,0.12),'dark':(0.08,0.08,0.08),'green':(0.12,0.22,0.17),'white':(0.95,0.95,0.95),'grey':(0.5,0.5,0.52),'skin':(0.95,0.7,0.58),'blue':(0.05,0.6,0.8),'blue2':(0.15,0.2,0.85),'brown':(0.45,0.32,0.2),'brown2':(0.3,0.2,0.12)}   # braun = Haare (bleiben)
 names=list(REF); R=np.array([REF[k] for k in names])
 d=((img[:,:,None,:]-R[None,None])**2).sum(-1)
 cl=d.argmin(-1).astype(np.uint8)
@@ -62,6 +64,10 @@ out=np.zeros((S,S),np.uint8)
 R_=lambda *ns: np.isin(reg,[REG.index(n) for n in ns])
 body=R_('torso','arm','hips','neck','leg')
 out[C('orange')&(body|R_('hand'))]=1
+# Braun am Körper = Jacke im Schatten (Braun am Kopf = Haare, bleibt)
+out[(C('brown')|C('brown2'))&body]=1
+# Dunkel an den Beinen = Hose im Schatten
+out[C('dark')&R_('leg')]=3
 # Kapuze hängt am Kopfknochen: Orange am Kopf hinten/seitlich = Jacke (vorne = Lippen, bleiben)
 out[C('orange')&R_('head')&(zt<0.06)]=1
 out[C('dark')&R_('torso','arm','hips','neck')]=2
@@ -69,7 +75,10 @@ out[C('green')&~R_('head')]=3
 out[C('dark')&R_('hand')]=4
 out[(C('white')|C('grey'))&R_('head')]=5
 out[(C('blue')|C('blue2'))&R_('head')]=6
-out[C('dark')&R_('head')]=7
+lens_y=yt[(C('blue')|C('blue2'))&R_('head')]
+gy=float(np.percentile(lens_y,5))-0.012 if lens_y.size else 0
+# Dunkel am Kopf ab Brillenhöhe = Rahmen/Band; darunter Augen, Brauen (bleiben)
+out[C('dark')&R_('head')&(yt>=gy)]=7
 out[C('skin')&R_('head','neck')]=8
 # Referenzhelligkeit je Slot (linear)
 lin=np.where(img<=0.04045,img/12.92,((img+0.055)/1.055)**2.4)
@@ -84,6 +93,14 @@ for it in range(12):
   for dy,dx in ((0,1),(0,-1),(1,0),(-1,0),(1,1),(-1,-1),(1,-1),(-1,1)):
     so=np.roll(out,(dy,dx),(0,1)); sr=np.roll(reg,(dy,dx),(0,1))
     take=hole&(out==0)&(so>0)&(sr==reg)
+    out[take]=so[take]
+# Maske über die Inselränder hinaus ausdehnen (Textur blutet dort aus):
+# sonst schimmert an UV-Nähten die Originalfarbe als Pünktchen durch
+for it in range(4):
+  empty=(reg==255)&(out==0)
+  for dy,dx in ((0,1),(0,-1),(1,0),(-1,0)):
+    so=np.roll(out,(dy,dx),(0,1))
+    take=empty&(out==0)&(so>0)
     out[take]=so[take]
 print('rest holes',int((body2&(out==0)).sum()))
 Image.fromarray(out).save(GLB.replace('.glb','_mask.png'),optimize=True)

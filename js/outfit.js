@@ -18,6 +18,12 @@ export const CLOTH = {
   burgundy: 0x6e1f2a,
   navy: 0x1d2a44,
   stone: 0x8c877c,
+  bone: 0xe8e4dc,      // gebrochenes Weiss
+  charcoal: 0x2f3237,
+  sand: 0xc9b99c,
+  sage: 0x8d9b84,
+  lilac: 0xa99cc8,
+  glacier: 0x7fa7bf,
 };
 
 /** Kategorien in Locker-Reihenfolge. Jede Option hat id, Name und Farben. */
@@ -35,6 +41,11 @@ export const OUTFIT_OPTIONS = {
   jacket: {
     label: 'Jacket',
     options: [
+      { id: 'bone', name: 'Bone / Black', color: CLOTH.bone, accent: CLOTH.ink },
+      { id: 'charcoal', name: 'Charcoal / Glacier', color: CLOTH.charcoal, accent: CLOTH.glacier },
+      { id: 'sage', name: 'Sage / Bone', color: CLOTH.sage, accent: CLOTH.bone },
+      { id: 'lilac', name: 'Lilac / Charcoal', color: CLOTH.lilac, accent: CLOTH.charcoal },
+      { id: 'sand', name: 'Sand / Black', color: CLOTH.sand, accent: CLOTH.ink },
       { id: 'signal', name: 'Signal / Ink', color: CLOTH.signal, accent: CLOTH.ink },
       { id: 'ice', name: 'Glacier / Pine', color: CLOTH.ice, accent: CLOTH.pine },
       { id: 'pine', name: 'Pine / Signal', color: CLOTH.pine, accent: CLOTH.signal },
@@ -48,6 +59,10 @@ export const OUTFIT_OPTIONS = {
   pants: {
     label: 'Pants',
     options: [
+      { id: 'charcoal', name: 'Charcoal', color: CLOTH.charcoal },
+      { id: 'sand', name: 'Sand', color: CLOTH.sand },
+      { id: 'bone', name: 'Bone', color: CLOTH.bone },
+      { id: 'glacier', name: 'Glacier', color: CLOTH.glacier },
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'ink', name: 'Black', color: CLOTH.ink },
       { id: 'stone', name: 'Stone', color: CLOTH.stone },
@@ -58,15 +73,15 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   headwear: {
-    label: 'Headwear',
+    label: 'Helmet',
     options: [
-      { id: 'helmet-snow', name: 'Helmet White', type: 'helmet', color: CLOTH.snow },
       { id: 'helmet-ink', name: 'Helmet Black', type: 'helmet', color: CLOTH.ink },
+      { id: 'helmet-snow', name: 'Helmet White', type: 'helmet', color: CLOTH.snow },
+      { id: 'helmet-charcoal', name: 'Helmet Charcoal', type: 'helmet', color: CLOTH.charcoal },
+      { id: 'helmet-sand', name: 'Helmet Sand', type: 'helmet', color: CLOTH.sand },
+      { id: 'helmet-sage', name: 'Helmet Sage', type: 'helmet', color: CLOTH.sage },
+      { id: 'helmet-glacier', name: 'Helmet Glacier', type: 'helmet', color: CLOTH.glacier },
       { id: 'helmet-signal', name: 'Helmet Signal', type: 'helmet', color: CLOTH.signal },
-      { id: 'beanie-signal', name: 'Beanie Signal', type: 'beanie', color: CLOTH.signal },
-      { id: 'beanie-ink', name: 'Beanie Black', type: 'beanie', color: CLOTH.ink },
-      { id: 'beanie-pine', name: 'Beanie Pine', type: 'beanie', color: CLOTH.pine },
-      { id: 'beanie-mustard', name: 'Beanie Mustard', type: 'beanie', color: CLOTH.mustard },
     ],
   },
   goggles: {
@@ -76,17 +91,6 @@ export const OUTFIT_OPTIONS = {
       { id: 'signal', name: 'Fire Mirror', color: 0xff6a2a, frame: CLOTH.ink },
       { id: 'gold', name: 'Gold Mirror', color: 0xd9a42b, frame: CLOTH.snow },
       { id: 'smoke', name: 'Smoke', color: 0x2a2a2e, frame: CLOTH.snow },
-    ],
-  },
-  gaiter: {
-    label: 'Neck gaiter',
-    options: [
-      { id: 'none', name: 'None', color: null },
-      { id: 'ink', name: 'Black', color: CLOTH.ink },
-      { id: 'snow', name: 'White', color: CLOTH.snow },
-      { id: 'signal', name: 'Signal', color: CLOTH.signal },
-      { id: 'pine', name: 'Pine', color: CLOTH.pine },
-      { id: 'ice', name: 'Glacier', color: CLOTH.ice },
     ],
   },
   gloves: {
@@ -101,7 +105,12 @@ export const OUTFIT_OPTIONS = {
   skis: {
     label: 'Skis',
     options: [
-      { id: 'original', name: 'Steezers Original', color: 0xffffff },
+      { id: 'black', name: 'Black', color: 0x1c1d20 },
+      { id: 'bone', name: 'Bone', color: CLOTH.bone },
+      { id: 'charcoal', name: 'Charcoal', color: CLOTH.charcoal },
+      { id: 'sand', name: 'Sand', color: CLOTH.sand },
+      { id: 'sage', name: 'Sage', color: CLOTH.sage },
+      { id: 'lilac', name: 'Lilac', color: CLOTH.lilac },
       { id: 'ice', name: 'Glacier', color: CLOTH.ice },
       { id: 'snow', name: 'White', color: CLOTH.snow },
       { id: 'signal', name: 'Signal', color: CLOTH.signal },
@@ -116,13 +125,12 @@ export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
 const DEFAULT = {
   skin: 'fair',
-  jacket: 'signal',
-  pants: 'pine',
-  headwear: 'helmet-snow',
-  goggles: 'ice',
-  gaiter: 'none',
+  jacket: 'bone',
+  pants: 'charcoal',
+  headwear: 'helmet-ink',
+  goggles: 'gold',
   gloves: 'ink',
-  skis: 'original',
+  skis: 'black',
 };
 
 function load() {

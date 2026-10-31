@@ -490,15 +490,17 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
   geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
   geo.computeBoundingSphere();
-  const mat = mesh.material;
-  // Ski sieht man fast immer flach von hinten: ohne anisotrope Filterung
-  // verschwimmt die Grafik zu Matsch
-  for (const t of [mat.map, mat.normalMap]) if (t) { t.anisotropy = 16; t.needsUpdate = true; }
-  mat.side = THREE.FrontSide;
-  mat.metalness = 0.05;
-  mat.roughness = 0.42;
-  mat.envMapIntensity = 0.8;
-  skiModel = { geo, mat };
+  // Einfarbig: Oberseite (Normale zeigt nach oben) bekommt die Skifarbe,
+  // Seitenwangen und Belag bleiben dunkel
+  const nrm = geo.attributes.normal;
+  const col = new Float32Array(nrm.count * 3);
+  for (let i = 0; i < nrm.count; i++) {
+    const k = THREE.MathUtils.smoothstep(nrm.getY(i), 0.35, 0.7);
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.deleteAttribute('uv');
+  skiModel = { geo };
 }
 
 /**
@@ -547,18 +549,19 @@ function fitSkis(rig) {
   }
 }
 
-/** Ski-Material, dessen helle Grafik in der Locker-Farbe eingefärbt wird */
+/**
+ * Ski-Material: einfarbig in der Locker-Farbe (keine Grafik, kein Text).
+ * Oberseite in der Farbe, Kanten/Belag dunkel (Vertex-Farben aus loadSkiModel).
+ */
 function skiMaterial(tint) {
-  const mat = skiModel.mat.clone();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 0.8 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.skiTint = { value: tint };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        {
-          float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * skiTint, smoothstep(0.12, 0.45, l));
-        }`);
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Vertex-Farbe Weiss = Oberseite (Locker-Farbe), Grau = Kante/Belag
+        diffuseColor.rgb = mix(vec3(0.03), skiTint, diffuseColor.r);`);
   };
   mat.customProgramCacheKey = () => 'ski-tint';
   return mat;
@@ -589,11 +592,36 @@ export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
   }
 }
 
+/**
+ * Schuhsohle des linken Fusses aus dem Modell messen (Ruhelage, umgedreht:
+ * vorne = -z), relativ zum Knöchel: toe/heel = Sohlen-Enden, w = Breite.
+ */
+function measureBoot(model, F, foot, footY) {
+  const v = new THREE.Vector3();
+  let toe = 0, heel = 0, x0 = Infinity, x1 = -Infinity, n = 0;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(F);
+      if (v.y > footY + 0.03 || Math.sign(v.x) !== Math.sign(foot.x) || Math.abs(v.x - foot.x) > 0.15) continue;
+      const z = v.z - foot.z;
+      toe = Math.min(toe, z);
+      heel = Math.max(heel, z);
+      x0 = Math.min(x0, v.x);
+      x1 = Math.max(x1, v.x);
+      n++;
+    }
+  });
+  if (n < 10) return { toe: -0.237, heel: 0.046, w: 0.13 };
+  return { toe, heel, w: Math.min(0.16, x1 - x0) };
+}
+
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
 const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask.py)
-const SLOT_REF = [1, 0.3197, 0.007, 0.0335, 0.0137, 0.9186, 0.2397, 0.0086, 0.524];
+const SLOT_REF = [1, 0.2824, 0.0085, 0.0217, 0.0087, 0.8517, 0.1235, 0.0076, 0.5252];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 function recolorMaterial(mat, mask) {
@@ -677,7 +705,7 @@ function attachMixamo(rig) {
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
   rig.skiLift = lift;
   // Schuhsohle relativ zum Knöchel (umgedreht: vorne = -z), aus dem Modell gemessen
-  rig.boot = { toe: -0.237, heel: 0.046, w: 0.13 };
+  rig.boot = measureBoot(model, F, P('LeftFoot'), footY);
   rig.root.updateMatrixWorld(true);
   const rootInv = rig.root.matrixWorld.clone().invert();
 
@@ -731,34 +759,17 @@ function attachMixamo(rig) {
       o.material = o.material.clone();   // jeder Fahrer hat sein eigenes Outfit
       o.material.side = THREE.FrontSide;
       o.material.envMapIntensity = 0.6;
+      // Falten aus der Normal-Map nur andeuten: Stoff wirkt glatter, weniger zerknittert
+      if (o.material.normalMap) o.material.normalScale.set(0.35, 0.35);
       if (mask) rig.slotColors = recolorMaterial(o.material, mask);
     }
   });
   rig.root.add(model);
 
-  // Mütze und Halstuch als eigene Teile über dem Modell (Masse vom Modellkopf:
-  // Scheitel 1.71 m, Brille 1.53–1.59 m, Kopf ±0.105 m breit, ±0.13 m tief)
-  const M = rig.materials;
-  const headRest = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(rootInv, rig.head.matrixWorld));
-  const onHead = (x, y, z) => new THREE.Vector3(-x, y, -z).sub(headRest);   // Modellmass → Kopfgelenk (umgedreht)
-  const part = (parent, geo, mat, p, sz = 1) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.copy(p);
-    m.scale.set(1, 1, sz);
-    m.castShadow = true;
-    parent.add(m);
-    return m;
-  };
-  const beanie = new THREE.Group();
-  part(beanie, clothTube([[0, 0.111], [0.05, 0.109], [0.095, 0.09], [0.13, 0.052], [0.15, 0.0]], 0, 0.15, { folds: 0.012, freq: 3 }), M.beanie, onHead(0, 1.588, 0.008), 1.2);
-  part(beanie, clothTube([[0, 0.116], [0.04, 0.114]], 0, 0.04, { folds: 0.02, freq: 0, seg: 48, rows: 2 }), M.beanie, onHead(0, 1.582, 0.008), 1.2);   // Umschlag
-  part(beanie, new THREE.SphereGeometry(0.042, 14, 10), M.beanie, onHead(0, 1.742, 0.008));                                                            // Bommel
-  const gaiter = new THREE.Group();
-  part(gaiter, clothTube([[0, 0.116], [0.035, 0.106], [0.07, 0.102], [0.095, 0.1]], 0, 0.095, { folds: 0.035, freq: 2 }), M.gaiter, onHead(0, 1.435, -0.012), 1.16);
-  rig.head.add(beanie, gaiter);
-  rig.helmet = new THREE.Group();   // Helm ist aufgemalt (wird über die Maske umgefärbt)
-  rig.beanie = beanie;
-  rig.gaiter = gaiter;
+  // Nur Helm (aufgemalt, wird über die Maske umgefärbt) – keine Mütze, kein Halstuch
+  rig.helmet = new THREE.Group();
+  rig.beanie = new THREE.Group();
+  rig.gaiter = new THREE.Group();
   rig.model = { root: model, bones: list };
   syncRig(rig);
 }
@@ -1141,9 +1152,10 @@ export function applyOutfit(rig, o) {
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   M.skin.color.setHex(o.skin.color);
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
-  rig.gaiter.visible = o.gaiter.color != null;
+  // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
+  rig.gaiter.visible = !!(o.gaiter && o.gaiter.color != null);
   if (rig.gaiter.visible) M.gaiter.color.setHex(o.gaiter.color);
-  const helmet = o.headwear.type === 'helmet';
+  const helmet = o.headwear.type !== 'beanie';
   rig.helmet.visible = helmet;
   rig.beanie.visible = !helmet;
   (helmet ? M.helmet : M.beanie).color.setHex(o.headwear.color);
