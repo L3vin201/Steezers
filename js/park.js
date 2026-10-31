@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
+import { buildVillage } from './village.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 const DYE = 0x2f7fd6; // Markierungsfarbe der Shaper (Lip, Kanten, Knuckle)
@@ -414,6 +415,7 @@ const lampUniforms = {
   lampOn: { value: 0 },
 };
 let lampSpots = [];
+let village = null; // Gebäude im Start-/Zielbereich (siehe village.js)
 
 /** Lichtkegel in ein Material einbauen (behält vorhandene Shader-Anpassungen) */
 function addLampPools(mat) {
@@ -979,6 +981,7 @@ function buildTrees(mats, max, lift) {
     if (Math.abs(u) < half + near) return false;
     if (lift && lift.near(x, d, 7)) return false;
     if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) return false;
+    if (village && village.occupied(x, d, 3)) return false;
     if (d > -45 && d < 15 && Math.abs(u) < half + 20) return false;
     if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 8) return false;
     const rise = heightAt(x, d) - baseHeight(d);
@@ -1045,6 +1048,7 @@ function buildPoles(lift) {
     for (const side of [-1, 1]) {
       const x = centerX(d) + side * (halfAt(d) + 1.4);
       if (lift && lift.near(x, d, 0)) continue;
+      if (village && village.occupied(x, d)) continue;
       spots.push([x, d]);
     }
   }
@@ -1079,6 +1083,7 @@ function buildRocks(lift) {
     const x = centerX(d) + u;
     const size = 0.6 + r() * 2.4;
     if (lift && (lift.near(x, d, 10) || Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 6)) continue;
+    if (village && village.occupied(x, d, 4)) continue;
     p.set(x, heightAt(x, d) - size * 0.6, -d);
     q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
     sc.set(size * (0.8 + r() * 0.6), size * (0.5 + r() * 0.4), size * (0.8 + r() * 0.6));
@@ -1192,6 +1197,7 @@ function buildLamps(mats, lift) {
     const half = halfAt(d);
     const x = centerX(d) + side * (half + 4.5);
     if (lift && lift.near(x, d, 2)) continue;
+    if (village && village.occupied(x, d, 1)) continue;
     const y = heightAt(x, d);
     const pole = new THREE.CylinderGeometry(0.11, 0.18, H, 8);
     pole.translate(x, y + H / 2, -d);
@@ -1298,6 +1304,9 @@ export function buildPark(scene, quality) {
     root.add(lift.group);
     park.lift = lift;
 
+    village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
+    root.add(village.group);
+
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
     root.add(buildRocks(lift));
@@ -1319,6 +1328,7 @@ export function buildPark(scene, quality) {
 
   function update(dt, elapsed, camPos) {
     lift.update(dt);
+    if (village) village.update(dt);
     if (lampUniforms.lampOn.value) updateLampPools(camPos);
   }
 
