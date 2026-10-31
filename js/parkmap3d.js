@@ -489,43 +489,72 @@ export class ParkMap3D {
     const top = pts[2].clone().add(new THREE.Vector3(liftSide * 12, 0, 4));
     bottom.y = terrainH(bottom.x, bottom.z);
     top.y = terrainH(top.x, top.z);
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x3a3d47, roughness: 0.5, metalness: 0.4 });
-    const towers = 8;
-    const cable = [];
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.45, metalness: 0.5 });
+    // Masten auf dem Gelände, Höhen so, dass das Seil nirgends im Hang steckt
+    const towers = 14;
+    const posts = [];
     for (let i = 0; i <= towers; i++) {
       const p = bottom.clone().lerp(top, i / towers);
       p.y = terrainH(p.x, p.z);
-      const h = 9;
-      const tw = new THREE.Mesh(new THREE.BoxGeometry(0.6, h, 0.6), towerMat);
-      tw.position.set(p.x, p.y + h / 2, p.z);
-      tw.castShadow = true;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 0.4), towerMat);
-      arm.position.set(p.x, p.y + h, p.z);
-      arm.lookAt(top.x, p.y + h, top.z);
-      arm.rotateY(Math.PI / 2);
-      group.add(tw, arm);
-      cable.push(new THREE.Vector3(p.x, p.y + h - 0.4, p.z));
+      posts.push({ p, h: i === 0 || i === towers ? 4 : 6 });
     }
-    const cableCurve = new THREE.CatmullRomCurve3(cable);
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cableCurve.getPoints(80)), new THREE.LineBasicMaterial({ color: 0x2a2a30 })));
+    for (let it = 0; it < 10; it++) {
+      for (let i = 0; i < towers; i++) {
+        const A = posts[i];
+        const B = posts[i + 1];
+        for (let k = 1; k < 8; k++) {
+          const t = k / 8;
+          const x = A.p.x + (B.p.x - A.p.x) * t;
+          const z = A.p.z + (B.p.z - A.p.z) * t;
+          const cable = (A.p.y + A.h) * (1 - t) + (B.p.y + B.h) * t;
+          const def = terrainH(x, z) + 3.5 - cable;
+          if (def > 0) {
+            if (i > 0) A.h += def * (1 - t) + 0.1;
+            if (i + 1 < towers) B.h += def * t + 0.1;
+          }
+        }
+      }
+    }
+    const cable = [];
+    posts.forEach(({ p, h }, i) => {
+      if (i > 0 && i < towers) {
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, h, 8), towerMat);
+        tw.position.set(p.x, p.y + h / 2, p.z);
+        tw.castShadow = true;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 0.25), towerMat);
+        arm.position.set(p.x, p.y + h, p.z);
+        arm.lookAt(top.x, p.y + h, top.z);
+        arm.rotateY(Math.PI / 2);
+        group.add(tw, arm);
+      }
+      cable.push(new THREE.Vector3(p.x, p.y + h - 0.3, p.z));
+    });
+    // gerade Seilabschnitte zwischen den Masten (kein Überschwingen wie bei einer Spline)
+    const cableCurve = new THREE.CurvePath();
+    for (let i = 1; i < cable.length; i++) cableCurve.add(new THREE.LineCurve3(cable[i - 1], cable[i]));
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cable), new THREE.LineBasicMaterial({ color: 0x2a2a30 })));
     const chairMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 });
     const chairs = [];
     for (let i = 0; i < 10; i++) {
-      const ch = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.2), chairMat);
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.9), chairMat);
       ch.castShadow = true;
       group.add(ch);
       chairs.push({ mesh: ch, u: i / 10 });
     }
-    const hutMat = new THREE.MeshStandardMaterial({ color: 0x3b3f4c, roughness: 0.8 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xff4f1f, roughness: 0.7, flatShading: true });
+    // Stationen: Plattform und flache weisse Haube in der Parkfarbe abgesetzt
+    const platMat = new THREE.MeshStandardMaterial({ color: 0xb4b3ad, roughness: 0.9 });
+    const hoodMat = new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.4 });
     for (const p of [bottom, top]) {
-      const hut = new THREE.Mesh(new THREE.BoxGeometry(8, 4.5, 6), hutMat);
-      hut.position.set(p.x, p.y + 2.2, p.z);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3, 4), roofMat);
-      roof.position.set(p.x, p.y + 6, p.z);
-      roof.rotation.y = Math.PI / 4;
-      for (const m of [hut, roof]) m.castShadow = true;
-      group.add(hut, roof);
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(7, 1.2, 9), platMat);
+      plat.position.set(p.x, p.y + 0.3, p.z);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(6, 1.6, 7), hoodMat);
+      hood.position.set(p.x, p.y + 4.6, p.z);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.4, 7.1), chairMat);
+      band.position.set(p.x, p.y + 3.9, p.z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 3.6, 8), towerMat);
+      post.position.set(p.x, p.y + 2, p.z);
+      for (const m of [plat, hood, post]) m.castShadow = true;
+      group.add(plat, hood, band, post);
     }
 
 

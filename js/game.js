@@ -247,7 +247,6 @@ export class Game {
     audio.ride(null);
     this.hud.showLiftCard(this.results(), LINE.name);
     this.liftChair = lift.makeChair();
-    this.liftChair.rotation.y = lift.yaw;
     this.scene.add(this.liftChair);
     Object.assign(this._liftCam, { init: false, shot: 0, t: 0, blend: 1 });
   }
@@ -259,13 +258,16 @@ export class Game {
     const k = Math.min(1, this.liftT / this.liftDur);
     // Start knapp nach der Talstation, Ende kurz vor der Bergstation (dort wird abgeblendet)
     const u = 0.04 + 0.93 * (k * k * (3 - 2 * k));
-    const grip = lift.rideAt(u, this._tmpGrip || (this._tmpGrip = new THREE.Vector3()));
+    // Die ganze Bahn läuft mit: der Spieler sitzt in einem der Sessel
+    lift.setRide(u);
+    const fr = lift.frameAt(u);
+    const grip = (this._tmpGrip || (this._tmpGrip = new THREE.Vector3())).copy(fr.pos);
     this.liftChair.position.copy(grip);
+    this.liftChair.rotation.y = fr.yaw;
     // leichtes Schaukeln
     this.liftChair.rotation.x = Math.sin(this.liftT * 1.4) * 0.03;
-    const seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(lift.dir, 0.2);
-    this.player.seatAt(seat, lift.yaw, this.liftT);
-    lift.setHidden(grip);
+    const seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(fr.dir, 0.2);
+    this.player.seatAt(seat, fr.yaw, this.liftT);
     this.hud.setLiftProgress(k);
 
     // Kamera: fest am Sessel (kein Nachziehen), mehrere Einstellungen.
@@ -277,11 +279,11 @@ export class Game {
     cam.blend = Math.min(1, cam.blend + dt / 0.8);
     const shotPos = (i, out) => {
       const o = LIFT_SHOTS[i];
-      return out.copy(seat).addScaledVector(lift.dir, o.p[0]).addScaledVector(lift.outward, o.p[1]).add(this._up.set(0, o.p[2], 0));
+      return out.copy(seat).addScaledVector(fr.dir, o.p[0]).addScaledVector(fr.outward, o.p[1]).add(this._up.set(0, o.p[2], 0));
     };
     const shotLook = (i, out) => {
       const o = LIFT_SHOTS[i];
-      return out.copy(seat).addScaledVector(lift.dir, o.l[0]).addScaledVector(lift.outward, o.l[1]).add(this._up.set(0, o.l[2], 0));
+      return out.copy(seat).addScaledVector(fr.dir, o.l[0]).addScaledVector(fr.outward, o.l[1]).add(this._up.set(0, o.l[2], 0));
     };
     const kb = cam.blend * cam.blend * (3 - 2 * cam.blend);
     const prev = (cam.shot + LIFT_SHOTS.length - 1) % LIFT_SHOTS.length;
@@ -306,7 +308,7 @@ export class Game {
       this.scene.remove(this.liftChair);
       this.liftChair = null;
     }
-    if (this.park.lift) this.park.lift.setHidden(null);
+    if (this.park.lift) this.park.lift.setRide(null);
     this.hud.hideLiftCard();
   }
 
