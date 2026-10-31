@@ -432,7 +432,7 @@ export function buildRider(outfitData) {
   const rig = { root, pivot, body, hips, torso, head, arms, legs, materials: M, helmet, beanie, gaiter };
   if (riderModel) {
     const kind = riderModel.userData.kind;
-    (kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
+    (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
   }
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
@@ -449,12 +449,122 @@ export function buildRider(outfitData) {
 let riderModel = null;
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   riderModel = gltf.scene;
   let rigged = false;
   riderModel.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
-  riderModel.userData.kind = rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+  let mixamo = false;
+  riderModel.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
+  riderModel.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+}
+
+// --------------------------------------------------------------------------
+// Fahrer aus Meshy (assets/models/rider_meshy.glb): fertig bemalt, Mixamo-
+// Skelett. Die Knochen werden unseren Gelenken zugeordnet (mehrere Knochen
+// können an einem Gelenk hängen, z. B. drei Wirbel am Oberkörper). Das Modell
+// schaut nach +Z und wird umgedreht; Arme und Beine werden so gedreht, dass
+// sie in Ruhe gerade nach unten hängen wie beim Steuer-Skelett.
+// --------------------------------------------------------------------------
+function attachMixamo(rig) {
+  const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
+  const drop = [];
+  rig.root.traverse((o) => { if (o.isMesh && !keep.has(o.parent)) drop.push(o); });
+  for (const o of drop) o.removeFromParent();
+
+  const model = cloneSkinned(riderModel);
+  model.updateMatrixWorld(true);
+  const F = new THREE.Matrix4().makeRotationY(Math.PI);
+  const bones = {};
+  model.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o; });
+  const W = {};   // Ruhelage jedes Knochens (umgedreht)
+  for (const [n, b] of Object.entries(bones)) W[n] = new THREE.Matrix4().multiplyMatrices(F, b.matrixWorld);
+  const P = (n) => new THREE.Vector3().setFromMatrixPosition(W[n]);
+  let footY = Infinity;
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); footY = Math.min(footY, o.geometry.boundingBox.min.y); } });
+  if (!isFinite(footY)) footY = 0;
+  const side = { L: 'Left', R: 'Right' };
+  const d = (a, b) => P(a).distanceTo(P(b));
+
+  // Steuer-Skelett auf die Masse des Modells
+  rig.hips.position.set(0, P('Hips').y, 0);
+  rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
+  rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
+  rig.head.scale.setScalar(1);
+  for (const S of ['L', 'R']) {
+    const n = side[S];
+    const a = rig.arms[S];
+    a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
+    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
+    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
+    a.pole.position.set(0, -0.07, 0.02);
+    const l = rig.legs[S];
+    l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
+    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
+    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`), 0);
+    l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01, 0);
+  }
+  rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
+  rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY);
+  rig.skiY = -(P('LeftFoot').y - footY) - 0.01;
+  rig.root.updateMatrixWorld(true);
+  const rootInv = rig.root.matrixWorld.clone().invert();
+
+  // Knochen → [Gelenk, Ankerknochen (liegt am Gelenk), Glied für die Drehung]
+  const down = new THREE.Vector3(0, -1, 0);
+  const limb = (a, b) => new THREE.Quaternion().setFromUnitVectors(P(b).sub(P(a)).normalize(), down);
+  const targets = (n) => {
+    const m = n.match(/^(Left|Right)/);
+    const S = m ? (m[1] === 'Left' ? 'L' : 'R') : null;
+    const x = m ? m[1] : '';
+    if (n === 'Hips') return [rig.hips, 'Hips', null];
+    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
+    if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
+    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
+    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`)];
+    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`)];
+    if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, limb(`${x}Leg`, `${x}Foot`)];
+    return null;
+  };
+  // Zusatzknochen ohne Mixamo-Namen hängen am nächsten Eltern-Knochen mit Zuordnung
+  const resolve = (b) => {
+    let o = b;
+    while (o && o.isBone) {
+      const t = targets(o.name.replace(/^mixamorig:?/, ''));
+      if (t) return t;
+      o = o.parent;
+    }
+    return [rig.hips, 'Hips', null];
+  };
+  const list = [];
+  for (const [n, b] of Object.entries(bones)) {
+    const [joint, anchor, q] = resolve(b);
+    const J0 = new THREE.Matrix4().multiplyMatrices(rootInv, joint.matrixWorld);
+    const a = P(anchor);
+    // gewünschte Ruhelage: am Gelenk, um den Anker gedreht (Glied nach unten)
+    const D = new THREE.Matrix4().makeTranslation(...new THREE.Vector3().setFromMatrixPosition(J0).toArray());
+    if (q) D.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q));
+    D.multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)).multiply(W[n]);
+    list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
+  }
+
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.frustumCulled = false;
+    if (o.material) {
+      o.material.side = THREE.FrontSide;
+      o.material.envMapIntensity = 0.6;
+    }
+  });
+  rig.root.add(model);
+  rig.helmet = new THREE.Group();   // Kopfbedeckung und Halstuch sind aufgemalt
+  rig.beanie = new THREE.Group();
+  rig.gaiter = new THREE.Group();
+  rig.model = { root: model, bones: list };
+  syncRig(rig);
 }
 
 // --------------------------------------------------------------------------
