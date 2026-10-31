@@ -73,6 +73,18 @@ function chairParts() {
   return { frame: merge(frame), pads: merge(pads) };
 }
 
+// Schlepplift-Bügel: Federgehäuse am Seil (frame), Seil als Einheits-Stange
+// nach unten (rod, wird pro Bügel in der Länge skaliert), T-Bügel (pads)
+function tbarParts() {
+  const housing = new RoundedBoxGeometry(0.28, 0.5, 0.36, 2, 0.08).translate(0, -0.3, 0);
+  const clamp = new THREE.BoxGeometry(0.12, 0.16, 0.3).translate(0, 0.02, 0);
+  const rod = new THREE.CylinderGeometry(0.018, 0.018, 1, 6).translate(0, -0.5, 0);
+  const bar = new THREE.CylinderGeometry(0.045, 0.045, 1.1, 10).rotateZ(Math.PI / 2);
+  const stem = new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8).translate(0, 0.25, 0);
+  const merge = (list) => mergeGeometries(list.map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }));
+  return { frame: merge([housing, clamp]), pads: merge([bar, stem]), rod: merge([rod]) };
+}
+
 /**
  * Einstiegsbereich vor der Talstation: farbige Fläche auf dem Schnee mit
  * pulsierendem Rand und Pfeilen. Wer hineinfährt, sitzt im Lift.
@@ -131,6 +143,10 @@ function buildZone(center, R, accent, heightAt, toward) {
 export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   const group = new THREE.Group();
   const side = LINE.lift >= 0 ? 1 : -1;
+  // Schlepplift: ein Seil auf beiden Seiten eines schlanken Masts, Bügel
+  // ziehen die Fahrer über den Schnee (statt Sessel in der Luft)
+  const TBAR = LINE.liftType === 'tbar';
+  const OFF = TBAR ? 1.3 : CABLE_OFF;
   const accent = new THREE.Color(MOODS[LINE.mood].ui.a);
 
   // ------------------------------------------------------------------------
@@ -207,7 +223,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   const perpOf = (d3) => new THREE.Vector3(-d3.z, 0, d3.x);
   for (const q of posts) {
     q.ground = heightAt(q.p.x, q.p.y);
-    q.h = q.kind === 'station' ? STATION_H : 9;
+    q.h = q.kind === 'station' ? STATION_H : TBAR ? 6.5 : 9;
     q.dir3 = dir3Of(q.dir2);
     q.perp = perpOf(q.dir3);
   }
@@ -216,8 +232,8 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // überall genug Platz sein. Fehlt etwas, werden die Masten angehoben.
   const SAG = 0.9;
   const groundUnder = (x, d, perp) => Math.max(
-    heightAt(x + perp.x * CABLE_OFF, d - perp.z * CABLE_OFF),
-    heightAt(x - perp.x * CABLE_OFF, d + perp.z * CABLE_OFF),
+    heightAt(x + perp.x * OFF, d - perp.z * OFF),
+    heightAt(x - perp.x * OFF, d + perp.z * OFF),
     heightAt(x, d),
   );
   for (let it = 0; it < 12; it++) {
@@ -232,7 +248,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
         const x = A.p.x + (B.p.x - A.p.x) * t;
         const d = A.p.y + (B.p.y - A.p.y) * t;
         const cable = (A.ground + A.h) * (1 - t) + (B.ground + B.h) * t - Math.sin(t * Math.PI) * SAG;
-        const need = groundUnder(x, d, A.perp) + CLEAR + HANG + 0.6;
+        const need = groundUnder(x, d, A.perp) + (TBAR ? 4.3 : CLEAR + HANG + 0.6);
         const def = need - cable;
         if (def <= 0.01) continue;
         ok = false;
@@ -270,16 +286,16 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     // konischer Mast, Akzentring, Querträger, Kopf
     place(new THREE.CylinderGeometry(angle ? 0.3 : 0.22, angle ? 0.46 : 0.36, h, 14), 'steel', pos, yaw, 0, h / 2, 0);
     place(new THREE.CylinderGeometry(0.39, 0.39, 0.14, 14), 'accent', pos, yaw, 0, 1.0, 0);
-    place(new THREE.BoxGeometry(CABLE_OFF * 2 + 0.5, 0.24, 0.3), 'steel', pos, yaw, 0, h, 0);
+    place(new THREE.BoxGeometry(OFF * 2 + 0.5, 0.24, 0.3), 'steel', pos, yaw, 0, h, 0);
     place(new THREE.BoxGeometry(0.5, 0.42, 0.5), 'steel', pos, yaw, 0, h + 0.05, 0);
     // Rollenbatterien unter dem Seil
     for (const s2 of [-1, 1]) {
-      place(new THREE.BoxGeometry(0.1, 0.14, angle ? 3.2 : 2.4), 'dark', pos, yaw, s2 * CABLE_OFF, h - 0.24, 0);
+      place(new THREE.BoxGeometry(0.1, 0.14, angle ? 3.2 : 2.4), 'dark', pos, yaw, s2 * OFF, h - 0.24, 0);
       const zs = angle ? [-1.2, -0.6, 0, 0.6, 1.2] : [-0.9, -0.3, 0.3, 0.9];
       for (const z of zs) {
         const w = new THREE.CylinderGeometry(0.14, 0.14, 0.07, 12);
         w.rotateZ(Math.PI / 2);
-        place(w, 'dark', pos, yaw, s2 * CABLE_OFF + s2 * 0.09, h - 0.34, z);
+        place(w, 'dark', pos, yaw, s2 * OFF + s2 * 0.09, h - 0.34, z);
       }
     }
     // Fundament
@@ -297,7 +313,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // Seile mit leichtem Durchhang
   // ------------------------------------------------------------------------
   const cablePts = (sgn) => {
-    const tops = posts.map((q) => new THREE.Vector3(q.p.x, q.ground + q.h - 0.35, -q.p.y).addScaledVector(q.perp, sgn * CABLE_OFF));
+    const tops = posts.map((q) => new THREE.Vector3(q.p.x, q.ground + q.h - 0.35, -q.p.y).addScaledVector(q.perp, sgn * OFF));
     const out = [tops[0]];
     for (let i = 1; i < tops.length; i++) {
       for (let k = 1; k <= 8; k++) {
@@ -329,16 +345,39 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     // +z der Station zeigt auf die Strecke
     sg.rotation.y = Math.atan2(q.dir3.x, q.dir3.z) + (isTop ? Math.PI : 0);
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); sg.add(m); return m; };
-    add(new RoundedBoxGeometry(CABLE_OFF * 2 + 6, 1.4, 11, 2, 0.15), concrete, 0, -0.45, -1.5);
-    add(new THREE.BoxGeometry(CABLE_OFF * 2 + 1.2, 0.06, 5), rubber, 0, 0.27, 2.2);
-    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.14, 0.08, 5), accentMat, sx * (CABLE_OFF + 0.62), 0.29, 2.2);
+    if (TBAR) {
+      // Schlepplift-Station: Umlenkrad auf einem Stahlgestell, unten mit
+      // Antriebshaus und Hütte für den Liftwart
+      const ch = STATION_H - 0.35;
+      add(new THREE.BoxGeometry(OFF * 2 + 3, 0.5, 6), concrete, 0, 0, -1.5);
+      for (const sx of [-1, 1]) {
+        const leg = add(new THREE.CylinderGeometry(0.16, 0.22, ch + 0.4, 10), steel, sx * 0.9, (ch + 0.4) / 2, -2.4);
+        leg.rotation.z = sx * 0.12;
+      }
+      add(new THREE.BoxGeometry(2.4, 0.3, 0.3), steel, 0, ch + 0.3, -2.4);
+      add(new THREE.CylinderGeometry(OFF + 0.05, OFF + 0.05, 0.16, 32), dark, 0, ch, -1.0);
+      add(new THREE.TorusGeometry(OFF + 0.05, 0.05, 6, 32), accentMat, 0, ch + 0.09, -1.0).rotation.x = Math.PI / 2;
+      if (!isTop) {
+        add(new RoundedBoxGeometry(2.2, 1.6, 2.6, 2, 0.15), white, 0, ch + 1.2, -3.0);           // Antrieb
+        const bx = -side * (OFF + 4.2);
+        add(new THREE.BoxGeometry(3, 2.4, 2.6), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.85 }), bx, 1.2, -2.5);
+        add(new THREE.BoxGeometry(1.4, 0.9, 0.06), glassMat, bx - side * 0.2, 1.5, -1.17);
+        add(new RoundedBoxGeometry(3.6, 0.22, 3.2, 2, 0.06), white, bx, 2.5, -2.5);
+      }
+      sg.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      group.add(sg);
+      return pos;
+    }
+    add(new RoundedBoxGeometry(OFF * 2 + 6, 1.4, 11, 2, 0.15), concrete, 0, -0.45, -1.5);
+    add(new THREE.BoxGeometry(OFF * 2 + 1.2, 0.06, 5), rubber, 0, 0.27, 2.2);
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.14, 0.08, 5), accentMat, sx * (OFF + 0.62), 0.29, 2.2);
     for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.2, 0.26, 4.4, 12), dark, sx * 1.1, 2.2, -2.6);
     const ch = STATION_H - 0.35; // Seilhöhe
-    add(new RoundedBoxGeometry(CABLE_OFF * 2 + 1.2, 0.8, 5.4, 3, 0.35), white, 0, ch + 0.25, -0.6);
-    add(new THREE.BoxGeometry(CABLE_OFF * 2 + 1.24, 0.1, 5.44), accentMat, 0, ch - 0.05, -0.6);
-    add(new THREE.CylinderGeometry(CABLE_OFF + 0.1, CABLE_OFF + 0.1, 0.12, 40), dark, 0, ch - 0.2, -0.6);
+    add(new RoundedBoxGeometry(OFF * 2 + 1.2, 0.8, 5.4, 3, 0.35), white, 0, ch + 0.25, -0.6);
+    add(new THREE.BoxGeometry(OFF * 2 + 1.24, 0.1, 5.44), accentMat, 0, ch - 0.05, -0.6);
+    add(new THREE.CylinderGeometry(OFF + 0.1, OFF + 0.1, 0.12, 40), dark, 0, ch - 0.2, -0.6);
     // Häuschen auf der Pistenseite
-    const bx = -side * (isTop ? -1 : 1) * (CABLE_OFF + 4.6);
+    const bx = -side * (isTop ? -1 : 1) * (OFF + 4.6);
     add(new THREE.BoxGeometry(3.2, 2.5, 3), glassMat, bx, 1.5, -3);
     add(new THREE.BoxGeometry(3.2, 2.5, 0.2), dark, bx, 1.5, -4.5);
     add(new RoundedBoxGeometry(3.8, 0.22, 3.6, 2, 0.06), white, bx, 2.85, -3);
@@ -372,13 +411,14 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   };
   const yawAt = (k) => Math.atan2(loop[k].x - loop[k - 1].x, loop[k].z - loop[k - 1].z);
 
-  const cparts = chairParts();
+  const cparts = TBAR ? tbarParts() : chairParts();
   const chairMats = {
     frame: new THREE.MeshStandardMaterial({ color: 0x3a3e46, roughness: 0.35, metalness: 0.6 }),
     pads: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7 }),
+    rod: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.6 }),
   };
-  const COUNT = Math.round(total / 24);
-  const layers = ['frame', 'pads'].map((k) => {
+  const COUNT = Math.round(total / (TBAR ? 13 : 24));
+  const layers = (TBAR ? ['frame', 'pads', 'rod'] : ['frame', 'pads']).map((k) => {
     const im = new THREE.InstancedMesh(cparts[k], chairMats[k], COUNT);
     im.castShadow = true;
     im.frustumCulled = false;
@@ -388,6 +428,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   /** Ein einzelner Sessel (für die Liftfahrt des Spielers) */
   const makeChair = () => {
     const g = new THREE.Group();
+    if (TBAR) return g; // beim Schlepplift hängt der Fahrer an einem der Bügel
     for (const k of ['frame', 'pads']) {
       const m = new THREE.Mesh(cparts[k], chairMats[k]);
       m.castShadow = true;
@@ -401,6 +442,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   const Y = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   const pt = new THREE.Vector3();
+  const tmpV = new THREE.Vector3();
   let offset = 0;
   let riding = false; // Spieler sitzt in Sessel 0
 
@@ -418,8 +460,26 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     for (let i = 0; i < COUNT; i++) {
       const s = (offset + (i / COUNT) * total) % total;
       const k = pointOnLoop(s, pt);
+      q4.setFromAxisAngle(Y, yawAt(k));
+      if (TBAR) {
+        // Gehäuse am Seil, Seil (Stange) nach unten, Bügel auf Hüfthöhe über
+        // dem Schnee (bergauf) bzw. eingezogen (zurück)
+        const upSide = s < upLen;
+        const len = upSide ? Math.max(0.8, pt.y - (heightAt(pt.x, -pt.z) + 1.0)) : 0.9;
+        one.setScalar(1);
+        m4.compose(pt, q4, one);
+        layers[0].setMatrixAt(i, m4);
+        one.set(1, len, 1);
+        m4.compose(pt, q4, one);
+        layers[2].setMatrixAt(i, m4);
+        tmpV.copy(pt).y -= len;
+        one.setScalar(1);
+        m4.compose(tmpV, q4, one);
+        layers[1].setMatrixAt(i, m4);
+        continue;
+      }
       one.setScalar(riding && i === 0 ? 0.0001 : 1);
-      m4.compose(pt, q4.setFromAxisAngle(Y, yawAt(k)), one);
+      m4.compose(pt, q4, one);
       for (const im of layers) im.setMatrixAt(i, m4);
     }
     for (const im of layers) im.instanceMatrix.needsUpdate = true;
@@ -466,7 +526,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
       const b = posts[i + 1].p;
       const ab = b.clone().sub(a);
       const t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
-      if (a.clone().addScaledVector(ab, t).distanceTo(p) < r + CABLE_OFF + 4) return true;
+      if (a.clone().addScaledVector(ab, t).distanceTo(p) < r + OFF + 4) return true;
     }
     return false;
   }
@@ -485,6 +545,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     rideLength: upLen,
     makeChair,
     hang: HANG,
+    type: TBAR ? 'tbar' : 'chair',
     debug: { base, top, up, towers: posts.length, posts },
   };
 }

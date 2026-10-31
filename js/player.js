@@ -849,6 +849,29 @@ export class Player {
     syncRig(rig);
   }
 
+  /**
+   * Am Schlepplift: steht auf den Ski, der Bügel liegt hinter dem Po, eine
+   * Hand hält die Stange. feet = Punkt auf dem Schnee, n = Hangnormale.
+   */
+  tbarAt(feet, n, yaw, t = 0) {
+    const rig = this.rig;
+    rig.root.position.copy(feet);
+    rig.pivot.position.set(0, PIVOT_Y, 0);
+    const q = rig.pivot.quaternion;
+    q.setFromUnitVectors(UP, this._smoothUp.lerp(n, 0.1).normalize());
+    q.multiply(this._q2.setFromAxisAngle(UP, yaw + Math.PI));
+    q.multiply(this._q2.setFromAxisAngle(AXIS_X, 0.06)); // leicht zurückgelehnt
+    const pose = {
+      ...basePose(), crouch: 0.22 + Math.sin(t * 2.1) * 0.02, lean: 0.05, twist: Math.sin(t * 0.4) * 0.08,
+      lsx: 0.35, lsz: -0.35, lel: 0.4,                 // freie Hand mit Stöcken locker
+      rsx: 1.35, rsz: 0.15, rel: 1.3,                  // Hand an der Stange vor der Brust
+      skiSplay: 0, poleOff: 0.4,
+    };
+    applyPose(rig, pose);
+    rig.head.rotation.y = Math.sin(t * 0.5) * 0.3;
+    syncRig(rig);
+  }
+
   /** Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null */
   _nextKicker() {
     const d = this.d;

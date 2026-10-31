@@ -19,6 +19,7 @@ const LAYOUTS = {
   eisbach: { base: 'containers', top: 'shack' },
   bigsky: { base: 'lodge', top: 'deck' },
   mondhorn: { base: 'cabins', top: 'observatory' },
+  bigair: { base: 'stands', top: 'tower' },
 };
 
 function rng(seed) {
@@ -353,6 +354,48 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     snowmobile(f1, -2.4, s1.y - 0.15, 0, 0.3, 'red');
     snowmobile(f1, 0, s1.y - 0.15, 0.3, 0.3, 'blue');
     snowmobile(f1, 2.4, s1.y - 0.15, 0, 0.3, 'yellow');
+  } else if (L.base === 'stands') {
+    // Tribüne mit Zuschauern neben dem Auslauf, Videowand, Imbiss-Hütte
+    const d0 = finish - 40;
+    const x0 = at(d0, other * (edge(d0) + 10));
+    const yaw = faceCenter(x0, d0);
+    const s0 = site(x0, d0, 26, 9, yaw);
+    const f = obj(x0, 0, -d0, yaw);
+    const sock = Math.max(0.6, s0.y - s0.lo + 0.4);
+    box(f, 'stone', 26.4, sock, 9.4, 0, s0.y - sock / 2 + 0.2, 0);
+    for (let r2 = 0; r2 < 6; r2++) {
+      const y = s0.y + 0.2 + r2 * 0.6;
+      const z = 3.6 - r2 * 1.3;
+      box(f, 'white', 26, 0.6, 1.3, 0, y + 0.3, z);                  // Stufe
+      for (let i = 0; i < 24; i++) box(f, i % 2 ? 'accent' : 'red', 0.8, 0.12, 0.5, -11.5 + i * 1.0, y + 0.66, z - 0.2); // Sitze
+    }
+    // Dach auf Stützen
+    for (const sx of [-12.5, 0, 12.5]) box(f, 'steel', 0.2, 6.5, 0.2, sx, s0.y + 3.4, -4.2);
+    box(f, 'white', 27, 0.3, 6, 0, s0.y + 6.8, -1.6, 0.12, 0, 0);
+    box(f, 'snow', 26.6, 0.18, 5.6, 0, s0.y + 7.0, -1.6, 0.12, 0, 0);
+    // Zuschauer: einfache Figuren in bunten Jacken
+    const jackets = ['red', 'blue', 'yellow', 'orange', 'green', 'accent', 'white'];
+    for (let i = 0; i < 46; i++) {
+      const r2 = Math.floor(r() * 6);
+      const y = s0.y + 0.2 + r2 * 0.6 + 0.72;
+      const z = 3.4 - r2 * 1.3;
+      const x = -11.5 + Math.floor(r() * 24) * 1.0;
+      put(f, jackets[Math.floor(r() * jackets.length)], new THREE.CapsuleGeometry(0.22, 0.45, 3, 8), x, y + 0.45, z);
+      put(f, 'plaster', new THREE.SphereGeometry(0.15, 8, 6), x, y + 1.05, z);
+    }
+    // Videowand neben der Tribüne
+    const dW = finish - 8;
+    const xW = at(dW, other * (edge(dW) + 8));
+    const fW = obj(xW, 0, -dW, faceCenter(xW, dW));
+    const sW = site(xW, dW, 7, 1.5, faceCenter(xW, dW));
+    for (const sx of [-2.6, 2.6]) box(fW, 'steel', 0.25, 6, 0.25, sx, sW.y + 3, 0);
+    box(fW, 'dark', 7, 4, 0.3, 0, sW.y + 5.5, 0);
+    box(fW, 'window', 6.6, 3.6, 0.05, 0, sW.y + 5.5, 0.17);
+    // Imbiss-Hütte im Zielbereich
+    const dH = finish + 40;
+    const xH = at(dH, other * (edge(dH) + 8));
+    const c = chalet(xH, dH, faceCenter(xH, dH), 8, 6, 3.2, { balcony: false });
+    for (let i = 0; i < 2; i++) table(c.f, -2 + i * 4, c.y, 5, 'red');
   } else {
     // Kleine Blockhütten mit Licht, Laternen und Feuerstelle
     const cabins = [[finish + 14, 8], [finish + 34, 16], [finish + 52, 9], [finish + 74, 18], [finish + 90, 10]];
@@ -394,6 +437,60 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     put(fi, 'snow', new THREE.SphereGeometry(3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, si.y - 0.2, 0);
     put(fi, 'snow', new THREE.CylinderGeometry(1, 1, 1.8, 10, 1, false, 0, Math.PI), 0, si.y + 0.7, 3, Math.PI / 2, 0, 0);
     box(fi, 'window', 1.2, 1.2, 0.05, 0, si.y + 0.6, 3.8);
+  } else if (L.top === 'tower') {
+    // Startturm: Stahlgerüst mit Glaskabine, Treppe; Startbogen über dem
+    // Anlauf und eine Holz-Startplattform
+    const x = at(dT, other * (edge(dT) + 7));
+    const s0 = site(x, dT, 6, 6, 0);
+    const f = obj(x, 0, -dT, faceCenter(x, dT));
+    const H = 13;
+    for (const [sx, sz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+      box(f, 'steel', 0.3, H, 0.3, sx, s0.y + H / 2, sz);
+      box(f, 'stone', 0.8, 0.6, 0.8, sx, s0.y + 0.1, sz);
+    }
+    for (let k = 1; k <= 4; k++) {
+      const y = s0.y + (k * H) / 4.6;
+      for (const [w, d, zz, xx] of [[4.8, 0.14, -2.4, 0], [4.8, 0.14, 2.4, 0], [0.14, 4.8, 0, -2.4], [0.14, 4.8, 0, 2.4]]) box(f, 'steel', w, 0.14, d, xx, y, zz);
+      // Diagonalen
+      box(f, 'steel', 0.1, 3.4, 0.1, -2.4, y - 1.2, 0, 0.9, 0, 0);
+      box(f, 'steel', 0.1, 3.4, 0.1, 2.4, y - 1.2, 0, -0.9, 0, 0);
+    }
+    // Kabine oben
+    box(f, 'white', 6.4, 0.4, 6.4, 0, s0.y + H + 0.2, 0);
+    box(f, 'glass', 6, 2.6, 6, 0, s0.y + H + 1.7, 0);
+    if (lit) box(f, 'window', 5.8, 2.2, 5.8, 0, s0.y + H + 1.7, 0);
+    box(f, 'accent', 6.6, 0.5, 6.6, 0, s0.y + H + 3.2, 0);
+    box(f, 'white', 7.2, 0.3, 7.2, 0, s0.y + H + 3.6, 0);
+    box(f, 'snow', 7, 0.18, 7, 0, s0.y + H + 3.85, 0);
+    // Treppe aussen (Zickzack)
+    for (let i = 0; i < 12; i++) {
+      const y = s0.y + 0.6 + i * (H / 12);
+      const dir = Math.floor(i / 3) % 2 ? 1 : -1;
+      box(f, 'woodLight', 1.1, 0.12, 1.4, 3.2, y, dir * (1.6 - (i % 3) * 1.1));
+    }
+    for (const sz of [-2, 0, 2]) box(f, 'steel', 0.08, H, 0.08, 3.8, s0.y + H / 2, sz);
+    // Startbogen über dem Anlauf (zwei Gitterstützen, Querträger in Parkfarbe)
+    const dG = -4;
+    const cG = centerX(dG);
+    const gy = heightAt(cG, dG);
+    const fG = obj(cG, 0, -dG, 0);
+    for (const sx of [-6.5, 6.5]) {
+      box(fG, 'dark', 0.6, 6.5, 0.6, sx, gy + 3.25, 0);
+      for (let k = 0; k < 6; k++) box(fG, 'steel', 0.65, 0.08, 0.08, sx, gy + 0.6 + k * 1.05, 0.31);
+      solids.push({ x: cG + sx, z: -dG, yaw: 0, hw: 0.4, hd: 0.4, top: gy + 7 });
+    }
+    box(fG, 'dark', 13.6, 1.1, 0.7, 0, gy + 6.7, 0);
+    box(fG, 'accent', 12.6, 0.8, 0.05, 0, gy + 6.7, 0.37);
+    box(fG, 'accent', 12.6, 0.8, 0.05, 0, gy + 6.7, -0.37);
+    // Holz-Startplattform hinter dem Bogen mit Geländer
+    const dP = -14;
+    const fP = obj(centerX(dP), 0, -dP, 0);
+    const py = heightAt(centerX(dP), dP);
+    box(fP, 'woodLight', 12, 0.25, 16, 0, py + 0.05, 0);
+    for (const sx of [-6, 6]) {
+      for (let i = 0; i <= 8; i++) box(fP, 'woodDark', 0.1, 1, 0.1, sx, py + 0.6, -8 + i * 2);
+      box(fP, 'woodDark', 0.1, 0.1, 16, sx, py + 1.1, 0);
+    }
   } else {
     // Sternwarte: runder Bau mit Kuppel und Spalt, warmes Fenster
     const x = at(dT, other * (edge(dT) + 10));

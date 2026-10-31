@@ -28,7 +28,7 @@ export const COLORS = {
 // Die aktuelle Line – wird von setLine aus lines.js befüllt. Das Objekt
 // bleibt dasselbe (andere Module importieren es), nur der Inhalt wechselt.
 export const LINE = {
-  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [],
+  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [], liftType: 'chair', inrun: null,
   half: 20, slope: 0.22, curve: [], sides: 'trees', lift: -1,
 };
 
@@ -161,6 +161,8 @@ function slopeAt(d) {
   let s = LINE.slope;
   s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
   s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
+  // Schanze: langer, steiler Anlauf vom Startturm
+  if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
 
   for (const f of LINE.features) {
     if (f.type === 'kicker') {
@@ -216,6 +218,7 @@ export function setLine(def) {
     start: 0, finish: def.finish, end: def.end,
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
+    liftType: def.liftType || 'chair', inrun: def.inrun || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
