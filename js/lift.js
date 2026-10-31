@@ -75,6 +75,9 @@ function chairParts() {
 
 // Schlepplift-Bügel: Federgehäuse am Seil (frame), Seil als Einheits-Stange
 // nach unten (rod, wird pro Bügel in der Länge skaliert), T-Bügel (pads)
+/** Höhe des T-Bügels über dem Schnee auf der Bergfahrt (hinter den Oberschenkeln) */
+export const TBAR_BAR_Y = 0.74;
+
 function tbarParts() {
   const housing = new RoundedBoxGeometry(0.28, 0.5, 0.36, 2, 0.08).translate(0, -0.3, 0);
   const clamp = new THREE.BoxGeometry(0.12, 0.16, 0.3).translate(0, 0.02, 0);
@@ -465,7 +468,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
         // Gehäuse am Seil, Seil (Stange) nach unten, Bügel auf Hüfthöhe über
         // dem Schnee (bergauf) bzw. eingezogen (zurück)
         const upSide = s < upLen;
-        const len = upSide ? Math.max(0.8, pt.y - (heightAt(pt.x, -pt.z) + 1.0)) : 0.9;
+        const len = upSide ? Math.max(0.8, pt.y - (heightAt(pt.x, -pt.z) + TBAR_BAR_Y)) : 0.9;
         one.setScalar(1);
         m4.compose(pt, q4, one);
         layers[0].setMatrixAt(i, m4);

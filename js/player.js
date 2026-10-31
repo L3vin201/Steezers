@@ -528,6 +528,36 @@ function fitPoles(rig) {
 }
 
 const _tip = new THREE.Vector3();
+const _grip = new THREE.Vector3();
+/** Arm-IK (Schulter x/z, Ellbogen): Hand an einen Weltpunkt; Lösung wird warm gehalten */
+function solveArm(arm, target, cache, key) {
+  const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5]];
+  const err = (v) => {
+    arm.shoulder.rotation.set(v[0], 0, v[1]);
+    arm.elbow.rotation.x = v[2];
+    arm.shoulder.updateMatrixWorld(true);
+    return _grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceToSquared(target);
+  };
+  const v = (cache[key] || [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x]).slice();
+  let best = err(v);
+  let step = cache[key] ? 0.08 : 0.4;
+  for (let it = 0; it < 40 && step > 0.003; it++) {
+    let improved = false;
+    for (let i = 0; i < 3; i++) {
+      for (const sg of [1, -1]) {
+        const old = v[i];
+        v[i] = THREE.MathUtils.clamp(old + sg * step, LIM[i][0], LIM[i][1]);
+        const e = err(v);
+        if (e < best) { best = e; improved = true; break; }
+        v[i] = old;
+      }
+    }
+    if (!improved) step *= 0.5;
+  }
+  cache[key] = v;
+  err(v);
+  return Math.sqrt(best);
+}
 const _rootInv = new THREE.Matrix4();
 /**
  * Stand-Pose (Menü/Locker): Stöcke seitlich so neigen, dass die Spitzen
@@ -1597,22 +1627,29 @@ export class Player {
    * Am Schlepplift: steht auf den Ski, der Bügel liegt hinter dem Po, eine
    * Hand hält die Stange. feet = Punkt auf dem Schnee, n = Hangnormale.
    */
-  tbarAt(feet, n, yaw, t = 0) {
+  tbarAt(feet, n, yaw, t = 0, stem = null) {
     const rig = this.rig;
     rig.root.position.copy(feet);
     rig.pivot.position.set(0, PIVOT_Y, 0);
     const q = rig.pivot.quaternion;
     q.setFromUnitVectors(UP, this._smoothUp.lerp(n, 0.1).normalize());
     q.multiply(this._q2.setFromAxisAngle(UP, yaw + Math.PI));
-    q.multiply(this._q2.setFromAxisAngle(AXIS_X, 0.06)); // leicht zurückgelehnt
+    q.multiply(this._q2.setFromAxisAngle(AXIS_X, 0.1)); // gegen den Bügel zurückgelehnt
     const pose = {
-      ...basePose(), crouch: 0.22 + Math.sin(t * 2.1) * 0.02, lean: 0.05, twist: Math.sin(t * 0.4) * 0.08,
-      lsx: 0.35, lsz: -0.35, lel: 0.4,                 // freie Hand mit Stöcken locker
-      rsx: 1.35, rsz: 0.15, rel: 1.3,                  // Hand an der Stange vor der Brust
-      skiSplay: 0, poleOff: 0.4,
+      ...basePose(), crouch: 0.3 + Math.sin(t * 2.1) * 0.02, lean: 0.02, twist: Math.sin(t * 0.4) * 0.06,
+      lsx: 0.3, lsz: -0.3, lel: 0.35, rsx: 0.3, rsz: 0.3, rel: 0.35, skiSplay: 0, poleOff: 0.45,
     };
     applyPose(rig, pose);
     rig.head.rotation.y = Math.sin(t * 0.5) * 0.3;
+    if (stem) {
+      // die Hand auf der Seite der Stange greift sie (kleine IK: Schulter + Ellbogen)
+      rig.root.updateMatrixWorld(true);
+      const dL = this._tmp.setFromMatrixPosition(rig.arms.L.shoulder.matrixWorld).distanceToSquared(stem);
+      const dR = this._tmp.setFromMatrixPosition(rig.arms.R.shoulder.matrixWorld).distanceToSquared(stem);
+      const arm = dL < dR ? rig.arms.L : rig.arms.R;
+      solveArm(arm, stem, this._tbarSol || (this._tbarSol = {}), dL < dR ? 'L' : 'R');
+      arm.pole.rotation.x = -0.6 - arm.shoulder.rotation.x * 0.5 + 0.45;
+    }
     syncRig(rig);
   }
 

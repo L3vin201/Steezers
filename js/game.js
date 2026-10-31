@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { LINE } from './park.js';
 import { Player } from './player.js';
+import { TBAR_BAR_Y } from './lift.js';
 import { ChaseCamera } from './camera.js';
 import { Hud } from './hud.js';
 import { TrickSystem } from './tricks.js';
@@ -279,12 +280,15 @@ export class Game {
     this.liftChair.rotation.x = Math.sin(this.liftT * 1.4) * 0.03;
     let seat;
     if (lift.type === 'tbar') {
-      // Schlepplift: Fahrer steht auf dem Schnee vor dem Bügel
-      const fx = grip.x + fr.dir.x * 0.3;
-      const fz = grip.z + fr.dir.z * 0.3;
+      // Schlepplift: Fahrer steht auf einer Hälfte des T-Bügels – Bügel hinter
+      // den Oberschenkeln, die innere Hand hält die Stange
+      const fx = grip.x + fr.dir.x * 0.14 + fr.outward.x * 0.3;
+      const fz = grip.z + fr.dir.z * 0.14 + fr.outward.z * 0.3;
       const n = this._tmpN || (this._tmpN = new THREE.Vector3());
       const gy = this.player.groundAt(fx, fz, grip.y, n);
-      this.player.tbarAt(new THREE.Vector3(fx, gy, fz), n, fr.yaw, this.liftT);
+      const stemY = this.player.groundAt(grip.x, grip.z, grip.y, this._tmpN2 || (this._tmpN2 = new THREE.Vector3())) + TBAR_BAR_Y + 0.42;
+      const stem = (this._tmpStem || (this._tmpStem = new THREE.Vector3())).set(grip.x, stemY, grip.z);
+      this.player.tbarAt(new THREE.Vector3(fx, gy, fz), n, fr.yaw, this.liftT, stem);
       seat = new THREE.Vector3(fx, gy + 1.0, fz);
     } else {
       seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(fr.dir, 0.2);
