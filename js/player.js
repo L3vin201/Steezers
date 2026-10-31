@@ -436,6 +436,7 @@ export function buildRider(outfitData) {
     (kind === 'mixamo' ? attachMixamo : kind === 'rigged' ? attachRigged : kind === 'lowpoly' ? attachLowpoly : attachModel)(rig);
   }
   if (skiModel) fitSkis(rig);
+  if (poleModel) fitPoles(rig);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -449,6 +450,121 @@ export function buildRider(outfitData) {
 // --------------------------------------------------------------------------
 
 let riderModel = null;
+let poleModel = null;  // { geo } – Meshy-Stock (assets/models/pole.glb), sonst Code-Stock
+
+/** gltfpack speichert Positionen/Normalen als Ganzzahlen → Float-Kopie in Weltlage */
+function floatGeometry(mesh) {
+  const geo = new THREE.BufferGeometry();
+  const get = ['getX', 'getY', 'getZ', 'getW'];
+  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
+    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  geo.setIndex(mesh.geometry.index);
+  geo.applyMatrix4(mesh.matrixWorld);
+  return geo;
+}
+
+/**
+ * Stock-Modell laden. Das Meshy-Modell hat einen riesigen Griff (fast ein
+ * Drittel der Länge): Griff und Teller werden auf echte Grösse skaliert, nur
+ * der Schaft wird gestreckt → 1.15 m lang, 18 cm Griff. Ursprung = Griffmitte
+ * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
+ * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
+ */
+const POLE_LEN = 1.15;
+export async function loadPoleModel(url = 'assets/models/pole.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  const geo = floatGeometry(mesh);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const H = bb.max.y - bb.min.y;
+  // Abschnitte im Modell (relativ zur Höhe): Spitze+Teller | Schaft | Griff+Schlaufe
+  const yBasket = bb.min.y + H * 0.08;   // Oberkante Teller
+  const yGrip = bb.min.y + H * 0.69;     // Unterkante Griff
+  const yTip = bb.min.y + H * 0.035;     // unter dem Teller: Metallspitze
+  const k = 0.3;                          // Massstab Griff/Teller/Dicke
+  const shaft = (POLE_LEN - (bb.max.y - yGrip) * k - (yBasket - bb.min.y) * k) / (yGrip - yBasket);
+  const gripMid = yGrip + (bb.max.y - yGrip) * 0.45;
+  const p = geo.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const cx = (bb.min.x + bb.max.x) / 2;
+  const cz = (bb.min.z + bb.max.z) / 2;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    let ny;
+    if (y >= yGrip) ny = (y - gripMid) * k;
+    else if (y >= yBasket) ny = (yGrip - gripMid) * k - (yGrip - y) * shaft;
+    else ny = (yGrip - gripMid) * k - (yGrip - yBasket) * shaft - (yBasket - y) * k;
+    p.setXYZ(i, (p.getX(i) - cx) * k, ny, (p.getZ(i) - cz) * k);
+    const c = y >= yGrip || (y < yBasket && y > yTip) ? 0.05 : y <= yTip ? 0.55 : 0.82;
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.deleteAttribute('uv');
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  poleModel = { geo, tipY: -(POLE_LEN - (bb.max.y - gripMid) * k) };
+}
+
+const POLE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35, side: THREE.DoubleSide });
+
+/** Meshy-Stöcke in die Hände (ersetzt die Code-Stöcke) */
+function fitPoles(rig) {
+  for (const a of Object.values(rig.arms)) {
+    for (const c of [...a.pole.children]) a.pole.remove(c);
+    const m = new THREE.Mesh(poleModel.geo, POLE_MAT);
+    m.castShadow = true;
+    a.pole.add(m);
+  }
+  rig.poleTip = poleModel.tipY;
+}
+
+const _tip = new THREE.Vector3();
+const _rootInv = new THREE.Matrix4();
+/**
+ * Stand-Pose (Menü/Locker): Stöcke seitlich so neigen, dass die Spitzen
+ * neben den Ski stehen (Abstand dist von der Körpermitte), nicht weit draussen.
+ */
+export function polesBesideSkis(rig, dist = 0.3) {
+  const tipY = rig.poleTip ?? -1.1;
+  rig.root.updateMatrixWorld(true);
+  _rootInv.copy(rig.root.matrixWorld).invert();
+  for (const a of Object.values(rig.arms)) {
+    const lx = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; };
+    a.pole.rotation.z = 0;
+    const x0 = lx();
+    a.pole.rotation.z = 0.05;
+    const slope = (lx() - x0) / 0.05;
+    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((Math.sign(x0) * dist - x0) / slope, -0.6, 0.6) : 0;
+  }
+}
+/**
+ * Stöcke so neigen, dass die Spitzen nicht unter groundY (Welt) stecken –
+ * für den Stand auf dem Podest im Menü / Locker. Nach applyPose aufrufen.
+ */
+export function keepPolesAbove(rig, groundY) {
+  const tipY = rig.poleTip ?? -1.1;
+  for (const a of Object.values(rig.arms)) {
+    const tipAt = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).y; };
+    let y = tipAt();
+    if (y >= groundY) continue;
+    // Richtung bestimmen, in der die Spitze steigt, dann schrittweise neigen
+    const r0 = a.pole.rotation.x;
+    a.pole.rotation.x = r0 + 0.05;
+    const dir = tipAt() > y ? 1 : -1;
+    a.pole.rotation.x = r0;
+    for (let i = 0; i < 40 && y < groundY; i++) {
+      a.pole.rotation.x += dir * 0.025;
+      y = tipAt();
+    }
+  }
+}
 let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
 
 /**
@@ -466,16 +582,7 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
   if (!mesh) return;
   const S = 0.94;
-  // gltfpack speichert Positionen/Normalen als Ganzzahlen → erst in Float umwandeln
-  const geo = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
-    const out = new Float32Array(a.count * a.itemSize);
-    const get = ['getX', 'getY', 'getZ', 'getW'];
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a[get[k]](i);
-    geo.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
-  }
-  geo.setIndex(mesh.geometry.index);
-  geo.applyMatrix4(mesh.matrixWorld);
+  const geo = floatGeometry(mesh);
   // Bindungsbereich flach drücken (Oberkante der Platte im Modell: y = -0.026)
   const p = geo.attributes.position;
   const n = geo.attributes.normal;
