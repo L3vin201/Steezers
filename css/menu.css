@@ -715,8 +715,8 @@ button {
 
 .avatar {
   position: relative;
-  width: clamp(240px, 26vw, 440px);
-  height: clamp(340px, 68vh, 680px);
+  width: clamp(280px, 32vw, 560px);
+  height: clamp(380px, 78vh, 820px);
 }
 
 .avatar canvas {
@@ -2563,7 +2563,7 @@ button {
     top: var(--gutter);
     width: min(320px, 40vw);
   }
-  .avatar { height: 74vh; width: 30vw; }
+  .avatar { height: 78vh; width: 34vw; }
 
   /* Untermenüs */
   .subtitle { top: 8px; }
