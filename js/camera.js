@@ -97,8 +97,8 @@ export class MenuCamera {
 // bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
 // ==========================================================================
 
-const FOV_BASE = 60;
-const FOV_FAST = 13;     // zusätzliche Grad bei Höchsttempo
+const FOV_BASE = 54;
+const FOV_FAST = 9;      // zusätzliche Grad bei Höchsttempo
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 export class ChaseCamera {
@@ -146,8 +146,8 @@ export class ChaseCamera {
     if (this._needsSnap) this.dir.copy(v);
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
-    const dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.04;
-    const height = 1.4 + dist * 0.3 + this.airBlend * 1.0;
+    const dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.03;
+    const height = 1.15 + dist * 0.27 + this.airBlend * 0.9;
 
     this._desired.copy(player.pos).addScaledVector(this.dir, -dist);
     this._desired.y += height;

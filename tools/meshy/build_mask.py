@@ -31,6 +31,7 @@ bv=j['bufferViews'][j['images'][j['textures'][mat]['source']]['bufferView']]
 img=np.asarray(Image.open(io.BytesIO(b[bv.get('byteOffset',0):bv.get('byteOffset',0)+bv['byteLength']])).convert('RGB')).astype(np.float32)/255
 S=img.shape[0]
 reg=np.full((S,S),255,np.uint8)
+zt=np.zeros((S,S),np.float32)   # mittlere Tiefe (z, vorne = +) je Texel
 for t in idx.reshape(-1,3):
   r=np.bincount(vr[t],minlength=len(REG)).argmax()
   if REG[r]=='head' and pos[t][:,1].mean()<1.475: r=REG.index('neck')   # Kragen unter dem Kinn
@@ -47,6 +48,7 @@ for t in idx.reshape(-1,3):
   e=-1.5/max(np.hypot(*(P.max(0)-P.min(0))),1)
   m=(l1>=e)&(l2>=e)&(l3>=e)
   reg[ys[m],xs[m]]=r
+  zt[ys[m],xs[m]]=pos[t][:,2].mean()
 # Farbklassen: nächster Referenzwert (sRGB)
 REF={'orange':(1.0,0.45,0.12),'dark':(0.08,0.08,0.08),'green':(0.12,0.22,0.17),'white':(0.95,0.95,0.95),'grey':(0.5,0.5,0.52),'skin':(0.95,0.7,0.58),'blue':(0.05,0.6,0.8),'blue2':(0.15,0.2,0.85)}
 names=list(REF); R=np.array([REF[k] for k in names])
@@ -60,6 +62,8 @@ out=np.zeros((S,S),np.uint8)
 R_=lambda *ns: np.isin(reg,[REG.index(n) for n in ns])
 body=R_('torso','arm','hips','neck','leg')
 out[C('orange')&(body|R_('hand'))]=1
+# Kapuze hängt am Kopfknochen: Orange am Kopf hinten/seitlich = Jacke (vorne = Lippen, bleiben)
+out[C('orange')&R_('head')&(zt<0.06)]=1
 out[C('dark')&R_('torso','arm','hips','neck')]=2
 out[C('green')&~R_('head')]=3
 out[C('dark')&R_('hand')]=4
