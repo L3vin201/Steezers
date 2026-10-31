@@ -58,3 +58,74 @@ $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ==========================================================================
+-- Freunde und Statistiken
+-- ==========================================================================
+
+-- Freundschaften: Anfrage (pending) → angenommen (accepted)
+create table if not exists public.friendships (
+  requester uuid not null references public.profiles on delete cascade,
+  addressee uuid not null references public.profiles on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  primary key (requester, addressee),
+  check (requester <> addressee)
+);
+
+alter table public.friendships enable row level security;
+
+-- Nur die beiden Beteiligten sehen eine Freundschaft
+drop policy if exists "friendships visible to both" on public.friendships;
+create policy "friendships visible to both" on public.friendships
+  for select using (auth.uid() in (requester, addressee));
+
+-- Anfragen nur im eigenen Namen, immer als "pending"
+drop policy if exists "send request" on public.friendships;
+create policy "send request" on public.friendships
+  for insert with check (auth.uid() = requester and status = 'pending');
+
+-- Annehmen kann nur, wer gefragt wurde
+drop policy if exists "accept request" on public.friendships;
+create policy "accept request" on public.friendships
+  for update using (auth.uid() = addressee) with check (auth.uid() = addressee and status = 'accepted');
+
+-- Entfernen / ablehnen / zurückziehen: beide dürfen
+drop policy if exists "remove friendship" on public.friendships;
+create policy "remove friendship" on public.friendships
+  for delete using (auth.uid() in (requester, addressee));
+
+-- Sind zwei Accounts befreundet?
+create or replace function public.are_friends(a uuid, b uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.friendships
+    where status = 'accepted'
+      and ((requester = a and addressee = b) or (requester = b and addressee = a))
+  );
+$$;
+
+-- Statistiken: nur für dich selbst und deine Freunde lesbar
+create table if not exists public.profile_stats (
+  id uuid primary key references public.profiles on delete cascade,
+  stats jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profile_stats enable row level security;
+
+drop policy if exists "stats for me and friends" on public.profile_stats;
+create policy "stats for me and friends" on public.profile_stats
+  for select using (auth.uid() = id or public.are_friends(auth.uid(), id));
+
+drop policy if exists "own stats insert" on public.profile_stats;
+create policy "own stats insert" on public.profile_stats
+  for insert with check (auth.uid() = id);
+
+drop policy if exists "own stats update" on public.profile_stats;
+create policy "own stats update" on public.profile_stats
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+drop trigger if exists profile_stats_touch on public.profile_stats;
+create trigger profile_stats_touch before update on public.profile_stats
+  for each row execute function public.touch_updated_at();

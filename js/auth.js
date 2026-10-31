@@ -4,7 +4,8 @@
 // - Registrieren mit Name, E-Mail, Passwort; Einloggen; Ausloggen
 // - Profil (Tabelle profiles, siehe supabase/schema.sql): Outfit und
 //   Bestwerte je Park werden online gespeichert und beim Einloggen
-//   abgeglichen. Freunde, XP und eigene Parks kommen später dazu.
+//   abgeglichen. Statistiken liegen in profile_stats (nur für Freunde
+//   lesbar), Freundschaften in friendships.
 // - Ohne Konfiguration (config.js leer) sind Accounts aus, das Spiel läuft.
 // Die Supabase-Bibliothek wird erst geladen, wenn sie gebraucht wird.
 // ==========================================================================
@@ -13,6 +14,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { outfit } from './outfit.js';
 import { loadBest, storeBest } from './tricks.js';
 import { LINES } from './lines.js';
+import { stats, mergeStats } from './stats.js';
 
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
@@ -85,6 +87,12 @@ class Auth {
       clearTimeout(this._outfitTimer);
       this._outfitTimer = setTimeout(() => this._update({ outfit: { ...outfit.ids } }), 800);
     });
+    // Statistiken: nach Änderungen gebündelt hochladen
+    stats.subscribe((data) => {
+      if (!this.signedIn || this._applying) return;
+      clearTimeout(this._statsTimer);
+      this._statsTimer = setTimeout(() => this._saveStats(data), 2500);
+    });
     window.addEventListener('steezers:best', (e) => {
       if (!this.signedIn) return;
       const { lineId, score } = e.detail;
@@ -141,6 +149,98 @@ class Auth {
     }
     if (upload) patch.bests = bests;
     if (Object.keys(patch).length) await this._update(patch);
+
+    // Statistiken zusammenführen (lokal + Account) und zurückschreiben
+    const { data } = await this.client.from('profile_stats').select('stats').eq('id', this.user.id).maybeSingle();
+    const merged = mergeStats(stats.data, data ? data.stats : null);
+    this._applying = true;
+    stats.replace(merged);
+    this._applying = false;
+    await this._saveStats(merged);
+  }
+
+  async _saveStats(data) {
+    if (!this.signedIn) return;
+    const { error } = await this.client.from('profile_stats').upsert({ id: this.user.id, stats: data });
+    if (error) console.warn('Stats upload failed', error);
+  }
+
+  // ------------------------------------------------------------------------
+  // Freunde
+  // ------------------------------------------------------------------------
+
+  /** Fahrer nach Namen suchen (Anfang des Namens), ohne dich selbst */
+  async searchRiders(query) {
+    if (!this.signedIn) return [];
+    const q = query.trim();
+    if (!USERNAME_RE.test(q.padEnd(3, '_')) || q.length < 2) return [];
+    const { data, error } = await this.client.from('profiles').select('id, username, rider_no, outfit, xp, created_at')
+      .ilike('username', `${q}%`).limit(8);
+    if (error) return [];
+    return data.filter((p) => p.id !== this.user.id);
+  }
+
+  /** Freunde, eingehende und gesendete Anfragen (jeweils mit Profil) */
+  async friendsState() {
+    const empty = { friends: [], incoming: [], outgoing: [] };
+    if (!this.signedIn) return empty;
+    const me = this.user.id;
+    const [a, b] = await Promise.all([
+      this.client.from('friendships').select('*').eq('requester', me),
+      this.client.from('friendships').select('*').eq('addressee', me),
+    ]);
+    if (a.error || b.error) return { ...empty, error: friendly(a.error || b.error) };
+    const rows = [...a.data, ...b.data];
+    const ids = [...new Set(rows.map((r) => (r.requester === me ? r.addressee : r.requester)))];
+    let profiles = [];
+    if (ids.length) {
+      const res = await this.client.from('profiles').select('id, username, rider_no, outfit, bests, xp, created_at').in('id', ids);
+      profiles = res.data || [];
+    }
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const out = { friends: [], incoming: [], outgoing: [] };
+    for (const r of rows) {
+      const other = byId.get(r.requester === me ? r.addressee : r.requester);
+      if (!other) continue;
+      if (r.status === 'accepted') out.friends.push(other);
+      else if (r.addressee === me) out.incoming.push(other);
+      else out.outgoing.push(other);
+    }
+    const byName = (x, y) => x.username.localeCompare(y.username);
+    out.friends.sort(byName);
+    out.incoming.sort(byName);
+    out.outgoing.sort(byName);
+    return out;
+  }
+
+  /** Anfrage senden – hat der andere schon gefragt, wird direkt angenommen */
+  async requestFriend(id) {
+    if (!this.signedIn) return { ok: false };
+    const me = this.user.id;
+    const back = await this.client.from('friendships').select('*').eq('requester', id).eq('addressee', me);
+    if (back.data && back.data.length) return this.acceptFriend(id);
+    const { error } = await this.client.from('friendships').insert({ requester: me, addressee: id });
+    return error ? { ok: false, error: friendly(error) } : { ok: true };
+  }
+
+  async acceptFriend(id) {
+    const { error } = await this.client.from('friendships').update({ status: 'accepted' })
+      .eq('requester', id).eq('addressee', this.user.id);
+    return error ? { ok: false, error: friendly(error) } : { ok: true, accepted: true };
+  }
+
+  /** Freundschaft beenden, Anfrage ablehnen oder zurückziehen */
+  async removeFriend(id) {
+    const me = this.user.id;
+    await this.client.from('friendships').delete().eq('requester', me).eq('addressee', id);
+    await this.client.from('friendships').delete().eq('requester', id).eq('addressee', me);
+    return { ok: true };
+  }
+
+  /** Statistiken eines Freundes (nur lesbar, wenn ihr befreundet seid) */
+  async friendStats(id) {
+    const { data } = await this.client.from('profile_stats').select('stats').eq('id', id).maybeSingle();
+    return data ? data.stats : null;
   }
 
   async _update(patch) {

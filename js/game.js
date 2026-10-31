@@ -16,6 +16,7 @@ import { TrickSystem } from './tricks.js';
 import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
 import { audio } from './audio.js';
+import { stats } from './stats.js';
 
 const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: 'Too hard', balance: 'Slipped off', grab: 'Held the grab' };
 
@@ -118,6 +119,7 @@ export class Game {
   }
 
   _newRun() {
+    stats.jump();
     this._endLift();
     this.phase = 'run';
     this.hud.setLiftHint(false);
@@ -169,7 +171,12 @@ export class Game {
       air: player.state === 'air',
     });
 
-    for (const e of player.events) this._onEvent(e);
+    stats.frame(dt, player);
+    for (const e of player.events) {
+      stats.event(e);
+      if (e.type === 'respawn') stats.jump();
+      this._onEvent(e);
+    }
     player.events.length = 0;
 
     // Spuren und Schneespray (auf Rails/Boxen stäubt etwas Schnee von den Ski)
@@ -184,6 +191,7 @@ export class Game {
     this.tricks.update(dt, player, c);
     for (const f of this.tricks.feed) {
       this.hud.feed(f);
+      stats.trick(f);
       if (f.type === 'trick') audio.play('trick');
       else if (f.type === 'bank' && f.count > 1) audio.play('bank');
       else if (f.type === 'fail') audio.play('fail');
@@ -192,7 +200,10 @@ export class Game {
     this.tricks.feed.length = 0;
 
     // Nach dem Ziel: Zielbereich. In die Talstation fahren oder E = Lift
-    if (player.finished && this.phase === 'run') this.phase = 'base';
+    if (player.finished && this.phase === 'run') {
+      this.phase = 'base';
+      stats.finishRun(LINE.id, this.tricks.total);
+    }
     if (this.phase === 'base' && !player.finished) {
       // Nach dem Ziel gestürzt und zurückgesetzt: wieder normale Fahrt
       this.phase = 'run';

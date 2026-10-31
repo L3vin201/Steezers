@@ -32,7 +32,9 @@ Ohne Einrichtung läuft das Spiel normal, die Account-Seite zeigt dann „bald�
 So schaltest du Accounts ein:
 
 1. In Supabase: **SQL Editor → New query**, den Inhalt von `supabase/schema.sql` einfügen und **Run**.
-   Das legt die Tabelle `profiles` (Name, Outfit, Bestwerte, XP) mit Row Level Security an.
+   Das legt die Tabellen `profiles` (Name, Outfit, Bestwerte, XP), `friendships` (Freundschaften)
+   und `profile_stats` (Statistiken, nur für dich und deine Freunde lesbar) mit Row Level Security an.
+   Das Skript kann nach Updates einfach nochmal ausgeführt werden.
 2. **Project Settings → API**: Project URL und den `anon` / `publishable` Key in `js/config.js` eintragen.
    Der Key darf öffentlich sein, den Zugriff regeln die Policies.
 3. **Authentication → URL Configuration**: Vercel-Adressen (Produktion + Vorschau) als Site URL / Redirect URLs eintragen,
@@ -71,7 +73,9 @@ js/post.js        Nachbearbeitung je Grafikstufe: Bloom, Farbkorrektur je Park, 
 js/sfx.js         Spielsounds, beim Start physikalisch berechnet (Metall, Schnee, Grinden)
 js/village.js     Start- und Zielbereich je Park: Restaurant, Hütten, Container-Bar, Lodge, Sternwarte …
 js/lift.js        4er-Sessellift entlang dem Pistenrand: Masthöhen aus dem Gelände, Winkelmasten, Stationen, Einstiegsbereich, synchrone Liftfahrt
-js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-Abgleich
+js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-/Statistik-Abgleich, Freunde
+js/stats.js       Statistiken des Fahrers (Runs, Tricks, Airtime, Rails, Distanz, Topspeed …)
+js/friends-ui.js  Freunde-Seite: Suche, Anfragen, Liste, Vergleich der Statistiken, Party (bald)
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts
 js/parkmap3d.js   Parkauswahl als 3D-Bergmodell (Pisten, Features, Lifte)
