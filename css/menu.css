@@ -3214,40 +3214,116 @@ button {
 .hud__restart {
   position: fixed;
   left: 50%;
-  top: 38%;
+  top: 30%;
   z-index: 25;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 20px 12px 12px;
-  border: 2.5px solid var(--ink);
-  border-radius: 14px;
-  background: var(--snow);
-  box-shadow: 5px 5px 0 var(--ink);
+  gap: 9px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, .55);
+  color: var(--snow);
+  backdrop-filter: blur(4px);
   opacity: 0;
-  transform: translate(-50%, 10px) scale(.96);
+  transform: translate(-50%, 6px);
   transition: opacity .15s linear, transform .2s var(--ease-out);
   pointer-events: none;
 }
+
 .hud__restart.is-on { opacity: 1; transform: translate(-50%, 0); }
+/* dezenter Ring: dünner Fortschritt rund um die Zahl */
 .hud__restart-ring {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: conic-gradient(var(--signal) calc(var(--k, 0) * 360deg), rgba(17,17,17,.12) 0);
+  background: conic-gradient(var(--signal) calc(var(--k, 0) * 360deg), rgba(242, 239, 232, .2) 0);
 }
 .hud__restart-n {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--snow);
-  font-family: var(--f-display);
-  font-size: 1.6rem;
+  background: rgba(17, 17, 17, .85);
+  font-family: var(--f-mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  font-weight: 600;
 }
-.hud__restart-txt { display: flex; flex-direction: column; gap: 2px; }
-.hud__restart-txt b { font-family: var(--f-display); font-size: 1.3rem; text-transform: uppercase; }
-.hud__restart-txt .mono { font-size: 10px; opacity: .7; }
+.hud__restart-txt { display: flex; align-items: baseline; gap: 8px; }
+.hud__restart-txt b { font-family: var(--f-mono, 'IBM Plex Mono', monospace); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.hud__restart-txt .mono { font-size: 9px; opacity: .6; }
+
+/* --------------------------------------------------------------------------
+   Party-Einladung: Popup unten rechts über dem Dock; im Spiel schmales Banner oben
+   -------------------------------------------------------------------------- */
+
+.invite {
+  position: fixed;
+  right: var(--gutter);
+  bottom: calc(var(--dock-h, 56px) + 16px);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100vw - 2 * var(--gutter)));
+  padding: 12px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: var(--snow);
+  box-shadow: 6px 6px 0 var(--ink);
+  animation: inviteIn .35s var(--ease-out) both;
+}
+
+.invite[hidden] { display: none; }
+
+.invite__av {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--signal);
+  font-family: var(--f-display);
+  font-size: 1.5rem;
+  text-transform: uppercase;
+}
+
+.invite__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.invite__eyebrow { font-size: 8px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.invite__text { font-family: var(--f-display); font-size: 1.2rem; line-height: 1.05; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite__meta { font-size: 9px; opacity: .7; }
+.invite__btns { display: flex; flex-direction: column; gap: 5px; }
+.invite__btns .chip { justify-content: center; cursor: pointer; }
+
+/* im Spiel: klein, oben in der Mitte, ohne Knöpfe (Run läuft weiter) */
+.invite.is-game {
+  left: 50%;
+  right: auto;
+  top: var(--gutter);
+  bottom: auto;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 9px;
+  width: auto;
+  max-width: min(420px, calc(100vw - 2 * var(--gutter)));
+  padding: 6px 14px 6px 6px;
+  border-width: 2px;
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: translateX(-50%);
+  animation: inviteDrop .35s var(--ease-out) both;
+}
+.invite.is-game .invite__av { width: 30px; height: 30px; font-size: 1rem; border-width: 1.5px; }
+.invite.is-game .invite__btns,
+.invite.is-game .invite__eyebrow { display: none; }
+.invite.is-game .invite__text { font-size: .95rem; }
+.invite.is-game .invite__meta { font-size: 8px; }
+
+@keyframes inviteIn { from { opacity: 0; transform: translateY(14px); } }
+@keyframes inviteDrop { from { opacity: 0; transform: translate(-50%, -12px); } }
+
+.dock__badge { margin-left: 2px; }
+.dock__badge[hidden] { display: none; }

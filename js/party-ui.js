@@ -42,6 +42,7 @@ export class PartyView {
     } catch (err) {
       this.lineup = null;
     }
+    this.inviteWatch = new InviteWatcher(this);
     party.subscribe((what) => this._onParty(what));
     auth.subscribe(() => { if (!this.el.hidden) this.refresh(); });
     outfit.subscribe(() => this._renderLineup());
@@ -72,6 +73,7 @@ export class PartyView {
   async _loadOpen() {
     const r = await party.listOpen();
     this.open = r;
+    this.inviteWatch.take(r);
     if (r.error) this._msg(r.error, 'bad');
     if (this.visible && !party.session) this._renderBody();
   }
@@ -341,7 +343,7 @@ export class PartyView {
         break;
       }
       case 'pt-join': {
-        const row = this.open && this.open.sessions.find((s) => s.id === id);
+        const row = (this.open && this.open.sessions.find((s) => s.id === id)) || (el.row || null);
         if (!row) return;
         this.busy = true;
         this._msg('Joining …');
@@ -412,5 +414,98 @@ export class PartyView {
     const st = await auth.friendsState();
     this.friends = st.friends || [];
     if (this.visible) this._renderBody();
+  }
+}
+
+// ==========================================================================
+// InviteWatcher – Einladungen bemerken, auch wenn der Party-Tab zu ist
+//   Zahl am Party-Tab, Popup im Menü (Join / Later), Banner im Solo-Run.
+//   Fragt alle 8 s nach (nur angemeldet und ohne eigene Session).
+// ==========================================================================
+
+const POLL = 8000;
+
+class InviteWatcher {
+  constructor(view) {
+    this.view = view;
+    this.menu = view.menu;
+    this.el = document.getElementById('invite');
+    this.badge = document.getElementById('dock-party-n');
+    this.pending = [];                 // offene Einladungen (Sessions)
+    this.seen = new Set();             // schon als Popup gezeigt
+    this.current = null;
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-inv]');
+      if (!b) return;
+      if (b.dataset.inv === 'join') this._join();
+      else this._hide();
+    });
+    // Enter / Esc, solange das Popup im Menü offen ist
+    window.addEventListener('keydown', (e) => {
+      if (this.el.hidden || this.el.classList.contains('is-game') || this.menu.inGame) return;
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        if (!document.getElementById('confirm').hidden) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.key === 'Enter') this._join(); else this._hide();
+      }
+    }, true);
+    setInterval(() => this.poll(), POLL);
+    auth.subscribe(() => this.poll());
+    party.subscribe((what) => { if (what === 'joined') { this._hide(); this._badge(); } });
+    setTimeout(() => this.poll(), 1500);
+  }
+
+  async poll() {
+    if (!auth.signedIn || party.session || this._busy) { this.pending = []; this._badge(); return; }
+    this._busy = true;
+    try { this.take(await party.listOpen()); } finally { this._busy = false; }
+  }
+
+  /** Ergebnis von listOpen auswerten (auch vom Party-Tab genutzt) */
+  take(r) {
+    if (!r || r.error) return;
+    this.pending = r.sessions.filter((s) => r.invites.has(s.id));
+    this._badge();
+    // aktuelles Popup: Party schon vorbei → weg
+    if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
+    const fresh = this.pending.find((s) => !this.seen.has(s.id));
+    if (fresh && !party.session) this._show(fresh);
+  }
+
+  _badge() {
+    const n = party.session ? 0 : this.pending.length;
+    this.badge.hidden = n === 0;
+    this.badge.textContent = String(n);
+  }
+
+  _show(s) {
+    this.seen.add(s.id);
+    this.current = s;
+    const inGame = this.menu.inGame;
+    this.el.querySelector('#invite-av').textContent = (s.host_name || '?')[0];
+    this.el.querySelector('#invite-text').textContent = `${s.host_name || 'A friend'} invited you`;
+    this.el.querySelector('#invite-meta').textContent = inGame
+      ? `${lineById(s.park).name} · open the Party tab after your run`
+      : `${lineById(s.park).name} · ${Math.max(1, s.riders || 1)}/${PARTY_MAX} riders`;
+    this.el.classList.toggle('is-game', inGame);
+    this.el.hidden = false;
+    clearTimeout(this._timer);
+    // im Spiel nur kurz einblenden, im Menü bleibt es länger stehen
+    this._timer = setTimeout(() => this._hide(), inGame ? 6000 : 20000);
+  }
+
+  _hide() {
+    clearTimeout(this._timer);
+    this.el.hidden = true;
+    this.current = null;
+  }
+
+  async _join() {
+    const s = this.current;
+    this._hide();
+    if (!s || this.menu.inGame) return;
+    if (this.menu.current !== 'party') await this.menu.openTab('party');
+    this.view.action('pt-join', { dataset: { id: s.id }, row: s });
   }
 }
