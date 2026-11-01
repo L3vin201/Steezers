@@ -15,6 +15,7 @@ import {
 } from './parkbuilder.js';
 import { K } from './lines.js';
 import { auth } from './auth.js';
+import { drawRun, drawFeature } from './featuredraw.js';
 import { audio } from './audio.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -244,7 +245,7 @@ export class BuilderView {
     for (let d = 0; d <= shape.length; d += 10) maxX = Math.max(maxX, Math.abs(centerOf(shape, d)));
     const W = Math.max(280, wrap.clientWidth - 8);
     this.sx = Math.min(9, (W - 40) / (2 * (maxX + shape.width / 2 + 4)));
-    this.sy = 1.6;
+    this.sy = 3.2;
     this.W = W;
     this.H = Math.round((shape.length + 40) * this.sy);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -362,138 +363,68 @@ export class BuilderView {
     if (!ctx) return;
     const shape = SHAPES[this.spec.shape];
     const mood = MOODS[this.spec.mood];
-    const H = this.H;
-    ctx.clearRect(0, 0, this.W, H);
-    // Gelände
-    ctx.fillStyle = '#dfe4ea';
-    ctx.fillRect(0, 0, this.W, H);
-    // Piste
-    const edge = (side) => {
-      const pts = [];
-      for (let d = 0; d <= shape.length + 20; d += 5) pts.push(this._toScreen(d, side * shape.width / 2));
-      return pts;
-    };
-    const L = edge(-1);
-    const R = edge(1).reverse();
-    ctx.beginPath();
-    [...L, ...R].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.strokeStyle = mood.ui.a;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // Spuren
-    ctx.setLineDash([6, 8]);
-    ctx.strokeStyle = 'rgba(30, 40, 60, .18)';
-    ctx.lineWidth = 1;
-    for (const lane of [-1, 0, 1]) {
-      ctx.beginPath();
-      for (let d = 0; d <= shape.length; d += 10) {
-        const [x, y] = this._toScreen(d, laneX(this.spec.shape, lane));
-        if (d) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      }
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
+    const P = (d, x) => this._toScreen(d, x);
+    ctx.clearRect(0, 0, this.W, this.H);
+    // Gelände: Schnee mit leichtem Verlauf in der Stimmungsfarbe
+    const g = ctx.createLinearGradient(0, 0, this.W, 0);
+    g.addColorStop(0, '#d9e0ea');
+    g.addColorStop(0.5, '#e6ebf2');
+    g.addColorStop(1, '#d9e0ea');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.W, this.H);
+    drawRun(ctx, P, this.spec, mood, { lanes: true, trees: Math.round(shape.length / 4), treeSize: Math.max(3.5, this.sx * 0.9), markerSize: 2.4 });
     // Meter-Marken
-    ctx.fillStyle = 'rgba(30,40,60,.45)';
     ctx.font = '10px monospace';
     for (let d = 100; d < shape.length; d += 100) {
-      const [, y] = this._toScreen(d, 0);
+      const [, y] = P(d, 0);
+      ctx.fillStyle = 'rgba(30,40,60,.5)';
       ctx.fillText(`${d} m`, 6, y + 3);
       ctx.fillRect(40, y, 10, 1);
     }
-    // Start / Ziel
-    const bar = (d, label) => {
-      const [x0, y] = this._toScreen(d, -shape.width / 2);
-      const [x1] = this._toScreen(d, shape.width / 2);
-      ctx.fillStyle = mood.ui.ink;
-      ctx.fillRect(x0, y - 3, x1 - x0, 6);
-      ctx.fillStyle = mood.ui.ink;
-      ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(label, x1 + 6, y + 4);
-    };
-    bar(4, 'START');
-    bar(shape.length, 'FINISH');
-
-    for (const f of this.spec.features) this._drawFeature(f, f === this.sel ? 'sel' : 'ok', f === (this.drag && this.drag.item));
-    if (this.ghost) this._drawFeature(this.ghost.item, this.ghost.why ? 'bad' : 'ghost');
-    if (this.ghost && this.ghost.why) {
-      const [x, y] = this._toScreen(this.ghost.item.d, laneX(this.spec.shape, this.ghost.item.lane));
-      ctx.font = 'bold 11px sans-serif';
-      const w = ctx.measureText(this.ghost.why).width + 12;
-      ctx.fillStyle = '#d6352b';
-      ctx.fillRect(Math.min(this.W - w - 4, x + 18), y - 26, w, 18);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(this.ghost.why, Math.min(this.W - w - 4, x + 18) + 6, y - 13);
-    }
-  }
-
-  _drawFeature(f, state, dim = false) {
-    const ctx = this.ctx;
-    const fp = footprint(this.spec, f);
-    const lx = laneX(this.spec.shape, f.lane);
-    const col = state === 'bad' ? '#d6352b' : state === 'sel' ? '#ff5a1f' : state === 'ghost' ? '#2b8a4b' : '#2b5fd9';
-    ctx.globalAlpha = dim ? 0.3 : 1;
-    // Freiraum (Anlauf, Landung) als zarte Fläche
-    const poly = (d0, d1, x0, x1) => {
-      const a = this._toScreen(d0, x0); const b = this._toScreen(d0, x1);
-      const c = this._toScreen(d1, x1); const e = this._toScreen(d1, x0);
-      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...e); ctx.closePath();
-    };
-    poly(fp.d0, fp.d1, fp.x0 - lx + lx, fp.x1);
-    ctx.fillStyle = state === 'bad' ? 'rgba(214,53,43,.12)' : state === 'sel' ? 'rgba(255,90,31,.10)' : 'rgba(43,95,217,.06)';
-    ctx.fill();
-    ctx.strokeStyle = state === 'bad' ? 'rgba(214,53,43,.6)' : 'rgba(43,95,217,.18)';
-    ctx.setLineDash([3, 4]);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    if (isKicker(f.k)) {
-      const s = K[f.k.split('-')[1]];
-      const gap = Math.round((s.height * 1.45 + 2) * 2) / 2;
-      const w2 = s.width / 2;
-      // Rampe
-      poly(f.d - s.length, f.d, lx - w2, lx + w2);
-      ctx.fillStyle = col; ctx.fill();
-      // Tisch
-      poly(f.d, f.d + gap, lx - w2, lx + w2);
-      ctx.fillStyle = state === 'bad' ? 'rgba(214,53,43,.35)' : 'rgba(43,95,217,.28)'; ctx.fill();
-      // Landung
-      poly(f.d + gap, f.d + gap + s.landing * 0.6, lx - w2 - 1, lx + w2 + 1);
-      ctx.fillStyle = state === 'bad' ? 'rgba(214,53,43,.18)' : 'rgba(43,95,217,.14)'; ctx.fill();
-      // Kante
-      const [ax, ay] = this._toScreen(f.d, lx - w2);
-      const [bx] = this._toScreen(f.d, lx + w2);
-      ctx.fillStyle = '#111'; ctx.fillRect(ax, ay - 1.5, bx - ax, 3);
-    } else {
-      const c = CATALOG[f.k].make(f.d, lx, f.len);
-      if (c.launch || true) {
-        const ramp = c.launch ? c.launch.len : 3.6;
-        const gap = c.launch ? c.launch.gap : 2.4;
-        poly(f.d - gap - ramp, f.d - gap, lx - 1.6, lx + 1.6);
-        ctx.fillStyle = state === 'bad' ? 'rgba(214,53,43,.4)' : 'rgba(43,95,217,.35)'; ctx.fill();
-      }
+    const opts = { railWidth: Math.max(3.5, this.sx * 0.7), legWidth: 2, lipWidth: 3, accent: mood.ui.a };
+    const dragged = this.drag && this.drag.item;
+    // Freiraum des gewählten / platzierten Features zart zeigen
+    const zone = (it, color) => {
+      const fp = footprint(this.spec, it);
       ctx.beginPath();
-      for (let i = 0; i <= 12; i++) {
-        const d = f.d + (f.len * i) / 12;
-        const bend = c.bend ? c.bend * Math.sin(Math.PI * (i / 12)) : 0;
-        const [x, y] = this._toScreen(d, lx + bend);
-        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      }
-      ctx.strokeStyle = col;
-      ctx.lineCap = 'round';
-      ctx.lineWidth = f.k.startsWith('tube') ? 9 : f.k.startsWith('box') ? 7 : 4;
+      ctx.moveTo(...P(fp.d0, fp.x0)); ctx.lineTo(...P(fp.d0, fp.x1)); ctx.lineTo(...P(fp.d1, fp.x1)); ctx.lineTo(...P(fp.d1, fp.x0)); ctx.closePath();
+      ctx.fillStyle = color + '14';
+      ctx.fill();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = color + '88';
+      ctx.lineWidth = 1;
       ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    if (this.sel && this.sel !== dragged) zone(this.sel, '#ff5a1f');
+    if (this.ghost) zone(this.ghost.item, this.ghost.why ? '#e0352b' : '#22a05a');
+    for (const f of this.spec.features) {
+      if (f === dragged) continue;
+      drawFeature(ctx, P, this.spec, f, f === this.sel ? 'sel' : 'ok', opts);
     }
-    // Name
-    const [tx, ty] = this._toScreen(isKicker(f.k) ? f.d - 2 : f.d + f.len / 2, fp.x1);
+    if (this.ghost) drawFeature(ctx, P, this.spec, this.ghost.item, this.ghost.why ? 'bad' : 'ghost', opts);
+    // Namen
     ctx.font = 'bold 11px sans-serif';
-    ctx.fillStyle = state === 'bad' ? '#d6352b' : '#1b2233';
-    ctx.fillText(CATALOG[f.k].label, tx + 4, ty + 4);
-    ctx.globalAlpha = 1;
+    for (const f of this.spec.features) {
+      if (f === dragged) continue;
+      const fp = footprint(this.spec, f);
+      const [tx, ty] = P(isKicker(f.k) ? f.d - 2 : f.d + f.len / 2, fp.x1);
+      const label = CATALOG[f.k].label;
+      const w = ctx.measureText(label).width + 8;
+      ctx.fillStyle = f === this.sel ? '#ff5a1f' : 'rgba(255,255,255,.85)';
+      ctx.fillRect(tx + 2, ty - 8, w, 15);
+      ctx.fillStyle = f === this.sel ? '#fff' : '#1b2233';
+      ctx.fillText(label, tx + 6, ty + 3);
+    }
+    if (this.ghost && this.ghost.why) {
+      const [x, y] = P(this.ghost.item.d, laneX(this.spec.shape, this.ghost.item.lane));
+      const w = ctx.measureText(this.ghost.why).width + 12;
+      const bx = Math.min(this.W - w - 4, x + 18);
+      ctx.fillStyle = '#d6352b';
+      ctx.fillRect(bx, y - 26, w, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(this.ghost.why, bx + 6, y - 13);
+    }
   }
 
   _say(text) {

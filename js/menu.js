@@ -380,6 +380,18 @@ export class Menu {
         auth.signOut();
         break;
       case 'builder':
+        // Parks bauen nur mit Konto (Parks gehören dir und lassen sich teilen)
+        if (!auth.signedIn) {
+          this.confirm('Sign in to build parks', {
+            sub: auth.configured ? 'Your parks are saved to your account and you can share them with everyone.' : 'Accounts are switching on soon.',
+            ok: auth.configured ? 'Sign in' : 'OK',
+          }).then((yes) => {
+            if (yes && auth.configured) { this._setAccMode('signin'); this.openTab('account'); }
+          });
+          break;
+        }
+        this.open('builder');
+        break;
       case 'community':
         this.open(action);
         break;
