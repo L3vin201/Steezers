@@ -1427,15 +1427,15 @@ function polePose(t, target) {
 // der freie Arm (Stil-Geste). TWEAK kommt mit der Haltedauer dazu.
 const GRAB_POSES = {
   // rechte Hand an die Aussenkante des linken Ski vor der Bindung, Knie hoch, linker Arm weit raus
-  mute:   { tuckLegs: 1.45, lean: 0.6, twist: 0.35, skiPitch: 0.12, rsx: 1.0, rsz: -0.3, rel: 0.4, lsx: -0.35, lsz: -1.35, lel: 0.25 },
+  mute:   { poleOff: -0.95, tuckLegs: 1.45, lean: 0.6, twist: 0.35, skiPitch: 0.12, rsx: 1.0, rsz: -0.3, rel: 0.4, lsx: -0.35, lsz: -1.35, lel: 0.25 },
   // rechte Hand an den rechten Ski unter dem Schuh, kompakt, linker Arm seitlich
-  safety: { tuckLegs: 1.5, lean: 0.65, twist: -0.15, rsx: 0.6, rsz: 0.2, rel: 0.4, lsx: 0.35, lsz: -1.25, lel: 0.2 },
+  safety: { poleOff: -0.95, tuckLegs: 1.5, lean: 0.65, twist: -0.15, rsx: 0.6, rsz: 0.2, rel: 0.4, lsx: 0.35, lsz: -1.25, lel: 0.2 },
   // linke Hand an die Spitze des rechten Ski, Ski nach hinten gezogen, rechter Arm hoch
-  japan:  { tuckLegs: 1.3, lean: 0.75, twist: -0.4, legBack: 0.5, lsx: 1.0, lsz: 0.3, rel: 0.25, rsx: 1.7, rsz: 0.9, lel: 0.4 },
+  japan:  { poleOff: -0.95, tuckLegs: 1.3, lean: 0.75, twist: -0.4, legBack: 0.5, lsx: 1.0, lsz: 0.3, rel: 0.25, rsx: 1.7, rsz: 0.9, lel: 0.4 },
   // rechte Hand ans Ende des rechten Ski, Spitzen nach unten, linker Arm nach vorne
-  tail:   { tuckLegs: 1.25, lean: 0.45, twist: 0.5, skiPitch: -0.8, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
+  tail:   { poleOff: -0.95, tuckLegs: 1.25, lean: 0.45, twist: 0.5, skiPitch: -0.8, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
   // Iron Cross: Spitzen gekreuzt, rechte Hand an die Kreuzung, linker Arm hinten raus
-  cross:  { tuckLegs: 1.35, lean: 0.7, cross: 1, skiPitch: 0.25, twist: 0.15, rsx: 1.1, rsz: -0.2, rel: 0.5, lsx: -0.4, lsz: -1.25, lel: 0.2 },
+  cross:  { poleOff: -0.95, tuckLegs: 1.35, lean: 0.7, cross: 1, skiPitch: 0.25, twist: 0.15, rsx: 1.1, rsz: -0.2, rel: 0.5, lsx: -0.4, lsz: -1.25, lel: 0.2 },
 };
 // Tweak: je länger gehalten, desto mehr (voll nach ~0.6 s)
 const GRAB_TWEAK = {
@@ -2656,24 +2656,31 @@ export class Player {
         target.lean = 0.12 + Math.sin(t * 1.7) * 0.03;
       }
     } else if (onRail) {
-      target.crouch = 0.4 + ease(this.charge) * 0.75;
+      // Rail/Box: locker ausbalancieren statt steifem "T", Stöcke nach hinten
+      target.crouch = 0.42 + ease(this.charge) * 0.75;
       target.lean = 0.15;
-      target.lsx = 0.25; target.lsz = -1.0; target.lel = 0.2;
-      target.rsx = 0.25; target.rsz = 1.0; target.rel = 0.2;
+      target.lsx = 0.2; target.lsz = -0.72; target.lel = 0.45;
+      target.rsx = 0.2; target.rsz = 0.72; target.rel = 0.45;
+      target.poleOff = -0.7;
       target.lean = 0.15 + this.railPress * 0.3;
       target.twist = -Math.sin(this.railOrient) * 0.7; // im Boardslide schaut der Oberkörper die Rail hinunter
       target.skiSplay = 0.04;
     } else {
+      // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
       target.crouch = 0.3;
-      target.tuckLegs = 0.3 + this.charge * 0.3;
-      target.lsx = 0.5; target.rsx = 0.5; target.lsz = -0.55; target.rsz = 0.55;
-      // Schneller Spin: Arme eng an den Körper (wie beim Eiskunstlauf)
+      target.tuckLegs = 0.45 + this.charge * 0.3;
+      target.lean = 0.2;
+      target.lsx = 0.3; target.rsx = 0.3; target.lsz = -0.62; target.rsz = 0.62;
+      target.lel = 0.6; target.rel = 0.6;
+      target.poleOff = -0.85;
+      // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
       const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
       if (spinK > 0) {
-        target.lsz = lerp(target.lsz, -0.12, spinK); target.rsz = lerp(target.rsz, 0.12, spinK);
-        target.lsx = lerp(target.lsx, 0.8, spinK);   target.rsx = lerp(target.rsx, 0.8, spinK);
-        target.lel = lerp(0.5, 1.4, spinK);          target.rel = lerp(0.5, 1.4, spinK);
-        target.tuckLegs = Math.max(target.tuckLegs, 0.45 * spinK);
+        target.lsz = lerp(target.lsz, -0.15, spinK); target.rsz = lerp(target.rsz, 0.15, spinK);
+        target.lsx = lerp(target.lsx, 0.45, spinK);  target.rsx = lerp(target.rsx, 0.45, spinK);
+        target.lel = lerp(0.6, 1.0, spinK);          target.rel = lerp(0.6, 1.0, spinK);
+        target.poleOff = lerp(target.poleOff, -1.3, spinK);
+        target.tuckLegs = Math.max(target.tuckLegs, 0.55 * spinK);
       }
       // Flip: kompakt zusammenziehen
       const flipK = Math.min(1, Math.abs(this.flipVel) / 3);
@@ -2697,8 +2704,10 @@ export class Player {
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
       if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
         target.tuckLegs = Math.min(target.tuckLegs, 0.1);
-        target.crouch = 0.35;
-        target.lsx = 0.6; target.rsx = 0.6; target.lsz = -0.45; target.rsz = 0.45;
+        target.crouch = 0.4;
+        target.lsx = 0.35; target.rsx = 0.35; target.lsz = -0.5; target.rsz = 0.5;
+        target.lel = 0.55; target.rel = 0.55;
+        target.poleOff = -0.65;
       }
     }
     this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
