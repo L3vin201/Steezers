@@ -1451,6 +1451,7 @@ export class Player {
     this._right = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
     this._smoothUp = UP.clone();
+    this._railUp = new THREE.Vector3();
     this._q = new THREE.Quaternion();
     this._q2 = new THREE.Quaternion();
     this._ikT = new THREE.Vector3();
@@ -2435,8 +2436,14 @@ export class Player {
     }
     rig.pivot.position.set(0, PIVOT_Y, 0);
 
-    const upTarget = this.state === 'ground' ? this.normal : UP;
     const onRail = this.state === 'rail';
+    // Auf Rail/Box: senkrecht zur Gleitlinie stehen (Ski liegen auf der
+    // geneigten Box/Rail auf, statt waagrecht hineinzuragen)
+    let upTarget = this.state === 'ground' ? this.normal : UP;
+    if (onRail && this.rail) {
+      const d = this.rail.dir;
+      upTarget = this._railUp.copy(UP).addScaledVector(d, -d.y).normalize();
+    }
     this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * 14)).normalize();
     const qAlign = this._q.setFromUnitVectors(UP, this._smoothUp);
     // Hangneigung um die Füsse kippen, nicht um die Hüfte: sonst rutschen die
