@@ -2497,7 +2497,7 @@ export class Player {
       const d = this.rail.dir;
       upTarget = this._railUp.copy(UP).addScaledVector(d, -d.y).normalize();
     }
-    this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * 14)).normalize();
+    this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * (onRail ? 30 : 14))).normalize();
     const qAlign = this._q.setFromUnitVectors(UP, this._smoothUp);
     // Hangneigung um die Füsse kippen, nicht um die Hüfte: sonst rutschen die
     // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
@@ -2527,7 +2527,11 @@ export class Player {
       q.multiply(this._q2.setFromAxisAngle(AXIS_X, -this.railPress * 0.24));
       // Beim Drehen auf der Rail ein kleiner Hüpfer
       const turning = Math.min(1, Math.abs(this.railTarget - this.railOrient) / (Math.PI / 2));
-      rig.pivot.position.y = PIVOT_Y + Math.sin(turning * Math.PI) * 0.12;
+      // Press: um das aufliegende Skiende kippen statt um die Hüfte – den
+      // Körper so weit anheben, dass das tiefere Skiende auf der Rail bleibt
+      const pa = Math.abs(this.railPress * 0.24);
+      const pressLift = PIVOT_Y * (1 - Math.cos(pa)) + 0.86 * Math.sin(pa);
+      rig.pivot.position.y = PIVOT_Y + Math.sin(turning * Math.PI) * 0.12 + pressLift;
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
