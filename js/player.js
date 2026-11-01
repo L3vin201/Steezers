@@ -62,6 +62,10 @@ export const TUNING = {
   flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
   flipAccel: 18,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
+  spinAssist: 1.2,      // Landehilfe Spin (nur Kicker): max. Nachdrehen kurz vor der Landung (rad/s)
+  spinAssistRange: THREE.MathUtils.degToRad(45),
+  flipAssist: 1.5,      // Landehilfe Flip (überall)
+  flipAssistRange: THREE.MathUtils.degToRad(55),
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
@@ -1870,6 +1874,8 @@ export class Player {
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     this._spinCap = T.spinMax; // Pops vom Boden / von der Rail: höher (_popSpin)
     this._spinBudget = Infinity;
+    // Sprung von einem Kicker (Rampe oder Kante)? → Spin-Landehilfe
+    this._kickAir = LINE.features.some((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3);
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -1917,12 +1923,13 @@ export class Player {
       const allowed = Math.floor((this._spinBudget - 0.25) / Math.PI + 1e-6) * Math.PI;
       overBudget = Math.abs(this.spin - (this._spinStart || 0)) + brake >= allowed - 0.05;
     }
-    if (overBudget && this._spinGoal == null) {
-      // auf der erlaubten Stellung stoppen (nicht weiter zur nächsten springen)
-      const start = this._spinStart || 0;
-      this._spinGoal = start + Math.sign(this.spin - start) * Math.floor((this._spinBudget - 0.25) / Math.PI + 1e-6) * Math.PI;
+    if (overBudget) {
+      // schnelle Pop-Drehung aufgebraucht: ab hier normales Drehtempo (über
+      // einen Hügel mit mehr Airtime kann man also normal weiterdrehen)
+      this._spinCap = T.spinMax;
+      this._spinBudget = Infinity;
     }
-    const steerIn = this._steerLock || overBudget ? 0 : c.steer;
+    const steerIn = this._steerLock ? 0 : c.steer;
     const pitchIn = this._pitchLock ? 0 : c.pitch;
 
     // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
@@ -1953,6 +1960,29 @@ export class Player {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
     }
     this.flip += this.flipVel * dt;
+
+    // Landehilfe kurz vor dem Aufsetzen (fallend, nahe am Boden, Taste los):
+    // Flips immer, Spins nur bei Kicker-Sprüngen – zieht sanft in die nächste
+    // saubere Stellung, wenn man schon nahe dran ist (kein Einrasten aus der Ferne)
+    if (this.vel.y < 0) {
+      const agl = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z);
+      if (agl < 2.4) {
+        if (pitchIn === 0) {
+          const off = Math.round(this.flip / TAU) * TAU - this.flip;
+          if (Math.abs(off) < T.flipAssistRange) {
+            this.flip += THREE.MathUtils.clamp(off, -T.flipAssist * dt, T.flipAssist * dt);
+            this.flipVel *= Math.exp(-2 * dt);
+          }
+        }
+        if (this._kickAir && steerIn === 0 && this._spinGoal == null) {
+          const off = Math.round(this.spin / Math.PI) * Math.PI - this.spin;
+          if (Math.abs(off) < T.spinAssistRange) {
+            this.spin += THREE.MathUtils.clamp(off, -T.spinAssist * dt, T.spinAssist * dt);
+            this.spinVel *= Math.exp(-2 * dt);
+          }
+        }
+      }
+    }
 
     // Grab halten (kompakter → minimal schnellere Drehung, wie in echt)
     if (c.grab && this.airTime > 0.05) {
