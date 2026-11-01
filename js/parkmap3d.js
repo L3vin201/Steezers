@@ -684,10 +684,11 @@ export class ParkMap3D {
     // Kamera: leichtes Schweben, fährt etwas näher an die gewählte Line
     const sel = this.lineObjs[this.selected];
     const mid = sel.pts[Math.floor(sel.pts.length * 0.45)];
-    this.lookX += (mid.x * 0.25 - this.lookX) * k;
+    // nur ein leichter Schwenk zum gewählten Park (Bild bleibt ruhig)
+    this.lookX += (mid.x * 0.07 - this.lookX) * (1 - Math.exp(-dt * 1.5));
     const portrait = w / h < 1;
     const dist = portrait ? 1.35 : 1.0;
-    this.camera.position.set(this.lookX * 0.55 + Math.sin(this.t * 0.12) * 10, 330 * dist, 690 * dist);
+    this.camera.position.set(this.lookX * 0.55 + Math.sin(this.t * 0.12) * 4, 330 * dist, 690 * dist);
     this.target.set(this.lookX * 0.9, 100, -60);
     this.camera.lookAt(this.target);
     // Breitbild: rechts liegt das Info-Panel → Bildmitte nach links schieben,
