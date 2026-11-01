@@ -159,6 +159,20 @@ export class Hud {
   // ------------------------------------------------------------------------
 
   /** Hinweis im Zielbereich: zum Lift fahren */
+  /** R halten: Fortschritt zum Neustart (0 = ausgeblendet) */
+  setRestart(k) {
+    const el = this.restartEl || (this.restartEl = document.getElementById('hud-restart'));
+    if (!el) return;
+    const on = k > 0;
+    if (on !== this._restartOn) { el.classList.toggle('is-on', on); this._restartOn = on; }
+    if (on) {
+      el.style.setProperty('--k', Math.min(1, k).toFixed(3));
+      const left = Math.max(0, Math.ceil(3 * (1 - Math.min(1, k)) - 0.001));
+      const t = left > 0 ? `${left}` : '';
+      if (t !== this._restartTxt) { el.querySelector('.hud__restart-n').textContent = t; this._restartTxt = t; }
+    }
+  }
+
   setLiftHint(on) {
     this._set('liftHint', on, (v) => this.liftHintEl.classList.toggle('is-active', v));
   }

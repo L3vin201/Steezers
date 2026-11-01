@@ -51,7 +51,8 @@ export const TUNING = {
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
-  popCharge: 1.7,       // zusätzlich bei voll geladen
+  popCharge: 2.9,       // zusätzlich bei voll geladen
+  popSpinMax: 16,       // Drehtempo-Obergrenze bei Pops vom Boden / von der Rail (rad/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
@@ -1812,7 +1813,23 @@ export class Player {
     if (released) {
       this._pop(this.normal);
       this._takeoff(true);
+      this._popSpin(this._lastPopCharge);
     }
+  }
+
+  /**
+   * Pop vom Boden oder von der Rail: kurze Flugzeit. Damit trotzdem Drehungen
+   * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
+   * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
+   */
+  _popSpin(charge) {
+    const T = TUNING;
+    // Flugzeit relativ zum Hang: Geschwindigkeit weg vom Boden / Schwerkraft quer zum Hang
+    const n = this.normal;
+    const vn = Math.max(0.3, this.vel.dot(n));
+    const tAir = Math.max(0.25, (2 * vn) / (T.gravity * Math.max(0.5, n.y)));
+    const want = (Math.PI * 2 * Math.min(1, charge) + 0.9) / (tAir * 0.5);
+    this._spinCap = THREE.MathUtils.clamp(want, T.spinMax, T.popSpinMax);
   }
 
   _pop(n) {
@@ -1823,6 +1840,7 @@ export class Player {
     this.popped = true;
     // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
     if (this._prevSteer) this._windup = 1;
+    this._lastPopCharge = this.charge;
     this.events.push({ type: 'pop', charge: this.charge });
     this._popExt = 0.4 + this.charge * 0.6; // Beine explosiv strecken (Darstellung)
     this.charge = 0;
@@ -1843,6 +1861,7 @@ export class Player {
     this._spinGoal = 0;
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
+    this._spinCap = T.spinMax; // Pops vom Boden / von der Rail: höher (_popSpin)
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -1887,13 +1906,17 @@ export class Player {
     // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
     this._windup = Math.max(0, (this._windup || 0) - dt * 2);
     if (steerIn !== 0) {
-      const max = T.spinMax * (1 + 0.6 * this._windup);
-      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * (1 + this._windup) * dt);
+      const cap = this._spinCap || T.spinMax;
+      // Pops (kurze Flugzeit): Drehung läuft schneller an
+      const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.8 : 1;
+      const max = cap * (1 + 0.6 * this._windup);
+      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else {
       if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, T.snapBack);
-      const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -T.spinMax, T.spinMax);
-      this.spinVel = approach(this.spinVel, want, T.stopAccel * dt);
+      const cap = this._spinCap || T.spinMax;
+      const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -cap, cap);
+      this.spinVel = approach(this.spinVel, want, T.stopAccel * (cap / T.spinMax) * dt);
     }
     this.spin += this.spinVel * dt;
 
@@ -2279,7 +2302,9 @@ export class Player {
       // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
       // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
       this._noRail = r;
-      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true, c.steer);
+      const ch = this.charge;
+      this._leaveRail(T.railHop + T.popBase + T.popCharge * ch, true, c.steer);
+      this._popSpin(Math.max(0.5, ch));
     }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
