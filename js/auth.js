@@ -66,7 +66,9 @@ class Auth {
     this._emit();
     try {
       const { createClient } = await import('@supabase/supabase-js');
-      this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      // Realtime-Heartbeat im Web Worker: Browser drosseln Timer in Hintergrund-Tabs,
+      // sonst fällt die Verbindung (und man verschwindet aus der Party)
+      this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { worker: true } });
       const { data } = await this.client.auth.getSession();
       await this._setUser(data.session ? data.session.user : null);
       this.client.auth.onAuthStateChange((_event, session) => {

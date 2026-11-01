@@ -348,7 +348,7 @@ export class Lineup {
       r.row = slots[i].row;
       const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       r.label.className = `lineup__tag${m.me ? ' is-me' : ''}${m.state !== 'lobby' ? ' is-riding' : ''}${n > 4 ? ' is-small' : ''}${r.row ? ' is-back' : ''}`;
-      r.label.innerHTML = `<b>${esc(m.name)}</b><span class="mono">${m.host ? 'Host · ' : ''}${m.state === 'riding' ? 'Riding' : m.state === 'paused' ? 'Paused' : 'Lobby'}</span>`;
+      r.label.innerHTML = `<b>${esc(m.name)}</b><span class="mono">${m.host ? 'Host · ' : ''}${m.away ? 'Reconnecting …' : m.state === 'riding' ? 'Riding' : m.state === 'paused' ? 'Paused' : 'Lobby'}</span>`;
     });
     // Kamera und Sockel an die Anzahl anpassen
     const span = Math.max(1, front) * gap;

@@ -19,6 +19,8 @@ const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
 const SEND_EVERY = 0.1;         // s zwischen Positions-Updates
 const HEARTBEAT = 10000;        // ms: Host hält die Session in der Liste frisch
 const STALE = 35000;            // ms: ohne Lebenszeichen vom Host gilt die Session als tot
+const GRACE = 12000;            // ms: kurz weg (Verbindung wackelt) → noch nicht aus der Lobby werfen
+const RETRACK = 15000;          // ms: eigene Anwesenheit regelmässig neu melden
 const SAVE_KEY = 'steezers.party.v1'; // aktuelle Session (nach dem Neuladen wieder beitreten)
 export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
@@ -126,11 +128,23 @@ class PartyService {
     ch.on('broadcast', { event: 'end' }, ({ payload }) => this._finish(payload && payload.reason ? payload.reason : 'ended'));
     ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (payload && payload.id === auth.user.id) this._finish('removed'); });
     this._channel = ch;
+    this._seen = new Map();
+    this._membersKey = '';
+    let first = true;
     await new Promise((resolve) => {
-      ch.subscribe((status) => { if (status === 'SUBSCRIBED') resolve(); });
+      ch.subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        // nach einem Wiederverbinden: Anwesenheit neu melden
+        if (!first && this._channel === ch) this._track();
+        first = false;
+        resolve();
+      });
       setTimeout(resolve, 4000);
     });
     await this._track();
+    this._retrack = setInterval(() => this._track(), RETRACK);
+    this._onVisible = () => { if (!document.hidden && this._channel === ch) this._track(); };
+    document.addEventListener('visibilitychange', this._onVisible);
     this._watch = setInterval(() => this._checkHost(), 1000);
     if (this.isHost) {
       this._heartbeat();
@@ -190,8 +204,23 @@ class PartyService {
 
   _sync() {
     const st = this._channel ? this._channel.presenceState() : {};
+    const now = Date.now();
+    const seen = this._seen || (this._seen = new Map());
+    for (const metas of Object.values(st)) {
+      if (!metas || !metas[0]) continue;
+      const m = metas[metas.length - 1];
+      seen.set(m.id, { m, at: now });
+    }
+    // Wer gerade aus der Liste fällt, bleibt kurz drin (Verbindung wackelt, Tab im
+    // Hintergrund). Erst nach GRACE ohne Meldung ist er wirklich weg.
+    const live = new Set(Object.values(st).filter((x) => x && x[0]).map((x) => x[x.length - 1].id));
     const list = [];
-    for (const metas of Object.values(st)) if (metas && metas[0]) list.push(metas[metas.length - 1]);
+    for (const [id, e] of seen) {
+      if (live.has(id)) list.push(e.m);
+      else if (now - e.at < GRACE) list.push({ ...e.m, away: true });
+      else seen.delete(id);
+    }
+    if (!this._graceTimer) this._graceTimer = setInterval(() => { if (this._channel) this._sync(); }, 3000);
     list.sort((a, b) => (b.host - a.host) || (b.best - a.best) || a.name.localeCompare(b.name));
     this.members = list;
     if (list.some((m) => m.host)) this._hostSeen = Date.now();
@@ -202,6 +231,10 @@ class PartyService {
     }
     // Wer weg ist, verschwindet von der Piste
     for (const id of [...this.riders.keys()]) if (!list.some((m) => m.id === id)) this.riders.delete(id);
+    // nur melden, wenn sich etwas geändert hat (sonst zeichnet die Lobby ständig neu)
+    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.best, m.bestTrick, m.host, !!m.away, m.outfit]));
+    if (key === this._membersKey) return;
+    this._membersKey = key;
     this._emit('members');
   }
 
@@ -356,6 +389,11 @@ class PartyService {
   async _close() {
     clearInterval(this._watch);
     clearInterval(this._beatTimer);
+    clearInterval(this._retrack);
+    clearInterval(this._graceTimer);
+    this._graceTimer = 0;
+    if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
+    this._seen = new Map();
     this.riders.clear();
     if (this._channel) {
       const ch = this._channel;
