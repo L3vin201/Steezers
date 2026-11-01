@@ -537,6 +537,7 @@ function fitPoles(rig) {
 }
 
 const _tip = new THREE.Vector3();
+const _skiPt = new THREE.Vector3();
 const _grip = new THREE.Vector3();
 /** Arm-IK (Schulter x/z, Ellbogen): Hand an einen Weltpunkt; Lösung wird warm gehalten */
 function solveArm(arm, target, cache, key) {
@@ -2567,7 +2568,7 @@ export class Player {
       const d = this.rail.dir;
       upTarget = this._railUp.copy(UP).addScaledVector(d, -d.y).normalize();
     }
-    this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * (onRail ? 30 : 14))).normalize();
+    this._smoothUp.lerp(upTarget, 1 - Math.exp(-dt * (onRail ? 30 : 20))).normalize();
     const qAlign = this._q.setFromUnitVectors(UP, this._smoothUp);
     // Hangneigung um die Füsse kippen, nicht um die Hüfte: sonst rutschen die
     // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
@@ -2591,6 +2592,10 @@ export class Player {
       q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
+      // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
+      // Skiende kippen statt um die Hüfte – sonst bohrt sich der Ski in den Schnee
+      const vp = Math.abs(this.visPitch);
+      if (vp > 0.005) rig.pivot.position.addScaledVector(this._smoothUp, PIVOT_Y * (1 - Math.cos(vp)) + 0.88 * Math.sin(vp));
     }
     if (onRail) {
       // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
@@ -2718,6 +2723,27 @@ export class Player {
     if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
+    }
+    // Ski nie im Schnee: in engen Mulden (Auslauf unter dem Kicker) oder nach
+    // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
+    // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
+    rig.root.updateMatrixWorld(true);
+    if (this.state === 'ground') {
+      let need = 0;
+      for (const S of ['L', 'R']) {
+        const ski = rig.legs[S].ski;
+        if (ski.userData.free) continue;
+        for (const z of [-0.82, 0.82]) {
+          _skiPt.set(0, -0.02, z).applyMatrix4(ski.matrixWorld);
+          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.03);
+        }
+      }
+      // sofort hoch, langsam wieder runter (kein Zittern)
+      this._skiLift = need > (this._skiLift || 0) ? need : damp(this._skiLift || 0, Math.max(0, need), 10, dt);
+    } else this._skiLift = 0;
+    if (this._skiLift > 0.001) {
+      rig.root.position.y += this._skiLift;
+      rig.root.updateMatrixWorld(true);
     }
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
     rig.root.updateMatrixWorld(true);
