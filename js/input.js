@@ -13,11 +13,11 @@ export const BINDINGS = [
   { group: 'Ground', action: 'Charge jump (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Air', action: 'Spin (hold) – release to stop clean', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Air', action: 'Frontflip / backflip (hold) – release to stop', keys: ['W', 'S'], pad: ['LS ↑↓'] },
-  { group: 'Grabs', action: 'Mute (hold)', keys: ['J'], pad: ['X'] },
-  { group: 'Grabs', action: 'Safety (hold)', keys: ['K'], pad: ['B'] },
-  { group: 'Grabs', action: 'Japan (hold)', keys: ['L'], pad: ['Y'] },
-  { group: 'Grabs', action: 'Tail (hold)', keys: ['I'], pad: ['RB'] },
-  { group: 'Grabs', action: 'Iron Cross – tips crossed (hold)', keys: ['U'], pad: ['LT'] },
+  { group: 'Grabs', action: 'Mute (hold)', keys: ['Q'], pad: ['X'] },
+  { group: 'Grabs', action: 'Safety (hold)', keys: ['E'], pad: ['B'] },
+  { group: 'Grabs', action: 'Japan (hold)', keys: ['F'], pad: ['Y'] },
+  { group: 'Grabs', action: 'Tail (hold)', keys: ['C'], pad: ['RB'] },
+  { group: 'Grabs', action: 'Iron Cross – tips crossed (hold)', keys: ['V'], pad: ['LT'] },
   { group: 'Rails & Boxes', action: 'Lock on: automatic – spin in the air for 270 On', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
@@ -172,7 +172,8 @@ class Input {
     let pitch = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     let jump = k('Space');
     let slide = k('ShiftLeft', 'ShiftRight');
-    let grab = k('KeyJ') ? 'mute' : k('KeyK') ? 'safety' : k('KeyL') ? 'japan' : k('KeyI') ? 'tail' : k('KeyU') ? 'cross' : null;
+    // Grabs links bei WASD: einhändig spielbar (rechte Hand an der Maus)
+    let grab = k('KeyQ') ? 'mute' : k('KeyE') ? 'safety' : k('KeyF') ? 'japan' : k('KeyC') ? 'tail' : k('KeyV') ? 'cross' : null;
     let respawn = this.pressed.has('KeyR');
     let restartHold = k('KeyR');
     let lift = this.pressed.has('KeyE') || this.pressed.has('Enter') || this.pressed.has('NumpadEnter');
