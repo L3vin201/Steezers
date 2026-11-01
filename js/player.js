@@ -1434,7 +1434,7 @@ const GRAB_POSES = {
   // linke Hand an die Spitze des rechten Ski, Ski nach hinten gezogen, rechter Arm hoch
   japan:  { poleOff: -0.95, tuckLegs: 1.3, lean: 0.75, twist: -0.4, legBack: 0.5, lsx: 1.0, lsz: 0.3, rel: 0.25, rsx: 1.7, rsz: 0.9, lel: 0.4 },
   // rechte Hand ans Ende des rechten Ski, Spitzen nach unten, linker Arm nach vorne
-  tail:   { poleOff: -0.95, tuckLegs: 1.25, lean: 0.45, twist: 0.5, skiPitch: -0.8, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
+  tail:   { poleOff: -0.95, tuckLegs: 1.3, lean: 0.5, twist: 0.5, skiPitch: -0.6, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
   // Iron Cross: Spitzen gekreuzt, rechte Hand an die Kreuzung, linker Arm hinten raus
   cross:  { poleOff: -0.95, tuckLegs: 1.35, lean: 0.7, cross: 1, skiPitch: 0.25, twist: 0.15, rsx: 1.1, rsz: -0.2, rel: 0.5, lsx: -0.4, lsz: -1.25, lel: 0.2 },
 };
@@ -1443,7 +1443,7 @@ const GRAB_TWEAK = {
   mute: { twist: 0.3, edge: 0.4, skiPitch: 0.15 },
   safety: { skiPitch: 0.35, twist: -0.2, edge: -0.2 },
   japan: { legBack: 0.4, twist: -0.25, edge: -0.35 },
-  tail: { skiPitch: -0.3, twist: 0.25 },
+  tail: { skiPitch: -0.2, twist: 0.25 },
   cross: { cross: 0.25, skiPitch: 0.2, lean: 0.1 },
 };
 
