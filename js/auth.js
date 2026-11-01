@@ -238,6 +238,39 @@ class Auth {
   }
 
   /** Statistiken eines Freundes (nur lesbar, wenn ihr befreundet seid) */
+  // ------------------------------------------------------------------------
+  // Community-Parks (Park Builder)
+  // ------------------------------------------------------------------------
+
+  /** Park veröffentlichen oder aktualisieren (nur eingeloggt) */
+  async publishPark(spec) {
+    if (!this.signedIn) return { ok: false, error: 'Sign in to share your park.' };
+    const row = {
+      id: spec.id, owner: this.user.id, author: this.profile.username, name: spec.name, mood: spec.mood,
+      shape: spec.shape, features: spec.features.length, spec: { ...spec, author: this.profile.username },
+    };
+    const { error } = await this.client.from('community_parks').upsert(row);
+    if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Community parks are not set up yet (run supabase/schema.sql).' : error.message };
+    return { ok: true };
+  }
+
+  /** Neueste Community-Parks (für alle lesbar, auch ohne Konto) */
+  async communityParks(limit = 60) {
+    if (!this.client) await this.ready;
+    if (!this.client) return { ok: false, error: 'Community parks are switching on soon.', parks: [] };
+    const { data, error } = await this.client.from('community_parks')
+      .select('id, owner, author, name, mood, shape, features, spec, created_at')
+      .order('created_at', { ascending: false }).limit(limit);
+    if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Community parks are not set up yet.' : error.message, parks: [] };
+    return { ok: true, parks: data || [] };
+  }
+
+  async unpublishPark(id) {
+    if (!this.signedIn) return { ok: false };
+    const { error } = await this.client.from('community_parks').delete().eq('id', id).eq('owner', this.user.id);
+    return { ok: !error };
+  }
+
   async friendStats(id) {
     const { data } = await this.client.from('profile_stats').select('stats').eq('id', id).maybeSingle();
     return data ? data.stats : null;

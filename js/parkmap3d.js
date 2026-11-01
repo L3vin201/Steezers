@@ -635,7 +635,8 @@ export class ParkMap3D {
   // ------------------------------------------------------------------------
 
   select(id) {
-    this.selected = id;
+    // eigene / Community-Parks liegen nicht auf dem Bergmodell
+    if (this.lineObjs[id]) this.selected = id;
   }
 
   /** Pro Frame, solange die Parkauswahl sichtbar ist. pins: Map id → Element */

@@ -85,7 +85,7 @@
 
         <div class="hub__chips">
           <button class="menu__item chip" data-action="settings" style="--i:4">Settings</button>
-          <button class="menu__item chip is-locked" data-action="builder" style="--i:5">Park Builder <span class="tag">Soon</span></button>
+          <button class="menu__item chip" data-action="builder" style="--i:5">Park Builder <span class="tag">New</span></button>
           <button class="menu__item chip is-locked" data-action="locked" aria-disabled="true" style="--i:6">Community <span class="tag">Soon</span></button>
         </div>
       </nav>
@@ -144,6 +144,20 @@
           </button>
           <button class="menu__item chip" data-action="back" style="--i:4">← Back</button>
         </div>
+        <button class="menu__item chip map__community" data-action="cp-open" style="--i:5">★ Community parks</button>
+      </aside>
+      <!-- Community- und eigene Parks -->
+      <aside class="cp" id="cp" hidden>
+        <header class="cp__head">
+          <h3 class="cp__title">Community parks</h3>
+          <button class="menu__item chip chip--small" data-action="cp-close">✕</button>
+        </header>
+        <div class="cp__tabs">
+          <button class="menu__item chip chip--small is-on" data-action="cp-tab" data-key="community">Community</button>
+          <button class="menu__item chip chip--small" data-action="cp-tab" data-key="mine">My parks</button>
+          <button class="menu__item chip chip--small chip--ok" data-action="cp-build">+ Build</button>
+        </div>
+        <ul class="cp__list" id="cp-list"></ul>
       </aside>
     </section>
 
@@ -198,6 +212,13 @@
           </article>
 
         </div>
+      </div>
+    </section>
+
+    <section class="screen screen--builder" data-screen="builder" aria-label="Park Builder" hidden>
+      <div class="pb">
+        <nav class="pb-steps mono" id="pb-steps" aria-label="Steps"></nav>
+        <div class="pb-body" id="pb-body"></div>
       </div>
     </section>
 

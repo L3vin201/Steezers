@@ -129,3 +129,43 @@ create policy "own stats update" on public.profile_stats
 drop trigger if exists profile_stats_touch on public.profile_stats;
 create trigger profile_stats_touch before update on public.profile_stats
   for each row execute function public.touch_updated_at();
+
+-- ==========================================================================
+-- Community-Parks (Park Builder): jeder darf lesen, nur der Ersteller ändern
+-- ==========================================================================
+create table if not exists public.community_parks (
+  id text primary key,
+  owner uuid not null references public.profiles on delete cascade,
+  author text not null default '',
+  name text not null check (char_length(name) between 1 and 28),
+  mood text not null default 'golden',
+  shape text not null default 'classic',
+  features int not null default 0,
+  spec jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.community_parks enable row level security;
+
+drop policy if exists "parks readable by everyone" on public.community_parks;
+create policy "parks readable by everyone" on public.community_parks
+  for select using (true);
+
+drop policy if exists "own parks insert" on public.community_parks;
+create policy "own parks insert" on public.community_parks
+  for insert with check (auth.uid() = owner);
+
+drop policy if exists "own parks update" on public.community_parks;
+create policy "own parks update" on public.community_parks
+  for update using (auth.uid() = owner) with check (auth.uid() = owner);
+
+drop policy if exists "own parks delete" on public.community_parks;
+create policy "own parks delete" on public.community_parks
+  for delete using (auth.uid() = owner);
+
+drop trigger if exists community_parks_touch on public.community_parks;
+create trigger community_parks_touch before update on public.community_parks
+  for each row execute function public.touch_updated_at();
+
+create index if not exists community_parks_new on public.community_parks (created_at desc);
