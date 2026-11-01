@@ -829,6 +829,45 @@ function recolorMaterial(mat, mask) {
 // schaut nach +Z und wird umgedreht; Arme und Beine werden so gedreht, dass
 // sie in Ruhe gerade nach unten hängen wie beim Steuer-Skelett.
 // --------------------------------------------------------------------------
+// Krümmung je Fingerglied (rad) und Richtung je Hand (zur Handfläche hin;
+// per Messung bestimmt: Fingerspitzen landen am Stockgriff)
+const FINGER_CURL = { fingers: [0.95, 1.15, 0.85], thumb: [0.55, 0.35, 0.3] };
+const CURL_SIGN = { Left: 1, Right: -1 };
+const THUMB_SIGN = 1;
+
+/** Fingerknochen (Ruhelage W, umgedreht) hierarchisch um die Knöchel-Achse drehen */
+function curlFingers(W) {
+  const pos = (m) => new THREE.Vector3().setFromMatrixPosition(m);
+  for (const x of ['Left', 'Right']) {
+    const sign = (typeof window !== 'undefined' && window.__curl && window.__curl[x]) || CURL_SIGN[x];
+    if (!W[`${x}HandIndex1`] || !W[`${x}HandPinky1`]) continue;
+    // Achse quer über die Knöchel (Zeigefinger → kleiner Finger)
+    const axis = pos(W[`${x}HandPinky1`]).sub(pos(W[`${x}HandIndex1`])).normalize();
+    // Daumen dreht um die Richtung der Hand (Handgelenk → Mittelfinger)
+    const thumbAxis = pos(W[`${x}HandMiddle1`]).sub(pos(W[`${x}Hand`])).normalize();
+    for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) {
+      const ang = f === 'Thumb' ? FINGER_CURL.thumb : FINGER_CURL.fingers;
+      // Daumen legt sich von der anderen Seite um den Griff
+      const sgn = f === 'Thumb' ? sign * ((typeof window !== 'undefined' && window.__thumb) || THUMB_SIGN) : sign;
+      let acc = new THREE.Matrix4();
+      for (let i = 1; i <= 4; i++) {
+        const n = `${x}Hand${f}${i}`;
+        if (!W[n]) break;
+        const orig = W[n].clone();
+        if (i <= 3) {
+          // um das eigene Gelenk drehen (Lage nach den vorherigen Gliedern)
+          const pivot = pos(new THREE.Matrix4().multiplyMatrices(acc, orig));
+          const R = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+            .multiply(new THREE.Matrix4().makeRotationAxis(f === 'Thumb' ? thumbAxis : axis, sgn * ang[i - 1]))
+            .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+          acc = R.multiply(acc);
+        }
+        W[n] = new THREE.Matrix4().multiplyMatrices(acc, orig);
+      }
+    }
+  }
+}
+
 function attachMixamo(rig) {
   const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
   const drop = [];
@@ -862,7 +901,10 @@ function attachMixamo(rig) {
     a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
     a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
     a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
-    a.pole.position.set(0, -0.07, 0.02);
+    // Griff mitten in die Faust (gemessen: Mittelpunkt der Handschuh-Punkte
+    // relativ zum Handgelenk) – vorher sass er unten seitlich am Handschuh
+    if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
+    else a.pole.position.set(-0.008, -0.113, 0.004);
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
@@ -907,6 +949,10 @@ function attachMixamo(rig) {
     }
     return [rig.hips, 'Hips', null];
   };
+  // Das Modell hat offene Hände: Finger in der Ruhelage zur Faust krümmen,
+  // damit sie den Stockgriff umschliessen (wirkt dann bei jeder Pose)
+  curlFingers(W);
+
   const list = [];
   for (const [n, b] of Object.entries(bones)) {
     const [joint, anchor, q] = resolve(b);
@@ -2568,30 +2614,40 @@ export class Player {
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
       // voll geladen leichtes Zittern in den Beinen
       const ch = ease(this.charge);
-      target.crouch = Math.max(tuck ? 0.7 : 0.28 + Math.abs(this.lean) * 0.3, ch * 1.2, this.landSquash);
+      // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
+      // tief und etwas seitlich, Stöcke ziehen nach hinten
+      target.crouch = Math.max(tuck ? 0.66 : 0.34 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
-      target.lean = tuck ? 0.55 : 0.25 + ch * 0.5;
-      if (tuck) { target.lsx = 0.9; target.rsx = 0.9; target.lsz = -0.1; target.rsz = 0.1; target.lel = 1.2; target.rel = 1.2; }
-      else if (ch > 0) {
-        target.lsx = lerp(target.lsx, 0.95, ch); target.rsx = lerp(target.rsx, 0.95, ch);
-        target.lel = lerp(target.lel, 0.9, ch); target.rel = lerp(target.rel, 0.9, ch);
+      target.lean = tuck ? 0.42 : 0.16 + ch * 0.44;
+      target.lsx = 0.12; target.lsz = -0.42; target.lel = 0.5;
+      target.rsx = 0.2; target.rsz = 0.38; target.rel = 0.55;
+      target.poleOff = -0.75;
+      if (tuck) {
+        // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
+        target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;
+        target.poleOff = -1.0;
+      } else if (ch > 0) {
+        target.lsx = lerp(target.lsx, 0.6, ch); target.rsx = lerp(target.rsx, 0.6, ch);
+        target.lsz = lerp(target.lsz, -0.25, ch); target.rsz = lerp(target.rsz, 0.25, ch);
+        target.lel = lerp(target.lel, 0.7, ch); target.rel = lerp(target.rel, 0.7, ch);
+        target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
-      target.twist = -this.braking * 0.5;
+      target.twist = -0.06 - this.braking * 0.5;
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
       if (!tuck && Math.abs(this.lean) > 0.08) {
         const l = THREE.MathUtils.clamp(this.lean / 0.5, -1, 1) * (this.switch ? -1 : 1);
-        target.lsx = 0.35 + Math.max(0, l) * 0.35;  target.lsz = -0.25 - Math.max(0, -l) * 0.35;
-        target.rsx = 0.35 + Math.max(0, -l) * 0.35; target.rsz = 0.25 + Math.max(0, l) * 0.35;
+        target.lsx = 0.12 + Math.max(0, l) * 0.35;  target.lsz = -0.42 - Math.max(0, -l) * 0.3;
+        target.rsx = 0.2 + Math.max(0, -l) * 0.35;  target.rsz = 0.38 + Math.max(0, l) * 0.3;
         target.twist += l * 0.12;
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
       if (this.switch && !tuck) {
-        target.crouch = Math.max(0.14 + Math.abs(this.lean) * 0.2, ch * 1.2, this.landSquash);
-        target.lean = 0.04 + ch * 0.45;
-        target.twist += 0.55;
-        if (ch === 0) { target.lsx = 0.15; target.lsz = -0.45; target.lel = 0.35; target.rsx = 0.3; target.rsz = 0.35; target.rel = 0.45; }
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2, ch * 1.05, this.landSquash);
+        target.lean = 0.08 + ch * 0.45;
+        target.twist += 0.76;
+        if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
