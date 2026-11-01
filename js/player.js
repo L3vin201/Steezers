@@ -51,12 +51,13 @@ export const TUNING = {
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
-  popCharge: 2.9,       // zusätzlich bei voll geladen
+  popCharge: 1.7,       // zusätzlich bei voll geladen
+  groundPopExtra: 1.2,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (für einen 360)
   popSpinMax: 9.2,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 6.0,         // rad/s (~345°/s) solange A/D gehalten wird
+  spinMax: 5.0,         // rad/s (~290°/s) solange A/D gehalten wird
   spinAccel: 24,        // wie schnell die Drehung anläuft
   flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
   flipAccel: 18,
@@ -1815,6 +1816,7 @@ export class Player {
       // nur auf der Piste gilt die schnelle, begrenzte Pop-Drehung
       const onKicker = !!this._kickerRamp();
       this._pop(this.normal);
+      if (!onKicker) this.vel.addScaledVector(this.normal, T.groundPopExtra * (this._lastPopCharge || 0));
       this._takeoff(true);
       if (!onKicker) this._popSpin(this._lastPopCharge);
     }
@@ -2318,9 +2320,7 @@ export class Player {
       // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
       // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
       this._noRail = r;
-      const ch = this.charge;
-      this._leaveRail(T.railHop + T.popBase + T.popCharge * ch, true, c.steer);
-      this._popSpin(Math.max(0.5, ch), 1.5);   // Rail: voller Pop bis 540 Out
+      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true, c.steer);
     }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
