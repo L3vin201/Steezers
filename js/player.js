@@ -1946,7 +1946,7 @@ export class Player {
       const cap = this._spinCap || T.spinMax;
       // Pops (kurze Flugzeit): Drehung läuft schneller an
       const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
-      const max = cap * (1 + 0.6 * this._windup);
+      const max = cap * (1 + 0.2 * this._windup);
       this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else if (this._spinGoal != null) {
@@ -1993,9 +1993,11 @@ export class Player {
             this.flipVel *= Math.exp(-2 * dt);
           }
         }
-        if (this._kickAir && steerIn === 0 && this._spinGoal == null) {
+        if (steerIn === 0 && this._spinGoal == null) {
           const off = Math.round(this.spin / Math.PI) * Math.PI - this.spin;
-          if (Math.abs(off) < T.spinAssistRange) {
+          // auf Kickern stärker, sonst (Pop, Hügel, Rail-Absprung) etwas schwächer
+          const range = this._kickAir ? T.spinAssistRange : T.spinAssistRange * 0.75;
+          if (Math.abs(off) < range) {
             this.spin += THREE.MathUtils.clamp(off, -T.spinAssist * dt, T.spinAssist * dt);
             this.spinVel *= Math.exp(-2 * dt);
           }
@@ -2556,6 +2558,14 @@ export class Player {
         target.rsx = 0.35 + Math.max(0, -l) * 0.35; target.rsz = 0.25 + Math.max(0, l) * 0.35;
         target.twist += l * 0.12;
       }
+      // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
+      // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
+      if (this.switch && !tuck) {
+        target.crouch = Math.max(0.14 + Math.abs(this.lean) * 0.2, ch * 1.2, this.landSquash);
+        target.lean = 0.04 + ch * 0.45;
+        target.twist += 0.55;
+        if (ch === 0) { target.lsx = 0.15; target.lsz = -0.45; target.lel = 0.35; target.rsx = 0.3; target.rsz = 0.35; target.rel = 0.45; }
+      }
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
         const t = performance.now() / 1000;
@@ -2610,6 +2620,13 @@ export class Player {
     }
     this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
     this._grabIK(dt);
+    // Switch: Kopf schaut über die Schulter in Fahrtrichtung
+    const lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
+    this._headYaw = damp(this._headYaw || 0, lookBack, 6, dt);
+    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
+      rig.head.rotation.y = this._headYaw;
+      syncRig(rig);
+    }
   }
 
   /**
