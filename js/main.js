@@ -17,7 +17,6 @@ import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { createPost } from './post.js';
-import { spotify } from './spotify.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -449,8 +448,6 @@ async function boot() {
       fade = menuCam.fade;
     }
     fadeEl.style.opacity = fade.toFixed(3);
-    // Beim Fahren Musik etwas leiser, damit Landungen und Rails hörbar bleiben
-    spotify.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
     if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
 
@@ -494,14 +491,6 @@ async function boot() {
     }
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
-
-  // Musik (Spotify): M = Play/Pause, N = nächster Song – überall ausser in Textfeldern
-  spotify.init();
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || !spotify.connected || /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
-    if (e.code === 'KeyM') spotify.toggle().then(() => setTimeout(() => menu.musicView.flash(), 250));
-    else if (e.code === 'KeyN') spotify.next();
-  });
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)

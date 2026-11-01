@@ -201,17 +201,6 @@
       </div>
     </section>
 
-    <section class="screen screen--music" data-screen="music" aria-label="Music" hidden>
-      <div class="fr mu">
-        <div class="fr__left">
-          <span class="acc__eyebrow mono">Your soundtrack</span>
-          <h2 class="acc__title fr__title">Music</h2>
-          <div class="mu__body" id="mu-body"></div>
-        </div>
-        <div class="fr__right mu__right" id="mu-lists"></div>
-      </div>
-    </section>
-
     <section class="screen screen--account" data-screen="account" aria-label="Account" hidden>
       <div class="acc">
         <div class="acc__left">
@@ -297,9 +286,8 @@
           <button class="row row--action" data-action="resume" style="--i:0"><span class="row__num">01</span><span class="row__label">Resume</span></button>
           <button class="row row--action" data-action="restart" style="--i:1"><span class="row__num">02</span><span class="row__label">Restart</span></button>
           <button class="row row--action" data-action="settings" style="--i:2"><span class="row__num">03</span><span class="row__label">Settings</span></button>
-          <button class="row row--action" data-action="music" style="--i:3"><span class="row__num">04</span><span class="row__label">Music</span></button>
-          <button class="row row--action" data-action="controls" style="--i:4"><span class="row__num">05</span><span class="row__label">Controls</span></button>
-          <button class="row row--action" data-action="main" style="--i:5"><span class="row__num">06</span><span class="row__label">Main Menu</span></button>
+          <button class="row row--action" data-action="controls" style="--i:3"><span class="row__num">04</span><span class="row__label">Controls</span></button>
+          <button class="row row--action" data-action="main" style="--i:4"><span class="row__num">05</span><span class="row__label">Main Menu</span></button>
         </div>
         <footer class="panel__foot mono">
           <span><b>↑↓</b> Select</span><span><b>Enter</b> OK</span><span><b>Esc</b> Resume</span>
@@ -396,9 +384,6 @@
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="friends">Friends</button>
-        <button class="dock__tab dock__music" data-action="music" id="dock-music" aria-label="Music">
-          <span class="dock__eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="dock__music-label">Music</span>
-        </button>
         <button class="dock__tab is-locked" data-action="locked">Party <span class="dock__soon mono">Soon</span></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
@@ -409,12 +394,6 @@
       </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
-
-    <!-- ============ JETZT LÄUFT (Spotify) ============ -->
-    <div class="np" id="np" aria-live="polite">
-      <span class="np__cover"></span>
-      <span class="np__meta"><b class="np__title"></b><span class="np__artist mono"></span></span>
-    </div>
 
     <!-- ============ HUD ============ -->
     <div class="hud" id="hud" hidden>

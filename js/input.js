@@ -22,8 +22,6 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Pop off – hold A/D for 270 Out', keys: ['Space'], pad: ['RT', '/', 'A'] },
-  { group: 'Music', action: 'Spotify: play / pause', keys: ['M'], pad: ['—'] },
-  { group: 'Music', action: 'Spotify: next song', keys: ['N'], pad: ['—'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Take the lift after the finish / skip the ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
