@@ -1,6 +1,6 @@
 # STEEZERS
 
-Freestyle-Ski im Browser. Prototyp v0.1, Saison 26/27.
+Freestyle-Ski im Browser. Beta v0.5, Saison 26/27.
 
 Vanilla HTML/CSS/JS (ES Modules), Three.js r160 über eine Import-Map, kein Build-Tool.
 
