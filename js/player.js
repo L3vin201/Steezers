@@ -829,6 +829,45 @@ function recolorMaterial(mat, mask) {
 // schaut nach +Z und wird umgedreht; Arme und Beine werden so gedreht, dass
 // sie in Ruhe gerade nach unten hängen wie beim Steuer-Skelett.
 // --------------------------------------------------------------------------
+// Krümmung je Fingerglied (rad) und Richtung je Hand (zur Handfläche hin;
+// per Messung bestimmt: Fingerspitzen landen am Stockgriff)
+const FINGER_CURL = { fingers: [0.95, 1.15, 0.85], thumb: [0.55, 0.35, 0.3] };
+const CURL_SIGN = { Left: 1, Right: -1 };
+const THUMB_SIGN = 1;
+
+/** Fingerknochen (Ruhelage W, umgedreht) hierarchisch um die Knöchel-Achse drehen */
+function curlFingers(W) {
+  const pos = (m) => new THREE.Vector3().setFromMatrixPosition(m);
+  for (const x of ['Left', 'Right']) {
+    const sign = (typeof window !== 'undefined' && window.__curl && window.__curl[x]) || CURL_SIGN[x];
+    if (!W[`${x}HandIndex1`] || !W[`${x}HandPinky1`]) continue;
+    // Achse quer über die Knöchel (Zeigefinger → kleiner Finger)
+    const axis = pos(W[`${x}HandPinky1`]).sub(pos(W[`${x}HandIndex1`])).normalize();
+    // Daumen dreht um die Richtung der Hand (Handgelenk → Mittelfinger)
+    const thumbAxis = pos(W[`${x}HandMiddle1`]).sub(pos(W[`${x}Hand`])).normalize();
+    for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) {
+      const ang = f === 'Thumb' ? FINGER_CURL.thumb : FINGER_CURL.fingers;
+      // Daumen legt sich von der anderen Seite um den Griff
+      const sgn = f === 'Thumb' ? sign * ((typeof window !== 'undefined' && window.__thumb) || THUMB_SIGN) : sign;
+      let acc = new THREE.Matrix4();
+      for (let i = 1; i <= 4; i++) {
+        const n = `${x}Hand${f}${i}`;
+        if (!W[n]) break;
+        const orig = W[n].clone();
+        if (i <= 3) {
+          // um das eigene Gelenk drehen (Lage nach den vorherigen Gliedern)
+          const pivot = pos(new THREE.Matrix4().multiplyMatrices(acc, orig));
+          const R = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+            .multiply(new THREE.Matrix4().makeRotationAxis(f === 'Thumb' ? thumbAxis : axis, sgn * ang[i - 1]))
+            .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+          acc = R.multiply(acc);
+        }
+        W[n] = new THREE.Matrix4().multiplyMatrices(acc, orig);
+      }
+    }
+  }
+}
+
 function attachMixamo(rig) {
   const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
   const drop = [];
@@ -862,7 +901,10 @@ function attachMixamo(rig) {
     a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
     a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
     a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
-    a.pole.position.set(0, -0.07, 0.02);
+    // Griff mitten in die Faust (gemessen: Mittelpunkt der Handschuh-Punkte
+    // relativ zum Handgelenk) – vorher sass er unten seitlich am Handschuh
+    if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
+    else a.pole.position.set(-0.008, -0.113, 0.004);
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
@@ -907,6 +949,10 @@ function attachMixamo(rig) {
     }
     return [rig.hips, 'Hips', null];
   };
+  // Das Modell hat offene Hände: Finger in der Ruhelage zur Faust krümmen,
+  // damit sie den Stockgriff umschliessen (wirkt dann bei jeder Pose)
+  curlFingers(W);
+
   const list = [];
   for (const [n, b] of Object.entries(bones)) {
     const [joint, anchor, q] = resolve(b);
