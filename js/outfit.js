@@ -213,3 +213,13 @@ class OutfitStore {
 }
 
 export const outfit = new OutfitStore();
+
+/** Outfit aus IDs (z. B. von einem anderen Fahrer) – fehlende Werte = Standard */
+export function resolveOutfit(ids = {}) {
+  const out = {};
+  for (const k of OUTFIT_KEYS) {
+    const opts = OUTFIT_OPTIONS[k].options;
+    out[k] = opts.find((o) => o.id === ids[k]) || opts.find((o) => o.id === DEFAULT[k]) || opts[0];
+  }
+  return out;
+}

@@ -226,6 +226,9 @@ export class Game {
     if (player.finished && this.phase === 'run') {
       this.phase = 'base';
       stats.finishRun(LINE.id, this.tricks.total);
+      // Für Party: Run im Ziel melden (bester Run der Session)
+      const bt = this.tricks.bestTrick;
+      window.dispatchEvent(new CustomEvent('steezers:run', { detail: { lineId: LINE.id, score: this.tricks.total, bestTrick: bt ? bt.name : '' } }));
     }
     if (this.phase === 'base' && !player.finished) {
       // Nach dem Ziel gestürzt und zurückgesetzt: wieder normale Fahrt

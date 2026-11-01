@@ -167,6 +167,7 @@ export function toLine(spec) {
     finish: shape.length,
     end: shape.length + 90,
     features,
+    _spec: spec,
   });
 }
 

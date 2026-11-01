@@ -199,6 +199,24 @@
       </div>
     </section>
 
+    <section class="screen screen--party" data-screen="party" aria-label="Party" hidden>
+      <div class="pt">
+        <div class="pt__left">
+          <span class="acc__eyebrow mono" id="pt-eyebrow">Ride together</span>
+          <h2 class="acc__title pt__title" id="pt-title">Party</h2>
+          <div class="pt__body" id="pt-body"></div>
+          <p class="acc__msg mono" id="pt-msg" role="status"></p>
+        </div>
+        <div class="pt__right">
+          <div class="lineup">
+            <canvas id="lineup" aria-label="Riders in this party"></canvas>
+            <div class="lineup__tags" id="lineup-tags"></div>
+          </div>
+          <div class="pt__board" id="pt-board"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="screen screen--community" data-screen="community" aria-label="Community parks" hidden>
       <div class="cm">
         <header class="cm__head">
@@ -407,7 +425,7 @@
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="friends">Friends</button>
-        <button class="dock__tab is-locked" data-action="locked">Party <span class="dock__soon mono">Soon</span></button>
+        <button class="dock__tab" data-action="party">Party <span class="dock__live mono" id="dock-party" hidden>Live</span></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
@@ -449,6 +467,7 @@
         <div class="hud__delta mono" id="hud-delta"></div>
       </div>
       <div class="hud__live mono" id="hud-live"></div>
+      <div class="pboard" id="hud-party" hidden></div>
       <div class="hud__trick" id="hud-trick" aria-live="polite">
         <span class="hud__trick-name" id="hud-trick-name"></span>
         <span class="hud__trick-meta mono">

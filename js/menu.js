@@ -16,6 +16,8 @@ import { auth, USERNAME_RE } from './auth.js';
 import { BuilderView } from './builder-ui.js';
 import { CommunityView } from './community-ui.js';
 import { FriendsView } from './friends-ui.js';
+import { PartyView } from './party-ui.js';
+import { party } from './party.js';
 import { stats } from './stats.js';
 
 const INTRO_MS = 1500;
@@ -35,6 +37,7 @@ const WIPE_LABELS = {
   friends: 'Friends',
   builder: 'Park Builder',
   community: 'Community',
+  party: 'Party',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -65,6 +68,7 @@ export class Menu {
     this.friendsView = new FriendsView(this.screens.friends, this);
     this.builderView = new BuilderView(this.screens.builder, this);
     this.communityView = new CommunityView(this.screens.community, this);
+    this.partyView = new PartyView(this.screens.party, this);
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
     window.addEventListener('keydown', (e) => {
@@ -308,6 +312,13 @@ export class Menu {
       return;
     }
 
+    // Party-Seite
+    if (action && action.startsWith('pt-')) {
+      audio.play('tick');
+      this.partyView.action(action, el);
+      return;
+    }
+
     // Park Builder hat eigene Aktionen
     if (action && action.startsWith('pb-')) {
       audio.play('tick');
@@ -396,6 +407,7 @@ export class Menu {
         this.open(action);
         break;
       case 'account':
+      case 'party':
       case 'friends':
       case 'parks':
       case 'settings':
@@ -570,6 +582,7 @@ export class Menu {
     this.sceneEl.classList.add('is-paused');
     audio.ride(null);
     this._fillRunCard(stats);
+    this._partyLabels();
     this.stack = ['pause'];
     this._show('pause');
     audio.play('back');
@@ -604,8 +617,16 @@ export class Menu {
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
       : '<li><span>No tricks this run</span><b>0</b></li>';
+    this._partyLabels();
     this.stack = ['results'];
     this._show('results');
+  }
+
+  /** In einer Party führt "Main Menu" zurück in die Lobby */
+  _partyLabels() {
+    for (const b of this.root.querySelectorAll('[data-screen="pause"] [data-action="main"] .row__label, [data-screen="results"] [data-action="main"] .row__label')) {
+      b.textContent = party.session ? 'Party lobby' : 'Main Menu';
+    }
   }
 
   _fillRunCard(s) {
@@ -646,7 +667,12 @@ export class Menu {
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
       this.updateRecord();
-      if (this.returnTo === 'builder') {
+      if (party.session) {
+        // Party: zurück in die Lobby
+        party.setState('lobby');
+        this.stack = ['main', 'party'];
+        this._show('party');
+      } else if (this.returnTo === 'builder') {
         // nach der Testfahrt direkt zurück in den Builder
         this.returnTo = null;
         this.stack = ['main', 'builder'];
@@ -674,7 +700,8 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'friends' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'friends' || name === 'party' ? name : 'home';
+    if (name === 'party') this.partyView.refresh();
     if (name === 'friends') this.friendsView.refresh();
     if (name === 'builder') this.builderView.refresh();
     if (name === 'community') this.communityView.refresh();

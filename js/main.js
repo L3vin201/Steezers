@@ -21,6 +21,8 @@ import { input } from './input.js';
 import { audio } from './audio.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
+import { party } from './party.js';
+import { RemoteRiders, PartyBoard } from './remote.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -202,12 +204,14 @@ async function boot() {
       setMenuLook(false);
       frameCamera();
       game.start();
+      party.setState('riding');
       audio.setAmbience(0.05);
     },
     onExitGame: () => {
       mode = 'menu';
       game.paused = false;
       game.stop();
+      party.setState('lobby');
       setMenuLook(true);
       frameCamera();
       audio.setAmbience(0.09);
@@ -315,6 +319,10 @@ async function boot() {
       menu.openResults(results);
     },
   });
+
+  // Party: die anderen Fahrer im Park + Live-Board im HUD
+  const remotes = new RemoteRiders(scene);
+  new PartyBoard(document.getElementById('hud-party'));
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
@@ -444,6 +452,9 @@ async function boot() {
           game.update(dt, camera, controls);
         }
       }
+      // Party: eigene Position senden (auch in der Pause, sonst verschwindet man), andere zeigen
+      party.tick(dt, game.player);
+      remotes.update(dt);
       focus = game.focus;
       fade = game.fade;
     } else {
@@ -451,6 +462,8 @@ async function boot() {
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (menu.current === 'parks') menu.renderMap(dt);
+      if (menu.current === 'party') menu.partyView.renderFrame(dt);
+      if (remotes.list.size) remotes.clear();
       focus = menuCam.focus;
       fade = menuCam.fade;
     }
@@ -526,7 +539,7 @@ async function boot() {
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings, camera, menu, selectLine: (id) => selectLine(id) };
+  window.steezers = { game, park, settings, camera, menu, party, selectLine: (id) => selectLine(id) };
   setMenuLook(true);
 }
 

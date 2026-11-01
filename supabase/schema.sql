@@ -169,3 +169,77 @@ create trigger community_parks_touch before update on public.community_parks
   for each row execute function public.touch_updated_at();
 
 create index if not exists community_parks_new on public.community_parks (created_at desc);
+
+-- ==========================================================================
+-- Party: Sessions (der Host fährt mit Freunden im gleichen Park)
+-- access: 'invite' = nur Eingeladene, 'friends' = alle Freunde des Hosts
+-- Live-Daten (wer ist da, Positionen, Bestwerte) laufen über Realtime-
+-- Kanäle "party:<id>"; hier liegt nur die Session selbst.
+-- ==========================================================================
+create table if not exists public.party_sessions (
+  id uuid primary key,
+  host uuid not null references public.profiles on delete cascade,
+  host_name text not null default '',
+  access text not null default 'friends' check (access in ('invite', 'friends')),
+  park text not null default 'grauhorn',
+  park_spec jsonb,
+  status text not null default 'open' check (status in ('open', 'ended')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.party_invites (
+  session_id uuid not null references public.party_sessions on delete cascade,
+  invitee uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (session_id, invitee)
+);
+
+alter table public.party_sessions enable row level security;
+alter table public.party_invites enable row level security;
+
+-- Hilfsfunktionen (security definer, sonst rufen sich die beiden Policies
+-- gegenseitig auf → "infinite recursion detected in policy")
+create or replace function public.party_invited(sid uuid, uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.party_invites where session_id = sid and invitee = uid);
+$$;
+create or replace function public.party_hosted_by(sid uuid, uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.party_sessions where id = sid and host = uid);
+$$;
+
+-- Sehen: Host, bei 'friends' alle Freunde des Hosts, sonst Eingeladene
+drop policy if exists "see party" on public.party_sessions;
+create policy "see party" on public.party_sessions for select using (
+  auth.uid() = host
+  or (access = 'friends' and public.are_friends(auth.uid(), host))
+  or public.party_invited(id, auth.uid())
+);
+drop policy if exists "host creates party" on public.party_sessions;
+create policy "host creates party" on public.party_sessions for insert with check (auth.uid() = host);
+drop policy if exists "host updates party" on public.party_sessions;
+create policy "host updates party" on public.party_sessions for update using (auth.uid() = host) with check (auth.uid() = host);
+drop policy if exists "host deletes party" on public.party_sessions;
+create policy "host deletes party" on public.party_sessions for delete using (auth.uid() = host);
+
+drop trigger if exists party_sessions_touch on public.party_sessions;
+create trigger party_sessions_touch before update on public.party_sessions
+  for each row execute function public.touch_updated_at();
+
+-- Einladungen: Host lädt Freunde ein; sehen dürfen Host und Eingeladener
+drop policy if exists "see invites" on public.party_invites;
+create policy "see invites" on public.party_invites for select using (
+  auth.uid() = invitee
+  or public.party_hosted_by(session_id, auth.uid())
+);
+drop policy if exists "host invites friends" on public.party_invites;
+create policy "host invites friends" on public.party_invites for insert with check (
+  public.party_hosted_by(session_id, auth.uid())
+  and public.are_friends(auth.uid(), invitee)
+);
+drop policy if exists "remove invite" on public.party_invites;
+create policy "remove invite" on public.party_invites for delete using (
+  auth.uid() = invitee
+  or public.party_hosted_by(session_id, auth.uid())
+);
