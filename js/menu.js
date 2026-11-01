@@ -13,6 +13,7 @@ import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
+import { MusicView } from './music-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { stats } from './stats.js';
 
@@ -31,6 +32,7 @@ const WIPE_LABELS = {
   parks: 'Parks',
   account: 'Account',
   friends: 'Friends',
+  music: 'Music',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -59,6 +61,7 @@ export class Menu {
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.friends, this);
+    this.musicView = new MusicView(this.screens.music, this);
 
     this.stack = ['main'];
     this.busy = false;
@@ -286,6 +289,13 @@ export class Menu {
     const action = el.dataset.action;
     const key = el.dataset.key;
 
+    // Musik-Seite hat eigene Aktionen
+    if (action && action.startsWith('mu-')) {
+      audio.play('tick');
+      this.musicView.action(action, el);
+      return;
+    }
+
     // Freunde-Seite hat eigene Aktionen
     if (action && action.startsWith('fr-')) {
       audio.play('tick');
@@ -362,6 +372,7 @@ export class Menu {
         break;
       case 'account':
       case 'friends':
+      case 'music':
       case 'parks':
       case 'settings':
       case 'controls':
@@ -588,8 +599,9 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'friends' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'friends' || name === 'music' ? name : 'home';
     if (name === 'friends') this.friendsView.refresh();
+    if (name === 'music') this.musicView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');

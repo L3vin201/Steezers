@@ -950,7 +950,8 @@ button {
    Freunde: Suche + Liste links (Sticker-Karte), Vergleich + Party rechts
    -------------------------------------------------------------------------- */
 
-.screen--friends {
+.screen--friends,
+.screen--music {
   overflow: clip;
   background:
     radial-gradient(circle at 22% 78%, var(--mood-c) 0, transparent 36%),
@@ -2675,3 +2676,147 @@ button {
   .menu__item, .menu__item::before, .row, .row::before { transition-duration: .01s; }
   .is-intro *, .is-entering * { animation-duration: .01s !important; animation-delay: 0s !important; }
 }
+
+
+/* ==========================================================================
+   Musik (Spotify)
+   ========================================================================== */
+
+.screen--music::before {
+  content: 'MUSIC';
+  position: absolute;
+  right: -2vw;
+  bottom: -7vh;
+  font-family: var(--f-display);
+  font-size: 26vw;
+  line-height: .8;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(242, 239, 232, .22);
+  transform: skewX(-8deg);
+  pointer-events: none;
+}
+
+/* Dock: Musik-Tab mit kleinem Equalizer, zeigt den laufenden Titel */
+.dock__music { max-width: 260px; }
+.dock__music-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock__eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.dock__eq i { width: 3px; height: 30%; background: currentColor; border-radius: 1px; opacity: .6; }
+.dock__music.is-playing .dock__eq i { opacity: 1; background: var(--signal); animation: eq .9s ease-in-out infinite alternate; }
+.dock__music.is-playing .dock__eq i:nth-child(2) { animation-delay: -.3s; animation-duration: .7s; }
+.dock__music.is-playing .dock__eq i:nth-child(3) { animation-delay: -.6s; animation-duration: 1.1s; }
+@keyframes eq { from { height: 20%; } to { height: 100%; } }
+
+.mu__body { display: flex; flex-direction: column; gap: 14px; }
+.mu__connect { margin-top: 4px; }
+.mu__user { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 11px; font-weight: 600; }
+.mu__dot { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; background: #c9c4ba; }
+.mu__dot.is-on { background: #1ed760; }
+.mu__status { flex-basis: 100%; font-weight: 400; opacity: .7; }
+
+.mu__now {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.mu__cover {
+  width: 112px;
+  height: 112px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--mood-b) center / cover no-repeat;
+}
+.mu__now.is-empty .mu__cover { background-image: linear-gradient(135deg, var(--mood-a), var(--mood-b)); }
+.mu__meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mu__title {
+  overflow: hidden;
+  font-family: var(--f-display);
+  font-size: 1.5rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mu__artist { overflow: hidden; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; opacity: .75; }
+.mu__bar { position: relative; height: 6px; margin-top: 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--snow); overflow: hidden; }
+.mu__bar i { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: var(--signal); }
+.mu__time { font-size: 10px; opacity: .7; }
+
+.mu__ctrl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mu__ctrl .chip { min-width: 52px; justify-content: center; font-size: 15px; }
+.mu__play { min-width: 120px !important; }
+.mu__keys { margin: 0; font-size: 10px; opacity: .7; }
+.mu__keys b { padding: 1px 5px; border: 1.5px solid var(--ink); border-radius: 4px; }
+.mu__out { align-self: flex-start; }
+
+.mu__right {
+  overflow: auto;
+  padding: 18px 20px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--snow);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.mu__right:empty { display: none; }
+.mu__head { margin: 0 0 12px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mu__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mu__pl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  outline: none;
+}
+.mu__pl[disabled] { opacity: .5; }
+.mu__pl-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--mood-a), var(--mood-b)) center / cover no-repeat;
+  color: var(--snow);
+  font-size: 2.4rem;
+  transition: transform .2s var(--ease-out), box-shadow .2s var(--ease-out);
+}
+.mu__pl-cover--liked { background: linear-gradient(135deg, #4b2bd9, #9fd8c9); }
+.mu__pl:hover .mu__pl-cover,
+.mu__pl:focus .mu__pl-cover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
+.mu__pl-name { overflow: hidden; font-family: var(--f-display); font-size: 1rem; line-height: 1.1; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.mu__pl-count { font-size: 9px; opacity: .65; }
+.mu__hint { font-size: 11px; opacity: .7; }
+
+/* Einblendung beim Fahren: neuer Titel unten rechts */
+.np {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 12px;
+  align-items: center;
+  max-width: min(340px, 70vw);
+  padding: 8px 14px 8px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--snow);
+  box-shadow: 4px 4px 0 var(--ink);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .3s linear, transform .35s var(--ease-out);
+  pointer-events: none;
+}
+.np.is-on { opacity: 1; transform: none; }
+.np__cover { width: 52px; height: 52px; border: 2px solid var(--ink); border-radius: 6px; background: var(--mood-b) center / cover no-repeat; }
+.np__meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.np__title { overflow: hidden; font-family: var(--f-display); font-size: 1.15rem; line-height: 1.05; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.np__artist { overflow: hidden; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; opacity: .75; }

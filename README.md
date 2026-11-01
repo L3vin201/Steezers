@@ -90,3 +90,15 @@ js/input.js       Tastatur + Gamepad, Tastenbelegung
 js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
 ```
+
+## Musik (Spotify)
+
+Spieler können ihr Spotify verbinden und im Menü, auf dem Lift und beim Fahren ihre eigene Musik hören (Taste `M` = Play/Pause, `N` = nächster Song). Abspielen im Spiel braucht Spotify Premium; ohne Premium zeigt das Spiel an, was auf einem anderen Gerät läuft.
+
+Einrichten (einmalig):
+
+1. Auf https://developer.spotify.com/dashboard einloggen → **Create app**.
+2. **Redirect URIs**: die genaue Adresse des Spiels eintragen, so wie sie im Browser steht (z. B. `https://steezers.vercel.app/`). Für lokale Tests `http://127.0.0.1:8080/` (Spotify erlaubt `localhost` nicht).
+3. Bei **Which API/SDKs** „Web API“ und „Web Playback SDK“ ankreuzen.
+4. Die **Client ID** in `js/config.js` bei `SPOTIFY_CLIENT_ID` eintragen.
+5. Solange die App im „Development mode“ ist, dürfen sich nur Spotify-Konten verbinden, die im Dashboard unter **User Management** eingetragen sind (bis 25). Für alle Spieler muss man bei Spotify eine Freigabe („Extended quota“) beantragen.
