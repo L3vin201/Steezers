@@ -1308,6 +1308,14 @@ button {
 .pt-park.is-on { background: var(--ink); color: var(--snow); }
 .pt-park__name { font-family: var(--f-display); font-size: 1.05rem; line-height: 1; text-transform: uppercase; }
 .pt-park__meta { font-size: 8px; opacity: .65; }
+/* "+ More": Community- und eigene Parks */
+.pt-park--more { border-style: dashed; background: transparent; justify-content: center; }
+.pt-park--more::before { display: none; }
+.pt-park__plus { font-family: var(--f-display); font-size: 1.5rem; line-height: .8; color: var(--signal); }
+.pt-more { display: flex; flex-direction: column; gap: 8px; }
+.pt-more__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pt-more__search { width: 100%; }
+.pt-more__list { max-height: 28vh; }
 
 .pt__list { min-height: 0; max-height: 30vh; }
 .pt__list--short { max-height: 22vh; }
