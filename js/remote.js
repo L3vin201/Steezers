@@ -51,6 +51,10 @@ export function captureRig(rig) {
 const _q0 = new THREE.Quaternion();
 
 const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+// Abspiel-Verzögerung: Haltungen kommen gebündelt (alle ~0.6 s) – so ist immer
+// das nächste Bild schon da und die Bewegung bleibt flüssig
+const PLAY_DELAY = 850;
 const _v = new THREE.Vector3();
 
 /** Ein anderer Fahrer: Modell, Namensschild, geglättete Werte */
@@ -116,44 +120,57 @@ class Remote {
     this.rig.root.add(this.tag);
   }
 
+  /**
+   * Abspielen mit kleiner Verzögerung: aus dem Puffer die zwei Haltungen um
+   * den Abspielzeitpunkt nehmen und dazwischen weich überblenden.
+   */
   update(dt, d) {
     const rig = this.rig;
-    // neues Paket: Geschwindigkeit für die Vorhersage
-    if (d.at !== this.lastAt) {
-      if (d.prev && d.prev.p && d.t && d.prevT) {
-        const s = Math.max(0.05, (d.t - d.prevT) / 1000);
-        this.vel.set((d.p[0] - d.prev.p[0]) / s, (d.p[1] - d.prev.p[1]) / s, (d.p[2] - d.prev.p[2]) / s);
-        if (this.vel.lengthSq() > 60 * 60) this.vel.set(0, 0, 0); // Respawn / Teleport
-      } else this.vel.set(0, 0, 0);
-      this.lastAt = d.at;
+    const buf = d.buf;
+    if (!buf || !buf.length) return;
+    const play = performance.now() + d.offset - PLAY_DELAY;
+    let a = buf[0];
+    let b = null;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i].ts <= play) a = buf[i];
+      else { b = buf[i]; break; }
     }
-    const age = Math.min(0.25, (performance.now() - d.at) / 1000);
-    _v.set(d.p[0], d.p[1], d.p[2]).addScaledVector(this.vel, age);
-    const k = this.fresh ? 1 : 1 - Math.exp(-dt * 14);
-    // grosser Sprung (Respawn, Lift-Ausstieg): direkt hin
-    if (this.fresh || rig.root.position.distanceToSquared(_v) > 64) rig.root.position.copy(_v);
-    else rig.root.position.lerp(_v, k);
-    _v.set(d.pv[0], d.pv[1], d.pv[2]);
-    rig.pivot.position.lerp(_v, k);
-    _q.set(d.q[0], d.q[1], d.q[2], d.q[3]).normalize();
-    if (this.fresh) rig.pivot.quaternion.copy(_q); else rig.pivot.quaternion.slerp(_q, k);
+    if (a.ts > play) b = null; // Abspielzeit noch vor dem ersten Bild: erstes halten
+    const t = b ? Math.min(1, Math.max(0, (play - a.ts) / Math.max(1, b.ts - a.ts))) : 0;
+    // Teleport (Respawn, Neustart): nicht durchs Bild gleiten
+    const jump = b && (a.p[0] - b.p[0]) ** 2 + (a.p[1] - b.p[1]) ** 2 + (a.p[2] - b.p[2]) ** 2 > 64;
+    const to = b && !jump ? b : null;
+    const k = to ? t : 0;
+    const src = jump && t > 0.5 ? b : a;
+
+    const lerp3 = (out, A, B) => (B ? out.set(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k) : out.set(A[0], A[1], A[2]));
+    lerp3(rig.root.position, src.p, to && to.p);
+    lerp3(rig.pivot.position, src.pv, to && to.pv);
+    _q.set(src.q[0], src.q[1], src.q[2], src.q[3]).normalize();
+    if (to) {
+      _q2.set(to.q[0], to.q[1], to.q[2], to.q[3]).normalize();
+      _q.slerp(_q2, k);
+    }
+    rig.pivot.quaternion.copy(_q);
 
     // Gelenke
-    const j = d.j;
-    if (j) {
+    const ja = src.j;
+    const jb = to ? to.j : null;
+    if (ja) {
       let i = 0;
       for (const [o, withPos] of this.joints) {
-        if (i + 4 > j.length) break;
-        _q.set(j[i], j[i + 1], j[i + 2], j[i + 3]);
-        i += 4;
-        if (_q.lengthSq() > 0.5) {
-          _q.normalize();
-          if (this.fresh) o.quaternion.copy(_q); else o.quaternion.slerp(_q, k);
+        if (i + 4 > ja.length) break;
+        _q.set(ja[i], ja[i + 1], ja[i + 2], ja[i + 3]);
+        if (jb && i + 4 <= jb.length) {
+          _q2.set(jb[i], jb[i + 1], jb[i + 2], jb[i + 3]);
+          if (_q2.lengthSq() > 0.5 && _q.lengthSq() > 0.5) _q.normalize().slerp(_q2.normalize(), k);
         }
+        if (_q.lengthSq() > 0.5) o.quaternion.copy(_q.normalize());
+        i += 4;
         if (withPos) {
-          _v.set(j[i], j[i + 1], j[i + 2]);
+          if (jb && i + 3 <= jb.length) o.position.set(ja[i] + (jb[i] - ja[i]) * k, ja[i + 1] + (jb[i + 1] - ja[i + 1]) * k, ja[i + 2] + (jb[i + 2] - ja[i + 2]) * k);
+          else o.position.set(ja[i], ja[i + 1], ja[i + 2]);
           i += 3;
-          if (this.fresh) o.position.copy(_v); else o.position.lerp(_v, k);
         }
       }
     }

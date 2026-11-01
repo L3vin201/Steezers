@@ -21,7 +21,11 @@ const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
 // Supabase lässt pro Spieler nur eine begrenzte Zahl Nachrichten pro Sekunde durch.
 // Wer darüber liegt, wird gedrosselt: seine Nachrichten kommen nicht mehr an.
 // Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.
-const SEND_EVERY = 0.2;         // s zwischen Positions-Updates beim Fahren (5/s)
+// Beim Fahren: alle 0.2 s eine Haltung aufnehmen, je 3 gebündelt senden
+// (1.7 Nachrichten/s statt 5). Die anderen spielen sie ~0.8 s verzögert flüssig ab.
+const SAMPLE_EVERY = 0.2;       // s zwischen zwei aufgenommenen Haltungen
+const BATCH = 3;                // Haltungen pro Nachricht
+const SEND_EVERY = SAMPLE_EVERY;
 const SEND_IDLE = 1;            // s zwischen Updates in Pause / Lift
 const STATUS_POLL = 15000;      // ms: Mitglieder prüfen in der Datenbank, ob die Session noch läuft
 const HEARTBEAT = 20000;        // ms: Host hält die Session in der Liste frisch
@@ -336,42 +340,66 @@ class PartyService {
     if (!this.active || this.state === 'lobby' || !game) return;
     // Niemand sonst im Park? Dann nichts senden (spart Supabase-Nachrichten –
     // im Gratis-Plan gibt es nur 2 Mio. pro Monat)
-    if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away)) { this._sendT = SEND_EVERY; return; }
+    if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away)) { this._sendT = SEND_EVERY; this._frames = []; return; }
     this._sendT += dt;
     const lift = game.phase === 'lift' || game.phase === 'toLift';
-    if (this._sendT < (lift || this.state === 'paused' ? SEND_IDLE : SEND_EVERY)) return;
+    const idle = lift || this.state === 'paused';
+    if (this._sendT < (idle ? SEND_IDLE : SAMPLE_EVERY)) return;
     this._sendT = 0;
     // Im Lift: für die anderen unsichtbar, bis man oben wieder rauskommt
-    if (game.phase === 'lift' || game.phase === 'toLift') {
+    if (lift) {
+      this._frames = [];
       this._sendPos({ lift: 1, park: this.parkId });
       return;
     }
-    const player = game.player;
+    const now = Date.now();
+    const frames = this._frames || (this._frames = []);
+    frames.push({ ...this._capture(game.player), ts: now });
+    // Pause: sofort (einzeln, 1×/s); beim Fahren: je BATCH Haltungen zusammen
+    if (!idle && frames.length < BATCH) return;
+    this._sendPos({
+      f: frames.map((fr) => { const { ts, ...rest } = fr; return { o: ts - now, ...rest }; }),
+      ps: this.state === 'paused' ? 1 : 0,
+      park: this.parkId,
+    }, now);
+    this._frames = [];
+  }
+
+  /** Aktuelle Haltung des eigenen Fahrers (Position, Drehung, alle Gelenke) */
+  _capture(player) {
     const rig = player.rig;
     const q = rig.pivot.quaternion;
     const pp = rig.pivot.position;
     const rp = rig.root.position;
-    this._sendPos({
+    return {
       p: [rp.x, rp.y, rp.z].map((v) => +v.toFixed(3)),
       pv: [pp.x, pp.y, pp.z].map((v) => +v.toFixed(3)),
       q: [q.x, q.y, q.z, q.w].map((v) => +v.toFixed(4)),
       j: captureRig(rig),
-      ps: this.state === 'paused' ? 1 : 0,
-      park: this.parkId,
-    });
+    };
   }
 
-  _sendPos(data) {
+  _sendPos(data, t = Date.now()) {
     if (!this._channel) return;
-    this._channel.send({ type: 'broadcast', event: 'pos', payload: { id: auth.user.id, t: Date.now(), ...(data || { gone: true }) } });
+    this._channel.send({ type: 'broadcast', event: 'pos', payload: { id: auth.user.id, t, ...(data || { gone: true }) } });
   }
 
   _onPos(p) {
     if (!p || !p.id || p.id === (auth.user && auth.user.id)) return;
     if (p.gone || p.park !== this.parkId) { this.riders.delete(p.id); return; }
+    const now = performance.now();
     const prev = this.riders.get(p.id);
-    if (p.lift) { this.riders.set(p.id, { ...p, at: performance.now() }); return; }
-    this.riders.set(p.id, { ...p, prev: prev ? { p: prev.p } : null, prevT: prev ? prev.t : 0, at: performance.now() });
+    if (p.lift) { this.riders.set(p.id, { id: p.id, lift: 1, park: p.park, at: now }); return; }
+    if (!Array.isArray(p.f) || !p.f.length) return;
+    // Uhr des Senders auf unsere umrechnen: kleinste Verzögerung merken,
+    // langsam nachgeben (Uhren laufen nie ganz gleich)
+    const est = p.t - now;
+    const offset = prev && prev.offset !== undefined ? Math.max(est, prev.offset - 2) : est;
+    const buf = prev && prev.buf && !prev.lift ? prev.buf : [];
+    for (const fr of p.f) buf.push({ ...fr, ts: p.t + (fr.o || 0) });
+    buf.sort((a, b) => a.ts - b.ts);
+    while (buf.length > 16) buf.shift();
+    this.riders.set(p.id, { id: p.id, park: p.park, ps: p.ps, buf, offset, at: now });
   }
 
   _onRun({ lineId, score, bestTrick }) {
