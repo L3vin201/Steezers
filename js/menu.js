@@ -11,10 +11,9 @@ import { settings, SETTINGS_SCHEMA } from './settings.js';
 import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
-import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
 import { BuilderView } from './builder-ui.js';
-import { CommunityView } from './community-ui.js';
+import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { PartyView } from './party-ui.js';
 import { party } from './party.js';
@@ -67,7 +66,7 @@ export class Menu {
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.friends, this);
     this.builderView = new BuilderView(this.screens.builder, this);
-    this.communityView = new CommunityView(this.screens.community, this);
+    this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
@@ -88,7 +87,6 @@ export class Menu {
     this.lineId = loadLineId();     // gewählte Line
     this.sceneLineId = this.lineId; // Line, die gerade in der 3D-Szene steht
 
-    this._buildMap();
     this._renderLine();
     this._buildSettings();
     this._buildLocker();
@@ -114,35 +112,6 @@ export class Menu {
   // ------------------------------------------------------------------------
   // Parks: Auswahl, Karte, Stimmungsfarben
   // ------------------------------------------------------------------------
-
-  _buildMap() {
-    const map = this.root.querySelector('#park-map');
-    // 3D-Bergmodell; ohne WebGL bleibt die Liste der Schilder
-    try {
-      this.map3d = new ParkMap3D(map, LINES);
-    } catch (err) {
-      this.map3d = null;
-    }
-    // Schilder (HTML, damit Fokus/Tastatur wie im restlichen Menü)
-    this.mapPins = new Map();
-    LINES.forEach((line, i) => {
-      const mood = MOODS[line.mood];
-      const pin = document.createElement('button');
-      pin.className = 'pin';
-      pin.dataset.line = line.id;
-      pin.style.setProperty('--i', i);
-      pin.style.setProperty('--tilt', `${i % 2 ? 2 : -2}deg`);
-      pin.style.setProperty('--pin-a', mood.ui.a);
-      pin.innerHTML = `<span class="pin__num">${line.num}</span><span class="pin__name">${line.name}</span><span class="pin__mood mono">${mood.label} · ${line.style}</span>`;
-      map.appendChild(pin);
-      this.mapPins.set(line.id, pin);
-    });
-  }
-
-  /** Pro Frame, solange die Parkauswahl offen ist */
-  renderMap(dt) {
-    if (this.map3d) this.map3d.render(dt, this.mapPins);
-  }
 
   /** Line wählen (Karte) – die 3D-Szene wechselt erst beim Verlassen der Karte */
   selectLine(id, force = false) {
@@ -182,8 +151,6 @@ export class Menu {
     set('#map-length', `${line.finish} m`);
     set('#map-level', line.level);
 
-    for (const el of this.root.querySelectorAll('.pin')) el.classList.toggle('is-on', el.dataset.line === line.id);
-    if (this.map3d) this.map3d.select(line.id);
     this.updateRecord();
   }
 
@@ -226,6 +193,8 @@ export class Menu {
 
   _focusables(name = this.current) {
     let screen = this.screens[name];
+    // Park-Seite: Detailansicht/Rangliste offen → nur darin navigieren
+    if (name === 'parks' && this.parksView && this.parksView.popupOpen) screen = screen.querySelector(this.parksView.board ? '#pk-board' : '#pk-detail');
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
@@ -243,7 +212,7 @@ export class Menu {
     const items = this._focusables(name);
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
-    if (name === 'parks') target = this.screens.parks.querySelector(`.pin[data-line="${this.lineId}"]`);
+    if (name === 'parks') target = this.screens.parks.querySelector('.pk-card.is-on .pk-card__open') || this.screens.parks.querySelector('.pk-card__open');
     this._focus(target, true);
   }
 
@@ -255,6 +224,8 @@ export class Menu {
     if (this.inGame || this.busy || action === 'any') return;
 
     if (action === 'back') {
+      // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
+      if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       if (this.stack.length > 1) this.back();
@@ -286,14 +257,6 @@ export class Menu {
         outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
         audio.play('tick');
       }
-      // Karte: links/rechts springt zum nächsten Park
-      if (this.current === 'parks') {
-        const pins = [...this.screens.parks.querySelectorAll('.pin')];
-        const i = pins.findIndex((p) => p.dataset.line === this.lineId);
-        const next = pins[(i + (action === 'right' ? 1 : -1) + pins.length) % pins.length];
-        this.selectLine(next.dataset.line);
-        this._focus(next);
-      }
       return;
     }
 
@@ -310,10 +273,10 @@ export class Menu {
     const action = el.dataset.action;
     const key = el.dataset.key;
 
-    // Community-Seite
-    if (action && action.startsWith('cm-')) {
+    // Park-Seite
+    if (action && action.startsWith('pk-')) {
       audio.play('tick');
-      this.communityView.action(action, el);
+      this.parksView.action(action, el);
       return;
     }
 
@@ -409,12 +372,14 @@ export class Menu {
         this.open('builder');
         break;
       case 'community':
-        this.open(action);
+        this.openParks({ tab: 'community' });
+        break;
+      case 'parks':
+        this.openParks();
         break;
       case 'account':
       case 'party':
       case 'friends':
-      case 'parks':
       case 'settings':
       case 'controls':
       case 'locker':
@@ -502,6 +467,12 @@ export class Menu {
       this.stack.push(name);
       this._show(name);
     });
+  }
+
+  /** Park-Seite öffnen. opts.tab = parks|community|mine, opts.pick = Auswahl-Modus (Party) */
+  openParks(opts = {}) {
+    this.parksView.setup(opts);
+    return this.open('parks');
   }
 
   /** Tab der unteren Leiste öffnen: Home, Locker oder Settings liegen direkt über dem Hauptmenü */
@@ -718,7 +689,7 @@ export class Menu {
     if (name === 'party') this.partyView.refresh();
     if (name === 'friends') this.friendsView.refresh();
     if (name === 'builder') this.builderView.refresh();
-    if (name === 'community') this.communityView.refresh();
+    if (name === 'parks') this.parksView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');

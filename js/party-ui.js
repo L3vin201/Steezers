@@ -19,7 +19,7 @@ import { Lineup } from './avatar.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
-const REFRESH = 6000; // ms: offene Partys neu laden
+const REFRESH = 10000; // ms: offene Partys neu laden
 
 const END_TEXT = {
   ended: 'The host ended the session.',
@@ -187,91 +187,29 @@ export class PartyView {
   }
 
   // ------------------------------------------------------------------------
-  // Park-Auswahl (Popup): Parks · Community · My parks
+  // Park-Auswahl: öffnet die Park-Seite im Auswahl-Modus
   // ------------------------------------------------------------------------
 
   _openPicker(action, current) {
-    const l = lineById(current);
-    const tab = !l.custom ? 'parks' : l.author ? 'community' : 'mine';
-    this.picker = { action, current, tab, query: '', rows: null };
-    const box = this.$('#pt-picker');
-    box.hidden = false;
-    const q = box.querySelector('#pt-pick-q');
-    q.value = '';
-    if (!q._bound) {
-      q._bound = true;
-      q.addEventListener('input', () => {
-        clearTimeout(this._pickTimer);
-        this._pickTimer = setTimeout(() => { if (this.picker) { this.picker.query = q.value.trim(); this._loadPicker(); } }, 250);
-      });
-      // Klick neben das Fenster schliesst es
-      box.addEventListener('click', (e) => { if (e.target === box) this.closePicker(); });
-    }
-    this._renderPicker();
-    this._loadPicker();
-    const first = box.querySelector('.seg__btn.is-on');
-    if (first) first.focus({ preventScroll: true });
+    this.menu.openParks({
+      pick: {
+        title: action === 'pt-park' ? 'Switch park' : 'Party park',
+        current,
+        onPick: async (lineId) => {
+          if (action === 'pt-park') {
+            if (party.isHost) await party.changePark(lineId);
+          } else {
+            this.parkId = lineId;
+          }
+          this.render();
+        },
+      },
+    });
   }
 
-  get pickerOpen() { return !!this.picker; }
+  get pickerOpen() { return false; }
 
-  closePicker() {
-    this.picker = null;
-    this.$('#pt-picker').hidden = true;
-    const btn = this.$('.pt-sel__change');
-    if (btn) btn.focus({ preventScroll: true });
-  }
-
-  _renderPicker() {
-    const m = this.picker;
-    if (!m) return;
-    const box = this.$('#pt-picker');
-    for (const b of box.querySelectorAll('[data-action="pt-pick-tab"]')) b.classList.toggle('is-on', b.dataset.key === m.tab);
-    box.querySelector('#pt-pick-q').hidden = m.tab === 'parks';
-    box.querySelector('#pt-pick-list').innerHTML = this._pickerListHtml();
-  }
-
-  _pickerListHtml() {
-    const m = this.picker;
-    let items;
-    if (m.tab === 'parks') {
-      items = LINES.map((l) => ({ id: l.id, name: l.name, mood: l.mood, sub: `Park ${l.num} · ${l.style} · ${l.features.length} feature${l.features.length === 1 ? '' : 's'}`, official: true }));
-    } else if (m.tab === 'mine') {
-      const q = m.query.toLowerCase();
-      items = loadMyParks().filter((p) => !q || p.name.toLowerCase().includes(q))
-        .map((p) => ({ id: p.id, name: p.name, mood: p.mood, sub: `Your park · ${p.features.length} feature${p.features.length === 1 ? '' : 's'}`, spec: p, author: '' }));
-    } else if (m.rows === null) {
-      return '<li class="fr__empty mono">Loading parks …</li>';
-    } else {
-      items = m.rows.map((r) => ({ id: r.id, name: r.name, mood: r.mood, sub: `by ${r.author || '—'} · ${r.features} feature${r.features === 1 ? '' : 's'}`, spec: r.spec, author: r.author || '' }));
-    }
-    m.items = new Map(items.map((it) => [it.id, it]));
-    if (!items.length) {
-      return `<li class="fr__empty mono">${esc(m.tab === 'mine' ? 'You have not built a park yet. Open the Park Builder from Home.' : m.error || (m.query ? 'No park found.' : 'No community parks yet.'))}</li>`;
-    }
-    return items.map((it) => {
-      const mood = MOODS[it.mood] || MOODS.golden;
-      const on = it.id === m.current;
-      return `<li class="fr-row pt-row pt-pick${on ? ' is-active' : ''}">
-        <span class="fr-avatar" style="--av:${mood.ui.a}">${esc((it.name || '?')[0])}</span>
-        <span><span class="fr-row__name">${esc(it.name)}</span><span class="fr-row__meta mono">${esc(it.sub)} · ${esc(mood.label)}</span></span>
-        <span class="fr-row__btns">${on ? '<span class="chip chip--small pt__full mono">Selected</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pt-pick-item" data-id="${esc(it.id)}">Pick</button>`}</span>
-      </li>`;
-    }).join('');
-  }
-
-  async _loadPicker() {
-    const m = this.picker;
-    if (!m || m.tab !== 'community') { this._renderPicker(); return; }
-    const seq = (m.seq = (m.seq || 0) + 1);
-    m.rows = null;
-    this._renderPicker();
-    const r = await auth.communityParks(40, m.query);
-    if (this.picker !== m || m.seq !== seq) return;
-    m.rows = r.parks || [];
-    m.error = r.ok ? '' : r.error;
-    this._renderPicker();
-  }
+  closePicker() {}
 
   _homeHtml() {
     const park = this.parkId || this.menu.lineId;
@@ -429,35 +367,6 @@ export class PartyView {
         if (el.dataset.key === 'pt-park' && !party.isHost) return;
         this._openPicker(el.dataset.key, el.dataset.key === 'pt-park' ? party.parkId : this.parkId || this.menu.lineId);
         break;
-      case 'pt-pick-tab':
-        if (!this.picker) return;
-        this.picker.tab = el.dataset.key;
-        this._loadPicker();
-        break;
-      case 'pt-pick-close':
-        this.closePicker();
-        break;
-      case 'pt-pick-item': {
-        const m = this.picker;
-        const it = m && m.items && m.items.get(id);
-        if (!it) return;
-        let lineId = it.id;
-        if (!it.official) {
-          const spec = cleanSpec({ ...it.spec, id: it.id, author: it.author || '' });
-          if (!spec) { this._msg('This park could not be loaded.', 'bad'); return; }
-          toLine(spec);
-          lineId = spec.id;
-        }
-        this.closePicker();
-        if (m.action === 'pt-park') {
-          await party.changePark(lineId);
-        } else {
-          this.parkId = lineId;
-          this._renderBody();
-          this._renderLineup();
-        }
-        break;
-      }
       case 'pt-reload':
         this.open = null;
         this._renderBody();
@@ -529,7 +438,6 @@ export class PartyView {
   /** In der Session: Park der Session in Menü und Szene übernehmen */
   _enterPark() {
     this.invited.clear();
-    if (this.picker) this.closePicker();
     this._showPartyPark();
     this.render();
   }
@@ -561,7 +469,7 @@ export class PartyView {
 //   Fragt alle 8 s nach (nur angemeldet und ohne eigene Session).
 // ==========================================================================
 
-const POLL = 8000;
+const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
 
 class InviteWatcher {
   constructor(view) {
@@ -595,6 +503,7 @@ class InviteWatcher {
   }
 
   async poll() {
+    if (document.hidden) return; // Tab im Hintergrund: nicht fragen
     if (!auth.signedIn || party.session || this._busy) { this.pending = []; this._badge(); return; }
     this._busy = true;
     try { this.take(await party.listOpen()); } finally { this._busy = false; }

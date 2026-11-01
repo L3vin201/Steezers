@@ -92,9 +92,13 @@ class Auth {
     // Statistiken: nach Änderungen gebündelt hochladen
     stats.subscribe((data) => {
       if (!this.signedIn || this._applying) return;
-      clearTimeout(this._statsTimer);
-      this._statsTimer = setTimeout(() => this._saveStats(data), 2500);
+      // höchstens einmal pro Minute hochladen (Tab zu: sofort) – schont das Supabase-Kontingent
+      this._statsData = data;
+      if (this._statsTimer) return;
+      const wait = Math.max(3000, 60000 - (Date.now() - (this._statsAt || 0)));
+      this._statsTimer = setTimeout(() => this._flushStats(), wait);
     });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this._flushStats(); });
     window.addEventListener('steezers:best', (e) => {
       if (!this.signedIn) return;
       const { lineId, score } = e.detail;
@@ -102,6 +106,16 @@ class Auth {
         this._update({ bests: { ...this.profile.bests, [lineId]: score } });
       }
     });
+  }
+
+  _flushStats() {
+    clearTimeout(this._statsTimer);
+    this._statsTimer = 0;
+    if (!this._statsData || !this.signedIn) return;
+    this._statsAt = Date.now();
+    const d = this._statsData;
+    this._statsData = null;
+    this._saveStats(d);
   }
 
   async _setUser(user) {
@@ -268,6 +282,26 @@ class Auth {
     const { data, error } = await q.order('created_at', { ascending: false }).limit(limit);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Community parks are not set up yet.' : error.message, parks: [] };
     return { ok: true, parks: data || [] };
+  }
+
+  /**
+   * Rangliste eines Parks: bester Run jedes Fahrers.
+   * Nutzt die Funktion park_leaderboard (schema.sql); fehlt sie noch, wird
+   * aus den Profilen sortiert (für wenige Fahrer gut genug).
+   */
+  async parkLeaderboard(parkId, limit = 50) {
+    if (!this.client) await this.ready;
+    if (!this.client) return { ok: false, error: 'Leaderboards are switching on soon.', rows: [] };
+    const { data, error } = await this.client.rpc('park_leaderboard', { park: parkId, lim: limit });
+    if (!error) return { ok: true, rows: data || [] };
+    const r = await this.client.from('profiles').select('id, username, rider_no, outfit, bests').limit(1000);
+    if (r.error) return { ok: false, error: r.error.message, rows: [] };
+    const rows = (r.data || [])
+      .map((p) => ({ id: p.id, username: p.username, rider_no: p.rider_no, outfit: p.outfit, score: Math.round(Number((p.bests || {})[parkId]) || 0) }))
+      .filter((p) => p.score > 0)
+      .sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
+      .slice(0, limit);
+    return { ok: true, rows };
   }
 
   async unpublishPark(id) {

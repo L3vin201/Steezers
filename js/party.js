@@ -21,13 +21,13 @@ const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
 // Supabase lässt pro Spieler nur eine begrenzte Zahl Nachrichten pro Sekunde durch.
 // Wer darüber liegt, wird gedrosselt: seine Nachrichten kommen nicht mehr an.
 // Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.
-const SEND_EVERY = 0.16;        // s zwischen Positions-Updates beim Fahren
+const SEND_EVERY = 0.2;         // s zwischen Positions-Updates beim Fahren (5/s)
 const SEND_IDLE = 1;            // s zwischen Updates in Pause / Lift
-const STATUS_POLL = 6000;       // ms: Mitglieder prüfen in der Datenbank, ob die Session noch läuft
-const HEARTBEAT = 10000;        // ms: Host hält die Session in der Liste frisch
-const STALE = 35000;            // ms: ohne Lebenszeichen vom Host gilt die Session als tot
+const STATUS_POLL = 15000;      // ms: Mitglieder prüfen in der Datenbank, ob die Session noch läuft
+const HEARTBEAT = 20000;        // ms: Host hält die Session in der Liste frisch
+const STALE = 60000;            // ms: ohne Lebenszeichen vom Host gilt die Session als tot
 const GRACE = 12000;            // ms: kurz weg (Verbindung wackelt) → noch nicht aus der Lobby werfen
-const RETRACK = 15000;          // ms: eigene Anwesenheit regelmässig neu melden
+const RETRACK = 30000;          // ms: eigene Anwesenheit regelmässig neu melden
 const SAVE_KEY = 'steezers.party.v1'; // aktuelle Session (nach dem Neuladen wieder beitreten)
 export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
@@ -334,6 +334,9 @@ class PartyService {
   /** Pro Frame im Spiel: eigene Position an die anderen senden (~10/s) */
   tick(dt, game) {
     if (!this.active || this.state === 'lobby' || !game) return;
+    // Niemand sonst im Park? Dann nichts senden (spart Supabase-Nachrichten –
+    // im Gratis-Plan gibt es nur 2 Mio. pro Monat)
+    if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away)) { this._sendT = SEND_EVERY; return; }
     this._sendT += dt;
     const lift = game.phase === 'lift' || game.phase === 'toLift';
     if (this._sendT < (lift || this.state === 'paused' ? SEND_IDLE : SEND_EVERY)) return;
