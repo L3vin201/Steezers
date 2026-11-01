@@ -16,7 +16,12 @@ import { cleanSpec, toLine } from './parkbuilder.js';
 import { captureRig } from './remote.js';
 
 const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
-const SEND_EVERY = 0.1;         // s zwischen Positions-Updates
+// Supabase lässt pro Spieler nur eine begrenzte Zahl Nachrichten pro Sekunde durch.
+// Wer darüber liegt, wird gedrosselt: seine Nachrichten kommen nicht mehr an.
+// Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.
+const SEND_EVERY = 0.16;        // s zwischen Positions-Updates beim Fahren
+const SEND_IDLE = 1;            // s zwischen Updates in Pause / Lift
+const STATUS_POLL = 6000;       // ms: Mitglieder prüfen in der Datenbank, ob die Session noch läuft
 const HEARTBEAT = 10000;        // ms: Host hält die Session in der Liste frisch
 const STALE = 35000;            // ms: ohne Lebenszeichen vom Host gilt die Session als tot
 const GRACE = 12000;            // ms: kurz weg (Verbindung wackelt) → noch nicht aus der Lobby werfen
@@ -146,6 +151,8 @@ class PartyService {
     this._onVisible = () => { if (!document.hidden && this._channel === ch) this._track(); };
     document.addEventListener('visibilitychange', this._onVisible);
     this._watch = setInterval(() => this._checkHost(), 1000);
+    // Sicherheitsnetz, falls eine Nachricht verloren geht: Status und Park aus der Datenbank
+    if (!this.isHost) this._statusTimer = setInterval(() => this._pollStatus(), STATUS_POLL);
     if (this.isHost) {
       this._heartbeat();
       this._beatTimer = setInterval(() => this._heartbeat(), HEARTBEAT);
@@ -238,6 +245,21 @@ class PartyService {
     this._emit('members');
   }
 
+  async _pollStatus() {
+    if (!this.active || this.isHost || this._polling) return;
+    this._polling = true;
+    try {
+      const id = this.session.id;
+      const { data } = await auth.client.from('party_sessions').select('*').eq('id', id);
+      const row = data && data[0];
+      if (!this.active || !this.session || this.session.id !== id) return;
+      if (!row || row.status !== 'open') this._finish('ended');
+      else if (row.park !== this.session.park) this._onPark({ park: row.park, park_spec: row.park_spec });
+    } catch (err) { /* nächster Versuch */ } finally {
+      this._polling = false;
+    }
+  }
+
   _checkHost() {
     if (!this.active || this.isHost) return;
     // Presence meldet nur Änderungen: solange der Host in der Liste steht, ist er da
@@ -268,7 +290,8 @@ class PartyService {
   tick(dt, game) {
     if (!this.active || this.state === 'lobby' || !game) return;
     this._sendT += dt;
-    if (this._sendT < SEND_EVERY) return;
+    const lift = game.phase === 'lift' || game.phase === 'toLift';
+    if (this._sendT < (lift || this.state === 'paused' ? SEND_IDLE : SEND_EVERY)) return;
     this._sendT = 0;
     // Im Lift: für die anderen unsichtbar, bis man oben wieder rauskommt
     if (game.phase === 'lift' || game.phase === 'toLift') {
@@ -324,7 +347,7 @@ class PartyService {
     const spec = def.custom ? def._spec || null : null;
     this.session = { ...this.session, park: lineId, park_spec: spec };
     await auth.client.from('party_sessions').update({ park: lineId, park_spec: spec }).eq('id', this.session.id);
-    this._channel.send({ type: 'broadcast', event: 'park', payload: { park: lineId, park_spec: spec } });
+    try { await this._channel.send({ type: 'broadcast', event: 'park', payload: { park: lineId, park_spec: spec } }); } catch (err) { /* Mitglieder holen den Park sonst aus der Datenbank */ }
     this._resetBoard();
     this._emit('park');
   }
@@ -354,8 +377,12 @@ class PartyService {
   async leave() {
     if (!this.session) return;
     if (this.isHost) {
-      this._channel && this._channel.send({ type: 'broadcast', event: 'end', payload: { reason: 'ended' } });
-      await auth.client.from('party_sessions').update({ status: 'ended' }).eq('id', this.session.id);
+      // erst die Datenbank (Mitglieder prüfen sie regelmässig), dann die Nachricht abwarten
+      await auth.client.from('party_sessions').update({ status: 'ended' }).eq('id', this.session.id).then(() => {}, () => {});
+      if (this._channel) {
+        try { await this._channel.send({ type: 'broadcast', event: 'end', payload: { reason: 'ended' } }); } catch (err) { /* */ }
+        await new Promise((r) => setTimeout(r, 300));
+      }
       this._finish('ended', true);
     } else {
       await this._close();
@@ -390,6 +417,7 @@ class PartyService {
     clearInterval(this._watch);
     clearInterval(this._beatTimer);
     clearInterval(this._retrack);
+    clearInterval(this._statusTimer);
     clearInterval(this._graceTimer);
     this._graceTimer = 0;
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
