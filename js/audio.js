@@ -84,12 +84,25 @@ class AudioEngine {
     const list = this.buffers && this.buffers[name];
     if (!list) return false;
     const src = this.ctx.createBufferSource();
-    src.buffer = list[Math.floor(Math.random() * list.length)];
-    src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
+    // nie zweimal hintereinander dieselbe Variante
+    this._last = this._last || {};
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === this._last[name]) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    this._last[name] = i;
+    src.buffer = list[i];
+    src.playbackRate.value = rate * (0.92 + Math.random() * 0.16);
+    // leicht andere Klangfarbe und Lautstärke bei jedem Mal
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 5000 + Math.random() * 9000;
+    f.Q.value = 0.5;
     const g = this.ctx.createGain();
-    g.gain.value = gain;
-    src.connect(g).connect(this.sfx);
-    src.start();
+    g.gain.value = gain * (0.85 + Math.random() * 0.25);
+    const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    let node = src.connect(f).connect(g);
+    if (pan) { pan.pan.value = (Math.random() - 0.5) * 0.3; node = node.connect(pan); }
+    node.connect(this.sfx);
+    src.start(this.ctx.currentTime + Math.random() * 0.008);
     return true;
   }
 
@@ -161,14 +174,36 @@ class AudioEngine {
       return src;
     };
 
-    // Fahrtwind: tiefes Rauschen, wird mit dem Tempo lauter und heller
+    // Fahrtwind: zwei Schichten, links und rechts getrennt (Breite im Kopfhörer)
+    //  - tiefes Rauschen (Wind am Helm), wird mit dem Tempo lauter
+    //  - helles Pfeifen/Zischen, bekommt Böen und dreht bei Spins mit
+    this.windCh = [-0.7, 0.7].map((pan) => {
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 260;
+      low.Q.value = 0.5;
+      const lowG = ctx.createGain();
+      lowG.gain.value = 0;
+      const high = ctx.createBiquadFilter();
+      high.type = 'bandpass';
+      high.frequency.value = 900;
+      high.Q.value = 0.8;
+      const highG = ctx.createGain();
+      highG.gain.value = 0;
+      const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+      if (out.pan) out.pan.value = pan;
+      const src = loop();
+      src.connect(low).connect(lowG).connect(out);
+      src.connect(high).connect(highG).connect(out);
+      out.connect(this.sfx);
+      return { low, lowG, high, highG, gust: 0, gustV: 0 };
+    });
+    this.spinPhase = 0;
+    this._rideT = ctx.currentTime;
+    // alter Pfad (Fallback), bleibt stumm
     this.rideWindFilter = ctx.createBiquadFilter();
-    this.rideWindFilter.type = 'bandpass';
-    this.rideWindFilter.frequency.value = 400;
-    this.rideWindFilter.Q.value = 0.6;
     this.rideWind = ctx.createGain();
     this.rideWind.gain.value = 0;
-    loop().connect(this.rideWindFilter).connect(this.rideWind).connect(this.sfx);
 
     // Ski auf Schnee: helles Zischen, stärker beim Carven/Rutschen
     this.rideSkiFilter = ctx.createBiquadFilter();
@@ -221,16 +256,16 @@ class AudioEngine {
     if (!this.ctx || !this.rideWind) return;
     const t = this.ctx.currentTime;
     const k = 0.06;
+    const dt = Math.min(0.1, Math.max(0, t - this._rideT));
+    this._rideT = t;
     if (!state) {
-      this.rideWind.gain.setTargetAtTime(0, t, 0.15);
+      for (const W of this.windCh) { W.lowG.gain.setTargetAtTime(0, t, 0.15); W.highG.gain.setTargetAtTime(0, t, 0.15); }
       this.rideSki.gain.setTargetAtTime(0, t, 0.1);
       for (const g of Object.values(this.grind)) g.out.gain.setTargetAtTime(0, t, 0.08);
       if (this.loopGains) for (const L of Object.values(this.loopGains)) L.g.gain.setTargetAtTime(0, t, 0.08);
       return;
     }
-    const v = Math.min(1, state.speed / 22);
-    this.rideWind.gain.setTargetAtTime(v * v * 0.55 + (state.air ? 0.05 : 0), t, k);
-    this.rideWindFilter.frequency.setTargetAtTime(300 + v * 900, t, k);
+    this._wind(state, dt, t);
     const ski = state.ground ? Math.min(1, state.speed / 10) * (0.08 + state.skid * 0.45) : 0;
     if (this.loopGains) {
       // berechnete Schleifen statt Rauschfilter
@@ -255,6 +290,30 @@ class AudioEngine {
       g.out.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
       g.lfo.frequency.setTargetAtTime(6 + state.speed * 1.4, t, k);
     }
+  }
+
+  /** Fahrtwind pro Frame: Tempo, Böen (Zufallsbewegung je Ohr), Luft und Spins */
+  _wind(state, dt, t) {
+    const v = Math.min(1, state.speed / 24);
+    const air = state.air ? 1 : 0;
+    // Spin/Flip: der Wind "dreht" mit – pro halber Drehung ein Wusch
+    const rot = Math.abs(state.spin || 0) + Math.abs(state.flip || 0) * 0.8;
+    this.spinPhase += rot * dt;
+    const whoosh = air ? Math.min(1, rot / 6) * Math.pow(Math.abs(Math.sin(this.spinPhase)), 3) : 0;
+    this.windCh.forEach((W, i) => {
+      // Böen: gedämpfte Zufallsbewegung, beide Ohren leicht verschieden
+      W.gustV += ((Math.random() - 0.5) * 6 - W.gust * 1.6 - W.gustV * 1.2) * dt;
+      W.gust = Math.max(-0.6, Math.min(0.6, W.gust + W.gustV * dt));
+      const g = 1 + W.gust * (0.35 + v * 0.3);
+      const side = i === 0 ? Math.cos(this.spinPhase) : -Math.cos(this.spinPhase);
+      const lowGain = (v * v * 0.5 + air * v * 0.12) * g;
+      const highGain = (Math.pow(v, 2.4) * 0.22 + air * (0.04 + v * 0.1) + whoosh * (0.18 + side * 0.08)) * g;
+      W.lowG.gain.setTargetAtTime(lowGain, t, 0.08);
+      W.highG.gain.setTargetAtTime(highGain, t, 0.05);
+      W.low.frequency.setTargetAtTime(180 + v * 260 + W.gust * 60, t, 0.1);
+      W.high.frequency.setTargetAtTime(650 + v * 1100 + air * 300 + whoosh * 900 + W.gust * 280, t, 0.06);
+      W.high.Q.setTargetAtTime(0.7 + v * 1.4, t, 0.2);
+    });
   }
 
   /**
@@ -422,11 +481,13 @@ class AudioEngine {
         this._crunch(0.05, 0.9, 26, 0.07);
         this._noiseBurst({ dur: 0.9, gain: 0.12, type: 'bandpass', freq: 1400, toFreq: 500, q: 0.8, at: 0.2 }); // Rutschen
         break;
-      case 'trick':
-        // Kurzer Zweiklang, wenn ein Trick zählt
-        this._tone({ type: 'triangle', from: 660, dur: 0.09, gain: 0.07 });
-        this._tone({ type: 'triangle', from: 990, dur: 0.12, gain: 0.07, at: 0.07 });
+      case 'trick': {
+        // Kurzer Zweiklang, wenn ein Trick zählt (jedes Mal minimal anders gestimmt)
+        const j = 0.97 + Math.random() * 0.06;
+        this._tone({ type: 'triangle', from: 660 * j, dur: 0.09, gain: 0.065 });
+        this._tone({ type: 'triangle', from: 990 * j, dur: 0.12, gain: 0.065, at: 0.07 });
         break;
+      }
       case 'bank':
         // Combo gutgeschrieben: drei aufsteigende Töne
         [660, 880, 1320].forEach((f, i) => this._tone({ type: 'triangle', from: f, dur: 0.12, gain: 0.08, at: i * 0.07 }));
