@@ -57,16 +57,19 @@ export const TUNING = {
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 5.0,         // rad/s (~290°/s) solange A/D gehalten wird
+  spinMax: 6.5,         // rad/s (~370°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
   spinAccel: 24,        // wie schnell die Drehung anläuft
   flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
   flipAccel: 18,
-  stopAccel: 30,        // Loslassen: Drehung stoppt so schnell auf der nächsten Stellung
+  stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
+  openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
+  flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
   airDrag: 0.0025,
   // Landung
-  landYaw: THREE.MathUtils.degToRad(50),
-  landPitch: THREE.MathUtils.degToRad(45),
+  landYaw: THREE.MathUtils.degToRad(40),
+  landPitch: THREE.MathUtils.degToRad(35),
+  railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
   hardImpact: 15,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s)
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
@@ -1930,11 +1933,14 @@ export class Player {
       const max = cap * (1 + 0.6 * this._windup);
       this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
-    } else {
-      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, T.snapBack);
+    } else if (this._spinGoal != null) {
+      // Pop-Begrenzung: genau auf der erlaubten Stellung stoppen
       const cap = this._spinCap || T.spinMax;
       const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -cap, cap);
       this.spinVel = approach(this.spinVel, want, T.stopAccel * (cap / T.spinMax) * dt);
+    } else {
+      // losgelassen: mit Schwung weiter, Arme öffnen bremst – kein Einrasten
+      this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
     this.spin += this.spinVel * dt;
 
@@ -1942,9 +1948,8 @@ export class Player {
       this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
       this._flipGoal = null;
     } else {
-      if (this._flipGoal == null) this._flipGoal = snapGoal(this.flip, this.flipVel, TAU, T.snapBack);
-      const want = THREE.MathUtils.clamp((this._flipGoal - this.flip) * 6, -T.flipMax, T.flipMax);
-      this.flipVel = approach(this.flipVel, want, T.stopAccel * dt);
+      // losgelassen: Körper strecken bremst den Flip – kein Einrasten
+      this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
     }
     this.flip += this.flipVel * dt;
 
@@ -2162,6 +2167,7 @@ export class Player {
   // ------------------------------------------------------------------------
 
   _tryLockRail() {
+    const T = TUNING;
     const last = this._lastRail;
     for (const r of this.park.rails) {
       // gerade verlassenes Stück kurz sperren, das nächste (Gap) sofort frei
@@ -2188,9 +2194,12 @@ export class Player {
       // 0 = 50-50, ±90° = Boardslide, 180° = Switch 50-50
       const railYaw = Math.atan2(-r.dir.x, -r.dir.z);
       const facing = wrapAngle((this.switch ? Math.PI : 0) + (this.state === 'air' ? this.spin : 0) + wrapAngle(this.heading - railYaw));
-      // ganz nahe an einer Viertelstellung: sauber ausrichten
-      const snap = wrapAngle(Math.round(facing / (Math.PI / 2)) * (Math.PI / 2));
-      const orient = Math.abs(wrapAngle(facing - snap)) < 0.15 ? snap : facing;
+      // kopfüber / mitten im Flip auf die Rail: Sturz statt Einrasten
+      if (this.state === 'air' && Math.abs(wrapAngle(this.flip)) > T.railFlipMax) {
+        this._crash('flip');
+        return true;
+      }
+      const orient = facing;   // genau so, wie man aufkommt (kein Ausrichten)
       // Aus einem Spin heraus aufgesprungen: 90 / 270 / 450 On
       const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
@@ -2283,9 +2292,8 @@ export class Player {
         this._railSpun += Math.abs(this.railTarget - this.railOrient);
         this.events.push({ type: 'railSwap', kind: r.kind });
       } else {
-        // nach freiem Drehen: nur ausrichten, wenn sehr nahe an einer Viertelstellung
-        const snap = Math.round(this.railOrient / Q) * Q;
-        this.railTarget = Math.abs(snap - this.railOrient) < 0.18 ? snap : this.railOrient;
+        // nach freiem Drehen: Stellung bleibt genau so (kein Ausrichten)
+        this.railTarget = this.railOrient;
       }
     }
     this._railPressDir = pressing ? Math.sign(c.steer) : 0;
@@ -2362,10 +2370,9 @@ export class Player {
     // dreht man ohne Eingabe 90° zurück nach vorne (90 Out), mit A/D z. B. 270 Out
     this.spin = orient;
     this._spinStart = orient;
-    this._spinGoal = Math.abs(Math.abs(orient) - Math.PI / 2) < 0.1 ? 0 : snapGoal(orient, 0, Math.PI, 0);
-    // Schon mit Schwung in die Gegendrehung starten: auch kurze Abgänge
-    // (Ende einer Down-Rail) reichen, um sauber gerade zu landen
-    if (this._spinGoal !== orient) this.spinVel = Math.sign(this._spinGoal - orient) * T.spinMax;
+    // kein automatisches Zurückdrehen: aus dem Boardslide selbst rausdrehen (A/D)
+    this._spinGoal = null;
+    this.spinVel = 0;
   }
 
   _keepInBounds(dt = 1 / 120) {
