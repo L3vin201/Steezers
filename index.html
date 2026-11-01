@@ -57,7 +57,7 @@
           </span>
           <span class="card__top mono"><span class="card__chip" id="hub-park-num">Park 01</span><span id="hub-park-mood">Golden Hour</span></span>
           <span class="card__title" id="hub-park-name">Grauhorn</span>
-          <span class="card__meta mono"><span id="hub-park-info">Mixed · 5 features</span><span class="card__link">Change park →</span></span>
+          <span class="card__meta mono"><span id="hub-park-info">Mixed · 5 features</span><span class="card__link">Change park</span></span>
         </button>
 
         <button class="menu__item card card--locker" data-action="locker" style="--i:1">
@@ -80,13 +80,12 @@
         <button class="menu__item card card--ride" data-action="drive" style="--i:3">
           <span class="card__title">Drop in</span>
           <span class="card__meta mono"><span id="hub-ride-sub">Grauhorn · Golden Hour</span> <span class="keycap">Enter</span></span>
-          <span class="card__arrow" aria-hidden="true">↗</span>
         </button>
 
         <div class="hub__chips">
           <button class="menu__item chip" data-action="settings" style="--i:4">Settings</button>
           <button class="menu__item chip" data-action="builder" style="--i:5">Park Builder <span class="tag">New</span></button>
-          <button class="menu__item chip is-locked" data-action="locked" aria-disabled="true" style="--i:6">Community <span class="tag">Soon</span></button>
+          <button class="menu__item chip" data-action="community" style="--i:6">Community</button>
         </div>
       </nav>
 
@@ -140,24 +139,10 @@
           <button class="menu__item card card--ride card--small" data-action="drive" style="--i:3">
             <span class="card__title">Drop in</span>
             <span class="card__meta mono"><span>Ride this park</span> <span class="keycap">Enter</span></span>
-            <span class="card__arrow" aria-hidden="true">↗</span>
           </button>
-          <button class="menu__item chip" data-action="back" style="--i:4">← Back</button>
+          <button class="menu__item chip" data-action="back" style="--i:4">Back</button>
         </div>
-        <button class="menu__item chip map__community" data-action="cp-open" style="--i:5">★ Community parks</button>
-      </aside>
-      <!-- Community- und eigene Parks -->
-      <aside class="cp" id="cp" hidden>
-        <header class="cp__head">
-          <h3 class="cp__title">Community parks</h3>
-          <button class="menu__item chip chip--small" data-action="cp-close">✕</button>
-        </header>
-        <div class="cp__tabs">
-          <button class="menu__item chip chip--small is-on" data-action="cp-tab" data-key="community">Community</button>
-          <button class="menu__item chip chip--small" data-action="cp-tab" data-key="mine">My parks</button>
-          <button class="menu__item chip chip--small chip--ok" data-action="cp-build">+ Build</button>
-        </div>
-        <ul class="cp__list" id="cp-list"></ul>
+        <button class="menu__item chip map__community" data-action="community" style="--i:5">Community parks</button>
       </aside>
     </section>
 
@@ -174,7 +159,6 @@
             <button class="menu__item card card--ride card--small" data-action="fr-signin">
               <span class="card__title">Sign in</span>
               <span class="card__meta mono">Free account · takes ten seconds</span>
-              <span class="card__arrow" aria-hidden="true">↗</span>
             </button>
           </div>
 
@@ -212,6 +196,25 @@
           </article>
 
         </div>
+      </div>
+    </section>
+
+    <section class="screen screen--community" data-screen="community" aria-label="Community parks" hidden>
+      <div class="cm">
+        <header class="cm__head">
+          <div>
+            <span class="acc__eyebrow mono">Built by riders</span>
+            <h2 class="acc__title cm__title">Community parks</h2>
+          </div>
+          <div class="cm__tools">
+            <input class="cm__search" id="cm-query" type="search" placeholder="Search park or rider" autocomplete="off" spellcheck="false" aria-label="Search">
+            <div class="cm__tabs">
+              <button class="menu__item chip chip--small is-on" data-action="cm-tab" data-key="community">Community</button>
+              <button class="menu__item chip chip--small" data-action="cm-tab" data-key="mine">My parks</button>
+            </div>
+          </div>
+        </header>
+        <div class="cm__grid" id="cm-grid"></div>
       </div>
     </section>
 
@@ -253,7 +256,6 @@
               <button class="menu__item card card--ride card--small acc__submit" type="submit" data-action="acc-submit">
                 <span class="card__title" id="acc-submit-label">Create account</span>
                 <span class="card__meta mono"><span id="acc-submit-sub">Free · takes ten seconds</span></span>
-                <span class="card__arrow" aria-hidden="true">↗</span>
               </button>
             </form>
           </div>
@@ -393,7 +395,7 @@
         <div class="boards" id="boards" tabindex="-1"></div>
         <div class="rows rows--tail">
           <button class="row row--action" data-action="back">
-            <span class="row__num">←</span><span class="row__label">Back</span>
+            <span class="row__num"></span><span class="row__label">Back</span>
           </button>
         </div>
       </div>
@@ -415,6 +417,18 @@
       </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
+
+    <!-- ============ BESTÄTIGEN (Löschen, Entfernen …) ============ -->
+    <div class="confirm" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" hidden>
+      <div class="confirm__box">
+        <p class="confirm__text" id="confirm-text"></p>
+        <p class="confirm__sub mono" id="confirm-sub"></p>
+        <div class="confirm__btns">
+          <button class="chip confirm__btn" data-confirm="no">Cancel</button>
+          <button class="chip chip--ok confirm__btn confirm__btn--yes" data-confirm="yes">Delete</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ============ JETZT LÄUFT (Soundtrack) ============ -->
     <div class="np" id="np" aria-live="polite">

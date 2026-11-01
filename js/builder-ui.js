@@ -11,7 +11,7 @@
 import { MOODS, lineById } from './lines.js';
 import {
   SHAPES, SHAPE_KEYS, CATALOG, GROUPS, laneX, footprint, fit, nearestFree, snap,
-  toLine, newSpec, saveMyPark, loadMyParks, deleteMyPark, rememberSelected,
+  toLine, newSpec, saveMyPark, loadMyParks, deleteMyPark, rememberSelected, centerOf,
 } from './parkbuilder.js';
 import { K } from './lines.js';
 import { auth } from './auth.js';
@@ -19,13 +19,6 @@ import { audio } from './audio.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const isKicker = (k) => k.startsWith('kicker');
-
-/** Pistenmitte wie im Spiel (park.js: rawCenter), ohne Glättung */
-function centerOf(shape, d) {
-  let x = 0;
-  for (const [amp, len, phase] of shape.curve) x += amp * (Math.sin((d / len) * Math.PI * 2 + phase) - Math.sin(phase));
-  return x;
-}
 
 export class BuilderView {
   constructor(screen, menu) {
@@ -89,7 +82,7 @@ export class BuilderView {
         <span class="acc__eyebrow mono">Park Builder</span>
         <h2 class="acc__title">Your parks</h2>
         <button class="menu__item card card--ride card--small" data-action="pb-new">
-          <span class="card__title">New park</span><span class="card__meta mono">Name · mood · slope · build</span><span class="card__arrow" aria-hidden="true">+</span>
+          <span class="card__title">New park</span><span class="card__meta mono">Name · mood · slope · build</span>
         </button>
         <ul class="pb-list">
           ${parks.map((p) => `
@@ -115,7 +108,7 @@ export class BuilderView {
         <p class="pb-msg mono" id="pb-msg">${esc(this.msg)}</p>
         <div class="pb-nav">
           <button class="menu__item chip" data-action="pb-cancel">Cancel</button>
-          <button class="menu__item chip chip--ok" data-action="pb-name-next">Next →</button>
+          <button class="menu__item chip chip--ok" data-action="pb-name-next">Next</button>
         </div>
       </div>`;
   }
@@ -133,8 +126,8 @@ export class BuilderView {
           </button>`).join('')}
         </div>
         <div class="pb-nav">
-          <button class="menu__item chip" data-action="pb-back">← Back</button>
-          <button class="menu__item chip chip--ok" data-action="pb-next">Next →</button>
+          <button class="menu__item chip" data-action="pb-back">Back</button>
+          <button class="menu__item chip chip--ok" data-action="pb-next">Next</button>
         </div>
       </div>`;
   }
@@ -169,8 +162,8 @@ export class BuilderView {
         </div>
         ${this.spec.features.length ? '<p class="pb-msg mono">Features that no longer fit on the new slope are removed.</p>' : ''}
         <div class="pb-nav">
-          <button class="menu__item chip" data-action="pb-back">← Back</button>
-          <button class="menu__item chip chip--ok" data-action="pb-next">Start building →</button>
+          <button class="menu__item chip" data-action="pb-back">Back</button>
+          <button class="menu__item chip chip--ok" data-action="pb-next">Start building</button>
         </div>
       </div>`;
   }
@@ -201,18 +194,18 @@ export class BuilderView {
               <b>${c.label}</b>
               <span class="mono">${['Left', 'Center', 'Right'][sel.lane + 1]} lane · at ${sel.d} m${isKicker(sel.k) ? '' : ` · ${sel.len} m long`}</span>
               <div class="pb-row__btns">
-                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="-1">← Lane</button>
-                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="1">Lane →</button>
+                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="-1">Left lane</button>
+                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="1">Right lane</button>
                 ${isKicker(sel.k) ? '' : `<button class="menu__item chip chip--small" data-action="pb-len" data-key="-2">Shorter</button><button class="menu__item chip chip--small" data-action="pb-len" data-key="2">Longer</button>`}
                 <button class="menu__item chip chip--small" data-action="pb-remove">Delete</button>
               </div>
-              <span class="pb-hint mono">Drag it, or use ↑↓ ←→ · Del</span>`
+              <span class="pb-hint mono">Drag it, or use the arrow keys · Del</span>`
     : `<span class="pb-hint mono">${this.spec.features.length} features placed. Click one to move, resize or delete it.</span>`}
           </div>
           <p class="pb-msg mono" id="pb-msg">${esc(this.msg)}</p>
           <div class="pb-actions">
             <button class="menu__item card card--ride card--small" data-action="pb-test"${this.spec.features.length ? '' : ' disabled'}>
-              <span class="card__title">Test ride</span><span class="card__meta mono">Drop in and try it</span><span class="card__arrow" aria-hidden="true">↗</span>
+              <span class="card__title">Test ride</span><span class="card__meta mono">Drop in and try it</span>
             </button>
             <button class="menu__item chip chip--ok" data-action="pb-save">Save</button>
             <button class="menu__item chip" data-action="pb-publish">Share with community</button>
@@ -548,10 +541,14 @@ export class BuilderView {
         this.spec = loadMyParks().find((p) => p.id === id) || newSpec('');
         this.step = 'build'; this.sel = null; this.tool = null; this._scroll = 0;
         break;
-      case 'pb-delete':
+      case 'pb-delete': {
+        const park = loadMyParks().find((p) => p.id === id);
+        const ok = await this.menu.confirm(`Delete "${park ? park.name : 'this park'}"?`, { sub: 'It is also removed from the community. This cannot be undone.' });
+        if (!ok) return;
         deleteMyPark(id);
         if (auth.signedIn) auth.unpublishPark(id);
         break;
+      }
       case 'pb-ride': {
         const spec = loadMyParks().find((p) => p.id === id);
         if (spec) this._ride(spec, false);

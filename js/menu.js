@@ -14,7 +14,7 @@ import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
 import { BuilderView } from './builder-ui.js';
-import { CommunityPanel } from './community-ui.js';
+import { CommunityView } from './community-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { stats } from './stats.js';
 
@@ -34,6 +34,7 @@ const WIPE_LABELS = {
   account: 'Account',
   friends: 'Friends',
   builder: 'Park Builder',
+  community: 'Community',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -63,7 +64,7 @@ export class Menu {
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.friends, this);
     this.builderView = new BuilderView(this.screens.builder, this);
-    this.community = new CommunityPanel(this.screens.parks.querySelector('#cp'), this);
+    this.communityView = new CommunityView(this.screens.community, this);
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
     window.addEventListener('keydown', (e) => {
@@ -300,10 +301,10 @@ export class Menu {
     const action = el.dataset.action;
     const key = el.dataset.key;
 
-    // Community-Parks (Parkkarte)
-    if (action && action.startsWith('cp-')) {
+    // Community-Seite
+    if (action && action.startsWith('cm-')) {
       audio.play('tick');
-      this.community.action(action, el);
+      this.communityView.action(action, el);
       return;
     }
 
@@ -379,7 +380,8 @@ export class Menu {
         auth.signOut();
         break;
       case 'builder':
-        this.open('builder');
+      case 'community':
+        this.open(action);
         break;
       case 'account':
       case 'friends':
@@ -396,8 +398,9 @@ export class Menu {
         audio.play('confirm');
         break;
       case 'reset':
-        settings.reset();
-        audio.play('confirm');
+        this.confirm('Reset all settings?', { sub: 'Volume, graphics and camera go back to default.', ok: 'Reset' }).then((yes) => {
+          if (yes) settings.reset();
+        });
         break;
       case 'back':
         this.back();
@@ -405,6 +408,49 @@ export class Menu {
       default:
         break;
     }
+  }
+
+  /**
+   * Nachfrage vor Löschen / Entfernen. Promise<boolean>.
+   * Enter = bestätigen, Esc = abbrechen; Fokus liegt auf "Abbrechen".
+   */
+  confirm(text, { sub = '', ok = 'Delete' } = {}) {
+    const box = document.getElementById('confirm');
+    box.querySelector('#confirm-text').textContent = text;
+    box.querySelector('#confirm-sub').textContent = sub;
+    box.querySelector('.confirm__btn--yes').textContent = ok;
+    box.hidden = false;
+    const back = document.activeElement;
+    box.querySelector('[data-confirm="no"]').focus();
+    audio.play('tick');
+    return new Promise((resolve) => {
+      const done = (yes) => {
+        box.hidden = true;
+        box.removeEventListener('click', onClick);
+        window.removeEventListener('keydown', onKey, true);
+        if (back && back.focus) back.focus();
+        audio.play(yes ? 'confirm' : 'back');
+        resolve(yes);
+      };
+      const onClick = (e) => {
+        const b = e.target.closest('[data-confirm]');
+        if (b) done(b.dataset.confirm === 'yes');
+        else if (e.target === box) done(false);
+      };
+      const onKey = (e) => {
+        // Dialog schluckt alle Tasten, solange er offen ist
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape') { e.preventDefault(); done(false); }
+        else if (e.key === 'Enter') { e.preventDefault(); done(document.activeElement && document.activeElement.dataset.confirm === 'yes'); }
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab') {
+          e.preventDefault();
+          const btns = [...box.querySelectorAll('[data-confirm]')];
+          btns[(btns.indexOf(document.activeElement) + 1) % btns.length].focus();
+        }
+      };
+      box.addEventListener('click', onClick);
+      window.addEventListener('keydown', onKey, true);
+    });
   }
 
   _deny(el) {
@@ -619,6 +665,7 @@ export class Menu {
     const tab = name === 'locker' || name === 'account' || name === 'friends' ? name : 'home';
     if (name === 'friends') this.friendsView.refresh();
     if (name === 'builder') this.builderView.refresh();
+    if (name === 'community') this.communityView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
@@ -738,7 +785,7 @@ export class Menu {
     });
     const extra = [
       { action: 'random', label: 'Randomize', num: pad2(OUTFIT_KEYS.length + 1), minor: true },
-      { action: 'back', label: 'Back', num: '←' },
+      { action: 'back', label: 'Back', num: '' },
     ];
     extra.forEach((x, j) => {
       const btn = document.createElement('button');
@@ -964,7 +1011,7 @@ export class Menu {
 
     const extra = [
       { action: 'reset', label: 'Reset to default', num: pad2(SETTINGS_SCHEMA.length + 1), minor: true },
-      { action: 'back', label: 'Back', num: '←' },
+      { action: 'back', label: 'Back', num: '' },
     ];
     extra.forEach((x, j) => {
       const btn = document.createElement('button');

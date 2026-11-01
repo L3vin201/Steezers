@@ -255,12 +255,15 @@ class Auth {
   }
 
   /** Neueste Community-Parks (für alle lesbar, auch ohne Konto) */
-  async communityParks(limit = 60) {
+  async communityParks(limit = 60, query = '') {
     if (!this.client) await this.ready;
     if (!this.client) return { ok: false, error: 'Community parks are switching on soon.', parks: [] };
-    const { data, error } = await this.client.from('community_parks')
-      .select('id, owner, author, name, mood, shape, features, spec, created_at')
-      .order('created_at', { ascending: false }).limit(limit);
+    let q = this.client.from('community_parks')
+      .select('id, owner, author, name, mood, shape, features, spec, created_at');
+    // Suche: Parkname oder Ersteller
+    const term = query.replace(/[%_,()]/g, '').trim();
+    if (term) q = q.or(`name.ilike.%${term}%,author.ilike.%${term}%`);
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(limit);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Community parks are not set up yet.' : error.message, parks: [] };
     return { ok: true, parks: data || [] };
   }
