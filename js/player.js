@@ -53,7 +53,7 @@ export const TUNING = {
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
   popCharge: 1.7,       // zusätzlich bei voll geladen
   groundPopExtra: 1.2,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (für einen 360)
-  popSpinMax: 9.2,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
+  popSpinMax: 8.4,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
@@ -86,7 +86,7 @@ export const TUNING = {
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
-  railHeldDelay: 0.12,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
+  railHeldDelay: 0,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
@@ -1960,6 +1960,8 @@ export class Player {
     }
     this.spin += this.spinVel * dt;
     if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
+    // Drehung steht still → Richtung wieder frei
+    if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
 
     // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
     // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
@@ -1976,6 +1978,7 @@ export class Player {
     }
     this.flip += this.flipVel * dt;
     if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
+    if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
 
     // Landehilfe kurz vor dem Aufsetzen (fallend, nahe am Boden, Taste los):
     // Flips immer, Spins nur bei Kicker-Sprüngen – zieht sanft in die nächste
@@ -2260,8 +2263,11 @@ export class Player {
       this.railTarget = orient;
       this._railArmed = false;
       this._railSpun = 0;
-      this._railHold = 0;
-      this._railPressDir = 0;
+      // A/D schon gehalten (Spin aus der Luft): ohne Pause frei weiterdrehen
+      const heldSteer = this._prevSteer || 0;
+      this._railHold = heldSteer ? T.railTapTime + 0.01 : 0;
+      this._railPressDir = heldSteer ? Math.sign(heldSteer) : 0;
+      if (heldSteer) this._railArmed = true;
       this.railInfo = {
         spinIn,
         startOrient: orient,
