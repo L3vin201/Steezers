@@ -245,3 +245,20 @@ create policy "remove invite" on public.party_invites for delete using (
   auth.uid() = invitee
   or public.party_hosted_by(session_id, auth.uid())
 );
+
+-- ==========================================================================
+-- Rangliste pro Park: bester Run jedes Fahrers (aus profiles.bests)
+-- Funktioniert für offizielle und Community-Parks (Park-ID als Schlüssel).
+-- ==========================================================================
+create or replace function public.park_leaderboard(park text, lim int default 50)
+returns table (id uuid, username text, rider_no bigint, outfit jsonb, score int)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.username, p.rider_no, p.outfit, round((p.bests->>park)::numeric)::int as score
+  from public.profiles p
+  where p.bests ? park
+    and (p.bests->>park) ~ '^[0-9]+(\.[0-9]+)?$'
+    and (p.bests->>park)::numeric > 0
+  order by score desc, p.username
+  limit least(greatest(lim, 1), 100);
+$$;
+grant execute on function public.park_leaderboard(text, int) to anon, authenticated;

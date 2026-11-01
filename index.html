@@ -118,32 +118,32 @@
     </section>
 
     <!-- ============ PARKS (Karte) ============ -->
-    <section class="screen screen--parks" data-screen="parks" aria-label="Choose your park" hidden>
-      <div class="map" id="park-map"></div>
-      <header class="map__head">
-        <span class="map__brand">Steezers</span>
-        <h2 class="map__title">Choose your park</h2>
-      </header>
-      <aside class="map__panel" aria-live="polite">
-        <div class="map__panel-top mono"><span class="card__chip" id="map-num">Park 01</span><span id="map-mood">Golden Hour</span></div>
-        <h3 class="map__name" id="map-name">Grauhorn</h3>
-        <p class="map__desc" id="map-desc"></p>
-        <dl class="map__stats mono">
-          <div><dt>Style</dt><dd id="map-style">Mixed</dd></div>
-          <div><dt>Features</dt><dd id="map-features">5</dd></div>
-          <div><dt>Length</dt><dd id="map-length">440 m</dd></div>
-          <div><dt>Level</dt><dd id="map-level">Medium</dd></div>
-          <div><dt>Your best</dt><dd id="map-best">0</dd></div>
-        </dl>
-        <div class="map__actions">
-          <button class="menu__item card card--ride card--small" data-action="drive" style="--i:3">
-            <span class="card__title">Drop in</span>
-            <span class="card__meta mono"><span>Ride this park</span> <span class="keycap">Enter</span></span>
-          </button>
-          <button class="menu__item chip" data-action="back" style="--i:4">Back</button>
-        </div>
-        <button class="menu__item chip map__community" data-action="community" style="--i:5">Community parks</button>
-      </aside>
+    <section class="screen screen--parks" data-screen="parks" aria-label="Parks" hidden>
+      <div class="cm pk">
+        <header class="cm__head">
+          <div>
+            <span class="acc__eyebrow mono" id="pk-eyebrow">Ride · build · compete</span>
+            <h2 class="acc__title cm__title" id="pk-title">Parks</h2>
+          </div>
+          <div class="cm__tools">
+            <input class="cm__search field__input" id="pk-query" type="search" placeholder="Search park" autocomplete="off" spellcheck="false" aria-label="Search">
+            <div class="seg pk__seg" role="tablist" aria-label="Park source">
+              <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="parks" role="tab">Parks</button>
+              <button class="menu__item seg__btn" data-action="pk-tab" data-key="community" role="tab">Community</button>
+              <button class="menu__item seg__btn" data-action="pk-tab" data-key="mine" role="tab">My parks</button>
+            </div>
+          </div>
+        </header>
+        <div class="cm__grid pk__grid" id="pk-grid"></div>
+      </div>
+      <!-- Detailansicht eines Parks -->
+      <div class="pk-pop" id="pk-detail" role="dialog" aria-modal="true" aria-label="Park details" hidden>
+        <div class="pk-pop__box pk-pop__box--detail"><div class="pk-pop__body"></div></div>
+      </div>
+      <!-- Rangliste -->
+      <div class="pk-pop pk-pop--board" id="pk-board" role="dialog" aria-modal="true" aria-label="Leaderboard" hidden>
+        <div class="pk-pop__box pk-pop__box--board"><div class="pk-pop__body"></div></div>
+      </div>
     </section>
 
     <!-- ============ ACCOUNT ============ -->
@@ -217,41 +217,6 @@
           </div>
           <div class="pt__board" id="pt-board"></div>
         </div>
-      </div>
-      <!-- Park wählen (Popup): offizielle Parks, Community, eigene -->
-      <div class="pt-picker" id="pt-picker" role="dialog" aria-modal="true" aria-labelledby="pt-pick-title" hidden>
-        <div class="pt-picker__box">
-          <header class="pt-picker__head">
-            <h3 class="pt-picker__title" id="pt-pick-title">Choose a park</h3>
-            <button class="menu__item chip chip--small" data-action="pt-pick-close">Close</button>
-          </header>
-          <div class="seg pt__seg" role="tablist" aria-label="Park source">
-            <button class="menu__item seg__btn is-on" data-action="pt-pick-tab" data-key="parks" role="tab">Parks</button>
-            <button class="menu__item seg__btn" data-action="pt-pick-tab" data-key="community" role="tab">Community</button>
-            <button class="menu__item seg__btn" data-action="pt-pick-tab" data-key="mine" role="tab">My parks</button>
-          </div>
-          <input class="field__input pt-picker__search" id="pt-pick-q" placeholder="Search park or rider" autocomplete="off" spellcheck="false">
-          <ul class="fr__list pt-picker__list" id="pt-pick-list"></ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="screen screen--community" data-screen="community" aria-label="Community parks" hidden>
-      <div class="cm">
-        <header class="cm__head">
-          <div>
-            <span class="acc__eyebrow mono">Built by riders</span>
-            <h2 class="acc__title cm__title">Community parks</h2>
-          </div>
-          <div class="cm__tools">
-            <input class="cm__search" id="cm-query" type="search" placeholder="Search park or rider" autocomplete="off" spellcheck="false" aria-label="Search">
-            <div class="cm__tabs">
-              <button class="menu__item chip chip--small is-on" data-action="cm-tab" data-key="community">Community</button>
-              <button class="menu__item chip chip--small" data-action="cm-tab" data-key="mine">My parks</button>
-            </div>
-          </div>
-        </header>
-        <div class="cm__grid" id="cm-grid"></div>
       </div>
     </section>
 

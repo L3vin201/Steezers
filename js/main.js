@@ -501,7 +501,6 @@ async function boot() {
       menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
-      if (menu.current === 'parks') menu.renderMap(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
       focus = menuCam.focus;

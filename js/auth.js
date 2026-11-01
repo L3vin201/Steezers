@@ -284,6 +284,26 @@ class Auth {
     return { ok: true, parks: data || [] };
   }
 
+  /**
+   * Rangliste eines Parks: bester Run jedes Fahrers.
+   * Nutzt die Funktion park_leaderboard (schema.sql); fehlt sie noch, wird
+   * aus den Profilen sortiert (für wenige Fahrer gut genug).
+   */
+  async parkLeaderboard(parkId, limit = 50) {
+    if (!this.client) await this.ready;
+    if (!this.client) return { ok: false, error: 'Leaderboards are switching on soon.', rows: [] };
+    const { data, error } = await this.client.rpc('park_leaderboard', { park: parkId, lim: limit });
+    if (!error) return { ok: true, rows: data || [] };
+    const r = await this.client.from('profiles').select('id, username, rider_no, outfit, bests').limit(1000);
+    if (r.error) return { ok: false, error: r.error.message, rows: [] };
+    const rows = (r.data || [])
+      .map((p) => ({ id: p.id, username: p.username, rider_no: p.rider_no, outfit: p.outfit, score: Math.round(Number((p.bests || {})[parkId]) || 0) }))
+      .filter((p) => p.score > 0)
+      .sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
+      .slice(0, limit);
+    return { ok: true, rows };
+  }
+
   async unpublishPark(id) {
     if (!this.signedIn) return { ok: false };
     const { error } = await this.client.from('community_parks').delete().eq('id', id).eq('owner', this.user.id);
