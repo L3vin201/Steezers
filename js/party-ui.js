@@ -12,7 +12,8 @@
 
 import { auth } from './auth.js';
 import { party, PARTY_MAX } from './party.js';
-import { LINES, MOODS, lineById, customLines } from './lines.js';
+import { LINES, MOODS, lineById } from './lines.js';
+import { cleanSpec, toLine, loadMyParks } from './parkbuilder.js';
 import { outfit, resolveOutfit } from './outfit.js';
 import { Lineup } from './avatar.js';
 
@@ -150,6 +151,7 @@ export class PartyView {
     else if (party.ended) body.innerHTML = this._endHtml();
     else if (party.session) body.innerHTML = this._lobbyHtml();
     else body.innerHTML = this._homeHtml();
+    this._bindMoreSearch();
     // Fokus nach dem Neuzeichnen halten (Tastatur / Gamepad)
     if (keep) {
       const sel = `[data-action="${keep.action}"]${keep.id ? `[data-id="${keep.id}"]` : ''}${keep.key ? `[data-key="${keep.key}"]` : ''}`;
@@ -169,15 +171,93 @@ export class PartyView {
       </button>` : ''}`;
   }
 
-  /** Park-Auswahl als Chips (offizielle Parks + eigene/Community-Parks) */
+  /**
+   * Park-Auswahl: die 5 offiziellen Parks, der gewählte eigene/Community-Park
+   * (falls einer gewählt ist) und eine "+ More"-Box für Community- und eigene Parks.
+   */
   _parksHtml(current, action) {
-    const all = [...LINES, ...customLines()];
+    if (this.more && this.more.action === action) return this._moreHtml();
+    const cur = lineById(current);
+    const all = [...LINES, ...(cur && cur.custom ? [cur] : [])];
     return `<div class="pt-parks">${all.map((l) => {
       const mood = MOODS[l.mood];
       return `<button class="menu__item pt-park${l.id === current ? ' is-on' : ''}" data-action="${action}" data-id="${esc(l.id)}" style="--pk:${mood.ui.a}">
         <span class="pt-park__name">${esc(l.name)}</span><span class="pt-park__meta mono">${l.custom ? (l.author ? 'Community' : 'Your park') : `Park ${l.num}`} · ${esc(l.style)}</span>
       </button>`;
-    }).join('')}</div>`;
+    }).join('')}
+      <button class="menu__item pt-park pt-park--more" data-action="pt-more" data-key="${action}">
+        <span class="pt-park__plus" aria-hidden="true">+</span><span class="pt-park__name">More</span><span class="pt-park__meta mono">Community · your parks</span>
+      </button></div>`;
+  }
+
+  /** "+ More": Community-Parks und eigene Parks, mit Suche */
+  _moreHtml() {
+    const m = this.more;
+    return `<div class="pt-more">
+      <div class="pt-more__top">
+        <div class="seg pt__seg" role="tablist" aria-label="Parks">
+          <button class="menu__item seg__btn${m.tab === 'community' ? ' is-on' : ''}" data-action="pt-more-tab" data-key="community" role="tab">Community</button>
+          <button class="menu__item seg__btn${m.tab === 'mine' ? ' is-on' : ''}" data-action="pt-more-tab" data-key="mine" role="tab">My parks</button>
+        </div>
+        <button class="menu__item chip chip--small" data-action="pt-more-close">Close</button>
+      </div>
+      <input class="field__input pt-more__search" id="pt-more-q" placeholder="Search park or rider" autocomplete="off" spellcheck="false" value="${esc(m.query)}">
+      <ul class="fr__list pt__list pt-more__list" id="pt-more-list">${this._moreListHtml()}</ul>
+    </div>`;
+  }
+
+  _moreListHtml() {
+    const m = this.more;
+    let items;
+    if (m.tab === 'mine') {
+      const q = m.query.toLowerCase();
+      items = loadMyParks().filter((p) => !q || p.name.toLowerCase().includes(q))
+        .map((p) => ({ id: p.id, name: p.name, author: '', mood: p.mood, features: p.features.length, spec: p }));
+    } else if (m.rows === null) {
+      return '<li class="fr__empty mono">Loading parks …</li>';
+    } else {
+      items = m.rows.map((r) => ({ id: r.id, name: r.name, author: r.author, mood: r.mood, features: r.features, spec: r.spec }));
+    }
+    m.items = new Map(items.map((it) => [it.id, it]));
+    if (!items.length) {
+      return `<li class="fr__empty mono">${esc(m.tab === 'mine' ? 'You have not built a park yet. Open the Park Builder from Home.' : m.error || (m.query ? 'No park found.' : 'No community parks yet.'))}</li>`;
+    }
+    return items.map((it) => {
+      const mood = MOODS[it.mood] || MOODS.golden;
+      return `<li class="fr-row pt-row">
+        <span class="fr-avatar" style="--av:${mood.ui.a}">${esc((it.name || '?')[0])}</span>
+        <span><span class="fr-row__name">${esc(it.name)}</span><span class="fr-row__meta mono">${it.author ? `by ${esc(it.author)}` : 'Your park'} · ${it.features} features · ${esc(mood.label)}</span></span>
+        <span class="fr-row__btns"><button class="menu__item chip chip--small chip--ok" data-action="pt-more-pick" data-id="${esc(it.id)}">Pick</button></span>
+      </li>`;
+    }).join('');
+  }
+
+  async _loadMore() {
+    const m = this.more;
+    if (!m || m.tab !== 'community') { this._renderMoreList(); return; }
+    const seq = (m.seq = (m.seq || 0) + 1);
+    m.rows = null;
+    this._renderMoreList();
+    const r = await auth.communityParks(40, m.query);
+    if (this.more !== m || m.seq !== seq) return;
+    m.rows = r.parks || [];
+    m.error = r.ok ? '' : r.error;
+    this._renderMoreList();
+  }
+
+  _renderMoreList() {
+    const ul = this.$('#pt-more-list');
+    if (ul && this.more) ul.innerHTML = this._moreListHtml();
+  }
+
+  _bindMoreSearch() {
+    const q = this.$('#pt-more-q');
+    if (!q || q._bound) return;
+    q._bound = true;
+    q.addEventListener('input', () => {
+      clearTimeout(this._moreTimer);
+      this._moreTimer = setTimeout(() => { if (this.more) { this.more.query = q.value.trim(); this._loadMore(); } }, 300);
+    });
   }
 
   _homeHtml() {
@@ -187,7 +267,8 @@ export class PartyView {
     if (!o) list = '<li class="fr__empty mono">Looking for parties …</li>';
     else if (!o.sessions.length) list = '<li class="fr__empty mono">No open party right now. Start one and your friends can jump in.</li>';
     else {
-      list = o.sessions.map((s) => {
+      // Einladungen zuerst, dann Partys mit mehr Fahrern
+      list = [...o.sessions].sort((a, b) => (o.invites.has(b.id) - o.invites.has(a.id)) || ((b.riders || 1) - (a.riders || 1))).map((s) => {
         const line = lineById(s.park);
         const invited = o.invites.has(s.id);
         const count = Math.max(1, s.riders || 1);
@@ -331,6 +412,37 @@ export class PartyView {
         this._renderBody();
         this._renderLineup();
         break;
+      case 'pt-more':
+        this.more = { action: el.dataset.key, tab: 'community', query: '', rows: null };
+        this._renderBody();
+        this._loadMore();
+        break;
+      case 'pt-more-tab':
+        this.more.tab = el.dataset.key;
+        this._renderBody();
+        this._loadMore();
+        break;
+      case 'pt-more-close':
+        this.more = null;
+        this._renderBody();
+        break;
+      case 'pt-more-pick': {
+        const m = this.more;
+        const it = m && m.items && m.items.get(id);
+        if (!it) return;
+        const spec = cleanSpec({ ...it.spec, id: it.id, author: it.author || '' });
+        if (!spec) { this._msg('This park could not be loaded.', 'bad'); return; }
+        toLine(spec);
+        this.more = null;
+        if (m.action === 'pt-park') {
+          await party.changePark(spec.id);
+        } else {
+          this.parkId = spec.id;
+          this._renderBody();
+          this._renderLineup();
+        }
+        break;
+      }
       case 'pt-reload':
         this.open = null;
         this._renderBody();
@@ -402,6 +514,7 @@ export class PartyView {
   /** In der Session: Park der Session in Menü und Szene übernehmen */
   _enterPark() {
     this.invited.clear();
+    this.more = null;
     this._showPartyPark();
     this.render();
   }
@@ -478,9 +591,12 @@ class InviteWatcher {
     this.pending = r.sessions.filter((s) => r.invites.has(s.id));
     this._badge();
     // aktuelles Popup: Party schon vorbei → weg
-    if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
-    const fresh = this.pending.find((s) => !this.seen.has(s.id));
-    if (fresh && !party.session) this._show(fresh);
+    if (this.current && !this.current.many && !this.pending.some((s) => s.id === this.current.id)) this._hide();
+    const fresh = this.pending.filter((s) => !this.seen.has(s.id));
+    if (!fresh.length || party.session) return;
+    // mehrere neue auf einmal: ein Popup für alle statt eines nach dem anderen
+    if (fresh.length > 1 || (this.current && !this.el.hidden)) this._showMany(this.pending.filter((s) => !this.seen.has(s.id) || this.current === s));
+    else this._show(fresh[0]);
   }
 
   _badge() {
@@ -491,6 +607,7 @@ class InviteWatcher {
 
   _show(s) {
     this.seen.add(s.id);
+    this.el.querySelector('[data-inv=join]').textContent = 'Join';
     this.current = s;
     const inGame = this.menu.inGame;
     this.el.querySelector('#invite-av').textContent = (s.host_name || '?')[0];
@@ -505,6 +622,23 @@ class InviteWatcher {
     if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
   }
 
+  _showMany(list) {
+    for (const s of list) this.seen.add(s.id);
+    if (!list.length) return;
+    const all = this.pending.length;
+    this.current = { many: true };
+    const inGame = this.menu.inGame;
+    const names = this.pending.map((s) => s.host_name || 'A friend');
+    this.el.querySelector('#invite-av').textContent = String(all);
+    this.el.querySelector('#invite-text').textContent = `${all} party invites`;
+    this.el.querySelector('#invite-meta').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}${inGame ? ' · open the Party tab after your run' : ''}`;
+    this.el.querySelector('[data-inv=join]').textContent = 'Show';
+    this.el.classList.toggle('is-game', inGame);
+    this.el.hidden = false;
+    clearTimeout(this._timer);
+    if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
+  }
+
   _hide() {
     clearTimeout(this._timer);
     this.el.hidden = true;
@@ -516,6 +650,7 @@ class InviteWatcher {
     this._hide();
     if (!s || this.menu.inGame) return;
     if (this.menu.current !== 'party') await this.menu.openTab('party');
+    if (s.many) return; // mehrere: Party-Seite mit allen Einladungen zeigen
     this.view.action('pt-join', { dataset: { id: s.id }, row: s });
   }
 }

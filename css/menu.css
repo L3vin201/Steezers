@@ -1208,6 +1208,11 @@ button {
   .vs__rider--them { flex-direction: column; gap: 4px; text-align: center; }
   .vs__name { max-width: 100%; font-size: 1rem; }
   .vs__head .fr-avatar { width: 34px; height: 34px; font-size: 1.1rem; }
+  /* Freunde-/Party-Zeilen: Knöpfe unter den Namen, damit der Name Platz hat */
+  .fr-row,
+  .pt-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 8px; }
+  .fr-row__btns { grid-column: 2; justify-content: flex-start; }
+  .fr-row__btns:empty { display: none; }
 }
 
 /* --------------------------------------------------------------------------
@@ -1303,6 +1308,14 @@ button {
 .pt-park.is-on { background: var(--ink); color: var(--snow); }
 .pt-park__name { font-family: var(--f-display); font-size: 1.05rem; line-height: 1; text-transform: uppercase; }
 .pt-park__meta { font-size: 8px; opacity: .65; }
+/* "+ More": Community- und eigene Parks */
+.pt-park--more { border-style: dashed; background: transparent; justify-content: center; }
+.pt-park--more::before { display: none; }
+.pt-park__plus { font-family: var(--f-display); font-size: 1.5rem; line-height: .8; color: var(--signal); }
+.pt-more { display: flex; flex-direction: column; gap: 8px; }
+.pt-more__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pt-more__search { width: 100%; }
+.pt-more__list { max-height: 28vh; }
 
 .pt__list { min-height: 0; max-height: 30vh; }
 .pt__list--short { max-height: 22vh; }
@@ -1352,6 +1365,8 @@ button {
 .lineup__tag.is-back { z-index: 1; }
 .lineup__tag.is-small { padding: 3px 7px 4px; border-width: 1.5px; box-shadow: 2px 2px 0 var(--ink); }
 .lineup__tag.is-small b { font-size: .85rem; }
+.lineup__tag b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.lineup__tag.is-small b { max-width: 92px; }
 .lineup__tag.is-small span { font-size: 7px; }
 .lineup__tag.is-riding span { opacity: 1; color: var(--mood-a); }
 .lineup__tag.is-me.is-riding span { color: var(--ink); }
