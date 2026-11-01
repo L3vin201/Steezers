@@ -1308,14 +1308,56 @@ button {
 .pt-park.is-on { background: var(--ink); color: var(--snow); }
 .pt-park__name { font-family: var(--f-display); font-size: 1.05rem; line-height: 1; text-transform: uppercase; }
 .pt-park__meta { font-size: 8px; opacity: .65; }
-/* "+ More": Community- und eigene Parks */
-.pt-park--more { border-style: dashed; background: transparent; justify-content: center; }
-.pt-park--more::before { display: none; }
-.pt-park__plus { font-family: var(--f-display); font-size: 1.5rem; line-height: .8; color: var(--signal); }
-.pt-more { display: flex; flex-direction: column; gap: 8px; }
-.pt-more__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pt-more__search { width: 100%; }
-.pt-more__list { max-height: 28vh; }
+/* Gewählter Park: Karte mit Farbband der Stimmung und "Change" */
+.pt-sel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #FFFFFF;
+}
+.pt-sel__band { align-self: stretch; margin: -10px 0; background: linear-gradient(180deg, var(--pk), var(--pk2)); }
+.pt-sel__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pt-sel__kind { font-size: 8px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-sel__name { font-family: var(--f-display); font-weight: 400; font-size: 1.7rem; line-height: 1; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-sel__meta { font-size: 9px; opacity: .7; }
+
+/* Park-Auswahl als Popup über der Party-Seite */
+.pt-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+  background: rgba(17, 17, 17, .45);
+  backdrop-filter: blur(3px);
+}
+.pt-picker[hidden] { display: none; }
+.pt-picker__box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 140px);
+  padding: 18px 20px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--snow);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.pt-picker__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pt-picker__title { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 2rem; line-height: 1; text-transform: uppercase; color: var(--signal); -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; }
+.pt-picker .pt__seg { align-self: flex-start; margin: 0; }
+.pt-picker__search { width: 100%; }
+.pt-picker__search[hidden] { display: none; }
+.pt-picker__list { flex: 1 1 auto; min-height: 120px; max-height: none; overflow-y: auto; }
+.pt-pick.is-active { box-shadow: 4px 4px 0 var(--signal); }
 
 .pt__list { min-height: 0; max-height: 30vh; }
 .pt__list--short { max-height: 22vh; }

@@ -151,7 +151,6 @@ export class PartyView {
     else if (party.ended) body.innerHTML = this._endHtml();
     else if (party.session) body.innerHTML = this._lobbyHtml();
     else body.innerHTML = this._homeHtml();
-    this._bindMoreSearch();
     // Fokus nach dem Neuzeichnen halten (Tastatur / Gamepad)
     if (keep) {
       const sel = `[data-action="${keep.action}"]${keep.id ? `[data-id="${keep.id}"]` : ''}${keep.key ? `[data-key="${keep.key}"]` : ''}`;
@@ -171,52 +170,80 @@ export class PartyView {
       </button>` : ''}`;
   }
 
-  /**
-   * Park-Auswahl: die 5 offiziellen Parks, der gewählte eigene/Community-Park
-   * (falls einer gewählt ist) und eine "+ More"-Box für Community- und eigene Parks.
-   */
-  _parksHtml(current, action) {
-    if (this.more && this.more.action === action) return this._moreHtml();
-    const cur = lineById(current);
-    const all = [...LINES, ...(cur && cur.custom ? [cur] : [])];
-    return `<div class="pt-parks">${all.map((l) => {
-      const mood = MOODS[l.mood];
-      return `<button class="menu__item pt-park${l.id === current ? ' is-on' : ''}" data-action="${action}" data-id="${esc(l.id)}" style="--pk:${mood.ui.a}">
-        <span class="pt-park__name">${esc(l.name)}</span><span class="pt-park__meta mono">${l.custom ? (l.author ? 'Community' : 'Your park') : `Park ${l.num}`} · ${esc(l.style)}</span>
-      </button>`;
-    }).join('')}
-      <button class="menu__item pt-park pt-park--more" data-action="pt-more" data-key="${action}">
-        <span class="pt-park__plus" aria-hidden="true">+</span><span class="pt-park__name">More</span><span class="pt-park__meta mono">Community · your parks</span>
-      </button></div>`;
-  }
-
-  /** "+ More": Community-Parks und eigene Parks, mit Suche */
-  _moreHtml() {
-    const m = this.more;
-    return `<div class="pt-more">
-      <div class="pt-more__top">
-        <div class="seg pt__seg" role="tablist" aria-label="Parks">
-          <button class="menu__item seg__btn${m.tab === 'community' ? ' is-on' : ''}" data-action="pt-more-tab" data-key="community" role="tab">Community</button>
-          <button class="menu__item seg__btn${m.tab === 'mine' ? ' is-on' : ''}" data-action="pt-more-tab" data-key="mine" role="tab">My parks</button>
-        </div>
-        <button class="menu__item chip chip--small" data-action="pt-more-close">Close</button>
-      </div>
-      <input class="field__input pt-more__search" id="pt-more-q" placeholder="Search park or rider" autocomplete="off" spellcheck="false" value="${esc(m.query)}">
-      <ul class="fr__list pt__list pt-more__list" id="pt-more-list">${this._moreListHtml()}</ul>
+  /** Gewählter Park als Karte mit "Change" (öffnet das Auswahl-Popup) */
+  _parkCardHtml(current, action) {
+    const l = lineById(current);
+    const mood = MOODS[l.mood] || MOODS.golden;
+    const kind = l.custom ? (l.author ? `Community · by ${esc(l.author)}` : 'Your park') : `Park ${l.num}`;
+    return `<div class="pt-sel" style="--pk:${mood.ui.a};--pk2:${mood.ui.b}">
+      <span class="pt-sel__band" aria-hidden="true"></span>
+      <span class="pt-sel__info">
+        <span class="pt-sel__kind mono">${kind} · ${esc(mood.label)}</span>
+        <b class="pt-sel__name">${esc(l.name)}</b>
+        <span class="pt-sel__meta mono">${esc(l.style)} · ${l.features.length} feature${l.features.length === 1 ? '' : 's'} · ${esc(l.level || '')}</span>
+      </span>
+      <button class="menu__item chip chip--small pt-sel__change" data-action="pt-change" data-key="${action}">Change</button>
     </div>`;
   }
 
-  _moreListHtml() {
-    const m = this.more;
+  // ------------------------------------------------------------------------
+  // Park-Auswahl (Popup): Parks · Community · My parks
+  // ------------------------------------------------------------------------
+
+  _openPicker(action, current) {
+    const l = lineById(current);
+    const tab = !l.custom ? 'parks' : l.author ? 'community' : 'mine';
+    this.picker = { action, current, tab, query: '', rows: null };
+    const box = this.$('#pt-picker');
+    box.hidden = false;
+    const q = box.querySelector('#pt-pick-q');
+    q.value = '';
+    if (!q._bound) {
+      q._bound = true;
+      q.addEventListener('input', () => {
+        clearTimeout(this._pickTimer);
+        this._pickTimer = setTimeout(() => { if (this.picker) { this.picker.query = q.value.trim(); this._loadPicker(); } }, 250);
+      });
+      // Klick neben das Fenster schliesst es
+      box.addEventListener('click', (e) => { if (e.target === box) this.closePicker(); });
+    }
+    this._renderPicker();
+    this._loadPicker();
+    const first = box.querySelector('.seg__btn.is-on');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  get pickerOpen() { return !!this.picker; }
+
+  closePicker() {
+    this.picker = null;
+    this.$('#pt-picker').hidden = true;
+    const btn = this.$('.pt-sel__change');
+    if (btn) btn.focus({ preventScroll: true });
+  }
+
+  _renderPicker() {
+    const m = this.picker;
+    if (!m) return;
+    const box = this.$('#pt-picker');
+    for (const b of box.querySelectorAll('[data-action="pt-pick-tab"]')) b.classList.toggle('is-on', b.dataset.key === m.tab);
+    box.querySelector('#pt-pick-q').hidden = m.tab === 'parks';
+    box.querySelector('#pt-pick-list').innerHTML = this._pickerListHtml();
+  }
+
+  _pickerListHtml() {
+    const m = this.picker;
     let items;
-    if (m.tab === 'mine') {
+    if (m.tab === 'parks') {
+      items = LINES.map((l) => ({ id: l.id, name: l.name, mood: l.mood, sub: `Park ${l.num} · ${l.style} · ${l.features.length} feature${l.features.length === 1 ? '' : 's'}`, official: true }));
+    } else if (m.tab === 'mine') {
       const q = m.query.toLowerCase();
       items = loadMyParks().filter((p) => !q || p.name.toLowerCase().includes(q))
-        .map((p) => ({ id: p.id, name: p.name, author: '', mood: p.mood, features: p.features.length, spec: p }));
+        .map((p) => ({ id: p.id, name: p.name, mood: p.mood, sub: `Your park · ${p.features.length} feature${p.features.length === 1 ? '' : 's'}`, spec: p, author: '' }));
     } else if (m.rows === null) {
       return '<li class="fr__empty mono">Loading parks …</li>';
     } else {
-      items = m.rows.map((r) => ({ id: r.id, name: r.name, author: r.author, mood: r.mood, features: r.features, spec: r.spec }));
+      items = m.rows.map((r) => ({ id: r.id, name: r.name, mood: r.mood, sub: `by ${r.author || '—'} · ${r.features} feature${r.features === 1 ? '' : 's'}`, spec: r.spec, author: r.author || '' }));
     }
     m.items = new Map(items.map((it) => [it.id, it]));
     if (!items.length) {
@@ -224,40 +251,26 @@ export class PartyView {
     }
     return items.map((it) => {
       const mood = MOODS[it.mood] || MOODS.golden;
-      return `<li class="fr-row pt-row">
+      const on = it.id === m.current;
+      return `<li class="fr-row pt-row pt-pick${on ? ' is-active' : ''}">
         <span class="fr-avatar" style="--av:${mood.ui.a}">${esc((it.name || '?')[0])}</span>
-        <span><span class="fr-row__name">${esc(it.name)}</span><span class="fr-row__meta mono">${it.author ? `by ${esc(it.author)}` : 'Your park'} · ${it.features} features · ${esc(mood.label)}</span></span>
-        <span class="fr-row__btns"><button class="menu__item chip chip--small chip--ok" data-action="pt-more-pick" data-id="${esc(it.id)}">Pick</button></span>
+        <span><span class="fr-row__name">${esc(it.name)}</span><span class="fr-row__meta mono">${esc(it.sub)} · ${esc(mood.label)}</span></span>
+        <span class="fr-row__btns">${on ? '<span class="chip chip--small pt__full mono">Selected</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pt-pick-item" data-id="${esc(it.id)}">Pick</button>`}</span>
       </li>`;
     }).join('');
   }
 
-  async _loadMore() {
-    const m = this.more;
-    if (!m || m.tab !== 'community') { this._renderMoreList(); return; }
+  async _loadPicker() {
+    const m = this.picker;
+    if (!m || m.tab !== 'community') { this._renderPicker(); return; }
     const seq = (m.seq = (m.seq || 0) + 1);
     m.rows = null;
-    this._renderMoreList();
+    this._renderPicker();
     const r = await auth.communityParks(40, m.query);
-    if (this.more !== m || m.seq !== seq) return;
+    if (this.picker !== m || m.seq !== seq) return;
     m.rows = r.parks || [];
     m.error = r.ok ? '' : r.error;
-    this._renderMoreList();
-  }
-
-  _renderMoreList() {
-    const ul = this.$('#pt-more-list');
-    if (ul && this.more) ul.innerHTML = this._moreListHtml();
-  }
-
-  _bindMoreSearch() {
-    const q = this.$('#pt-more-q');
-    if (!q || q._bound) return;
-    q._bound = true;
-    q.addEventListener('input', () => {
-      clearTimeout(this._moreTimer);
-      this._moreTimer = setTimeout(() => { if (this.more) { this.more.query = q.value.trim(); this._loadMore(); } }, 300);
-    });
+    this._renderPicker();
   }
 
   _homeHtml() {
@@ -291,7 +304,7 @@ export class PartyView {
           <button class="menu__item seg__btn${this.access === 'invite' ? ' is-on' : ''}" data-action="pt-access" data-key="invite" role="tab">Invite only</button>
         </div>
         <p class="pt-sec__hint mono">${this.access === 'friends' ? 'Every friend can see and join your party.' : 'Only friends you invite can join.'}</p>
-        ${this._parksHtml(park, 'pt-pick')}
+        ${this._parkCardHtml(park, 'pt-pick')}
         <button class="menu__item card card--ride card--small pt__go" data-action="pt-create">
           <span class="card__title">Start party</span>
           <span class="card__meta mono">${esc(lineById(park).name)} · you host</span>
@@ -325,7 +338,7 @@ export class PartyView {
       invite = `
         <div class="pt-sec">
           <span class="pt-sec__label mono">Park · everyone rides it</span>
-          ${this._parksHtml(s.park, 'pt-park')}
+          ${this._parkCardHtml(s.park, 'pt-park')}
         </div>
         <div class="pt-sec">
           <span class="pt-sec__label mono">Invite friends</span>
@@ -412,32 +425,34 @@ export class PartyView {
         this._renderBody();
         this._renderLineup();
         break;
-      case 'pt-more':
-        this.more = { action: el.dataset.key, tab: 'community', query: '', rows: null };
-        this._renderBody();
-        this._loadMore();
+      case 'pt-change':
+        if (el.dataset.key === 'pt-park' && !party.isHost) return;
+        this._openPicker(el.dataset.key, el.dataset.key === 'pt-park' ? party.parkId : this.parkId || this.menu.lineId);
         break;
-      case 'pt-more-tab':
-        this.more.tab = el.dataset.key;
-        this._renderBody();
-        this._loadMore();
+      case 'pt-pick-tab':
+        if (!this.picker) return;
+        this.picker.tab = el.dataset.key;
+        this._loadPicker();
         break;
-      case 'pt-more-close':
-        this.more = null;
-        this._renderBody();
+      case 'pt-pick-close':
+        this.closePicker();
         break;
-      case 'pt-more-pick': {
-        const m = this.more;
+      case 'pt-pick-item': {
+        const m = this.picker;
         const it = m && m.items && m.items.get(id);
         if (!it) return;
-        const spec = cleanSpec({ ...it.spec, id: it.id, author: it.author || '' });
-        if (!spec) { this._msg('This park could not be loaded.', 'bad'); return; }
-        toLine(spec);
-        this.more = null;
+        let lineId = it.id;
+        if (!it.official) {
+          const spec = cleanSpec({ ...it.spec, id: it.id, author: it.author || '' });
+          if (!spec) { this._msg('This park could not be loaded.', 'bad'); return; }
+          toLine(spec);
+          lineId = spec.id;
+        }
+        this.closePicker();
         if (m.action === 'pt-park') {
-          await party.changePark(spec.id);
+          await party.changePark(lineId);
         } else {
-          this.parkId = spec.id;
+          this.parkId = lineId;
           this._renderBody();
           this._renderLineup();
         }
@@ -514,7 +529,7 @@ export class PartyView {
   /** In der Session: Park der Session in Menü und Szene übernehmen */
   _enterPark() {
     this.invited.clear();
-    this.more = null;
+    if (this.picker) this.closePicker();
     this._showPartyPark();
     this.render();
   }

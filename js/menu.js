@@ -225,7 +225,9 @@ export class Menu {
   // ------------------------------------------------------------------------
 
   _focusables(name = this.current) {
-    const screen = this.screens[name];
+    let screen = this.screens[name];
+    // Popup offen: Tastatur/Gamepad bleiben im Popup
+    if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
     return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
   }
@@ -253,6 +255,8 @@ export class Menu {
     if (this.inGame || this.busy || action === 'any') return;
 
     if (action === 'back') {
+      // Park-Auswahl der Party offen: nur das Popup schliessen
+      if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       if (this.stack.length > 1) this.back();
       else if (this.current === 'pause') this.resume();
       return;
