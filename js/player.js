@@ -2710,7 +2710,7 @@ export class Player {
         target.poleOff = -0.65;
       }
     }
-    this._blendPose(target, dt, this.state === 'air' || this.poling ? 18 : 12);
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? 13 : 12);
     this._grabIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     const lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
@@ -2734,7 +2734,7 @@ export class Player {
   _grabIK(dt) {
     const want = this.state === 'air' && this.grab ? this.grab : null;
     if (want && want !== this._ikGrab) { this._ikGrab = want; this._ikSol = null; }
-    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 16 : 12, dt);
+    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 10 : 10, dt); // weich ein-/ausblenden (kein Ruck beim Greifen)
     if (this._ikW < 0.01 || !this._ikGrab) return;
     const G = GRAB_IK[this._ikGrab];
     const rig = this.rig;
