@@ -16,6 +16,7 @@ import { BuilderView } from './builder-ui.js';
 import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { PartyView } from './party-ui.js';
+import { setPortrait, clearPortrait } from './portrait.js';
 import { party } from './party.js';
 import { stats } from './stats.js';
 
@@ -880,6 +881,8 @@ export class Menu {
 
     auth.subscribe(() => this._renderAccount());
     stats.subscribe(() => this._renderAccount());
+    // neues Outfit → Profilbild im Dock gleich mitziehen
+    outfit.subscribe(() => { if (auth.signedIn) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids); });
     this._renderAccount();
   }
 
@@ -978,6 +981,9 @@ export class Menu {
     dockBtn.classList.toggle('is-in', Boolean(p));
     set('#dock-account', p ? p.username : auth.status === 'loading' ? '…' : 'Sign in');
     set('#dock-avatar', p ? p.username[0].toUpperCase() : '?');
+    // Dock: eigener Kopf im aktuellen Skin (ohne Konto: Fragezeichen)
+    if (p) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids);
+    else clearPortrait(this.root.querySelector('#dock-avatar'));
 
     // Schild unter dem Avatar im Hauptmenü
     set('.avatar__num', p ? `#${String(p.rider_no).padStart(3, '0')}` : '#001');

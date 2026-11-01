@@ -268,7 +268,7 @@ export class PartyView {
             const inside = party.members.some((m) => m.id === f.id);
             const done = this.invited.has(f.id);
             return `<li class="fr-row pt-row">
-              <span class="fr-avatar">${esc(f.username[0])}</span>
+              <span class="fr-avatar" data-outfit="${esc(JSON.stringify(f.outfit || {}))}">${esc(f.username[0])}</span>
               <span><span class="fr-row__name">${esc(f.username)}</span><span class="fr-row__meta mono">${inside ? 'In the party' : done ? 'Invited' : s.access === 'friends' ? 'Can join' : 'Not invited'}</span></span>
               <span class="fr-row__btns">${inside || done ? '' : `<button class="menu__item chip chip--small" data-action="pt-invite" data-id="${esc(f.id)}">Invite</button>`}</span>
             </li>`;

@@ -9,7 +9,8 @@
 import { auth } from './auth.js';
 import { stats, favouritePark } from './stats.js';
 import { LINES } from './lines.js';
-import { OUTFIT_OPTIONS } from './outfit.js';
+import { OUTFIT_OPTIONS, outfit } from './outfit.js';
+import { setPortrait, clearPortrait } from './portrait.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
@@ -39,7 +40,7 @@ function jacketColor(outfit) {
 
 function avatar(p) {
   const col = jacketColor(p.outfit);
-  return `<span class="fr-avatar"${col ? ` style="--av:${col}"` : ''}>${esc(p.username[0])}</span>`;
+  return `<span class="fr-avatar"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(p.outfit || {}))}">${esc(p.username[0])}</span>`;
 }
 
 export class FriendsView {
@@ -171,6 +172,10 @@ export class FriendsView {
     this.$('#vs-them-av').textContent = this.selected ? this.selected.username[0].toUpperCase() : '?';
     const thCol = this.selected ? jacketColor(this.selected.outfit) : null;
     this.$('#vs-them-av').style.setProperty('--av', thCol || 'var(--mood-b)');
+    // Profilbilder: Kopf im eigenen Skin
+    setPortrait(this.$('#vs-me-av'), p ? p.outfit : outfit.ids);
+    if (this.selected) setPortrait(this.$('#vs-them-av'), this.selected.outfit || {});
+    else clearPortrait(this.$('#vs-them-av'));
 
     this.$('#vs-rows').innerHTML = ROWS.map(([label, get, fmt]) => {
       const a = get(me) || 0;
