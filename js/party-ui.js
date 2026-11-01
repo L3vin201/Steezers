@@ -72,10 +72,14 @@ export class PartyView {
 
   async _loadOpen() {
     const r = await party.listOpen();
-    this.open = r;
     this.inviteWatch.take(r);
     if (r.error) this._msg(r.error, 'bad');
-    if (this.visible && !party.session) this._renderBody();
+    // nur neu zeichnen, wenn sich die Liste geändert hat (Fokus/Klicks bleiben ruhig)
+    const key = JSON.stringify([r.sessions.map((x) => [x.id, x.park, x.riders, x.access]), [...r.invites]]);
+    const changed = key !== this._openKey || !this.open;
+    this._openKey = key;
+    this.open = r;
+    if (changed && this.visible && !party.session) this._renderBody();
   }
 
   /** Pro Frame, solange die Seite offen ist */
