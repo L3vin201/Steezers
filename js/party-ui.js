@@ -301,7 +301,7 @@ export class PartyView {
       <ol class="pboard__list mono">${list.map((m, i) => `
         <li class="${m.id === party.myId ? 'is-me' : ''}">
           <span class="pboard__rank">${i + 1}</span>
-          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.state === 'riding' ? 'riding' : m.state === 'paused' ? 'paused' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
+          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.away ? 'reconnecting …' : m.state === 'riding' ? 'riding' : m.state === 'paused' ? 'paused' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
           <b>${m.best ? num(m.best) : '—'}</b>
         </li>`).join('')}</ol>`;
   }
