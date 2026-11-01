@@ -3023,3 +3023,46 @@ button {
 .cm-card__btns { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px 14px; }
 .cm-card__btns .chip::before { display: none; }
 .cm-empty { grid-column: 1 / -1; padding: 30px; border: 2.5px dashed rgba(242,239,232,.6); border-radius: 14px; color: var(--snow); text-align: center; font-size: 12px; }
+
+
+/* R halten: Neustart */
+.hud__restart {
+  position: fixed;
+  left: 50%;
+  top: 38%;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px 12px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: var(--snow);
+  box-shadow: 5px 5px 0 var(--ink);
+  opacity: 0;
+  transform: translate(-50%, 10px) scale(.96);
+  transition: opacity .15s linear, transform .2s var(--ease-out);
+  pointer-events: none;
+}
+.hud__restart.is-on { opacity: 1; transform: translate(-50%, 0); }
+.hud__restart-ring {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: conic-gradient(var(--signal) calc(var(--k, 0) * 360deg), rgba(17,17,17,.12) 0);
+}
+.hud__restart-n {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--snow);
+  font-family: var(--f-display);
+  font-size: 1.6rem;
+}
+.hud__restart-txt { display: flex; flex-direction: column; gap: 2px; }
+.hud__restart-txt b { font-family: var(--f-display); font-size: 1.3rem; text-transform: uppercase; }
+.hud__restart-txt .mono { font-size: 10px; opacity: .7; }

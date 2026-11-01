@@ -31,6 +31,8 @@ const LIFT_SHOTS = [
 ];
 const LIFT_SHOT_TIME = 7;
 
+const RESTART_HOLD = 3; // Sekunden R halten für einen Neustart
+
 export class Game {
   constructor({ scene, park, onFinish }) {
     this.onFinish = onFinish;
@@ -143,6 +145,26 @@ export class Game {
 
   update(dt, camera, controls) {
     const player = this.player;
+
+    // R halten: nach 3 s ganzer Run neu (kurz drücken = Respawn wie bisher)
+    if (controls.restartHold && this.phase !== 'lift' && !this._rLock) {
+      // echte Zeit (nicht dt): auch bei Rucklern genau 3 s
+      const now = performance.now();
+      if (!this._rStart) this._rStart = now;
+      this._rHold = (now - this._rStart) / 1000;
+      if (this._rHold >= RESTART_HOLD) {
+        this._rHold = 0;
+        this._rStart = 0;
+        this._rLock = true;               // erst nach Loslassen wieder
+        this.hud.setRestart(0);
+        this._fadeThen(() => this._newRun());
+      }
+    } else {
+      if (!controls.restartHold) this._rLock = false;
+      this._rHold = 0;
+      this._rStart = 0;
+    }
+    this.hud.setRestart(this._rHold > 0.25 ? (this._rHold - 0.25) / (RESTART_HOLD - 0.25) : 0);
 
     // Im Sessellift: keine Fahrphysik, eigene Kamera
     if (this.phase === 'lift') {

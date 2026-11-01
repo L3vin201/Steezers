@@ -979,7 +979,7 @@ export class Menu {
     if (p) {
       set('#acc-eyebrow', 'Your account');
       set('#acc-title', `Hey ${p.username}`);
-      set('#acc-lead', 'Your outfit, best runs and stats are saved. Add friends to compare. XP and your own parks are on the way.');
+      set('#acc-lead', 'Your outfit, best runs and stats are saved. Add friends to compare, build your own parks and share them. XP is on the way.');
       this._renderPassName(p.username);
       set('#pass-no', `#${String(p.rider_no).padStart(3, '0')}`);
       set('#pass-level', String(1 + Math.floor((p.xp || 0) / 1000)));
