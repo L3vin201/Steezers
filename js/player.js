@@ -66,7 +66,6 @@ export const TUNING = {
   spinAssistRange: THREE.MathUtils.degToRad(55),
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
-  flipStartWindow: 0.55, // Flip nur so lange nach dem Absprung neu anfangen (s)
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
@@ -1966,7 +1965,7 @@ export class Player {
     // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
     // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
     const flipAgainst = pitchIn !== 0 && this._flipDir && Math.sign(pitchIn) !== this._flipDir;
-    const flipTooLate = pitchIn !== 0 && !this._flipDir && this.airTime > T.flipStartWindow;
+    const flipTooLate = false; // Flip darf jederzeit anfangen; nur Umkehren mitten im Flip ist gesperrt
     if (flipAgainst) {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
     } else if (pitchIn !== 0 && !flipTooLate) {
