@@ -2614,30 +2614,40 @@ export class Player {
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
       // voll geladen leichtes Zittern in den Beinen
       const ch = ease(this.charge);
-      target.crouch = Math.max(tuck ? 0.7 : 0.28 + Math.abs(this.lean) * 0.3, ch * 1.2, this.landSquash);
+      // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
+      // tief und etwas seitlich, Stöcke ziehen nach hinten
+      target.crouch = Math.max(tuck ? 0.66 : 0.34 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
-      target.lean = tuck ? 0.55 : 0.25 + ch * 0.5;
-      if (tuck) { target.lsx = 0.9; target.rsx = 0.9; target.lsz = -0.1; target.rsz = 0.1; target.lel = 1.2; target.rel = 1.2; }
-      else if (ch > 0) {
-        target.lsx = lerp(target.lsx, 0.95, ch); target.rsx = lerp(target.rsx, 0.95, ch);
-        target.lel = lerp(target.lel, 0.9, ch); target.rel = lerp(target.rel, 0.9, ch);
+      target.lean = tuck ? 0.42 : 0.16 + ch * 0.44;
+      target.lsx = 0.12; target.lsz = -0.42; target.lel = 0.5;
+      target.rsx = 0.2; target.rsz = 0.38; target.rel = 0.55;
+      target.poleOff = -0.75;
+      if (tuck) {
+        // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
+        target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;
+        target.poleOff = -1.0;
+      } else if (ch > 0) {
+        target.lsx = lerp(target.lsx, 0.6, ch); target.rsx = lerp(target.rsx, 0.6, ch);
+        target.lsz = lerp(target.lsz, -0.25, ch); target.rsz = lerp(target.rsz, 0.25, ch);
+        target.lel = lerp(target.lel, 0.7, ch); target.rel = lerp(target.rel, 0.7, ch);
+        target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
-      target.twist = -this.braking * 0.5;
+      target.twist = -0.06 - this.braking * 0.5;
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
       if (!tuck && Math.abs(this.lean) > 0.08) {
         const l = THREE.MathUtils.clamp(this.lean / 0.5, -1, 1) * (this.switch ? -1 : 1);
-        target.lsx = 0.35 + Math.max(0, l) * 0.35;  target.lsz = -0.25 - Math.max(0, -l) * 0.35;
-        target.rsx = 0.35 + Math.max(0, -l) * 0.35; target.rsz = 0.25 + Math.max(0, l) * 0.35;
+        target.lsx = 0.12 + Math.max(0, l) * 0.35;  target.lsz = -0.42 - Math.max(0, -l) * 0.3;
+        target.rsx = 0.2 + Math.max(0, -l) * 0.35;  target.rsz = 0.38 + Math.max(0, l) * 0.3;
         target.twist += l * 0.12;
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
       if (this.switch && !tuck) {
-        target.crouch = Math.max(0.14 + Math.abs(this.lean) * 0.2, ch * 1.2, this.landSquash);
-        target.lean = 0.04 + ch * 0.45;
-        target.twist += 0.55;
-        if (ch === 0) { target.lsx = 0.15; target.lsz = -0.45; target.lel = 0.35; target.rsx = 0.3; target.rsz = 0.35; target.rel = 0.45; }
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2, ch * 1.05, this.landSquash);
+        target.lean = 0.08 + ch * 0.45;
+        target.twist += 0.76;
+        if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
