@@ -19,6 +19,7 @@ const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
 const SEND_EVERY = 0.1;         // s zwischen Positions-Updates
 const HEARTBEAT = 30000;        // ms: Host hält die Session in der Liste frisch
 const STALE = 2 * 60 * 1000;    // ms: ältere offene Sessions gelten als tot
+export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
@@ -85,11 +86,23 @@ class PartyService {
 
   async join(row) {
     if (!auth.signedIn) return { ok: false, error: 'Sign in to join a party.' };
+    if ((row.riders || 0) >= PARTY_MAX) return { ok: false, error: `This party is full (${PARTY_MAX}/${PARTY_MAX}).` };
     await this._enter(row);
+    // Gleichzeitig beigetreten und schon voll? Wer zuletzt kam, geht wieder.
+    await new Promise((r) => setTimeout(r, 1200));
+    const order = [...this.members].sort((a, b) => (b.host - a.host) || ((a.joined || 0) - (b.joined || 0)));
+    if (order.length > PARTY_MAX && order.findIndex((m) => m.id === this.myId) >= PARTY_MAX) {
+      await this._close();
+      this.session = null;
+      this.members = [];
+      this._emit('left');
+      return { ok: false, error: `This party is full (${PARTY_MAX}/${PARTY_MAX}).` };
+    }
     return { ok: true };
   }
 
   async _enter(row) {
+    this._joined = Date.now();
     await this._close();
     this.session = row;
     this.ended = null;
@@ -136,6 +149,7 @@ class PartyService {
       best: this.best,
       bestTrick: this.bestTrick,
       host: this.isHost,
+      joined: this._joined,
     });
   }
 
@@ -146,6 +160,11 @@ class PartyService {
     list.sort((a, b) => (b.host - a.host) || (b.best - a.best) || a.name.localeCompare(b.name));
     this.members = list;
     if (list.some((m) => m.host)) this._hostSeen = Date.now();
+    // Host: Anzahl Fahrer in der Liste der offenen Partys aktuell halten (x/8)
+    if (this.isHost && this.session && list.length !== this._ridersSent) {
+      this._ridersSent = list.length;
+      auth.client.from('party_sessions').update({ riders: list.length }).eq('id', this.session.id).then(() => {}, () => {});
+    }
     // Wer weg ist, verschwindet von der Piste
     for (const id of [...this.riders.keys()]) if (!list.some((m) => m.id === id)) this.riders.delete(id);
     this._emit('members');
@@ -168,21 +187,27 @@ class PartyService {
   // Während der Session
   // ------------------------------------------------------------------------
 
-  /** Lobby ↔ Fahren */
+  /** lobby | riding | paused (Pause/Ergebnis: steht halbdurchsichtig im Park) */
   setState(state) {
     if (!this.active || this.state === state) return;
     this.state = state;
-    if (state !== 'riding') this._sendPos(null);
+    if (state === 'lobby') this._sendPos(null);
     this._track();
     this._emit('members');
   }
 
   /** Pro Frame im Spiel: eigene Position an die anderen senden (~10/s) */
-  tick(dt, player) {
-    if (!this.active || this.state !== 'riding' || !player) return;
+  tick(dt, game) {
+    if (!this.active || this.state === 'lobby' || !game) return;
     this._sendT += dt;
     if (this._sendT < SEND_EVERY) return;
     this._sendT = 0;
+    // Im Lift: für die anderen unsichtbar, bis man oben wieder rauskommt
+    if (game.phase === 'lift' || game.phase === 'toLift') {
+      this._sendPos({ lift: 1, park: this.parkId });
+      return;
+    }
+    const player = game.player;
     const rig = player.rig;
     const q = rig.pivot.quaternion;
     const pp = rig.pivot.position;
@@ -192,6 +217,7 @@ class PartyService {
       pv: [pp.x, pp.y, pp.z].map((v) => +v.toFixed(3)),
       q: [q.x, q.y, q.z, q.w].map((v) => +v.toFixed(4)),
       j: captureRig(rig),
+      ps: this.state === 'paused' ? 1 : 0,
       park: this.parkId,
     });
   }
@@ -205,11 +231,13 @@ class PartyService {
     if (!p || !p.id || p.id === (auth.user && auth.user.id)) return;
     if (p.gone || p.park !== this.parkId) { this.riders.delete(p.id); return; }
     const prev = this.riders.get(p.id);
+    if (p.lift) { this.riders.set(p.id, { ...p, at: performance.now() }); return; }
     this.riders.set(p.id, { ...p, prev: prev ? { p: prev.p } : null, prevT: prev ? prev.t : 0, at: performance.now() });
   }
 
   _onRun({ lineId, score, bestTrick }) {
-    if (!this.active || lineId !== this.parkId) return;
+    // nur Runs im Party-Park zählen, nicht Solo-Fahrten von der Startseite
+    if (!this.active || this.state === 'lobby' || lineId !== this.parkId) return;
     if (score > this.best) {
       this.best = score;
       this.bestTrick = bestTrick || '';

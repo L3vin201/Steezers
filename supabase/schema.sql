@@ -184,9 +184,11 @@ create table if not exists public.party_sessions (
   park text not null default 'grauhorn',
   park_spec jsonb,
   status text not null default 'open' check (status in ('open', 'ended')),
+  riders int not null default 1,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.party_sessions add column if not exists riders int not null default 1;
 
 create table if not exists public.party_invites (
   session_id uuid not null references public.party_sessions on delete cascade,

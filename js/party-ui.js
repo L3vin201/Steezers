@@ -11,7 +11,7 @@
 // ==========================================================================
 
 import { auth } from './auth.js';
-import { party } from './party.js';
+import { party, PARTY_MAX } from './party.js';
 import { LINES, MOODS, lineById, loadLineId, customLines } from './lines.js';
 import { outfit, resolveOutfit } from './outfit.js';
 import { Lineup } from './avatar.js';
@@ -95,7 +95,7 @@ export class PartyView {
       // Host hat den Park gewechselt: alle in die Lobby, Szene umbauen
       m.lineId = party.parkId;
       m._renderLine();
-      if (m.inGame || m.current === 'pause' || m.current === 'results') {
+      if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) {
         this._notice = `Host switched the park to ${lineById(party.parkId).name}.`;
         m.exitGame();
       } else if (this.visible) {
@@ -104,8 +104,8 @@ export class PartyView {
     }
     if (what === 'ended') {
       // Session vorbei: aus dem Spiel raus, End-Board zeigen
-      if (m.inGame || m.current === 'pause' || m.current === 'results') m.exitGame();
-      else if (!this.visible && !party.ended.self) m.openTab('party');
+      if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) m.exitGame();
+      else if (m.inGame || m.current === 'pause' || m.current === 'results') { /* Solo-Run: End-Board später im Party-Tab */ } else if (!this.visible && !party.ended.self) m.openTab('party');
     }
     if (this.visible) this.render();
   }
@@ -185,11 +185,13 @@ export class PartyView {
       list = o.sessions.map((s) => {
         const line = lineById(s.park);
         const invited = o.invites.has(s.id);
+        const count = Math.max(1, s.riders || 1);
+        const full = count >= PARTY_MAX;
         return `<li class="fr-row pt-row">
           <span class="fr-avatar">${esc((s.host_name || '?')[0])}</span>
           <span><span class="fr-row__name">${esc(s.host_name || 'Party')}</span>
-          <span class="fr-row__meta mono">${esc(line.name)} · ${invited ? 'You are invited' : s.access === 'invite' ? 'Invite only' : 'Friends'}</span></span>
-          <span class="fr-row__btns"><button class="menu__item chip chip--small chip--ok" data-action="pt-join" data-id="${esc(s.id)}">Join</button></span>
+          <span class="fr-row__meta mono">${esc(line.name)} · ${count}/${PARTY_MAX} riders · ${invited ? 'You are invited' : s.access === 'invite' ? 'Invite only' : 'Friends'}</span></span>
+          <span class="fr-row__btns">${full ? '<span class="chip chip--small pt__full mono">Full</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pt-join" data-id="${esc(s.id)}">Join</button>`}</span>
         </li>`;
       }).join('');
     }
@@ -243,7 +245,7 @@ export class PartyView {
     return `
       <button class="menu__item card card--ride pt__go" data-action="pt-ride">
         <span class="card__title">Ride</span>
-        <span class="card__meta mono">${esc(lineById(s.park).name)} · ${party.members.filter((m) => m.state === 'riding').length} riding now</span>
+        <span class="card__meta mono">${esc(lineById(s.park).name)} · ${party.members.length}/${PARTY_MAX} in the party · ${party.members.filter((m) => m.state !== 'lobby').length} riding</span>
       </button>
       <p class="pt-sec__hint mono">Go back to the lobby any time from the pause menu (Esc).</p>
       ${invite}
@@ -294,7 +296,7 @@ export class PartyView {
       <ol class="pboard__list mono">${list.map((m, i) => `
         <li class="${m.id === party.myId ? 'is-me' : ''}">
           <span class="pboard__rank">${i + 1}</span>
-          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.state === 'riding' ? 'riding' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
+          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.state === 'riding' ? 'riding' : m.state === 'paused' ? 'paused' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
           <b>${m.best ? num(m.best) : '—'}</b>
         </li>`).join('')}</ol>`;
   }
@@ -345,14 +347,14 @@ export class PartyView {
         this._msg('Joining …');
         const r = await party.join(row);
         this.busy = false;
-        if (!r.ok) { this._msg(r.error, 'bad'); return; }
+        if (!r.ok) { this._msg(r.error, 'bad'); this._loadOpen(); return; }
         this._msg('');
         this._enterPark();
         break;
       }
       case 'pt-ride':
         this.menu.lineId = party.parkId;
-        this.menu.startGame();
+        this.menu.startGame(true);
         break;
       case 'pt-park':
         if (!party.isHost) return;
