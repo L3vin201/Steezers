@@ -1665,13 +1665,21 @@ export class Player {
     return null;
   }
 
-  /** Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null */
+  /**
+   * Nächster Kicker im Anlauf (bis ~45 m vor der Kante), sonst null.
+   * Rails mit eigenem Absprung (Kicker to Rail) zählen auch: dort bringt der
+   * Speed-Check auf ein Tempo, mit dem man sauber auf der Rail landet.
+   */
   _nextKicker() {
     const d = this.d;
     for (const f of LINE.features) {
-      if (f.type !== 'kicker') continue;
-      const start = f.lip - f.length;
-      if (d > start - 45 && d < start - 2) return f;
+      if (f.type === 'kicker') {
+        const start = f.lip - f.length;
+        if (d > start - 45 && d < start - 2) return f;
+      } else if (f.launch) {
+        const start = f.start - f.launch.gap - f.launch.len;
+        if (d > start - 45 && d < start - 1) return f._speedRef || (f._speedRef = { speed: 9.5 + f.launch.h * 0.6 });
+      }
     }
     return null;
   }

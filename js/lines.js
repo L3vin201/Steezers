@@ -81,7 +81,7 @@ export const MOODS = {
  *   liftType 'chair' (Sessellift, Standard) oder 'tbar' (Schlepplift)
  *   inrun  [von, bis, Gefälle]: langer, steiler Anlauf (Schanze)
  */
-const K = {
+export const K = {
   XS: { height: 0.9, length: 3.5, width: 6, landing: 24, speed: 9 },
   S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 10 },
   M: { height: 2.1, length: 6.5, width: 9, landing: 44, speed: 12 },
@@ -91,24 +91,24 @@ const K = {
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 16 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
 };
-const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
-const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
-const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
-const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
+export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
+export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
+export const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
+export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
 
 // Jib-Formen (Höhe der Oberkante über dem Hang an Anteil t der Länge)
-const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, dann runter
-const DOWN_FLAT_DOWN = [[0, 1.2], [0.3, 0.8], [0.65, 0.8], [1, 0.3]];  // runter, flach, runter
-const A_FRAME = [[0, 0.5], [0.5, 1.1], [1, 0.45]];                     // rauf und runter
-const RAINBOW = [[0, 0.55], [0.22, 0.95], [0.5, 1.08], [0.78, 0.95], [1, 0.55]];
+export const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, dann runter
+export const DOWN_FLAT_DOWN = [[0, 1.2], [0.3, 0.8], [0.65, 0.8], [1, 0.3]];  // runter, flach, runter
+export const A_FRAME = [[0, 0.5], [0.5, 1.1], [1, 0.45]];                     // rauf und runter
+export const RAINBOW = [[0, 0.55], [0.22, 0.95], [0.5, 1.08], [0.78, 0.95], [1, 0.55]];
 // Kicker-to-Rail: eigener kleiner Kicker mit Lücke vor einer hohen Rail
-const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 + h * 0.6 } });
+export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 + h * 0.6 } });
 // Runde Rail (Regenbogen) mit vielen Stützpunkten
-const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
-const THIN = { radius: 0.032 };
-const FAT = { radius: 0.09, height: 0.9 };
-const WIDE = { width: 1.4 };
-const NARROW = { width: 0.4 };
+export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
+export const THIN = { radius: 0.032 };
+export const FAT = { radius: 0.09, height: 0.9 };
+export const WIDE = { width: 1.4 };
+export const NARROW = { width: 0.4 };
 
 export const LINES = [
   {
@@ -273,8 +273,18 @@ export const LINES = [
   },
 ];
 
+// Eigene Parks (Park Builder, Community): zur Laufzeit registriert
+const CUSTOM = new Map();
+export function registerLine(def) {
+  CUSTOM.set(def.id, def);
+  return def;
+}
+export function customLines() {
+  return [...CUSTOM.values()];
+}
+
 export function lineById(id) {
-  return LINES.find((l) => l.id === id) || LINES[0];
+  return CUSTOM.get(id) || LINES.find((l) => l.id === id) || LINES[0];
 }
 
 export function moodOf(line) {

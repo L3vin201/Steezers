@@ -8,6 +8,9 @@ import * as THREE from 'three';
 import { settings, QUALITY } from './settings.js';
 import { buildPark, setLine, LINE, COLORS } from './park.js';
 import { lineById, loadLineId, MOODS } from './lines.js';
+import { registerStoredParks } from './parkbuilder.js';
+
+registerStoredParks();
 import { Snow } from './snow.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
@@ -289,7 +292,8 @@ async function boot() {
   scene.add(sun, sun.target);
 
   // Gespeicherte Line zuerst setzen, damit der Park gleich richtig gebaut wird
-  setLine(lineById(loadLineId()));
+  let shownDef = lineById(loadLineId());
+  setLine(shownDef);
   const park = buildPark(scene, quality());
   const snow = new Snow(scene, QUALITY.high.snow);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
@@ -339,8 +343,10 @@ async function boot() {
   selectLine = (id) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
     for (const r of [keyArt, avatar, lockerAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
-    if (id === LINE.id) return;
+    // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
+    if (def === shownDef) return;
+    shownDef = def;
     park.load(def);
     menuCam.rebuild(park);
     applyMood(MOODS[def.mood]);

@@ -13,6 +13,8 @@ import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { ParkMap3D } from './parkmap3d.js';
 import { auth, USERNAME_RE } from './auth.js';
+import { BuilderView } from './builder-ui.js';
+import { CommunityPanel } from './community-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { stats } from './stats.js';
 
@@ -31,6 +33,7 @@ const WIPE_LABELS = {
   parks: 'Parks',
   account: 'Account',
   friends: 'Friends',
+  builder: 'Park Builder',
 };
 
 // Ladebildschirm: Schritte und Tipps
@@ -59,6 +62,16 @@ export class Menu {
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.friends, this);
+    this.builderView = new BuilderView(this.screens.builder, this);
+    this.community = new CommunityPanel(this.screens.parks.querySelector('#cp'), this);
+    this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
+    // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
+    window.addEventListener('keydown', (e) => {
+      if (this.current === 'builder' && !this.busy && !this.inGame && this.builderView.key(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
 
     this.stack = ['main'];
     this.busy = false;
@@ -126,8 +139,8 @@ export class Menu {
   }
 
   /** Line wählen (Karte) – die 3D-Szene wechselt erst beim Verlassen der Karte */
-  selectLine(id) {
-    if (id === this.lineId) return;
+  selectLine(id, force = false) {
+    if (id === this.lineId && !force) return;
     this.lineId = id;
     saveLineId(id);
     audio.play('tick');
@@ -146,14 +159,15 @@ export class Menu {
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
 
-    set('#hub-park-num', `Park ${line.num}`);
+    const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
+    set('#hub-park-num', numLabel);
     set('#hub-park-mood', mood.label);
     set('#hub-park-name', line.name);
     set('#hub-park-info', `${line.style} · ${line.features.length} features`);
     set('#hub-ride-sub', `${line.name} · ${mood.label}`);
     set('.js-line-name', line.name);
 
-    set('#map-num', `Park ${line.num}`);
+    set('#map-num', numLabel);
     set('#map-mood', mood.label);
     set('#map-name', line.name);
     set('#map-desc', line.desc);
@@ -286,6 +300,20 @@ export class Menu {
     const action = el.dataset.action;
     const key = el.dataset.key;
 
+    // Community-Parks (Parkkarte)
+    if (action && action.startsWith('cp-')) {
+      audio.play('tick');
+      this.community.action(action, el);
+      return;
+    }
+
+    // Park Builder hat eigene Aktionen
+    if (action && action.startsWith('pb-')) {
+      audio.play('tick');
+      this.builderView.action(action, el);
+      return;
+    }
+
     // Freunde-Seite hat eigene Aktionen
     if (action && action.startsWith('fr-')) {
       audio.play('tick');
@@ -351,14 +379,7 @@ export class Menu {
         auth.signOut();
         break;
       case 'builder':
-        // Eigene Parks bauen braucht ein Konto
-        if (!auth.signedIn) {
-          this._setAccMode('signup');
-          this._accMsg('Create an account to build your own parks.', 'ok');
-          this.openTab('account');
-        } else {
-          this._deny(el);
-        }
+        this.open('builder');
         break;
       case 'account':
       case 'friends':
@@ -456,7 +477,7 @@ export class Menu {
     this.loaderEl.querySelector('#loader-place').textContent = `${line.style} · ${line.level}`;
     this.loaderEl.querySelector('#loader-mood').textContent = mood.label;
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
-    this.loaderEl.querySelector('#loader-line').textContent = `Park ${line.num} · ${line.alt} m · ${line.features.length} features`;
+    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} features`;
   }
 
   /** Fortschritt und Schritte animieren */
@@ -567,7 +588,14 @@ export class Menu {
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
       this.updateRecord();
-      this._show('main');
+      if (this.returnTo === 'builder') {
+        // nach der Testfahrt direkt zurück in den Builder
+        this.returnTo = null;
+        this.stack = ['main', 'builder'];
+        this._show('builder');
+      } else {
+        this._show('main');
+      }
     });
   }
 
@@ -590,6 +618,7 @@ export class Menu {
     // Dock: aktiver Tab folgt dem Screen
     const tab = name === 'locker' || name === 'account' || name === 'friends' ? name : 'home';
     if (name === 'friends') this.friendsView.refresh();
+    if (name === 'builder') this.builderView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
     if (name !== 'main') {
       el.classList.remove('is-entering');
