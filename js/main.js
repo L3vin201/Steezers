@@ -5,7 +5,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { settings, QUALITY } from './settings.js';
+import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS } from './park.js';
 import { lineById, loadLineId, MOODS } from './lines.js';
 import { registerStoredParks } from './parkbuilder.js';
@@ -427,6 +427,32 @@ async function boot() {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
   });
 
+  // --- Umschauen: rechte Maustaste halten und Maus bewegen -------------------
+  // Maus wird dabei gefangen (Pointer Lock), damit sie nicht aus dem Fenster läuft.
+  // Loslassen → Kamera gleitet zurück hinter den Fahrer.
+  const canLook = () => mode === 'game' && !game.paused && menu.inGame && game.phase !== 'lift';
+  window.addEventListener('contextmenu', (e) => { if (mode === 'game') e.preventDefault(); });
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 2 || !canLook()) return;
+    e.preventDefault();
+    game.chase.orbiting = true;
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* ohne Lock geht es auch */ }
+  });
+  const stopLook = () => {
+    if (!game || !game.chase.orbiting) return;
+    game.chase.orbiting = false;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  };
+  window.addEventListener('mouseup', (e) => { if (e.button === 2) stopLook(); });
+  // Esc (Pause) hebt den Pointer Lock auf: dann auch das Umschauen beenden
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) stopLook(); });
+  window.addEventListener('blur', stopLook);
+  window.addEventListener('mousemove', (e) => {
+    if (!game || !game.chase.orbiting || !canLook()) return;
+    const k = mouseRadPerPx(settings.get('mouseSens'));
+    game.chase.orbit(e.movementX * k, e.movementY * k);
+  });
+
   // --- Hauptschleife -----------------------------------------------------
   let last = performance.now();
   let elapsed = 0;
@@ -451,6 +477,13 @@ async function boot() {
           game.paused = true;
           menu.openPause(game.stats());
         } else {
+          // rechter Stick: umschauen, solange er ausgelenkt ist
+          if (!game.chase.orbiting || game.chase._byStick) {
+            const stick = Math.abs(controls.lookX) + Math.abs(controls.lookY) > 0;
+            game.chase.orbiting = stick;
+            game.chase._byStick = stick;
+            if (stick) game.chase.orbit(controls.lookX * dt * 2.6, controls.lookY * dt * 1.8);
+          }
           game.update(dt, camera, controls);
         }
       }

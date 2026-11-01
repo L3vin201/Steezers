@@ -26,6 +26,7 @@ export const BINDINGS = [
   { group: 'System', action: 'Restart the run (hold 3 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Take the lift after the finish / skip the ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
+  { group: 'System', action: 'Look around (hold) – let go to snap back', keys: ['Right mouse'], pad: ['RS'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
@@ -179,6 +180,8 @@ class Input {
     let skip = lift || this.pressed.has('Space');
     let pause = this.pressed.has('Escape');
     let cam = this.pressed.has('KeyC');
+    let lookX = 0;
+    let lookY = 0;
 
     const pad = this.gamepad;
     if (pad) {
@@ -199,8 +202,11 @@ class Input {
       skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
       cam = cam || this.padEdges[PAD.Y];
+      // rechter Stick: umschauen (losgelassen → Kamera zurück)
+      lookX = dz(pad.axes[2] || 0);
+      lookY = dz(pad.axes[3] || 0);
     }
-    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam };
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
   }
 }
 

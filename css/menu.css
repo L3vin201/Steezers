@@ -1208,6 +1208,11 @@ button {
   .vs__rider--them { flex-direction: column; gap: 4px; text-align: center; }
   .vs__name { max-width: 100%; font-size: 1rem; }
   .vs__head .fr-avatar { width: 34px; height: 34px; font-size: 1.1rem; }
+  /* Freunde-/Party-Zeilen: Knöpfe unter den Namen, damit der Name Platz hat */
+  .fr-row,
+  .pt-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 8px; }
+  .fr-row__btns { grid-column: 2; justify-content: flex-start; }
+  .fr-row__btns:empty { display: none; }
 }
 
 /* --------------------------------------------------------------------------
@@ -1352,6 +1357,8 @@ button {
 .lineup__tag.is-back { z-index: 1; }
 .lineup__tag.is-small { padding: 3px 7px 4px; border-width: 1.5px; box-shadow: 2px 2px 0 var(--ink); }
 .lineup__tag.is-small b { font-size: .85rem; }
+.lineup__tag b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.lineup__tag.is-small b { max-width: 92px; }
 .lineup__tag.is-small span { font-size: 7px; }
 .lineup__tag.is-riding span { opacity: 1; color: var(--mood-a); }
 .lineup__tag.is-me.is-riding span { color: var(--ink); }

@@ -187,7 +187,8 @@ export class PartyView {
     if (!o) list = '<li class="fr__empty mono">Looking for parties …</li>';
     else if (!o.sessions.length) list = '<li class="fr__empty mono">No open party right now. Start one and your friends can jump in.</li>';
     else {
-      list = o.sessions.map((s) => {
+      // Einladungen zuerst, dann Partys mit mehr Fahrern
+      list = [...o.sessions].sort((a, b) => (o.invites.has(b.id) - o.invites.has(a.id)) || ((b.riders || 1) - (a.riders || 1))).map((s) => {
         const line = lineById(s.park);
         const invited = o.invites.has(s.id);
         const count = Math.max(1, s.riders || 1);
@@ -478,9 +479,12 @@ class InviteWatcher {
     this.pending = r.sessions.filter((s) => r.invites.has(s.id));
     this._badge();
     // aktuelles Popup: Party schon vorbei → weg
-    if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
-    const fresh = this.pending.find((s) => !this.seen.has(s.id));
-    if (fresh && !party.session) this._show(fresh);
+    if (this.current && !this.current.many && !this.pending.some((s) => s.id === this.current.id)) this._hide();
+    const fresh = this.pending.filter((s) => !this.seen.has(s.id));
+    if (!fresh.length || party.session) return;
+    // mehrere neue auf einmal: ein Popup für alle statt eines nach dem anderen
+    if (fresh.length > 1 || (this.current && !this.el.hidden)) this._showMany(this.pending.filter((s) => !this.seen.has(s.id) || this.current === s));
+    else this._show(fresh[0]);
   }
 
   _badge() {
@@ -491,6 +495,7 @@ class InviteWatcher {
 
   _show(s) {
     this.seen.add(s.id);
+    this.el.querySelector('[data-inv=join]').textContent = 'Join';
     this.current = s;
     const inGame = this.menu.inGame;
     this.el.querySelector('#invite-av').textContent = (s.host_name || '?')[0];
@@ -505,6 +510,23 @@ class InviteWatcher {
     if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
   }
 
+  _showMany(list) {
+    for (const s of list) this.seen.add(s.id);
+    if (!list.length) return;
+    const all = this.pending.length;
+    this.current = { many: true };
+    const inGame = this.menu.inGame;
+    const names = this.pending.map((s) => s.host_name || 'A friend');
+    this.el.querySelector('#invite-av').textContent = String(all);
+    this.el.querySelector('#invite-text').textContent = `${all} party invites`;
+    this.el.querySelector('#invite-meta').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}${inGame ? ' · open the Party tab after your run' : ''}`;
+    this.el.querySelector('[data-inv=join]').textContent = 'Show';
+    this.el.classList.toggle('is-game', inGame);
+    this.el.hidden = false;
+    clearTimeout(this._timer);
+    if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
+  }
+
   _hide() {
     clearTimeout(this._timer);
     this.el.hidden = true;
@@ -516,6 +538,7 @@ class InviteWatcher {
     this._hide();
     if (!s || this.menu.inGame) return;
     if (this.menu.current !== 'party') await this.menu.openTab('party');
+    if (s.many) return; // mehrere: Party-Seite mit allen Einladungen zeigen
     this.view.action('pt-join', { dataset: { id: s.id }, row: s });
   }
 }

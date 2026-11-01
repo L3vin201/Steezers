@@ -13,6 +13,7 @@ const DEFAULTS = {
   musicOn: true,
   quality: 'mid',     // 'low' | 'mid' | 'high'
   camDistance: 0.5,   // 0..1 (wird im Spiel auf Meter umgerechnet)
+  mouseSens: 0.5,     // 0..1 Umschauen mit gehaltener rechter Maustaste
   showFps: false,
 };
 
@@ -25,6 +26,7 @@ export const SETTINGS_SCHEMA = [
     options: [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']],
   },
   { key: 'camDistance', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
+  { key: 'mouseSens', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
   { key: 'showFps', label: 'FPS counter', type: 'toggle' },
 ];
 
@@ -34,6 +36,11 @@ export const QUALITY = {
   mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 2200, trees: 560 },
   high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 4500, trees: 900 },
 };
+
+/** Maus-Empfindlichkeit 0..1 → Radiant pro Pixel (Standard 0.5 → 0.005) */
+export function mouseRadPerPx(v) {
+  return 0.005 * (0.2 + v * 1.6);
+}
 
 /** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
 export function cameraDistanceMeters(v) {

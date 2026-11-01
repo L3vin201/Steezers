@@ -101,6 +101,8 @@ const FOV_BASE = 54;
 const FOV_FAST = 9;      // zusätzliche Grad bei Höchsttempo
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
+const _UP = new THREE.Vector3(0, 1, 0);
+
 export class ChaseCamera {
   constructor(park) {
     this.park = park;
@@ -117,6 +119,17 @@ export class ChaseCamera {
     this.shakeAmt = 0;
     this.dipY = 0;       // Federweg nach der Landung
     this.dipVel = 0;
+    // Umschauen (rechte Maustaste / rechter Stick): Drehung um den Fahrer.
+    // Losgelassen gleitet die Kamera weich zurück hinter den Fahrer.
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
+    this.orbiting = false;
+  }
+
+  /** Umschauen: dx/dy in Radiant (Maus: Pixel × Empfindlichkeit) */
+  orbit(dx, dy) {
+    this.orbitYaw = THREE.MathUtils.clamp(this.orbitYaw - dx, -Math.PI, Math.PI);
+    this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch + dy, -0.3, 1.1);
   }
 
   /** Kamera federt bei der Landung kurz nach unten (Meter) */
@@ -132,6 +145,8 @@ export class ChaseCamera {
   /** Beim Start/Respawn ohne Nachziehen direkt hinter den Fahrer setzen */
   snap() {
     this._needsSnap = true;
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
   }
 
   update(dt, camera, player, distSetting) {
@@ -146,17 +161,36 @@ export class ChaseCamera {
     if (this._needsSnap) this.dir.copy(v);
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
-    const dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.03;
-    const height = 1.15 + dist * 0.27 + this.airBlend * 0.9;
+    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.03;
+    let height = 1.15 + dist * 0.27 + this.airBlend * 0.9;
 
-    this._desired.copy(player.pos).addScaledVector(this.dir, -dist);
+    // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
+    if (!this.orbiting) {
+      const back = 1 - Math.exp(-dt * 6);
+      this.orbitYaw -= this.orbitYaw * back;
+      this.orbitPitch -= this.orbitPitch * back;
+      if (Math.abs(this.orbitYaw) < 1e-3) this.orbitYaw = 0;
+      if (Math.abs(this.orbitPitch) < 1e-3) this.orbitPitch = 0;
+    }
+    const orb = Math.min(1, (Math.abs(this.orbitYaw) + Math.abs(this.orbitPitch)) * 3);
+    const camDir = this._orbDir || (this._orbDir = new THREE.Vector3());
+    camDir.copy(this.dir);
+    if (orb > 0) {
+      camDir.applyAxisAngle(_UP, this.orbitYaw);
+      // Neigung: Kamera auf einer Kugel um den Fahrer (Hüfthöhe)
+      const pitch = this.orbitPitch;
+      height = height * (1 - orb) + (1.0 + Math.sin(pitch) * dist) * orb;
+      dist *= 1 - orb + Math.cos(pitch) * orb;
+    }
+
+    this._desired.copy(player.pos).addScaledVector(camDir, -dist);
     this._desired.y += height;
     // Nie unter den Schnee
     const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
     if (this._desired.y < ground) this._desired.y = ground;
 
-    this._lookTarget.copy(player.pos).addScaledVector(this.dir, 2.5 + this.airBlend * 2);
-    this._lookTarget.y += 1.0 - this.airBlend * 0.9;
+    this._lookTarget.copy(player.pos).addScaledVector(this.dir, (2.5 + this.airBlend * 2) * (1 - orb));
+    this._lookTarget.y += (1.0 - this.airBlend * 0.9) * (1 - orb) + 0.9 * orb; // beim Umschauen: auf den Fahrer schauen
 
     if (this._needsSnap) {
       this.pos.copy(this._desired);
@@ -164,10 +198,10 @@ export class ChaseCamera {
       this._needsSnap = false;
     } else {
       // Horizontal straff, vertikal weicher (Landungen federn)
-      const k = 1 - Math.exp(-dt * (air ? 8 : 9));
+      const k = 1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 8 : 9));
       this.pos.x += (this._desired.x - this.pos.x) * k;
       this.pos.z += (this._desired.z - this.pos.z) * k;
-      this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (air ? 2.5 : 5)));
+      this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 2.5 : 5)));
       if (this.pos.y < ground) this.pos.y = ground;
       this.look.lerp(this._lookTarget, 1 - Math.exp(-dt * 10));
     }
