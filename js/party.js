@@ -4,7 +4,9 @@
 // Die Session liegt in der Tabelle party_sessions. Alles Live läuft über
 // einen Realtime-Kanal "party:<id>":
 //   Presence  wer ist da (Name, Outfit, Lobby/Fahren, bester Run)
-//   Broadcast pos  (Position + Pose, ~10/s), park (Host wechselt), end
+//   Broadcast pos  (Position + Pose, ~6/s), park (Host wechselt), end
+// Sicherheitsnetze: Kanal baut sich nach Fehlern neu auf, Mitglieder prüfen den
+// Status in der Datenbank, wer kurz weg ist, bleibt 12 s als "Reconnecting".
 // Ein Mitglied kann jederzeit in die Lobby und zurück. Verlässt der Host
 // die Session (oder ist > 15 s weg), ist sie für alle beendet.
 // ==========================================================================
@@ -126,29 +128,11 @@ class PartyService {
     this.riders.clear();
     this._hostSeen = Date.now();
     this._registerPark();
-    const ch = auth.client.channel(`party:${row.id}`, { config: { presence: { key: auth.user.id }, broadcast: { self: false } } });
-    ch.on('presence', { event: 'sync' }, () => this._sync());
-    ch.on('broadcast', { event: 'pos' }, ({ payload }) => this._onPos(payload));
-    ch.on('broadcast', { event: 'park' }, ({ payload }) => this._onPark(payload));
-    ch.on('broadcast', { event: 'end' }, ({ payload }) => this._finish(payload && payload.reason ? payload.reason : 'ended'));
-    ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (payload && payload.id === auth.user.id) this._finish('removed'); });
-    this._channel = ch;
     this._seen = new Map();
     this._membersKey = '';
-    let first = true;
-    await new Promise((resolve) => {
-      ch.subscribe((status) => {
-        if (status !== 'SUBSCRIBED') return;
-        // nach einem Wiederverbinden: Anwesenheit neu melden
-        if (!first && this._channel === ch) this._track();
-        first = false;
-        resolve();
-      });
-      setTimeout(resolve, 4000);
-    });
-    await this._track();
+    await this._openChannel();
     this._retrack = setInterval(() => this._track(), RETRACK);
-    this._onVisible = () => { if (!document.hidden && this._channel === ch) this._track(); };
+    this._onVisible = () => { if (!document.hidden && this._channel) this._track(); };
     document.addEventListener('visibilitychange', this._onVisible);
     this._watch = setInterval(() => this._checkHost(), 1000);
     // Sicherheitsnetz, falls eine Nachricht verloren geht: Status und Park aus der Datenbank
@@ -161,8 +145,60 @@ class PartyService {
     this._emit('joined');
   }
 
+  /**
+   * Realtime-Kanal der Session öffnen. Fällt er aus (Fehler, Zeitüberschreitung),
+   * wird er nach kurzer Pause neu aufgebaut – sonst steht man plötzlich allein da.
+   */
+  async _openChannel() {
+    const id = this.session.id;
+    const ch = auth.client.channel(`party:${id}`, { config: { presence: { key: auth.user.id }, broadcast: { self: false } } });
+    ch.on('presence', { event: 'sync' }, () => { if (this._channel === ch) this._sync(); });
+    ch.on('broadcast', { event: 'pos' }, ({ payload }) => { if (this._channel === ch) this._onPos(payload); });
+    ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
+    ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
+    this._channel = ch;
+    let first = true;
+    await new Promise((resolve) => {
+      ch.subscribe((status) => {
+        if (this._channel !== ch) return;
+        if (status === 'SUBSCRIBED') {
+          // auch nach einem Wiederverbinden: Anwesenheit (neu) melden
+          if (!first) this._track();
+          first = false;
+          resolve();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          resolve();
+          this._reopenSoon(ch);
+        }
+      });
+      setTimeout(resolve, 5000);
+    });
+    if (this._channel === ch) await this._track();
+  }
+
+  _reopenSoon(ch) {
+    if (this._reopening) return;
+    this._reopening = true;
+    setTimeout(async () => {
+      this._reopening = false;
+      if (!this.active || this._channel !== ch) return;
+      this._channel = null;
+      try { await auth.client.removeChannel(ch); } catch (err) { /* */ }
+      if (this.active) await this._openChannel();
+    }, 2000);
+  }
+
   /** Nach dem Neuladen: gespeicherte Session wieder betreten, wenn sie noch offen ist */
   async _resume() {
+    // abgemeldet: Party verlassen (lokal), Kanal zu
+    if (!auth.signedIn && this.session) {
+      await this._close();
+      this.session = null;
+      this.ended = null;
+      this.members = [];
+      this._emit('left');
+      return;
+    }
     if (!auth.signedIn || this.session || this._resuming) return;
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (err) { /* */ }
@@ -195,18 +231,24 @@ class PartyService {
     }
   }
 
-  _track() {
-    if (!this._channel) return Promise.resolve();
-    return this._channel.track({
+  _meta() {
+    return {
       id: auth.user.id,
-      name: auth.profile.username,
+      name: auth.profile ? auth.profile.username : 'Rider',
       outfit: { ...outfit.ids },
       state: this.state,
       best: this.best,
       bestTrick: this.bestTrick,
       host: this.isHost,
       joined: this._joined,
-    });
+    };
+  }
+
+  _track() {
+    if (!this._channel) return Promise.resolve();
+    // eigene Werte sofort lokal übernehmen (Board/Lobby), dann an die anderen
+    this._sync();
+    return this._channel.track(this._meta());
   }
 
   _sync() {
@@ -223,10 +265,13 @@ class PartyService {
     const live = new Set(Object.values(st).filter((x) => x && x[0]).map((x) => x[x.length - 1].id));
     const list = [];
     for (const [id, e] of seen) {
+      if (id === this.myId) continue; // sich selbst immer mit den aktuellen eigenen Werten
       if (live.has(id)) list.push(e.m);
       else if (now - e.at < GRACE) list.push({ ...e.m, away: true });
       else seen.delete(id);
     }
+    // man selbst steht immer in der Liste (auch wenn die eigene Meldung noch unterwegs ist)
+    if (this.myId && this.session) list.push(this._meta());
     if (!this._graceTimer) this._graceTimer = setInterval(() => { if (this._channel) this._sync(); }, 3000);
     list.sort((a, b) => (b.host - a.host) || (b.best - a.best) || a.name.localeCompare(b.name));
     this.members = list;
@@ -427,6 +472,7 @@ class PartyService {
       const ch = this._channel;
       this._channel = null;
       try { await ch.untrack(); } catch (err) { /* */ }
+      this._reopening = false;
       try { await auth.client.removeChannel(ch); } catch (err) { /* */ }
     }
   }

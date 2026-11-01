@@ -200,7 +200,9 @@ export class PartyView {
         </li>`;
       }).join('');
     }
-    return `
+    // Freunde fahren schon? Dann zuerst beitreten anbieten statt eine zweite Party
+    // zu starten (sonst landet jeder allein in seiner eigenen Party)
+    const startSec = `
       <div class="pt-sec">
         <span class="pt-sec__label mono">Start a party</span>
         <div class="seg pt__seg" role="tablist" aria-label="Who can join">
@@ -213,11 +215,13 @@ export class PartyView {
           <span class="card__title">Start party</span>
           <span class="card__meta mono">${esc(lineById(park).name)} · you host</span>
         </button>
-      </div>
+      </div>`;
+    const openSec = `
       <div class="pt-sec">
         <span class="pt-sec__label mono">Open parties <button class="menu__item chip chip--small" data-action="pt-reload">Refresh</button></span>
         <ul class="fr__list pt__list">${list}</ul>
       </div>`;
+    return o && o.sessions.length ? openSec + startSec : startSec + openSec;
   }
 
   _lobbyHtml() {
