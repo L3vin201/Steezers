@@ -24,6 +24,13 @@ export const SHAPES = {
 };
 export const SHAPE_KEYS = Object.keys(SHAPES);
 
+/** Pistenmitte wie im Spiel (park.js: rawCenter), ohne Glättung */
+export function centerOf(shape, d) {
+  let x = 0;
+  for (const [amp, len, phase] of shape.curve) x += amp * (Math.sin((d / len) * Math.PI * 2 + phase) - Math.sin(phase));
+  return x;
+}
+
 /** Seitlicher Abstand der Spuren (links / Mitte / rechts) */
 export const laneX = (shape, lane) => lane * Math.round(SHAPES[shape].width * 0.3);
 
@@ -236,4 +243,69 @@ export function registerStoredParks() {
     const sel = cleanSpec(JSON.parse(localStorage.getItem(SEL_KEY) || 'null'));
     if (sel) toLine(sel);
   } catch (err) { /* */ }
+}
+
+/**
+ * Kleine Vorschau eines Parks (Draufsicht, Start links, Ziel rechts) in ein
+ * Canvas zeichnen – für die Community-Karten.
+ */
+export function drawPreview(canvas, spec, mood) {
+  const shape = SHAPES[spec.shape] || SHAPES.classic;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = canvas.clientWidth || 300;
+  const H = canvas.clientHeight || 120;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let maxX = 0;
+  for (let d = 0; d <= shape.length; d += 20) maxX = Math.max(maxX, Math.abs(centerOf(shape, d)));
+  const sx = (W - 24) / shape.length;
+  const sy = Math.min(1.6, (H - 16) / (2 * (maxX + shape.width / 2)));
+  const P = (d, x) => [12 + d * sx, H / 2 + (centerOf(shape, d) + x) * sy];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mood.ui.b);
+  g.addColorStop(1, mood.ui.a);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // Piste
+  ctx.beginPath();
+  for (let d = 0; d <= shape.length; d += 10) ctx.lineTo(...P(d, -shape.width / 2));
+  for (let d = shape.length; d >= 0; d -= 10) ctx.lineTo(...P(d, shape.width / 2));
+  ctx.closePath();
+  ctx.fillStyle = '#f7f8fb';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(17,17,17,.6)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // Features
+  for (const f of spec.features) {
+    const x = laneX(spec.shape, f.lane);
+    if (f.k.startsWith('kicker')) {
+      const s = K[f.k.split('-')[1]];
+      const [a, b] = P(f.d - s.length, x);
+      const [c, e] = P(f.d + s.landing * 0.55, x);
+      ctx.fillStyle = 'rgba(43,95,217,.22)';
+      ctx.fillRect(a, b - (s.width / 2) * sy, c - a, s.width * sy);
+      const [lx, ly] = P(f.d, x);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(lx - 1.5, ly - (s.width / 2) * sy, 3, s.width * sy);
+      ctx.fillStyle = '#2b5fd9';
+      ctx.fillRect(a, b - (s.width / 2) * sy, lx - a, s.width * sy);
+    } else {
+      const [a, b] = P(f.d, x);
+      const [c, e] = P(f.d + f.len, x);
+      ctx.strokeStyle = f.k.startsWith('tube') ? '#e8572a' : f.k.startsWith('box') ? '#2b8a4b' : '#1b2233';
+      ctx.lineWidth = f.k.startsWith('tube') ? 4 : 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, e); ctx.stroke();
+    }
+  }
+  // Start / Ziel
+  ctx.fillStyle = '#111';
+  for (const d of [0, shape.length]) {
+    const [a, b] = P(d, -shape.width / 2);
+    const [, e] = P(d, shape.width / 2);
+    ctx.fillRect(a - 1.5, b, 3, e - b);
+  }
 }

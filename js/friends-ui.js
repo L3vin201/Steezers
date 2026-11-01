@@ -225,11 +225,21 @@ export class FriendsView {
         await this.refresh();
         return true;
       }
-      case 'fr-remove':
+      case 'fr-remove': {
+        const who = [...this.state.friends, ...this.state.incoming, ...this.state.outgoing].find((p) => p.id === id);
+        const isFriend = this.state.friends.some((p) => p.id === id);
+        const isIncoming = this.state.incoming.some((p) => p.id === id);
+        const name = who ? who.username : 'this rider';
+        const ok = await this.menu.confirm(
+          isFriend ? `Remove ${name} from your friends?` : isIncoming ? `Decline ${name}'s request?` : `Cancel your request to ${name}?`,
+          { ok: isFriend ? 'Remove' : isIncoming ? 'Decline' : 'Cancel request', sub: isFriend ? 'You can add them again later.' : '' },
+        );
+        if (!ok) return true;
         await auth.removeFriend(id);
         this._msg('Removed.', 'ok');
         await this.refresh();
         return true;
+      }
       case 'fr-view': {
         this.selected = this.state.friends.find((f) => f.id === id) || null;
         this.theirStats = this.selected ? await auth.friendStats(id) : null;
