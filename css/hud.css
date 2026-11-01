@@ -535,3 +535,24 @@
   .liftcard.is-active { transform: none; }
   .liftcard__list { display: none; }
 }
+
+/* --------------------------------------------------------------------------
+   Party: Live-Board oben rechts (bester Run jedes Fahrers)
+   -------------------------------------------------------------------------- */
+
+.pboard {
+  position: absolute;
+  right: var(--gutter);
+  top: calc(var(--gutter) + 30px); /* unter dem Tasten-Hinweis */
+  width: 220px;
+  padding: 8px 10px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: rgba(244, 241, 234, .9);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.pboard[hidden] { display: none; }
+.pboard .pboard__list li { padding: 3px 0; font-size: 11px; }
+.pboard .pboard__list b { font-size: 1rem; }
+.pboard .pboard__list li.is-riding .pboard__rank { color: var(--signal); opacity: 1; }
