@@ -9,6 +9,8 @@ const STORAGE_KEY = 'steezers.settings.v1';
 const DEFAULTS = {
   master: 0.8,        // 0..1
   sfx: 0.8,           // 0..1
+  music: 0.6,         // 0..1 (Soundtrack)
+  musicOn: true,
   quality: 'mid',     // 'low' | 'mid' | 'high'
   camDistance: 0.5,   // 0..1 (wird im Spiel auf Meter umgerechnet)
   showFps: false,
@@ -18,6 +20,8 @@ const DEFAULTS = {
 export const SETTINGS_SCHEMA = [
   { key: 'master', label: 'Master volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   { key: 'sfx', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'musicOn', label: 'Music', type: 'toggle' },
+  { key: 'music', label: 'Music volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   {
     key: 'quality', label: 'Graphics', type: 'choice',
     options: [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']],
