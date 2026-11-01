@@ -607,6 +607,8 @@ export function keepPolesAbove(rig, groundY) {
   }
 }
 let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
+/** Welche Modelle schon geladen sind (Bitmaske) – Lobby baut ihre Fahrer neu, wenn sich das ändert */
+export const modelsVersion = () => (riderModel ? 1 : 0) + (skiModel ? 2 : 0) + (poleModel ? 4 : 0);
 
 /**
  * Ski-Modell laden. Das Modell liegt entlang x (Spitze bei -x), Belag bei

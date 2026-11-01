@@ -74,7 +74,7 @@ class Remote {
     });
     this.joints = joints(this.rig);
     this.name = member.name;
-    this.ghost = false;
+    this.ghost = '';
     this.tag = nameTag(member.name);
     this.rig.root.add(this.tag);
     scene.add(this.rig.root);
@@ -85,9 +85,12 @@ class Remote {
   }
 
   /** Pausiert: halbdurchsichtig, Schild mit "Paused" */
-  setGhost(on) {
-    if (this.ghost === on) return;
-    this.ghost = on;
+  setGhost(tag) {
+    const on = !!tag;
+    if (this.ghost === tag) return;
+    const was = !!this.ghost;
+    this.ghost = tag;
+    if (was === on) { this.setName(this.name, tag); return; }
     this.rig.root.traverse((o) => {
       if (!o.material || o === this.tag) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -100,12 +103,12 @@ class Remote {
       }
       if (o.isMesh) o.castShadow = !on;
     });
-    this.setName(this.name, on);
+    this.setName(this.name, tag);
   }
 
   setName(name, paused = this.ghost) {
     this.name = name;
-    name = paused ? `${name} · PAUSED` : name;
+    name = paused ? `${name} · ${paused}` : name;
     if (this.tag.userData.name === name) return;
     this.rig.root.remove(this.tag);
     disposeTag(this.tag);
@@ -241,12 +244,14 @@ export class RemoteRiders {
       r.setName(m.name);
       // im Lift oder länger nichts gehört (Tab im Hintergrund): ausblenden,
       // beim Wiederauftauchen direkt an die neue Stelle (kein Durchs-Bild-Gleiten)
-      if (d.lift || now - d.at > 4000) {
+      if (d.lift || now - d.at > 15000) {
         r.rig.root.visible = false;
         r.fresh = true;
         continue;
       }
-      r.setGhost(!!d.ps);
+      // länger als 2.5 s nichts mehr (Tab im Hintergrund, Verbindung hängt): stehen
+      // lassen, aber halbdurchsichtig – nicht einfach verschwinden
+      r.setGhost(d.ps ? 'PAUSED' : now - d.at > 2500 ? 'AWAY' : '');
       r.update(dt, d);
     }
   }
