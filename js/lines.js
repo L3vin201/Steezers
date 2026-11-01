@@ -82,6 +82,7 @@ export const MOODS = {
  *   inrun  [von, bis, Gefälle]: langer, steiler Anlauf (Schanze)
  */
 const K = {
+  XS: { height: 0.9, length: 3.5, width: 6, landing: 24, speed: 9 },
   S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 10 },
   M: { height: 2.1, length: 6.5, width: 9, landing: 44, speed: 12 },
   L: { height: 3.2, length: 9, width: 11, landing: 52, speed: 13 },
@@ -100,6 +101,10 @@ const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, 
 const DOWN_FLAT_DOWN = [[0, 1.2], [0.3, 0.8], [0.65, 0.8], [1, 0.3]];  // runter, flach, runter
 const A_FRAME = [[0, 0.5], [0.5, 1.1], [1, 0.45]];                     // rauf und runter
 const RAINBOW = [[0, 0.55], [0.22, 0.95], [0.5, 1.08], [0.78, 0.95], [1, 0.55]];
+// Kicker-to-Rail: eigener kleiner Kicker mit Lücke vor einer hohen Rail
+const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 + h * 0.6 } });
+// Runde Rail (Regenbogen) mit vielen Stützpunkten
+const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 const THIN = { radius: 0.032 };
 const FAT = { radius: 0.09, height: 0.9 };
 const WIDE = { width: 1.4 };
@@ -127,15 +132,16 @@ export const LINES = [
       rail('r1', '02', 'Flat Rail', 70, 14, 8, THIN),
       rail('r2', '03', 'Kinked Rail', 150, 20, 0, { profile: KINK_DOWN }),
       tube('t1', '04', 'Tube Left', 225, 12, -9),
-      box('b2', '05', 'Wide Box Right', 225, 16, 9, WIDE),
-      rail('r3', '06', 'Gap Rail', 290, 18, 0, { parts: 3, gap: 1.6 }),
-      kicker('k1', '07', 'Kicker S', 'S', 375),
-      kicker('k2', '08', 'Kicker M', 'M', 480),
-      kicker('k3', '09', 'Kicker L', 'L', 600),
-      kicker('k4', '10', 'Kicker L Left', 'L', 740, -10),
-      kicker('k4b', '11', 'Kicker L Right', 'L', 740, 10),
-      kicker('k5', '12', 'Kicker XL', 'XL', 885),
-      box('b3', '13', 'Rainbow Box', 962, 18, 0, { profile: RAINBOW, ...WIDE }),
+      rail('r4', '05', 'Kicker to Rail', 232, 14, 0, { height: 1.7, ...LAUNCH(1.4) }),
+      box('b2', '06', 'Wide Box Right', 225, 16, 9, WIDE),
+      rail('r3', '07', 'Gap Rail', 290, 18, 0, { parts: 3, gap: 1.6 }),
+      kicker('k1', '08', 'Kicker S', 'S', 375),
+      kicker('k2', '09', 'Kicker M', 'M', 480),
+      kicker('k3', '10', 'Kicker L', 'L', 600),
+      kicker('k4', '11', 'Kicker M Left', 'M', 740, -10),
+      kicker('k4b', '12', 'Kicker XL Right', 'XL', 740, 10),
+      kicker('k5', '13', 'Kicker XL', 'XL', 885),
+      box('b3', '14', 'Rainbow Box', 962, 18, 0, { profile: RAINBOW, ...WIDE }),
     ],
   },
   {
@@ -160,17 +166,17 @@ export const LINES = [
       box('b2', '03', 'Box Left', 165, 14, -5),
       rail('r2', '04', 'Rail Right', 165, 14, 5),
       tube('t1', '05', 'Fat Tube', 220, 14),
-      rail('r3', '06', 'Down Rail', 272, 16, 0, { height: 1.25, drop: 0.7 }),
+      rail('r3', '06', 'C-Rail', 268, 18, 0, { height: 0.9, bend: 2.2 }),
       box('b3', '07', 'Gap Box', 325, 17, 0, { parts: 2, gap: 2.2, ...WIDE }),
       kicker('k1', '08', 'Kicker S', 'S', 395),
       rail('r4', '09', 'Down-Flat-Down', 445, 22, 0, { profile: DOWN_FLAT_DOWN }),
       box('b4', '10', 'A-Frame Box', 510, 18, 0, { profile: A_FRAME }),
-      rail('r5', '11', 'Mega Rail', 565, 40, 0, { height: 0.8 }),
+      rail('r5', '11', 'Kicker to Mega Rail', 568, 38, 0, { height: 1.45, ...LAUNCH(1.2) }),
       rail('r6', '12', 'Short Rail Left', 645, 6, -5, FAT),
       box('b5', '13', 'Short Box Right', 645, 6, 5, NARROW),
       kicker('k2', '14', 'Kicker M', 'M', 715),
       rail('r7', '15', 'Gap Rails', 770, 21, 0, { parts: 3, gap: 1.8 }),
-      rail('r8', '16', 'Rainbow Rail', 822, 16, 0, { profile: RAINBOW }),
+      rail('r8', '16', 'Round Rail', 824, 16, 0, { profile: ROUND, ...LAUNCH(1.0) }),
       tube('t2', '17', 'Long Tube', 868, 22),
     ],
   },
@@ -194,12 +200,12 @@ export const LINES = [
       kicker('k1', '01', 'Kicker M Left', 'M', 110, -15),
       kicker('k1b', '02', 'Kicker M Right', 'M', 110, 15),
       box('b1', '03', 'Box', 210, 14, -16),
-      rail('r1', '04', 'Fat Rail', 210, 16, 0, FAT),
+      rail('r1', '04', 'Kicker to High Rail', 214, 16, 0, { ...FAT, height: 2.0, ...LAUNCH(1.7) }),
       tube('t1', '05', 'Tube', 210, 12, 16),
       kicker('k2', '06', 'Kicker L', 'L', 335),
-      kicker('k3', '07', 'Kicker L Left', 'L', 470, -15),
-      kicker('k3b', '08', 'Kicker L Right', 'L', 470, 15),
-      rail('r2', '09', 'Down Rail', 575, 16, -16, { height: 1.15, drop: 0.6 }),
+      kicker('k3', '07', 'Kicker XL Left', 'XL', 470, -15),
+      kicker('k3b', '08', 'Kicker S Right', 'S', 470, 15),
+      rail('r2', '09', 'C-Rail Left', 575, 18, -16, { height: 1.0, bend: 2.6 }),
       rail('r3', '10', 'Gap Rail', 575, 18, 0, { parts: 2, gap: 2.4 }),
       box('b2', '11', 'A-Frame Box', 575, 16, 16, { profile: A_FRAME, ...WIDE }),
       kicker('k4', '12', 'Kicker XL', 'XL', 705),
@@ -234,11 +240,11 @@ export const LINES = [
       tube('t1', '04', 'Tube', 375, 16, 9),
       kicker('k3', '05', 'Kicker XXL', 'XXL', 490),
       box('b1', '06', 'Box Left', 620, 16, -12),
-      rail('r2', '07', 'Gap Rail', 620, 18, 0, { parts: 3, gap: 1.6 }),
+      rail('r2', '07', 'Kicker to Mega Rail', 624, 24, 0, { ...FAT, height: 2.2, ...LAUNCH(1.9) }),
       rail('r3', '08', 'Down Rail Right', 620, 16, 12, { height: 1.15, drop: 0.6 }),
       kicker('k4', '09', 'Kicker XXL', 'XXL', 750),
       box('b2', '10', 'Box Left', 852, 14, -13, WIDE),
-      rail('r5', '11', 'Rainbow Rail Right', 852, 16, 13, { profile: RAINBOW }),
+      rail('r5', '11', 'Round Rail Right', 856, 16, 13, { profile: ROUND, ...LAUNCH(1.1) }),
       kicker('k5', '12', 'Mega Kicker', 'MEGA', 920),
       rail('r4', '13', 'Night Rail', 1028, 28, 0, { height: 0.85 }),
     ],

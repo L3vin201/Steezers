@@ -683,15 +683,27 @@ function jibPieces(f) {
   for (let k = 0; k < parts; k++) {
     const t0 = (k * (partLen + gap)) / f.length;
     const t1 = (k * (partLen + gap) + partLen) / f.length;
-    const ts = [t0, ...prof.map((p) => p[0]).filter((t) => t > t0 + 1e-4 && t < t1 - 1e-4), t1];
+    let ts = [t0, ...prof.map((p) => p[0]).filter((t) => t > t0 + 1e-4 && t < t1 - 1e-4), t1];
+    if (f.bend) {
+      // C-Rail: in kurzen Stücken dem Bogen folgen
+      const extra = [];
+      for (let i = 1; i < 12; i++) extra.push(t0 + (t1 - t0) * (i / 12));
+      ts = [...new Set([...ts, ...extra])].sort((a, b) => a - b);
+    }
     pieces.push(ts.map((t) => ({ d: f.start + t * f.length, h: hAt(t) })));
   }
   return pieces;
 }
 
+/** Seitliche Lage des Jibs bei d (mit Bogen: C-Rail) */
+function jibX(f, d) {
+  const bend = f.bend ? f.bend * Math.sin(Math.PI * clamp((d - f.start) / f.length, 0, 1)) : 0;
+  return centerX(d) + f.x + bend;
+}
+
 /** Weltpunkt der Oberkante an einem Knickpunkt */
 function jibPoint(f, k, lift = 0) {
-  return new THREE.Vector3(centerX(k.d) + f.x, baseHeight(k.d) + k.h + lift, -k.d);
+  return new THREE.Vector3(jibX(f, k.d), baseHeight(k.d) + k.h + lift, -k.d);
 }
 
 /** Gleitlinien eines Teilstücks, verkettet (next), mit Gesamtlänge fürs Scoring */
@@ -761,15 +773,24 @@ function jibRamp(f, mats, d0, h, width) {
   return ramp;
 }
 
-/** Kleiner Absprunghügel mit Lücke vor einer Rail (90 / 270 On möglich) */
+/**
+ * Absprunghügel mit Lücke vor einer Rail (90 / 270 On möglich).
+ * f.launch = { h, len, gap }: eigener kleiner Kicker, der auf eine hohe Rail
+ * führt (Kicker-to-Rail); sonst ein flacher Hügel knapp unter Railhöhe.
+ */
+function stepShape(f, h) {
+  const L = f.launch;
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4, h: h - 0.12, pow: 1.4 };
+}
 function jibStep(f, mats, d0, h) {
+  const S = stepShape(f, h);
   const step = new THREE.Mesh(rampGeometry({
-    dStart: d0 - 6,
-    length: 3.6,
-    width: 2.4,
+    dStart: d0 - S.gap - S.len,
+    length: S.len,
+    width: f.launch ? 3.2 : 2.4,
     x: (d) => centerX(d) + f.x,
-    segs: 8,
-    profileFn: (t) => (h - 0.12) * Math.pow(t, 1.4),
+    segs: f.launch ? 14 : 8,
+    profileFn: (t) => S.h * Math.pow(t, S.pow),
     colorFn: () => new THREE.Color(COLORS.snow),
     sideSlope: SIDE_SLOPE,
   }), mats.feature);
@@ -882,7 +903,7 @@ function buildRail(f, mats) {
     for (let i = 0; i < n; i++) {
       const t = 0.08 + 0.84 * (i / (n - 1));
       const d = mix(d0, d1, t);
-      const cx = centerX(d) + f.x;
+      const cx = jibX(f, d);
       const top = new THREE.Vector3(cx, baseHeight(d) + prof(t) - r * (tube ? 1.6 : 1.8), -d);
       const ground = baseHeight(d) - 0.25;
       const spread = tube ? 0.35 : 0.45;
@@ -904,7 +925,8 @@ function buildRail(f, mats) {
       const step = jibStep(f, mats, d0, piece[0].h);
       group.add(step);
       colliders.push(step);
-      rampDye(group, f, mats, d0 - 6, 3.6, 2.4, (t) => (piece[0].h - 0.12) * Math.pow(t, 1.4));
+      const S = stepShape(f, piece[0].h);
+      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => S.h * Math.pow(t, S.pow));
     }
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 1.3 : 1.05, 0, k));
   });
