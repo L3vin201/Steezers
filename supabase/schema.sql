@@ -262,3 +262,58 @@ language sql stable security definer set search_path = public as $$
   limit least(greatest(lim, 1), 100);
 $$;
 grant execute on function public.park_leaderboard(text, int) to anon, authenticated;
+
+-- ==========================================================================
+-- Schutz der Bestwerte (Ranglisten)
+-- Jeder darf nur sein eigenes Profil ändern – aber nicht beliebige Zahlen
+-- eintragen: neue Bestwerte müssen plausibel sein (0 < Wert ≤ 1'000'000),
+-- und ein Bestwert kann nur steigen, nie überschrieben oder gelöscht werden.
+-- Unplausible Einträge werden still verworfen (der Rest des Updates bleibt).
+-- ==========================================================================
+create or replace function public.guard_bests()
+returns trigger language plpgsql set search_path = public as $$
+declare
+  k text;
+  v jsonb;
+  n numeric;
+  cleaned jsonb := '{}'::jsonb;
+begin
+  if tg_op = 'UPDATE' and new.bests is not distinct from old.bests then
+    return new;
+  end if;
+  -- bisherige Werte behalten, aber nur die plausiblen
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into cleaned
+    from jsonb_each(coalesce(old.bests, '{}'::jsonb)) e
+    where char_length(e.key) <= 64 and jsonb_typeof(e.value) = 'number'
+      and (e.value #>> '{}')::numeric > 0 and (e.value #>> '{}')::numeric <= 1000000;
+  end if;
+  for k, v in select * from jsonb_each(coalesce(new.bests, '{}'::jsonb)) loop
+    continue when char_length(k) > 64 or jsonb_typeof(v) <> 'number';
+    n := (v #>> '{}')::numeric;
+    continue when n <= 0 or n > 1000000;
+    if (cleaned ->> k) is null or (cleaned ->> k)::numeric < n then
+      cleaned := jsonb_set(cleaned, array[k], to_jsonb(round(n)::int), true);
+    end if;
+  end loop;
+  -- höchstens 300 Parks pro Profil (gegen Datenmüll)
+  if (select count(*) from jsonb_object_keys(cleaned)) > 300 then
+    return old;
+  end if;
+  new.bests := cleaned;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_guard_bests on public.profiles;
+create trigger profiles_guard_bests before insert or update on public.profiles
+  for each row execute function public.guard_bests();
+
+-- Bereits eingetragene unplausible Werte aufräumen (einmalig, beim Ausführen):
+-- leeres Update → der Trigger behält nur die plausiblen bisherigen Werte
+update public.profiles p
+set bests = '{}'::jsonb
+where exists (
+  select 1 from jsonb_each(p.bests) e
+  where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}')::numeric <= 0 or (e.value #>> '{}')::numeric > 1000000
+);
