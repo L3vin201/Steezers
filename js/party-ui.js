@@ -12,7 +12,7 @@
 
 import { auth } from './auth.js';
 import { party, PARTY_MAX } from './party.js';
-import { LINES, MOODS, lineById, loadLineId, customLines } from './lines.js';
+import { LINES, MOODS, lineById, customLines } from './lines.js';
 import { outfit, resolveOutfit } from './outfit.js';
 import { Lineup } from './avatar.js';
 
@@ -61,6 +61,7 @@ export class PartyView {
   /** Beim Öffnen */
   async refresh() {
     this._msg('');
+    this._showPartyPark();
     this.render();
     clearInterval(this._timer);
     if (party.session && party.isHost && !this.friends) this._loadFriends();
@@ -99,13 +100,11 @@ export class PartyView {
 
     if (what === 'park' && party.active) {
       // Host hat den Park gewechselt: alle in die Lobby, Szene umbauen
-      m.lineId = party.parkId;
-      m._renderLine();
       if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) {
         this._notice = `Host switched the park to ${lineById(party.parkId).name}.`;
         m.exitGame();
       } else if (this.visible) {
-        m._syncScene();
+        this._showPartyPark();
       }
     }
     if (what === 'ended') {
@@ -359,7 +358,6 @@ export class PartyView {
         break;
       }
       case 'pt-ride':
-        this.menu.lineId = party.parkId;
         this.menu.startGame(true);
         break;
       case 'pt-park':
@@ -400,16 +398,20 @@ export class PartyView {
   /** In der Session: Park der Session in Menü und Szene übernehmen */
   _enterPark() {
     this.invited.clear();
-    this.menu.lineId = party.parkId;
-    this.menu._renderLine();
-    this.menu._syncScene();
+    this._showPartyPark();
     this.render();
+  }
+
+  /** Hintergrund der Party-Seite: der Park der Session (der eigene gewählte Park bleibt) */
+  _showPartyPark() {
+    const m = this.menu;
+    if (!party.session || m.sceneLineId === party.parkId) return;
+    m.sceneLineId = party.parkId;
+    if (m.opts.onSelectLine) m.opts.onSelectLine(party.parkId);
   }
 
   /** Session verlassen: wieder der eigene gewählte Park */
   _leftPark() {
-    this.menu.lineId = loadLineId();
-    this.menu._renderLine();
     this.menu._syncScene();
   }
 
@@ -495,8 +497,8 @@ class InviteWatcher {
     this.el.classList.toggle('is-game', inGame);
     this.el.hidden = false;
     clearTimeout(this._timer);
-    // im Spiel nur kurz einblenden, im Menü bleibt es länger stehen
-    this._timer = setTimeout(() => this._hide(), inGame ? 6000 : 20000);
+    // im Spiel nur kurz einblenden; im Menü bleibt es, bis man Join oder Later drückt
+    if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
   }
 
   _hide() {

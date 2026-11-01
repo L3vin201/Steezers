@@ -17,8 +17,9 @@ import { captureRig } from './remote.js';
 
 const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
 const SEND_EVERY = 0.1;         // s zwischen Positions-Updates
-const HEARTBEAT = 30000;        // ms: Host hält die Session in der Liste frisch
-const STALE = 2 * 60 * 1000;    // ms: ältere offene Sessions gelten als tot
+const HEARTBEAT = 10000;        // ms: Host hält die Session in der Liste frisch
+const STALE = 35000;            // ms: ohne Lebenszeichen vom Host gilt die Session als tot
+const SAVE_KEY = 'steezers.party.v1'; // aktuelle Session (nach dem Neuladen wieder beitreten)
 export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
@@ -42,6 +43,8 @@ class PartyService {
     window.addEventListener('steezers:run', (e) => this._onRun(e.detail));
     // neues Outfit: die anderen sehen es sofort
     outfit.subscribe(() => { if (this.active) this._track(); });
+    // Seite neu geladen: zurück in die Party, falls sie noch läuft
+    auth.subscribe(() => this._resume());
   }
 
   get active() { return !!this.session && !this.ended; }
@@ -78,6 +81,8 @@ class PartyService {
       id: uuid(), host: auth.user.id, host_name: auth.profile.username, access, park,
       park_spec: parkSpec, status: 'open', created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
+    // eigene alte Sessions (Tab zu, ohne Beenden) schliessen
+    await auth.client.from('party_sessions').update({ status: 'ended' }).eq('host', auth.user.id).eq('status', 'open').then(() => {}, () => {});
     const { error } = await auth.client.from('party_sessions').insert(row);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Party is not set up yet (run supabase/schema.sql).' : error.message };
     await this._enter(row);
@@ -93,6 +98,7 @@ class PartyService {
     const order = [...this.members].sort((a, b) => (b.host - a.host) || ((a.joined || 0) - (b.joined || 0)));
     if (order.length > PARTY_MAX && order.findIndex((m) => m.id === this.myId) >= PARTY_MAX) {
       await this._close();
+      this._forget();
       this.session = null;
       this.members = [];
       this._emit('left');
@@ -126,8 +132,37 @@ class PartyService {
     });
     await this._track();
     this._watch = setInterval(() => this._checkHost(), 1000);
-    if (this.isHost) this._beatTimer = setInterval(() => this._heartbeat(), HEARTBEAT);
+    if (this.isHost) {
+      this._heartbeat();
+      this._beatTimer = setInterval(() => this._heartbeat(), HEARTBEAT);
+    }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ id: row.id })); } catch (err) { /* */ }
     this._emit('joined');
+  }
+
+  /** Nach dem Neuladen: gespeicherte Session wieder betreten, wenn sie noch offen ist */
+  async _resume() {
+    if (!auth.signedIn || this.session || this._resuming) return;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (err) { /* */ }
+    if (!saved || !saved.id) return;
+    this._resuming = true;
+    try {
+      const { data } = await auth.client.from('party_sessions').select('*').eq('id', saved.id);
+      const row = data && data[0];
+      const mine = row && row.host === auth.user.id;
+      const fresh = row && Date.now() - new Date(row.updated_at || row.created_at).getTime() < STALE;
+      if (row && row.status === 'open' && (mine || fresh) && !this.session) await this._enter(row);
+      else this._forget();
+    } catch (err) {
+      this._forget();
+    } finally {
+      this._resuming = false;
+    }
+  }
+
+  _forget() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* */ }
   }
 
   /** Park der Session bekannt machen (eigene Parks mit Spec registrieren) */
@@ -291,6 +326,7 @@ class PartyService {
       this._finish('ended', true);
     } else {
       await this._close();
+      this._forget();
       this.session = null;
       this.ended = null;
       this._emit('left');
@@ -303,12 +339,14 @@ class PartyService {
     const board = this.members.map((m) => ({ name: m.name, best: m.best, bestTrick: m.bestTrick, host: m.host }))
       .sort((a, b) => b.best - a.best);
     this.ended = { reason, board, self };
+    this._forget();
     this._close();
     this._emit('ended');
   }
 
   /** Nach dem End-Board: alles zurücksetzen */
   dismiss() {
+    this._forget();
     this.session = null;
     this.ended = null;
     this.members = [];
