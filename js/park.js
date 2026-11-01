@@ -536,10 +536,34 @@ function buildTerrain(mats) {
   geo.setAttribute('pisteMask', new THREE.BufferAttribute(pisteMask, 1));
   geo.computeVertexNormals();
 
-  const mesh = new THREE.Mesh(geo, mats.snow);
-  mesh.receiveShadow = true;
-  mesh.name = 'terrain';
-  return mesh;
+  // In Stücke von ~100 m teilen (gleiche Vertex-Daten, eigener Index-Bereich):
+  // so fallen Stücke hinter der Kamera aus dem Bild (Frustum Culling). Als ein
+  // einziges Mesh wurden immer alle ~470k Dreiecke gezeichnet.
+  const group = new THREE.Group();
+  group.name = 'terrain';
+  const index = geo.index.array;
+  const rowTris = segX * 6;
+  const CH = 90;
+  const p = geo.attributes.position;
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  for (let r0 = 0; r0 < segZ; r0 += CH) {
+    const r1 = Math.min(segZ, r0 + CH);
+    const part = new THREE.BufferGeometry();
+    for (const [k, attr] of Object.entries(geo.attributes)) part.setAttribute(k, attr);
+    part.setIndex(new THREE.BufferAttribute(index.slice(r0 * rowTris, r1 * rowTris), 1));
+    // Hülle nur aus den Zeilen dieses Stücks (sonst wäre sie so gross wie das ganze Gelände)
+    box.makeEmpty();
+    for (let iy = r0; iy <= r1; iy++) {
+      for (let ix = 0; ix <= segX; ix++) box.expandByPoint(v.fromBufferAttribute(p, iy * (segX + 1) + ix));
+    }
+    part.boundingBox = box.clone();
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(part, mats.snow);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
 }
 
 // --------------------------------------------------------------------------
@@ -1071,11 +1095,48 @@ function buildTrees(mats, max, lift) {
     const side = r() < 0.5 ? -1 : 1;
     plant(centerX(d) + side * (halfAt(d) + near + r() * 170), d, 0.6 + r() * 0.8);
   }
-  mesh.count = i;
-  mesh.userData.max = i;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+  // In Abschnitte entlang der Piste aufteilen (je ~120 m ein InstancedMesh):
+  // Abschnitte ausserhalb des Bildes und ausserhalb der Schattenkamera fallen weg.
+  // Vorher wurden immer alle Bäume gezeichnet, im Schattendurchgang gleich nochmal.
+  const group = new THREE.Group();
+  const BIN = 120;
+  const bins = new Map();
+  const mi = new THREE.Matrix4();
+  const ci = new THREE.Color();
+  for (let k = 0; k < i; k++) {
+    mesh.getMatrixAt(k, mi);
+    const key = Math.floor(-mi.elements[14] / BIN);
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push(k); // aufsteigend: die ersten N Bäume bleiben bei jeder Qualität dieselben
+  }
+  const parts = [];
+  for (const list of bins.values()) {
+    const part = new THREE.InstancedMesh(geo, mats.tree, list.length);
+    list.forEach((k, j) => {
+      mesh.getMatrixAt(k, mi);
+      part.setMatrixAt(j, mi);
+      mesh.getColorAt(k, ci);
+      part.setColorAt(j, ci);
+    });
+    part.computeBoundingSphere();
+    part.castShadow = true;
+    part.receiveShadow = true;
+    part.userData.order = list;
+    group.add(part);
+    parts.push(part);
+  }
+  mesh.dispose();
+  group.userData.max = i;
+  /** Qualität: nur die ersten n Bäume (gleiche Auswahl wie früher mit mesh.count) */
+  group.userData.setLimit = (n) => {
+    for (const part of parts) {
+      const order = part.userData.order;
+      let c = 0;
+      while (c < order.length && order[c] < n) c++;
+      part.count = c;
+    }
+  };
+  return group;
 }
 
 /**
@@ -1412,7 +1473,7 @@ export function buildPark(scene, quality) {
 
   function setQuality(quality2) {
     q = quality2;
-    trees.count = Math.min(Math.round(q.trees * 3.5), trees.userData.max);
+    trees.userData.setLimit(Math.min(Math.round(q.trees * 3.5), trees.userData.max));
   }
 
   function update(dt, elapsed, camPos) {

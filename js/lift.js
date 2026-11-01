@@ -29,17 +29,20 @@ const SIDE_GAP = 8;        // Abstand der Bahn vom Pistenrand
 // Sessel: je Material eine Geometrie (Ursprung = Klemme am Seil, Blick nach +z)
 const SEATS = 4;
 const SEAT_W = 0.56;
-function chairParts() {
+// lite = vereinfachte Sessel für die vielen Sessel am Seil (aus der Ferne sieht man
+// keine Rundungen; vorher ~3800 Dreiecke pro Sessel × ~100 Sessel, auch im Schatten).
+// Der eigene Sessel bei der Liftfahrt bleibt detailliert.
+function chairParts(lite = false) {
   const frame = [];
   const pads = [];
   const rb = (w, h, d, r, x, y, z, rx = 0) => {
-    const g = new RoundedBoxGeometry(w, h, d, 2, r);
+    const g = lite ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, r);
     if (rx) g.rotateX(rx);
     return g.translate(x, y, z);
   };
   const rod = (a, b, r = 0.03) => {
     const v = new THREE.Vector3().subVectors(b, a);
-    const g = new THREE.CylinderGeometry(r, r, v.length(), 8);
+    const g = new THREE.CylinderGeometry(r, r, v.length(), lite ? 5 : 8, 1, lite);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize()));
     return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   };
@@ -50,7 +53,7 @@ function chairParts() {
   // Klemme, schlankes Gehänge (leicht nach hinten gebogen)
   frame.push(rb(0.2, 0.18, 0.46, 0.05, 0, 0, 0));
   const hanger = new THREE.CatmullRomCurve3([V(0, -0.08, 0), V(0, -0.9, -0.12), V(0, yBack, -0.42)]);
-  frame.push(new THREE.TubeGeometry(hanger, 12, 0.045, 8, false));
+  frame.push(new THREE.TubeGeometry(hanger, lite ? 5 : 12, 0.045, lite ? 5 : 8, false));
   // Rückenrohr, Seitenbügel (L-Form) und Sitzrahmen
   frame.push(rod(V(-w2, yBack, -0.42), V(w2, yBack, -0.42), 0.035));
   for (const x of [-w2, w2]) {
@@ -415,6 +418,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   const yawAt = (k) => Math.atan2(loop[k].x - loop[k - 1].x, loop[k].z - loop[k - 1].z);
 
   const cparts = TBAR ? tbarParts() : chairParts();
+  const liteParts = TBAR ? cparts : chairParts(true);
   const chairMats = {
     frame: new THREE.MeshStandardMaterial({ color: 0x3a3e46, roughness: 0.35, metalness: 0.6 }),
     pads: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7 }),
@@ -422,7 +426,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   };
   const COUNT = Math.round(total / (TBAR ? 13 : 24));
   const layers = (TBAR ? ['frame', 'pads', 'rod'] : ['frame', 'pads']).map((k) => {
-    const im = new THREE.InstancedMesh(cparts[k], chairMats[k], COUNT);
+    const im = new THREE.InstancedMesh(liteParts[k], chairMats[k], COUNT);
     im.castShadow = true;
     im.frustumCulled = false;
     group.add(im);
