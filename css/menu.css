@@ -3430,7 +3430,19 @@ button {
 .pk .cm__title { font-size: clamp(2.8rem, 5vw, 4.6rem); }
 .pk__seg { margin: 0; background: #E6E2D8; }
 .pk .cm__search { width: min(260px, 60vw); border-radius: 999px; }
-.pk__grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.pk__grid {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  /* weich ein-/ausblenden statt harter Kante oben und unten beim Scrollen */
+  padding: 16px 14px 40px 6px;
+  margin: -12px -14px -18px -6px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 44px), transparent 100%);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 239, 232, .55) transparent;
+}
+.pk__grid::-webkit-scrollbar { width: 6px; }
+.pk__grid::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(242, 239, 232, .55); }
+.pk__grid::-webkit-scrollbar-track { background: transparent; }
 
 .pk-card { position: relative; transition: transform .2s var(--ease-out), box-shadow .2s var(--ease-out); animation: pkIn .35s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 35ms); }
 .pk-card:hover, .pk-card:focus-within { transform: translate(-3px, -3px); box-shadow: 9px 9px 0 var(--ink); }
