@@ -52,7 +52,7 @@ export const TUNING = {
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
   popCharge: 2.9,       // zusätzlich bei voll geladen
-  popSpinMax: 16,       // Drehtempo-Obergrenze bei Pops vom Boden / von der Rail (rad/s)
+  popSpinMax: 9.2,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
@@ -1827,12 +1827,8 @@ export class Player {
    */
   _popSpin(charge, turns = 1) {
     const T = TUNING;
-    // Flugzeit relativ zum Hang: Geschwindigkeit weg vom Boden / Schwerkraft quer zum Hang
-    const n = this.normal;
-    const vn = Math.max(0.3, this.vel.dot(n));
-    const tAir = Math.max(0.25, (2 * vn) / (T.gravity * Math.max(0.5, n.y)));
-    const want = (Math.PI * 2 * Math.min(1, charge) + 0.9) / (tAir * 0.5);
-    this._spinCap = THREE.MathUtils.clamp(want, T.spinMax, T.popSpinMax);
+    // so schnell wie nötig, nicht mehr: voller Pop gerade genug für einen 360
+    this._spinCap = T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
     // Obergrenze der Drehung: voller Pop = 360, halber = 180 (kein 720 aus dem Stand)
     this._spinBudget = Math.PI * (charge >= 0.75 ? 2 : 1) * turns + 0.25;
   }
@@ -1928,7 +1924,7 @@ export class Player {
     if (steerIn !== 0) {
       const cap = this._spinCap || T.spinMax;
       // Pops (kurze Flugzeit): Drehung läuft schneller an
-      const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.8 : 1;
+      const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
       const max = cap * (1 + 0.6 * this._windup);
       this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
