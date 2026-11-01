@@ -739,6 +739,9 @@ export class ParkMap3D {
       if (!moved) break;
     }
     for (const bx of boxes) {
+      // nie über den Rand hinaus (Park ganz links/rechts im Bild)
+      bx.x = Math.min(w - bx.w / 2 - 8, Math.max(bx.w / 2 + 8, bx.x));
+      bx.y = Math.min(h - bx.h / 2 - 8, Math.max(bx.h / 2 + 8, bx.y));
       // weich nachziehen, damit die Schilder nicht springen
       const p = bx.el._pos || (bx.el._pos = { x: bx.x, y: bx.y });
       p.x += (bx.x - p.x) * Math.min(1, dt * 10);
