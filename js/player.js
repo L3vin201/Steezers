@@ -484,7 +484,7 @@ function floatGeometry(mesh) {
  * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
  * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
  */
-const POLE_LEN = 1.15;
+const POLE_LEN = 1.05; // etwas kürzer: wirkte zu lang
 export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -591,19 +591,38 @@ export function polesBesideSkis(rig, dist = 0.3) {
  */
 export function keepPolesAbove(rig, groundY) {
   const tipY = rig.poleTip ?? -1.1;
+  // groundY: feste Höhe (Podest) oder Funktion (x, z) → Bodenhöhe (Gelände)
+  const floor = typeof groundY === 'function' ? groundY : () => groundY;
   for (const a of Object.values(rig.arms)) {
-    const tipAt = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).y; };
-    let y = tipAt();
-    if (y >= groundY) continue;
-    // Richtung bestimmen, in der die Spitze steigt, dann schrittweise neigen
-    const r0 = a.pole.rotation.x;
-    a.pole.rotation.x = r0 + 0.05;
-    const dir = tipAt() > y ? 1 : -1;
-    a.pole.rotation.x = r0;
-    for (let i = 0; i < 40 && y < groundY; i++) {
-      a.pole.rotation.x += dir * 0.025;
-      y = tipAt();
+    const p = a.pole;
+    // wie weit die Spitze unter dem Boden steckt (negativ = darüber)
+    const depth = () => {
+      p.updateMatrixWorld(true);
+      _tip.set(0, tipY, 0).applyMatrix4(p.matrixWorld);
+      return floor(_tip.x, _tip.z) - _tip.y;
+    };
+    let d = depth();
+    if (d <= 0) continue;
+    // Zuerst vor/zurück neigen (sieht natürlich aus), nur wenn das nicht
+    // reicht, zusätzlich etwas zur Seite (Hang fällt quer ab)
+    const step = 0.025;
+    for (const axes of [[['x', 1], ['x', -1]], [['z', 1], ['z', -1]]]) {
+      for (let i = 0; i < (axes[0][0] === 'x' ? 48 : 16) && d > 0; i++) {
+        let best = null;
+        let bestD = d;
+        for (const [axis, sgn] of axes) {
+          p.rotation[axis] += sgn * step;
+          const nd = depth();
+          p.rotation[axis] -= sgn * step;
+          if (nd < bestD) { bestD = nd; best = [axis, sgn]; }
+        }
+        if (!best) break;
+        p.rotation[best[0]] += best[1] * step;
+        d = bestD;
+      }
+      if (d <= 0) break;
     }
+    p.updateMatrixWorld(true);
   }
 }
 let skiModel = null;   // { geo, mat } – Meshy-Ski (assets/models/ski.glb), sonst Code-Ski
@@ -1429,6 +1448,9 @@ export function applyPose(rig, p) {
   rig.arms.R.elbow.rotation.x = p.rel;
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
+  // seitliches Ausweichen (keepPolesAbove) gilt nur für ein Bild
+  rig.arms.L.pole.rotation.z = 0;
+  rig.arms.R.pole.rotation.z = 0;
   syncRig(rig);
 }
 
@@ -2632,6 +2654,9 @@ export class Player {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
     }
+    // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
+    rig.root.updateMatrixWorld(true);
+    keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);
   }
 
   /**
