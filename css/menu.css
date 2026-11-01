@@ -3435,8 +3435,6 @@ button {
   /* weich ein-/ausblenden statt harter Kante oben und unten beim Scrollen */
   padding: 16px 14px 40px 6px;
   margin: -12px -14px -18px -6px;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 44px), transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 44px), transparent 100%);
   scrollbar-width: thin;
   scrollbar-color: rgba(242, 239, 232, .55) transparent;
 }
@@ -3592,3 +3590,15 @@ button {
 .dock__account.is-in .dock__avatar.has-portrait { background-color: var(--mood-a); color: transparent; }
 .pk-rank__name { display: flex; align-items: center; gap: 8px; }
 .pk-rank__av { flex: none; width: 26px; height: 26px; border-width: 1.5px; font-size: .85rem; box-shadow: none; }
+
+/* Scrollbare Listen: weich ausblenden, nur wo noch Inhalt folgt (scrollfade.js) */
+.fr__list, .fr__results, .pt__body, .pk__grid, .pk-pop__body, .pk-rank--big, .boards, .receipt__list {
+  --fade-up: 0px;
+  --fade-down: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-up), #000 calc(100% - var(--fade-down)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-up), #000 calc(100% - var(--fade-down)), transparent 100%);
+}
+.is-fade-up { --fade-up: 26px; }
+.is-fade-down { --fade-down: 34px; }
+.pk__grid.is-fade-up { --fade-up: 22px; }
+.pk__grid.is-fade-down { --fade-down: 46px; }

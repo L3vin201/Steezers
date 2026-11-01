@@ -17,6 +17,7 @@ import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { PartyView } from './party-ui.js';
 import { setPortrait, clearPortrait } from './portrait.js';
+import './scrollfade.js';
 import { party } from './party.js';
 import { stats } from './stats.js';
 
