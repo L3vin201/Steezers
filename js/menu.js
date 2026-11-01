@@ -507,28 +507,36 @@ export class Menu {
     audio.play('confirm');
     await this._transition(WIPE_LABELS[name], () => {
       this.stack = name === 'main' ? ['main'] : ['main', name];
-      this._syncScene();
+      // Party-Seite zeigt den Park der Session (stellt sie selbst ein)
+      if (!(name === 'party' && party.session)) this._syncScene();
       this._show(name);
     });
   }
 
-  /** Wipe → Ladebildschirm → Run starten. party = aus der Party-Lobby (mit den anderen) */
-  async startGame(party = false) {
+  /**
+   * Wipe → Ladebildschirm → Run starten.
+   * withParty = aus der Party-Lobby: fährt den Party-Park mit den anderen.
+   * Sonst immer der eigene gewählte Park, solo (auch während einer Party).
+   */
+  async startGame(withParty = false) {
     if (this.busy) return;
-    this.partyRide = party;
+    this.partyRide = withParty && party.active;
+    const lineId = this.partyRide ? party.parkId : this.lineId;
+    this.rideLineId = lineId;
+    for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = lineById(lineId).name;
     this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._transition('Drop in', () => {
       if (document.activeElement) document.activeElement.blur();
-      this._fillLoader();
+      this._fillLoader(lineId);
       this.loaderEl.hidden = false;
     });
     this.busy = true;
     // Spiel schon hinter dem Ladebildschirm starten, damit alles bereit ist
     this.inGame = true;
     this.root.classList.add('is-playing');
-    this.sceneLineId = this.lineId;
-    if (this.opts.onStartGame) this.opts.onStartGame(this.lineId);
+    this.sceneLineId = lineId;
+    if (this.opts.onStartGame) this.opts.onStartGame(lineId);
     await this._runLoader();
     // Ladebildschirm nach oben wegziehen
     const anim = this.loaderEl.animate(
@@ -543,8 +551,8 @@ export class Menu {
   }
 
   /** Ladebildschirm mit der gewählten Line beschriften */
-  _fillLoader() {
-    const line = lineById(this.lineId);
+  _fillLoader(lineId = this.lineId) {
+    const line = lineById(lineId);
     const mood = MOODS[line.mood];
     this.loaderEl.querySelector('#loader-place').textContent = `${line.style} · ${line.level}`;
     this.loaderEl.querySelector('#loader-mood').textContent = mood.label;
