@@ -2687,11 +2687,21 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = Math.max(target.tuckLegs, 0.55 * spinK);
       }
-      // Flip: kompakt zusammenziehen
-      const flipK = Math.min(1, Math.abs(this.flipVel) / 3);
+      // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
+      if (Math.abs(this.spinVel) > 0.3) target.twist = THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55);
+      // Flip als Layout: Körper gestreckt und leicht durchgebogen, Arme weit offen.
+      // Mit schnellem Spin dazu (Cork) bleiben die Arme näher am Körper.
+      const flipK = Math.min(1, Math.abs(this.flipVel) / 2.5);
       if (flipK > 0) {
-        target.tuckLegs = Math.max(target.tuckLegs, 0.95 * flipK);
-        target.lean = lerp(target.lean, 0.7, flipK);
+        const open = flipK * (1 - spinK * 0.6);
+        target.crouch = lerp(target.crouch, 0.04, flipK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.05, flipK);
+        target.lean = lerp(target.lean, -0.18, flipK);  // offen, leicht durchgebogen
+        target.legBack = lerp(target.legBack || 0, 0.14, flipK);
+        target.lsx = lerp(target.lsx, 0.15, open); target.rsx = lerp(target.rsx, 0.15, open);
+        target.lsz = lerp(target.lsz, -1.2, open); target.rsz = lerp(target.rsz, 1.2, open);
+        target.lel = lerp(target.lel, 0.2, open); target.rel = lerp(target.rel, 0.2, open);
+        target.poleOff = lerp(target.poleOff, -1.25, flipK);
       }
       // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
       if (this._popExt > 0.01) {
