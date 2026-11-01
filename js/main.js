@@ -17,6 +17,7 @@ import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { createPost } from './post.js';
+import { soundtrack } from './soundtrack.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -448,6 +449,7 @@ async function boot() {
       fade = menuCam.fade;
     }
     fadeEl.style.opacity = fade.toFixed(3);
+    soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
     if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
 
@@ -491,6 +493,30 @@ async function boot() {
     }
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+
+  // Soundtrack: startet mit dem ersten Klick / Tastendruck (Autoplay-Sperre),
+  // M = Musik an/aus, N = nächster Song; neuer Song wird kurz eingeblendet
+  const npEl = document.getElementById('np');
+  let npTimer = 0;
+  const showNow = () => {
+    const t = soundtrack.current;
+    if (!t) return;
+    npEl.querySelector('.np__title').textContent = soundtrack.enabled ? t.title : 'Music off';
+    npEl.querySelector('.np__artist').textContent = soundtrack.enabled ? `${t.artist}${t.license ? ` · ${t.license}` : ''}` : 'Press M to turn it back on';
+    npEl.classList.toggle('is-off', !soundtrack.enabled);
+    npEl.classList.add('is-on');
+    clearTimeout(npTimer);
+    npTimer = setTimeout(() => npEl.classList.remove('is-on'), 5000);
+  };
+  soundtrack.subscribe(() => showNow());
+  const kick = () => soundtrack.start();
+  window.addEventListener('pointerdown', kick);
+  window.addEventListener('keydown', (e) => {
+    kick();
+    if (e.repeat || /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (e.code === 'KeyM') soundtrack.toggle();
+    else if (e.code === 'KeyN' && soundtrack.enabled) soundtrack.next();
+  });
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)

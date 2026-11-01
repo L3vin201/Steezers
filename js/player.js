@@ -1407,8 +1407,9 @@ export function applyPose(rig, p) {
   const groundBend = 0.15 + p.crouch * 0.95;
   rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + (rig.hipsExtra ?? ANKLE_H + 0.03);
 
-  rig.torso.rotation.x = -p.lean;
-  rig.torso.rotation.y = p.twist;
+  // alle drei Achsen setzen: die Grab-IK kippt den Oberkörper auch seitlich,
+  // das muss danach wieder auf 0 (sonst fährt man schief weiter)
+  rig.torso.rotation.set(-p.lean, p.twist, 0);
   rig.head.rotation.x = p.lean * 0.6;
 
   rig.arms.L.shoulder.rotation.set(p.lsx, 0, p.lsz);
