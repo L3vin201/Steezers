@@ -22,7 +22,7 @@ export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 function friendly(err) {
   const m = (err && (err.message || String(err))) || 'Something went wrong';
   if (/invalid login credentials/i.test(m)) return 'Email or password is wrong.';
-  if (/email not confirmed/i.test(m)) return 'Confirm your email first – check your inbox.';
+  if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox.';
   if (/already registered|already exists/i.test(m)) return 'There is already an account with this email.';
   if (/password should be at least/i.test(m)) return 'Password needs at least 6 characters.';
   if (/database error saving new user|duplicate key/i.test(m)) return 'That rider name is taken.';

@@ -894,7 +894,7 @@ export class Menu {
     scr.querySelector('[data-only="signup"]').hidden = mode !== 'signup';
     scr.querySelector('input[name="password"]').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
     scr.querySelector('#acc-submit-label').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
-    scr.querySelector('#acc-submit-sub').textContent = mode === 'signup' ? 'Free · takes ten seconds' : 'Welcome back';
+    scr.querySelector('#acc-submit-sub').textContent = mode === 'signup' ? 'Free' : 'Welcome back';
     this._accMsg('');
     audio.play('tick');
   }
@@ -912,7 +912,7 @@ export class Menu {
     const email = form.elements.email.value.trim();
     const password = form.elements.password.value;
     if (!auth.configured) {
-      this._accMsg('Accounts are not switched on yet. Soon!', 'bad');
+      this._accMsg('Accounts are not switched on yet.', 'bad');
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) {
@@ -940,9 +940,9 @@ export class Menu {
     audio.play('confirm');
     form.elements.password.value = '';
     if (res.confirm) {
-      this._accMsg('Almost there – confirm the link in your email, then sign in.', 'ok');
+      this._accMsg('Check your email and click the link, then sign in.', 'ok');
       this._setAccMode('signin');
-      this._accMsg('Almost there – confirm the link in your email, then sign in.', 'ok');
+      this._accMsg('Check your email and click the link, then sign in.', 'ok');
     } else {
       this._accMsg('');
     }
@@ -1011,8 +1011,8 @@ export class Menu {
       set('#acc-eyebrow', 'Steezers account');
       set('#acc-title', 'Join the park');
       set('#acc-lead', auth.configured
-        ? 'One rider, everywhere. Your outfit and your best runs live in your account.'
-        : 'Accounts are switching on soon. Then your outfit and best runs follow you everywhere.');
+        ? 'Sign in to keep your outfit, best runs and stats, add friends and ride in parties.'
+        : 'Accounts are switching on soon.');
       set('#pass-no', '—');
       set('#pass-level', '1');
       set('#pass-since', '—');

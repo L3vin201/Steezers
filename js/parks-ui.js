@@ -67,7 +67,7 @@ export class ParksView {
 
   refresh() {
     this.$('#pk-title').textContent = this.pick ? this.pick.title : 'Parks';
-    this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Ride · build · compete';
+    this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Official · community · yours';
     this.load();
   }
 
@@ -124,10 +124,16 @@ export class ParksView {
     for (const it of items) this.items.set(it.id, it);
     if (!items.length) {
       const msg = this.tab === 'mine'
-        ? (this.query ? 'None of your parks match.' : 'You have not built a park yet. Open the Park Builder from Home.')
+        ? (this.query ? 'None of your parks match.' : 'No parks of your own yet.')
         : this.tab === 'parks' ? 'No park matches.'
-          : this.error || (this.query ? `No park found for “${this.query}”.` : 'No community parks yet. Build one and share it!');
-      grid.innerHTML = `<p class="cm-empty mono">${esc(msg)}</p>`;
+          : this.error || (this.query ? `No park found for “${this.query}”.` : 'No community parks yet.');
+      // leer und nicht gesucht: direkt zum Park Builder (sonst nur eine leere Fläche)
+      const build = !this.query && !this.error && this.tab !== 'parks' && !this.pick;
+      grid.innerHTML = `<div class="cm-empty pk-empty">
+        <p class="mono">${esc(msg)}</p>
+        ${build ? `<p class="pk-empty__sub">${this.tab === 'mine' ? 'Lay out kickers, rails and boxes on your own run, then ride it or share it.' : 'Build a park and share it, it shows up here for everyone.'}</p>
+        <button class="menu__item card card--ride card--small pk-empty__go" data-action="builder"><span class="card__title">Park Builder</span><span class="card__meta mono">Build your own run</span></button>` : ''}
+      </div>`;
       return;
     }
     const cur = this.currentId;
