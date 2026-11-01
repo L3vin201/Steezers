@@ -285,7 +285,7 @@ export class ParksView {
       ol.innerHTML = rows.map((row, i) => `
         <li class="${row.id === me ? 'is-me' : ''}${i < 3 ? ` is-top is-top${i + 1}` : ''}">
           <span class="pk-rank__pos">${i + 1}</span>
-          <span class="pk-rank__name">${esc(row.username)}</span>
+          <span class="pk-rank__name"><span class="fr-avatar pk-rank__av" data-outfit="${esc(JSON.stringify(row.outfit || {}))}">${esc((row.username || '?')[0])}</span>${esc(row.username)}</span>
           <b>${num(row.score)}</b>
         </li>`).join('');
     }

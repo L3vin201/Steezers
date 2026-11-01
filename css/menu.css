@@ -3578,3 +3578,17 @@ button {
 
 /* Pause: die untere Leiste fehlt, also reichen Unterseiten (Settings …) bis ganz unten */
 .ui.is-paused .screen { bottom: 0; }
+
+/* Profilbilder: gerenderter Kopf im eigenen Skin statt Buchstabe */
+.fr-avatar.has-portrait,
+.dock__avatar.has-portrait,
+.dock__account.is-in .dock__avatar.has-portrait {
+  color: transparent;
+  background-image: var(--portrait), radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .55), transparent 70%);
+  background-size: 128% auto, cover;
+  background-position: 50% 30%, center;
+  background-repeat: no-repeat;
+}
+.dock__account.is-in .dock__avatar.has-portrait { background-color: var(--mood-a); color: transparent; }
+.pk-rank__name { display: flex; align-items: center; gap: 8px; }
+.pk-rank__av { flex: none; width: 26px; height: 26px; border-width: 1.5px; font-size: .85rem; box-shadow: none; }
