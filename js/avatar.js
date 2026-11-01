@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis } from './player.js';
+import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit } from './outfit.js';
 
@@ -287,6 +287,14 @@ export class Lineup {
 
   /** members: [{ id, name, outfit (ids), state, best, host, me }] */
   setMembers(members, resolve) {
+    this._last = [members, resolve];
+    // Modelle erst nach dem Aufbau fertig geladen: Fahrer neu bauen (sonst bleibt der Ersatz-Fahrer)
+    const ver = modelsVersion();
+    if (ver !== this._ver) {
+      this._ver = ver;
+      for (const r of this.riders.values()) { this.scene.remove(r.rig.root); r.label.remove(); }
+      this.riders.clear();
+    }
     const list = members.slice(0, LINEUP_MAX);
     const keep = new Set(list.map((m) => m.id));
     for (const [id, r] of this.riders) {
@@ -370,6 +378,7 @@ export class Lineup {
       this.camera.updateProjectionMatrix();
     }
     this.t += dt;
+    if (this._last && modelsVersion() !== this._ver) this.setMembers(...this._last);
     // Kamera: so weit weg, dass alle ins Bild passen (auch im Hochformat)
     // so nah, dass die Gruppe die Fläche füllt (Breite und Höhe)
     const tv = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));

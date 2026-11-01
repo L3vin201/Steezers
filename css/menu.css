@@ -1202,6 +1202,12 @@ button {
   .fr__left { max-height: none; }
   .fr__list { max-height: none; }
   .vs { transform: none; }
+  /* Vergleich: Avatar über dem Namen, damit lange Namen ganz lesbar bleiben */
+  .vs__head { gap: 6px; padding: 12px 10px; }
+  .vs__rider,
+  .vs__rider--them { flex-direction: column; gap: 4px; text-align: center; }
+  .vs__name { max-width: 100%; font-size: 1rem; }
+  .vs__head .fr-avatar { width: 34px; height: 34px; font-size: 1.1rem; }
 }
 
 /* --------------------------------------------------------------------------
