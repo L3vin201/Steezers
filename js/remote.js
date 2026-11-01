@@ -262,8 +262,9 @@ export class RemoteRiders {
 // ==========================================================================
 
 export class PartyBoard {
-  constructor(el) {
+  constructor(el, isPartyRide = () => true) {
     this.el = el;
+    this.isPartyRide = isPartyRide;
     party.subscribe(() => this.render());
     this.render();
   }
@@ -271,7 +272,7 @@ export class PartyBoard {
   render() {
     const el = this.el;
     if (!el) return;
-    if (!party.active) { el.hidden = true; return; }
+    if (!party.active || !this.isPartyRide()) { el.hidden = true; return; }
     el.hidden = false;
     const list = [...party.members].sort((a, b) => (b.best - a.best) || a.name.localeCompare(b.name));
     el.innerHTML = `
