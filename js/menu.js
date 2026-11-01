@@ -70,6 +70,7 @@ export class Menu {
     this.communityView = new CommunityView(this.screens.community, this);
     this.partyView = new PartyView(this.screens.party, this);
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
+    this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
     window.addEventListener('keydown', (e) => {
       if (this.current === 'builder' && !this.busy && !this.inGame && this.builderView.key(e)) {
@@ -511,9 +512,10 @@ export class Menu {
     });
   }
 
-  /** Wipe → Ladebildschirm → Run starten */
-  async startGame() {
+  /** Wipe → Ladebildschirm → Run starten. party = aus der Party-Lobby (mit den anderen) */
+  async startGame(party = false) {
     if (this.busy) return;
+    this.partyRide = party;
     this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._transition('Drop in', () => {
@@ -625,7 +627,7 @@ export class Menu {
   /** In einer Party führt "Main Menu" zurück in die Lobby */
   _partyLabels() {
     for (const b of this.root.querySelectorAll('[data-screen="pause"] [data-action="main"] .row__label, [data-screen="results"] [data-action="main"] .row__label')) {
-      b.textContent = party.session ? 'Party lobby' : 'Main Menu';
+      b.textContent = party.session && this.partyRide ? 'Party lobby' : 'Main Menu';
     }
   }
 
@@ -667,7 +669,7 @@ export class Menu {
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
       this.updateRecord();
-      if (party.session) {
+      if (party.session && this.partyRide) {
         // Party: zurück in die Lobby
         party.setState('lobby');
         this.stack = ['main', 'party'];

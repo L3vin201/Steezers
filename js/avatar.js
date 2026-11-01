@@ -295,11 +295,28 @@ export class Lineup {
       r.label.remove();
       this.riders.delete(id);
     }
-    // Reihenfolge: Host in der Mitte, dann abwechselnd links/rechts
+    // Bis 4 Fahrer eine Reihe, sonst zwei versetzte Reihen (wie ein Gruppenfoto).
+    // Host vorne in der Mitte, die anderen abwechselnd links/rechts daneben.
     const n = list.length;
-    const gap = 1.15;
+    const gap = 1.3;
+    const front = n > 4 ? Math.ceil(n / 2) : n;
+    const back = n - front;
+    const centerOut = (k, count) => {
+      // Platz k (0 = Mitte) → Index in der Reihe von links
+      const order = [];
+      for (let i = 0; i < count; i++) order.push(i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2));
+      const min = Math.min(...order);
+      const max = Math.max(...order);
+      return order[k] - (min + max) / 2;
+    };
+    const shift = front === back ? gap * 0.25 : 0;
+    this._span = Math.max(1, front) * gap; // gleich viele: Reihen gegeneinander versetzen
     const slots = [];
-    for (let i = 0; i < n; i++) slots.push(i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2));
+    for (let i = 0; i < n; i++) {
+      if (i < front) slots.push({ x: centerOut(i, front) * gap - shift, z: 0, row: 0 });
+      else slots.push({ x: centerOut(i - front, back) * gap + shift, z: -1.2, row: 1 });
+    }
+    this.rows = back ? 2 : 1;
     list.forEach((m, i) => {
       const outfitKey = JSON.stringify(m.outfit || {});
       let r = this.riders.get(m.id);
@@ -323,19 +340,21 @@ export class Lineup {
           rig, key: outfitKey, label, phase: Math.random() * 10, x: 0,
           pose: { ...basePose(), crouch: 0.05, lean: 0.05, lsx: 0.15, lsz: -0.18, lel: 0.35, rsx: 0.15, rsz: 0.18, rel: 0.35, poleOff: 0.55 },
         };
-        r.x = slots[i] * gap;
+        r.x = slots[i].x;
         this.riders.set(m.id, r);
       }
-      r.target = slots[i] * gap;
-      r.slot = slots[i];
+      r.target = slots[i].x;
+      r.z = slots[i].z;
+      r.row = slots[i].row;
       const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      r.label.className = `lineup__tag${m.me ? ' is-me' : ''}${m.state === 'riding' ? ' is-riding' : ''}`;
-      r.label.innerHTML = `<b>${esc(m.name)}</b><span class="mono">${m.host ? 'Host · ' : ''}${m.state === 'riding' ? 'Riding' : 'Lobby'}</span>`;
+      r.label.className = `lineup__tag${m.me ? ' is-me' : ''}${m.state !== 'lobby' ? ' is-riding' : ''}${n > 4 ? ' is-small' : ''}${r.row ? ' is-back' : ''}`;
+      r.label.innerHTML = `<b>${esc(m.name)}</b><span class="mono">${m.host ? 'Host · ' : ''}${m.state === 'riding' ? 'Riding' : m.state === 'paused' ? 'Paused' : 'Lobby'}</span>`;
     });
     // Kamera und Sockel an die Anzahl anpassen
-    const span = Math.max(1, n) * gap;
-    this.base.scale.set(Math.max(0.7, span * 0.55), 1, 0.85);
-    this._dist = 5.6 + span * 1.05;
+    const span = Math.max(1, front) * gap;
+    this.base.scale.set(Math.max(0.7, span * 0.6), 1, back ? 1.5 : 0.85);
+    this.base.position.z = back ? -0.5 : 0;
+    this._dist = 5.6 + span * 1.05 + (back ? 0.8 : 0);
   }
 
   render(dt) {
@@ -352,15 +371,28 @@ export class Lineup {
     }
     this.t += dt;
     // Kamera: so weit weg, dass alle ins Bild passen (auch im Hochformat)
-    const d = (this._dist || 5) * Math.max(1, 1.1 / this.camera.aspect);
-    this.camera.position.set(Math.sin(this.t * 0.15) * 0.4, 1.1 + d * 0.1, d);
-    this.camera.lookAt(0, 1.0, 0);
+    // so nah, dass die Gruppe die Fläche füllt (Breite und Höhe)
+    const tv = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const halfW = (this._span || 1.3) / 2 + 0.75;
+    const halfH = this.rows === 2 ? 1.75 : 1.45;
+    const d = Math.max(halfW / (tv * this.camera.aspect), halfH / tv) + (this.rows === 2 ? 0.5 : 0);
+    // zwei Reihen: Kamera etwas höher, damit die hintere Reihe über die vordere schaut
+    const two = this.rows === 2;
+    this.camera.position.set(Math.sin(this.t * 0.15) * 0.4, 1.1 + d * 0.1 + (two ? 0.9 : 0), d);
+    this.camera.lookAt(0, two ? 0.9 : 1.0, two ? -0.5 : 0);
     const v = new THREE.Vector3();
+    // Schmaler Bildschirm (Handy): Schilder würden sich überdecken → ausblenden,
+    // die Namen stehen dann im Live-Board darunter
+    if (this.riders.size > 1) {
+      const a = v.set(0, 1.98, 0).project(this.camera).x;
+      const b = v.set(1.3, 1.98, 0).project(this.camera).x;
+      this.labels.classList.toggle('is-hidden', Math.abs(b - a) / 2 * w < 92);
+    } else this.labels.classList.remove('is-hidden');
     for (const r of this.riders.values()) {
       r.x += (r.target - r.x) * (1 - Math.exp(-dt * 5));
       const t = this.t + r.phase;
       const rig = r.rig;
-      rig.root.position.set(r.x, 0, -Math.abs(r.slot || 0) * 0.18);
+      rig.root.position.set(r.x, 0, r.z || 0);
       // zur Kamera schauen, leicht zur Mitte gedreht
       rig.root.rotation.y = Math.PI - r.x * 0.12 + Math.sin(t * 0.35) * 0.12;
       const p = r.pose;
@@ -373,7 +405,7 @@ export class Lineup {
       polesBesideSkis(rig, 0.3);
       keepPolesAbove(rig, 0.012);
       // Namensschild über dem Kopf
-      v.set(r.x, 1.98, rig.root.position.z).project(this.camera);
+      v.set(r.x, r.row ? 2.3 : 1.98, rig.root.position.z).project(this.camera);
       r.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
     }
     this.renderer.render(this.scene, this.camera);

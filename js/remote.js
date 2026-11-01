@@ -60,10 +60,21 @@ class Remote {
     this.outfitKey = '';
     this.rig = buildRider(resolveOutfit(member.outfit));
     this.outfitKey = JSON.stringify(member.outfit || {});
+    const own = new Map();
     this.rig.root.traverse((o) => {
-      if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.5;
+      if (!o.material || Array.isArray(o.material)) return;
+      // Stöcke/Bindungen teilen sich Materialien mit allen Fahrern: eigene Kopie,
+      // damit "Pause = durchsichtig" nur diesen Fahrer betrifft
+      const m = o.material;
+      if (m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) {
+        if (!own.has(m)) own.set(m, m.clone());
+        o.material = own.get(m);
+      }
+      if (o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.5;
     });
     this.joints = joints(this.rig);
+    this.name = member.name;
+    this.ghost = false;
     this.tag = nameTag(member.name);
     this.rig.root.add(this.tag);
     scene.add(this.rig.root);
@@ -73,7 +84,28 @@ class Remote {
     this.lastAt = 0;
   }
 
-  setName(name) {
+  /** Pausiert: halbdurchsichtig, Schild mit "Paused" */
+  setGhost(on) {
+    if (this.ghost === on) return;
+    this.ghost = on;
+    this.rig.root.traverse((o) => {
+      if (!o.material || o === this.tag) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m.userData.op0 === undefined) m.userData.op0 = { t: m.transparent, o: m.opacity, d: m.depthWrite };
+        const z = m.userData.op0;
+        m.transparent = on || z.t;
+        m.opacity = on ? 0.32 : z.o;
+        m.depthWrite = on ? false : z.d;
+        m.needsUpdate = true;
+      }
+      if (o.isMesh) o.castShadow = !on;
+    });
+    this.setName(this.name, on);
+  }
+
+  setName(name, paused = this.ghost) {
+    this.name = name;
+    name = paused ? `${name} · PAUSED` : name;
     if (this.tag.userData.name === name) return;
     this.rig.root.remove(this.tag);
     disposeTag(this.tag);
@@ -207,8 +239,14 @@ export class RemoteRiders {
         this.list.set(id, r);
       }
       r.setName(m.name);
-      // länger nichts gehört (Tab im Hintergrund): ausblenden
-      if (now - d.at > 4000) { r.rig.root.visible = false; continue; }
+      // im Lift oder länger nichts gehört (Tab im Hintergrund): ausblenden,
+      // beim Wiederauftauchen direkt an die neue Stelle (kein Durchs-Bild-Gleiten)
+      if (d.lift || now - d.at > 4000) {
+        r.rig.root.visible = false;
+        r.fresh = true;
+        continue;
+      }
+      r.setGhost(!!d.ps);
       r.update(dt, d);
     }
   }

@@ -11,7 +11,7 @@
 // ==========================================================================
 
 import { auth } from './auth.js';
-import { party } from './party.js';
+import { party, PARTY_MAX } from './party.js';
 import { LINES, MOODS, lineById, loadLineId, customLines } from './lines.js';
 import { outfit, resolveOutfit } from './outfit.js';
 import { Lineup } from './avatar.js';
@@ -42,6 +42,7 @@ export class PartyView {
     } catch (err) {
       this.lineup = null;
     }
+    this.inviteWatch = new InviteWatcher(this);
     party.subscribe((what) => this._onParty(what));
     auth.subscribe(() => { if (!this.el.hidden) this.refresh(); });
     outfit.subscribe(() => this._renderLineup());
@@ -71,9 +72,14 @@ export class PartyView {
 
   async _loadOpen() {
     const r = await party.listOpen();
-    this.open = r;
+    this.inviteWatch.take(r);
     if (r.error) this._msg(r.error, 'bad');
-    if (this.visible && !party.session) this._renderBody();
+    // nur neu zeichnen, wenn sich die Liste geändert hat (Fokus/Klicks bleiben ruhig)
+    const key = JSON.stringify([r.sessions.map((x) => [x.id, x.park, x.riders, x.access]), [...r.invites]]);
+    const changed = key !== this._openKey || !this.open;
+    this._openKey = key;
+    this.open = r;
+    if (changed && this.visible && !party.session) this._renderBody();
   }
 
   /** Pro Frame, solange die Seite offen ist */
@@ -95,7 +101,7 @@ export class PartyView {
       // Host hat den Park gewechselt: alle in die Lobby, Szene umbauen
       m.lineId = party.parkId;
       m._renderLine();
-      if (m.inGame || m.current === 'pause' || m.current === 'results') {
+      if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) {
         this._notice = `Host switched the park to ${lineById(party.parkId).name}.`;
         m.exitGame();
       } else if (this.visible) {
@@ -104,8 +110,8 @@ export class PartyView {
     }
     if (what === 'ended') {
       // Session vorbei: aus dem Spiel raus, End-Board zeigen
-      if (m.inGame || m.current === 'pause' || m.current === 'results') m.exitGame();
-      else if (!this.visible && !party.ended.self) m.openTab('party');
+      if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) m.exitGame();
+      else if (m.inGame || m.current === 'pause' || m.current === 'results') { /* Solo-Run: End-Board später im Party-Tab */ } else if (!this.visible && !party.ended.self) m.openTab('party');
     }
     if (this.visible) this.render();
   }
@@ -185,11 +191,13 @@ export class PartyView {
       list = o.sessions.map((s) => {
         const line = lineById(s.park);
         const invited = o.invites.has(s.id);
+        const count = Math.max(1, s.riders || 1);
+        const full = count >= PARTY_MAX;
         return `<li class="fr-row pt-row">
           <span class="fr-avatar">${esc((s.host_name || '?')[0])}</span>
           <span><span class="fr-row__name">${esc(s.host_name || 'Party')}</span>
-          <span class="fr-row__meta mono">${esc(line.name)} · ${invited ? 'You are invited' : s.access === 'invite' ? 'Invite only' : 'Friends'}</span></span>
-          <span class="fr-row__btns"><button class="menu__item chip chip--small chip--ok" data-action="pt-join" data-id="${esc(s.id)}">Join</button></span>
+          <span class="fr-row__meta mono">${esc(line.name)} · ${count}/${PARTY_MAX} riders · ${invited ? 'You are invited' : s.access === 'invite' ? 'Invite only' : 'Friends'}</span></span>
+          <span class="fr-row__btns">${full ? '<span class="chip chip--small pt__full mono">Full</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pt-join" data-id="${esc(s.id)}">Join</button>`}</span>
         </li>`;
       }).join('');
     }
@@ -243,7 +251,7 @@ export class PartyView {
     return `
       <button class="menu__item card card--ride pt__go" data-action="pt-ride">
         <span class="card__title">Ride</span>
-        <span class="card__meta mono">${esc(lineById(s.park).name)} · ${party.members.filter((m) => m.state === 'riding').length} riding now</span>
+        <span class="card__meta mono">${esc(lineById(s.park).name)} · ${party.members.length}/${PARTY_MAX} in the party · ${party.members.filter((m) => m.state !== 'lobby').length} riding</span>
       </button>
       <p class="pt-sec__hint mono">Go back to the lobby any time from the pause menu (Esc).</p>
       ${invite}
@@ -294,7 +302,7 @@ export class PartyView {
       <ol class="pboard__list mono">${list.map((m, i) => `
         <li class="${m.id === party.myId ? 'is-me' : ''}">
           <span class="pboard__rank">${i + 1}</span>
-          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.state === 'riding' ? 'riding' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
+          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}<small>${m.state === 'riding' ? 'riding' : m.state === 'paused' ? 'paused' : 'lobby'}${m.bestTrick ? ` · ${esc(m.bestTrick)}` : ''}</small></span>
           <b>${m.best ? num(m.best) : '—'}</b>
         </li>`).join('')}</ol>`;
   }
@@ -339,20 +347,20 @@ export class PartyView {
         break;
       }
       case 'pt-join': {
-        const row = this.open && this.open.sessions.find((s) => s.id === id);
+        const row = (this.open && this.open.sessions.find((s) => s.id === id)) || (el.row || null);
         if (!row) return;
         this.busy = true;
         this._msg('Joining …');
         const r = await party.join(row);
         this.busy = false;
-        if (!r.ok) { this._msg(r.error, 'bad'); return; }
+        if (!r.ok) { this._msg(r.error, 'bad'); this._loadOpen(); return; }
         this._msg('');
         this._enterPark();
         break;
       }
       case 'pt-ride':
         this.menu.lineId = party.parkId;
-        this.menu.startGame();
+        this.menu.startGame(true);
         break;
       case 'pt-park':
         if (!party.isHost) return;
@@ -410,5 +418,98 @@ export class PartyView {
     const st = await auth.friendsState();
     this.friends = st.friends || [];
     if (this.visible) this._renderBody();
+  }
+}
+
+// ==========================================================================
+// InviteWatcher – Einladungen bemerken, auch wenn der Party-Tab zu ist
+//   Zahl am Party-Tab, Popup im Menü (Join / Later), Banner im Solo-Run.
+//   Fragt alle 8 s nach (nur angemeldet und ohne eigene Session).
+// ==========================================================================
+
+const POLL = 8000;
+
+class InviteWatcher {
+  constructor(view) {
+    this.view = view;
+    this.menu = view.menu;
+    this.el = document.getElementById('invite');
+    this.badge = document.getElementById('dock-party-n');
+    this.pending = [];                 // offene Einladungen (Sessions)
+    this.seen = new Set();             // schon als Popup gezeigt
+    this.current = null;
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-inv]');
+      if (!b) return;
+      if (b.dataset.inv === 'join') this._join();
+      else this._hide();
+    });
+    // Enter / Esc, solange das Popup im Menü offen ist
+    window.addEventListener('keydown', (e) => {
+      if (this.el.hidden || this.el.classList.contains('is-game') || this.menu.inGame) return;
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        if (!document.getElementById('confirm').hidden) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.key === 'Enter') this._join(); else this._hide();
+      }
+    }, true);
+    setInterval(() => this.poll(), POLL);
+    auth.subscribe(() => this.poll());
+    party.subscribe((what) => { if (what === 'joined') { this._hide(); this._badge(); } });
+    setTimeout(() => this.poll(), 1500);
+  }
+
+  async poll() {
+    if (!auth.signedIn || party.session || this._busy) { this.pending = []; this._badge(); return; }
+    this._busy = true;
+    try { this.take(await party.listOpen()); } finally { this._busy = false; }
+  }
+
+  /** Ergebnis von listOpen auswerten (auch vom Party-Tab genutzt) */
+  take(r) {
+    if (!r || r.error) return;
+    this.pending = r.sessions.filter((s) => r.invites.has(s.id));
+    this._badge();
+    // aktuelles Popup: Party schon vorbei → weg
+    if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
+    const fresh = this.pending.find((s) => !this.seen.has(s.id));
+    if (fresh && !party.session) this._show(fresh);
+  }
+
+  _badge() {
+    const n = party.session ? 0 : this.pending.length;
+    this.badge.hidden = n === 0;
+    this.badge.textContent = String(n);
+  }
+
+  _show(s) {
+    this.seen.add(s.id);
+    this.current = s;
+    const inGame = this.menu.inGame;
+    this.el.querySelector('#invite-av').textContent = (s.host_name || '?')[0];
+    this.el.querySelector('#invite-text').textContent = `${s.host_name || 'A friend'} invited you`;
+    this.el.querySelector('#invite-meta').textContent = inGame
+      ? `${lineById(s.park).name} · open the Party tab after your run`
+      : `${lineById(s.park).name} · ${Math.max(1, s.riders || 1)}/${PARTY_MAX} riders`;
+    this.el.classList.toggle('is-game', inGame);
+    this.el.hidden = false;
+    clearTimeout(this._timer);
+    // im Spiel nur kurz einblenden, im Menü bleibt es länger stehen
+    this._timer = setTimeout(() => this._hide(), inGame ? 6000 : 20000);
+  }
+
+  _hide() {
+    clearTimeout(this._timer);
+    this.el.hidden = true;
+    this.current = null;
+  }
+
+  async _join() {
+    const s = this.current;
+    this._hide();
+    if (!s || this.menu.inGame) return;
+    if (this.menu.current !== 'party') await this.menu.openTab('party');
+    this.view.action('pt-join', { dataset: { id: s.id }, row: s });
   }
 }

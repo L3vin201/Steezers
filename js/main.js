@@ -204,7 +204,8 @@ async function boot() {
       setMenuLook(false);
       frameCamera();
       game.start();
-      party.setState('riding');
+      // nur über "Ride" in der Party-Lobby fährt man mit den anderen; sonst solo
+      if (menu.partyRide) party.setState('riding');
       audio.setAmbience(0.05);
     },
     onExitGame: () => {
@@ -453,7 +454,8 @@ async function boot() {
         }
       }
       // Party: eigene Position senden (auch in der Pause, sonst verschwindet man), andere zeigen
-      party.tick(dt, game.player);
+      if (party.active && party.state !== 'lobby') party.setState(game.paused ? 'paused' : 'riding');
+      party.tick(dt, game);
       remotes.update(dt);
       focus = game.focus;
       fade = game.fade;

@@ -425,7 +425,7 @@
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="friends">Friends</button>
-        <button class="dock__tab" data-action="party">Party <span class="dock__live mono" id="dock-party" hidden>Live</span></button>
+        <button class="dock__tab" data-action="party">Party <span class="dock__live mono" id="dock-party" hidden>Live</span><b class="fr__count dock__badge mono" id="dock-party-n" hidden>0</b></button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
         <span class="dock__more mono">More coming</span>
       </nav>
@@ -435,6 +435,20 @@
       </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
+
+    <!-- ============ PARTY-EINLADUNG (Popup im Menü, Banner im Spiel) ============ -->
+    <div class="invite" id="invite" role="status" aria-live="polite" hidden>
+      <span class="invite__av" id="invite-av">?</span>
+      <span class="invite__body">
+        <span class="invite__eyebrow mono">Party invite</span>
+        <span class="invite__text" id="invite-text"></span>
+        <span class="invite__meta mono" id="invite-meta"></span>
+      </span>
+      <span class="invite__btns">
+        <button class="chip chip--small chip--ok" data-inv="join">Join</button>
+        <button class="chip chip--small" data-inv="later">Later</button>
+      </span>
+    </div>
 
     <!-- ============ BESTÄTIGEN (Löschen, Entfernen …) ============ -->
     <div class="confirm" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" hidden>
@@ -494,7 +508,7 @@
       <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span><b>R</b> Respawn</span><span>Hold <b>R</b> Restart</span></div>
       <div class="hud__restart" id="hud-restart" aria-hidden="true">
         <span class="hud__restart-ring"><span class="hud__restart-n">3</span></span>
-        <span class="hud__restart-txt"><b>Restarting run</b><span class="mono">Keep holding R · let go to cancel</span></span>
+        <span class="hud__restart-txt"><b>Restart run</b><span class="mono">let go to cancel</span></span>
       </div>
 
       <!-- Zielbereich: zum Lift -->
