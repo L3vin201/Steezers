@@ -92,9 +92,13 @@ class Auth {
     // Statistiken: nach Änderungen gebündelt hochladen
     stats.subscribe((data) => {
       if (!this.signedIn || this._applying) return;
-      clearTimeout(this._statsTimer);
-      this._statsTimer = setTimeout(() => this._saveStats(data), 2500);
+      // höchstens einmal pro Minute hochladen (Tab zu: sofort) – schont das Supabase-Kontingent
+      this._statsData = data;
+      if (this._statsTimer) return;
+      const wait = Math.max(3000, 60000 - (Date.now() - (this._statsAt || 0)));
+      this._statsTimer = setTimeout(() => this._flushStats(), wait);
     });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this._flushStats(); });
     window.addEventListener('steezers:best', (e) => {
       if (!this.signedIn) return;
       const { lineId, score } = e.detail;
@@ -102,6 +106,16 @@ class Auth {
         this._update({ bests: { ...this.profile.bests, [lineId]: score } });
       }
     });
+  }
+
+  _flushStats() {
+    clearTimeout(this._statsTimer);
+    this._statsTimer = 0;
+    if (!this._statsData || !this.signedIn) return;
+    this._statsAt = Date.now();
+    const d = this._statsData;
+    this._statsData = null;
+    this._saveStats(d);
   }
 
   async _setUser(user) {

@@ -19,7 +19,7 @@ import { Lineup } from './avatar.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
-const REFRESH = 6000; // ms: offene Partys neu laden
+const REFRESH = 10000; // ms: offene Partys neu laden
 
 const END_TEXT = {
   ended: 'The host ended the session.',
@@ -561,7 +561,7 @@ export class PartyView {
 //   Fragt alle 8 s nach (nur angemeldet und ohne eigene Session).
 // ==========================================================================
 
-const POLL = 8000;
+const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
 
 class InviteWatcher {
   constructor(view) {
@@ -595,6 +595,7 @@ class InviteWatcher {
   }
 
   async poll() {
+    if (document.hidden) return; // Tab im Hintergrund: nicht fragen
     if (!auth.signedIn || party.session || this._busy) { this.pending = []; this._badge(); return; }
     this._busy = true;
     try { this.take(await party.listOpen()); } finally { this._busy = false; }
