@@ -56,7 +56,7 @@ export const TUNING = {
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 5.0,         // rad/s (~290°/s) solange A/D gehalten wird
+  spinMax: 6.0,         // rad/s (~345°/s) solange A/D gehalten wird
   spinAccel: 24,        // wie schnell die Drehung anläuft
   flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
   flipAccel: 18,
@@ -1811,9 +1811,12 @@ export class Player {
     this.sinceGround = 0;
 
     if (released) {
+      // Pop auf der Kicker-Rampe ist ein Kicker-Sprung (normale Drehung);
+      // nur auf der Piste gilt die schnelle, begrenzte Pop-Drehung
+      const onKicker = !!this._kickerRamp();
       this._pop(this.normal);
       this._takeoff(true);
-      this._popSpin(this._lastPopCharge);
+      if (!onKicker) this._popSpin(this._lastPopCharge);
     }
   }
 
@@ -1822,7 +1825,7 @@ export class Player {
    * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
    * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
    */
-  _popSpin(charge) {
+  _popSpin(charge, turns = 1) {
     const T = TUNING;
     // Flugzeit relativ zum Hang: Geschwindigkeit weg vom Boden / Schwerkraft quer zum Hang
     const n = this.normal;
@@ -1830,6 +1833,8 @@ export class Player {
     const tAir = Math.max(0.25, (2 * vn) / (T.gravity * Math.max(0.5, n.y)));
     const want = (Math.PI * 2 * Math.min(1, charge) + 0.9) / (tAir * 0.5);
     this._spinCap = THREE.MathUtils.clamp(want, T.spinMax, T.popSpinMax);
+    // Obergrenze der Drehung: voller Pop = 360, halber = 180 (kein 720 aus dem Stand)
+    this._spinBudget = Math.PI * (charge >= 0.75 ? 2 : 1) * turns + 0.25;
   }
 
   _pop(n) {
@@ -1862,6 +1867,7 @@ export class Player {
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     this._spinCap = T.spinMax; // Pops vom Boden / von der Rail: höher (_popSpin)
+    this._spinBudget = Infinity;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -1900,7 +1906,21 @@ export class Player {
     // W aus der Hocke vor der Kante zählt erst nach Loslassen.
     if (this._steerLock && c.steer === 0) this._steerLock = false;
     if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
-    const steerIn = this._steerLock ? 0 : c.steer;
+    // Pop-Sprung: nach der erlaubten Drehung wird wie beim Loslassen sauber gestoppt
+    let overBudget = false;
+    if (this._spinBudget !== Infinity && this._spinBudget != null) {
+      // rechtzeitig bremsen: Bremsweg einrechnen, damit genau auf der erlaubten Stellung gestoppt wird
+      const cap0 = this._spinCap || T.spinMax;
+      const brake = (this.spinVel * this.spinVel) / (2 * T.stopAccel * (cap0 / T.spinMax));
+      const allowed = Math.floor((this._spinBudget - 0.25) / Math.PI + 1e-6) * Math.PI;
+      overBudget = Math.abs(this.spin - (this._spinStart || 0)) + brake >= allowed - 0.05;
+    }
+    if (overBudget && this._spinGoal == null) {
+      // auf der erlaubten Stellung stoppen (nicht weiter zur nächsten springen)
+      const start = this._spinStart || 0;
+      this._spinGoal = start + Math.sign(this.spin - start) * Math.floor((this._spinBudget - 0.25) / Math.PI + 1e-6) * Math.PI;
+    }
+    const steerIn = this._steerLock || overBudget ? 0 : c.steer;
     const pitchIn = this._pitchLock ? 0 : c.pitch;
 
     // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
@@ -2304,7 +2324,7 @@ export class Player {
       this._noRail = r;
       const ch = this.charge;
       this._leaveRail(T.railHop + T.popBase + T.popCharge * ch, true, c.steer);
-      this._popSpin(Math.max(0.5, ch));
+      this._popSpin(Math.max(0.5, ch), 1.5);   // Rail: voller Pop bis 540 Out
     }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
