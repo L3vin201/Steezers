@@ -1347,32 +1347,33 @@ function rangeGeometry(side, opt, seed) {
 /** Querkette am Talende (von links nach rechts über das Tal) */
 function endRangeGeometry() {
   const n1 = noise1(5150);
+  const n2 = noise1(5157);
   const n3 = noise1(5163);
-  const dEnd = LINE.end + 520;
+  const ridged = (x) => 1 - Math.abs(n1(x) * 2 - 1);
+  const dEnd = LINE.end + 620;
   const dc = clamp(dEnd, D_MIN, D_MAX);
   const cx = centerX(dc);
   const base = baseHeight(dc) - 60;
-  const nx = 90;
-  const nt = 10;
-  const w = 2600;
+  const nx = 220;
+  const nt = 18;
+  const w = 3000;
+  const hMax = 520;
   const pos = new Float32Array(nx * nt * 3);
-  const col = new Float32Array(nx * nt * 3);
-  const rock = new THREE.Color(0x76808f);
-  const snow = new THREE.Color(0xf4f6fa);
-  const c = new THREE.Color();
+  const crest = [];
+  for (let i = 0; i < nx; i++) {
+    const u = i / 22;
+    crest.push(150 + (hMax - 150) * (0.3 * n2(u * 0.35) + 0.5 * Math.pow(ridged(u), 1.5) + 0.14 * Math.pow(ridged(u * 2.7 + 9), 1.3) + 0.06 * ridged(u * 7 + 3)));
+  }
   let k = 0;
   for (let i = 0; i < nx; i++) {
     const x = cx - w / 2 + (i / (nx - 1)) * w;
-    const ridge = 1 - Math.abs(n1(i / 9) * 2 - 1);
-    const hgt = 320 + 380 * Math.pow(ridge, 1.5) + (n3(i / 3) - 0.5) * 50;
     for (let j = 0; j < nt; j++) {
       const t = j / (nt - 1);
-      const prof = t < 0.5 ? Math.sin((t / 0.5) * Math.PI / 2) : Math.cos(((t - 0.5) / 0.5) * Math.PI / 2);
-      const y = base + hgt * prof;
-      pos[k] = x; pos[k + 1] = y; pos[k + 2] = -(dEnd + t * 500);
-      const snowAmt = smooth(0.45, 0.7, prof + (n3(i * 0.9 + j) - 0.5) * 0.25);
-      c.copy(rock).lerp(snow, snowAmt);
-      col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
+      const tt = t < 0.45 ? t / 0.45 : (1 - t) / 0.55;
+      const rib = ((n3(i / 4 + j * 1.3) - 0.5) * 0.3 + (n2(i * 0.9 + j * 2.1) - 0.5) * 0.1) * Math.sin(Math.PI * t);
+      pos[k] = x;
+      pos[k + 1] = base + crest[i] * Math.max(0, Math.pow(tt, 0.85) + rib);
+      pos[k + 2] = -(dEnd + t * 600);
       k += 3;
     }
   }
@@ -1383,9 +1384,24 @@ function endRangeGeometry() {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  const nrm = geo.attributes.normal;
+  const col = new Float32Array(nx * nt * 3);
+  const rock = new THREE.Color(0x66707f);
+  const rockDark = rock.clone().multiplyScalar(0.72);
+  const snow = new THREE.Color(0xf4f6fa);
+  const c = new THREE.Color();
+  for (let v = 0; v < nx * nt; v++) {
+    const hRel = (pos[v * 3 + 1] - base) / hMax;
+    const ny = Math.abs(nrm.getY(v));
+    const wob = (n3(v * 0.37) - 0.5) * 0.16;
+    const line = smooth(0.26, 0.42, hRel + wob);
+    const snowAmt = Math.max(line * smooth(0.2, 0.45, ny + 0.1), smooth(0.5, 0.75, ny) * 0.95);
+    c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
+    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geo;
 }
 
@@ -1444,8 +1460,8 @@ function buildMountains() {
   // Abschluss hinten im Tal: eine Querkette (gedreht), damit das Tal zu ist
   {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
-    mat.color = new THREE.Color(0xffffff).lerp(HAZE, 0.55);
-    mat.emissive = HAZE.clone().multiplyScalar(0.3);
+    mat.color = new THREE.Color(0xffffff).lerp(HAZE, 0.32);
+    mat.emissive = HAZE.clone().multiplyScalar(0.16);
     const end = new THREE.Mesh(endRangeGeometry(), mat);
     end.frustumCulled = false;
     group.add(end);
