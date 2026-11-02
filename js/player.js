@@ -791,7 +791,7 @@ function measureBoot(model, F, foot, footY) {
 const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3821, 0.0297, 1.0, 0.6875];
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.362, 0.0297, 0.8002, 0.6875];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 function recolorMaterial(mat, mask) {
@@ -899,6 +899,45 @@ function gripCenter(model, F, bones, side) {
   return n > 20 ? sum.divideScalar(n) : null;
 }
 
+/**
+ * Wie weit ein hängender Arm mindestens abgespreizt sein muss (rad), damit
+ * er nicht in der Jacke steckt: Rumpfbreite + Armdicke gegen die Schulter.
+ */
+function armClearance(model, F, bones, P) {
+  const torso = new Set(['Hips', 'Spine', 'Spine1', 'Spine2'].map((n) => bones[n]).filter(Boolean));
+  const arm = bones.LeftArm;
+  if (!arm || !torso.size) return 0;
+  const sh = P('LeftArm');
+  const el = P('LeftForeArm');
+  const upLen = sh.distanceTo(el);
+  let half = 0;
+  let armR = 0;
+  const v = new THREE.Vector3();
+  const axis = el.clone().sub(sh).normalize();
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const pos = o.geometry.attributes.position;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    const bs = o.skeleton.bones;
+    for (let i = 0; i < pos.count; i++) {
+      let best = 0;
+      let bone = null;
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bone = bs[si.getComponent(i, k)]; } }
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(F);
+      // Rumpf nur zwischen Ellbogen- und Schulterhöhe des hängenden Arms
+      if (torso.has(bone) && v.y < sh.y - 0.12 && v.y > sh.y - upLen * 1.4) half = Math.max(half, Math.abs(v.x));
+      if (bone === arm) {
+        const t = v.clone().sub(sh);
+        armR = Math.max(armR, t.sub(axis.clone().multiplyScalar(t.dot(axis))).length());
+      }
+    }
+  });
+  // Abstand, den die Armmitte auf halber Länge von der Mitte haben muss
+  const need = half + armR * 0.6 - Math.abs(sh.x);
+  return need > 0 ? Math.min(0.36, Math.atan2(need, upLen * 0.8)) : 0;
+}
+
 function attachMixamo(rig) {
   const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
   const drop = [];
@@ -947,6 +986,7 @@ function attachMixamo(rig) {
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
   rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
+  rig.armMin = armClearance(model, F, bones, P);
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
   rig.skiLift = lift;
@@ -1523,9 +1563,18 @@ export function applyPose(rig, p) {
   rig.torso.rotation.set(-p.lean, p.twist, 0);
   rig.head.rotation.x = p.lean * 0.6;
 
-  rig.arms.L.shoulder.rotation.set(p.lsx, 0, p.lsz);
+  // Dicke Jacke: hängt der Arm nach unten (oder schwingt nach hinten), muss er
+  // weit genug abgespreizt sein, sonst steckt er im Körper. Nach vorne
+  // gestreckt (Schulter x ≈ 90°) braucht er das nicht.
+  let lsz = p.lsz;
+  let rsz = p.rsz;
+  if (rig.armMin) {
+    lsz = Math.min(lsz, -rig.armMin * Math.max(0, Math.cos(p.lsx)));
+    rsz = Math.max(rsz, rig.armMin * Math.max(0, Math.cos(p.rsx)));
+  }
+  rig.arms.L.shoulder.rotation.set(p.lsx, 0, lsz);
   rig.arms.L.elbow.rotation.x = p.lel;
-  rig.arms.R.shoulder.rotation.set(p.rsx, 0, p.rsz);
+  rig.arms.R.shoulder.rotation.set(p.rsx, 0, rsz);
   rig.arms.R.elbow.rotation.x = p.rel;
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
@@ -2655,11 +2704,11 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.66 : 0.34 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      target.crouch = Math.max(tuck ? 0.7 : 0.44 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
-      target.lean = tuck ? 0.42 : 0.16 + ch * 0.44;
-      target.lsx = 0.12; target.lsz = -0.42; target.lel = 0.5;
-      target.rsx = 0.2; target.rsz = 0.38; target.rel = 0.55;
+      target.lean = tuck ? 0.46 : 0.24 + ch * 0.4;
+      target.lsx = 0.18; target.lsz = -0.42; target.lel = 0.7;
+      target.rsx = 0.26; target.rsz = 0.38; target.rel = 0.75;
       target.poleOff = -0.75;
       if (tuck) {
         // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
@@ -2696,7 +2745,7 @@ export class Player {
       }
     } else if (onRail) {
       // Rail/Box: locker ausbalancieren statt steifem "T", Stöcke nach hinten
-      target.crouch = 0.42 + ease(this.charge) * 0.75;
+      target.crouch = 0.5 + ease(this.charge) * 0.7;
       target.lean = 0.15;
       target.lsx = 0.2; target.lsz = -0.72; target.lel = 0.45;
       target.rsx = 0.2; target.rsz = 0.72; target.rel = 0.45;
@@ -2706,11 +2755,13 @@ export class Player {
       target.skiSplay = 0.04;
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
-      target.crouch = 0.3;
-      target.tuckLegs = 0.45 + this.charge * 0.3;
-      target.lean = 0.2;
-      target.lsx = 0.3; target.rsx = 0.3; target.lsz = -0.62; target.rsz = 0.62;
-      target.lel = 0.6; target.rel = 0.6;
+      // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
+      // Ski, Ellbogen gebeugt – nichts ist ganz gestreckt
+      target.crouch = 0.42;
+      target.tuckLegs = 0.62 + this.charge * 0.3;
+      target.lean = 0.3;
+      target.lsx = 0.42; target.rsx = 0.36; target.lsz = -0.58; target.rsz = 0.64;
+      target.lel = 0.8; target.rel = 0.72;
       target.poleOff = -0.85;
       // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
       const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
@@ -2719,7 +2770,7 @@ export class Player {
         target.lsx = lerp(target.lsx, 0.45, spinK);  target.rsx = lerp(target.rsx, 0.45, spinK);
         target.lel = lerp(0.6, 1.0, spinK);          target.rel = lerp(0.6, 1.0, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
-        target.tuckLegs = Math.max(target.tuckLegs, 0.55 * spinK);
+        target.tuckLegs = Math.max(target.tuckLegs, 0.75 * spinK);
       }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
       if (Math.abs(this.spinVel) > 0.3) target.twist = THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55);
@@ -2748,6 +2799,20 @@ export class Player {
         target.lel = lerp(target.lel, 0.5 - arch * 0.3, open);
         target.rel = lerp(target.rel, 0.45 - arch * 0.25, open);
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
+        // Cork (Flip mit seitlicher Drehung): zusammenziehen statt Layout –
+        // Knie zur Brust, Oberkörper rund, Arme eng um die Knie
+        const cork = flipK * Math.min(1, Math.abs(this.spinVel) / 3);
+        if (cork > 0) {
+          target.crouch = lerp(target.crouch, 0.6, cork);
+          target.tuckLegs = lerp(target.tuckLegs, 1.0, cork);
+          target.lean = lerp(target.lean, 0.45, cork);
+          target.legBack = lerp(target.legBack, 0, cork);
+          target.skiPitch = lerp(target.skiPitch, 0, cork);
+          target.lsx = lerp(target.lsx, 0.75, cork); target.rsx = lerp(target.rsx, 0.7, cork);
+          target.lsz = lerp(target.lsz, -0.3, cork); target.rsz = lerp(target.rsz, 0.3, cork);
+          target.lel = lerp(target.lel, 1.15, cork); target.rel = lerp(target.rel, 1.1, cork);
+          target.poleOff = lerp(target.poleOff, -1.3, cork);
+        }
       }
       // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
       if (this._popExt > 0.01) {
@@ -2765,9 +2830,9 @@ export class Player {
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
       if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
         target.tuckLegs = Math.min(target.tuckLegs, 0.1);
-        target.crouch = 0.4;
-        target.lsx = 0.35; target.rsx = 0.35; target.lsz = -0.5; target.rsz = 0.5;
-        target.lel = 0.55; target.rel = 0.55;
+        target.crouch = 0.48;
+        target.lsx = 0.4; target.rsx = 0.4; target.lsz = -0.5; target.rsz = 0.5;
+        target.lel = 0.7; target.rel = 0.7;
         target.poleOff = -0.65;
       }
     }
