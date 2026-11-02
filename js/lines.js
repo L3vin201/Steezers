@@ -11,7 +11,7 @@ const STORAGE_KEY = 'steezers.line.v1';
 
 /**
  * Stimmungen. Farben als Hex-Zahl.
- * sky: Verlauf (bottom → horizon → mid → top), Sonnenhof (glow), Sterne (0..1),
+ * sky: Verlauf (bottom → horizon → mid → top), Sonnenhof (glow), Sterne (0..1), Wolken (0..1),
  *      moon (0..1): statt Sonne steht ein Mond am Himmel (Licht kommt von dort)
  * sun: Richtung (relativ zum Fahrer), Farbe, Stärke
  * ui: Farben für Karten, Parkkarte und Ladebildschirm (CSS)
@@ -19,50 +19,52 @@ const STORAGE_KEY = 'steezers.line.v1';
 export const MOODS = {
   golden: {
     label: 'Golden Hour',
-    sky: { top: 0x3c64a6, mid: 0x93a6cc, horizon: 0xffc492, bottom: 0xf2dccb, glow: 0xffb878, stars: 0, moon: 0 },
-    sun: { dir: [-62, 15, 34], color: 0xffb072, intensity: 3.1 },
-    hemi: { sky: 0x9db3dc, ground: 0xffd8b6, intensity: 0.68 },
-    fog: { color: 0xefcbb0, near: 110, far: 560 },
-    exposure: 1.12,
+    // später Nachmittag: tiefblauer Himmel, warme tiefe Sonne, leichter Dunst am Horizont
+    sky: { top: 0x1f4f9a, mid: 0x5f8cc6, horizon: 0xdcd6cc, bottom: 0xe6e3de, glow: 0xffd9a8, stars: 0, moon: 0, clouds: 0.3 },
+    sun: { dir: [-62, 15, 34], color: 0xffe2bf, intensity: 3.4 },
+    hemi: { sky: 0xa6cbe6, ground: 0xe9e8e4, intensity: 0.6 },
+    fog: { color: 0xc9d3dd, near: 140, far: 700 },
+    exposure: 1.0,
     ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
   },
   dusk: {
     label: 'Blue Hour',
-    sky: { top: 0x141a44, mid: 0x4a4996, horizon: 0xf29a98, bottom: 0x4f4d80, glow: 0xff9c8a, stars: 1, moon: 0 },
-    sun: { dir: [-70, 5, 48], color: 0xff8676, intensity: 1.15 },
-    hemi: { sky: 0x7d82dc, ground: 0x3c3f76, intensity: 1.2 },
-    fog: { color: 0x6c68a6, near: 80, far: 470 },
-    exposure: 1.28,
+    // kurz nach Sonnenuntergang: tiefes Blau, nur am Horizont noch ein warmer Streifen
+    sky: { top: 0x0c1736, mid: 0x24427a, horizon: 0xc79a84, bottom: 0x2b3550, glow: 0xffb08a, stars: 0.6, moon: 0, clouds: 0.2 },
+    sun: { dir: [-70, 5, 48], color: 0xff9c7a, intensity: 0.9 },
+    hemi: { sky: 0x5c78b8, ground: 0x2c3550, intensity: 1.15 },
+    fog: { color: 0x3b4b70, near: 90, far: 520 },
+    exposure: 1.25,
     lamps: true,
     ui: { a: '#4B3FB0', b: '#F07FA0', c: '#B9B6FF', ink: '#120E33' },
   },
   bluebird: {
     label: 'Bluebird',
-    sky: { top: 0x1c5bb5, mid: 0x5b98de, horizon: 0xd3e7f3, bottom: 0xeef3f4, glow: 0xfff3dc, stars: 0, moon: 0 },
-    sun: { dir: [-40, 62, 28], color: 0xfff3e0, intensity: 3.2 },
-    hemi: { sky: 0x8fc0ff, ground: 0xf2efe8, intensity: 0.72 },
-    fog: { color: 0xc9def0, near: 120, far: 600 },
-    exposure: 1.14,
+    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.18 },
+    sun: { dir: [-40, 62, 28], color: 0xfff7ec, intensity: 3.1 },
+    hemi: { sky: 0x98c4ea, ground: 0xf0f0ee, intensity: 0.58 },
+    fog: { color: 0xc4d5e5, near: 160, far: 750 },
+    exposure: 0.88,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
     label: 'Sunrise',
-    // Früher Morgen: rosa Horizont, tiefe Sonne seitlich vorne, lange Schatten
-    sky: { top: 0x2b4c8c, mid: 0x8f9fd6, horizon: 0xffb7a3, bottom: 0xf6d8d2, glow: 0xffc4a8, stars: 0, moon: 0 },
-    sun: { dir: [55, 16, -60], color: 0xffc9a8, intensity: 2.7 },
-    hemi: { sky: 0xa9b9ee, ground: 0xf6d6d0, intensity: 0.78 },
-    fog: { color: 0xf0d2cc, near: 130, far: 620 },
-    exposure: 1.12,
+    // früher Morgen: warmes Licht von der Seite, lange Schatten, kühler Himmel
+    sky: { top: 0x244c8f, mid: 0x6b92c8, horizon: 0xeccfb6, bottom: 0xe8dcd4, glow: 0xffcc96, stars: 0, moon: 0, clouds: 0.35 },
+    sun: { dir: [55, 16, -60], color: 0xffcf9a, intensity: 3.0 },
+    hemi: { sky: 0xaac8e4, ground: 0xece8e2, intensity: 0.62 },
+    fog: { color: 0xd6d6d8, near: 140, far: 700 },
+    exposure: 1.02,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
   },
   night: {
     label: 'Night',
     // Dunkler Himmel, viele Sterne, grosser Mond vor dem Fahrer; kaltes Mondlicht,
     // die Piste ist mit Flutlicht-Laternen beleuchtet
-    sky: { top: 0x04071a, mid: 0x0f1840, horizon: 0x2c3c74, bottom: 0x161d3c, glow: 0xdde6ff, stars: 2, moon: 1 },
-    sun: { dir: [-20, 30, -80], color: 0xa9b8ff, intensity: 0.32 }, // über dem Tal: beim Fahren im Bild, nicht zu flach
-    hemi: { sky: 0x5b70c4, ground: 0x1d2448, intensity: 1.0 },
-    fog: { color: 0x131b3a, near: 70, far: 430 },
+    sky: { top: 0x02050f, mid: 0x081430, horizon: 0x1c2c4c, bottom: 0x10182c, glow: 0xdde6ff, stars: 2, moon: 1, clouds: 0 },
+    sun: { dir: [-20, 30, -80], color: 0xb4c4ff, intensity: 0.32 }, // über dem Tal: beim Fahren im Bild, nicht zu flach
+    hemi: { sky: 0x3f5490, ground: 0x1a2238, intensity: 1.0 },
+    fog: { color: 0x101a30, near: 70, far: 430 },
     exposure: 1.38,
     lamps: true,
     ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
