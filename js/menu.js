@@ -23,6 +23,17 @@ import { stats } from './stats.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
+
+// Locker: Teile und ihre Abschnitte [Outfit-Schlüssel, Titel, Bildausschnitt]
+const LOCKER_PARTS = {
+  helmet: { label: 'Helmet', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
+  goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
+  skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
+  jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
+  gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
+  pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
+  skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
+};
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Beschriftung der Wipe-Fläche je Ziel
@@ -200,7 +211,7 @@ export class Menu {
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
-    return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
+    return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random, .lk-back, .lk-opt')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
   }
 
   _focus(el, silent = false) {
@@ -230,6 +241,8 @@ export class Menu {
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
+      // Locker: offenes Teil schliessen, zurück zur Übersicht
+      if (this.current === 'locker' && this._lkEdit) { audio.play('back'); this._lockerClose(); return; }
       if (this.stack.length > 1) this.back();
       else if (this.current === 'pause') this.resume();
       return;
@@ -256,7 +269,6 @@ export class Menu {
       const el = document.activeElement;
       if (el && el.dataset.key) this._changeSetting(el.dataset.key, action === 'right' ? 1 : -1);
       if (el && el.dataset.outfit) {
-        if (el.classList.contains('lk-card')) this._lockerSelect(el.dataset.outfit);
         outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
         audio.play('tick');
       }
@@ -311,6 +323,22 @@ export class Menu {
       return;
     }
 
+    // Locker: Teil öffnen / Option wählen / zurück
+    if (el.classList.contains('lk-card')) {
+      audio.play('confirm');
+      this._lockerOpen(el.dataset.part);
+      return;
+    }
+    if (el.classList.contains('lk-opt')) {
+      outfit.set(el.dataset.key, el.dataset.value);
+      audio.play('tick');
+      return;
+    }
+    if (el.classList.contains('lk-back')) {
+      audio.play('back');
+      this._lockerClose();
+      return;
+    }
     if (el.dataset.outfit) {
       outfit.cycle(el.dataset.outfit, 1);
       audio.play('tick');
@@ -752,16 +780,14 @@ export class Menu {
   _bindPointer() {
     // Fokus-Sound für alle Wege (Maus, Tastatur, Gamepad)
     this.root.addEventListener('focusin', (e) => {
-      if (e.target.matches('.menu__item, .row, .pin, .lk-card') && !this.silent) audio.play('hover');
-      // Locker: Karte mit Tastatur/Gamepad gewählt → ihre Farben zeigen
-      if (e.target.matches('.lk-card')) this._lockerSelect(e.target.dataset.outfit);
+      if (e.target.matches('.menu__item, .row, .pin, .lk-card, .lk-opt') && !this.silent) audio.play('hover');
       // Park-Schild mit Tastatur/Maus fokussiert: gleich auswählen
       if (e.target.matches('.pin')) this.selectLine(e.target.dataset.line);
     });
 
     this.root.addEventListener('pointerover', (e) => {
       if (this.busy || this.introRunning || this.inGame) return;
-      const el = e.target.closest('.menu__item, .row, .pin, .lk-random');
+      const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement !== el) this._focus(el);
     });
 
@@ -772,10 +798,9 @@ export class Menu {
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row, .lk__pick');
       // Locker-Karte anklicken: aktiv setzen (Farben erscheinen darunter)
-      const lkCard = e.target.closest('.lk-card');
-      if (lkCard) {
-        this._lockerSelect(lkCard.dataset.outfit);
-        audio.play('tick');
+      const lkEl = e.target.closest('.lk-card, .lk-opt, .lk-back');
+      if (lkEl) {
+        this._activate(lkEl);
         return;
       }
       if (cell && row && row.dataset.outfit) {
@@ -810,96 +835,113 @@ export class Menu {
   _buildLocker() {
     const wrap = this.screens.locker.querySelector('#locker-rows');
     wrap.className = 'lk';
-    wrap.innerHTML = '';
-    // Karten in zwei Gruppen; jede Karte zeigt das Teil am eigenen Fahrer
-    const groups = [
-      { title: 'Rider', cols: 3, keys: ['helmet', 'goggles', 'skin', 'jacket', 'jacketPrint', 'gloves', 'pants', 'pantsPrint'] },
-      { title: 'Gear', cols: 3, keys: ['skis'] },
-    ];
-    const keyOf = (k) => (k === 'helmet' ? 'headwear' : k);
-    const LABEL = { helmet: 'Helmet', goggles: 'Goggles', skin: 'Face', jacket: 'Jacket', jacketPrint: 'Jacket style', gloves: 'Gloves', pants: 'Pants', pantsPrint: 'Pants style', skis: 'Skis' };
-    groups.forEach((g, gi) => {
-      const head = document.createElement('div');
-      head.className = 'lk__head';
-      head.innerHTML = `<h3 class="lk__sec">${g.title}</h3>${gi === 0 ? '<span class="lk__saved mono" id="lk-saved">Saved</span>' : ''}`;
-      wrap.appendChild(head);
-      const grid = document.createElement('div');
-      grid.className = `lk__grid lk__grid--${g.cols}`;
-      for (const part of g.keys) {
-        const k = keyOf(part);
-        const card = document.createElement('button');
-        card.className = 'lk-card';
-        card.type = 'button';
-        card.dataset.outfit = k;
-        card.dataset.part = part;
-        card.innerHTML = `<span class="lk-card__img"><img alt="" draggable="false"></span>
-          <span class="lk-card__dot"></span>
-          <span class="lk-card__text"><span class="lk-card__label mono">${LABEL[part]}</span><span class="lk-card__name"></span></span>`;
-        grid.appendChild(card);
-      }
-      wrap.appendChild(grid);
-    });
-    // Auswahl der aktiven Karte (Farben / Stile), darunter Zufall
-    const pick = document.createElement('div');
-    pick.className = 'lk__pick';
-    pick.innerHTML = `<div class="lk__pick-head"><span class="lk__pick-label mono"></span><span class="lk__pick-count mono"></span></div><div class="lk__pick-sw"></div>`;
-    wrap.appendChild(pick);
-    const rnd = document.createElement('button');
-    rnd.className = 'lk-random mono';
-    rnd.type = 'button';
-    rnd.dataset.action = 'random';
-    rnd.textContent = 'Randomize';
-    wrap.appendChild(rnd);
-    this._lkActive = 'jacket';
+    wrap.innerHTML = `
+      <div class="lk__home">
+        <div class="lk__head"><h3 class="lk__sec">Rider</h3><span class="lk__saved mono" id="lk-saved">Saved</span></div>
+        <div class="lk__grid lk__grid--4" id="lk-rider"></div>
+        <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
+        <div class="lk__grid lk__grid--4" id="lk-gear"></div>
+        <button class="lk-random mono" type="button" data-action="random">Randomize</button>
+      </div>
+      <div class="lk__edit" hidden>
+        <div class="lk__edit-head">
+          <button class="lk-back mono" type="button" data-action="lk-back">← All</button>
+          <div class="lk__edit-title"><span class="lk__edit-label mono"></span><h3 class="lk__sec lk__edit-name"></h3></div>
+        </div>
+        <div class="lk__edit-body"></div>
+      </div>`;
+    const card = (part) => {
+      const c = LOCKER_PARTS[part];
+      const el = document.createElement('button');
+      el.className = 'lk-card';
+      el.type = 'button';
+      el.dataset.part = part;
+      el.dataset.outfit = c.sections[0][0];
+      el.innerHTML = `<span class="lk-card__img"><img alt="" draggable="false"></span><span class="lk-card__dot"></span>
+        <span class="lk-card__text"><span class="lk-card__label mono">${c.label}</span><span class="lk-card__name"></span></span>`;
+      return el;
+    };
+    for (const part of ['helmet', 'goggles', 'skin', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
+    wrap.querySelector('#lk-gear').appendChild(card('skis'));
+    this._lkEdit = null;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
   }
 
-  /** Karte aktiv setzen: darunter erscheinen ihre Farben/Stile */
-  _lockerSelect(k) {
-    if (this._lkActive === k) return;
-    this._lkActive = k;
+  /** Teil öffnen: jede Option als eigenes 3D-Bild */
+  _lockerOpen(part) {
+    this._lkEdit = part;
+    this._lkBuilt = null;
     this._renderLocker();
+    const first = this.screens.locker.querySelector('.lk-opt.is-on') || this.screens.locker.querySelector('.lk-opt');
+    this._focus(first, true);
+  }
+
+  _lockerClose() {
+    const part = this._lkEdit;
+    this._lkEdit = null;
+    this._renderLocker();
+    this._focus(this.screens.locker.querySelector(`.lk-card[data-part="${part}"]`), true);
+  }
+
+  _lkImg(img, ids, frame) {
+    const want = `${frame}:${JSON.stringify(ids)}`;
+    if (img.dataset.want === want) return;
+    img.dataset.want = want;
+    partPreview(ids, frame).then((url) => {
+      if (url && img.dataset.want === want) { img.src = url; img.classList.add('is-on'); }
+    });
   }
 
   _renderLocker(changed = false) {
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const scr = this.screens.locker;
-    const ids = outfit.ids;
+    const ids = { ...outfit.ids };
+    const home = scr.querySelector('.lk__home');
+    const edit = scr.querySelector('.lk__edit');
+    home.hidden = !!this._lkEdit;
+    edit.hidden = !this._lkEdit;
+
+    // Übersicht: Karten mit Bild, Name und Farbpunkt
     for (const card of scr.querySelectorAll('.lk-card')) {
-      const k = card.dataset.outfit;
+      const c = LOCKER_PARTS[card.dataset.part];
+      const k = c.sections[0][0];
       const opt = OUTFIT_OPTIONS[k].options[outfit.index(k)];
-      card.classList.toggle('is-active', k === this._lkActive);
-      card.querySelector('.lk-card__name').textContent = opt.name.replace(/^Helmet /, '');
-      const dot = card.querySelector('.lk-card__dot');
-      dot.hidden = /Print$/.test(k);
-      if (!dot.hidden) dot.style.background = opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
-      const img = card.querySelector('img');
-      const want = `${card.dataset.part}:${JSON.stringify(ids)}`;
-      if (img.dataset.want !== want) {
-        img.dataset.want = want;
-        partPreview({ ...ids }, card.dataset.part).then((url) => {
-          if (url && img.dataset.want === want) { img.src = url; img.classList.add('is-on'); }
-        });
+      let name = opt.name.replace(/^Helmet /, '');
+      const style = c.sections.find(([sk]) => /Print$/.test(sk));
+      if (style) {
+        const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
+        if (so.kind) name = `${so.name} · ${name}`;
       }
+      card.querySelector('.lk-card__name').textContent = name;
+      card.querySelector('.lk-card__dot').style.background = opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
+      this._lkImg(card.querySelector('img'), ids, c.frame);
     }
-    // Auswahl der aktiven Karte
-    const k = this._lkActive;
-    const opts = OUTFIT_OPTIONS[k].options;
-    const cur = outfit.index(k);
-    const pick = scr.querySelector('.lk__pick');
-    pick.dataset.outfit = k;
-    pick.querySelector('.lk__pick-label').textContent = `${OUTFIT_OPTIONS[k].label} · ${opts[cur].name}`;
-    pick.querySelector('.lk__pick-count').textContent = `${pad2(cur + 1)}/${pad2(opts.length)}`;
-    pick.querySelector('.lk__pick-sw').innerHTML = `<span class="swatches">${opts.map((o, i) => {
-      const cls = ['swatch'];
-      if (i === cur) cls.push('is-on');
-      if (o.type) cls.push(`swatch--${o.type}`);
-      if (o.accent !== undefined) cls.push('swatch--split');
-      if (o.color == null) cls.push('swatch--none');
-      const accent = o.accent !== undefined ? `--accent:${hex(o.accent)};` : '';
-      return `<span class="${cls.join(' ')}" data-value="${o.id}" title="${o.name}" style="${o.color == null ? '' : `background-color:${hex(o.color)};`}${accent}"></span>`;
-    }).join('')}</span>`;
+
+    // Teil offen: je Abschnitt (Farbe, Stil …) alle Optionen als 3D-Kacheln
+    if (this._lkEdit) {
+      const c = LOCKER_PARTS[this._lkEdit];
+      edit.querySelector('.lk__edit-label').textContent = c.label;
+      const body = edit.querySelector('.lk__edit-body');
+      if (this._lkBuilt !== this._lkEdit) {
+        this._lkBuilt = this._lkEdit;
+        body.innerHTML = c.sections.map(([k, title, frame]) => `
+          <div class="lk__opts-head mono">${title}</div>
+          <div class="lk__opts">${OUTFIT_OPTIONS[k].options.map((o) => `
+            <button class="lk-opt" type="button" data-key="${k}" data-value="${o.id}" data-frame="${frame}" title="${o.name}">
+              <span class="lk-opt__img"><img alt="" draggable="false"></span>
+              <span class="lk-opt__name">${o.name.replace(/^Helmet /, '')}</span>
+            </button>`).join('')}</div>`).join('');
+      }
+      for (const btn of body.querySelectorAll('.lk-opt')) {
+        const k = btn.dataset.key;
+        const on = ids[k] === btn.dataset.value;
+        btn.classList.toggle('is-on', on);
+        this._lkImg(btn.querySelector('img'), { ...ids, [k]: btn.dataset.value }, btn.dataset.frame);
+      }
+      const k0 = c.sections[0][0];
+      edit.querySelector('.lk__edit-name').textContent = OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '');
+    }
     if (changed) {
       const saved = scr.querySelector('#lk-saved');
       if (saved) { saved.classList.remove('is-flash'); void saved.offsetWidth; saved.classList.add('is-flash'); }
