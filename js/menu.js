@@ -889,8 +889,10 @@ export class Menu {
     if (img.dataset.want === want) return;
     img.dataset.want = want;
     partPreview(ids, frame).then((url) => {
-      if (url && img.dataset.want === want) { img.src = url; img.classList.add('is-on'); }
-    });
+      if (!url || img.dataset.want !== want) return;
+      img.onload = () => { if (img.dataset.want === want) img.classList.add('is-on'); };
+      img.src = url;
+    }).catch((err) => console.warn('Locker preview', err));
   }
 
   _renderLocker(changed = false) {
@@ -929,7 +931,7 @@ export class Menu {
           <div class="lk__opts-head mono">${title}</div>
           <div class="lk__opts">${OUTFIT_OPTIONS[k].options.map((o) => `
             <button class="lk-opt" type="button" data-key="${k}" data-value="${o.id}" data-frame="${frame}" title="${o.name}">
-              <span class="lk-opt__img"><img alt="" draggable="false"></span>
+              <span class="lk-opt__img"><span class="lk-opt__sw swatch${o.type ? ` swatch--${o.type}` : ''}${o.accent !== undefined ? ' swatch--split' : ''}" style="${o.color != null ? `background-color:#${o.color.toString(16).padStart(6, '0')};` : ''}${o.accent !== undefined ? `--accent:#${o.accent.toString(16).padStart(6, '0')};` : ''}"></span><img alt="" draggable="false"></span>
               <span class="lk-opt__name">${o.name.replace(/^Helmet /, '')}</span>
             </button>`).join('')}</div>`).join('');
       }

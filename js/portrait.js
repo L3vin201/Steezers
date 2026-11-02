@@ -134,6 +134,11 @@ function partSetup() {
 }
 
 function renderPart(ids, part) {
+  // Grafikkontext verloren (Tab lange im Hintergrund, GPU-Reset): neu aufbauen
+  if (partStage && partStage.renderer.getContext().isContextLost()) {
+    partStage.renderer.dispose();
+    partStage = null;
+  }
   if (!partStage) partStage = partSetup();
   const { renderer, scene, camera, rig } = partStage;
   applyOutfit(rig, resolveOutfit(ids));
@@ -159,10 +164,16 @@ export function partPreview(ids = {}, part) {
   if (!partCache.has(key)) {
     if (partCache.size > 240) partCache.delete(partCache.keys().next().value);
     const job = queue.then(modelsReady).then(() => {
-      try { return renderPart(ids, part); } catch (err) { return null; }
+      try { return renderPart(ids, part); } catch (err) {
+        console.warn('Locker preview failed', part, err);
+        partStage = null;
+        return null;
+      }
     });
     queue = job.catch(() => {});
     partCache.set(key, job);
+    // fehlgeschlagen: nicht im Cache lassen, damit es beim nächsten Mal neu versucht wird
+    job.then((url) => { if (!url) partCache.delete(key); });
   }
   return partCache.get(key);
 }

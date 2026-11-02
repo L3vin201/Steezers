@@ -136,7 +136,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'ice', name: 'Glacier', color: CLOTH.ice },
       { id: 'snow', name: 'White', color: CLOTH.snow },
       { id: 'signal', name: 'Signal', color: CLOTH.signal },
-      { id: 'ink', name: 'Black', color: 0x2b2b2b },
+      { id: 'ink', name: 'Graphite', color: 0x2b2b2b },
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
     ],
