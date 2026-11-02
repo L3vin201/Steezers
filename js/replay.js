@@ -1,0 +1,370 @@
+// ==========================================================================
+// replay.js – die letzten Sekunden der Fahrt noch einmal ansehen
+//
+// Aufnahme: 30-mal pro Sekunde die Lage aller Gelenke des Fahrers (Position
+// + Drehung), dazu Tempo und ob er in der Luft ist. Ringpuffer, höchstens
+// 60 s. Abspielen: zwischen zwei Bildern weich interpolieren (auch in
+// Zeitlupe), drei Kameras:
+//  - Follow: hinter dem Fahrer, ruhig nachgeführt
+//  - TV:     feste Kameras am Pistenrand, die mitschwenken und zoomen
+//  - Orbit:  kreist langsam um den Fahrer
+// Mit "H" verschwindet die ganze Oberfläche (saubere Aufnahmen für Videos).
+// ==========================================================================
+
+import * as THREE from 'three';
+import { syncRig } from './player.js';
+import { centerX, halfAt, heightAt } from './park.js';
+import { audio } from './audio.js';
+
+const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
+const MAX_SEC = 60;
+const MAX_FRAMES = RATE * MAX_SEC;
+const EXTRA = 3;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz)
+const SPEEDS = [1, 0.5, 0.25];
+const CAMS = ['follow', 'tv', 'orbit'];
+const CAM_LABEL = { follow: 'Follow', tv: 'TV', orbit: 'Orbit' };
+
+const _p = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+
+export class Replay {
+  constructor(player) {
+    this.player = player;
+    this.nodes = null;          // aufgenommene Gelenke (Reihenfolge fest)
+    this.stride = 0;
+    this.buf = null;            // Float32Array, Ringpuffer
+    this.count = 0;             // gültige Bilder
+    this.head = 0;              // nächster Schreibplatz
+    this._acc = 0;
+    this.active = false;
+    this.t = 0;                 // Abspielzeit in Bildern (0 .. count-1)
+    this.playing = true;
+    this.speedIdx = 0;
+    this.cam = 'follow';
+    this.ui = null;
+    this._camPos = new THREE.Vector3();
+    this._camLook = new THREE.Vector3();
+    this._camInit = false;
+    this._orbitA = 0;
+    this._tvAnchor = null;
+    this._dir = new THREE.Vector3(0, 0, -1);
+  }
+
+  _setup() {
+    const r = this.player.rig;
+    const list = [r.root, r.pivot, r.hips, r.torso, r.head];
+    for (const s of ['L', 'R']) list.push(r.arms[s].shoulder, r.arms[s].elbow, r.arms[s].hand, r.arms[s].pole);
+    for (const s of ['L', 'R']) list.push(r.legs[s].hip, r.legs[s].knee, r.legs[s].ankle, r.legs[s].ski);
+    this.nodes = list.filter(Boolean);
+    this.stride = this.nodes.length * 7 + EXTRA;
+    this.buf = new Float32Array(this.stride * MAX_FRAMES);
+    this._parents = this.nodes.map((n) => n.parent);
+  }
+
+  /** Neue Fahrt: Aufnahme leeren */
+  clear() {
+    this.count = 0;
+    this.head = 0;
+    this._acc = 0;
+  }
+
+  /** Jedes Spielbild aufrufen (nach dem Fahrer-Update) */
+  record(dt) {
+    if (this.active) return;
+    if (!this.nodes || this.player.rig.root !== this.nodes[0]) this._setup();
+    this._acc += dt;
+    if (this._acc < 1 / RATE && this.count > 0) return;
+    this._acc = Math.min(this._acc - 1 / RATE, 1 / RATE);
+    const o = this.head * this.stride;
+    const b = this.buf;
+    let i = o;
+    for (const n of this.nodes) {
+      b[i++] = n.position.x; b[i++] = n.position.y; b[i++] = n.position.z;
+      b[i++] = n.quaternion.x; b[i++] = n.quaternion.y; b[i++] = n.quaternion.z; b[i++] = n.quaternion.w;
+    }
+    const pl = this.player;
+    b[i++] = pl.speed || 0;
+    b[i++] = pl.state === 'air' ? 1 : 0;
+    b[i++] = { ground: 0, air: 1, rail: 2, crash: 3 }[pl.state] ?? 0;
+    this.head = (this.head + 1) % MAX_FRAMES;
+    this.count = Math.min(this.count + 1, MAX_FRAMES);
+  }
+
+  /** Index im Puffer für Bild k (0 = ältestes) */
+  _slot(k) {
+    const first = (this.head - this.count + MAX_FRAMES) % MAX_FRAMES;
+    return ((first + k) % MAX_FRAMES) * this.stride;
+  }
+
+  get duration() { return Math.max(0, this.count - 1) / RATE; }
+  get canPlay() { return this.count > RATE; }   // mindestens 1 s
+
+  /** Gelenke auf die Zeit t (in Bildern) setzen, zwischen zwei Bildern weich */
+  _apply(t) {
+    const k = Math.max(0, Math.min(this.count - 1, t));
+    const k0 = Math.floor(k);
+    const k1 = Math.min(this.count - 1, k0 + 1);
+    const f = k - k0;
+    const a = this._slot(k0);
+    const c = this._slot(k1);
+    const b = this.buf;
+    this.nodes.forEach((n, j) => {
+      // weggeflogene Ski (Sturz) hängen woanders: nicht anfassen
+      if (n.parent !== this._parents[j]) return;
+      const ia = a + j * 7;
+      const ic = c + j * 7;
+      n.position.set(b[ia] + (b[ic] - b[ia]) * f, b[ia + 1] + (b[ic + 1] - b[ia + 1]) * f, b[ia + 2] + (b[ic + 2] - b[ia + 2]) * f);
+      _q.set(b[ia + 3], b[ia + 4], b[ia + 5], b[ia + 6]);
+      _q2.set(b[ic + 3], b[ic + 4], b[ic + 5], b[ic + 6]);
+      n.quaternion.copy(_q).slerp(_q2, f);
+    });
+    const e = a + this.nodes.length * 7;
+    this._speed = b[e];
+    this._air = b[e + 1] > 0.5;
+    syncRig(this.player.rig);
+  }
+
+  // ------------------------------------------------------------------------
+  // Abspielen
+  // ------------------------------------------------------------------------
+
+  /** Replay starten; onExit wird beim Verlassen aufgerufen */
+  start(onExit) {
+    if (!this.canPlay) return false;
+    this.onExit = onExit;
+    this.active = true;
+    this.playing = true;
+    this.speedIdx = 0;
+    this.t = Math.max(0, this.count - 1 - RATE * 20);   // die letzten 20 s
+    this._camInit = false;
+    this._tvAnchor = null;
+    // Zustand jetzt merken, beim Verlassen wiederherstellen
+    this._snapshot = this.nodes.map((n) => [n.position.clone(), n.quaternion.clone()]);
+    this._buildUI();
+    this.ui.hidden = false;
+    document.body.classList.add('is-replay');
+    this._onKey = (e) => this._key(e);
+    window.addEventListener('keydown', this._onKey, true);
+    this._render();
+    return true;
+  }
+
+  stop() {
+    if (!this.active) return;
+    this.active = false;
+    window.removeEventListener('keydown', this._onKey, true);
+    this.ui.hidden = true;
+    document.body.classList.remove('is-replay', 'is-replay-clean');
+    if (this._fov != null && this._camera) { this._camera.fov = this._fov; this._camera.updateProjectionMatrix(); }
+    this._fov = null;
+    this._snapshot.forEach(([p, q], j) => { this.nodes[j].position.copy(p); this.nodes[j].quaternion.copy(q); });
+    syncRig(this.player.rig);
+    audio.ride(null);
+    const cb = this.onExit;
+    this.onExit = null;
+    if (cb) cb();
+  }
+
+  /** Jedes Bild während des Replays (statt game.update) */
+  update(dt, camera) {
+    if (!this.active) return;
+    this._camera = camera;
+    if (this._fov == null) this._fov = camera.fov;
+    const rate = SPEEDS[this.speedIdx];
+    if (this.playing) {
+      this.t += dt * RATE * rate;
+      if (this.t >= this.count - 1) { this.t = this.count - 1; this.playing = false; this._render(); }
+    }
+    this._apply(this.t);
+    this._updateCamera(dt, camera, rate);
+    // Fahrtwind passend zur Zeitlupe
+    audio.ride(this.playing ? { speed: (this._speed || 0) * rate, ground: !this._air, skid: 0, rail: null, air: this._air, spin: 0, flip: 0 } : null);
+    if (this.ui && !this._dragging) {
+      const r = this.count > 1 ? this.t / (this.count - 1) : 0;
+      this._els.bar.value = String(Math.round(r * 1000));
+      this._els.fill.style.width = `${(r * 100).toFixed(2)}%`;
+      this._els.time.textContent = `${fmt(this.t / RATE)} / ${fmt(this.duration)}`;
+    }
+  }
+
+  /** Mittelpunkt fürs Licht (Schatten folgen dem Fahrer) */
+  get focus() {
+    return this._riderPos(this._focus || (this._focus = new THREE.Vector3()));
+  }
+
+  _riderPos(out) {
+    return this.player.rig.root.getWorldPosition(out);
+  }
+
+  _updateCamera(dt, camera, rate) {
+    const pos = this._riderPos(_p).add(_v.set(0, 0.9, 0));
+    // Fahrtrichtung aus der Aufnahme (Position etwas früher)
+    const back = this._slot(Math.max(0, Math.floor(this.t) - 6));
+    const now = this._slot(Math.floor(this.t));
+    _w.set(this.buf[now] - this.buf[back], 0, this.buf[now + 2] - this.buf[back + 2]);
+    if (_w.lengthSq() > 0.04) this._dir.lerp(_w.normalize(), 1 - Math.exp(-dt * 3));
+    this._dir.normalize();
+    const k = 1 - Math.exp(-dt * 4);
+    let want;
+    let fov = this._fov;
+
+    if (this.cam === 'follow') {
+      want = _w.copy(pos).addScaledVector(this._dir, -5.2).add(_v.set(0, 1.6, 0));
+    } else if (this.cam === 'orbit') {
+      this._orbitA += dt * 0.45 * Math.max(0.35, rate);
+      want = _w.set(pos.x + Math.sin(this._orbitA) * 4.2, pos.y + 1.0, pos.z + Math.cos(this._orbitA) * 4.2);
+    } else {
+      // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
+      const d = -pos.z;
+      if (!this._tvAnchor || d > this._tvAnchor.d + 6 || d < this._tvAnchor.d - 70) {
+        const ad = d + 18;
+        const side = this._tvAnchor ? -this._tvAnchor.side : 1;
+        const x = centerX(ad) + side * (halfAt(ad) * 0.7 + 3);
+        this._tvAnchor = { d: ad, side, pos: new THREE.Vector3(x, heightAt(x, ad) + 2.4, -ad) };
+        this._camInit = false;
+      }
+      want = this._tvAnchor.pos;
+      // Zoom: Fahrer bleibt etwa gleich gross im Bild
+      const dist = want.distanceTo(pos);
+      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.2 / dist)), 12, this._fov);
+    }
+
+    if (!this._camInit) {
+      this._camPos.copy(want);
+      this._camLook.copy(pos);
+      this._camInit = true;
+    } else {
+      this._camPos.lerp(want, this.cam === 'tv' ? 1 : k);
+      this._camLook.lerp(pos, 1 - Math.exp(-dt * (this.cam === 'tv' ? 9 : 6)));
+    }
+    // nie unter den Schnee
+    const ground = heightAt(this._camPos.x, -this._camPos.z) + 0.4;
+    if (this._camPos.y < ground) this._camPos.y = ground;
+    camera.position.copy(this._camPos);
+    camera.lookAt(this._camLook);
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 6));
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Bedienung
+  // ------------------------------------------------------------------------
+
+  _key(e) {
+    if (!this.active) return;
+    const k = e.key.toLowerCase();
+    let used = true;
+    if (k === ' ' || k === 'enter') this._toggle();
+    else if (k === 'arrowleft') this._seek(-2);
+    else if (k === 'arrowright') this._seek(2);
+    else if (k === 's') this._cycleSpeed();
+    else if (k === 'c') this._cycleCam();
+    else if (k === '1' || k === '2' || k === '3') this._setCam(CAMS[Number(k) - 1]);
+    else if (k === 'h') document.body.classList.toggle('is-replay-clean');
+    else if (k === 'escape' || k === 'backspace') this.stop();
+    else used = false;
+    if (used) { e.preventDefault(); e.stopPropagation(); }
+  }
+
+  _toggle() {
+    if (!this.playing && this.t >= this.count - 1) this.t = 0;
+    this.playing = !this.playing;
+    this._render();
+  }
+
+  _seek(sec) {
+    this.t = Math.max(0, Math.min(this.count - 1, this.t + sec * RATE));
+    this._camInit = this.cam === 'tv' ? this._camInit : this._camInit;
+  }
+
+  _cycleSpeed() {
+    this.speedIdx = (this.speedIdx + 1) % SPEEDS.length;
+    this._render();
+  }
+
+  _setCam(c) {
+    this.cam = c;
+    this._camInit = false;
+    this._tvAnchor = null;
+    if (this._camera && this._fov != null) { this._camera.fov = this._fov; this._camera.updateProjectionMatrix(); }
+    this._render();
+  }
+
+  _cycleCam() {
+    this._setCam(CAMS[(CAMS.indexOf(this.cam) + 1) % CAMS.length]);
+  }
+
+  _buildUI() {
+    if (this.ui) return;
+    const el = document.createElement('div');
+    el.className = 'replay';
+    el.hidden = true;
+    el.innerHTML = `
+      <div class="replay__tag"><span class="replay__dot"></span>Replay</div>
+      <div class="replay__bar">
+        <button class="replay__btn replay__play" data-r="play" type="button" aria-label="Play or pause"></button>
+        <div class="replay__track">
+          <div class="replay__fill"></div>
+          <input class="replay__range" type="range" min="0" max="1000" step="1" value="0" aria-label="Timeline">
+        </div>
+        <span class="replay__time mono">0:00 / 0:00</span>
+        <div class="replay__group" role="group" aria-label="Speed">
+          ${SPEEDS.map((s, i) => `<button class="replay__chip mono" data-r="speed" data-i="${i}" type="button">${s}×</button>`).join('')}
+        </div>
+        <div class="replay__group" role="group" aria-label="Camera">
+          ${CAMS.map((c) => `<button class="replay__chip mono" data-r="cam" data-c="${c}" type="button">${CAM_LABEL[c]}</button>`).join('')}
+        </div>
+        <button class="replay__chip replay__chip--ghost mono" data-r="clean" type="button" title="Hide all buttons (H)">Hide UI</button>
+        <button class="replay__chip replay__chip--exit mono" data-r="exit" type="button">Exit</button>
+      </div>
+      <div class="replay__keys mono"><b>Space</b> play · <b>←→</b> skip · <b>S</b> slow-mo · <b>C</b> camera · <b>H</b> hide UI · <b>Esc</b> exit</div>`;
+    document.body.appendChild(el);
+    this.ui = el;
+    this._els = {
+      play: el.querySelector('.replay__play'),
+      bar: el.querySelector('.replay__range'),
+      fill: el.querySelector('.replay__fill'),
+      time: el.querySelector('.replay__time'),
+    };
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-r]');
+      if (!b) return;
+      const r = b.dataset.r;
+      if (r === 'play') this._toggle();
+      else if (r === 'speed') { this.speedIdx = Number(b.dataset.i); this._render(); }
+      else if (r === 'cam') this._setCam(b.dataset.c);
+      else if (r === 'clean') document.body.classList.add('is-replay-clean');
+      else if (r === 'exit') this.stop();
+    });
+    const bar = this._els.bar;
+    bar.addEventListener('input', () => {
+      this._dragging = true;
+      this.t = (Number(bar.value) / 1000) * (this.count - 1);
+      this._els.fill.style.width = `${Number(bar.value) / 10}%`;
+    });
+    bar.addEventListener('change', () => { this._dragging = false; });
+    // Klick ins Bild bei versteckter Oberfläche: wieder zeigen
+    window.addEventListener('pointerdown', (e) => {
+      if (this.active && document.body.classList.contains('is-replay-clean') && !e.target.closest('.replay__bar')) {
+        document.body.classList.remove('is-replay-clean');
+      }
+    });
+  }
+
+  _render() {
+    if (!this.ui) return;
+    this._els.play.classList.toggle('is-playing', this.playing);
+    for (const b of this.ui.querySelectorAll('[data-r="speed"]')) b.classList.toggle('is-on', Number(b.dataset.i) === this.speedIdx);
+    for (const b of this.ui.querySelectorAll('[data-r="cam"]')) b.classList.toggle('is-on', b.dataset.c === this.cam);
+  }
+}
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+}

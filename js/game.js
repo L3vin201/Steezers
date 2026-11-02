@@ -7,6 +7,7 @@
 // Am Ende des Runs meldet er die Ergebnisse (onFinish) für den Ergebnis-Screen.
 // ==========================================================================
 
+import { Replay } from './replay.js';
 import * as THREE from 'three';
 import { LINE } from './park.js';
 import { Player } from './player.js';
@@ -52,6 +53,7 @@ export class Game {
     this.tricks = new TrickSystem();
     this.tracks = new SkiTracks(scene);
     this.spray = new SnowSpray(scene);
+    this.replay = new Replay(this.player);
     this.active = false;
     this.paused = false;
     this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
@@ -131,6 +133,7 @@ export class Game {
     this.player.events.length = 0;
     this.tricks.reset();
     this.tracks.clear();
+    this.replay.clear();
     this.hud.resetScore();
     this.chase.snap();
     this._finishTimer = 0;
@@ -252,6 +255,7 @@ export class Game {
     this._updateFade(dt);
 
     if (this.phase !== 'lift') {
+      this.replay.record(dt);
       this.chase.update(dt, camera, player, settings.get('camDistance'));
       this.hud.update(player, this._nearRail(player), this.tricks);
     }
