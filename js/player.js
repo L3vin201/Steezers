@@ -795,7 +795,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -951,7 +951,7 @@ function recolorMaterial(mat, mask) {
             c = mix(c, silver, step(0.014, d) * (1.0 - step(0.022, d)));
           }
           if (p.z < -0.07) {
-            vec2 uv = vec2(0.5 - p.x / 0.15, (p.y - 1.545) / 0.032);
+            vec2 uv = vec2(0.5 - p.x / 0.13, (p.y - 1.632) / 0.028);
             if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) c = mix(c, silver, texture2D(slotLogo, uv).a);
           }
           return c;

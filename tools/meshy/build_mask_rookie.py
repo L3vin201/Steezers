@@ -69,8 +69,8 @@ hood = R_('head', 'neck') & ~warm & (yt < base + 0.005) & ~((lum > 0.6) & (yt > 
 head = R_('head') & (yt > 1.38) & ~hood
 out[head & grey] = 5
 out[head & white] = 5
-out[head & dark & (zt > 0.02) & (yt > 1.5)] = 6     # Brillenglas (vorne, Augenhöhe)
-out[head & dark & ~((zt > 0.02) & (yt > 1.5))] = 5  # dunkler Helm/Band hinten
+out[head & dark & (zt > 0.02) & (yt > 1.5) & (yt < 1.615)] = 6     # Brillenglas (vorne, Augenhöhe; darüber Lüftungsschlitze = Helm)
+out[head & dark & ~((zt > 0.02) & (yt > 1.5) & (yt < 1.615))] = 5  # dunkler Helm/Band hinten
 # Brillenrahmen: weiss, vorne, auf Höhe des Glases (Helm ist hellgrau)
 lens = out == 6
 if lens.any():
