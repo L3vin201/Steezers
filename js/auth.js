@@ -39,6 +39,7 @@ class Auth {
     this.status = 'off';          // off | loading | guest | in
     this.listeners = new Set();
     this._outfitTimer = 0;
+    this._trackQueue = [];
     this._applying = false;
     this.ready = this._init();
   }
@@ -69,6 +70,8 @@ class Auth {
       // Realtime-Heartbeat im Web Worker: Browser drosseln Timer in Hintergrund-Tabs,
       // sonst fällt die Verbindung (und man verschwindet aus der Party)
       this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { worker: true, params: { eventsPerSecond: 20 } } });
+      // anonyme Zähler, die vor dem Laden anfielen, jetzt senden
+      for (const m of this._trackQueue.splice(0)) this.track(m);
       const { data } = await this.client.auth.getSession();
       await this._setUser(data.session ? data.session.user : null);
       this.client.auth.onAuthStateChange((_event, session) => {
@@ -141,6 +144,16 @@ class Auth {
     await this._merge();
     this.status = 'in';
     this._emit();
+  }
+
+  /**
+   * Anonymer Zähler pro Tag (Besuche, Runs …) – nur eine Zahl in der
+   * Datenbank, keine Person dahinter. Ohne Supabase: nichts.
+   */
+  track(metric) {
+    if (!this.configured) return;
+    if (!this.client) { if (this._trackQueue.length < 20) this._trackQueue.push(metric); return; }
+    this.client.rpc('track', { p_metric: metric }).then(() => {}, () => {});
   }
 
   /** Freigeschaltete exklusive Teile laden (vor dem Outfit, sonst würde es verworfen) */

@@ -438,3 +438,65 @@ end;
 $$;
 revoke all on function public.delete_my_account() from public;
 grant execute on function public.delete_my_account() to authenticated;
+
+
+-- ==========================================================================
+-- Nutzungszahlen (anonym): Zähler pro Tag, z. B. Besuche, Besucher, Runs.
+-- Keine IP, keine Benutzer-ID – nur Zahlen. Jeder darf zählen (track),
+-- lesen darf nur, wer in "admins" steht (Stats-Seite stats.html).
+-- ==========================================================================
+create table if not exists public.daily_stats (
+  day date not null,
+  metric text not null,
+  value bigint not null default 0,
+  primary key (day, metric)
+);
+alter table public.daily_stats enable row level security;   -- keine Policy: nur über die Funktionen
+
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users on delete cascade
+);
+alter table public.admins enable row level security;
+drop policy if exists "see own admin row" on public.admins;
+create policy "see own admin row" on public.admins for select using (auth.uid() = user_id);
+
+create or replace function public.track(p_metric text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_metric not in ('visit', 'visitor', 'new_visitor', 'mobile', 'run_start', 'run_finish', 'party_ride', 'replay', 'locker') then
+    return;
+  end if;
+  insert into public.daily_stats (day, metric, value) values (current_date, p_metric, 1)
+  on conflict (day, metric) do update set value = public.daily_stats.value + 1;
+end;
+$$;
+revoke all on function public.track(text) from public;
+grant execute on function public.track(text) to anon, authenticated;
+
+create or replace function public.stats_overview(p_days int default 30)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  res jsonb;
+begin
+  if not exists (select 1 from public.admins where user_id = auth.uid()) then
+    raise exception 'not allowed';
+  end if;
+  select jsonb_build_object(
+    'daily', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'metric', metric, 'value', value) order by day)
+                       from public.daily_stats where day > current_date - greatest(1, least(p_days, 365))), '[]'::jsonb),
+    'accounts', (select count(*) from public.profiles),
+    'accounts_new', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'value', n) order by d) from (
+                       select created_at::date d, count(*) n from public.profiles
+                       where created_at > now() - make_interval(days => greatest(1, least(p_days, 365))) group by 1) x), '[]'::jsonb),
+    'parks', (select count(*) from public.community_parks),
+    'friendships', (select count(*) from public.friendships where status = 'accepted'),
+    'parties_live', (select count(*) from public.party_sessions where status <> 'ended')
+  ) into res;
+  return res;
+end;
+$$;
+revoke all on function public.stats_overview(int) from public;
+grant execute on function public.stats_overview(int) to authenticated;
+
+-- Dich selbst als Admin eintragen (einmal, im SQL Editor; E-Mail anpassen):
+--   insert into public.admins (user_id) select id from auth.users where email = 'deine@mail.ch';

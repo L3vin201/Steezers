@@ -19,6 +19,7 @@ import { Avatar, KeyArt } from './avatar.js';
 import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
+import { auth } from './auth.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
@@ -62,6 +63,7 @@ async function fontsReady() {
 
 const unlockAudio = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('steezers:run', () => auth.track('run_finish'));
 window.addEventListener('keydown', unlockAudio);
 audio.setVolumes(settings.get('master'), settings.get('sfx'));
 
@@ -187,7 +189,25 @@ const bootDone = (onLeave) => {
   else if (onLeave) onLeave();
 };
 
+/** Anonyme Besuchszahlen: Besuch, Besucher des Tages, neuer Besucher, Handy */
+function countVisit() {
+  auth.track('visit');
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('steezers.seen.day') !== today) {
+      localStorage.setItem('steezers.seen.day', today);
+      auth.track('visitor');
+      if (!localStorage.getItem('steezers.seen.first')) {
+        localStorage.setItem('steezers.seen.first', today);
+        auth.track('new_visitor');
+      }
+    }
+  } catch (err) { /* Speicher gesperrt: nur der Besuch zählt */ }
+  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) auth.track('mobile');
+}
+
 async function boot() {
+  countVisit();
   bootStep(30, 'Loading');
   await fontsReady();
   bootStep(40, 'Building the park');
@@ -208,6 +228,7 @@ async function boot() {
     touchState,
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
+      auth.track(menu.partyRide ? 'party_ride' : 'run_start');
       if (lineId) selectLine(lineId);
       mode = 'game';
       setMenuLook(false);
@@ -234,11 +255,11 @@ async function boot() {
       game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
-    onReplay: (origin) => game.replay.start(() => {
+    onReplay: (origin) => (auth.track('replay'), game.replay.start(() => {
       menu.replaying = false;
       if (origin === 'results') menu.openResults(game.results());
       else menu.openPause(game.stats());
-    }),
+    })),
   });
 
   const renderer = createRenderer();
