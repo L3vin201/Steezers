@@ -1272,17 +1272,21 @@ function rangeGeometry(side, opt, seed) {
   const d1 = LINE.end + 700;
   const stepD = opt.step;
   const nd = Math.ceil((d1 - d0) / stepD) + 1;
-  const nt = 14;
+  const nt = 22;
   const pos = new Float32Array(nd * nt * 3);
   const col = new Float32Array(nd * nt * 3);
   const crest = new Float32Array(nd);
+  // Grat aus mehreren Lagen gerippten Rauschens: grosse Gipfel, dazwischen
+  // Zacken und Scharten (wirkt felsig statt rund)
+  const ridged = (x) => 1 - Math.abs(n1(x) * 2 - 1);
   for (let i = 0; i < nd; i++) {
     const d = d0 + i * stepD;
     const u = d / opt.wave;
-    // geripptes Rauschen: scharfe Gipfel, runde Sättel
-    const ridge = 1 - Math.abs(n1(u) * 2 - 1);
-    const big = n2(u * 0.35);
-    crest[i] = opt.h[0] + (opt.h[1] - opt.h[0]) * (0.25 * big + 0.75 * Math.pow(ridge, 1.6)) + (n3(u * 3.1) - 0.5) * opt.h[1] * 0.08;
+    const r1 = Math.pow(ridged(u), 2.2);
+    const r2 = Math.pow(ridged(u * 2.7 + 11), 1.6);
+    const r3 = ridged(u * 7.3 + 5);
+    const big = n2(u * 0.3);
+    crest[i] = opt.h[0] + (opt.h[1] - opt.h[0]) * (0.18 * big + 0.62 * r1 + 0.15 * r2 + 0.05 * r3);
   }
   let k = 0;
   for (let i = 0; i < nd; i++) {
@@ -1292,12 +1296,13 @@ function rangeGeometry(side, opt, seed) {
     const cx = centerX(dc);
     for (let j = 0; j < nt; j++) {
       const t = j / (nt - 1);
-      // Querschnitt: vorne lange Flanke, Grat bei 0.55, hinten steiler Abfall
-      const prof = t < 0.55 ? Math.pow(Math.sin((t / 0.55) * Math.PI / 2), 1.3) : Math.cos(((t - 0.55) / 0.45) * Math.PI / 2) * 0.9 + 0.1 * (1 - t);
-      // Rippen quer zum Grat (Couloirs, Sporne)
-      const rib = (n3(d / 37 + j * 0.7) - 0.5) * 0.22 * Math.sin(Math.PI * t);
+      // Querschnitt: Flanke vorne, Grat bei 0.5, Rückseite; fast gerade Flanken
+      const tt = t < 0.5 ? t / 0.5 : (1 - t) / 0.5;
+      const prof = Math.pow(tt, 0.85);
+      // Rippen und Rinnen in den Flanken (2D-Rauschen aus zwei 1D-Lagen)
+      const rib = ((n3(d / 23 + j * 1.3) - 0.5) * 0.3 + (n2(d / 9 + j * 2.1) - 0.5) * 0.12) * Math.sin(Math.PI * t);
       const y = base + crest[i] * Math.max(0, prof + rib);
-      const x = cx + side * (LINE.half + opt.off + t * opt.depth + (n2(d / 90 + t * 3) - 0.5) * 40);
+      const x = cx + side * (LINE.half + opt.off + t * opt.depth + (n2(d / 90 + t * 3) - 0.5) * 50);
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = -d;
       k += 3;
     }
@@ -1327,8 +1332,11 @@ function rangeGeometry(side, opt, seed) {
     const base = baseHeight(clamp(d0 + i * stepD, D_MIN, D_MAX)) - 50;
     const hRel = (y - base) / Math.max(1, opt.h[1]);
     const ny = nrm.getY(v);
-    const wob = (n3(v * 0.37) - 0.5) * 0.18;
-    const snowAmt = smooth(0.62, 0.8, ny + hRel * 0.35 + wob);
+    const wob = (n3(v * 0.37) - 0.5) * 0.16;
+    // Schneegrenze nach Höhe; steile Wände bleiben Fels, flache Stellen weiss
+    const line = smooth(0.32, 0.5, hRel + wob);
+    const flat = smooth(0.55, 0.8, ny);
+    const snowAmt = Math.max(line * smooth(0.25, 0.5, ny + 0.1), flat * 0.9);
     c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
     col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
   }
@@ -1386,14 +1394,14 @@ function buildMountains() {
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 230, depth: 300, h: [70, 230], wave: 140, step: 10, haze: 0.18, fog: true, rock: 0x5f6873 },
-    { off: 520, depth: 420, h: [160, 400], wave: 210, step: 14, haze: 0.45, fog: false, rock: 0x6d7684 },
-    { off: 950, depth: 600, h: [300, 640], wave: 300, step: 20, haze: 0.68, fog: false, rock: 0x7d8696 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x4e5763 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x5d6675 },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x6f7888 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: L.fog });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: L.fog, flatShading: li === 0 });
     mat.color = new THREE.Color(0xffffff).lerp(HAZE, L.haze);
     mat.emissive = HAZE.clone().multiplyScalar(L.haze * 0.55);
     for (const side of [-1, 1]) {
