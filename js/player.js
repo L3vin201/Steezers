@@ -933,7 +933,7 @@ function recolorMaterial(mat, mask) {
                      mix(mix(patHash(i + vec3(0, 0, 1)), patHash(i + vec3(1, 0, 1)), f.x), mix(patHash(i + vec3(0, 1, 1)), patHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
         }
         // Helm-Design 1: "Pro Team" – mattes Navy, silberner Mittelstreifen mit
-        // roten Kanten, rot-silberner Seitenstreifen, Schriftzug hinten.
+        // roten Kanten, rot-silberner Seitenstreifen.
         // Ruhelage: Modell schaut nach +z, Helm etwa y 1.48–1.70
         vec3 helmetDesign(float kind, vec3 base, vec3 p) {
           if (kind < 0.5) return base;
@@ -949,10 +949,6 @@ function recolorMaterial(mat, mask) {
           if (ax > 0.085) {
             c = mix(c, red, step(-0.02, d) * (1.0 - step(0.014, d)));
             c = mix(c, silver, step(0.014, d) * (1.0 - step(0.022, d)));
-          }
-          if (p.z < -0.07) {
-            vec2 uv = vec2(0.5 - p.x / 0.13, (p.y - 1.632) / 0.028);
-            if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) c = mix(c, silver, texture2D(slotLogo, uv).a);
           }
           return c;
         }
