@@ -59,11 +59,11 @@ const GradeShader = {
 
 // Stimmung je Park: Bloom (Schwelle im HDR-Bild vor dem Tonemapping) und Farben
 const LOOKS = {
-  golden: { bloom: [0.22, 0.5, 3.2], shadow: [0.36, 0.26, 0.6], high: [1.0, 0.72, 0.45], sat: 1.08, contrast: 1.06, vignette: 0.22 },
-  dusk: { bloom: [0.4, 0.5, 1.0], shadow: [0.3, 0.28, 0.7], high: [1.0, 0.62, 0.7], sat: 1.1, contrast: 1.05, vignette: 0.28 },
-  sunrise: { bloom: [0.24, 0.5, 3.0], shadow: [0.3, 0.3, 0.62], high: [1.0, 0.76, 0.66], sat: 1.1, contrast: 1.06, vignette: 0.2 },
-  bluebird: { bloom: [0.18, 0.45, 3.6], shadow: [0.2, 0.36, 0.62], high: [1.0, 0.96, 0.86], sat: 1.12, contrast: 1.08, vignette: 0.16 },
-  night: { bloom: [0.45, 0.5, 1.0], shadow: [0.14, 0.2, 0.55], high: [1.0, 0.82, 0.58], sat: 1.04, contrast: 1.1, vignette: 0.34 },
+  golden: { bloom: [0.12, 0.4, 3.5], shadow: [0.44, 0.48, 0.56], high: [1.0, 0.9, 0.78], sat: 1.0, contrast: 1.08, vignette: 0.14 },
+  dusk: { bloom: [0.3, 0.5, 1.0], shadow: [0.4, 0.44, 0.6], high: [1.0, 0.84, 0.76], sat: 1.0, contrast: 1.06, vignette: 0.22 },
+  sunrise: { bloom: [0.14, 0.4, 3.4], shadow: [0.44, 0.47, 0.57], high: [1.0, 0.88, 0.8], sat: 1.0, contrast: 1.08, vignette: 0.14 },
+  bluebird: { bloom: [0.1, 0.4, 4.0], shadow: [0.42, 0.48, 0.58], high: [1.0, 0.98, 0.94], sat: 1.02, contrast: 1.1, vignette: 0.12 },
+  night: { bloom: [0.4, 0.5, 1.0], shadow: [0.36, 0.42, 0.6], high: [1.0, 0.86, 0.66], sat: 1.0, contrast: 1.1, vignette: 0.3 },
 };
 
 export function createPost(renderer, scene, camera) {

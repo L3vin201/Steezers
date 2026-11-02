@@ -101,6 +101,7 @@ function buildSky(sunDir) {
       glow: { value: new THREE.Color(0xfff5e0) },
       stars: { value: 0 },
       moon: { value: 0 },
+      clouds: { value: 0 },
       sunDir: { value: sunDir.clone().normalize() },
     },
     vertexShader: `
@@ -118,21 +119,48 @@ function buildSky(sunDir) {
       uniform vec3 glow;
       uniform float stars;
       uniform float moon;
+      uniform float clouds;
       uniform vec3 sunDir;
       varying vec3 vDir;
       float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0; float a = 0.5;
+        for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+        return v;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
+        vec3 sd = normalize(sunDir);
+        float s = max(dot(d, sd), 0.0);
         vec3 col;
         if (h > 0.0) {
-          col = mix(horizon, mid, smoothstep(0.0, 0.22, h));
-          col = mix(col, top, pow(smoothstep(0.12, 0.85, h), 0.8));
+          // Luftschicht: am Horizont dichter Dunst, nach oben schnell tiefes Blau
+          float t = pow(h, 0.45);
+          col = mix(horizon, mid, smoothstep(0.0, 0.42, t));
+          col = mix(col, top, smoothstep(0.35, 1.0, t));
         } else {
           col = mix(horizon, bottom, smoothstep(0.0, -0.25, h));
         }
-        vec3 sd = normalize(sunDir);
-        float s = max(dot(d, sd), 0.0);
+        // Streulicht: zur Sonne hin heller und wärmer (nahe am Horizont am stärksten)
+        col = mix(col, horizon * 1.08, pow(s, 5.0) * 0.4 * (1.0 - smoothstep(0.0, 0.7, h)));
+        // Wolken: dünne Schleier in der Höhe, von der Sonne angestrahlt
+        if (clouds > 0.0 && h > 0.0) {
+          vec2 uv = d.xz / (h + 0.12) * 1.3;
+          float n = fbm(uv + vec2(3.7, 1.2));
+          float wisp = fbm(uv * vec2(3.5, 0.9) + n * 1.6);
+          float cov = smoothstep(0.52 - 0.18 * clouds, 0.85, wisp * 0.6 + n * 0.55) * clouds;
+          cov *= smoothstep(0.06, 0.3, h) * (1.0 - smoothstep(0.6, 0.95, h) * 0.5);
+          vec3 lit = mix(vec3(0.86, 0.88, 0.92), glow, 0.35) + glow * pow(s, 6.0) * 0.6;
+          vec3 shade = mix(horizon, mid, 0.5) * 0.85;
+          vec3 cc = mix(shade, lit, smoothstep(0.3, 0.9, n));
+          col = mix(col, cc, cov * 0.7);
+        }
         // Sterne: einzelne Zellen hoch am Himmel (mehr Sterne bei stars > 1)
         if (stars > 0.0) {
           vec3 cell = floor(d * 260.0);
@@ -155,7 +183,9 @@ function buildSky(sunDir) {
           col = mix(col, moonCol * 1.25, disc * moon);
           col += glow * (pow(s, 120.0) * 0.45 + pow(s, 12.0) * 0.12) * moon;
         } else {
-          col += glow * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.22 + pow(s, 4.0) * 0.1);
+          // Sonne: helle Scheibe (wird vom Tonemapping weiss) + enger Glanz
+          float disc = smoothstep(0.99955, 0.9998, s);
+          col += glow * (disc * 18.0 + pow(s, 600.0) * 1.5 + pow(s, 48.0) * 0.25 + pow(s, 8.0) * 0.08);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -303,6 +333,7 @@ async function boot() {
       u.glow.value.setHex(mood.sky.glow);
       u.stars.value = mood.sky.stars;
       u.moon.value = mood.sky.moon || 0;
+      u.clouds.value = mood.sky.clouds || 0;
       u.sunDir.value.set(...mood.sun.dir).normalize();
     }
     SUN_OFFSET.set(...mood.sun.dir);

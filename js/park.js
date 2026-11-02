@@ -377,17 +377,17 @@ function snowBumpTexture() {
  * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
  * Rillen/Glitzern entstehen im Shader aus der Weltposition.
  */
-function snowMaterial(bump, { corduroy = false } = {}) {
+function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.88,
+    roughness: 0.8,
     metalness: 0,
     vertexColors: true,
     bumpMap: bump,
     bumpScale: 1.6,
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
-  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : 'snow-plain');
+  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? 'snow-shaped' : 'snow-plain');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nvarying float vPiste;')
@@ -403,9 +403,19 @@ function snowMaterial(bump, { corduroy = false } = {}) {
           ${corduroy ? `
           // Kordsamt: feine Rillen längs der Fahrtrichtung + breite Bahnen der Pistenmaschine
           float piste = vPiste; // vom Gelände: 1 auf der präparierten Piste
-          float ridge = 0.5 + 0.5 * sin(w.x * 210.0);
-          float lane = 0.5 + 0.5 * sin(w.x * 0.78 + 1.3);
-          diffuseColor.rgb *= 1.0 - piste * (0.035 * ridge + 0.025 * lane);
+          // feine Rillen (ca. 4 cm), blenden aus, sobald sie kleiner als ein Pixel werden
+          float ph = w.x * 157.0 + sin(w.z * 0.05) * 6.0;
+          float fade = 1.0 - smoothstep(0.35, 1.2, fwidth(ph));
+          float ridge = 0.5 + 0.5 * sin(ph);
+          // Bahnen der Pistenmaschine (ca. 4.5 m) mit leichter Kante dazwischen
+          float lp = fract(w.x / 4.5 + sin(w.z * 0.013) * 0.4);
+          float seam = smoothstep(0.93, 0.985, lp) * (1.0 - smoothstep(0.985, 1.0, lp));
+          diffuseColor.rgb *= 1.0 - piste * (0.07 * ridge * fade + 0.045 * seam);
+          ` : ''}
+          ${shaped ? `
+          // gebauter Schnee: Schaufel- und Pistenmaschinenspuren, leicht fleckig
+          float sh = snowHash(floor(w.xz * 3.0) + floor(w.y * 3.0));
+          diffuseColor.rgb *= 0.965 + 0.035 * sh;
           ` : ''}
           // Glitzern: einzelne Kristalle, die je nach Blickwinkel aufblitzen
           vec2 cell = floor(w.xz * 34.0);
@@ -462,6 +472,44 @@ function addLampPools(mat) {
   return mat;
 }
 
+/** Sprühfarbe auf Schnee: fleckig, mit Sprenkeln und durchscheinendem Schnee */
+function dyeMaterial() {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.9,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  mat.customProgramCacheKey = () => 'dye';
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDyeWorld;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyeWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vDyeWorld;
+        float dyeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float dyeNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(dyeHash(i), dyeHash(i + vec2(1.0, 0.0)), f.x), mix(dyeHash(i + vec2(0.0, 1.0)), dyeHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec2 q = vDyeWorld.xz + vDyeWorld.y * 0.7;
+          float n = dyeNoise(q * 6.0) * 0.6 + dyeNoise(q * 19.0) * 0.4;
+          float speck = step(0.9, dyeHash(floor(q * 90.0)));
+          float a = smoothstep(0.15, 0.6, n) * 0.88 + speck * 0.08;
+          diffuseColor.a *= clamp(a, 0.0, 0.92);
+          diffuseColor.rgb = mix(vec3(0.92, 0.95, 1.0), diffuseColor.rgb, 0.55 + 0.45 * n);
+        }`);
+  };
+  return mat;
+}
+
 function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
@@ -469,9 +517,17 @@ function makeMaterials() {
     snow: addLampPools(snowMaterial(bump, { corduroy: true })),
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
+    // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
+    shaped: addLampPools(snowMaterial(bump, { shaped: true })),
+    // Markierungen der Shaper: Farbe in den Schnee gesprayt
+    dye: addLampPools(dyeMaterial()),
+    // Box: Kunststoffdeck oben, lackierte Stahlwanne an den Seiten
+    boxBody: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.25, vertexColors: true })),
+    steel: addLampPools(new THREE.MeshStandardMaterial({ color: 0xb4bac0, roughness: 0.26, metalness: 0.9 })),
+    tubeSteel: addLampPools(new THREE.MeshStandardMaterial({ color: 0x8e969e, roughness: 0.46, metalness: 0.8 })),
     ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
-    railPaint: new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.28, metalness: 0.75 }), // abgefahrener Stahl
+    railPaint: addLampPools(new THREE.MeshStandardMaterial({ color: 0x8f969d, roughness: 0.3, metalness: 0.88 })), // abgefahrener Stahl
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
     signal: new THREE.MeshStandardMaterial({ color: COLORS.signal, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
     ice: new THREE.MeshStandardMaterial({ color: COLORS.ice, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
@@ -527,7 +583,7 @@ function buildTerrain(mats) {
     const offPiste = smooth(half, half + 20, Math.abs(u));
     pisteMask[i] = 1 - smooth(half - 1.5, half + 0.5, Math.abs(u));
     const vary = 0.5 + 0.5 * Math.sin(x * 0.21 + d * 0.13) * Math.cos(d * 0.07);
-    c.copy(cWhite).lerp(cSnow, 0.55).lerp(cIce, offPiste * (0.1 + vary * 0.16));
+    c.copy(cWhite).lerp(cSnow, 0.15).lerp(cIce, offPiste * (0.08 + vary * 0.12));
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -589,10 +645,16 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
 
   const pos = [];
   const col = [];
+  const uvs = [];
   const pushQuad = (a, b, c2, d2, color) => {
+    // Kachelung in Weltmetern wie beim Gelände (Schneekorn als Bump);
+    // steile Flächen nach Höhe, flache nach Grundriss
+    const steep = Math.abs(a[1] - c2[1]) > Math.abs(a[2] - c2[2]) + Math.abs(a[0] - c2[0]) * 0.5;
     for (const p of [a, b, c2, a, c2, d2]) {
       pos.push(p[0], p[1], p[2]);
       col.push(color.r, color.g, color.b);
+      if (steep) uvs.push((p[0] + p[2]) / 3, p[1] / 3);
+      else uvs.push(p[0] / 3, p[2] / 3);
     }
   };
 
@@ -618,6 +680,7 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
 }
@@ -649,7 +712,7 @@ function buildKicker(f, mats) {
     colorFn: (part) => (part === 'top' ? cSnow : cSide),
     sideSlope: SIDE_SLOPE,
   });
-  const mesh = new THREE.Mesh(geo, mats.feature);
+  const mesh = new THREE.Mesh(geo, mats.shaped);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.feature = f;
@@ -665,7 +728,7 @@ function buildKicker(f, mats) {
       dStart, length, width, segs: Math.max(2, Math.round(length * 2)),
       x: (d) => centerX(d) + f.x + xOff,
       profileFn, colorFn: () => dye, bury: 0.03,
-    }), mats.feature);
+    }), mats.dye);
     m.receiveShadow = true;
     group.add(m);
   };
@@ -772,7 +835,7 @@ function rampDye(group, f, mats, dStart, length, width, profileFn) {
       dStart: ds, length: len, width: w, segs: 6,
       x: (d) => centerX(d) + f.x + xOff,
       profileFn: prof, colorFn: () => dye, bury: 0.02,
-    }), mats.feature);
+    }), mats.dye);
     m.receiveShadow = true;
     group.add(m);
   };
@@ -791,7 +854,7 @@ function jibRamp(f, mats, d0, h, width) {
     profileFn: (t) => h * 0.92 * Math.sin(t * Math.PI * 0.5),
     colorFn: () => new THREE.Color(COLORS.snow),
     sideSlope: SIDE_SLOPE,
-  }), mats.feature);
+  }), mats.shaped);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
   return ramp;
@@ -817,7 +880,7 @@ function jibStep(f, mats, d0, h) {
     profileFn: (t) => S.h * Math.pow(t, S.pow),
     colorFn: () => new THREE.Color(COLORS.snow),
     sideSlope: SIDE_SLOPE,
-  }), mats.feature);
+  }), mats.shaped);
   step.castShadow = true;
   step.receiveShadow = true;
   return step;
@@ -825,9 +888,9 @@ function jibStep(f, mats, d0, h) {
 
 function buildBox(f, mats) {
   const group = new THREE.Group();
-  const cPlate = new THREE.Color(0xe6eaee); // Kunststoff-Deck
-  const cSide = new THREE.Color(f.color || COLORS.pine);
-  const cEdge = new THREE.Color(0x2a2d31);
+  const cPlate = new THREE.Color(0xd9dde1); // Kunststoff-Deck (abgefahren)
+  const cSide = new THREE.Color(f.color || 0x2b3036); // lackierte Stahlwanne
+  const cEdge = new THREE.Color(0xffffff);
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
@@ -852,7 +915,7 @@ function buildBox(f, mats) {
       profileFn: profile,
       colorFn: (part) => (part === 'top' ? cPlate : cSide),
       bury: 0.6,
-    }), mats.feature);
+    }), mats.boxBody);
     box.castShadow = true;
     box.receiveShadow = true;
     box.userData.feature = f;
@@ -869,7 +932,7 @@ function buildBox(f, mats) {
         profileFn: (t) => profile(t) + 0.012,
         colorFn: () => cEdge,
         bury: 0.05,
-      }), mats.feature));
+      }), mats.steel));
     }
     lines.push(...pieceLines(f, piece, 'box', Math.max(1.15, f.width / 2 + 0.75), 0, k));
   });
@@ -890,7 +953,7 @@ function buildRail(f, mats) {
   const group = new THREE.Group();
   const tube = f.type === 'tube';
   const r = f.radius || (tube ? 0.32 : 0.045);
-  const mat = tube ? new THREE.MeshStandardMaterial({ color: f.color || MOODS[LINE.mood].ui.a, roughness: 0.4, metalness: 0.05 }) : mats.railPaint;
+  const mat = tube ? mats.tubeSteel : mats.railPaint;
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
@@ -909,7 +972,7 @@ function buildRail(f, mats) {
       group.add(cap);
     }
     if (tube) {
-      // dunkle Ringe an den Enden wie bei einem Kunststoffrohr
+      // Schweissringe an den Enden des Stahlrohrs
       const ringMat = mats.ink;
       for (const [p, q] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, 0.05, 8, 24), ringMat);
@@ -978,8 +1041,8 @@ function treeGeometry() {
   // oben schmaler werden; auf jeder Etage liegt etwas Schnee
   const parts = [];
   const r = rng(77);
-  const pine = new THREE.Color(0x1d3a2c);
-  const pineDark = new THREE.Color(0x132a20);
+  const pine = new THREE.Color(0x2c4a34);
+  const pineDark = new THREE.Color(0x1a3022);
   const bark = new THREE.Color(0x3a2a20);
   const snow = new THREE.Color(0xf4f6fb);
   const paint = (geo, color, shade = null) => {
@@ -1391,6 +1454,7 @@ function endRangeGeometry() {
   const rock = new THREE.Color(0x66707f);
   const rockDark = rock.clone().multiplyScalar(0.72);
   const snow = new THREE.Color(0xf4f6fa);
+  const lowHaze = HAZE.clone().lerp(new THREE.Color(0xffffff), 0.4);
   const c = new THREE.Color();
   for (let v = 0; v < nx * nt; v++) {
     const hRel = (pos[v * 3 + 1] - base) / hMax;
@@ -1399,6 +1463,8 @@ function endRangeGeometry() {
     const line = smooth(0.26, 0.42, hRel + wob);
     const snowAmt = Math.max(line * smooth(0.2, 0.45, ny + 0.1), smooth(0.5, 0.75, ny) * 0.95);
     c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
+    // Talnebel: unten liegt mehr Luft dazwischen, der Fuss der Kette wird heller
+    c.lerp(lowHaze, (1 - smooth(0.0, 0.4, hRel)) * 0.55);
     col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -1443,7 +1509,7 @@ function buildMountains() {
         }
         g.putImageData(img, 0, 0);
       });
-      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity: MOODS[LINE.mood].sky.moon ? 0.25 : 0.5, depthWrite: false, fog: false });
+      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: MOODS[LINE.mood].sky.moon ? 0.12 : 0.2, depthWrite: false, fog: false });
       for (let i = 0; i < 26; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         const d = -200 + r() * (len + 200);
