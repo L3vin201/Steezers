@@ -122,6 +122,7 @@ class Auth {
     this.user = user;
     this.profile = null;
     if (!user) {
+      outfit.setOwned([]);   // Gäste haben keine exklusiven Teile
       this.status = 'guest';
       this._emit();
       return;
@@ -136,9 +137,39 @@ class Auth {
       return;
     }
     this.profile = data;
+    await this._loadUnlocks();
     await this._merge();
     this.status = 'in';
     this._emit();
+  }
+
+  /** Freigeschaltete exklusive Teile laden (vor dem Outfit, sonst würde es verworfen) */
+  async _loadUnlocks() {
+    try {
+      const { data, error } = await this.client.from('unlocks').select('item');
+      if (error) throw error;
+      outfit.setOwned((data || []).map((r) => r.item));
+    } catch (err) {
+      console.warn('Unlocks not loaded', err);
+    }
+  }
+
+  /**
+   * Code einlösen. Ergebnis: { ok, items } oder { ok: false, reason }
+   * (reason: 'guest' | 'invalid' | 'used' | 'error')
+   */
+  async redeem(code) {
+    if (!this.signedIn) return { ok: false, reason: 'guest' };
+    const clean = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,32}$/.test(clean)) return { ok: false, reason: 'invalid' };
+    const { data, error } = await this.client.rpc('redeem_code', { p_code: clean });
+    if (error) {
+      const msg = String(error.message || '');
+      return { ok: false, reason: /used/i.test(msg) ? 'used' : /invalid/i.test(msg) ? 'invalid' : 'error' };
+    }
+    const items = data || [];
+    outfit.setOwned([...outfit.owned, ...items]);
+    return { ok: true, items };
   }
 
   /** Beim Einloggen: Outfit vom Account übernehmen (oder hochladen), Bestwerte zusammenführen */
