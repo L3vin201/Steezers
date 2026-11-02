@@ -54,7 +54,7 @@ lum = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilte
 warm = (img[:, :, 0] - img[:, :, 2]) > 0.12
 R_ = lambda *ns: np.isin(reg, [REG.index(n) for n in ns])
 on = reg != 255
-HEM = float(os.environ.get('HEM', '0.80'))     # Unterkante der Jacke
+HEM = float(os.environ.get('HEM', '0.765'))     # Unterkante der Jacke
 BOOT = float(os.environ.get('BOOT', '0.13'))   # bis hier Schuh
 out = np.zeros((S, S), np.uint8)
 dark = lum < 0.33; grey = (lum >= 0.33) & (lum < 0.7); white = lum >= 0.7

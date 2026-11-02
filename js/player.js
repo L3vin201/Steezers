@@ -938,6 +938,9 @@ function armClearance(model, F, bones, P) {
   return need > 0 ? Math.min(0.36, Math.atan2(need, upLen * 0.8)) : 0;
 }
 
+// Beine des Modells wirken zu lang: Ober- und Unterschenkel auf 91 %
+const LEG_K = 0.91;
+
 function attachMixamo(rig) {
   const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
   const drop = [];
@@ -981,11 +984,11 @@ function attachMixamo(rig) {
     else a.pole.position.set(-0.008, -0.113, 0.004);
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
-    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
-    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`), 0);
+    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`) * LEG_K, 0);
+    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K, 0);
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
-  rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
+  rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot')) * LEG_K;
   rig.armMin = armClearance(model, F, bones, P);
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
@@ -1036,6 +1039,8 @@ function attachMixamo(rig) {
     // gewünschte Ruhelage: am Gelenk, um den Anker gedreht (Glied nach unten)
     const D = new THREE.Matrix4().makeTranslation(...new THREE.Vector3().setFromMatrixPosition(J0).toArray());
     if (q) D.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q));
+    // Ober- und Unterschenkel entlang des Beins kürzer (Glied zeigt hier nach unten)
+    if (joint === rig.legs.L.hip || joint === rig.legs.R.hip || joint === rig.legs.L.knee || joint === rig.legs.R.knee) D.multiply(new THREE.Matrix4().makeScale(1, LEG_K, 1));
     D.multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)).multiply(W[n]);
     list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
   }
