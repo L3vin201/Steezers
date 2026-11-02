@@ -78,18 +78,24 @@ function defaultKeymap() {
   return m;
 }
 
-function loadKeymap() {
+/** Gespeicherte Belegung prüfen (unbekannte Aktionen/Werte fallen weg) */
+function cleanKeymap(raw) {
   const m = defaultKeymap();
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEYMAP_STORAGE) || 'null');
-    if (raw && typeof raw === 'object') {
-      for (const a of KEY_ACTIONS) {
-        const v = raw[a.id];
-        if (Array.isArray(v) && v.length === 2) m[a.id] = v.map((c) => (typeof c === 'string' && c ? c : null));
-      }
+  if (raw && typeof raw === 'object') {
+    for (const a of KEY_ACTIONS) {
+      const v = raw[a.id];
+      if (Array.isArray(v) && v.length === 2) m[a.id] = v.map((c) => (typeof c === 'string' && c && c.length < 32 ? c : null));
     }
-  } catch (err) { /* Speicher gesperrt oder kaputt: Standard */ }
+  }
   return m;
+}
+
+function loadKeymap() {
+  try {
+    return cleanKeymap(JSON.parse(localStorage.getItem(KEYMAP_STORAGE) || 'null'));
+  } catch (err) {
+    return defaultKeymap(); // Speicher gesperrt oder kaputt: Standard
+  }
 }
 
 // Tastatur → Menü-Aktion
@@ -124,6 +130,7 @@ class Input {
     this._padRepeat = 0;
     this.keymap = loadKeymap();
     this._capture = null;           // wartet auf eine neue Taste (Steuerung belegen)
+    this._keyListeners = new Set();  // Belegung geändert (Konto speichert sie)
 
     window.addEventListener('keydown', (e) => this._onKeyDown(e));
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -149,8 +156,27 @@ class Input {
   /** Codes einer Aktion */
   codes(id) { return (this.keymap[id] || []).filter(Boolean); }
 
-  _saveKeymap() {
+  _saveKeymap(fromAccount = false) {
     try { localStorage.setItem(KEYMAP_STORAGE, JSON.stringify(this.keymap)); } catch (err) { /* egal */ }
+    for (const fn of this._keyListeners) fn(this.keymap, fromAccount);
+  }
+
+  /** Änderungen der Belegung abonnieren: fn(keymap, fromAccount) */
+  onKeys(fn) {
+    this._keyListeners.add(fn);
+    return () => this._keyListeners.delete(fn);
+  }
+
+  /** Belegung vom Konto übernehmen (beim Anmelden auf einem anderen Gerät) */
+  applyKeymap(raw) {
+    this.keymap = cleanKeymap(raw);
+    this._saveKeymap(true);
+  }
+
+  /** Ist es noch die Standardbelegung? */
+  get keysAreDefault() {
+    const d = defaultKeymap();
+    return KEY_ACTIONS.every((a) => this.keymap[a.id][0] === d[a.id][0] && this.keymap[a.id][1] === d[a.id][1]);
   }
 
   /** Taste auf Platz slot (0/1) einer Aktion legen; null = leeren */

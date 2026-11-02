@@ -106,6 +106,7 @@ export class Menu {
     this._buildSettings();
     this._buildLocker();
     this._buildControls();
+    input.onKeys((keys, fromAccount) => { if (fromAccount) this._buildControls(); });
     this._buildBarcodes();
     this._bindAccount();
     this._bindPointer();
