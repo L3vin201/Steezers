@@ -23,6 +23,44 @@
   <meta name="theme-color" content="#F2EFE8">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF4F1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
 
+  <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
+  <style>
+    .boot {
+      position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+      background: linear-gradient(180deg, #c9b3c4 0%, #e6bfae 48%, #f3d3b0 100%);
+      color: #111; font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+      transition: opacity .5s ease .25s;
+    }
+    .boot__sun { position: absolute; right: 18%; top: 16%; width: 15vmin; height: 15vmin; border-radius: 50%; background: #f7e3c4; opacity: .9; }
+    .boot__ridge { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .boot__ridge .far { fill: #b9a3b6; }
+    .boot__ridge .near { fill: #a68fa6; }
+    .boot__slope { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .7s cubic-bezier(.7, 0, .2, 1); }
+    .boot__hill { fill: #F2EFE8; }
+    .boot__shade { fill: #e2dbd2; }
+    .boot__track { fill: none; stroke: #111; stroke-opacity: .12; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 16; }
+    .boot__trail { fill: none; stroke: #FF4F1F; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 99999; }
+    .boot__rider { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #111;
+      box-shadow: 0 0 0 7px rgba(17,17,17,.12); transition: opacity .3s ease; }
+    .boot.is-out .boot__rider { opacity: 0; }
+    .boot__top, .boot__foot { position: absolute; left: 4vw; right: 4vw; display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 11px; letter-spacing: .14em; text-transform: uppercase; transition: opacity .3s ease; }
+    .boot__top { top: 3.2vh; }
+    .boot__foot { bottom: 5vh; }
+    .boot__logo { position: absolute; left: 4vw; top: 9vh; margin: 0; font-family: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-weight: 400;
+      font-size: clamp(64px, 15vw, 230px); line-height: .82; letter-spacing: -.01em; text-transform: uppercase;
+      transition: transform .6s cubic-bezier(.7, 0, .2, 1), opacity .4s ease; }
+    .boot__logo small { display: block; margin-top: 1.6vh; font: 500 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .14em; }
+    .boot__pct { font: 400 clamp(40px, 6vw, 84px)/1 'Anton', Impact, sans-serif; letter-spacing: 0; color: #111; font-variant-numeric: tabular-nums; }
+    .boot__step b { display: inline-block; width: 8px; height: 8px; margin-right: 10px; background: #FF4F1F; animation: bootBlink 1s steps(2) infinite; }
+    @keyframes bootBlink { 50% { opacity: 0; } }
+    .boot.is-out { opacity: 0; pointer-events: none; }
+    .boot.is-out .boot__slope { transform: translateY(70%); }
+    .boot.is-out .boot__logo { transform: translateY(-40%); opacity: 0; }
+    .boot.is-out .boot__top, .boot.is-out .boot__foot { opacity: 0; }
+    @media (prefers-reduced-motion: reduce) { .boot, .boot * { transition-duration: .01s !important; animation: none !important; } }
+  </style>
+
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,6 +81,100 @@
   </script>
 </head>
 <body>
+  <div class="boot" id="boot" role="status" aria-label="Loading Steezers">
+    <div class="boot__sun"></div>
+    <svg class="boot__ridge" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path class="far" d="M0 470 L170 380 L260 420 L420 300 L560 400 L700 330 L860 420 L1010 280 L1150 370 L1290 310 L1440 390 L1600 330 L1600 900 L0 900Z"/>
+      <path class="near" d="M0 560 L210 470 L330 520 L520 430 L700 520 L880 460 L1060 540 L1240 470 L1400 520 L1600 450 L1600 900 L0 900Z"/>
+    </svg>
+    <svg class="boot__slope" id="boot-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path class="boot__hill" d="M0 900 L0 760 C380 700 900 520 1600 330 L1600 900Z"/>
+      <path class="boot__shade" d="M0 900 L0 830 C420 780 980 620 1600 480 L1600 900Z"/>
+      <path id="boot-path" class="boot__track" vector-effect="non-scaling-stroke" d="M1510 372 C1330 470 1450 520 1250 560 C1040 600 1210 660 980 690 C760 720 900 780 660 790 C440 800 560 860 300 870 C200 874 120 880 40 884"/>
+      <path class="boot__trail" id="boot-trail" vector-effect="non-scaling-stroke" d="M1510 372 C1330 470 1450 520 1250 560 C1040 600 1210 660 980 690 C760 720 900 780 660 790 C440 800 560 860 300 870 C200 874 120 880 40 884"/>
+    </svg>
+    <i class="boot__rider" id="boot-rider"></i>
+    <div class="boot__top"><span>Steezers · v0.5 beta</span><span>Season 26/27</span></div>
+    <h1 class="boot__logo">Steezers<small>Freestyle skiing in your browser</small></h1>
+    <div class="boot__foot">
+      <span class="boot__step"><b></b><span id="boot-step">Loading</span></span>
+      <span class="boot__pct" id="boot-pct">000</span>
+    </div>
+  </div>
+  <script>
+    // Fortschritt: die Spur zeichnet sich den Hang hinunter, der Punkt fährt mit.
+    // main.js meldet echte Schritte (bootProgress), bis dahin kriecht er langsam.
+    (function () {
+      var el = document.getElementById('boot');
+      var trail = document.getElementById('boot-trail');
+      var path = document.getElementById('boot-path');
+      var rider = document.getElementById('boot-rider');
+      var pctEl = document.getElementById('boot-pct');
+      var stepEl = document.getElementById('boot-step');
+      var svg = document.getElementById('boot-svg');
+      var len = path.getTotalLength();
+      var shown = 0, target = 4, done = false, t0 = performance.now(), last = t0;
+      // Länge auf dem Bildschirm (der Hang ist gestreckt, die Linie nicht):
+      // Tabelle Pfadlänge → Bildschirmlänge, neu bei Grössenänderung
+      var N = 160, table = null;
+      function measure() {
+        var m = svg.getScreenCTM();
+        if (!m) return;
+        table = [{ u: 0, s: 0 }];
+        var prev = path.getPointAtLength(0), acc = 0;
+        for (var i = 1; i <= N; i++) {
+          var u = len * i / N, q = path.getPointAtLength(u);
+          acc += Math.hypot((q.x - prev.x) * m.a, (q.y - prev.y) * m.d);
+          table.push({ u: u, s: acc });
+          prev = q;
+        }
+      }
+      window.addEventListener('resize', function () { table = null; });
+      window.bootProgress = function (p, label) {
+        target = Math.max(target, Math.min(100, p));
+        if (label) stepEl.textContent = label;
+      };
+      var out = false;
+      window.bootDone = function () {
+        if (done) return;
+        done = true;
+        window.bootProgress(100, 'Drop in');
+      };
+      // erst ausblenden, wenn die Spur ganz unten ist
+      function leave() {
+        out = true;
+        setTimeout(function () {
+          el.classList.add('is-out');
+          setTimeout(function () { el.remove(); }, 1000);
+        }, 220);
+      }
+      function tick(now) {
+        if (!el.isConnected) return;
+        var dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
+        last = now;
+        // ohne Meldung langsam bis 28 % weiter (Dateien laden noch)
+        if (!done) target = Math.max(target, Math.min(28, (now - t0) / 140));
+        shown += (target - shown) * (1 - Math.exp(-dt * (done ? 9 : 4)));
+        if (target - shown < 0.3) shown = target;
+        shown = Math.max(0, Math.min(100, shown));
+        if (!table) measure();
+        var m = svg.getScreenCTM();
+        var pt = path.getPointAtLength(len * shown / 100);
+        if (table) {
+          // gleich weit auf dem Bildschirm wie der Punkt
+          var k = Math.min(N - 1, Math.floor(shown / 100 * N)), f = shown / 100 * N - k;
+          var sl = table[k].s + (table[k + 1].s - table[k].s) * f;
+          trail.style.strokeDasharray = sl.toFixed(1) + ' 99999';
+        }
+        // Punkt als HTML-Element: bleibt rund, auch wenn der Hang gestreckt ist
+        if (m) rider.style.transform = 'translate(' + (m.a * pt.x + m.e).toFixed(1) + 'px,' + (m.d * pt.y + m.f).toFixed(1) + 'px)';
+        pctEl.textContent = ('00' + Math.round(shown)).slice(-3);
+        if (done && !out && shown >= 99.5) leave();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
   <!-- 3D-Szene (Park) liegt hinter allem; im Menü unscharf -->
   <canvas id="scene" aria-hidden="true"></canvas>
   <!-- Blende für Schnitte und Respawn (nur Opacity) -->
