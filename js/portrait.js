@@ -77,8 +77,8 @@ function render(ids) {
   rig.root.updateMatrixWorld(true);
   const head = rig.head.getWorldPosition(new THREE.Vector3());
   // Kopf mit Helm füllt das Bild, etwas Platz oben, Kinn/Kragen unten angeschnitten
-  camera.position.set(head.x + 0.08, head.y + 0.05, head.z + 0.92);
-  camera.lookAt(head.x, head.y + 0.02, head.z);
+  camera.position.set(head.x + 0.08, head.y + 0.13, head.z + 1.1);
+  camera.lookAt(head.x, head.y + 0.1, head.z);
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
