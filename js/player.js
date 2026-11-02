@@ -2913,6 +2913,7 @@ export class Player {
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       target.crouch = Math.max(tuck ? 0.7 : 0.44 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       target.lean = tuck ? 0.46 : 0.24 + ch * 0.4;
       target.lsx = 0.18; target.lsz = -0.42; target.lel = 0.7;
@@ -2929,6 +2930,9 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
       target.twist = -0.06 - this.braking * 0.5;
+      // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
+      // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
+      if (ch > 0.15 && Math.abs(c.steer) > 0.3) target.twist += -Math.sign(c.steer) * 0.5 * ch * (this.switch ? -1 : 1);
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
       if (!tuck && Math.abs(this.lean) > 0.08) {
@@ -2936,6 +2940,12 @@ export class Player {
         target.lsx = 0.12 + Math.max(0, l) * 0.35;  target.lsz = -0.42 - Math.max(0, -l) * 0.3;
         target.rsx = 0.2 + Math.max(0, -l) * 0.35;  target.rsz = 0.38 + Math.max(0, l) * 0.3;
         target.twist += l * 0.12;
+      }
+      // Landung abfedern: Oberkörper geht mit nach vorne, Hände vor den Körper
+      if (sq > 0.05 && !tuck) {
+        target.lean += sq * 0.35;
+        target.lsx = lerp(target.lsx, 0.55, sq); target.rsx = lerp(target.rsx, 0.55, sq);
+        target.lsz = lerp(target.lsz, -0.55, sq * 0.6); target.rsz = lerp(target.rsz, 0.55, sq * 0.6);
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
@@ -2980,8 +2990,20 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = Math.max(target.tuckLegs, 0.75 * spinK);
       }
+      // Gerader Sprung ohne Trick: locker statt starr – Hüfte und Schultern
+      // drehen leicht gegeneinander (Shifty), Arme schweben mit
+      const calm = (1 - spinK) * (1 - Math.min(1, Math.abs(this.flipVel) / 2.5));
+      if (calm > 0.01) {
+        const t = this.airTime;
+        const sh = Math.sin(t * 2.6) * Math.min(1, t * 2.5);
+        target.twist += sh * 0.22 * calm;
+        target.edge = (target.edge || 0) - sh * 0.12 * calm;
+        target.lsx += Math.sin(t * 2.1 + 1.1) * 0.12 * calm;
+        target.rsx += Math.sin(t * 2.1 + 2.4) * 0.12 * calm;
+      }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
-      if (Math.abs(this.spinVel) > 0.3) target.twist = THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55);
+      // (weich eingeblendet statt ab einer Schwelle umgeschaltet)
+      target.twist = lerp(target.twist, THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55), THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.1, 1.2));
       // Flip als Layout: der ganze Körper biegt sich wie eine Banane nach hinten
       // (Hüfte vor, Kopf und Beine zurück, Knie leicht gebeugt), Arme weit
       // offen. Keine feste Pose: t läuft pro Umdrehung von 0 bis 1, die
@@ -3039,19 +3061,21 @@ export class Player {
         for (const [k, v] of Object.entries(GRAB_TWEAK[this.grab] || {})) target[k] = (target[k] || 0) + v * tw;
       }
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
-      if (!this.grab && this.vel.y < -3 && Math.abs(this.spinVel) < 1 && Math.abs(this.flipVel) < 1) {
-        target.tuckLegs = Math.min(target.tuckLegs, 0.1);
-        target.crouch = 0.48;
-        target.lsx = 0.4; target.rsx = 0.4; target.lsz = -0.5; target.rsz = 0.5;
-        target.lel = 0.7; target.rel = 0.7;
-        target.poleOff = -0.65;
+      const prep = this.grab ? 0 : THREE.MathUtils.smoothstep(-this.vel.y, 1.5, 5)
+        * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
+        * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
+      if (prep > 0.001) {
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.4, rsx: 0.4, lsz: -0.5, rsz: 0.5, lel: 0.7, rel: 0.7, poleOff: -0.65, twist: target.twist * 0.3, edge: 0 };
+        for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }
     this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? 13 : 12);
     this._grabIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
-    const lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
-    this._headYaw = damp(this._headYaw || 0, lookBack, 6, dt);
+    let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
+    // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
+    if (this.state === 'air' && !this.grab) lookBack += THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6);
+    this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
     if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
@@ -3212,9 +3236,29 @@ export class Player {
     this._blendPose(target, dt, 10);
   }
 
+  /**
+   * Pose weich nachführen: gedämpfte Feder je Gelenkwert statt linearem
+   * Hinziehen. Bewegungen beschleunigen und bremsen dadurch natürlich und
+   * federn minimal nach (Arme schwingen mit, Landungen federn ab).
+   */
   _blendPose(target, dt, rate) {
     const p = this._pose;
-    for (const k of POSE_KEYS) p[k] = damp(p[k], target[k] ?? 0, rate, dt);
+    const v = this._poseVel || (this._poseVel = {});
+    const w = rate * 0.95;          // Eigenfrequenz
+    const zeta = 0.82;              // leicht unterdämpft: kaum sichtbares Nachfedern
+    const steps = dt > 1 / 50 ? 3 : dt > 1 / 90 ? 2 : 1;
+    const h = Math.min(dt, 0.06) / steps;
+    for (const k of POSE_KEYS) {
+      const goal = target[k] ?? 0;
+      let x = p[k];
+      let vel = v[k] || 0;
+      for (let i = 0; i < steps; i++) {
+        vel += (w * w * (goal - x) - 2 * zeta * w * vel) * h;
+        x += vel * h;
+      }
+      p[k] = x;
+      v[k] = vel;
+    }
     applyPose(this.rig, p);
   }
 }
