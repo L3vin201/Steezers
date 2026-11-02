@@ -738,7 +738,7 @@ function skiMaterial(tint) {
 }
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider_meshy.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   riderModel = gltf.scene;
   let rigged = false;
@@ -790,8 +790,8 @@ function measureBoot(model, F, foot, footY) {
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
 const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
-// Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask.py)
-const SLOT_REF = [1, 0.2824, 0.0085, 0.0217, 0.0087, 0.8517, 0.1235, 0.0076, 0.5252];
+// Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3821, 0.0297, 1.0, 0.6875];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 function recolorMaterial(mat, mask) {
@@ -869,6 +869,36 @@ function curlFingers(W) {
   }
 }
 
+/**
+ * Mitte der Hand (Faust/Fäustling) in der Ruhelage (umgedreht): Schnitt aller
+ * Punkte, die vor allem an der Hand oder ihren Unterknochen hängen.
+ */
+function gripCenter(model, F, bones, side) {
+  const hand = bones[`${side}Hand`];
+  if (!hand) return null;
+  const under = new Set();
+  hand.traverse((b) => { if (b.isBone) under.add(b); });
+  const sum = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  let n = 0;
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const pos = o.geometry.attributes.position;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    const bs = o.skeleton.bones;
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (under.has(bs[si.getComponent(i, k)])) w += sw.getComponent(i, k);
+      if (w < 0.6) continue;
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(F);
+      sum.add(v);
+      n++;
+    }
+  });
+  return n > 20 ? sum.divideScalar(n) : null;
+}
+
 function attachMixamo(rig) {
   const keep = new Set([rig.arms.L.pole, rig.arms.R.pole, rig.legs.L.ski, rig.legs.R.ski]);
   const drop = [];
@@ -902,9 +932,13 @@ function attachMixamo(rig) {
     a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
     a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
     a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
-    // Griff mitten in die Faust (gemessen: Mittelpunkt der Handschuh-Punkte
-    // relativ zum Handgelenk) – vorher sass er unten seitlich am Handschuh
-    if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
+    // Griff mitten in die Faust: Mittelpunkt der Handschuh-Punkte relativ zum
+    // Handgelenk, in die Lage des Gelenks gedreht (Unterarm zeigt nach unten)
+    const g = gripCenter(model, F, bones, n);
+    if (g) {
+      const lq = new THREE.Quaternion().setFromUnitVectors(P(`${n}Hand`).sub(P(`${n}ForeArm`)).normalize(), new THREE.Vector3(0, -1, 0));
+      a.pole.position.copy(g.sub(P(`${n}Hand`)).applyQuaternion(lq));
+    } else if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
     else a.pole.position.set(-0.008, -0.113, 0.004);
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
