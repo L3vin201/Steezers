@@ -3759,3 +3759,25 @@ button {
   .nw-post__media--2 { grid-template-columns: 1fr; }
   .nw-post__body { padding: 12px 14px 16px; }
 }
+
+
+/* Steuerung: frei belegbare Tasten */
+.key-edit {
+  min-width: 46px;
+  padding: 4px 9px;
+  margin-left: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--snow);
+  box-shadow: 2px 2px 0 var(--ink);
+  font: 700 12px/1.2 var(--f-mono, ui-monospace, monospace);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s, background .12s;
+}
+.key-edit:hover, .key-edit:focus-visible { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--signal); outline: none; }
+.key-edit.is-empty { color: rgba(17, 17, 17, .4); border-style: dashed; box-shadow: none; }
+.key-edit.is-listening { background: var(--signal); color: var(--snow); animation: keyPulse .9s ease-in-out infinite; }
+@keyframes keyPulse { 50% { box-shadow: 2px 2px 0 var(--ink), 0 0 0 4px rgba(255, 79, 31, .25); } }
+.keys-note { margin: 12px 0 8px; font-size: 11px; opacity: .65; }
+.keys-reset { margin-top: 4px; }

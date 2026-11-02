@@ -32,6 +32,66 @@ export const BINDINGS = [
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
 ];
 
+// --------------------------------------------------------------------------
+// Frei belegbare Tasten (Tastatur). Je Aktion zwei Plätze; gespeichert im
+// Browser. Gruppe 'ride' und 'base' sind getrennt: dieselbe Taste darf in
+// beiden vorkommen (z. B. E = Safety-Grab beim Fahren, Lift im Ziel).
+// --------------------------------------------------------------------------
+export const KEY_ACTIONS = [
+  { id: 'forward', group: 'Riding', ctx: 'ride', label: 'Accelerate · frontflip · nose press', def: ['KeyW', 'ArrowUp'] },
+  { id: 'back', group: 'Riding', ctx: 'ride', label: 'Brake · backflip · tail press', def: ['KeyS', 'ArrowDown'] },
+  { id: 'left', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap left', def: ['KeyA', 'ArrowLeft'] },
+  { id: 'right', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap right', def: ['KeyD', 'ArrowRight'] },
+  { id: 'jump', group: 'Riding', ctx: 'ride', label: 'Charge jump (hold), pop (release)', def: ['Space', null] },
+  { id: 'mute', group: 'Grabs', ctx: 'ride', label: 'Mute', def: ['KeyQ', null] },
+  { id: 'safety', group: 'Grabs', ctx: 'ride', label: 'Safety', def: ['KeyE', null] },
+  { id: 'japan', group: 'Grabs', ctx: 'ride', label: 'Japan', def: ['KeyF', null] },
+  { id: 'tail', group: 'Grabs', ctx: 'ride', label: 'Tail', def: ['KeyC', null] },
+  { id: 'cross', group: 'Grabs', ctx: 'ride', label: 'Iron Cross', def: ['KeyV', null] },
+  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Respawn (hold 3 s = restart run)', def: ['KeyR', null] },
+  { id: 'lift', group: 'System', ctx: 'base', label: 'Take the lift / skip the ride', def: ['KeyE', 'Enter'] },
+  { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
+];
+// fest belegt (nicht änderbar)
+const RESERVED = new Set(['Escape', 'Tab', 'MetaLeft', 'MetaRight']);
+const KEYMAP_STORAGE = 'steezers.keys.v1';
+
+/** Lesbarer Name einer Taste (event.code) */
+export function keyLabel(code) {
+  if (!code) return '—';
+  const named = {
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter', NumpadEnter: 'Num Enter',
+    ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', AltLeft: 'L Alt', AltRight: 'R Alt',
+    Backspace: 'Backspace', CapsLock: 'Caps', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\',
+    BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', IntlBackslash: '<',
+  };
+  if (named[code]) return named[code];
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+  return code;
+}
+
+function defaultKeymap() {
+  const m = {};
+  for (const a of KEY_ACTIONS) m[a.id] = [...a.def];
+  return m;
+}
+
+function loadKeymap() {
+  const m = defaultKeymap();
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEYMAP_STORAGE) || 'null');
+    if (raw && typeof raw === 'object') {
+      for (const a of KEY_ACTIONS) {
+        const v = raw[a.id];
+        if (Array.isArray(v) && v.length === 2) m[a.id] = v.map((c) => (typeof c === 'string' && c ? c : null));
+      }
+    }
+  } catch (err) { /* Speicher gesperrt oder kaputt: Standard */ }
+  return m;
+}
+
 // Tastatur → Menü-Aktion
 const MENU_KEYS = {
   ArrowUp: 'up', KeyW: 'up',
@@ -62,6 +122,8 @@ class Input {
     this._padPrev = [];
     this._padDir = null;
     this._padRepeat = 0;
+    this.keymap = loadKeymap();
+    this._capture = null;           // wartet auf eine neue Taste (Steuerung belegen)
 
     window.addEventListener('keydown', (e) => this._onKeyDown(e));
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -82,7 +144,52 @@ class Input {
     for (const fn of this.listeners) fn(action, source);
   }
 
+  // ----- Tastenbelegung --------------------------------------------------
+
+  /** Codes einer Aktion */
+  codes(id) { return (this.keymap[id] || []).filter(Boolean); }
+
+  _saveKeymap() {
+    try { localStorage.setItem(KEYMAP_STORAGE, JSON.stringify(this.keymap)); } catch (err) { /* egal */ }
+  }
+
+  /** Taste auf Platz slot (0/1) einer Aktion legen; null = leeren */
+  setKey(id, slot, code) {
+    const act = KEY_ACTIONS.find((a) => a.id === id);
+    if (!act) return;
+    if (code) {
+      // dieselbe Taste im selben Zusammenhang nur einmal: anderswo entfernen
+      for (const a of KEY_ACTIONS) {
+        if (a.ctx !== act.ctx) continue;
+        this.keymap[a.id] = this.keymap[a.id].map((c, i) => (c === code && !(a.id === id && i === slot) ? null : c));
+      }
+    }
+    this.keymap[id][slot] = code || null;
+    this._saveKeymap();
+  }
+
+  resetKeys() {
+    this.keymap = defaultKeymap();
+    this._saveKeymap();
+  }
+
+  /** Nächste gedrückte Taste abfangen: fn(code) – null bei Esc (abbrechen) */
+  captureKey(fn) { this._capture = fn; }
+  cancelCapture() { this._capture = null; }
+
   _onKeyDown(e) {
+    if (this._capture) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const fn = this._capture;
+      this._capture = null;
+      if (e.code === 'Escape') fn(null, 'cancel');
+      else if (e.code === 'Delete') fn(null, 'clear');
+      else if (RESERVED.has(e.code)) fn(null, 'cancel');
+      else fn(e.code, 'set');
+      return;
+    }
     // In Textfeldern (Account-Formular) tippt man – keine Menü-/Spieltasten.
     // Nur Esc bleibt "zurück".
     const t = e.target;
@@ -164,23 +271,24 @@ class Input {
    * steer: -1 (links) .. 1 (rechts), pitch: -1 (zurück/bremsen) .. 1 (vor/Hocke)
    */
   gameControls() {
-    const k = (...codes) => codes.some((c) => this.keys.has(c));
+    // Belegung aus der Steuerung (frei änderbar)
+    const held = (id) => this.codes(id).some((c) => this.keys.has(c));
     // Kurz angetippt (zwischen zwei Frames gedrückt und losgelassen) zählt
     // trotzdem einen Frame lang – wichtig für Swaps auf der Rail
-    const kt = (...codes) => codes.some((c) => this.keys.has(c) || this.pressed.has(c));
-    let steer = (kt('KeyD', 'ArrowRight') ? 1 : 0) - (kt('KeyA', 'ArrowLeft') ? 1 : 0);
-    let pitch = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
-    let jump = k('Space');
-    let slide = k('ShiftLeft', 'ShiftRight');
-    // Grabs links bei WASD: einhändig spielbar (rechte Hand an der Maus)
-    let grab = k('KeyQ') ? 'mute' : k('KeyE') ? 'safety' : k('KeyF') ? 'japan' : k('KeyC') ? 'tail' : k('KeyV') ? 'cross' : null;
-    let respawn = this.pressed.has('KeyR');
-    let restartHold = k('KeyR');
-    let lift = this.pressed.has('KeyE') || this.pressed.has('Enter') || this.pressed.has('NumpadEnter');
+    const tapped = (id) => this.codes(id).some((c) => this.keys.has(c) || this.pressed.has(c));
+    const hit = (id) => this.codes(id).some((c) => this.pressed.has(c));
+    let steer = (tapped('right') ? 1 : 0) - (tapped('left') ? 1 : 0);
+    let pitch = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0);
+    let jump = held('jump');
+    let slide = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    let grab = held('mute') ? 'mute' : held('safety') ? 'safety' : held('japan') ? 'japan' : held('tail') ? 'tail' : held('cross') ? 'cross' : null;
+    let respawn = hit('respawn');
+    let restartHold = held('respawn');
+    let lift = hit('lift') || this.pressed.has('NumpadEnter');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
-    let skip = lift || this.pressed.has('Space');
+    let skip = lift || hit('jump');
     let pause = this.pressed.has('Escape');
-    let cam = this.pressed.has('KeyC');
+    let cam = hit('camera');
     let lookX = 0;
     let lookY = 0;
 
