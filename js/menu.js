@@ -813,8 +813,8 @@ export class Menu {
     wrap.innerHTML = '';
     // Karten in zwei Gruppen; jede Karte zeigt das Teil am eigenen Fahrer
     const groups = [
-      { title: 'Rider', cols: 3, keys: ['helmet', 'goggles', 'skin', 'jacket', 'jacketPrint', 'gloves', 'pants', 'pantsPrint'] },
-      { title: 'Gear', cols: 3, keys: ['skis'] },
+      { title: 'Rider', cols: 4, keys: ['helmet', 'goggles', 'skin', 'jacket', 'jacketPrint', 'gloves', 'pants', 'pantsPrint'] },
+      { title: 'Gear', cols: 4, keys: ['skis'] },
     ];
     const keyOf = (k) => (k === 'helmet' ? 'headwear' : k);
     const LABEL = { helmet: 'Helmet', goggles: 'Goggles', skin: 'Face', jacket: 'Jacket', jacketPrint: 'Jacket style', gloves: 'Gloves', pants: 'Pants', pantsPrint: 'Pants style', skis: 'Skis' };
