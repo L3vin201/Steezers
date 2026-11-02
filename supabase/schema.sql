@@ -441,6 +441,21 @@ grant execute on function public.delete_my_account() to authenticated;
 
 
 -- ==========================================================================
+-- Eigene Einstellungen pro Konto (z. B. Tastenbelegung). Nur für einen
+-- selbst sichtbar – anders als profiles, die alle lesen dürfen.
+-- Wird mit dem Konto gelöscht (Kette über profiles).
+-- ==========================================================================
+create table if not exists public.user_settings (
+  id uuid primary key references public.profiles on delete cascade,
+  keys jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_settings enable row level security;
+drop policy if exists "own settings" on public.user_settings;
+create policy "own settings" on public.user_settings
+  for all using (auth.uid() = id) with check (auth.uid() = id);
+
+-- ==========================================================================
 -- Nutzungszahlen (anonym): Zähler pro Tag, z. B. Besuche, Besucher, Runs.
 -- Keine IP, keine Benutzer-ID – nur Zahlen. Jeder darf zählen (track),
 -- lesen darf nur, wer in "admins" steht (Stats-Seite stats.html).

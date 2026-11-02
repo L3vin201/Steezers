@@ -12,6 +12,7 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { outfit } from './outfit.js';
+import { input } from './input.js';
 import { loadBest, storeBest } from './tricks.js';
 import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
@@ -91,6 +92,12 @@ class Auth {
       if (!this.signedIn || this._applying) return;
       clearTimeout(this._outfitTimer);
       this._outfitTimer = setTimeout(() => this._update({ outfit: { ...outfit.ids } }), 800);
+    });
+    // Tastenbelegung: mit dem Konto auf allen Geräten gleich
+    input.onKeys((keys, fromAccount) => {
+      if (!this.signedIn || fromAccount || this._keysOff) return;
+      clearTimeout(this._keysTimer);
+      this._keysTimer = setTimeout(() => this._saveKeys(), 800);
     });
     // Statistiken: nach Änderungen gebündelt hochladen
     stats.subscribe((data) => {
@@ -185,6 +192,23 @@ class Auth {
     return { ok: true, items };
   }
 
+  /** Tastenbelegung ins Konto schreiben (eigene, private Tabelle) */
+  async _saveKeys() {
+    if (!this.signedIn || this._keysOff) return;
+    const { error } = await this.client.from('user_settings')
+      .upsert({ id: this.user.id, keys: input.keymap, updated_at: new Date().toISOString() });
+    if (error) { this._keysOff = true; console.warn('Key layout not saved (run the user_settings SQL)', error); }
+  }
+
+  /** Beim Einloggen: Belegung vom Konto übernehmen, sonst die eigene hochladen */
+  async _loadKeys() {
+    this._keysOff = false;
+    const { data, error } = await this.client.from('user_settings').select('keys').eq('id', this.user.id).maybeSingle();
+    if (error) { this._keysOff = true; console.warn('Key layout not synced (run the user_settings SQL)', error); return; }
+    if (data && data.keys) input.applyKeymap(data.keys);
+    else if (!input.keysAreDefault) await this._saveKeys();
+  }
+
   /** Beim Einloggen: Outfit vom Account übernehmen (oder hochladen), Bestwerte zusammenführen */
   async _merge() {
     const p = this.profile;
@@ -209,6 +233,7 @@ class Auth {
     }
     if (upload) patch.bests = bests;
     if (Object.keys(patch).length) await this._update(patch);
+    try { await this._loadKeys(); } catch (err) { console.warn('Key layout not synced', err); }
 
     // Statistiken zusammenführen (lokal + Account) und zurückschreiben
     const { data } = await this.client.from('profile_stats').select('stats').eq('id', this.user.id).maybeSingle();
