@@ -180,8 +180,14 @@ function createRenderer() {
   }
 }
 
+// Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
+const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
+const bootDone = () => window.bootDone && window.bootDone();
+
 async function boot() {
+  bootStep(30, 'Loading');
   await fontsReady();
+  bootStep(40, 'Building the park');
 
   let mode = 'menu';
   let game = null;
@@ -228,6 +234,7 @@ async function boot() {
 
   const renderer = createRenderer();
   if (!renderer) {
+    bootDone();
     menu.startIntro();
     return;
   }
@@ -305,6 +312,7 @@ async function boot() {
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
+  bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
   // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
   await Promise.all([
@@ -312,6 +320,7 @@ async function boot() {
     loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
     loadPoleModel().catch((err) => console.warn('Pole model not loaded, using fallback', err)),
   ]);
+  bootStep(88, 'Fitting your rider');
   game = new Game({
     scene,
     park,
@@ -579,6 +588,7 @@ async function boot() {
   requestAnimationFrame((t) => {
     last = t;
     frame(t);
+    bootDone();
     menu.startIntro();
   });
 
@@ -621,4 +631,5 @@ async function boot() {
   setMenuLook(true);
 }
 
-boot();
+// Fehler beim Start: Startbildschirm trotzdem weg, sonst hängt man fest
+boot().catch((err) => { console.error(err); bootDone(); });
