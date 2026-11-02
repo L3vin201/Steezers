@@ -102,6 +102,7 @@ const PARTS = {
   gloves: { at: 'handR', yaw: -0.35, dist: 0.36, dy: 0.08, ly: -0.04 },
   pants: { at: 'hips', yaw: -0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
   pantsPrint: { at: 'hips', yaw: Math.PI - 0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
+  boots: { at: 'feet', yaw: -0.75, dist: 0.8, dy: 0.32, ly: 0.1 },
   skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
 };
 

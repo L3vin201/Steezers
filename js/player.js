@@ -791,10 +791,11 @@ function measureBoot(model, F, foot, footY) {
 }
 
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
-const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
+const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin', 'recess', 'boots'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875];
+// Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 let _logoTex = null;
@@ -1543,6 +1544,7 @@ export function applyOutfit(rig, o) {
     C[6].setHex(o.goggles.color);
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
+    if (o.boots) C[10].setHex(o.boots.color);
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0);
   }
 }

@@ -124,6 +124,19 @@ export const OUTFIT_OPTIONS = {
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
     ],
   },
+  boots: {
+    label: 'Boots',
+    options: [
+      { id: 'white', name: 'White', color: 0xeeebe4 },
+      { id: 'black', name: 'Black', color: 0x1c1d20 },
+      { id: 'charcoal', name: 'Charcoal', color: CLOTH.charcoal },
+      { id: 'signal', name: 'Signal', color: CLOTH.signal },
+      { id: 'glacier', name: 'Glacier', color: CLOTH.glacier },
+      { id: 'sand', name: 'Sand', color: CLOTH.sand },
+      { id: 'lilac', name: 'Lilac', color: CLOTH.lilac },
+      { id: 'pine', name: 'Pine', color: CLOTH.pine },
+    ],
+  },
   skis: {
     label: 'Skis',
     options: [
@@ -154,6 +167,7 @@ const DEFAULT = {
   headwear: 'helmet-ink',
   goggles: 'gold',
   gloves: 'ink',
+  boots: 'white',
   skis: 'black',
 };
 
