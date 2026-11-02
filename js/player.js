@@ -1163,6 +1163,9 @@ function attachMixamo(rig) {
       a.pole.position.copy(g.sub(P(`${n}Hand`)).applyQuaternion(lq));
     } else if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
     else a.pole.position.set(-0.008, -0.113, 0.004);
+    // linker Stock gespiegelt (wie echte Stöcke): Griff und Schlaufe liegen
+    // sonst auf der falschen Seite der Faust und stechen aus dem Fäustling
+    a.pole.scale.x = S === 'L' ? -1 : 1;
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
@@ -1187,6 +1190,18 @@ function attachMixamo(rig) {
     const S = m ? (m[1] === 'Left' ? 'L' : 'R') : null;
     const x = m ? m[1] : '';
     if (n === 'Hips') return [rig.hips, 'Hips', null];
+    // Meshy-Hilfsknochen (Bone_0xx) hängen am Unterarm, liegen aber am
+    // Handgelenk und bewegen Teile des Fäustlings: an die Hand hängen, sonst
+    // bleibt der Fäustling beim Abknicken des Handgelenks zurück (verzerrt)
+    if (/^Bone_/.test(n) && W[n]) {
+      const pn = P(n);
+      const dl = pn.distanceTo(P('LeftHand'));
+      const dr = pn.distanceTo(P('RightHand'));
+      if (Math.min(dl, dr) < 0.3) {
+        const hx = dl < dr ? 'Left' : 'Right';
+        return [rig.arms[hx === 'Left' ? 'L' : 'R'].hand, `${hx}Hand`, limb(`${hx}ForeArm`, `${hx}Hand`)];
+      }
+    }
     if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
     if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
     if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];

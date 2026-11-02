@@ -89,7 +89,7 @@ out[jacket & grey] = 2
 out[jacket & dark] = 2
 # Fäustlinge
 # Fäustling ab dem Handgelenk: fester Schnitt statt Bemalung (dort fleckig)
-WRIST = float(os.environ.get('WRIST', '0.503'))
+WRIST = float(os.environ.get('WRIST', '0.514'))
 arms = R_('arm', 'hand') & ~warm
 out[arms & (np.abs(xt) >= WRIST)] = 4
 out[R_('arm') & ~warm & (np.abs(xt) < WRIST) & (out == 4)] = 1
