@@ -2783,21 +2783,24 @@ export class Player {
       const flipK = Math.min(1, Math.abs(this.flipVel) / 2.5);
       if (flipK > 0) {
         const t = ((Math.abs(this.flip) % TAU) + TAU) % TAU / TAU;
-        const arch = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 0.8);
-        const spot = THREE.MathUtils.smoothstep(t, 0.72, 0.98);   // Landung sehen
+        // früh und kräftig durchbiegen (Freestyle-Layout, keine Aerials-Kerze):
+        // Knie gebeugt, Ski hinter dem Körper, Kopf weit zurück, ein Arm wirft
+        // sich nach hinten-oben, der andere bleibt locker
+        const arch = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 0.6);
+        const spot = THREE.MathUtils.smoothstep(t, 0.75, 0.98);   // Landung sehen
         const open = flipK * (1 - spinK * 0.6);
         const sway = Math.sin(t * TAU * 1.5 + 0.6) * 0.1;
-        target.crouch = lerp(target.crouch, 0.12 + arch * 0.1 + spot * 0.2, flipK);
-        target.tuckLegs = lerp(target.tuckLegs, 0.1 * (1 - arch) + spot * 0.35, flipK);
-        target.lean = lerp(target.lean, 0.05 - arch * 0.6 + spot * 0.25, flipK);
-        target.legBack = lerp(target.legBack || 0, 0.08 + arch * 0.5 - spot * 0.3, flipK);
-        target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.15, flipK);
-        target.lsx = lerp(target.lsx, 0.5 - arch * 0.85 + spot * 0.4 + sway, open);
-        target.rsx = lerp(target.rsx, 0.4 - arch * 0.8 + spot * 0.4 - sway, open);
-        target.lsz = lerp(target.lsz, -0.9 - arch * 0.5, open);
-        target.rsz = lerp(target.rsz, 0.95 + arch * 0.45, open);
-        target.lel = lerp(target.lel, 0.5 - arch * 0.3, open);
-        target.rel = lerp(target.rel, 0.45 - arch * 0.25, open);
+        target.crouch = lerp(target.crouch, 0.22 + arch * 0.3 + spot * 0.15, flipK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.15 * (1 - arch) + spot * 0.35, flipK);
+        target.lean = lerp(target.lean, 0.1 - arch * 1.0 + spot * 0.35, flipK);
+        target.legBack = lerp(target.legBack || 0, 0.1 + arch * 0.85 - spot * 0.4, flipK);
+        target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.25, flipK);
+        target.lsx = lerp(target.lsx, 0.5 - arch * 1.6 + spot * 0.5 + sway, open);
+        target.rsx = lerp(target.rsx, 0.45 - arch * 0.5 + spot * 0.2 - sway, open);
+        target.lsz = lerp(target.lsz, -0.8 - arch * 0.7, open);
+        target.rsz = lerp(target.rsz, 0.7 + arch * 0.25, open);
+        target.lel = lerp(target.lel, 0.55 - arch * 0.35, open);
+        target.rel = lerp(target.rel, 0.7, open);
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
         // Cork (Flip mit seitlicher Drehung): zusammenziehen statt Layout –
         // Knie zur Brust, Oberkörper rund, Arme eng um die Knie
