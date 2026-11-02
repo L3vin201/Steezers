@@ -83,6 +83,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
+      { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
     ],
   },
   pantsPrint: {
@@ -92,6 +93,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
+      { id: 'miuch', name: 'Miuch Pants', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
     ],
   },
   headwear: {
@@ -104,6 +106,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'helmet-sage', name: 'Helmet Sage', type: 'helmet', color: CLOTH.sage },
       { id: 'helmet-glacier', name: 'Helmet Glacier', type: 'helmet', color: CLOTH.glacier },
       { id: 'helmet-signal', name: 'Helmet Signal', type: 'helmet', color: CLOTH.signal },
+      { id: 'miuch', name: 'Miuch Head', type: 'cowhead', color: 0xf2efe8, exclusive: true },
     ],
   },
   goggles: {
@@ -184,10 +187,36 @@ function load() {
   }
 }
 
+/** Schlüssel eines exklusiven Teils, wie in der Datenbank (unlocks.item) */
+export const itemKey = (key, id) => `${key}:${id}`;
+
 class OutfitStore {
   constructor() {
     this.ids = load();
     this.listeners = new Set();
+    this.owned = new Set();   // freigeschaltete exklusive Teile (aus dem Account)
+  }
+
+  /** Darf diese Option gewählt werden? (normale immer, exklusive nur mit Freischaltung) */
+  canUse(key, opt) {
+    return !opt.exclusive || this.owned.has(itemKey(key, opt.id));
+  }
+
+  /** Optionen einer Kategorie, die dieser Spieler wählen kann */
+  available(key) {
+    return OUTFIT_OPTIONS[key].options.filter((o) => this.canUse(key, o));
+  }
+
+  /** Freischaltungen setzen (beim Einloggen / Ausloggen / nach einem Code) */
+  setOwned(items) {
+    this.owned = new Set(items || []);
+    let changed = false;
+    for (const k of OUTFIT_KEYS) {
+      const opt = OUTFIT_OPTIONS[k].options.find((o) => o.id === this.ids[k]);
+      if (opt && !this.canUse(k, opt)) { this.ids[k] = DEFAULT[k]; changed = true; }
+    }
+    if (changed) this._save();
+    else for (const fn of this.listeners) fn(this.get());
   }
 
   /** Aufgelöstes Outfit: je Kategorie das Options-Objekt */
@@ -203,14 +232,17 @@ class OutfitStore {
 
   set(key, id) {
     if (this.ids[key] === id) return;
+    const opt = OUTFIT_OPTIONS[key].options.find((o) => o.id === id);
+    if (!opt || !this.canUse(key, opt)) return;
     this.ids[key] = id;
     this._save();
   }
 
   /** Option um dir Schritte weiter (rundherum) */
   cycle(key, dir) {
-    const opts = OUTFIT_OPTIONS[key].options;
-    const i = (this.index(key) + dir + opts.length) % opts.length;
+    const opts = this.available(key);
+    const cur = opts.findIndex((o) => o.id === this.ids[key]);
+    const i = ((cur < 0 ? 0 : cur) + dir + opts.length) % opts.length;
     this.set(key, opts[i].id);
   }
 
@@ -218,7 +250,8 @@ class OutfitStore {
   replace(ids) {
     let changed = false;
     for (const k of OUTFIT_KEYS) {
-      if (ids && ids[k] && ids[k] !== this.ids[k] && OUTFIT_OPTIONS[k].options.some((o) => o.id === ids[k])) {
+      const opt = ids && ids[k] && OUTFIT_OPTIONS[k].options.find((o) => o.id === ids[k]);
+      if (opt && ids[k] !== this.ids[k] && this.canUse(k, opt)) {
         this.ids[k] = ids[k];
         changed = true;
       }
@@ -228,7 +261,7 @@ class OutfitStore {
 
   randomize() {
     for (const k of OUTFIT_KEYS) {
-      const opts = OUTFIT_OPTIONS[k].options;
+      const opts = OUTFIT_OPTIONS[k].options.filter((o) => !o.exclusive);
       this.ids[k] = opts[Math.floor(Math.random() * opts.length)].id;
     }
     this._save();

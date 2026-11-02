@@ -212,7 +212,7 @@ export class Menu {
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
-    return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random, .lk-back, .lk-opt')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
+    return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random, .lk-back, .lk-opt, .lk__redeem-input')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
   }
 
   _focus(el, silent = false) {
@@ -331,8 +331,14 @@ export class Menu {
       return;
     }
     if (el.classList.contains('lk-opt')) {
+      if (el.dataset.fixed) { audio.play('tick'); return; }
       outfit.set(el.dataset.key, el.dataset.value);
       audio.play('tick');
+      return;
+    }
+    if (action === 'lk-redeem') {
+      audio.play('tick');
+      this._lockerRedeemToggle();
       return;
     }
     if (el.classList.contains('lk-back')) {
@@ -799,7 +805,7 @@ export class Menu {
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row, .lk__pick');
       // Locker-Karte anklicken: aktiv setzen (Farben erscheinen darunter)
-      const lkEl = e.target.closest('.lk-card, .lk-opt, .lk-back');
+      const lkEl = e.target.closest('.lk-card, .lk-opt, .lk-back, .lk-random:not(.lk__redeem-go)');
       if (lkEl) {
         this._activate(lkEl);
         return;
@@ -842,7 +848,15 @@ export class Menu {
         <div class="lk__grid lk__grid--4" id="lk-rider"></div>
         <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
         <div class="lk__grid lk__grid--4" id="lk-gear"></div>
-        <button class="lk-random mono" type="button" data-action="random">Randomize</button>
+        <div class="lk__actions">
+          <button class="lk-random mono" type="button" data-action="random">Randomize</button>
+          <button class="lk-random lk-redeem-btn mono" type="button" data-action="lk-redeem">Redeem code</button>
+        </div>
+        <form class="lk__redeem" id="lk-redeem" hidden novalidate>
+          <input class="lk__redeem-input mono" name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-label="Code">
+          <button class="lk-random lk__redeem-go mono" type="submit">Unlock</button>
+          <p class="lk__redeem-msg mono" aria-live="polite"></p>
+        </form>
       </div>
       <div class="lk__edit" hidden>
         <div class="lk__edit-head">
@@ -868,6 +882,54 @@ export class Menu {
     this._lkEdit = null;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
+  }
+
+  /** Code-Feld unter Randomize/Redeem ein- und ausblenden */
+  _lockerRedeemToggle(open) {
+    const form = this.screens.locker.querySelector('#lk-redeem');
+    const show = open ?? form.hidden;
+    form.hidden = !show;
+    const msg = form.querySelector('.lk__redeem-msg');
+    if (show) {
+      msg.textContent = auth.signedIn ? 'Enter your code to unlock exclusive gear.' : 'Sign in to redeem codes. Exclusive gear belongs to your account.';
+      msg.className = 'lk__redeem-msg mono';
+      const input = form.querySelector('input');
+      input.disabled = !auth.signedIn;
+      if (auth.signedIn) setTimeout(() => input.focus(), 30);
+    }
+    if (!form._bound) {
+      form._bound = true;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = form.querySelector('input');
+        if (!input.value.trim() || form._busy) return;
+        form._busy = true;
+        msg.textContent = 'Checking …';
+        msg.className = 'lk__redeem-msg mono';
+        const res = await auth.redeem(input.value);
+        form._busy = false;
+        if (res.ok) {
+          // alles gleich anziehen
+          const names = [];
+          for (const it of res.items) {
+            const [k, id] = it.split(':');
+            if (!OUTFIT_OPTIONS[k]) continue;
+            outfit.set(k, id);
+            const o = OUTFIT_OPTIONS[k].options.find((x) => x.id === id);
+            if (o) names.push(o.name);
+          }
+          msg.textContent = names.length ? `Unlocked: ${names.join(', ')}` : 'Unlocked.';
+          msg.className = 'lk__redeem-msg mono is-ok';
+          input.value = '';
+          audio.play('confirm');
+        } else {
+          msg.textContent = { guest: 'Sign in to redeem codes.', invalid: 'This code does not exist.', used: 'This code was already used.' }[res.reason] || 'Could not redeem right now. Try again.';
+          msg.className = 'lk__redeem-msg mono is-err';
+          audio.play('deny');
+        }
+      });
+      form.querySelector('input').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); });
+    }
   }
 
   /** Teil öffnen: jede Option als eigenes 3D-Bild */
@@ -915,10 +977,13 @@ export class Menu {
       const style = c.sections.find(([sk]) => /Print$/.test(sk));
       if (style) {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
-        if (so.kind) name = `${so.name} · ${name}`;
+        if (so.exclusive) name = so.name;
+        else if (so.kind) name = `${so.name} · ${name}`;
       }
       card.querySelector('.lk-card__name').textContent = name;
-      card.querySelector('.lk-card__dot').style.background = opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
+      const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
+      card.querySelector('.lk-card__dot').style.background = styleOpt && styleOpt.exclusive ? 'linear-gradient(135deg, #141414 0 55%, #f2efe8 55%)'
+        : opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
       this._lkImg(card.querySelector('img'), ids, c.frame);
     }
 
@@ -927,19 +992,40 @@ export class Menu {
       const c = LOCKER_PARTS[this._lkEdit];
       edit.querySelector('.lk__edit-label').textContent = c.label;
       const body = edit.querySelector('.lk__edit-body');
-      if (this._lkBuilt !== this._lkEdit) {
-        this._lkBuilt = this._lkEdit;
-        body.innerHTML = c.sections.map(([k, title, frame]) => `
+      // Stil mit festen Farben (Miuch): Farbwahl zeigt nur eine Variante
+      const fixedBy = (k) => {
+        const style = c.sections.find(([sk]) => /Print$/.test(sk));
+        if (!style || style[0] === k) return null;
+        const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
+        return so.exclusive ? so : null;
+      };
+      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
+      if (this._lkBuilt !== builtKey) {
+        this._lkBuilt = builtKey;
+        body.innerHTML = c.sections.map(([k, title, frame]) => {
+          const fixed = fixedBy(k);
+          if (fixed) {
+            return `
           <div class="lk__opts-head mono">${title}</div>
-          <div class="lk__opts">${OUTFIT_OPTIONS[k].options.map((o) => `
-            <button class="lk-opt" type="button" data-key="${k}" data-value="${o.id}" data-frame="${frame}" title="${o.name}">
+          <div class="lk__opts">
+            <button class="lk-opt is-on is-fixed" type="button" data-fixed="1" data-key="${k}" data-value="${ids[k]}" data-frame="${frame}" title="${fixed.name}">
+              <span class="lk-opt__img"><span class="lk-opt__sw swatch swatch--${fixed.type}"></span><img alt="" draggable="false"></span>
+              <span class="lk-opt__name">Black / White</span>
+            </button>
+          </div>`;
+          }
+          return `
+          <div class="lk__opts-head mono">${title}</div>
+          <div class="lk__opts">${outfit.available(k).map((o) => `
+            <button class="lk-opt${o.exclusive ? ' is-exclusive' : ''}" type="button" data-key="${k}" data-value="${o.id}" data-frame="${frame}" title="${o.name}">
               <span class="lk-opt__img"><span class="lk-opt__sw swatch${o.type ? ` swatch--${o.type}` : ''}${o.accent !== undefined ? ' swatch--split' : ''}" style="${o.color != null ? `background-color:#${o.color.toString(16).padStart(6, '0')};` : ''}${o.accent !== undefined ? `--accent:#${o.accent.toString(16).padStart(6, '0')};` : ''}"></span><img alt="" draggable="false"></span>
               <span class="lk-opt__name">${o.name.replace(/^Helmet /, '')}</span>
-            </button>`).join('')}</div>`).join('');
+            </button>`).join('')}</div>`;
+        }).join('');
       }
       for (const btn of body.querySelectorAll('.lk-opt')) {
         const k = btn.dataset.key;
-        const on = ids[k] === btn.dataset.value;
+        const on = btn.dataset.fixed ? true : ids[k] === btn.dataset.value;
         btn.classList.toggle('is-on', on);
         this._lkImg(btn.querySelector('img'), { ...ids, [k]: btn.dataset.value }, btn.dataset.frame);
       }

@@ -798,6 +798,82 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
+// --------------------------------------------------------------------------
+// Miuch-Kopf: grosser, freundlicher Kuhkopf (aus einfachen Formen gebaut)
+// --------------------------------------------------------------------------
+let _cowTex = null;
+function cowTexture() {
+  if (_cowTex) return _cowTex;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 512;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f2efe8';
+  g.fillRect(0, 0, 512, 512);
+  // Flecken: feste Zufallsfolge, damit jeder Kuhkopf gleich aussieht
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.fillStyle = '#141414';
+  for (let i = 0; i < 9; i++) {
+    const cx = rnd() * 512;
+    const cy = rnd() * 512;
+    const r = 34 + rnd() * 40;
+    const ph = rnd() * 6.28;
+    // weicher, runder Fleck (wenige, sanfte Ausbuchtungen)
+    g.beginPath();
+    for (let a = 0; a <= 48; a++) {
+      const t = (a / 48) * Math.PI * 2;
+      const rr = r * (0.86 + 0.16 * Math.sin(t * 2 + ph) + 0.08 * Math.cos(t * 3 - ph * 1.7));
+      g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(t) * rr * 1.3, cy + Math.sin(t) * rr);
+    }
+    g.fill();
+  }
+  _cowTex = new THREE.CanvasTexture(cv);
+  _cowTex.colorSpace = THREE.SRGBColorSpace;
+  return _cowTex;
+}
+
+function buildCowHead() {
+  const grp = new THREE.Group();
+  grp.name = 'cowHead';
+  const hide = new THREE.MeshStandardMaterial({ map: cowTexture(), roughness: 0.75 });
+  const pink = new THREE.MeshStandardMaterial({ color: 0xe9a7a0, roughness: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1414, roughness: 0.5 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const horn = new THREE.MeshStandardMaterial({ color: 0xeee2c4, roughness: 0.55 });
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    grp.add(m);
+    return m;
+  };
+  // Kopf (vorne = -z wie der Fahrer)
+  add(new RoundedBoxGeometry(0.44, 0.44, 0.5, 5, 0.13), hide, 0, 0, 0);
+  // Schnauze mit Nasenlöchern
+  add(new RoundedBoxGeometry(0.36, 0.2, 0.16, 4, 0.07), pink, 0, -0.11, -0.28);
+  const nose = new THREE.SphereGeometry(0.028, 12, 10);
+  add(nose, dark, -0.075, -0.1, -0.36, 1, 0.75, 0.5);
+  add(nose, dark, 0.075, -0.1, -0.36, 1, 0.75, 0.5);
+  // Augen
+  const eye = new THREE.SphereGeometry(0.05, 16, 12);
+  const pupil = new THREE.SphereGeometry(0.027, 12, 10);
+  for (const sx of [-1, 1]) {
+    add(eye, white, sx * 0.11, 0.07, -0.235);
+    add(pupil, dark, sx * 0.11, 0.065, -0.275);
+    // Ohren (flach, leicht nach unten)
+    const ear = add(new THREE.SphereGeometry(0.1, 16, 12), hide, sx * 0.29, 0.08, -0.02, 1.15, 0.5, 0.75);
+    ear.rotation.z = sx * -0.35;
+    add(new THREE.SphereGeometry(0.06, 12, 10), pink, sx * 0.3, 0.075, -0.06, 1.1, 0.4, 0.5).rotation.z = sx * -0.35;
+    // Hörner
+    const h = add(new THREE.ConeGeometry(0.035, 0.15, 12), horn, sx * 0.15, 0.27, 0.0);
+    h.rotation.z = sx * -0.45;
+  }
+  // Mitte des Kopfs über dem Kopfgelenk, etwas nach vorne
+  grp.position.set(0, 0.13, -0.03);
+  return grp;
+}
+
 let _logoTex = null;
 /** Schriftzug "STEEZERS" als Textur (Alpha), einmal gezeichnet */
 function steezersLogoTexture() {
@@ -860,6 +936,11 @@ function recolorMaterial(mat, mask) {
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
           if (kind < 0.5 || (kind > 4.5 && kind < 5.5)) return base;
+          // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
+          if (kind > 6.5) {
+            float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
+            return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
+          }
           float u = p.x + p.z * 0.6;
           if (kind < 1.5) {
             float n = patNoise(p * 9.0) * 0.65 + patNoise(p * 21.0) * 0.35;
@@ -1527,6 +1608,13 @@ export function applyOutfit(rig, o) {
   // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
   rig.gaiter.visible = !!(o.gaiter && o.gaiter.color != null);
   if (rig.gaiter.visible) M.gaiter.color.setHex(o.gaiter.color);
+  // Miuch: grosser Kuhkopf statt Helm (am Kopfgelenk, deckt Helm und Brille)
+  const cow = o.headwear.type === 'cowhead';
+  if (cow && !rig.cowHead && rig.head) {
+    rig.cowHead = buildCowHead();
+    rig.head.add(rig.cowHead);
+  }
+  if (rig.cowHead) rig.cowHead.visible = cow;
   const helmet = o.headwear.type !== 'beanie';
   rig.helmet.visible = helmet;
   rig.beanie.visible = !helmet;

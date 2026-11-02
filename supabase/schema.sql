@@ -317,3 +317,103 @@ where exists (
   select 1 from jsonb_each(p.bests) e
   where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}')::numeric <= 0 or (e.value #>> '{}')::numeric > 1000000
 );
+
+
+-- ==========================================================================
+-- Exklusive Teile und Codes
+-- Manche Teile (z. B. das Miuch-Set) gibt es nur mit einem Code. Ein Code
+-- schaltet eine Liste von Teilen frei ("Kategorie:id", wie im Outfit) und ist
+-- nur so oft gültig wie max_uses. Codes sind für Spieler nicht lesbar, sie
+-- werden nur über redeem_code() eingelöst. Beim Speichern des Outfits prüft
+-- ein Trigger, ob man die exklusiven Teile wirklich besitzt.
+-- ==========================================================================
+create table if not exists public.exclusive_items (
+  item text primary key            -- z. B. 'jacketPrint:miuch'
+);
+alter table public.exclusive_items enable row level security;
+drop policy if exists "exclusive items readable" on public.exclusive_items;
+create policy "exclusive items readable" on public.exclusive_items for select using (true);
+
+create table if not exists public.item_codes (
+  code text primary key,
+  items text[] not null,
+  max_uses int not null default 1,
+  uses int not null default 0,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.item_codes enable row level security;   -- keine Policy: nur über redeem_code()
+
+create table if not exists public.unlocks (
+  user_id uuid not null references auth.users on delete cascade,
+  item text not null,
+  code text,
+  created_at timestamptz not null default now(),
+  primary key (user_id, item)
+);
+alter table public.unlocks enable row level security;
+drop policy if exists "own unlocks" on public.unlocks;
+create policy "own unlocks" on public.unlocks for select using (auth.uid() = user_id);
+
+create or replace function public.redeem_code(p_code text)
+returns text[] language plpgsql security definer set search_path = public as $$
+declare
+  c public.item_codes;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  select * into c from public.item_codes where code = upper(trim(p_code)) for update;
+  if not found then
+    raise exception 'invalid code';
+  end if;
+  -- schon eingelöst: einfach die Teile zurückgeben (zählt nicht nochmal)
+  if exists (select 1 from public.unlocks u where u.user_id = auth.uid() and u.code = c.code) then
+    return c.items;
+  end if;
+  if c.uses >= c.max_uses then
+    raise exception 'code used';
+  end if;
+  insert into public.unlocks (user_id, item, code)
+    select auth.uid(), i, c.code from unnest(c.items) as i
+    on conflict (user_id, item) do nothing;
+  update public.item_codes set uses = uses + 1 where code = c.code;
+  return c.items;
+end;
+$$;
+revoke all on function public.redeem_code(text) from public;
+grant execute on function public.redeem_code(text) to authenticated;
+
+-- Outfit speichern: exklusive Teile ohne Freischaltung werden entfernt
+create or replace function public.guard_outfit()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  k text;
+  v text;
+begin
+  if new.outfit is null or jsonb_typeof(new.outfit) <> 'object' then
+    return new;
+  end if;
+  for k, v in select key, value #>> '{}' from jsonb_each(new.outfit) loop
+    if exists (select 1 from public.exclusive_items e where e.item = k || ':' || v)
+       and not exists (select 1 from public.unlocks u where u.user_id = new.id and u.item = k || ':' || v) then
+      new.outfit := new.outfit - k;
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_guard_outfit on public.profiles;
+create trigger profiles_guard_outfit before insert or update on public.profiles
+  for each row execute function public.guard_outfit();
+
+-- Miuch-Set (Kuh): Jacke, Hose, Kopf
+insert into public.exclusive_items (item) values
+  ('jacketPrint:miuch'), ('pantsPrint:miuch'), ('headwear:miuch')
+on conflict do nothing;
+
+-- Codes NICHT hier ins Repo schreiben (sonst kann sie jeder lesen), sondern
+-- direkt im Supabase SQL Editor anlegen, z. B.:
+--   insert into public.item_codes (code, items, max_uses, note) values
+--     ('MIUCH-XXXX-XXXX', array['jacketPrint:miuch', 'pantsPrint:miuch', 'headwear:miuch'], 1, 'Miuch-Set');

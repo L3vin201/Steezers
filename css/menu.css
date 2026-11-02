@@ -2165,7 +2165,19 @@ button {
 }
 .lk-card__label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
 .lk-card__name { font: 400 16px/1 var(--f-display); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lk-random { align-self: flex-start; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
+.lk__actions { display: flex; gap: 8px; }
+.lk__redeem { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.lk__redeem[hidden] { display: none; }
+.lk__redeem-input { min-width: 0; padding: 7px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--snow); color: var(--ink);
+  font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.lk__redeem-input:focus { outline: none; border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal); }
+.lk__redeem-input:disabled { opacity: .45; }
+.lk__redeem-msg { grid-column: 1 / -1; margin: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.lk__redeem-msg.is-ok { color: #1f7a3a; opacity: 1; }
+.lk__redeem-msg.is-err { color: var(--signal); opacity: 1; }
+.lk-opt.is-exclusive .lk-opt__name::before { content: '★ '; color: var(--signal); }
+.swatch--pat-cow { background: radial-gradient(circle at 30% 35%, #141414 0 22%, transparent 23%), radial-gradient(circle at 72% 70%, #141414 0 18%, transparent 19%), #f2efe8 !important; }
+.lk-random { padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
   font-size: 10px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .lk-random:hover, .lk-random:focus-visible { background: var(--ink); color: var(--snow); outline: none; }
 .lk__home, .lk__edit { display: flex; flex-direction: column; gap: 9px; }
