@@ -110,10 +110,15 @@ band = on & ~R_('hand') & ~warm & (yt > HEM - 0.025) & (yt < HEM + 0.06)
 hem = band & ((lum > 0.68) | (nyt < -0.45))
 out[hem] = 1
 out[band & ~hem] = 3
+# Skischuhe: was unten an Fuss/Unterschenkel nicht Hose ist (Schale, Schnallen)
+boots = on & R_('foot', 'leg') & (yt < 0.24) & (out == 0)
+out[boots] = 10
+# Zunge/Schnalle unter dem Saum (nah an der Beinachse) gehört zum Schuh
+out[(out == 3) & R_('foot', 'leg') & (yt < 0.17) & (rad < 0.1)] = 10
 lin = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4)
 L = lin @ np.array([0.2126, 0.7152, 0.0722])
-ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 10)]
-print({k: int((out == k).sum()) for k in range(10)})
+ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 11)]
+print({k: int((out == k).sum()) for k in range(11)})
 for it in range(4):
   empty = (reg == 255) & (out == 0)
   for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):

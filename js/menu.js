@@ -32,6 +32,7 @@ const LOCKER_PARTS = {
   jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
+  boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
   skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
 };
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -862,6 +863,7 @@ export class Menu {
       return el;
     };
     for (const part of ['helmet', 'goggles', 'skin', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
+    wrap.querySelector('#lk-gear').appendChild(card('boots'));
     wrap.querySelector('#lk-gear').appendChild(card('skis'));
     this._lkEdit = null;
     this._renderLocker();
