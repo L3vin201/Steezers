@@ -2176,6 +2176,7 @@ button {
 .lk__redeem-msg.is-ok { color: #1f7a3a; opacity: 1; }
 .lk__redeem-msg.is-err { color: var(--signal); opacity: 1; }
 .lk-opt.is-exclusive .lk-opt__name::before { content: '★ '; color: var(--signal); }
+.swatch--helmet[title='Pro Team Helmet'] { background: linear-gradient(90deg, #1c2b55 0 40%, #c8ccd2 40% 60%, #1c2b55 60%) !important; }
 .swatch--pat-cow { background: radial-gradient(circle at 30% 35%, #141414 0 22%, transparent 23%), radial-gradient(circle at 72% 70%, #141414 0 18%, transparent 19%), #f2efe8 !important; }
 .lk-random { padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
   font-size: 10px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }

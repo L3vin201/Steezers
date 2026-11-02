@@ -269,7 +269,8 @@ export class Menu {
     if (action === 'left' || action === 'right') {
       const el = document.activeElement;
       if (el && el.dataset.key) this._changeSetting(el.dataset.key, action === 'right' ? 1 : -1);
-      if (el && el.dataset.outfit) {
+      // Locker: ←/→ ändert nichts mehr (Teil öffnen und Kachel wählen)
+      if (el && el.dataset.outfit && !el.matches('.lk-card, .lk-opt')) {
         outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
         audio.play('tick');
       }
