@@ -269,7 +269,8 @@ export class Menu {
     if (action === 'left' || action === 'right') {
       const el = document.activeElement;
       if (el && el.dataset.key) this._changeSetting(el.dataset.key, action === 'right' ? 1 : -1);
-      if (el && el.dataset.outfit) {
+      // Locker: ←/→ ändert nichts mehr (Teil öffnen und Kachel wählen)
+      if (el && el.dataset.outfit && !el.matches('.lk-card, .lk-opt')) {
         outfit.cycle(el.dataset.outfit, action === 'right' ? 1 : -1);
         audio.play('tick');
       }
@@ -400,6 +401,16 @@ export class Menu {
       case 'acc-signout':
         audio.play('back');
         auth.signOut();
+        break;
+      case 'acc-delete':
+        this.confirm('Delete your account?', {
+          sub: 'Your profile, stats, friends, parks and unlocked gear are deleted for good. This cannot be undone.',
+          ok: 'Delete',
+        }).then(async (yes) => {
+          if (!yes) return;
+          const ok = await auth.deleteAccount();
+          if (!ok) this.confirm('Could not delete right now', { sub: 'Please try again in a moment.', ok: 'OK' });
+        });
         break;
       case 'builder':
         // Parks bauen nur mit Konto (Parks gehören dir und lassen sich teilen)

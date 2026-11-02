@@ -405,6 +405,7 @@
                 <input class="field__input" name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
               </label>
               <p class="acc__msg mono" id="acc-msg" role="status"></p>
+              <p class="acc__legal mono">By creating an account you accept our <a href="privacy.html" target="_blank" rel="noopener">privacy notice</a>.</p>
               <button class="menu__item card card--ride card--small acc__submit" type="submit" data-action="acc-submit">
                 <span class="card__title" id="acc-submit-label">Create account</span>
                 <span class="card__meta mono"><span id="acc-submit-sub">Free</span></span>
@@ -418,7 +419,9 @@
             <div class="acc__actions">
               <span class="acc__sync mono" id="acc-sync">Synced</span>
               <button class="menu__item chip" data-action="acc-signout">Sign out</button>
+              <button class="menu__item chip chip--danger" data-action="acc-delete">Delete account</button>
             </div>
+            <a class="acc__legal mono" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
           </div>
         </div>
 
@@ -520,7 +523,7 @@
       <div class="panel panel--sub panel--locker">
         <div class="rows" id="locker-rows"></div>
         <footer class="panel__foot mono">
-          <span><b>↑↓</b> Select</span><span><b>←→</b> Change</span><span><b>Esc</b> Back</span>
+          <span><b>↑↓</b> Select</span><span><b>Esc</b> Back</span>
         </footer>
       </div>
       <div class="locker-stage">

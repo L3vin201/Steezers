@@ -107,6 +107,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'helmet-glacier', name: 'Helmet Glacier', type: 'helmet', color: CLOTH.glacier },
       { id: 'helmet-signal', name: 'Helmet Signal', type: 'helmet', color: CLOTH.signal },
       { id: 'miuch', name: 'Miuch Head', type: 'cowhead', color: 0xf2efe8, exclusive: true },
+      { id: 'pro', name: 'Pro Team Helmet', type: 'helmet', color: 0x1c2b55, design: 1, exclusive: true },
     ],
   },
   goggles: {

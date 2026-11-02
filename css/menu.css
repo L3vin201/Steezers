@@ -2176,6 +2176,7 @@ button {
 .lk__redeem-msg.is-ok { color: #1f7a3a; opacity: 1; }
 .lk__redeem-msg.is-err { color: var(--signal); opacity: 1; }
 .lk-opt.is-exclusive .lk-opt__name::before { content: '★ '; color: var(--signal); }
+.swatch--helmet[title='Pro Team Helmet'] { background: linear-gradient(90deg, #1c2b55 0 40%, #c8ccd2 40% 60%, #1c2b55 60%) !important; }
 .swatch--pat-cow { background: radial-gradient(circle at 30% 35%, #141414 0 22%, transparent 23%), radial-gradient(circle at 72% 70%, #141414 0 18%, transparent 19%), #f2efe8 !important; }
 .lk-random { padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
   font-size: 10px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
@@ -3696,3 +3697,9 @@ button {
 .pk-empty .mono { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .pk-empty__sub { max-width: 420px; font-size: 13px; line-height: 1.5; opacity: .85; }
 .pk-empty__go { width: min(320px, 100%); margin-top: 6px; }
+
+/* Datenschutz-Hinweise im Account */
+.acc__legal { margin: 6px 0 0; font-size: 10px; letter-spacing: .06em; opacity: .7; }
+.acc__legal a, a.acc__legal { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.chip--danger { border-color: #b3261e !important; color: #b3261e !important; }
+.chip--danger:hover, .chip--danger:focus-visible { background: #b3261e !important; color: var(--snow) !important; }

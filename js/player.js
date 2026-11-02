@@ -795,7 +795,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -896,7 +896,7 @@ function steezersLogoTexture() {
 function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
-  cols.pattern = new THREE.Vector2(0, 0);
+  cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
   const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
@@ -914,7 +914,7 @@ function recolorMaterial(mat, mask) {
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
-        uniform vec2 slotPat;
+        uniform vec3 slotPat;
         uniform sampler2D slotLogo;
         varying vec3 vBind;
         // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
@@ -931,6 +931,26 @@ function recolorMaterial(mat, mask) {
           vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(patHash(i), patHash(i + vec3(1, 0, 0)), f.x), mix(patHash(i + vec3(0, 1, 0)), patHash(i + vec3(1, 1, 0)), f.x), f.y),
                      mix(mix(patHash(i + vec3(0, 0, 1)), patHash(i + vec3(1, 0, 1)), f.x), mix(patHash(i + vec3(0, 1, 1)), patHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
+        // Helm-Design 1: "Pro Team" – mattes Navy, silberner Mittelstreifen mit
+        // roten Kanten, rot-silberner Seitenstreifen.
+        // Ruhelage: Modell schaut nach +z, Helm etwa y 1.48–1.70
+        vec3 helmetDesign(float kind, vec3 base, vec3 p) {
+          if (kind < 0.5) return base;
+          vec3 navy = vec3(0.010, 0.020, 0.075);
+          vec3 silver = vec3(0.52, 0.55, 0.6);
+          vec3 red = vec3(0.6, 0.015, 0.02);
+          vec3 c = navy;
+          float ax = abs(p.x);
+          float top = smoothstep(1.615, 1.64, p.y);
+          c = mix(c, red, top * (1.0 - step(0.04, ax)));
+          c = mix(c, silver, top * (1.0 - step(0.028, ax)));
+          float d = p.y - (1.612 - p.z * 0.32);
+          if (ax > 0.085) {
+            c = mix(c, red, step(-0.02, d) * (1.0 - step(0.014, d)));
+            c = mix(c, silver, step(0.014, d) * (1.0 - step(0.022, d)));
+          }
+          return c;
         }
         // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo,
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
@@ -976,6 +996,7 @@ function recolorMaterial(mat, mask) {
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
             if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
+            else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
@@ -1633,7 +1654,7 @@ export function applyOutfit(rig, o) {
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
-    if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0);
+    if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
   }
 }
 

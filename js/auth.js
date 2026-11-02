@@ -388,6 +388,18 @@ class Auth {
     if (!this.client) return;
     await this.client.auth.signOut();
   }
+
+  /** Konto mit allen Daten löschen (Datenschutz). Ergebnis: true/false */
+  async deleteAccount() {
+    if (!this.signedIn) return false;
+    const { error } = await this.client.rpc('delete_my_account');
+    if (error) {
+      console.warn('Account not deleted', error);
+      return false;
+    }
+    await this.client.auth.signOut();
+    return true;
+  }
 }
 
 export const auth = new Auth();
