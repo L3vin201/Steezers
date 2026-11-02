@@ -7,7 +7,7 @@
 
 import { renderNews } from './news.js';
 import { audio } from './audio.js';
-import { input, BINDINGS } from './input.js';
+import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
 import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
@@ -446,6 +446,30 @@ export class Menu {
         // Aus der unteren Leiste: Tab wechseln statt Screens zu stapeln
         if (el && el.classList.contains('dock__tab')) this.openTab(action);
         else this.open(action);
+        break;
+      case 'key-edit': {
+        // Taste neu belegen: Feld markieren, nächste Taste abfangen
+        const { id, slot } = el.dataset;
+        for (const b of this.screens.controls.querySelectorAll('.key-edit.is-listening')) b.classList.remove('is-listening');
+        el.classList.add('is-listening');
+        el.textContent = 'Press a key';
+        audio.play('tick');
+        input.captureKey((code, how) => {
+          if (how === 'set') input.setKey(id, Number(slot), code);
+          else if (how === 'clear') input.setKey(id, Number(slot), null);
+          audio.play(how === 'cancel' ? 'back' : 'confirm');
+          this._buildControls();
+          const again = this.screens.controls.querySelector(`.key-edit[data-id="${id}"][data-slot="${slot}"]`);
+          if (again) again.focus({ preventScroll: true });
+        });
+        break;
+      }
+      case 'keys-reset':
+        this.confirm('Reset all keys?', { sub: 'Every key goes back to the default layout.', ok: 'Reset' }).then((yes) => {
+          if (!yes) return;
+          input.resetKeys();
+          this._buildControls();
+        });
         break;
       case 'random':
         outfit.randomize();
@@ -1387,7 +1411,23 @@ export class Menu {
       return `${html}</div>`;
     };
 
-    boards.innerHTML = board('Keyboard', 'Board A', 'keys', false, 0) + board('Controller', 'Board B', 'pad', true, 1);
+    // Tastatur: frei belegbar (zwei Plätze je Aktion), darunter feste Tasten
+    const kbGroups = [...new Set(KEY_ACTIONS.map((a) => a.group))];
+    let kb = `<div class="board board--keys" style="--i:0">
+      <div class="board__head"><span class="board__title">Keyboard</span><span class="mono">Click a key to change it</span></div>`;
+    kbGroups.forEach((g, gi) => {
+      kb += `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>`;
+      for (const a of KEY_ACTIONS.filter((x) => x.group === g)) {
+        const slots = input.keymap[a.id].map((code, i) => `<button class="key-edit menu__item${code ? '' : ' is-empty'}" data-action="key-edit" data-id="${a.id}" data-slot="${i}" aria-label="${a.label}, key ${i + 1}: ${keyLabel(code)}">${keyLabel(code)}</button>`).join('');
+        kb += `<div class="bind mono"><span class="bind__action">${a.label}</span><span class="bind__keys">${slots}</span></div>`;
+      }
+    });
+    kb += `<div class="board__group mono"><span>Fixed</span><span>${pad2(kbGroups.length + 1)}</span></div>
+      <div class="bind mono"><span class="bind__action">Pause</span><span class="bind__keys">${keycaps(['Esc'], false)}</span></div>
+      <div class="bind mono"><span class="bind__action">Look around (hold)</span><span class="bind__keys">${keycaps(['Right mouse'], false)}</span></div>
+      <p class="keys-note mono">Esc cancels, Delete clears a key. One key can only do one thing while riding.</p>
+    </div>`;
+    boards.innerHTML = kb + board('Controller', 'Board B', 'pad', true, 1);
   }
 
   // ------------------------------------------------------------------------

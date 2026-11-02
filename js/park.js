@@ -1585,6 +1585,15 @@ function rangeGeometry(side, opt, seed) {
   return geo;
 }
 
+/**
+ * Farbe für Dunst und Bergfuss: bei hellem Nebel (Tag) etwas heller als der
+ * Nebel, bei dunklem Nebel (Abend, Nacht) fast genau die Nebelfarbe.
+ */
+function veilColor() {
+  const lum = 0.2126 * HAZE.r + 0.7152 * HAZE.g + 0.0722 * HAZE.b; // linear
+  return HAZE.clone().lerp(new THREE.Color(0xf3f5f8), clamp(lum, 0, 1) * 0.45);
+}
+
 /** Querkette am Talende (von links nach rechts über das Tal) */
 function endRangeGeometry() {
   const n1 = noise1(5150);
@@ -1633,7 +1642,8 @@ function endRangeGeometry() {
   const rockDark = rock.clone().multiplyScalar(0.85);
   const snow = new THREE.Color(0xf4f6fa);
   // Fuss der Kette in der Farbe des Schneehangs davor (weicher Übergang)
-  const lowHaze = new THREE.Color(0xf3f5f8).lerp(HAZE, 0.12);
+  // (in der Nebelfarbe der Stimmung, sonst leuchtet er nachts weiss)
+  const lowHaze = veilColor();
   const c = new THREE.Color();
   for (let v = 0; v < nx * nt; v++) {
     const hRel = (pos[v * 3 + 1] - base) / hMax;
@@ -1720,7 +1730,7 @@ function buildMountains() {
       const rangeBase = baseHeight(dc) - 60;
       const veil = new THREE.Mesh(
         new THREE.PlaneGeometry(3400, 170),
-        new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0xf3f5f8).lerp(HAZE, 0.15), transparent: true, depthWrite: false, fog: false }),
+        new THREE.MeshBasicMaterial({ map: tex, color: veilColor(), transparent: true, depthWrite: false, fog: false }),
       );
       veil.position.set(centerX(dc), rangeBase + 35 + 85, -(LINE.end + 750));
       veil.frustumCulled = false;
