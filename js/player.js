@@ -1187,6 +1187,18 @@ function attachMixamo(rig) {
     const S = m ? (m[1] === 'Left' ? 'L' : 'R') : null;
     const x = m ? m[1] : '';
     if (n === 'Hips') return [rig.hips, 'Hips', null];
+    // Meshy-Hilfsknochen (Bone_0xx) hängen am Unterarm, liegen aber am
+    // Handgelenk und bewegen Teile des Fäustlings: an die Hand hängen, sonst
+    // bleibt der Fäustling beim Abknicken des Handgelenks zurück (verzerrt)
+    if (/^Bone_/.test(n) && W[n]) {
+      const pn = P(n);
+      const dl = pn.distanceTo(P('LeftHand'));
+      const dr = pn.distanceTo(P('RightHand'));
+      if (Math.min(dl, dr) < 0.3) {
+        const hx = dl < dr ? 'Left' : 'Right';
+        return [rig.arms[hx === 'Left' ? 'L' : 'R'].hand, `${hx}Hand`, limb(`${hx}ForeArm`, `${hx}Hand`)];
+      }
+    }
     if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
     if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
     if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
