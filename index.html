@@ -29,13 +29,14 @@
       position: fixed; inset: 0; z-index: 9999; overflow: hidden;
       background: linear-gradient(180deg, #c9b3c4 0%, #e6bfae 48%, #f3d3b0 100%);
       color: #111; font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
-      transition: opacity .5s ease .25s;
+      transition: opacity .45s ease;
+      will-change: opacity;
     }
     .boot__sun { position: absolute; right: 18%; top: 16%; width: 15vmin; height: 15vmin; border-radius: 50%; background: #f7e3c4; opacity: .9; }
     .boot__ridge { position: absolute; inset: 0; width: 100%; height: 100%; }
     .boot__ridge .far { fill: #b9a3b6; }
     .boot__ridge .near { fill: #a68fa6; }
-    .boot__slope { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .7s cubic-bezier(.7, 0, .2, 1); }
+    .boot__slope { position: absolute; inset: 0; width: 100%; height: 100%; }
     .boot__hill { fill: #F2EFE8; }
     .boot__shade { fill: #e2dbd2; }
     .boot__track { fill: none; stroke: #111; stroke-opacity: .12; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 16; }
@@ -49,15 +50,13 @@
     .boot__foot { bottom: 5vh; }
     .boot__logo { position: absolute; left: 4vw; top: 9vh; margin: 0; font-family: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-weight: 400;
       font-size: clamp(64px, 15vw, 230px); line-height: .82; letter-spacing: -.01em; text-transform: uppercase;
-      transition: transform .6s cubic-bezier(.7, 0, .2, 1), opacity .4s ease; }
+      transition: transform .45s cubic-bezier(.4, 0, .2, 1); will-change: transform; }
     .boot__logo small { display: block; margin-top: 1.6vh; font: 500 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .14em; }
     .boot__pct { font: 400 clamp(40px, 6vw, 84px)/1 'Anton', Impact, sans-serif; letter-spacing: 0; color: #111; font-variant-numeric: tabular-nums; }
     .boot__step b { display: inline-block; width: 8px; height: 8px; margin-right: 10px; background: #FF4F1F; animation: bootBlink 1s steps(2) infinite; }
     @keyframes bootBlink { 50% { opacity: 0; } }
     .boot.is-out { opacity: 0; pointer-events: none; }
-    .boot.is-out .boot__slope { transform: translateY(70%); }
-    .boot.is-out .boot__logo { transform: translateY(-40%); opacity: 0; }
-    .boot.is-out .boot__top, .boot.is-out .boot__foot { opacity: 0; }
+    .boot.is-out .boot__logo { transform: translateY(-14px); }
     @media (prefers-reduced-motion: reduce) { .boot, .boot * { transition-duration: .01s !important; animation: none !important; } }
   </style>
 
@@ -134,22 +133,26 @@
         target = Math.max(target, Math.min(100, p));
         if (label) stepEl.textContent = label;
       };
-      var out = false;
-      window.bootDone = function () {
+      var out = false, onOut = null;
+      // onLeave: läuft, sobald das Ausblenden beginnt (Menü-Intro startet darunter)
+      window.bootDone = function (onLeave) {
         if (done) return;
         done = true;
+        onOut = onLeave || null;
         window.bootProgress(100, 'Drop in');
       };
-      // erst ausblenden, wenn die Spur ganz unten ist
+      // erst ausblenden, wenn die Spur ganz unten ist: kurz stehen lassen, dann
+      // nur noch Deckkraft ändern (billig, ruckelt nicht neben dem 3D-Start)
       function leave() {
         out = true;
         setTimeout(function () {
           el.classList.add('is-out');
-          setTimeout(function () { el.remove(); }, 1000);
-        }, 220);
+          if (onOut) onOut();
+          setTimeout(function () { el.remove(); }, 520);
+        }, 180);
       }
       function tick(now) {
-        if (!el.isConnected) return;
+        if (!el.isConnected || out) return;
         var dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
         last = now;
         // ohne Meldung langsam bis 28 % weiter (Dateien laden noch)

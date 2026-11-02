@@ -182,7 +182,10 @@ function createRenderer() {
 
 // Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
 const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
-const bootDone = () => window.bootDone && window.bootDone();
+const bootDone = (onLeave) => {
+  if (window.bootDone) window.bootDone(onLeave);
+  else if (onLeave) onLeave();
+};
 
 async function boot() {
   bootStep(30, 'Loading');
@@ -234,8 +237,7 @@ async function boot() {
 
   const renderer = createRenderer();
   if (!renderer) {
-    bootDone();
-    menu.startIntro();
+    bootDone(() => menu.startIntro());
     return;
   }
 
@@ -582,14 +584,21 @@ async function boot() {
     requestAnimationFrame(frame);
   }
 
-  // Ersten Frame rendern, dann Intro starten (Szene steht schon hinter dem Menü)
+  // Shader vorab übersetzen und ein paar Bilder rendern, solange der
+  // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
+  // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
   menuCam.update(0, camera, 0);
+  if (renderer.compile) renderer.compile(scene, camera);
   renderer.render(scene, camera);
   requestAnimationFrame((t) => {
     last = t;
     frame(t);
-    bootDone();
-    menu.startIntro();
+    let warm = 0;
+    const settle = () => {
+      if (++warm < 4) { requestAnimationFrame(settle); return; }
+      bootDone(() => menu.startIntro());
+    };
+    requestAnimationFrame(settle);
   });
 
   // Tab gewechselt oder Fenster verlassen: automatisch Pause
