@@ -220,9 +220,9 @@ export class Replay {
       // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
       const d = -pos.z;
       if (!this._tvAnchor || d > this._tvAnchor.d + 6 || d < this._tvAnchor.d - 70) {
-        const ad = d + 26;
+        const ad = d + 18;
         const side = this._tvAnchor ? -this._tvAnchor.side : 1;
-        const x = centerX(ad) + side * (halfAt(ad) + 4);
+        const x = centerX(ad) + side * (halfAt(ad) * 0.7 + 3);
         this._tvAnchor = { d: ad, side, pos: new THREE.Vector3(x, heightAt(x, ad) + 2.4, -ad) };
         this._camInit = false;
       }
