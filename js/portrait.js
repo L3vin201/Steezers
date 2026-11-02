@@ -156,8 +156,11 @@ function renderPart(ids, part) {
   else if (f.at === 'handR') rig.arms.R.hand.getWorldPosition(v);
   else rig[f.at].getWorldPosition(v);
   // Fahrer schaut nach +z (umgedreht): Kamera kreist um den Punkt
-  camera.position.set(v.x + Math.sin(f.yaw) * f.dist, v.y + f.dy, v.z + Math.cos(f.yaw) * f.dist);
-  camera.lookAt(v.x, v.y + f.ly, v.z);
+  // grosser Kuhkopf: Kopf-Karten weiter weg und etwas höher
+  const zoom = cow && f.at === 'head' ? 1.75 : 1;
+  const up = cow && f.at === 'head' ? 0.1 : 0;
+  camera.position.set(v.x + Math.sin(f.yaw) * f.dist * zoom, v.y + f.dy + up, v.z + Math.cos(f.yaw) * f.dist * zoom);
+  camera.lookAt(v.x, v.y + f.ly + up, v.z);
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
