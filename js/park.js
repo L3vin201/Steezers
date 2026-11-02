@@ -15,6 +15,8 @@ import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
+// Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
+const FEATURE_SNOW = new THREE.Color(0xffffff).lerp(new THREE.Color(0xF2EFE8), 0.15);
 const DYE = 0x2f7fd6; // Markierungsfarbe der Shaper (Lip, Kanten, Knuckle)
 export const COLORS = {
   snow: 0xF2EFE8,
@@ -501,10 +503,9 @@ function dyeMaterial() {
         {
           vec2 q = vDyeWorld.xz + vDyeWorld.y * 0.7;
           float n = dyeNoise(q * 6.0) * 0.6 + dyeNoise(q * 19.0) * 0.4;
-          float speck = step(0.9, dyeHash(floor(q * 90.0)));
-          float a = smoothstep(0.15, 0.6, n) * 0.88 + speck * 0.08;
-          diffuseColor.a *= clamp(a, 0.0, 0.92);
-          diffuseColor.rgb = mix(vec3(0.92, 0.95, 1.0), diffuseColor.rgb, 0.55 + 0.45 * n);
+          float a = 0.55 + 0.4 * smoothstep(0.2, 0.65, n);
+          diffuseColor.a *= a;
+          diffuseColor.rgb = mix(vec3(0.9, 0.94, 1.0), diffuseColor.rgb, 0.7 + 0.3 * n);
         }`);
   };
   return mat;
@@ -531,7 +532,7 @@ function makeMaterials() {
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
     signal: new THREE.MeshStandardMaterial({ color: COLORS.signal, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
     ice: new THREE.MeshStandardMaterial({ color: COLORS.ice, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
-    tree: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true }),
+    tree: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true }),
     rope: new THREE.LineBasicMaterial({ color: COLORS.ink }),
   };
 }
@@ -698,8 +699,8 @@ function slideLine(a, b, kind, feature, catchRadius) {
 
 function buildKicker(f, mats) {
   const group = new THREE.Group();
-  const cSnow = new THREE.Color(COLORS.snow);
-  const cSide = new THREE.Color(COLORS.snow).multiplyScalar(0.94);
+  const cSnow = FEATURE_SNOW.clone();
+  const cSide = FEATURE_SNOW.clone().multiplyScalar(0.97);
   // Übergang (Transition): Kreisbogen-ähnlich, Absprung ~28° zum Hang.
   // Seitenwände schräg wie gebauter Schnee.
   const geo = rampGeometry({
@@ -852,7 +853,7 @@ function jibRamp(f, mats, d0, h, width) {
     x: (d) => centerX(d) + f.x,
     segs: 5,
     profileFn: (t) => h * 0.92 * Math.sin(t * Math.PI * 0.5),
-    colorFn: () => new THREE.Color(COLORS.snow),
+    colorFn: () => FEATURE_SNOW,
     sideSlope: SIDE_SLOPE,
   }), mats.shaped);
   ramp.castShadow = true;
@@ -878,7 +879,7 @@ function jibStep(f, mats, d0, h) {
     x: (d) => centerX(d) + f.x,
     segs: f.launch ? 14 : 8,
     profileFn: (t) => S.h * Math.pow(t, S.pow),
-    colorFn: () => new THREE.Color(COLORS.snow),
+    colorFn: () => FEATURE_SNOW,
     sideSlope: SIDE_SLOPE,
   }), mats.shaped);
   step.castShadow = true;
@@ -1036,58 +1037,92 @@ function canvasTexture(w, h, draw) {
   return tex;
 }
 
-function treeGeometry() {
-  // Fichte: schlanker Stamm, sieben leicht unregelmässige Etagen, die nach
-  // oben schmaler werden; auf jeder Etage liegt etwas Schnee
+/**
+ * Fichte: Stamm und hängende Ast-Etagen mit gezacktem Rand (Astspitzen),
+ * nach oben schmaler. Schnee liegt oben auf den Ästen, unter den Etagen ist
+ * es dunkel. Drei Varianten (schlank, voll, verschneit) für einen natürlichen Wald.
+ */
+const TREE_VARIANTS = [
+  { seed: 77, tiers: 10, rad: 1.55, step: 0.78, snow: 0.35, spike: 1.1 },   // schlanke Fichte
+  { seed: 91, tiers: 8, rad: 1.95, step: 0.9, snow: 0.25, spike: 0.8 },     // volle Tanne
+  { seed: 133, tiers: 9, rad: 1.7, step: 0.84, snow: 0.7, spike: 0.9 },     // stark verschneit
+];
+
+function treeGeometry(v = TREE_VARIANTS[0]) {
   const parts = [];
-  const r = rng(77);
-  const pine = new THREE.Color(0x2c4a34);
-  const pineDark = new THREE.Color(0x1a3022);
-  const bark = new THREE.Color(0x3a2a20);
-  const snow = new THREE.Color(0xf4f6fb);
-  const paint = (geo, color, shade = null) => {
-    const n = geo.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    const c = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      c.copy(color);
-      // unten an jeder Etage dunkler (Schatten unter den Ästen)
-      if (shade) c.lerp(shade, geo.attributes.position.getY(i) < shade.y ? 0.7 : 0);
-      arr.set([c.r, c.g, c.b], i * 3);
+  const r = rng(v.seed);
+  const pine = new THREE.Color(0x2b4a33);
+  const pineLight = new THREE.Color(0x3a5c40);
+  const pineDark = new THREE.Color(0x17291c);
+  const bark = new THREE.Color(0x3b2c22);
+  const snow = new THREE.Color(0xf2f5fa);
+  const snowShade = new THREE.Color(0xd5dfeb);
+  const c = new THREE.Color();
+  const tri = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  // Farbe je Dreieck (flache Schattierung): Schnee oben, dunkel unten
+  const paintTier = (geo, y0, h) => {
+    const pos = geo.attributes.position;
+    const arr = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i += 3) {
+      const ax = pos.getX(i), ay = pos.getY(i), az = pos.getZ(i);
+      e1.set(pos.getX(i + 1) - ax, pos.getY(i + 1) - ay, pos.getZ(i + 1) - az);
+      e2.set(pos.getX(i + 2) - ax, pos.getY(i + 2) - ay, pos.getZ(i + 2) - az);
+      tri.crossVectors(e1, e2).normalize();
+      const cy = (ay + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+      const rel = (cy - y0) / h; // 0 unten .. 1 oben in der Etage
+      if (tri.y < -0.2) c.copy(pineDark).multiplyScalar(0.7);
+      else if (tri.y > 0.35 && (rel > 0.42 ? r() < v.snow + 0.35 : r() < v.snow * 0.5)) c.copy(snow).lerp(snowShade, r() * 0.5);
+      else c.copy(pine).lerp(pineLight, r() * 0.5).lerp(pineDark, Math.max(0, 0.6 - rel) * 0.9);
+      for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  const jitter = (geo, amt) => {
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      if (Math.abs(p.getX(i)) + Math.abs(p.getZ(i)) < 0.01) continue; // Spitze
-      const k = 1 + (r() - 0.5) * amt;
-      p.setX(i, p.getX(i) * k);
-      p.setZ(i, p.getZ(i) * k);
-    }
+  const paint = (geo, color) => {
+    const n = geo.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) arr.set([color.r, color.g, color.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  const trunk = new THREE.CylinderGeometry(0.1, 0.17, 1.6, 6);
-  trunk.translate(0, 0.8, 0);
+  const trunk = new THREE.CylinderGeometry(0.09, 0.16, 1.4, 6).toNonIndexed();
+  trunk.translate(0, 0.7, 0);
   parts.push(paint(trunk, bark));
-  const tiers = 7;
-  for (let i = 0; i < tiers; i++) {
-    const k = i / (tiers - 1);
-    const rad = 1.75 * (1 - k * 0.8);
-    const h = 1.5 - k * 0.35;
-    const y = 0.9 + i * 0.88;
-    const cone = jitter(new THREE.ConeGeometry(rad, h, 9, 1).toNonIndexed(), 0.22);
-    cone.translate(0, y + h / 2, 0);
-    const sh = pineDark.clone();
-    sh.y = y + 0.18;
-    parts.push(paint(cone, pine, sh));
-    const cap = jitter(new THREE.ConeGeometry(rad * 0.62, h * 0.38, 9, 1).toNonIndexed(), 0.25);
-    cap.translate(0, y + h * 0.81 + 0.03, 0);
-    parts.push(paint(cap, snow));
+  const RAD = 14;
+  for (let i = 0; i < v.tiers; i++) {
+    const k = i / (v.tiers - 1);
+    const rad = v.rad * (1 - k * 0.84) * (0.9 + r() * 0.2);
+    const h = 1.35 - k * 0.45;
+    const y = 0.75 + i * v.step;
+    const cone = new THREE.ConeGeometry(rad, h, RAD, 2);
+    const p = cone.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const px = p.getX(j), pz = p.getZ(j);
+      const d = Math.hypot(px, pz);
+      if (d < 1e-4) continue;
+      const ang = Math.atan2(pz, px);
+      const seg = Math.round(((ang + Math.PI) / (Math.PI * 2)) * RAD) % RAD;
+      const ring = d / rad; // 1 = Rand, 0.5 = Mitte
+      // Astspitzen: jeder zweite Randpunkt weiter aussen, alle leicht zufällig
+      const star = ring > 0.9 ? (seg % 2 ? 0.72 : 1.0) * (0.88 + r() * 0.26) : 0.92 + r() * 0.16;
+      p.setX(j, px * star);
+      p.setZ(j, pz * star);
+      // Äste hängen aussen nach unten
+      p.setY(j, p.getY(j) - h * 0.24 * ring * ring * star);
+    }
+    const g = cone.toNonIndexed();
+    g.translate(0, y + h / 2, 0);
+    parts.push(paintTier(g, y - h * 0.24, h * 1.24));
   }
+  // Wipfel
+  const top = new THREE.ConeGeometry(0.16, v.spike, 6).toNonIndexed();
+  top.translate(0, 0.75 + (v.tiers - 1) * v.step + 0.9 + v.spike / 2, 0);
+  parts.push(paint(top, pine));
   return mergeGeometries(parts.map((g) => {
-    g.deleteAttribute('uv');
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    if (g.attributes.normal) g.deleteAttribute('normal');
     return g.index ? g.toNonIndexed() : g;
   }));
 }
@@ -1101,7 +1136,9 @@ function buildTrees(mats, max, lift) {
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
-  const geo = treeGeometry();
+  const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
+  const geo = geos[0];
+  const variant = new Uint8Array(max);
   const mesh = new THREE.InstancedMesh(geo, mats.tree, max);
   const r = rng(1312);
   const m = new THREE.Matrix4();
@@ -1135,8 +1172,12 @@ function buildTrees(mats, max, lift) {
     q.setFromAxisAngle(up, r() * Math.PI * 2);
     s.set(sc, sc * (0.85 + r() * 0.4), sc);
     mesh.setMatrixAt(i, m.compose(p, q, s));
-    tint.setRGB(1, 1, 1).multiplyScalar(0.85 + r() * 0.3);
+    // leicht unterschiedliches Grün je Baum (kühler/wärmer, heller/dunkler)
+    tint.setRGB(0.95 + r() * 0.1, 1, 0.92 + r() * 0.12).multiplyScalar(0.86 + r() * 0.24);
     mesh.setColorAt(i, tint);
+    // hoch oben eher verschneite Bäume, unten mehr volle Tannen
+    const rise = heightAt(x, d) - baseHeight(d);
+    variant[i] = r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;
     i++;
   };
   for (let g = 0; g < groups; g++) {
@@ -1168,13 +1209,13 @@ function buildTrees(mats, max, lift) {
   const ci = new THREE.Color();
   for (let k = 0; k < i; k++) {
     mesh.getMatrixAt(k, mi);
-    const key = Math.floor(-mi.elements[14] / BIN);
+    const key = Math.floor(-mi.elements[14] / BIN) * 4 + variant[k];
     if (!bins.has(key)) bins.set(key, []);
     bins.get(key).push(k); // aufsteigend: die ersten N Bäume bleiben bei jeder Qualität dieselben
   }
   const parts = [];
   for (const list of bins.values()) {
-    const part = new THREE.InstancedMesh(geo, mats.tree, list.length);
+    const part = new THREE.InstancedMesh(geos[variant[list[0]]], mats.tree, list.length);
     list.forEach((k, j) => {
       mesh.getMatrixAt(k, mi);
       part.setMatrixAt(j, mi);
@@ -1471,8 +1512,59 @@ function endRangeGeometry() {
   return geo;
 }
 
+/**
+ * Vorgelände zwischen Pistenende und Bergkette: das Gelände hört bei
+ * LINE.end + 300 auf, die Kette beginnt weiter hinten. Ohne diesen
+ * Schneehang sieht man dazwischen den Himmel durch.
+ */
+function foothillGeometry() {
+  const n1 = noise1(6011);
+  const d0 = LINE.end + 240;
+  const d1 = LINE.end + 700;
+  const nx = 64;
+  const nd = 28;
+  const w = 3200;
+  const dc = clamp(LINE.end + 620, D_MIN, D_MAX);
+  const rangeBase = baseHeight(dc) - 60;
+  const pos = new Float32Array(nx * nd * 3);
+  let k = 0;
+  for (let j = 0; j < nd; j++) {
+    const t = j / (nd - 1);
+    const d = d0 + (d1 - d0) * t;
+    const cx = centerX(clamp(d, D_MIN, D_MAX));
+    for (let i = 0; i < nx; i++) {
+      const u = (i / (nx - 1) - 0.5) * w;
+      const x = cx + u;
+      // vorne knapp unter dem Gelände, hinten in den Fuss der Kette hinein
+      const ground = Math.abs(u) < LINE.half + 250 ? heightAt(x, clamp(d, D_MIN, LINE.end + 299)) : baseHeight(clamp(d, D_MIN, D_MAX));
+      const hill = (n1(i * 0.21 + j * 0.13) - 0.5) * 18 * t + Math.abs(u) * 0.05 * t;
+      pos[k] = x;
+      pos[k + 1] = mix(ground - 1.5, rangeBase + 40, smooth(0.25, 1, t)) + hill;
+      pos[k + 2] = -d;
+      k += 3;
+    }
+  }
+  const idx = [];
+  for (let j = 0; j < nd - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i; const b = a + nx;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildMountains() {
   const group = new THREE.Group();
+  {
+    const mat = new THREE.MeshLambertMaterial({ color: 0xf3f5f8, side: THREE.DoubleSide });
+    const foot = new THREE.Mesh(foothillGeometry(), mat);
+    foot.frustumCulled = false;
+    foot.receiveShadow = false;
+    group.add(foot);
+  }
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [

@@ -19,7 +19,7 @@ import { audio } from './audio.js';
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
 const MAX_SEC = 60;
 const MAX_FRAMES = RATE * MAX_SEC;
-const EXTRA = 4;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer
+const EXTRA = 5;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s)
 const SPEEDS = [1, 0.5, 0.25];
 const CAMS = ['follow', 'tv', 'orbit'];
 const CAM_LABEL = { follow: 'Follow', tv: 'TV', orbit: 'Orbit' };
@@ -74,7 +74,8 @@ export class Replay {
   clear() {
     this.count = 0;
     this.head = 0;
-    this._acc = 0;
+    this._simT = 0;
+    this._lastT = -1;
     this._warm = 0;
   }
 
@@ -86,9 +87,11 @@ export class Replay {
     // in seine Pose (sonst beginnt das Replay mit einem Ruck)
     this._warm = (this._warm || 0) + dt;
     if (this._warm < 0.25) return;
-    this._acc += dt;
-    if (this._acc < 1 / RATE && this.count > 0) return;
-    this._acc = Math.min(this._acc - 1 / RATE, 1 / RATE);
+    // Spielzeit mitschreiben: bei tiefer Bildrate (< 30 fps) fallen Bilder weg,
+    // abgespielt wird darum nach dieser Zeit und nicht nach der Bildnummer
+    this._simT = (this._simT || 0) + dt;
+    if (this.count > 0 && this._simT - this._lastT < 1 / RATE - 1e-4) return;
+    this._lastT = this._simT;
     const o = this.head * this.stride;
     const b = this.buf;
     let i = o;
@@ -109,6 +112,7 @@ export class Replay {
     b[i++] = pl.state === 'air' ? 1 : 0;
     b[i++] = { ground: 0, air: 1, rail: 2, crash: 3 }[pl.state] ?? 0;
     b[i++] = this.tracks ? this.tracks.serial : 0;
+    b[i++] = this._simT;
     this.head = (this.head + 1) % MAX_FRAMES;
     this.count = Math.min(this.count + 1, MAX_FRAMES);
   }
@@ -119,8 +123,36 @@ export class Replay {
     return ((first + k) % MAX_FRAMES) * this.stride;
   }
 
-  get duration() { return Math.max(0, this.count - 1) / RATE; }
-  get canPlay() { return this.count > RATE; }   // mindestens 1 s
+  /** Spielzeit von Bild k (Sekunden) */
+  _stamp(k) { return this.buf[this._slot(k) + this.nodes.length * 7 + 4]; }
+
+  /** Abspielposition (Bilder, mit Bruchteil) → Sekunden ab dem ersten Bild */
+  _timeOf(t) {
+    if (this.count < 2) return 0;
+    const k0 = Math.max(0, Math.min(this.count - 1, Math.floor(t)));
+    const k1 = Math.min(this.count - 1, k0 + 1);
+    const a = this._stamp(k0);
+    return a + (this._stamp(k1) - a) * (t - k0) - this._stamp(0);
+  }
+
+  /** Sekunden ab dem ersten Bild → Abspielposition (Bilder, mit Bruchteil) */
+  _frameAt(sec) {
+    if (this.count < 2) return 0;
+    const s0 = this._stamp(0);
+    const target = s0 + Math.max(0, Math.min(this.duration, sec));
+    let lo = 0;
+    let hi = this.count - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (this._stamp(mid) <= target) lo = mid; else hi = mid;
+    }
+    const a = this._stamp(lo);
+    const b = this._stamp(hi);
+    return lo + (b > a ? Math.max(0, Math.min(1, (target - a) / (b - a))) : 0);
+  }
+
+  get duration() { return this.count > 1 ? this._stamp(this.count - 1) - this._stamp(0) : 0; }
+  get canPlay() { return this.duration > 1; }   // mindestens 1 s
 
   /** Gelenke auf die Zeit t (in Bildern) setzen, zwischen zwei Bildern weich */
   _apply(t) {
@@ -211,7 +243,7 @@ export class Replay {
     if (this._fov == null) this._fov = camera.fov;
     const rate = SPEEDS[this.speedIdx];
     if (this.playing) {
-      this.t += dt * RATE * rate;
+      this.t = this._frameAt(this._timeOf(this.t) + dt * rate);
       if (this.t >= this.count - 1) { this.t = this.count - 1; this.playing = false; this._render(); }
     }
     this._apply(this.t);
@@ -219,10 +251,11 @@ export class Replay {
     // Fahrtwind passend zur Zeitlupe
     audio.ride(this.playing ? { speed: (this._speed || 0) * rate, ground: !this._air, skid: 0, rail: null, air: this._air, spin: 0, flip: 0 } : null);
     if (this.ui && !this._dragging) {
-      const r = this.count > 1 ? this.t / (this.count - 1) : 0;
+      const now = this._timeOf(this.t);
+      const r = this.duration > 0 ? now / this.duration : 0;
       this._els.bar.value = String(Math.round(r * 1000));
       this._els.fill.style.width = `${(r * 100).toFixed(2)}%`;
-      this._els.time.textContent = `${fmt(this.t / RATE)} / ${fmt(this.duration)}`;
+      this._els.time.textContent = `${fmt(now)} / ${fmt(this.duration)}`;
     }
   }
 
@@ -317,7 +350,7 @@ export class Replay {
   }
 
   _seek(sec) {
-    this.t = Math.max(0, Math.min(this.count - 1, this.t + sec * RATE));
+    this.t = this._frameAt(this._timeOf(this.t) + sec);
     this._camInit = this.cam === 'tv' ? this._camInit : this._camInit;
   }
 
@@ -383,7 +416,7 @@ export class Replay {
     const bar = this._els.bar;
     bar.addEventListener('input', () => {
       this._dragging = true;
-      this.t = (Number(bar.value) / 1000) * (this.count - 1);
+      this.t = this._frameAt((Number(bar.value) / 1000) * this.duration);
       this._els.fill.style.width = `${Number(bar.value) / 10}%`;
     });
     bar.addEventListener('change', () => { this._dragging = false; });
