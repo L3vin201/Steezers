@@ -65,7 +65,7 @@ dark = lum < 0.33; grey = (lum >= 0.33) & (lum < 0.7); white = lum >= 0.7
 HOOD = float(os.environ.get('HOOD', '1.465'))
 # Helm ist heller bemalt (~0.65) als der Kragen (~0.5): im Übergang entscheidet die Bemalung
 base = HOOD + np.clip(-zt, 0, None) * 0.25
-hood = R_('head', 'neck') & ~warm & (yt < base + 0.02) & ~((lum > 0.6) & (yt > base - 0.04))
+hood = R_('head', 'neck') & ~warm & (yt < base + 0.005) & ~((lum > 0.6) & (yt > base - 0.04))
 head = R_('head') & (yt > 1.38) & ~hood
 out[head & grey] = 5
 out[head & white] = 5

@@ -791,7 +791,7 @@ function measureBoot(model, F, foot, footY) {
 const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.372, 0.0297, 0.8002, 0.6875];
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.362, 0.0297, 0.8002, 0.6875];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 function recolorMaterial(mat, mask) {
