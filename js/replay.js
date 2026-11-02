@@ -29,6 +29,9 @@ const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _mi = new THREE.Matrix4();
+const _one = new THREE.Vector3(1, 1, 1);
 
 export class Replay {
   constructor(player) {
@@ -59,6 +62,9 @@ export class Replay {
     for (const s of ['L', 'R']) list.push(r.arms[s].shoulder, r.arms[s].elbow, r.arms[s].hand, r.arms[s].pole);
     for (const s of ['L', 'R']) list.push(r.legs[s].hip, r.legs[s].knee, r.legs[s].ankle, r.legs[s].ski);
     this.nodes = list.filter(Boolean);
+    // Ski fliegen beim Sturz weg (hängen dann frei in der Szene): in
+    // Weltkoordinaten aufnehmen und beim Abspielen zurückrechnen
+    this._world = new Set([r.legs.L.ski, r.legs.R.ski]);
     this.stride = this.nodes.length * 7 + EXTRA;
     this.buf = new Float32Array(this.stride * MAX_FRAMES);
     this._parents = this.nodes.map((n) => n.parent);
@@ -82,8 +88,16 @@ export class Replay {
     const b = this.buf;
     let i = o;
     for (const n of this.nodes) {
-      b[i++] = n.position.x; b[i++] = n.position.y; b[i++] = n.position.z;
-      b[i++] = n.quaternion.x; b[i++] = n.quaternion.y; b[i++] = n.quaternion.z; b[i++] = n.quaternion.w;
+      let p = n.position;
+      let q = n.quaternion;
+      if (this._world.has(n)) {
+        n.updateWorldMatrix(true, false);
+        n.matrixWorld.decompose(_p, _q, _v);
+        p = _p;
+        q = _q;
+      }
+      b[i++] = p.x; b[i++] = p.y; b[i++] = p.z;
+      b[i++] = q.x; b[i++] = q.y; b[i++] = q.z; b[i++] = q.w;
     }
     const pl = this.player;
     b[i++] = pl.speed || 0;
@@ -111,16 +125,29 @@ export class Replay {
     const a = this._slot(k0);
     const c = this._slot(k1);
     const b = this.buf;
+    const later = [];
     this.nodes.forEach((n, j) => {
-      // weggeflogene Ski (Sturz) hängen woanders: nicht anfassen
-      if (n.parent !== this._parents[j]) return;
       const ia = a + j * 7;
+      // Ski: Weltlage, erst wenn der Körper steht in die Lage am Schuh umrechnen
+      if (this._world.has(n)) { later.push([n, ia, c + j * 7]); return; }
       const ic = c + j * 7;
       n.position.set(b[ia] + (b[ic] - b[ia]) * f, b[ia + 1] + (b[ic + 1] - b[ia + 1]) * f, b[ia + 2] + (b[ic + 2] - b[ia + 2]) * f);
       _q.set(b[ia + 3], b[ia + 4], b[ia + 5], b[ia + 6]);
       _q2.set(b[ic + 3], b[ic + 4], b[ic + 5], b[ic + 6]);
       n.quaternion.copy(_q).slerp(_q2, f);
     });
+    if (later.length) {
+      this.player.rig.root.updateMatrixWorld(true);
+      for (const [n, ia, ic] of later) {
+        _p.set(b[ia] + (b[ic] - b[ia]) * f, b[ia + 1] + (b[ic + 1] - b[ia + 1]) * f, b[ia + 2] + (b[ic + 2] - b[ia + 2]) * f);
+        _q.set(b[ia + 3], b[ia + 4], b[ia + 5], b[ia + 6]);
+        _q2.set(b[ic + 3], b[ic + 4], b[ic + 5], b[ic + 6]);
+        _q.slerp(_q2, f);
+        _m.compose(_p, _q, _one);
+        if (n.parent) _m.premultiply(_mi.copy(n.parent.matrixWorld).invert());
+        _m.decompose(n.position, n.quaternion, _v);
+      }
+    }
     const e = a + this.nodes.length * 7;
     this._speed = b[e];
     this._air = b[e + 1] > 0.5;
@@ -219,8 +246,11 @@ export class Replay {
     } else {
       // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
       const d = -pos.z;
-      if (!this._tvAnchor || d > this._tvAnchor.d + 6 || d < this._tvAnchor.d - 70) {
-        const ad = d + 18;
+      this._tvShot = (this._tvShot || 0) + dt * rate;
+      const passed = this._tvAnchor && d > this._tvAnchor.d + 14 && this._tvShot > 3;
+      if (!this._tvAnchor || passed || d < this._tvAnchor.d - 70 || d > this._tvAnchor.d + 45) {
+        this._tvShot = 0;
+        const ad = d + 30;
         const side = this._tvAnchor ? -this._tvAnchor.side : 1;
         const x = centerX(ad) + side * (halfAt(ad) * 0.7 + 3);
         this._tvAnchor = { d: ad, side, pos: new THREE.Vector3(x, heightAt(x, ad) + 2.4, -ad) };
