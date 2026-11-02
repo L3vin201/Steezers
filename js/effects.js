@@ -56,6 +56,12 @@ export class SkiTracks {
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(max * 4 * 3).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    // laufende Nummer je Viereck: im Replay werden nur die Stücke gezeigt,
+    // die bis zur Abspielzeit schon gefahren waren
+    this.serAttr = new THREE.BufferAttribute(new Float32Array(max * 4), 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aSerial', this.serAttr);
+    this.serial = 0;
+    this._cut = { value: 1e9 };
     const mat = new THREE.MeshStandardMaterial({
       alphaMap: trackAlpha(),
       color: new THREE.Color(COLORS.ice).lerp(new THREE.Color(COLORS.snow), 0.35),
@@ -68,6 +74,13 @@ export class SkiTracks {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCut = this._cut;
+      sh.vertexShader = 'attribute float aSerial;\nuniform float uCut;\n' + sh.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\n  if (aSerial > uCut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
+      );
+    };
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
@@ -85,8 +98,15 @@ export class SkiTracks {
     this.posAttr.array.fill(0);
     this.posAttr.clearUpdateRanges();
     this.posAttr.needsUpdate = true;
+    this.serAttr.array.fill(0);
+    this.serAttr.clearUpdateRanges();
+    this.serAttr.needsUpdate = true;
+    this.serial = 0;
     this.strips = null;
   }
+
+  /** Replay: nur Spuren bis zu dieser laufenden Nummer zeigen (Infinity = alle) */
+  setCut(n) { this._cut.value = Number.isFinite(n) ? n : 1e9; }
 
   update(player) {
     if (player.state !== 'ground' || player.speed < 0.8) {
@@ -144,15 +164,23 @@ export class SkiTracks {
       arr[o + 3] = st.p.x + st.r.x * hw0; arr[o + 4] = st.p.y + st.r.y * hw0; arr[o + 5] = st.p.z + st.r.z * hw0;
       arr[o + 6] = p.x - this._right.x * hw1; arr[o + 7] = p.y - this._right.y * hw1; arr[o + 8] = p.z - this._right.z * hw1;
       arr[o + 9] = p.x + this._right.x * hw1; arr[o + 10] = p.y + this._right.y * hw1; arr[o + 11] = p.z + this._right.z * hw1;
+      this.serial++;
+      this.serAttr.array.fill(this.serial, this.index * 4, this.index * 4 + 4);
       this.index = (this.index + 1) % this.max;
       st.p.copy(p);
       st.r.copy(this._right);
       st.w = q.w;
     });
     // nur die neuen Vierecke hochladen (three leert die Liste nach dem Hochladen)
-    if (this.index > first) this.posAttr.addUpdateRange(first * 12, (this.index - first) * 12);
-    else this.posAttr.clearUpdateRanges(); // Umlauf im Ringpuffer: alles hochladen
+    if (this.index > first) {
+      this.posAttr.addUpdateRange(first * 12, (this.index - first) * 12);
+      this.serAttr.addUpdateRange(first * 4, (this.index - first) * 4);
+    } else {
+      this.posAttr.clearUpdateRanges(); // Umlauf im Ringpuffer: alles hochladen
+      this.serAttr.clearUpdateRanges();
+    }
     this.posAttr.needsUpdate = true;
+    this.serAttr.needsUpdate = true;
   }
 }
 

@@ -19,7 +19,7 @@ import { audio } from './audio.js';
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
 const MAX_SEC = 60;
 const MAX_FRAMES = RATE * MAX_SEC;
-const EXTRA = 3;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz)
+const EXTRA = 4;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer
 const SPEEDS = [1, 0.5, 0.25];
 const CAMS = ['follow', 'tv', 'orbit'];
 const CAM_LABEL = { follow: 'Follow', tv: 'TV', orbit: 'Orbit' };
@@ -108,6 +108,7 @@ export class Replay {
     b[i++] = pl.speed || 0;
     b[i++] = pl.state === 'air' ? 1 : 0;
     b[i++] = { ground: 0, air: 1, rail: 2, crash: 3 }[pl.state] ?? 0;
+    b[i++] = this.tracks ? this.tracks.serial : 0;
     this.head = (this.head + 1) % MAX_FRAMES;
     this.count = Math.min(this.count + 1, MAX_FRAMES);
   }
@@ -156,6 +157,8 @@ export class Replay {
     const e = a + this.nodes.length * 7;
     this._speed = b[e];
     this._air = b[e + 1] > 0.5;
+    // Skispuren nur bis zur Abspielzeit zeigen
+    if (this.tracks) this.tracks.setCut(b[e + 3]);
     syncRig(this.player.rig);
   }
 
@@ -194,6 +197,7 @@ export class Replay {
     this._fov = null;
     this._snapshot.forEach(([p, q], j) => { this.nodes[j].position.copy(p); this.nodes[j].quaternion.copy(q); });
     syncRig(this.player.rig);
+    if (this.tracks) this.tracks.setCut(Infinity);
     audio.ride(null);
     const cb = this.onExit;
     this.onExit = null;

@@ -54,6 +54,7 @@ export class Game {
     this.tracks = new SkiTracks(scene);
     this.spray = new SnowSpray(scene);
     this.replay = new Replay(this.player);
+    this.replay.tracks = this.tracks;
     this.active = false;
     this.paused = false;
     this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
