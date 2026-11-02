@@ -88,8 +88,11 @@ out[jacket & white] = 1
 out[jacket & grey] = 2
 out[jacket & dark] = 2
 # Fäustlinge
-out[R_('hand') & ~warm] = 4
-out[R_('arm') & dark & (np.abs(xt) > 0.5)] = 4      # Stulpe am Handgelenk
+# Fäustling ab dem Handgelenk: fester Schnitt statt Bemalung (dort fleckig)
+WRIST = float(os.environ.get('WRIST', '0.503'))
+arms = R_('arm', 'hand') & ~warm
+out[arms & (np.abs(xt) >= WRIST)] = 4
+out[R_('arm') & ~warm & (np.abs(xt) < WRIST) & (out == 4)] = 1
 # Hose
 # Unten: Hosensaum ist weit (weg von der Beinachse), der Schuh darunter schmal
 leg_v = np.isin(vr, [REG.index('leg')]) & (pos[:, 1] > 0.18) & (pos[:, 1] < 0.32)

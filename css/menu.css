@@ -2136,6 +2136,47 @@ button {
   font-size: 9px;
 }
 
+/* Locker als Karten: Gruppen "Rider" und "Gear", jede Karte zeigt das Teil
+   am eigenen Fahrer; darunter die Farben/Stile der aktiven Karte */
+.lk { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; overflow-y: auto; max-height: calc(100vh - 260px); }
+.lk__head { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+.lk__sec { margin: 0; font: 400 26px/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; }
+.lk__saved { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 4px 9px; border: 1.5px solid var(--ink); border-radius: 999px; opacity: .55; }
+.lk__saved::before { content: '✓ '; }
+.lk__saved.is-flash { animation: lkSaved .9s ease; }
+@keyframes lkSaved { 0% { background: var(--signal); color: var(--snow); border-color: var(--signal); opacity: 1; } 100% { opacity: .55; } }
+.lk__grid { display: grid; gap: 8px; }
+.lk__grid--3 { grid-template-columns: repeat(3, 1fr); }
+.lk-card {
+  position: relative; display: block; padding: 0; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden;
+  aspect-ratio: 4 / 3; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
+  background: radial-gradient(120% 90% at 50% 20%, #f4efe6 0%, #ddd5c7 70%, #cfc6b6 100%);
+  box-shadow: 3px 3px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease;
+}
+.lk-card:hover, .lk-card:focus-visible { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); outline: none; }
+.lk-card.is-active { border-color: var(--signal); box-shadow: 3px 3px 0 var(--signal); }
+.lk-card__img { position: absolute; inset: 0 0 30% 0; display: grid; place-items: center; }
+.lk-card__img img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; }
+.lk-card__img img.is-on { opacity: 1; }
+.lk-card__dot { position: absolute; top: 7px; right: 7px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--snow); box-shadow: 0 0 0 1.5px var(--ink); }
+.lk-card__text {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 9px 7px; display: flex; flex-direction: column; gap: 1px;
+  background: linear-gradient(180deg, rgba(242, 239, 232, 0) 0%, rgba(242, 239, 232, .92) 38%);
+}
+.lk-card__label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.lk-card__name { font: 400 17px/1 var(--f-display); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk__pick { border: 2px solid var(--ink); border-radius: 10px; padding: 9px 10px 10px; background: var(--snow); }
+.lk__pick-head { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.lk__pick .swatches { justify-content: flex-start; }
+.lk__pick .swatch { width: 24px; height: 24px; }
+.lk-random { align-self: flex-start; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
+  font-size: 10px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.lk-random:hover, .lk-random:focus-visible { background: var(--ink); color: var(--snow); outline: none; }
+@media (max-width: 760px) {
+  .lk { max-height: none; padding: 10px; }
+  .lk__grid--3 { grid-template-columns: repeat(2, 1fr); }
+}
+
 /* Farbfelder einer Kategorie */
 .swatches { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
