@@ -740,12 +740,14 @@ function skiMaterial(tint) {
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  riderModel = gltf.scene;
+  // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
+  // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
+  const model = gltf.scene;
   let rigged = false;
-  riderModel.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
+  model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
   let mixamo = false;
-  riderModel.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
-  riderModel.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
+  model.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
+  model.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
   if (mixamo) {
     // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
     // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
@@ -755,11 +757,12 @@ export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
       tex.magFilter = tex.minFilter = THREE.NearestFilter;
       tex.generateMipmaps = false;
       tex.colorSpace = THREE.NoColorSpace;
-      riderModel.userData.mask = tex;
+      model.userData.mask = tex;
     } catch (err) {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
+  riderModel = model;
 }
 
 /**

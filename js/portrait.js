@@ -70,7 +70,8 @@ function setup() {
 }
 
 function render(ids) {
-  if (!stage) stage = setup();
+  if (stage && stage.ver !== modelsVersion()) { stage.renderer.dispose(); stage = null; }
+  if (!stage) { stage = setup(); stage.ver = modelsVersion(); }
   const { renderer, scene, camera, rig } = stage;
   applyOutfit(rig, resolveOutfit(ids));
   syncRig(rig);
@@ -139,7 +140,9 @@ function renderPart(ids, part) {
     partStage.renderer.dispose();
     partStage = null;
   }
-  if (!partStage) partStage = partSetup();
+  // Modelle inzwischen (fertig) geladen: Fahrer neu bauen
+  if (partStage && partStage.ver !== modelsVersion()) { partStage.renderer.dispose(); partStage = null; }
+  if (!partStage) { partStage = partSetup(); partStage.ver = modelsVersion(); }
   const { renderer, scene, camera, rig } = partStage;
   applyOutfit(rig, resolveOutfit(ids));
   syncRig(rig);
