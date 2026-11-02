@@ -9,7 +9,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
@@ -647,10 +647,10 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
   const pos = [];
   const col = [];
   const uvs = [];
-  const pushQuad = (a, b, c2, d2, color) => {
+  const pushQuad = (a, b, c2, d2, color, planar = false) => {
     // Kachelung in Weltmetern wie beim Gelände (Schneekorn als Bump);
     // steile Flächen nach Höhe, flache nach Grundriss
-    const steep = Math.abs(a[1] - c2[1]) > Math.abs(a[2] - c2[2]) + Math.abs(a[0] - c2[0]) * 0.5;
+    const steep = !planar && Math.abs(a[1] - c2[1]) > Math.abs(a[2] - c2[2]) + Math.abs(a[0] - c2[0]) * 0.5;
     for (const p of [a, b, c2, a, c2, d2]) {
       pos.push(p[0], p[1], p[2]);
       col.push(color.r, color.g, color.b);
@@ -666,9 +666,26 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
     const TL1 = [s1.xl, s1.top, s1.z], TR1 = [s1.xr, s1.top, s1.z];
     const BL0 = [s0.xl - s0.spread, s0.bottom, s0.z], BR0 = [s0.xr + s0.spread, s0.bottom, s0.z];
     const BL1 = [s1.xl - s1.spread, s1.bottom, s1.z], BR1 = [s1.xr + s1.spread, s1.bottom, s1.z];
-    pushQuad(TL0, TR0, TR1, TL1, colorFn('top', i, segs));
-    pushQuad(BR0, BR1, TR1, TR0, colorFn('side', i, segs));
-    pushQuad(BL0, TL0, TL1, BL1, colorFn('side', i, segs));
+    pushQuad(TL0, TR0, TR1, TL1, colorFn('top', i, segs), !!sideSlope);
+    if (sideSlope) {
+      // gebauter Schnee: abgerundete Schulter oben, schräge Wand, unten
+      // weich in den Boden auslaufend (Profil: [nach aussen, nach unten])
+      const P = [[0, 0], [0.1, 0.05], [0.3, 0.24], [0.85, 0.82], [1.15, 0.97], [1.45, 1.06]];
+      const at = (sl, side, k) => {
+        const h = sl.top - sl.bottom;
+        const out = Math.max(sl.spread, 0.25);
+        return side < 0
+          ? [sl.xl - P[k][0] * out, sl.top - P[k][1] * h, sl.z]
+          : [sl.xr + P[k][0] * out, sl.top - P[k][1] * h, sl.z];
+      };
+      for (let k = 0; k < P.length - 1; k++) {
+        pushQuad(at(s0, 1, k + 1), at(s1, 1, k + 1), at(s1, 1, k), at(s0, 1, k), colorFn('side', i, segs), true);
+        pushQuad(at(s0, -1, k + 1), at(s0, -1, k), at(s1, -1, k), at(s1, -1, k + 1), colorFn('side', i, segs), true);
+      }
+    } else {
+      pushQuad(BR0, BR1, TR1, TR0, colorFn('side', i, segs));
+      pushQuad(BL0, TL0, TL1, BL1, colorFn('side', i, segs));
+    }
   }
   // Rückwand (talseitig) und Stirnseite (bergseitig)
   const sN = slices[segs];
@@ -682,6 +699,12 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (sideSlope) {
+    // gemeinsame Punkte zusammenlegen: weiche Kanten statt harter Flächen
+    const merged = mergeVertices(geo, 1e-3);
+    merged.computeVertexNormals();
+    return merged;
+  }
   geo.computeVertexNormals();
   return geo;
 }
@@ -700,7 +723,7 @@ function slideLine(a, b, kind, feature, catchRadius) {
 function buildKicker(f, mats) {
   const group = new THREE.Group();
   const cSnow = FEATURE_SNOW.clone();
-  const cSide = FEATURE_SNOW.clone().multiplyScalar(0.97);
+  const cSide = cSnow;
   // Übergang (Transition): Kreisbogen-ähnlich, Absprung ~28° zum Hang.
   // Seitenwände schräg wie gebauter Schnee.
   const geo = rampGeometry({
@@ -1038,93 +1061,203 @@ function canvasTexture(w, h, draw) {
 }
 
 /**
- * Fichte: Stamm und hängende Ast-Etagen mit gezacktem Rand (Astspitzen),
- * nach oben schmaler. Schnee liegt oben auf den Ästen, unter den Etagen ist
- * es dunkel. Drei Varianten (schlank, voll, verschneit) für einen natürlichen Wald.
+ * Fichten aus Ast-Karten: jede Etage besteht aus mehreren schräg hängenden
+ * Flächen mit einer gezeichneten Ast-Textur (Nadeln, Zweige, Schnee oben).
+ * Ein dunkler Kern füllt die Mitte, damit der Baum von weitem dicht wirkt.
+ * Drei Varianten (schlank, voll, stark verschneit).
  */
 const TREE_VARIANTS = [
-  { seed: 77, tiers: 10, rad: 1.55, step: 0.78, snow: 0.35, spike: 1.1 },   // schlanke Fichte
-  { seed: 91, tiers: 8, rad: 1.95, step: 0.9, snow: 0.25, spike: 0.8 },     // volle Tanne
-  { seed: 133, tiers: 9, rad: 1.7, step: 0.84, snow: 0.7, spike: 0.9 },     // stark verschneit
+  { seed: 77, tiers: 12, rad: 1.6, step: 0.56, spike: 1.0, snow: 0 },   // schlanke Fichte
+  { seed: 91, tiers: 10, rad: 2.05, step: 0.62, spike: 0.8, snow: 0 },  // volle Tanne
+  { seed: 133, tiers: 11, rad: 1.8, step: 0.6, spike: 0.9, snow: 1 },   // stark verschneit
 ];
 
-function treeGeometry(v = TREE_VARIANTS[0]) {
-  const parts = [];
-  const r = rng(v.seed);
-  const pine = new THREE.Color(0x2b4a33);
-  const pineLight = new THREE.Color(0x3a5c40);
-  const pineDark = new THREE.Color(0x17291c);
-  const bark = new THREE.Color(0x3b2c22);
-  const snow = new THREE.Color(0xf2f5fa);
-  const snowShade = new THREE.Color(0xd5dfeb);
-  const c = new THREE.Color();
-  const tri = new THREE.Vector3();
-  const e1 = new THREE.Vector3();
-  const e2 = new THREE.Vector3();
-  // Farbe je Dreieck (flache Schattierung): Schnee oben, dunkel unten
-  const paintTier = (geo, y0, h) => {
-    const pos = geo.attributes.position;
-    const arr = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i += 3) {
-      const ax = pos.getX(i), ay = pos.getY(i), az = pos.getZ(i);
-      e1.set(pos.getX(i + 1) - ax, pos.getY(i + 1) - ay, pos.getZ(i + 1) - az);
-      e2.set(pos.getX(i + 2) - ax, pos.getY(i + 2) - ay, pos.getZ(i + 2) - az);
-      tri.crossVectors(e1, e2).normalize();
-      const cy = (ay + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-      const rel = (cy - y0) / h; // 0 unten .. 1 oben in der Etage
-      if (tri.y < -0.2) c.copy(pineDark).multiplyScalar(0.7);
-      else if (tri.y > 0.35 && (rel > 0.42 ? r() < v.snow + 0.35 : r() < v.snow * 0.5)) c.copy(snow).lerp(snowShade, r() * 0.5);
-      else c.copy(pine).lerp(pineLight, r() * 0.5).lerp(pineDark, Math.max(0, 0.6 - rel) * 0.9);
-      for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
+// Bereiche in der Textur (u, v): Rinde und dunkler Kern
+const TREE_UV_BARK = [4 / 256, 1 - 4 / 128];
+const TREE_UV_CORE = [5 / 256, 0.5];
+
+/** Ast-Textur: Zweig von links (Stamm) nach rechts (Spitze), Nadeln, Schnee oben */
+function branchTexture(snowAmt, seed) {
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const r = rng(seed);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#3b2c22';
+  g.fillRect(0, 0, 9, 9);
+  g.fillStyle = '#18291d';
+  g.fillRect(0, 14, 11, 100);
+  const greens = ['#1b3323', '#22402b', '#2b4b33', '#33573b', '#1e3828', '#284631'];
+  const stemY = (x) => 58 + 16 * Math.pow(x / 250, 1.5);
+  const subs = [];
+  for (let x = 12; x < 240; x += 4 + r() * 4) {
+    const t = x / 250;
+    const len = (1 - t * 0.72) * 50 * (0.7 + r() * 0.5);
+    for (const side of [-1, 1]) {
+      const ang = side * (0.7 + r() * 0.45);
+      const ex = x + Math.cos(ang) * len * 0.85;
+      const ey = stemY(x) + Math.sin(ang) * len * 0.6 + len * 0.22;
+      subs.push({ x, y: stemY(x), ex, ey, side, len });
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    return geo;
+  }
+  // Grundform: weiche, dichte Nadelbüschel entlang jedes Zweigs
+  for (const sb of subs) {
+    const n = Math.max(3, Math.round(sb.len / 5));
+    for (let j = 0; j <= n; j++) {
+      const t = j / n;
+      const px = sb.x + (sb.ex - sb.x) * t;
+      const py = sb.y + (sb.ey - sb.y) * t;
+      g.fillStyle = greens[Math.floor(r() * 3)];
+      g.beginPath();
+      g.ellipse(px, py + 2, (7 - t * 3) * (0.8 + r() * 0.4), (5 - t * 2) * (0.8 + r() * 0.4), 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // Nadeln: viele kurze Striche entlang der Zweige
+  g.lineCap = 'round';
+  for (const sb of subs) {
+    const n = Math.max(4, Math.round(sb.len / 2.2));
+    for (let j = 0; j < n; j++) {
+      const t = j / n;
+      const px = sb.x + (sb.ex - sb.x) * t;
+      const py = sb.y + (sb.ey - sb.y) * t;
+      for (const k of [-1, 1]) {
+        g.strokeStyle = greens[Math.floor(r() * greens.length)];
+        g.lineWidth = 2 + r() * 1.8;
+        const nl = (6 + r() * 5) * (1 - t * 0.35);
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + nl * 0.75, py + k * nl * 0.7 + nl * 0.3);
+        g.stroke();
+      }
+    }
+  }
+  // Zweige und Hauptast (braun, dünn)
+  g.strokeStyle = 'rgba(60, 44, 32, 0.9)';
+  g.lineWidth = 1.2;
+  for (const sb of subs) { g.beginPath(); g.moveTo(sb.x, sb.y); g.lineTo(sb.ex, sb.ey); g.stroke(); }
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(4, stemY(4));
+  for (let x = 4; x <= 250; x += 6) g.lineTo(x, stemY(x));
+  g.stroke();
+  // Schnee: weiche Klumpen auf der Oberseite der Zweige
+  const amount = 0.35 + snowAmt * 0.5;
+  for (const sb of subs) {
+    if (sb.side > 0 && r() > amount * 0.5) continue;
+    const n = Math.round(sb.len / 7);
+    for (let j = 0; j < n; j++) {
+      if (r() > amount) continue;
+      const t = (j + 0.5) / n;
+      const px = sb.x + (sb.ex - sb.x) * t;
+      const py = sb.y + (sb.ey - sb.y) * t - 2;
+      g.fillStyle = r() < 0.7 ? '#eef3f8' : '#d6e0ea';
+      g.beginPath();
+      g.ellipse(px, py - 2, 5 + r() * 5, 2.5 + r() * 2.5, Math.atan2(sb.ey - sb.y, sb.ex - sb.x), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+let treeMats = null;
+function treeMaterials() {
+  if (treeMats) return treeMats;
+  treeMats = [0, 1].map((snow) => {
+    const map = branchTexture(snow, 501 + snow * 17);
+    const mat = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 });
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4 });
+    return { mat, depth };
+  });
+  return treeMats;
+}
+
+function treeGeometry(v = TREE_VARIANTS[0]) {
+  const r = rng(v.seed);
+  const pos = [];
+  const nrm = [];
+  const uv = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const quad = (A, B, C, D, uvs, n) => {
+    for (const [p, t] of [[A, uvs[0]], [B, uvs[1]], [C, uvs[2]], [A, uvs[0]], [C, uvs[2]], [D, uvs[3]]]) {
+      pos.push(p.x, p.y, p.z);
+      nrm.push(n.x, n.y, n.z);
+      uv.push(t[0], t[1]);
+    }
   };
-  const paint = (geo, color) => {
-    const n = geo.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) arr.set([color.r, color.g, color.b], i * 3);
-    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    return geo;
+  const top = 0.9 + (v.tiers - 1) * v.step;
+  // Stamm und dunkler Kern (ein Farbfleck der Textur)
+  const solid = (geo, uvAt) => {
+    const g = geo.toNonIndexed();
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+      uv.push(uvAt[0], uvAt[1]);
+    }
   };
-  const trunk = new THREE.CylinderGeometry(0.09, 0.16, 1.4, 6).toNonIndexed();
-  trunk.translate(0, 0.7, 0);
-  parts.push(paint(trunk, bark));
-  const RAD = 14;
+  const trunk = new THREE.CylinderGeometry(0.08, 0.17, top * 0.8, 6, 1, true);
+  trunk.translate(0, top * 0.4, 0);
+  solid(trunk, TREE_UV_BARK);
+  const core = new THREE.ConeGeometry(v.rad * 0.22, top - 0.8, 8, 1, true);
+  core.translate(0, 1.0 + (top - 0.6) / 2, 0);
+  solid(core, TREE_UV_CORE);
+  // Ast-Etagen
+  const B = new THREE.Vector3();
+  const T = new THREE.Vector3();
+  const ax = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < v.tiers; i++) {
     const k = i / (v.tiers - 1);
-    const rad = v.rad * (1 - k * 0.84) * (0.9 + r() * 0.2);
-    const h = 1.35 - k * 0.45;
-    const y = 0.75 + i * v.step;
-    const cone = new THREE.ConeGeometry(rad, h, RAD, 2);
-    const p = cone.attributes.position;
-    for (let j = 0; j < p.count; j++) {
-      const px = p.getX(j), pz = p.getZ(j);
-      const d = Math.hypot(px, pz);
-      if (d < 1e-4) continue;
-      const ang = Math.atan2(pz, px);
-      const seg = Math.round(((ang + Math.PI) / (Math.PI * 2)) * RAD) % RAD;
-      const ring = d / rad; // 1 = Rand, 0.5 = Mitte
-      // Astspitzen: jeder zweite Randpunkt weiter aussen, alle leicht zufällig
-      const star = ring > 0.9 ? (seg % 2 ? 0.72 : 1.0) * (0.88 + r() * 0.26) : 0.92 + r() * 0.16;
-      p.setX(j, px * star);
-      p.setZ(j, pz * star);
-      // Äste hängen aussen nach unten
-      p.setY(j, p.getY(j) - h * 0.24 * ring * ring * star);
+    const y = 0.9 + i * v.step + (r() - 0.5) * 0.12;
+    const L0 = v.rad * (1 - k * 0.86);
+    const count = Math.max(5, Math.round(11 - k * 5));
+    for (let b = 0; b < count; b++) {
+      const L = L0 * (0.82 + r() * 0.36);
+      const ang = (b / count) * Math.PI * 2 + i * 0.73 + (r() - 0.5) * 0.5;
+      const dx = Math.cos(ang);
+      const dz = Math.sin(ang);
+      B.set(dx * 0.06, y, dz * 0.06);
+      T.set(dx * L, y - L * (0.28 + r() * 0.18), dz * L);
+      ax.subVectors(T, B).normalize();
+      side.crossVectors(ax, up).normalize();
+      side.applyAxisAngle(ax, (b % 2 ? 1 : -1) * (0.45 + r() * 0.35));
+      const w = L * 0.95;
+      corners[0].copy(B).addScaledVector(side, -w * 0.5);
+      corners[1].copy(B).addScaledVector(side, w * 0.5);
+      corners[2].copy(T).addScaledVector(side, w * 0.5);
+      corners[3].copy(T).addScaledVector(side, -w * 0.5);
+      // Normale halb nach oben, halb nach aussen: weiches Licht wie bei echtem Nadelwerk
+      n.set(dx * 0.45, 0.9, dz * 0.45).normalize();
+      quad(corners[0], corners[3], corners[2], corners[1], [[0, 0], [1, 0], [1, 1], [0, 1]], n);
     }
-    const g = cone.toNonIndexed();
-    g.translate(0, y + h / 2, 0);
-    parts.push(paintTier(g, y - h * 0.24, h * 1.24));
   }
-  // Wipfel
-  const top = new THREE.ConeGeometry(0.16, v.spike, 6).toNonIndexed();
-  top.translate(0, 0.75 + (v.tiers - 1) * v.step + 0.9 + v.spike / 2, 0);
-  parts.push(paint(top, pine));
-  return mergeGeometries(parts.map((g) => {
-    if (g.attributes.uv) g.deleteAttribute('uv');
-    if (g.attributes.normal) g.deleteAttribute('normal');
-    return g.index ? g.toNonIndexed() : g;
-  }));
+  // Wipfel: zwei gekreuzte, senkrechte Karten
+  for (let j = 0; j < 2; j++) {
+    const a = j * Math.PI / 2;
+    side.set(Math.cos(a), 0, Math.sin(a));
+    const w = 0.55;
+    corners[0].set(0, top - 0.4, 0).addScaledVector(side, -w / 2);
+    corners[1].set(0, top - 0.4, 0).addScaledVector(side, w / 2);
+    corners[2].set(0, top + v.spike, 0).addScaledVector(side, w / 2);
+    corners[3].set(0, top + v.spike, 0).addScaledVector(side, -w / 2);
+    n.set(0, 1, 0);
+    quad(corners[0], corners[3], corners[2], corners[1], [[0, 0], [1, 0], [1, 1], [0, 1]], n);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return geo;
 }
 
 /**
@@ -1215,7 +1348,11 @@ function buildTrees(mats, max, lift) {
   }
   const parts = [];
   for (const list of bins.values()) {
-    const part = new THREE.InstancedMesh(geos[variant[list[0]]], mats.tree, list.length);
+    const vi = variant[list[0]];
+    const tm = treeMaterials()[TREE_VARIANTS[vi].snow];
+    const part = new THREE.InstancedMesh(geos[vi], tm.mat, list.length);
+    part.customDepthMaterial = tm.depth;
+    part.userData.noAO = true; // Ast-Karten: Umgebungsverdeckung würde sie als volle Flächen sehen
     list.forEach((k, j) => {
       mesh.getMatrixAt(k, mi);
       part.setMatrixAt(j, mi);
@@ -1427,7 +1564,7 @@ function rangeGeometry(side, opt, seed) {
   // Farben: Fels an steilen Flanken, Schnee oben und auf flachen Stellen
   const nrm = geo.attributes.normal;
   const rock = new THREE.Color(opt.rock);
-  const rockDark = rock.clone().multiplyScalar(0.72);
+  const rockDark = rock.clone().multiplyScalar(0.85);
   const snow = new THREE.Color(0xf4f6fa);
   const c = new THREE.Color();
   for (let v = 0; v < nd * nt; v++) {
@@ -1492,8 +1629,8 @@ function endRangeGeometry() {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const col = new Float32Array(nx * nt * 3);
-  const rock = new THREE.Color(0x66707f);
-  const rockDark = rock.clone().multiplyScalar(0.72);
+  const rock = new THREE.Color(0x7d8794);
+  const rockDark = rock.clone().multiplyScalar(0.85);
   const snow = new THREE.Color(0xf4f6fa);
   const lowHaze = HAZE.clone().lerp(new THREE.Color(0xffffff), 0.4);
   const c = new THREE.Color();
@@ -1565,19 +1702,32 @@ function buildMountains() {
     foot.receiveShadow = false;
     group.add(foot);
   }
+  {
+    // Grosse Schneefläche unter allem: wo zwischen Gelände und Bergen sonst
+    // der Himmel durchscheint, liegt jetzt Schnee im Dunst (Nebel färbt ihn ein)
+    const mid = clamp(LINE.end / 2, D_MIN, D_MAX);
+    const low = Math.min(baseHeight(clamp(LINE.end + 600, D_MIN, D_MAX)), baseHeight(mid)) - 90;
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(2400, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0xeef1f5 }),
+    );
+    disc.position.set(centerX(mid), low, -mid);
+    disc.frustumCulled = false;
+    group.add(disc);
+  }
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x4e5763 },
-    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x5d6675 },
-    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x6f7888 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x6b7480 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x76808c },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x828b97 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: L.fog, flatShading: li === 0 });
     mat.color = new THREE.Color(0xffffff).lerp(HAZE, L.haze);
-    mat.emissive = HAZE.clone().multiplyScalar(L.haze * 0.55);
+    mat.emissive = HAZE.clone().multiplyScalar(0.12 + L.haze * 0.55); // Schattenseiten nicht schwarz
     for (const side of [-1, 1]) {
       const m = new THREE.Mesh(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)), mat);
       m.frustumCulled = false;
@@ -1619,11 +1769,13 @@ function buildMountains() {
   {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
     mat.color = new THREE.Color(0xffffff).lerp(HAZE, 0.32);
-    mat.emissive = HAZE.clone().multiplyScalar(0.16);
+    mat.emissive = HAZE.clone().multiplyScalar(0.32);
     const end = new THREE.Mesh(endRangeGeometry(), mat);
     end.frustumCulled = false;
     group.add(end);
   }
+  // Berge sind weit weg: Umgebungsverdeckung ergibt dort nur schwarze Flecken
+  group.traverse((o) => { o.userData.noAO = true; });
   return group;
 }
 
