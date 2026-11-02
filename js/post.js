@@ -86,7 +86,7 @@ export function createPost(renderer, scene, camera) {
       hideAge = 0;
       hideList = [];
       scene.traverse((o) => {
-        if (o.isSprite || o.isPoints || o.isLine || (o.material && !Array.isArray(o.material) && o.material.transparent)) hideList.push(o);
+        if (o.userData.noAO || o.isSprite || o.isPoints || o.isLine || (o.material && !Array.isArray(o.material) && (o.material.transparent || o.material.alphaTest > 0))) hideList.push(o);
       });
     }
     const was = hideList.map((o) => o.visible);
