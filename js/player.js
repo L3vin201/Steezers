@@ -934,8 +934,8 @@ function armClearance(model, F, bones, P) {
     }
   });
   // Abstand, den die Armmitte auf halber Länge von der Mitte haben muss
-  const need = half + armR * 0.8 - Math.abs(sh.x);
-  return need > 0 ? Math.min(0.6, Math.atan2(need, upLen * 0.8)) : 0;
+  const need = half + armR * 0.6 - Math.abs(sh.x);
+  return need > 0 ? Math.min(0.36, Math.atan2(need, upLen * 0.8)) : 0;
 }
 
 function attachMixamo(rig) {
