@@ -60,13 +60,18 @@ out = np.zeros((S, S), np.uint8)
 dark = lum < 0.33; grey = (lum >= 0.33) & (lum < 0.7); white = lum >= 0.7
 # Kopf: Haut, Brille, Helm. Kragen/Kapuze hängen auch am Kopfknochen:
 # unten am Kopf (unter dem Helm) und hinten am Nacken = Jacke
-HOOD = float(os.environ.get('HOOD', '1.47'))
-hood = R_('head', 'neck') & ~warm & ((yt < HOOD) | ((zt < -0.07) & (yt < HOOD + 0.08)))
+HOOD = float(os.environ.get('HOOD', '1.465'))
+hood = R_('head', 'neck') & ~warm & (yt < HOOD + np.clip(-zt, 0, None) * 0.25)   # Kragen hinten etwas höher
 head = R_('head') & (yt > 1.38) & ~hood
 out[head & grey] = 5
 out[head & white] = 5
 out[head & dark & (zt > 0.02) & (yt > 1.5)] = 6     # Brillenglas (vorne, Augenhöhe)
 out[head & dark & ~((zt > 0.02) & (yt > 1.5))] = 5  # dunkler Helm/Band hinten
+# Brillenrahmen: weiss, vorne, auf Höhe des Glases (Helm ist hellgrau)
+lens = out == 6
+if lens.any():
+  ly0, ly1 = np.percentile(yt[lens], 2), np.percentile(yt[lens], 98)
+  out[head & white & (zt > 0.0) & (yt > ly0 - 0.035) & (yt < ly1 + 0.035)] = 7
 out[(R_('head', 'neck')) & warm & (lum > 0.45)] = 8
 # Jacke: oben (Arme, Rumpf, Kapuze/Kragen)
 jacket = on & ~head & (yt >= HEM) & ~R_('hand') & ~warm
