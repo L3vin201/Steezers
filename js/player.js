@@ -794,15 +794,36 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.362, 0.0297, 0.8002, 0.6875];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
+let _logoTex = null;
+/** Schriftzug "STEEZERS" als Textur (Alpha), einmal gezeichnet */
+function steezersLogoTexture() {
+  if (_logoTex) return _logoTex;
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = 256;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '400 228px Anton, Impact, "Arial Narrow Bold", sans-serif';
+  g.fillText('STEEZERS', 512, 136, 1000);
+  _logoTex = new THREE.CanvasTexture(cv);
+  _logoTex.flipY = true;
+  _logoTex.anisotropy = 4;
+  return _logoTex;
+}
+
 function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
   cols.pattern = new THREE.Vector2(0, 0);
+  const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
     sh.uniforms.slotCol = { value: cols };
     sh.uniforms.slotRef = { value: SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
+    sh.uniforms.slotLogo = { value: logo };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
@@ -814,16 +835,27 @@ function recolorMaterial(mat, mask) {
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
         uniform vec2 slotPat;
+        uniform sampler2D slotLogo;
         varying vec3 vBind;
+        // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
+        float logoMask(vec3 p) {
+          vec2 uv;
+          if (p.z < -0.02) uv = vec2(0.5 - p.x / 0.32, (p.y - 1.08) / 0.085);
+          else if (p.z > 0.02) uv = vec2(0.5 + (p.x - 0.07) / 0.15, (p.y - 1.245) / 0.04);
+          else return 0.0;
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+          return texture2D(slotLogo, uv).a;
+        }
         float patHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float patNoise(vec3 p) {
           vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(patHash(i), patHash(i + vec3(1, 0, 0)), f.x), mix(patHash(i + vec3(0, 1, 0)), patHash(i + vec3(1, 1, 0)), f.x), f.y),
                      mix(mix(patHash(i + vec3(0, 0, 1)), patHash(i + vec3(1, 0, 1)), f.x), mix(patHash(i + vec3(0, 1, 1)), patHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
         }
-        // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo, 4 Verlauf
+        // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo,
+        // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
-          if (kind < 0.5) return base;
+          if (kind < 0.5 || (kind > 4.5 && kind < 5.5)) return base;
           float u = p.x + p.z * 0.6;
           if (kind < 1.5) {
             float n = patNoise(p * 9.0) * 0.65 + patNoise(p * 21.0) * 0.35;
@@ -833,11 +865,15 @@ function recolorMaterial(mat, mask) {
           }
           if (kind < 2.5) return mix(base, alt, step(0.62, fract(p.y * 9.0)));
           if (kind < 3.5) {
+            // Buffalo-Karo: Kreuzungen dunkel, einfache Balken halb
             float a = step(0.5, fract(u * 6.5));
             float b = step(0.5, fract(p.y * 6.5));
-            return base * (1.0 - 0.28 * (a + b));
+            return mix(base, alt, (a + b) * 0.45);
           }
-          return mix(alt, base, smoothstep(0.85, 1.3, p.y));
+          if (kind < 4.5) return mix(alt, base, smoothstep(0.85, 1.3, p.y));
+          float txt = logoMask(p);
+          vec3 ink = dot(base, vec3(0.2126, 0.7152, 0.0722)) > 0.35 ? vec3(0.05) : vec3(0.92);
+          return mix(base, ink, txt);
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
@@ -849,7 +885,9 @@ function recolorMaterial(mat, mask) {
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
             float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
             vec3 c = slotCol[sid];
-            if (sid == 1) c = applyPattern(slotPat.x, c, slotCol[2], vBind);
+            // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
+            // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
+            if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             else if (sid == 3) c = applyPattern(slotPat.y, c, mix(c, slotCol[2], 0.6), vBind);
             diffuseColor.rgb = c * s;
           }

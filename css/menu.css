@@ -2157,10 +2157,13 @@ button {
 .swatch--none { background: linear-gradient(135deg, transparent 0 45%, var(--ink) 45% 55%, transparent 55%); }
 
 /* Jacke: zweifarbig (Grundfarbe + Farbband) */
-.swatch--pat-solid { background-color: var(--snow) !important; }
+.swatch--pat-solid { background: var(--snow) !important; }
+.swatch--pat-twotone { background: linear-gradient(180deg, var(--ink) 0 40%, var(--snow) 40%) !important; }
+.swatch--pat-logo { background: var(--snow) !important; position: relative; }
+.swatch--pat-logo::after { content: 'S'; position: absolute; inset: 0; display: grid; place-items: center; font: 400 13px/1 var(--f-display); color: var(--ink); }
 .swatch--pat-camo { background: radial-gradient(circle at 28% 30%, #6d6a62 0 22%, transparent 23%), radial-gradient(circle at 72% 64%, #9c978c 0 26%, transparent 27%), radial-gradient(circle at 70% 18%, #4a4843 0 14%, transparent 15%), #c9c4b8 !important; }
 .swatch--pat-stripes { background: repeating-linear-gradient(180deg, var(--snow) 0 4px, var(--ink) 4px 6.5px) !important; }
-.swatch--pat-check { background: repeating-linear-gradient(90deg, rgba(17,17,17,.38) 0 5px, transparent 5px 10px), repeating-linear-gradient(180deg, rgba(17,17,17,.38) 0 5px, transparent 5px 10px), #d9d4ca !important; }
+.swatch--pat-check { background: repeating-linear-gradient(90deg, rgba(17,17,17,.45) 0 5px, transparent 5px 10px), repeating-linear-gradient(180deg, rgba(17,17,17,.45) 0 5px, transparent 5px 10px), var(--signal) !important; }
 .swatch--pat-fade { background: linear-gradient(180deg, var(--snow), var(--ink)) !important; }
 .swatch--split { background-image: linear-gradient(180deg, var(--accent) 0 38%, transparent 38%); }
 
