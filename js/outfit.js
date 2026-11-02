@@ -74,17 +74,19 @@ export const OUTFIT_OPTIONS = {
   },
   // Muster: kind = Nummer im Shader (player.js, applyPattern)
   jacketPrint: {
-    label: 'Jacket print',
+    label: 'Jacket style',
     options: [
-      { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
+      { id: 'solid', name: 'Two-tone', kind: 0, type: 'pat-twotone', color: 0xd9d4ca },
+      { id: 'mono', name: 'One color', kind: 5, type: 'pat-solid', color: 0xd9d4ca },
+      { id: 'logo', name: 'Steezers', kind: 6, type: 'pat-logo', color: 0xd9d4ca },
+      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
-      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
       { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
     ],
   },
   pantsPrint: {
-    label: 'Pants print',
+    label: 'Pants style',
     options: [
       { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
