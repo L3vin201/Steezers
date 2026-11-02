@@ -407,7 +407,7 @@ function snowMaterial(bump, { corduroy = false } = {}) {
           // Naht dazwischen. In der Ferne weich ausgeblendet (kein Flimmern).
           float piste = vPiste;
           float u = vPisteU;
-          float ru = u / 0.32;
+          float ru = u / 0.18;
           float fw = fwidth(ru);
           float camD = length(w - cameraPosition);
           float rf = (1.0 - smoothstep(0.25, 0.7, fw)) * (1.0 - smoothstep(22.0, 55.0, camD));
@@ -434,7 +434,7 @@ function snowMaterial(bump, { corduroy = false } = {}) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           // Rillen kippen die Normale quer zur Piste: sie fangen Licht und Schatten
-          float cu = vPisteU / 0.32;
+          float cu = vPisteU / 0.18;
           float cf = (1.0 - smoothstep(0.25, 0.7, fwidth(cu))) * (1.0 - smoothstep(18.0, 45.0, length(vSnowWorld - cameraPosition)));
           float slope = cos(cu * 6.2831853) * 0.075 * cf * vPiste;
           normal = normalize(normal + (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz * slope);
