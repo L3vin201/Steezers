@@ -1245,32 +1245,164 @@ function mountainGeometry(rad, h, r) {
   return geo2;
 }
 
+// Weiches 1D-Rauschen (für Gratlinien)
+function noise1(seed) {
+  const r = rng(seed);
+  const tab = Array.from({ length: 512 }, () => r());
+  return (x) => {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    const a = tab[((i % 512) + 512) % 512];
+    const b = tab[(((i + 1) % 512) + 512) % 512];
+    return a + (b - a) * u;
+  };
+}
+
+/**
+ * Bergkette als zusammenhängendes Band neben der Piste: Grat mit Gipfeln
+ * und Sätteln (geripptes Rauschen), Flanken nach vorne und hinten, Fels an
+ * steilen Stellen, Schnee auf flacheren und hohen. Weiche Normalen.
+ */
+function rangeGeometry(side, opt, seed) {
+  const n1 = noise1(seed);
+  const n2 = noise1(seed + 7);
+  const n3 = noise1(seed + 13);
+  const d0 = -420;
+  const d1 = LINE.end + 700;
+  const stepD = opt.step;
+  const nd = Math.ceil((d1 - d0) / stepD) + 1;
+  const nt = 14;
+  const pos = new Float32Array(nd * nt * 3);
+  const col = new Float32Array(nd * nt * 3);
+  const crest = new Float32Array(nd);
+  for (let i = 0; i < nd; i++) {
+    const d = d0 + i * stepD;
+    const u = d / opt.wave;
+    // geripptes Rauschen: scharfe Gipfel, runde Sättel
+    const ridge = 1 - Math.abs(n1(u) * 2 - 1);
+    const big = n2(u * 0.35);
+    crest[i] = opt.h[0] + (opt.h[1] - opt.h[0]) * (0.25 * big + 0.75 * Math.pow(ridge, 1.6)) + (n3(u * 3.1) - 0.5) * opt.h[1] * 0.08;
+  }
+  let k = 0;
+  for (let i = 0; i < nd; i++) {
+    const d = d0 + i * stepD;
+    const dc = clamp(d, D_MIN, D_MAX);
+    const base = baseHeight(dc) - 50;
+    const cx = centerX(dc);
+    for (let j = 0; j < nt; j++) {
+      const t = j / (nt - 1);
+      // Querschnitt: vorne lange Flanke, Grat bei 0.55, hinten steiler Abfall
+      const prof = t < 0.55 ? Math.pow(Math.sin((t / 0.55) * Math.PI / 2), 1.3) : Math.cos(((t - 0.55) / 0.45) * Math.PI / 2) * 0.9 + 0.1 * (1 - t);
+      // Rippen quer zum Grat (Couloirs, Sporne)
+      const rib = (n3(d / 37 + j * 0.7) - 0.5) * 0.22 * Math.sin(Math.PI * t);
+      const y = base + crest[i] * Math.max(0, prof + rib);
+      const x = cx + side * (LINE.half + opt.off + t * opt.depth + (n2(d / 90 + t * 3) - 0.5) * 40);
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = -d;
+      k += 3;
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < nd - 1; i++) {
+    for (let j = 0; j < nt - 1; j++) {
+      const a = i * nt + j;
+      const b = a + nt;
+      if (side < 0) idx.push(a, b, a + 1, b, b + 1, a + 1);
+      else idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // Farben: Fels an steilen Flanken, Schnee oben und auf flachen Stellen
+  const nrm = geo.attributes.normal;
+  const rock = new THREE.Color(opt.rock);
+  const rockDark = rock.clone().multiplyScalar(0.72);
+  const snow = new THREE.Color(0xf4f6fa);
+  const c = new THREE.Color();
+  for (let v = 0; v < nd * nt; v++) {
+    const i = Math.floor(v / nt);
+    const y = pos[v * 3 + 1];
+    const base = baseHeight(clamp(d0 + i * stepD, D_MIN, D_MAX)) - 50;
+    const hRel = (y - base) / Math.max(1, opt.h[1]);
+    const ny = nrm.getY(v);
+    const wob = (n3(v * 0.37) - 0.5) * 0.18;
+    const snowAmt = smooth(0.62, 0.8, ny + hRel * 0.35 + wob);
+    c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
+    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
+/** Querkette am Talende (von links nach rechts über das Tal) */
+function endRangeGeometry() {
+  const n1 = noise1(5150);
+  const n3 = noise1(5163);
+  const dEnd = LINE.end + 520;
+  const dc = clamp(dEnd, D_MIN, D_MAX);
+  const cx = centerX(dc);
+  const base = baseHeight(dc) - 60;
+  const nx = 90;
+  const nt = 10;
+  const w = 2600;
+  const pos = new Float32Array(nx * nt * 3);
+  const col = new Float32Array(nx * nt * 3);
+  const rock = new THREE.Color(0x76808f);
+  const snow = new THREE.Color(0xf4f6fa);
+  const c = new THREE.Color();
+  let k = 0;
+  for (let i = 0; i < nx; i++) {
+    const x = cx - w / 2 + (i / (nx - 1)) * w;
+    const ridge = 1 - Math.abs(n1(i / 9) * 2 - 1);
+    const hgt = 320 + 380 * Math.pow(ridge, 1.5) + (n3(i / 3) - 0.5) * 50;
+    for (let j = 0; j < nt; j++) {
+      const t = j / (nt - 1);
+      const prof = t < 0.5 ? Math.sin((t / 0.5) * Math.PI / 2) : Math.cos(((t - 0.5) / 0.5) * Math.PI / 2);
+      const y = base + hgt * prof;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = -(dEnd + t * 500);
+      const snowAmt = smooth(0.45, 0.7, prof + (n3(i * 0.9 + j) - 0.5) * 0.25);
+      c.copy(rock).lerp(snow, snowAmt);
+      col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
+      k += 3;
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nt - 1; j++) {
+    const a = i * nt + j; const b = a + nt;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildMountains() {
   const group = new THREE.Group();
   const r = rng(4242);
+  // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { count: 30, dist: [300, 440], haze: 0.22, fog: true },
-    { count: 40, dist: [480, 700], haze: 0.5, fog: false },
+    { off: 230, depth: 300, h: [70, 230], wave: 140, step: 10, haze: 0.18, fog: true, rock: 0x5f6873 },
+    { off: 520, depth: 420, h: [160, 400], wave: 210, step: 14, haze: 0.45, fog: false, rock: 0x6d7684 },
+    { off: 950, depth: 600, h: [300, 640], wave: 300, step: 20, haze: 0.68, fog: false, rock: 0x7d8696 },
   ];
   const len = LINE.end + 600;
-  for (const L of layers) {
+  layers.forEach((L, li) => {
     // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: L.fog });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: L.fog });
     mat.color = new THREE.Color(0xffffff).lerp(HAZE, L.haze);
-    mat.emissive = HAZE.clone().multiplyScalar(L.haze * 0.6);
-    for (let i = 0; i < L.count; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const d = -350 + r() * len;
-      const x = centerX(d) + side * (LINE.half + L.dist[0] + r() * (L.dist[1] - L.dist[0]));
-      const rad = 80 + r() * 120;
-      const h = 130 + r() * 260;
-      const m = new THREE.Mesh(mountainGeometry(rad, h, r), mat);
-      m.position.set(x, baseHeight(clamp(d, D_MIN, D_MAX)) + h / 2 - 40, -d);
-      m.rotation.y = r() * Math.PI;
+    mat.emissive = HAZE.clone().multiplyScalar(L.haze * 0.55);
+    for (const side of [-1, 1]) {
+      const m = new THREE.Mesh(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)), mat);
+      m.frustumCulled = false;
       group.add(m);
     }
     // Nebelbänke tief zwischen den Bergen (weiche, breite Schleier)
-    if (L === layers[0]) {
+    if (li === 0) {
       // weiche, flache Ellipse, Alpha pro Pixel gesetzt
       const fogTex = canvasTexture(256, 64, (g, w, h) => {
         const img = g.createImageData(w, h);
@@ -1300,15 +1432,15 @@ function buildMountains() {
         group.add(sp);
       }
     }
-    // Abschluss hinten im Tal
-    for (let i = 0; i < 7; i++) {
-      const d = LINE.end + 450 + r() * 250;
-      const x = centerX(d) - 520 + i * 170 + r() * 60;
-      const h = 260 + r() * 220;
-      const m = new THREE.Mesh(mountainGeometry(150 + r() * 80, h, r), mat);
-      m.position.set(x, baseHeight(clamp(d, D_MIN, D_MAX)) + h / 2 - 60, -d);
-      group.add(m);
-    }
+  });
+  // Abschluss hinten im Tal: eine Querkette (gedreht), damit das Tal zu ist
+  {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
+    mat.color = new THREE.Color(0xffffff).lerp(HAZE, 0.55);
+    mat.emissive = HAZE.clone().multiplyScalar(0.3);
+    const end = new THREE.Mesh(endRangeGeometry(), mat);
+    end.frustumCulled = false;
+    group.add(end);
   }
   return group;
 }
