@@ -826,8 +826,8 @@ function recolorMaterial(mat, mask) {
           if (kind < 0.5) return base;
           float u = p.x + p.z * 0.6;
           if (kind < 1.5) {
-            float n = patNoise(p * 5.5) * 0.65 + patNoise(p * 13.0) * 0.35;
-            float m = patNoise(p * 4.0 + 7.3) * 0.65 + patNoise(p * 11.0 + 3.1) * 0.35;
+            float n = patNoise(p * 9.0) * 0.65 + patNoise(p * 21.0) * 0.35;
+            float m = patNoise(p * 7.5 + 7.3) * 0.65 + patNoise(p * 18.0 + 3.1) * 0.35;
             vec3 c = mix(base, base * 0.55, smoothstep(0.52, 0.56, n));
             return mix(c, mix(base, alt, 0.55), smoothstep(0.6, 0.64, m));
           }
