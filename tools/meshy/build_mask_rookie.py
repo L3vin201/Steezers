@@ -75,8 +75,12 @@ out[head & dark & ~((zt > 0.02) & (yt > 1.5))] = 5  # dunkler Helm/Band hinten
 lens = out == 6
 if lens.any():
   ly0, ly1 = np.percentile(yt[lens], 2), np.percentile(yt[lens], 98)
-  out[head & white & (zt > 0.0) & (yt > ly0 - 0.035) & (yt < ly1 + 0.035)] = 7
+  out[head & white & (zt > 0.1) & (yt > ly0 - 0.035) & (yt < ly1 + 0.035)] = 7
 out[(R_('head', 'neck')) & warm & (lum > 0.45)] = 8
+# Vertiefung hinten am Helm: dunkel bemalt, wirkte als schwarzes Viereck.
+# Eigene Zone 9 = Helmfarbe ohne die dunkle Bemalung (flach)
+recess = head & (zt < -0.08) & (yt > 1.47) & (yt < 1.62) & (np.abs(xt) < 0.075) & (lum < 0.5)
+out[recess] = 9
 # Jacke: oben (Arme, Rumpf, Kapuze/Kragen)
 jacket = on & ~head & (yt >= HEM) & ~R_('hand') & ~warm
 jacket |= hood
@@ -105,8 +109,8 @@ out[hem] = 1
 out[band & ~hem] = 3
 lin = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4)
 L = lin @ np.array([0.2126, 0.7152, 0.0722])
-ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 9)]
-print({k: int((out == k).sum()) for k in range(9)})
+ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 10)]
+print({k: int((out == k).sum()) for k in range(10)})
 for it in range(4):
   empty = (reg == 255) & (out == 0)
   for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):

@@ -791,7 +791,7 @@ function measureBoot(model, F, foot, footY) {
 const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.362, 0.0297, 0.8002, 0.6875];
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.3741, 0.0297, 0.816, 0.6875];
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 let _logoTex = null;
@@ -879,7 +879,9 @@ function recolorMaterial(mat, mask) {
         #ifdef USE_MAP
         {
           int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
-          if (sid > 0 && sid < ${SLOTS.length}) {
+          // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
+          if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
+          else if (sid > 0 && sid < ${SLOTS.length}) {
             float ref = slotRef[sid];
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
