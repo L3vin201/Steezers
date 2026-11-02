@@ -7,7 +7,7 @@
 // .is-fade-down (menu.css).
 // ==========================================================================
 
-export const FADE_SELECTOR = '.fr__list, .fr__results, .pt__body, .pk__grid, .pk-pop__body, .pk-rank--big, .boards, .receipt__list';
+export const FADE_SELECTOR = '.lk, .fr__list, .fr__results, .pt__body, .pk__grid, .pk-pop__body, .pk-rank--big, .boards, .receipt__list';
 
 function update(el) {
   const up = el.scrollTop > 2;

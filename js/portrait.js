@@ -84,6 +84,89 @@ function render(ids) {
   return renderer.domElement.toDataURL('image/png');
 }
 
+// --------------------------------------------------------------------------
+// Locker-Karten: dasselbe Outfit, je Teil anders gerahmt (Helm, Brille, Jacke …)
+// --------------------------------------------------------------------------
+const PART_W = 240;
+const PART_H = 180;
+let partStage = null;
+const partCache = new Map();
+// Rahmen je Teil: Gelenk, Blickrichtung (rad, 0 = von vorne), Abstand, Höhe
+const PARTS = {
+  helmet: { at: 'head', yaw: -0.6, dist: 0.75, dy: 0.12, ly: 0.08 },
+  goggles: { at: 'head', yaw: -0.25, dist: 0.5, dy: 0.06, ly: 0.07 },
+  skin: { at: 'head', yaw: 0.35, dist: 0.62, dy: 0.04, ly: 0.02 },
+  jacket: { at: 'torso', yaw: -0.45, dist: 1.55, dy: 0.12, ly: 0.12 },
+  jacketPrint: { at: 'torso', yaw: Math.PI - 0.35, dist: 1.45, dy: 0.12, ly: 0.12 },
+  gloves: { at: 'handR', yaw: -0.9, dist: 0.55, dy: 0.06, ly: 0 },
+  pants: { at: 'hips', yaw: -0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
+  pantsPrint: { at: 'hips', yaw: Math.PI - 0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
+  skis: { at: 'feet', yaw: -1.25, dist: 2.3, dy: 0.55, ly: 0 },
+};
+
+function partSetup() {
+  const canvas = document.createElement('canvas');
+  canvas.width = PART_W;
+  canvas.height = PART_H;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(PART_W, PART_H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xdfe9ff, 0xf3ece2, 0.9));
+  const key = new THREE.DirectionalLight(0xfff2e2, 2.2);
+  key.position.set(-1.5, 2.5, 2.5);
+  const rim = new THREE.DirectionalLight(0xbcd6ff, 1.1);
+  rim.position.set(2, 1.5, -2);
+  scene.add(key, rim);
+  const camera = new THREE.PerspectiveCamera(30, PART_W / PART_H, 0.05, 30);
+  const rig = buildRider(resolveOutfit({}));
+  scene.add(rig.root);
+  rig.root.rotation.y = Math.PI;
+  applyPose(rig, { ...basePose(), crouch: 0.12, lean: 0.06 });
+  syncRig(rig);
+  return { renderer, scene, camera, rig };
+}
+
+function renderPart(ids, part) {
+  if (!partStage) partStage = partSetup();
+  const { renderer, scene, camera, rig } = partStage;
+  applyOutfit(rig, resolveOutfit(ids));
+  syncRig(rig);
+  rig.root.updateMatrixWorld(true);
+  const f = PARTS[part];
+  const v = new THREE.Vector3();
+  if (f.at === 'feet') rig.root.getWorldPosition(v);
+  else if (f.at === 'handR') rig.arms.R.hand.getWorldPosition(v);
+  else rig[f.at].getWorldPosition(v);
+  // Fahrer schaut nach +z (umgedreht): Kamera kreist um den Punkt
+  camera.position.set(v.x + Math.sin(f.yaw) * f.dist, v.y + f.dy, v.z + Math.cos(f.yaw) * f.dist);
+  camera.lookAt(v.x, v.y + f.ly, v.z);
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+}
+
+/** Vorschaubild eines Teils im Outfit (Promise<dataURL|null>) */
+export function partPreview(ids = {}, part) {
+  if (!PARTS[part]) return Promise.resolve(null);
+  const key = `${part}:${keyOf(ids)}`;
+  if (!partCache.has(key)) {
+    if (partCache.size > 240) partCache.delete(partCache.keys().next().value);
+    const job = queue.then(modelsReady).then(() => {
+      try { return renderPart(ids, part); } catch (err) { return null; }
+    });
+    queue = job.catch(() => {});
+    partCache.set(key, job);
+  }
+  return partCache.get(key);
+}
+
 /** Profilbild für ein Outfit (Promise<dataURL>, null wenn WebGL fehlt) */
 export function portrait(ids = {}) {
   const key = keyOf(ids);
