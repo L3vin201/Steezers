@@ -231,6 +231,7 @@ export class Menu {
   }
 
   _onAction(action) {
+    if (this.replaying) return;
     if (this.introRunning) {
       this._endIntro();
       return;
@@ -384,6 +385,9 @@ export class Menu {
         break;
       case 'resume':
         this.resume();
+        break;
+      case 'replay':
+        this.openReplay();
         break;
       case 'restart':
       case 'again':
@@ -677,6 +681,25 @@ export class Menu {
     set('run-falls', String(s.falls));
     set('run-best', n(s.best));
     set('run-besttrick', s.bestTrick || '—');
+  }
+
+  /** Replay der letzten Sekunden (aus Pause oder Ergebnis) */
+  openReplay() {
+    if (this.busy || !this.opts.onReplay) return;
+    const origin = this.current === 'results' ? 'results' : 'pause';
+    for (const el of Object.values(this.screens)) el.hidden = true;
+    this.root.classList.remove('is-paused');
+    this.sceneEl.classList.remove('is-paused');
+    if (document.activeElement) document.activeElement.blur();
+    this.replaying = true;
+    audio.play('confirm');
+    const ok = this.opts.onReplay(origin);
+    if (!ok) {
+      this.replaying = false;
+      if (origin === 'results') { this.root.classList.add('is-paused'); this.sceneEl.classList.add('is-paused'); this._show('results'); }
+      else this.openPause(this.opts.stats ? this.opts.stats() : {});
+      this.confirm('Nothing to replay yet', { sub: 'Ride a few seconds first, then open the replay.', ok: 'OK' });
+    }
   }
 
   /** Pause schliessen; restart = Run neu starten */

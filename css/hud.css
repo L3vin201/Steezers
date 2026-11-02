@@ -575,3 +575,52 @@
   pointer-events: none;
 }
 .hud__note.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* --------------------------------------------------------------------------
+   Replay: Leiste unten, "Replay"-Marke oben links; mit H alles weg
+   -------------------------------------------------------------------------- */
+body.is-replay #hud,
+body.is-replay #ui .screen { display: none !important; }
+.replay { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: var(--f-mono); color: var(--snow); }
+.replay[hidden] { display: none; }
+.replay__tag {
+  position: absolute; top: 22px; left: 24px; display: flex; align-items: center; gap: 10px;
+  padding: 7px 14px 7px 12px; background: var(--ink); border-radius: 999px;
+  font: 400 20px/1 var(--f-display); letter-spacing: .04em; text-transform: uppercase;
+}
+.replay__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: replayDot 1.2s steps(2) infinite; }
+@keyframes replayDot { 50% { opacity: .25; } }
+.replay__bar {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(980px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px;
+  background: rgba(17, 17, 17, .88); border-radius: 14px; pointer-events: auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+}
+.replay__btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--signal); cursor: pointer; position: relative; }
+.replay__play::before { content: ''; position: absolute; left: 14px; top: 11px; border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent var(--snow); }
+.replay__play.is-playing::before { left: 12px; top: 12px; width: 4px; height: 14px; border: 0; background: var(--snow); box-shadow: 9px 0 0 var(--snow); }
+.replay__track { position: relative; flex: 1 1 220px; height: 26px; display: flex; align-items: center; }
+.replay__track::before { content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: rgba(242, 239, 232, .22); }
+.replay__fill { position: absolute; left: 0; height: 4px; border-radius: 2px; background: var(--signal); width: 0; }
+.replay__range { position: relative; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.replay__range::-webkit-slider-runnable-track { height: 26px; background: transparent; }
+.replay__range::-moz-range-track { height: 26px; background: transparent; }
+.replay__range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: 5px; border-radius: 50%; background: var(--snow); border: 3px solid var(--signal); }
+.replay__range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--snow); border: 3px solid var(--signal); }
+.replay__time { flex: none; min-width: 9ch; font-size: 12px; letter-spacing: .06em; font-variant-numeric: tabular-nums; opacity: .85; }
+.replay__group { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(242, 239, 232, .08); }
+.replay__chip {
+  padding: 6px 11px; border: 0; border-radius: 999px; background: transparent; color: var(--snow); cursor: pointer;
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+}
+.replay__chip:hover { background: rgba(242, 239, 232, .14); }
+.replay__chip.is-on { background: var(--snow); color: var(--ink); }
+.replay__chip--ghost { border: 1.5px solid rgba(242, 239, 232, .35); }
+.replay__chip--exit { margin-left: auto; background: var(--snow); color: var(--ink); }
+.replay__chip--exit:hover { background: var(--signal); color: var(--snow); }
+.replay__keys { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); white-space: nowrap; }
+.replay__keys b { color: var(--signal); font-weight: 600; }
+/* saubere Aufnahme: nur das Bild */
+body.is-replay-clean .replay > * { display: none; }
+body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
+@media (max-width: 760px) { .replay__keys { display: none; } }

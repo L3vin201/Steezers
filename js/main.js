@@ -233,6 +233,12 @@ async function boot() {
     onRestart: () => {
       game.restart();
     },
+    // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
+    onReplay: (origin) => game.replay.start(() => {
+      menu.replaying = false;
+      if (origin === 'results') menu.openResults(game.results());
+      else menu.openPause(game.stats());
+    }),
   });
 
   const renderer = createRenderer();
@@ -518,7 +524,9 @@ async function boot() {
     let focus;
     let fade;
     if (mode === 'game') {
-      if (!game.paused) {
+      if (game.replay.active) {
+        game.replay.update(dt, camera);
+      } else if (!game.paused) {
         const controls = input.gameControls();
         if (controls.pause && !menu.busy && menu.inGame) {
           // Esc / Start: Pause statt direkt raus
@@ -543,8 +551,8 @@ async function boot() {
         party.tick(dt, game);
         remotes.update(dt);
       } else if (remotes.list.size) remotes.clear();
-      focus = game.focus;
-      fade = game.fade;
+      focus = game.replay.active ? game.replay.focus : game.focus;
+      fade = game.replay.active ? 0 : game.fade;
     } else {
       menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
