@@ -2799,6 +2799,20 @@ export class Player {
         target.lel = lerp(target.lel, 0.5 - arch * 0.3, open);
         target.rel = lerp(target.rel, 0.45 - arch * 0.25, open);
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
+        // Cork (Flip mit seitlicher Drehung): zusammenziehen statt Layout –
+        // Knie zur Brust, Oberkörper rund, Arme eng um die Knie
+        const cork = flipK * Math.min(1, Math.abs(this.spinVel) / 3);
+        if (cork > 0) {
+          target.crouch = lerp(target.crouch, 0.6, cork);
+          target.tuckLegs = lerp(target.tuckLegs, 1.0, cork);
+          target.lean = lerp(target.lean, 0.45, cork);
+          target.legBack = lerp(target.legBack, 0, cork);
+          target.skiPitch = lerp(target.skiPitch, 0, cork);
+          target.lsx = lerp(target.lsx, 0.75, cork); target.rsx = lerp(target.rsx, 0.7, cork);
+          target.lsz = lerp(target.lsz, -0.3, cork); target.rsz = lerp(target.rsz, 0.3, cork);
+          target.lel = lerp(target.lel, 1.15, cork); target.rel = lerp(target.rel, 1.1, cork);
+          target.poleOff = lerp(target.poleOff, -1.3, cork);
+        }
       }
       // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
       if (this._popExt > 0.01) {
