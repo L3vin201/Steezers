@@ -1163,6 +1163,9 @@ function attachMixamo(rig) {
       a.pole.position.copy(g.sub(P(`${n}Hand`)).applyQuaternion(lq));
     } else if (S === 'L') a.pole.position.set(0.016, -0.11, 0.0);
     else a.pole.position.set(-0.008, -0.113, 0.004);
+    // linker Stock gespiegelt (wie echte Stöcke): Griff und Schlaufe liegen
+    // sonst auf der falschen Seite der Faust und stechen aus dem Fäustling
+    a.pole.scale.x = S === 'L' ? -1 : 1;
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
