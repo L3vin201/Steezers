@@ -1701,6 +1701,44 @@ function buildMountains() {
     foot.frustumCulled = false;
     foot.receiveShadow = false;
     group.add(foot);
+    // ein paar Baumgruppen auf dem Hang vor der Kette, damit er nicht leer wirkt
+    const fp = foot.geometry.attributes.position;
+    const tr = rng(777);
+    const NX = 64;
+    const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
+    const lists = TREE_VARIANTS.map(() => []);
+    const m4 = new THREE.Matrix4();
+    const qq = new THREE.Quaternion();
+    const sc = new THREE.Vector3();
+    const pp = new THREE.Vector3();
+    for (let g = 0; g < 70; g++) {
+      const j = 2 + Math.floor(Math.pow(tr(), 1.2) * 18);   // eher vorne am Hang
+      const i = 4 + Math.floor(tr() * (NX - 8));
+      const n = 3 + Math.floor(tr() * 9);
+      for (let k = 0; k < n; k++) {
+        const vi = j * NX + i + Math.round((tr() - 0.5) * 2);
+        const ang = tr() * Math.PI * 2;
+        const dist = Math.sqrt(tr()) * 22;
+        pp.set(fp.getX(vi) + Math.cos(ang) * dist, fp.getY(vi) - 0.8, fp.getZ(vi) + Math.sin(ang) * dist);
+        qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tr() * Math.PI * 2);
+        const s0 = 1.7 + tr() * 1.1;
+        sc.set(s0, s0 * (0.9 + tr() * 0.3), s0);
+        const v = tr() < 0.35 ? 2 : tr() < 0.5 ? 0 : 1;
+        lists[v].push(m4.compose(pp, qq, sc).clone());
+      }
+    }
+    lists.forEach((list, v) => {
+      if (!list.length) return;
+      // weit weg: kein Nebel (der würde sie weiss machen), dafür leichter Dunst
+      const far = treeMaterials()[TREE_VARIANTS[v].snow].mat.clone();
+      far.fog = false;
+      far.color = new THREE.Color(0xffffff).lerp(HAZE, 0.3);
+      far.emissive = HAZE.clone().multiplyScalar(0.08);
+      const inst = new THREE.InstancedMesh(geos[v], far, list.length);
+      list.forEach((mm, k) => inst.setMatrixAt(k, mm));
+      inst.frustumCulled = false;
+      group.add(inst);
+    });
   }
   {
     // Grosse Schneefläche unter allem: wo zwischen Gelände und Bergen sonst
