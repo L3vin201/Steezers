@@ -2689,28 +2689,31 @@ export class Player {
       }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
       if (Math.abs(this.spinVel) > 0.3) target.twist = THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55);
-      // Flip als Layout: gestreckt, aber locker – der Körper arbeitet mit der Drehung.
-      // ph: 0 aufrecht → 1 kopfüber. Kopfüber am meisten durchgebogen, Arme
-      // schwingen dabei von vorne-seitlich nach hinten-oben, Knie bleiben weich.
-      // Zum Aufrichten hin kommen Knie und Arme wieder etwas zusammen (Landung).
+      // Flip als Layout: der ganze Körper biegt sich wie eine Banane nach hinten
+      // (Hüfte vor, Kopf und Beine zurück, Knie leicht gebeugt), Arme weit
+      // offen. Keine feste Pose: t läuft pro Umdrehung von 0 bis 1, die
+      // Biegung wächst bis über Kopf und löst sich danach wieder. Zum Ende
+      // kommen Knie und Arme nach vorne (Landung vorbereiten).
       // Mit schnellem Spin dazu (Cork) bleiben die Arme näher am Körper.
       const flipK = Math.min(1, Math.abs(this.flipVel) / 2.5);
       if (flipK > 0) {
-        const ph = 0.5 - 0.5 * Math.cos(this.flip);
+        const t = ((Math.abs(this.flip) % TAU) + TAU) % TAU / TAU;
+        const arch = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 0.8);
+        const spot = THREE.MathUtils.smoothstep(t, 0.72, 0.98);   // Landung sehen
         const open = flipK * (1 - spinK * 0.6);
-        // kleine, ungleiche Bewegung der Arme: wirkt lebendig statt starr
-        const sway = Math.sin(this.flip * 1.5 + 0.6) * 0.12;
-        target.crouch = lerp(target.crouch, 0.2 - ph * 0.12, flipK);
-        target.tuckLegs = lerp(target.tuckLegs, 0.35 - ph * 0.22, flipK);
-        target.lean = lerp(target.lean, 0.06 - ph * 0.3, flipK);
-        target.legBack = lerp(target.legBack || 0, 0.06 + ph * 0.16, flipK);
-        target.lsx = lerp(target.lsx, 0.55 - ph * 0.6 + sway, open);
-        target.rsx = lerp(target.rsx, 0.45 - ph * 0.55 - sway, open);
-        target.lsz = lerp(target.lsz, -0.85 - ph * 0.4, open);
-        target.rsz = lerp(target.rsz, 0.95 + ph * 0.35, open);
-        target.lel = lerp(target.lel, 0.55 - ph * 0.25, open);
-        target.rel = lerp(target.rel, 0.45 - ph * 0.2, open);
-        target.poleOff = lerp(target.poleOff, -1.1 - ph * 0.2, flipK);
+        const sway = Math.sin(t * TAU * 1.5 + 0.6) * 0.1;
+        target.crouch = lerp(target.crouch, 0.12 + arch * 0.1 + spot * 0.2, flipK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.1 * (1 - arch) + spot * 0.35, flipK);
+        target.lean = lerp(target.lean, 0.05 - arch * 0.6 + spot * 0.25, flipK);
+        target.legBack = lerp(target.legBack || 0, 0.08 + arch * 0.5 - spot * 0.3, flipK);
+        target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.15, flipK);
+        target.lsx = lerp(target.lsx, 0.5 - arch * 0.85 + spot * 0.4 + sway, open);
+        target.rsx = lerp(target.rsx, 0.4 - arch * 0.8 + spot * 0.4 - sway, open);
+        target.lsz = lerp(target.lsz, -0.9 - arch * 0.5, open);
+        target.rsz = lerp(target.rsz, 0.95 + arch * 0.45, open);
+        target.lel = lerp(target.lel, 0.5 - arch * 0.3, open);
+        target.rel = lerp(target.rel, 0.45 - arch * 0.25, open);
+        target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
       }
       // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
       if (this._popExt > 0.01) {
