@@ -840,7 +840,7 @@ function recolorMaterial(mat, mask) {
         // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
         float logoMask(vec3 p) {
           vec2 uv;
-          if (p.z < -0.02) uv = vec2(0.5 - p.x / 0.44, (p.y - 1.06) / 0.11);
+          if (p.z < -0.02) uv = vec2(0.5 - p.x / 0.32, (p.y - 1.08) / 0.085);
           else if (p.z > 0.02) uv = vec2(0.5 + (p.x - 0.07) / 0.15, (p.y - 1.245) / 0.04);
           else return 0.0;
           if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
