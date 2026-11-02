@@ -804,7 +804,7 @@ export class Menu {
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row, .lk__pick');
       // Locker-Karte anklicken: aktiv setzen (Farben erscheinen darunter)
-      const lkEl = e.target.closest('.lk-card, .lk-opt, .lk-back');
+      const lkEl = e.target.closest('.lk-card, .lk-opt, .lk-back, .lk-random:not(.lk__redeem-go)');
       if (lkEl) {
         this._activate(lkEl);
         return;
