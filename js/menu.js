@@ -5,6 +5,7 @@
 // Maus-Hover setzt den Fokus, damit Tastatur und Maus sich nie streiten.
 // ==========================================================================
 
+import { renderNews } from './news.js';
 import { audio } from './audio.js';
 import { input, BINDINGS } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
@@ -436,6 +437,7 @@ export class Menu {
         this.openParks();
         break;
       case 'account':
+      case 'news':
       case 'party':
       case 'friends':
       case 'settings':
@@ -762,7 +764,8 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'friends' || name === 'party' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'friends' || name === 'party' || name === 'news' ? name : 'home';
+    if (name === 'news') renderNews(el.querySelector('#nw-feed'));
     if (name === 'party') this.partyView.refresh();
     if (name === 'friends') this.friendsView.refresh();
     if (name === 'builder') this.builderView.refresh();
