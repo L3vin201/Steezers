@@ -165,11 +165,11 @@ export function renderSfx(sr) {
 
   // --- Landung: dumpfer Schlag in den Schnee + Knirschen + Ski-Klatschen ----
   for (const [name, hard] of [['landSoft', 0], ['landHard', 1]]) {
-    variants(name, 4, (D) => {
+    variants(name, 6, (D) => {
       const len = 0.55 + hard * 0.25;
       const x = D.buf(len);
       // Körper: tiefes, kurzes Rauschen (Schnee verdichtet sich)
-      const thud = D.lp(D.lp(D.noiseEnv(len, 0.003, 0.06 + hard * 0.05), 220 + hard * 60), 260);
+      const thud = D.lp(D.lp(D.noiseEnv(len, 0.003, 0.05 + hard * 0.05 + D.r() * 0.03), 190 + hard * 60 + D.r() * 70), 260);
       D.add(x, thud, 5.5 + hard * 3);
       // Ski klatschen flach auf (kurz, hell)
       D.add(x, D.bp(D.noiseEnv(0.06, 0.0005, 0.008), 2400, 0.9), 0.5 + hard * 0.2, 0.004);
@@ -244,17 +244,18 @@ export function renderSfx(sr) {
   }
 
   // --- Absprung (Pop): Ski klacken, kurzer Luftzug ---------------------------
-  variants('pop', 3, (D) => {
+  variants('pop', 5, (D) => {
     const x = D.buf(0.3);
-    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.005), 2600, 1.4), 0.9);
-    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.004), 3100, 1.4), 0.7, 0.025);
+    const fp = 2300 + D.r() * 700;
+    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.005), fp, 1.4), 0.9);
+    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.004), fp * (1.12 + D.r() * 0.15), 1.4), 0.6 + D.r() * 0.3, 0.018 + D.r() * 0.015);
     D.add(x, D.lp(D.hp(D.noiseEnv(0.3, 0.04, 0.07), 500), 2500), 0.35); // Schnee stäubt
     D.add(x, D.lp(D.noiseEnv(0.1, 0.001, 0.02), 200), 1.2);
     return D.finish(x, 0.7, 0.05);
   });
 
   // --- Sturz: mehrere dumpfe Aufschläge, Knirschen, Rutschen -----------------
-  variants('crash', 3, (D) => {
+  variants('crash', 4, (D) => {
     const len = 1.6;
     const x = D.buf(len);
     const hits = [[0, 1], [0.28 + D.r() * 0.08, 0.6], [0.52 + D.r() * 0.1, 0.4], [0.78 + D.r() * 0.1, 0.22]];

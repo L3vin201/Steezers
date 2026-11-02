@@ -556,3 +556,22 @@
 .pboard .pboard__list li { padding: 3px 0; font-size: 11px; }
 .pboard .pboard__list b { font-size: 1rem; }
 .pboard .pboard__list li.is-riding .pboard__rank { color: var(--signal); opacity: 1; }
+
+/* Kurzer Hinweis oben in der Mitte (z. B. Grafik automatisch angepasst) */
+.hud__note {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--gutter) + 4px);
+  padding: 6px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--snow);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity .3s linear, transform .3s ease-out;
+  pointer-events: none;
+}
+.hud__note.is-on { opacity: 1; transform: translate(-50%, 0); }

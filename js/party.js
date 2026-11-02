@@ -17,7 +17,7 @@ import { lineById } from './lines.js';
 import { cleanSpec, toLine } from './parkbuilder.js';
 import { captureRig } from './remote.js';
 
-const HOST_TIMEOUT = 15000;     // ms ohne Host → Session vorbei
+const HOST_TIMEOUT = 10000;     // ms ohne Host (nach der Wackel-Zeit GRACE) → Session vorbei
 // Supabase lässt pro Spieler nur eine begrenzte Zahl Nachrichten pro Sekunde durch.
 // Wer darüber liegt, wird gedrosselt: seine Nachrichten kommen nicht mehr an.
 // Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.

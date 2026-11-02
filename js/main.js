@@ -453,6 +453,42 @@ async function boot() {
     game.chase.orbit(e.movementX * k, e.movementY * k);
   });
 
+  // --- Grafik automatisch (nur einmal, beim ersten Run) --------------------
+  // Läuft das Spiel zu langsam, eine Stufe runter. Nie, wenn die Grafik schon
+  // von Hand eingestellt wurde.
+  const AUTOQ_KEY = 'steezers.autoq.v1';
+  let autoQ = null;
+  try { if (!localStorage.getItem(AUTOQ_KEY)) autoQ = { t: 0, frames: 0, warm: 0 }; } catch (err) { /* */ }
+  const autoQDone = (why) => { autoQ = null; try { localStorage.setItem(AUTOQ_KEY, why); } catch (err) { /* */ } };
+  settings.subscribe((key) => { if ((key === 'quality' || key === null) && autoQ && !autoQ.applying) autoQDone('user'); });
+  const noteEl = document.getElementById('hud-note');
+  const showNote = (text) => {
+    if (!noteEl) return;
+    noteEl.textContent = text;
+    noteEl.classList.add('is-on');
+    setTimeout(() => noteEl.classList.remove('is-on'), 5000);
+  };
+  const autoQuality = (realDt) => {
+    if (!autoQ || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
+    // die ersten 2 s überspringen (Shader kompilieren, Laden)
+    if (autoQ.warm < 2) { autoQ.warm += realDt; return; }
+    autoQ.t += realDt;
+    autoQ.frames++;
+    if (autoQ.t < 5) return;
+    const fps = autoQ.frames / autoQ.t;
+    const q = settings.get('quality');
+    let next = null;
+    if (fps < 26 && q !== 'low') next = 'low';
+    else if (fps < 40 && q === 'high') next = 'mid';
+    else if (fps < 40 && q === 'mid') next = 'low';
+    if (next) {
+      autoQ.applying = true;
+      settings.set('quality', next);
+      showNote(`Graphics set to ${next === 'low' ? 'Low' : 'Medium'} for smoother riding · change it in Settings`);
+    }
+    autoQDone(next ? `auto-${next}` : 'ok');
+  };
+
   // --- Hauptschleife -----------------------------------------------------
   let last = performance.now();
   let elapsed = 0;
@@ -461,7 +497,8 @@ async function boot() {
   const texel = 110 / 2048;
 
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const realDt = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.05, realDt);
     last = now;
     elapsed += dt;
 
@@ -521,6 +558,8 @@ async function boot() {
 
     post.render(dt);
     input.endFrame();
+
+    autoQuality(realDt);
 
     // FPS-Anzeige
     fpsFrames++;

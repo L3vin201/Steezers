@@ -1014,6 +1014,7 @@ button {
 
 .fr__title { margin-bottom: 14px; }
 .fr__body { display: flex; flex-direction: column; min-height: 0; }
+.fr__body[hidden], .fr__gate[hidden] { display: none; }
 .fr__gate .card { margin-top: 6px; }
 
 .fr__search { margin-bottom: 6px; }
@@ -3602,3 +3603,10 @@ button {
 .is-fade-down { --fade-down: 34px; }
 .pk__grid.is-fade-up { --fade-up: 22px; }
 .pk__grid.is-fade-down { --fade-down: 46px; }
+
+/* Park-Seite leer: Hinweis + direkt zum Builder */
+.pk-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 20px; }
+.pk-empty p { margin: 0; }
+.pk-empty .mono { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.pk-empty__sub { max-width: 420px; font-size: 13px; line-height: 1.5; opacity: .85; }
+.pk-empty__go { width: min(320px, 100%); margin-top: 6px; }

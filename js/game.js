@@ -192,6 +192,8 @@ export class Game {
       skid: Math.max(player.skid, player.braking),
       rail: player.state === 'rail' ? player.rail.kind : null,
       air: player.state === 'air',
+      spin: player.state === 'air' ? player.spinVel : 0,
+      flip: player.state === 'air' ? player.flipVel : 0,
     });
 
     stats.frame(dt, player);
