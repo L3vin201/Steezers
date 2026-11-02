@@ -13,7 +13,7 @@ GLB = sys.argv[1]
 j, b, acc = load(GLB)
 p = j['meshes'][0]['primitives'][0]; A = p['attributes']
 uv = acc(A['TEXCOORD_0']); J = acc(A['JOINTS_0']); W = acc(A['WEIGHTS_0']); idx = acc(p['indices']).ravel()
-pos = acc(A['POSITION'])
+pos = acc(A['POSITION']); nrm = acc(A['NORMAL'])
 skin = j['skins'][0]
 par = {}
 for i, n in enumerate(j['nodes']):
@@ -32,6 +32,7 @@ bv = j['bufferViews'][j['images'][j['textures'][texi]['source']]['bufferView']]
 img = np.asarray(Image.open(io.BytesIO(b[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']])).convert('RGB')).astype(np.float32) / 255
 S = img.shape[0]
 reg = np.full((S, S), 255, np.uint8)
+nyt = np.zeros((S, S), np.float32); rt = np.zeros((S, S), np.float32)
 yt = np.zeros((S, S), np.float32); zt = np.zeros((S, S), np.float32); xt = np.zeros((S, S), np.float32)
 for t in idx.reshape(-1, 3):
   r = np.bincount(vr[t], minlength=len(REG)).argmax()
@@ -49,6 +50,7 @@ for t in idx.reshape(-1, 3):
   reg[ys[m], xs[m]] = r
   c = pos[t].mean(0)
   yt[ys[m], xs[m]] = c[1]; zt[ys[m], xs[m]] = c[2]; xt[ys[m], xs[m]] = c[0]
+  nyt[ys[m], xs[m]] = nrm[t][:, 1].mean(); rt[ys[m], xs[m]] = np.hypot(c[0], c[2])
 lum = img @ np.array([0.2126, 0.7152, 0.0722])
 lum = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))).astype(np.float32) / 255
 warm = (img[:, :, 0] - img[:, :, 2]) > 0.12
@@ -61,7 +63,9 @@ dark = lum < 0.33; grey = (lum >= 0.33) & (lum < 0.7); white = lum >= 0.7
 # Kopf: Haut, Brille, Helm. Kragen/Kapuze hängen auch am Kopfknochen:
 # unten am Kopf (unter dem Helm) und hinten am Nacken = Jacke
 HOOD = float(os.environ.get('HOOD', '1.465'))
-hood = R_('head', 'neck') & ~warm & (yt < HOOD + np.clip(-zt, 0, None) * 0.25)   # Kragen hinten etwas höher
+# Helm ist heller bemalt (~0.65) als der Kragen (~0.5): im Übergang entscheidet die Bemalung
+base = HOOD + np.clip(-zt, 0, None) * 0.25
+hood = R_('head', 'neck') & ~warm & (yt < base + 0.005) & ~((lum > 0.6) & (yt > base - 0.04))
 head = R_('head') & (yt > 1.38) & ~hood
 out[head & grey] = 5
 out[head & white] = 5
@@ -91,6 +95,14 @@ rad = np.hypot(xt - ax_x, zt - ax_z)
 RAD = float(os.environ.get('RAD', '0.095'))
 pants = on & (yt < HEM) & R_('leg', 'hips', 'foot') & ((yt >= BOOT) | ((rad > RAD) & (yt > 0.05) & R_('leg')))
 out[pants & ~warm & ~((yt < 0.2) & (lum > 0.66))] = 3   # weisser Schuh bleibt
+# Saum: Unterseite (Normale nach unten) und Aussenwand gehören zur Jacke,
+# der Hosenbund darunter zur Hose – unten ist die Jacke einfarbig
+band = on & ~R_('hand') & ~warm & (yt > HEM - 0.025) & (yt < HEM + 0.06)
+# unten ist die Jacke weiss bemalt, die Hose grau; die Unterseite des Saums
+# (Normale nach unten) gehört zur Jacke
+hem = band & ((lum > 0.68) | (nyt < -0.45))
+out[hem] = 1
+out[band & ~hem] = 3
 lin = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4)
 L = lin @ np.array([0.2126, 0.7152, 0.0722])
 ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 9)]
