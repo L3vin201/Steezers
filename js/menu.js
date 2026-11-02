@@ -1030,7 +1030,8 @@ export class Menu {
         this._lkImg(btn.querySelector('img'), { ...ids, [k]: btn.dataset.value }, btn.dataset.frame);
       }
       const k0 = c.sections[0][0];
-      edit.querySelector('.lk__edit-name').textContent = OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '');
+      const f0 = fixedBy(k0);
+      edit.querySelector('.lk__edit-name').textContent = f0 ? f0.name : OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '');
     }
     if (changed) {
       const saved = scr.querySelector('#lk-saved');
