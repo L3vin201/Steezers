@@ -402,6 +402,16 @@ export class Menu {
         audio.play('back');
         auth.signOut();
         break;
+      case 'acc-delete':
+        this.confirm('Delete your account?', {
+          sub: 'Your profile, stats, friends, parks and unlocked gear are deleted for good. This cannot be undone.',
+          ok: 'Delete',
+        }).then(async (yes) => {
+          if (!yes) return;
+          const ok = await auth.deleteAccount();
+          if (!ok) this.confirm('Could not delete right now', { sub: 'Please try again in a moment.', ok: 'OK' });
+        });
+        break;
       case 'builder':
         // Parks bauen nur mit Konto (Parks gehören dir und lassen sich teilen)
         if (!auth.signedIn) {

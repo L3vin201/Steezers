@@ -420,3 +420,21 @@ insert into public.exclusive_items (item) values ('headwear:pro') on conflict do
 -- direkt im Supabase SQL Editor anlegen, z. B.:
 --   insert into public.item_codes (code, items, max_uses, note) values
 --     ('MIUCH-XXXX-XXXX', array['jacketPrint:miuch', 'pantsPrint:miuch', 'headwear:miuch'], 1, 'Miuch-Set');
+
+
+-- ==========================================================================
+-- Konto löschen (Datenschutz): löscht den eigenen Auth-Benutzer. Alles, was
+-- mit "on delete cascade" daran hängt (Profil, Statistiken, Freundschaften,
+-- Parks, Partys, Freischaltungen), wird mitgelöscht.
+-- ==========================================================================
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+revoke all on function public.delete_my_account() from public;
+grant execute on function public.delete_my_account() to authenticated;
