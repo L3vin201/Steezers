@@ -1,5 +1,5 @@
 # Farbzonen-Maske für ein bemaltes Meshy/Mixamo-Modell bauen.
-#   python3 tools/meshy/build_mask.py assets/models/rider_meshy.glb
+#   python3 tools/meshy/build_mask.py <modell>.glb  (altes Modell "Alpine Sentinel"; neu: build_mask_rookie.py)
 # Schreibt <modell>_mask.png (Rotkanal = Zone, siehe SLOTS in js/player.js)
 # und gibt die Referenzhelligkeiten aus (→ SLOT_REF in js/player.js).
 # Zone = Farbe des Texels + Körperteil (Knochen der Dreiecke im UV-Raum).
