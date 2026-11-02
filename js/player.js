@@ -893,7 +893,8 @@ function recolorMaterial(mat, mask) {
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
             if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
-            else if (sid == 3) c = applyPattern(slotPat.y, c, mix(c, slotCol[2], 0.6), vBind);
+            // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
+            else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
         }
