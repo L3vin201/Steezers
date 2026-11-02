@@ -1500,51 +1500,92 @@ function noise1(seed) {
   };
 }
 
+/** 2D-Wertrauschen (0..1), kachelt nicht sichtbar */
+function noise2(seed) {
+  const r = rng(seed);
+  const perm = new Uint8Array(512);
+  const val = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { perm[i] = i; val[i] = r(); }
+  for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+  const h = (x, y) => val[perm[(perm[x & 255] + y) & 255]];
+  return (x, y) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    let fx = x - xi;
+    let fy = y - yi;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = h(xi, yi);
+    const b = h(xi + 1, yi);
+    const c = h(xi, yi + 1);
+    const d = h(xi + 1, yi + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+}
+
 /**
- * Bergkette als zusammenhängendes Band neben der Piste: Grat mit Gipfeln
- * und Sätteln (geripptes Rauschen), Flanken nach vorne und hinten, Fels an
- * steilen Stellen, Schnee auf flacheren und hohen. Weiche Normalen.
+ * Gebirgsrelief: geripptes Mehrlagen-Rauschen mit verzerrten Koordinaten
+ * (Domain Warp). Ergibt scharfe Grate, Gipfel, Sättel und Rinnen in beide
+ * Richtungen – keine senkrechten "Vorhang"-Streifen. 0..~1
+ */
+function alpineRelief(n, x, y) {
+  const wx = x + (n(x * 0.4 + 3.1, y * 0.4 + 9.7) - 0.5) * 1.2;
+  const wy = y + (n(x * 0.4 + 21.4, y * 0.4 + 1.3) - 0.5) * 1.2;
+  // grobe Form: breite Massive (weiches Rauschen)
+  let massif = 0;
+  let amp = 0.5;
+  let f = 0.45;
+  for (let o = 0; o < 3; o++) { massif += amp * n(wx * f + o * 31.7, wy * f + o * 13.3); f *= 2.0; amp *= 0.5; }
+  massif = clamp((massif - 0.08) / 0.55, 0, 1);
+  // Grate und Rinnen: geripptes Rauschen, nur auf den Massiven
+  let ridge = 0;
+  amp = 0.5;
+  f = 1.1;
+  let weight = 1;
+  for (let o = 0; o < 4; o++) {
+    let v = 1 - Math.abs(n(wx * f + o * 17.3, wy * f + o * 5.1) * 2 - 1);
+    v = v * v * weight;
+    weight = clamp(v * 1.8, 0, 1);
+    ridge += v * amp;
+    f *= 2.15;
+    amp *= 0.45;
+  }
+  const v = massif * (0.62 + 0.55 * ridge);
+  return Math.pow(v, 1.25);
+}
+
+/**
+ * Bergkette als Höhenfeld neben der Piste (eine Seite). aAlt = Höhe über dem
+ * Fuss relativ zur Kette (0..1), der Shader legt damit Schnee und Dunst fest.
  */
 function rangeGeometry(side, opt, seed) {
-  const n1 = noise1(seed);
-  const n2 = noise1(seed + 7);
-  const n3 = noise1(seed + 13);
+  const n = noise2(seed);
+  const n1 = noise1(seed + 7);
   const d0 = -420;
   const d1 = LINE.end + 780;
   const stepD = opt.step;
   const nd = Math.ceil((d1 - d0) / stepD) + 1;
-  const nt = 22;
+  const nt = 36;
   const pos = new Float32Array(nd * nt * 3);
-  const col = new Float32Array(nd * nt * 3);
-  const crest = new Float32Array(nd);
-  // Grat aus mehreren Lagen gerippten Rauschens: grosse Gipfel, dazwischen
-  // Zacken und Scharten (wirkt felsig statt rund)
-  const ridged = (x) => 1 - Math.abs(n1(x) * 2 - 1);
-  for (let i = 0; i < nd; i++) {
-    const d = d0 + i * stepD;
-    const u = d / opt.wave;
-    const r1 = Math.pow(ridged(u), 2.2);
-    const r2 = Math.pow(ridged(u * 2.7 + 11), 1.6);
-    const r3 = ridged(u * 7.3 + 5);
-    const big = n2(u * 0.3);
-    crest[i] = opt.h[0] + (opt.h[1] - opt.h[0]) * (0.18 * big + 0.62 * r1 + 0.15 * r2 + 0.05 * r3);
-  }
+  const alt = new Float32Array(nd * nt);
   let k = 0;
   for (let i = 0; i < nd; i++) {
     const d = d0 + i * stepD;
     const dc = clamp(d, D_MIN, D_MAX);
     const base = baseHeight(dc) - 50;
     const cx = centerX(dc);
+    const massif = 0.5 + 0.5 * n1(d / opt.wave * 0.33);
     for (let j = 0; j < nt; j++) {
       const t = j / (nt - 1);
-      // Querschnitt: Flanke vorne, Grat bei 0.5, Rückseite; fast gerade Flanken
-      const tt = t < 0.5 ? t / 0.5 : (1 - t) / 0.5;
-      const prof = Math.pow(tt, 0.85);
-      // Rippen und Rinnen in den Flanken (2D-Rauschen aus zwei 1D-Lagen)
-      const rib = ((n3(d / 23 + j * 1.3) - 0.5) * 0.3 + (n2(d / 9 + j * 2.1) - 0.5) * 0.12) * Math.sin(Math.PI * t);
-      const y = base + crest[i] * Math.max(0, prof + rib);
-      const x = cx + side * (LINE.half + opt.off + t * opt.depth + (n2(d / 90 + t * 3) - 0.5) * 50);
-      pos[k] = x; pos[k + 1] = y; pos[k + 2] = -d;
+      const lat = opt.off + t * opt.depth;
+      // Querschnitt: vorne aus dem Tal, Hauptkamm bei ~40 %, hinten abfallend
+      const env = Math.pow(Math.sin(Math.PI * Math.pow(t, 0.7)), 0.75);
+      const rel = alpineRelief(n, d / opt.wave, lat / opt.wave);
+      const hgt = (opt.h[0] * 0.45 + opt.h[1] * massif * rel * 1.55) * env;
+      const x = cx + side * (LINE.half + lat + (n1(d / 90 + t * 3) - 0.5) * 40);
+      pos[k] = x; pos[k + 1] = base + hgt; pos[k + 2] = -d;
+      alt[i * nt + j] = clamp(hgt / opt.h[1], 0, 1);
       k += 3;
     }
   }
@@ -1559,29 +1600,137 @@ function rangeGeometry(side, opt, seed) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aAlt', new THREE.BufferAttribute(alt, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  // Farben: Fels an steilen Flanken, Schnee oben und auf flachen Stellen
-  const nrm = geo.attributes.normal;
-  const rock = new THREE.Color(opt.rock);
-  const rockDark = rock.clone().multiplyScalar(0.85);
-  const snow = new THREE.Color(0xf4f6fa);
-  const c = new THREE.Color();
-  for (let v = 0; v < nd * nt; v++) {
-    const i = Math.floor(v / nt);
-    const y = pos[v * 3 + 1];
-    const base = baseHeight(clamp(d0 + i * stepD, D_MIN, D_MAX)) - 50;
-    const hRel = (y - base) / Math.max(1, opt.h[1]);
-    const ny = nrm.getY(v);
-    const wob = (n3(v * 0.37) - 0.5) * 0.16;
-    // Schneegrenze nach Höhe; steile Wände bleiben Fels, flache Stellen weiss
-    const line = smooth(0.32, 0.5, hRel + wob);
-    const flat = smooth(0.55, 0.8, ny);
-    const snowAmt = Math.max(line * smooth(0.25, 0.5, ny + 0.1), flat * 0.9);
-    c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
-    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+  return geo;
+}
+
+/**
+ * Material der Berge: Fels und Schnee pro Pixel (Schnee auf flacheren
+ * Stellen, ausgefranste Grenze, Felsschichten), dazu Luftperspektive nach
+ * Entfernung in der Nebelfarbe der Stimmung. foot: unten in den Hang davor
+ * überblenden (Querkette am Talende).
+ */
+function mountainMaterial({ rock = 0x6c7179, foot = 0 } = {}) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false });
+  const uniforms = {
+    uRock: { value: new THREE.Color(rock) },
+    uSnow: { value: new THREE.Color(0xf2f5f9) },
+    uHaze: { value: HAZE.clone() },
+    uHazeK: { value: 0.00024 },
+    uFoot: { value: veilColor() },
+    uFootAmt: { value: foot },
+  };
+  mat.customProgramCacheKey = () => 'mountain';
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aAlt;\nvarying float vAlt;\nvarying vec3 vMW;\nvarying vec3 vMN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvAlt = aAlt;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvMN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform vec3 uRock; uniform vec3 uSnow; uniform vec3 uHaze; uniform float uHazeK;
+        uniform vec3 uFoot; uniform float uFootAmt;
+        varying float vAlt; varying vec3 vMW; varying vec3 vMN;
+        float mhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float mnoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mhash(i), mhash(i + vec2(1.0, 0.0)), f.x), mix(mhash(i + vec2(0.0, 1.0)), mhash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float mfbm(vec2 p) {
+          float v = 0.0; float a = 0.5;
+          for (int i = 0; i < 4; i++) { v += a * mnoise(p); p = p * 2.07 + vec2(5.3, 1.7); a *= 0.5; }
+          return v;
+        }`)
+      .replace('#include <color_fragment>', `
+        {
+          vec3 N = normalize(vMN);
+          vec2 q = vMW.xz;
+          float big = mfbm(q * 0.005);
+          float mid = mfbm(q * 0.028 + vec2(0.0, vMW.y * 0.03));
+          float fine = mnoise(q * 0.14 + vMW.y * 0.09);
+          // Schnee hält auf flacheren Stellen, oben etwas mehr; Grenze ausgefranst
+          float sn = smoothstep(0.42, 0.6, N.y + (big - 0.5) * 0.28 + (mid - 0.5) * 0.36 + vAlt * 0.12);
+          // auch in steilen Wänden: Schneebänder auf Felsstufen und Schnee in Rinnen
+          float ledge = smoothstep(0.66, 0.88, 0.5 + 0.5 * sin(vMW.y * 0.13 + mid * 9.0 + big * 5.0)) * smoothstep(0.42, 0.68, mfbm(q * 0.045 + 3.7));
+          float gully = smoothstep(0.58, 0.76, mfbm(vec2(vMW.x + vMW.z, vMW.y * 0.35) * 0.02 + big));
+          sn = max(sn, max(ledge * 0.85, gully * 0.9) * smoothstep(0.08, 0.3, N.y));
+          // Fels: Gesteinsschichten, Flecken, leicht warm getönt
+          float strata = 0.5 + 0.5 * sin(vMW.y * 0.11 + mid * 6.0);
+          vec3 rock = uRock * (0.55 + 0.45 * strata) * (0.75 + 0.5 * fine);
+          rock = mix(rock, rock * vec3(1.08, 1.0, 0.9), big);
+          vec3 snow = uSnow * (0.92 + 0.08 * fine);
+          vec3 col = mix(rock, snow, sn);
+          diffuseColor.rgb = col;
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          // Feinrelief pro Pixel: Rippen und Rinnen fangen das Licht ein
+          vec2 q = vMW.xz * 0.04 + vec2(vMW.y * 0.025, -vMW.y * 0.015);
+          float e = 0.3;
+          float h0 = mfbm(q);
+          float hx = mfbm(q + vec2(e, 0.0));
+          float hz = mfbm(q + vec2(0.0, e));
+          vec3 dW = vec3(h0 - hx, 0.0, h0 - hz) * 2.6;
+          normal = normalize(normal + (viewMatrix * vec4(dW, 0.0)).xyz);
+        }`)
+      .replace('#include <tonemapping_fragment>', `
+        {
+          float dist = length(vMW - cameraPosition);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-dist * uHazeK));
+          // Fuss der Querkette: nach dem Licht in den Hang davor überblenden
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uFoot, (1.0 - smoothstep(0.0, 0.22, vAlt)) * uFootAmt);
+        }
+        #include <tonemapping_fragment>`);
+  };
+  return mat;
+}
+
+/** Querkette am Talende (von links nach rechts über das Tal), als Höhenfeld */
+function endRangeGeometry() {
+  const n = noise2(5150);
+  const n1 = noise1(5157);
+  const dEnd = LINE.end + 620;
+  const dc = clamp(dEnd, D_MIN, D_MAX);
+  const cx = centerX(dc);
+  const base = baseHeight(dc) - 60;
+  const nx = 240;
+  const nt = 34;
+  const w = 3000;
+  const depth = 650;
+  const hMax = 430;
+  const wave = 270;
+  const pos = new Float32Array(nx * nt * 3);
+  const alt = new Float32Array(nx * nt);
+  let k = 0;
+  for (let i = 0; i < nx; i++) {
+    const x = cx - w / 2 + (i / (nx - 1)) * w;
+    const massif = 0.55 + 0.45 * n1(x / wave * 0.35 + 4);
+    for (let j = 0; j < nt; j++) {
+      const t = j / (nt - 1);
+      const env = Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7);
+      const rel = alpineRelief(n, x / wave, (t * depth) / wave + 7);
+      const hgt = (70 + hMax * massif * rel * 1.35) * env;
+      pos[k] = x;
+      pos[k + 1] = base + hgt;
+      pos[k + 2] = -(dEnd + t * depth);
+      alt[i * nt + j] = clamp(hgt / hMax, 0, 1);
+      k += 3;
+    }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const idx = [];
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nt - 1; j++) {
+    const a = i * nt + j; const b = a + nt;
+    // Reihenfolge so, dass die Normalen nach oben/zum Tal zeigen
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aAlt', new THREE.BufferAttribute(alt, 1));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -1592,72 +1741,6 @@ function rangeGeometry(side, opt, seed) {
 function veilColor() {
   const lum = 0.2126 * HAZE.r + 0.7152 * HAZE.g + 0.0722 * HAZE.b; // linear
   return HAZE.clone().lerp(new THREE.Color(0xf3f5f8), clamp(lum, 0, 1) * 0.45);
-}
-
-/** Querkette am Talende (von links nach rechts über das Tal) */
-function endRangeGeometry() {
-  const n1 = noise1(5150);
-  const n2 = noise1(5157);
-  const n3 = noise1(5163);
-  const ridged = (x) => 1 - Math.abs(n1(x) * 2 - 1);
-  const dEnd = LINE.end + 620;
-  const dc = clamp(dEnd, D_MIN, D_MAX);
-  const cx = centerX(dc);
-  const base = baseHeight(dc) - 60;
-  const nx = 220;
-  const nt = 18;
-  const w = 3000;
-  const hMax = 520;
-  const pos = new Float32Array(nx * nt * 3);
-  const crest = [];
-  for (let i = 0; i < nx; i++) {
-    const u = i / 22;
-    crest.push(150 + (hMax - 150) * (0.3 * n2(u * 0.35) + 0.5 * Math.pow(ridged(u), 1.5) + 0.14 * Math.pow(ridged(u * 2.7 + 9), 1.3) + 0.06 * ridged(u * 7 + 3)));
-  }
-  let k = 0;
-  for (let i = 0; i < nx; i++) {
-    const x = cx - w / 2 + (i / (nx - 1)) * w;
-    for (let j = 0; j < nt; j++) {
-      const t = j / (nt - 1);
-      const tt = t < 0.45 ? t / 0.45 : (1 - t) / 0.55;
-      const rib = ((n3(i / 4 + j * 1.3) - 0.5) * 0.3 + (n2(i * 0.9 + j * 2.1) - 0.5) * 0.1) * Math.sin(Math.PI * t);
-      pos[k] = x;
-      pos[k + 1] = base + crest[i] * Math.max(0, Math.pow(tt, 0.85) + rib);
-      pos[k + 2] = -(dEnd + t * 600);
-      k += 3;
-    }
-  }
-  const idx = [];
-  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nt - 1; j++) {
-    const a = i * nt + j; const b = a + nt;
-    idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const nrm = geo.attributes.normal;
-  const col = new Float32Array(nx * nt * 3);
-  const rock = new THREE.Color(0x7d8794);
-  const rockDark = rock.clone().multiplyScalar(0.85);
-  const snow = new THREE.Color(0xf4f6fa);
-  // Fuss der Kette in der Farbe des Schneehangs davor (weicher Übergang)
-  // (in der Nebelfarbe der Stimmung, sonst leuchtet er nachts weiss)
-  const lowHaze = veilColor();
-  const c = new THREE.Color();
-  for (let v = 0; v < nx * nt; v++) {
-    const hRel = (pos[v * 3 + 1] - base) / hMax;
-    const ny = Math.abs(nrm.getY(v));
-    const wob = (n3(v * 0.37) - 0.5) * 0.16;
-    const line = smooth(0.26, 0.42, hRel + wob);
-    const snowAmt = Math.max(line * smooth(0.2, 0.45, ny + 0.1), smooth(0.5, 0.75, ny) * 0.95);
-    c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
-    // Talnebel: unten liegt mehr Luft dazwischen, der Fuss der Kette wird heller
-    c.lerp(lowHaze, (1 - smooth(0.0, 0.32, hRel)) * 0.9);
-    col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
 }
 
 /**
@@ -1792,16 +1875,14 @@ function buildMountains() {
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x6b7480 },
-    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x76808c },
-    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x828b97 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x3d4047 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x41444b },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x464950 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
-    // Dunst: Farben zum Himmel hin mischen (bei fog:false manuell)
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: L.fog, flatShading: li === 0 });
-    mat.color = new THREE.Color(0xffffff).lerp(HAZE, L.haze);
-    mat.emissive = HAZE.clone().multiplyScalar(0.12 + L.haze * 0.55); // Schattenseiten nicht schwarz
+    // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
+    const mat = mountainMaterial({ rock: L.rock });
     for (const side of [-1, 1]) {
       const m = new THREE.Mesh(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)), mat);
       m.frustumCulled = false;
@@ -1841,9 +1922,7 @@ function buildMountains() {
   });
   // Abschluss hinten im Tal: eine Querkette (gedreht), damit das Tal zu ist
   {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
-    mat.color = new THREE.Color(0xffffff).lerp(HAZE, 0.32);
-    mat.emissive = HAZE.clone().multiplyScalar(0.32);
+    const mat = mountainMaterial({ rock: 0x41444b, foot: 0.9 });
     const end = new THREE.Mesh(endRangeGeometry(), mat);
     end.frustumCulled = false;
     group.add(end);
