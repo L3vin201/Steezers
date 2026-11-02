@@ -72,6 +72,26 @@ export const OUTFIT_OPTIONS = {
       { id: 'burgundy', name: 'Burgundy', color: CLOTH.burgundy },
     ],
   },
+  // Muster: kind = Nummer im Shader (player.js, applyPattern)
+  jacketPrint: {
+    label: 'Jacket print',
+    options: [
+      { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
+      { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
+      { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
+      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
+      { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
+    ],
+  },
+  pantsPrint: {
+    label: 'Pants print',
+    options: [
+      { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
+      { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
+      { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
+      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
+    ],
+  },
   headwear: {
     label: 'Helmet',
     options: [
@@ -127,6 +147,8 @@ const DEFAULT = {
   skin: 'fair',
   jacket: 'bone',
   pants: 'charcoal',
+  jacketPrint: 'solid',
+  pantsPrint: 'solid',
   headwear: 'helmet-ink',
   goggles: 'gold',
   gloves: 'ink',

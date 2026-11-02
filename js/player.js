@@ -796,15 +796,49 @@ const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.362, 0.0297, 0.8002, 0.6875]
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
+  // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
+  cols.pattern = new THREE.Vector2(0, 0);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
     sh.uniforms.slotCol = { value: cols };
     sh.uniforms.slotRef = { value: SLOT_REF };
+    sh.uniforms.slotPat = { value: cols.pattern };
+    // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
+    // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
-        uniform float slotRef[${SLOTS.length}];`)
+        uniform float slotRef[${SLOTS.length}];
+        uniform vec2 slotPat;
+        varying vec3 vBind;
+        float patHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float patNoise(vec3 p) {
+          vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(patHash(i), patHash(i + vec3(1, 0, 0)), f.x), mix(patHash(i + vec3(0, 1, 0)), patHash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(patHash(i + vec3(0, 0, 1)), patHash(i + vec3(1, 0, 1)), f.x), mix(patHash(i + vec3(0, 1, 1)), patHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
+        // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo, 4 Verlauf
+        vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
+          if (kind < 0.5) return base;
+          float u = p.x + p.z * 0.6;
+          if (kind < 1.5) {
+            float n = patNoise(p * 5.5) * 0.65 + patNoise(p * 13.0) * 0.35;
+            float m = patNoise(p * 4.0 + 7.3) * 0.65 + patNoise(p * 11.0 + 3.1) * 0.35;
+            vec3 c = mix(base, base * 0.55, smoothstep(0.52, 0.56, n));
+            return mix(c, mix(base, alt, 0.55), smoothstep(0.6, 0.64, m));
+          }
+          if (kind < 2.5) return mix(base, alt, step(0.62, fract(p.y * 9.0)));
+          if (kind < 3.5) {
+            float a = step(0.5, fract(u * 6.5));
+            float b = step(0.5, fract(p.y * 6.5));
+            return base * (1.0 - 0.28 * (a + b));
+          }
+          return mix(alt, base, smoothstep(0.85, 1.3, p.y));
+        }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         {
@@ -814,7 +848,10 @@ function recolorMaterial(mat, mask) {
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
             float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
-            diffuseColor.rgb = slotCol[sid] * s;
+            vec3 c = slotCol[sid];
+            if (sid == 1) c = applyPattern(slotPat.x, c, slotCol[2], vBind);
+            else if (sid == 3) c = applyPattern(slotPat.y, c, mix(c, slotCol[2], 0.6), vBind);
+            diffuseColor.rgb = c * s;
           }
         }
         #endif`);
@@ -1462,6 +1499,7 @@ export function applyOutfit(rig, o) {
     C[6].setHex(o.goggles.color);
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
+    if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0);
   }
 }
 
