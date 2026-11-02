@@ -816,12 +816,14 @@ function cowTexture() {
   for (let i = 0; i < 9; i++) {
     const cx = rnd() * 512;
     const cy = rnd() * 512;
-    const r = 34 + rnd() * 46;
+    const r = 34 + rnd() * 40;
+    const ph = rnd() * 6.28;
+    // weicher, runder Fleck (wenige, sanfte Ausbuchtungen)
     g.beginPath();
-    for (let a = 0; a <= 24; a++) {
-      const t = (a / 24) * Math.PI * 2;
-      const rr = r * (0.7 + 0.45 * Math.sin(t * 3 + i) * Math.cos(t * 2 - i * 0.7) + rnd() * 0.12);
-      g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(t) * rr * 1.25, cy + Math.sin(t) * rr);
+    for (let a = 0; a <= 48; a++) {
+      const t = (a / 48) * Math.PI * 2;
+      const rr = r * (0.86 + 0.16 * Math.sin(t * 2 + ph) + 0.08 * Math.cos(t * 3 - ph * 1.7));
+      g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(t) * rr * 1.3, cy + Math.sin(t) * rr);
     }
     g.fill();
   }
@@ -936,8 +938,8 @@ function recolorMaterial(mat, mask) {
           if (kind < 0.5 || (kind > 4.5 && kind < 5.5)) return base;
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
           if (kind > 6.5) {
-            float cn = patNoise(p * vec3(4.4, 3.2, 4.4) + 11.0) * 0.72 + patNoise(p * 11.0 + 2.0) * 0.28;
-            return mix(vec3(0.86), vec3(0.022), smoothstep(0.555, 0.58, cn));
+            float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
+            return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
           }
           float u = p.x + p.z * 0.6;
           if (kind < 1.5) {

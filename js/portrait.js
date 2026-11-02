@@ -148,7 +148,9 @@ function renderPart(ids, part) {
   applyOutfit(rig, resolveOutfit(ids));
   syncRig(rig);
   rig.root.updateMatrixWorld(true);
-  const f = PARTS[part];
+  // Kuhkopf: Brille und Gesicht stecken darin – den Kopf von aussen zeigen
+  const cow = resolveOutfit(ids).headwear.type === 'cowhead';
+  const f = PARTS[cow && (part === 'goggles' || part === 'skin') ? 'helmet' : part];
   const v = new THREE.Vector3();
   if (f.at === 'feet') rig.root.getWorldPosition(v);
   else if (f.at === 'handR') rig.arms.R.hand.getWorldPosition(v);
