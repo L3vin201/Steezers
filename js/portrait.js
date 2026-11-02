@@ -98,10 +98,10 @@ const PARTS = {
   skin: { at: 'head', yaw: 0.35, dist: 0.62, dy: 0.04, ly: 0.02 },
   jacket: { at: 'torso', yaw: -0.45, dist: 1.55, dy: 0.12, ly: 0.12 },
   jacketPrint: { at: 'torso', yaw: Math.PI - 0.35, dist: 1.45, dy: 0.12, ly: 0.12 },
-  gloves: { at: 'handR', yaw: -1.5, dist: 0.42, dy: 0.04, ly: -0.02 },
+  gloves: { at: 'handR', yaw: -0.35, dist: 0.36, dy: 0.08, ly: -0.04 },
   pants: { at: 'hips', yaw: -0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
   pantsPrint: { at: 'hips', yaw: Math.PI - 0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
-  skis: { at: 'feet', yaw: -1.25, dist: 2.3, dy: 0.55, ly: 0 },
+  skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
 };
 
 function partSetup() {
