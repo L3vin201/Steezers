@@ -75,12 +75,17 @@ export class Replay {
     this.count = 0;
     this.head = 0;
     this._acc = 0;
+    this._warm = 0;
   }
 
   /** Jedes Spielbild aufrufen (nach dem Fahrer-Update) */
   record(dt) {
     if (this.active) return;
     if (!this.nodes || this.player.rig.root !== this.nodes[0]) this._setup();
+    // die ersten Bilder nach dem Start auslassen: der Fahrer blendet dort noch
+    // in seine Pose (sonst beginnt das Replay mit einem Ruck)
+    this._warm = (this._warm || 0) + dt;
+    if (this._warm < 0.25) return;
     this._acc += dt;
     if (this._acc < 1 / RATE && this.count > 0) return;
     this._acc = Math.min(this._acc - 1 / RATE, 1 / RATE);
@@ -165,7 +170,7 @@ export class Replay {
     this.active = true;
     this.playing = true;
     this.speedIdx = 0;
-    this.t = Math.max(0, this.count - 1 - RATE * 20);   // die letzten 20 s
+    this.t = 0;   // vom Start des Runs (bzw. vom ältesten Bild, wenn der Run länger als 60 s ist)
     this._camInit = false;
     this._tvAnchor = null;
     // Zustand jetzt merken, beim Verlassen wiederherstellen
