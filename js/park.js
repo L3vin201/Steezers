@@ -390,38 +390,22 @@ function snowMaterial(bump, { corduroy = false } = {}) {
   mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : 'snow-plain');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nattribute float pisteU;\nvarying float vPiste;\nvarying float vPisteU;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPiste = pisteMask;\nvPisteU = pisteU;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nvarying float vPiste;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPiste = pisteMask;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vSnowWorld;
         varying float vPiste;
-        varying float vPisteU;
         float snowHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec3 w = vSnowWorld;
           ${corduroy ? `
-          // Kordsamt der Pistenmaschine: Rillen quer zur Pistenbreite (folgen der
-          // Kurve der Piste), Bahnen mit leicht anderer Helligkeit und feiner
-          // Naht dazwischen. In der Ferne weich ausgeblendet (kein Flimmern).
-          float piste = vPiste;
-          float u = vPisteU;
-          float ru = u / 0.18;
-          float fw = fwidth(ru);
-          float camD = length(w - cameraPosition);
-          float rf = (1.0 - smoothstep(0.25, 0.7, fw)) * (1.0 - smoothstep(22.0, 55.0, camD));
-          float saw = fract(ru);
-          // asymmetrisches Profil: weiche Kuppe, scharfe Kante (wie Licht von der Seite)
-          float ridge = smoothstep(0.0, 0.65, saw) * (1.0 - smoothstep(0.82, 1.0, saw));
-          float lu = u / 5.6 + 0.5;
-          float laneId = floor(lu);
-          float laneShade = snowHash(vec2(laneId, 3.1)) - 0.5;
-          float lf = fract(lu);
-          float lfw = fwidth(lu);
-          float seam = 1.0 - smoothstep(0.0, max(0.012, lfw * 1.5), min(lf, 1.0 - lf));
-          float lfade = 1.0 - smoothstep(0.08, 0.3, lfw);
-          diffuseColor.rgb *= 1.0 - piste * (rf * (0.07 - 0.07 * ridge) + lfade * (0.025 * laneShade + 0.05 * seam) + (1.0 - rf) * 0.022);
+          // Kordsamt: feine Rillen längs der Fahrtrichtung + breite Bahnen der Pistenmaschine
+          float piste = vPiste; // vom Gelände: 1 auf der präparierten Piste
+          float ridge = 0.5 + 0.5 * sin(w.x * 210.0);
+          float lane = 0.5 + 0.5 * sin(w.x * 0.78 + 1.3);
+          diffuseColor.rgb *= 1.0 - piste * (0.035 * ridge + 0.025 * lane);
           ` : ''}
           // Glitzern: einzelne Kristalle, die je nach Blickwinkel aufblitzen
           vec2 cell = floor(w.xz * 34.0);
@@ -430,16 +414,6 @@ function snowMaterial(bump, { corduroy = false } = {}) {
           float sparkle = step(0.9965, h) * step(0.5, tw);
           diffuseColor.rgb += sparkle * 0.55;
         }`);
-    if (corduroy) {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {
-          // Rillen kippen die Normale quer zur Piste: sie fangen Licht und Schatten
-          float cu = vPisteU / 0.18;
-          float cf = (1.0 - smoothstep(0.25, 0.7, fwidth(cu))) * (1.0 - smoothstep(18.0, 45.0, length(vSnowWorld - cameraPosition)));
-          float slope = cos(cu * 6.2831853) * 0.075 * cf * vPiste;
-          normal = normalize(normal + (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz * slope);
-        }`);
-    }
   };
   return mat;
 }
@@ -534,7 +508,6 @@ function buildTerrain(mats) {
   const uv = geo.attributes.uv;
   const colors = new Float32Array(pos.count * 3);
   const pisteMask = new Float32Array(pos.count);
-  const pisteU = new Float32Array(pos.count);
   const cSnow = new THREE.Color(COLORS.snow);
   const cWhite = new THREE.Color(0xffffff);
   const cIce = new THREE.Color(COLORS.ice);
@@ -553,7 +526,6 @@ function buildTerrain(mats) {
     const half = halfAt(d);
     const offPiste = smooth(half, half + 20, Math.abs(u));
     pisteMask[i] = 1 - smooth(half - 1.5, half + 0.5, Math.abs(u));
-    pisteU[i] = u;
     const vary = 0.5 + 0.5 * Math.sin(x * 0.21 + d * 0.13) * Math.cos(d * 0.07);
     c.copy(cWhite).lerp(cSnow, 0.55).lerp(cIce, offPiste * (0.1 + vary * 0.16));
     colors[i * 3] = c.r;
@@ -562,7 +534,6 @@ function buildTerrain(mats) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('pisteMask', new THREE.BufferAttribute(pisteMask, 1));
-  geo.setAttribute('pisteU', new THREE.BufferAttribute(pisteU, 1));
   geo.computeVertexNormals();
 
   // In Stücke von ~100 m teilen (gleiche Vertex-Daten, eigener Index-Bereich):
