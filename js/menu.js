@@ -331,6 +331,7 @@ export class Menu {
       return;
     }
     if (el.classList.contains('lk-opt')) {
+      if (el.dataset.fixed) { audio.play('tick'); return; }
       outfit.set(el.dataset.key, el.dataset.value);
       audio.play('tick');
       return;
@@ -980,7 +981,9 @@ export class Menu {
         else if (so.kind) name = `${so.name} · ${name}`;
       }
       card.querySelector('.lk-card__name').textContent = name;
-      card.querySelector('.lk-card__dot').style.background = opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
+      const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
+      card.querySelector('.lk-card__dot').style.background = styleOpt && styleOpt.exclusive ? 'linear-gradient(135deg, #141414 0 55%, #f2efe8 55%)'
+        : opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
       this._lkImg(card.querySelector('img'), ids, c.frame);
     }
 
@@ -989,20 +992,40 @@ export class Menu {
       const c = LOCKER_PARTS[this._lkEdit];
       edit.querySelector('.lk__edit-label').textContent = c.label;
       const body = edit.querySelector('.lk__edit-body');
-      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}`;
+      // Stil mit festen Farben (Miuch): Farbwahl zeigt nur eine Variante
+      const fixedBy = (k) => {
+        const style = c.sections.find(([sk]) => /Print$/.test(sk));
+        if (!style || style[0] === k) return null;
+        const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
+        return so.exclusive ? so : null;
+      };
+      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
-        body.innerHTML = c.sections.map(([k, title, frame]) => `
+        body.innerHTML = c.sections.map(([k, title, frame]) => {
+          const fixed = fixedBy(k);
+          if (fixed) {
+            return `
+          <div class="lk__opts-head mono">${title}</div>
+          <div class="lk__opts">
+            <button class="lk-opt is-on is-fixed" type="button" data-fixed="1" data-key="${k}" data-value="${ids[k]}" data-frame="${frame}" title="${fixed.name}">
+              <span class="lk-opt__img"><span class="lk-opt__sw swatch swatch--${fixed.type}"></span><img alt="" draggable="false"></span>
+              <span class="lk-opt__name">Black / White</span>
+            </button>
+          </div>`;
+          }
+          return `
           <div class="lk__opts-head mono">${title}</div>
           <div class="lk__opts">${outfit.available(k).map((o) => `
             <button class="lk-opt${o.exclusive ? ' is-exclusive' : ''}" type="button" data-key="${k}" data-value="${o.id}" data-frame="${frame}" title="${o.name}">
               <span class="lk-opt__img"><span class="lk-opt__sw swatch${o.type ? ` swatch--${o.type}` : ''}${o.accent !== undefined ? ' swatch--split' : ''}" style="${o.color != null ? `background-color:#${o.color.toString(16).padStart(6, '0')};` : ''}${o.accent !== undefined ? `--accent:#${o.accent.toString(16).padStart(6, '0')};` : ''}"></span><img alt="" draggable="false"></span>
               <span class="lk-opt__name">${o.name.replace(/^Helmet /, '')}</span>
-            </button>`).join('')}</div>`).join('');
+            </button>`).join('')}</div>`;
+        }).join('');
       }
       for (const btn of body.querySelectorAll('.lk-opt')) {
         const k = btn.dataset.key;
-        const on = ids[k] === btn.dataset.value;
+        const on = btn.dataset.fixed ? true : ids[k] === btn.dataset.value;
         btn.classList.toggle('is-on', on);
         this._lkImg(btn.querySelector('img'), { ...ids, [k]: btn.dataset.value }, btn.dataset.frame);
       }
