@@ -1510,7 +1510,7 @@ function rangeGeometry(side, opt, seed) {
   const n2 = noise1(seed + 7);
   const n3 = noise1(seed + 13);
   const d0 = -420;
-  const d1 = LINE.end + 700;
+  const d1 = LINE.end + 780;
   const stepD = opt.step;
   const nd = Math.ceil((d1 - d0) / stepD) + 1;
   const nt = 22;
@@ -1632,7 +1632,8 @@ function endRangeGeometry() {
   const rock = new THREE.Color(0x7d8794);
   const rockDark = rock.clone().multiplyScalar(0.85);
   const snow = new THREE.Color(0xf4f6fa);
-  const lowHaze = HAZE.clone().lerp(new THREE.Color(0xffffff), 0.4);
+  // Fuss der Kette in der Farbe des Schneehangs davor (weicher Übergang)
+  const lowHaze = new THREE.Color(0xf3f5f8).lerp(HAZE, 0.12);
   const c = new THREE.Color();
   for (let v = 0; v < nx * nt; v++) {
     const hRel = (pos[v * 3 + 1] - base) / hMax;
@@ -1642,7 +1643,7 @@ function endRangeGeometry() {
     const snowAmt = Math.max(line * smooth(0.2, 0.45, ny + 0.1), smooth(0.5, 0.75, ny) * 0.95);
     c.copy(rockDark).lerp(rock, smooth(0.2, 0.7, hRel)).lerp(snow, snowAmt);
     // Talnebel: unten liegt mehr Luft dazwischen, der Fuss der Kette wird heller
-    c.lerp(lowHaze, (1 - smooth(0.0, 0.4, hRel)) * 0.55);
+    c.lerp(lowHaze, (1 - smooth(0.0, 0.32, hRel)) * 0.9);
     col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -1676,7 +1677,7 @@ function foothillGeometry() {
       const ground = Math.abs(u) < LINE.half + 250 ? heightAt(x, clamp(d, D_MIN, LINE.end + 299)) : baseHeight(clamp(d, D_MIN, D_MAX));
       const hill = (n1(i * 0.21 + j * 0.13) - 0.5) * 18 * t + Math.abs(u) * 0.05 * t;
       pos[k] = x;
-      pos[k + 1] = mix(ground - 1.5, rangeBase + 40, smooth(0.25, 1, t)) + hill;
+      pos[k + 1] = mix(ground - 1.5, rangeBase + 75, smooth(0.2, 1, t)) + hill;
       pos[k + 2] = -d;
       k += 3;
     }
@@ -1701,6 +1702,31 @@ function buildMountains() {
     foot.frustumCulled = false;
     foot.receiveShadow = false;
     group.add(foot);
+    // weicher Schleier am Fuss der Kette: Schnee blendet nach oben in die Berge aus
+    {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 128, 0, 0);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.3, 'rgba(255,255,255,0.85)');
+      grad.addColorStop(0.65, 'rgba(255,255,255,0.3)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 4, 128);
+      const tex = new THREE.CanvasTexture(c);
+      const dc = clamp(LINE.end + 620, D_MIN, D_MAX);
+      const rangeBase = baseHeight(dc) - 60;
+      const veil = new THREE.Mesh(
+        new THREE.PlaneGeometry(3400, 170),
+        new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0xf3f5f8).lerp(HAZE, 0.15), transparent: true, depthWrite: false, fog: false }),
+      );
+      veil.position.set(centerX(dc), rangeBase + 35 + 85, -(LINE.end + 750));
+      veil.frustumCulled = false;
+      veil.renderOrder = 1;
+      group.add(veil);
+    }
     // ein paar Baumgruppen auf dem Hang vor der Kette, damit er nicht leer wirkt
     const fp = foot.geometry.attributes.position;
     const tr = rng(777);
