@@ -97,6 +97,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
+const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
 export const wrapAngle = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
@@ -2253,6 +2254,26 @@ export class Player {
     this.events.push({ type: 'takeoff', popped, d: this.d, switch: this.switch });
   }
 
+  /** Verbleibende Flugzeit bis zum Boden (grob, ohne Luftwiderstand) */
+  _timeToLand() {
+    const agl = Math.max(0, this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z));
+    const g = TUNING.gravity;
+    const vy = this.vel.y;
+    return (vy + Math.sqrt(vy * vy + 2 * g * agl)) / g;
+  }
+
+  /**
+   * Drehtempo zum Ausrichten: weich auf das Ziel zu, aber mindestens so
+   * schnell, dass die Stellung vor dem Aufsetzen erreicht ist.
+   */
+  _alignVel(off, max) {
+    const t = Math.max(0.12, this._timeToLand() - 0.12);
+    let want = off * 5;
+    const need = off / t;
+    if (Math.abs(need) > Math.abs(want)) want = need;
+    return THREE.MathUtils.clamp(want, -max, max);
+  }
+
   _updateAir(dt, c) {
     const T = TUNING;
     this.sinceGround += dt;
@@ -2315,15 +2336,15 @@ export class Player {
       const cap = this._spinCap || T.spinMax;
       const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -cap, cap);
       this.spinVel = approach(this.spinVel, want, T.stopAccel * (cap / T.spinMax) * dt);
-    } else if (this.airTime > 0.12) {
-      // losgelassen: automatisch für die Landung ausrichten – auf die nächste
-      // saubere Stellung in Drehrichtung (vorwärts oder switch), mit dem
-      // Schwung, den man noch hat (kein Zurückdrehen)
-      const a = T.openUp * ((this._spinCap || T.spinMax) / T.spinMax);
+    } else if (this.airTime > 0.06) {
+      // losgelassen: sofort automatisch für die Landung ausrichten – auf die
+      // nächste saubere Stellung in Drehrichtung (vorwärts oder switch), mit
+      // dem Schwung, den man noch hat. So schnell, dass es vor dem Aufsetzen
+      // sicher reicht (verbleibende Flugzeit eingerechnet).
+      const a = ALIGN_ACCEL;
       const ahead = this.spin + Math.sign(this.spinVel) * (this.spinVel * this.spinVel) / (2 * a);
       const goal = Math.round(ahead / Math.PI) * Math.PI;
-      const want = THREE.MathUtils.clamp((goal - this.spin) * 4.5, -T.spinMax, T.spinMax);
-      this.spinVel = approach(this.spinVel, want, a * dt);
+      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, T.spinMax * 1.8), a * dt);
     } else {
       this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
@@ -2341,14 +2362,13 @@ export class Player {
     } else if (pitchIn !== 0 && !flipTooLate) {
       this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
       this._flipGoal = null;
-    } else if (this.airTime > 0.12) {
-      // losgelassen: automatisch aufrichten – auf die nächste aufrechte
-      // Stellung in Flip-Richtung (mit dem restlichen Schwung)
-      const a = T.flipOpenUp;
+    } else if (this.airTime > 0.06) {
+      // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
+      // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
+      const a = ALIGN_ACCEL;
       const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
       const goal = Math.round(ahead / TAU) * TAU;
-      const want = THREE.MathUtils.clamp((goal - this.flip) * 4, -T.flipMax, T.flipMax);
-      this.flipVel = approach(this.flipVel, want, a * dt);
+      this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, T.flipMax * 1.8), a * dt);
     } else {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
     }
