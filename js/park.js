@@ -886,6 +886,22 @@ function pieceProfile(piece) {
   };
 }
 
+/** Blaue Linien auf einer kleinen Rampe: beide Kanten und quer über die Kante */
+function rampDye(group, f, mats, dStart, length, width, profileFn) {
+  const dye = new THREE.Color(DYE);
+  const mk = (ds, len, w, xOff, prof) => {
+    const m = new THREE.Mesh(rampGeometry({
+      dStart: ds, length: len, width: w, segs: 6,
+      x: (d) => centerX(d) + f.x + xOff,
+      profileFn: prof, colorFn: () => dye, bury: 0.02,
+    }), mats.dye);
+    m.receiveShadow = true;
+    group.add(m);
+  };
+  for (const sx of [-1, 1]) mk(dStart + length * 0.1, length * 0.9, 0.12, sx * (width / 2 - 0.12), (t) => profileFn(0.1 + 0.9 * t) + 0.02);
+  mk(dStart + length - 0.3, 0.28, width - 0.2, 0, (t) => profileFn((length - 0.3 + 0.28 * t) / length) + 0.02);
+}
+
 /** Schneerampe vor dem Feature (Kicker-in) */
 function jibRamp(f, mats, d0, h, width) {
   const ramp = new THREE.Mesh(rampGeometry({
@@ -946,6 +962,7 @@ function buildBox(f, mats) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
+      rampDye(group, f, mats, d0 - 2.6, 2.6, f.width + 0.9, (t) => piece[0].h * 0.92 * Math.sin(t * Math.PI * 0.5));
     }
     const segs = Math.max(8, Math.round(len * 1.2));
     const box = new THREE.Mesh(rampGeometry({
@@ -1055,6 +1072,7 @@ function buildRail(f, mats) {
       group.add(step);
       colliders.push(step);
       const S = stepShape(f, piece[0].h);
+      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => S.h * Math.pow(t, S.pow));
     }
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 1.3 : 1.05, 0, k));
   });
