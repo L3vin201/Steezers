@@ -486,6 +486,7 @@ function floatGeometry(mesh) {
  * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
  */
 const POLE_LEN = 1.05; // etwas kürzer: wirkte zu lang
+const POLE_GRIP_R = 0.024; // Griff-Radius: was weiter weg liegt, ist Schlaufe
 export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -505,8 +506,14 @@ export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gripMid = yGrip + (bb.max.y - yGrip) * 0.45;
   const p = geo.attributes.position;
   const col = new Float32Array(p.count * 3);
-  const cx = (bb.min.x + bb.max.x) / 2;
-  const cz = (bb.min.z + bb.max.z) / 2;
+  // Mitte = Schaftachse (nicht die Bounding-Box: die Schlaufe hängt seitlich
+  // raus und verschiebt sie, dann sitzt der Griff neben der Faust)
+  let cx = 0, cz = 0, cn = 0;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y > yBasket + H * 0.05 && y < yGrip - H * 0.05) { cx += p.getX(i); cz += p.getZ(i); cn++; }
+  }
+  if (cn) { cx /= cn; cz /= cn; } else { cx = (bb.min.x + bb.max.x) / 2; cz = (bb.min.z + bb.max.z) / 2; }
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     let ny;
@@ -518,6 +525,18 @@ export async function loadPoleModel(url = 'assets/models/pole.glb') {
     col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // Schlaufe weglassen: steht aus dem Fäustling raus und flattert nicht mit.
+  // Im Griffbereich alle Dreiecke entfernen, die weit von der Achse liegen
+  if (geo.index) {
+    const ix = geo.index.array;
+    const keep = [];
+    const far = (i) => p.getY(i) > (yGrip - gripMid) * k - 0.01 && Math.hypot(p.getX(i), p.getZ(i)) > POLE_GRIP_R;
+    for (let t = 0; t < ix.length; t += 3) {
+      if (far(ix[t]) || far(ix[t + 1]) || far(ix[t + 2])) continue;
+      keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    }
+    geo.setIndex(keep);
+  }
   geo.deleteAttribute('uv');
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -1641,6 +1660,10 @@ export function applyOutfit(rig, o) {
   M.ski.color.setHex(o.skis.color);
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   M.skin.color.setHex(o.skin.color);
+  // Stöcke abwählbar (Locker → Poles)
+  const poles = !(o.poles && o.poles.none);
+  rig.arms.L.pole.visible = poles;
+  rig.arms.R.pole.visible = poles;
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
   rig.gaiter.visible = !!(o.gaiter && o.gaiter.color != null);
@@ -1741,6 +1764,8 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
+const HIP_SPREAD = 0.05; // rad je Bein nach aussen
+
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
@@ -1750,7 +1775,8 @@ export function applyPose(rig, p) {
     leg.hip.rotation.x = bend + p.tuckLegs * 0.45 - p.legBack;
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
-    leg.hip.rotation.z = side * -0.03;
+    // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
+    leg.hip.rotation.z = side * HIP_SPREAD;
     // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
     const cr = p.cross || 0;
     if (cr) {
@@ -1760,7 +1786,8 @@ export function applyPose(rig, p) {
     }
     if (!leg.ski.userData.free) {
       leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr);
-      leg.ski.rotation.z = p.edge + side * 0.12 * cr; // Aufkanten in der Kurve
+      // Aufkanten in der Kurve; Spreizung ausgleichen, damit der Ski flach bleibt
+      leg.ski.rotation.z = p.edge + side * 0.12 * cr - side * HIP_SPREAD;
       leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
     }
   }
