@@ -59,10 +59,10 @@ const GradeShader = {
 
 // Stimmung je Park: Bloom (Schwelle im HDR-Bild vor dem Tonemapping) und Farben
 const LOOKS = {
-  golden: { bloom: [0.12, 0.4, 3.5], shadow: [0.44, 0.48, 0.56], high: [1.0, 0.9, 0.78], sat: 1.0, contrast: 1.08, vignette: 0.14 },
+  golden: { bloom: [0.06, 0.35, 5.0], shadow: [0.45, 0.48, 0.54], high: [1.0, 0.97, 0.92], sat: 1.02, contrast: 1.03, vignette: 0.12 },
   dusk: { bloom: [0.3, 0.5, 1.0], shadow: [0.4, 0.44, 0.6], high: [1.0, 0.84, 0.76], sat: 1.0, contrast: 1.06, vignette: 0.22 },
-  sunrise: { bloom: [0.14, 0.4, 3.4], shadow: [0.44, 0.47, 0.57], high: [1.0, 0.88, 0.8], sat: 1.0, contrast: 1.08, vignette: 0.14 },
-  bluebird: { bloom: [0.1, 0.4, 4.0], shadow: [0.42, 0.48, 0.58], high: [1.0, 0.98, 0.94], sat: 1.02, contrast: 1.1, vignette: 0.12 },
+  sunrise: { bloom: [0.06, 0.35, 5.0], shadow: [0.45, 0.48, 0.55], high: [1.0, 0.95, 0.88], sat: 1.02, contrast: 1.03, vignette: 0.12 },
+  bluebird: { bloom: [0.06, 0.35, 5.0], shadow: [0.45, 0.48, 0.55], high: [1.0, 0.98, 0.95], sat: 1.03, contrast: 1.03, vignette: 0.1 },
   night: { bloom: [0.4, 0.5, 1.0], shadow: [0.36, 0.42, 0.6], high: [1.0, 0.86, 0.66], sat: 1.0, contrast: 1.1, vignette: 0.3 },
 };
 

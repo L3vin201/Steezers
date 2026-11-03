@@ -18,13 +18,14 @@ const STORAGE_KEY = 'steezers.line.v1';
  */
 export const MOODS = {
   golden: {
-    label: 'Golden Hour',
-    // später Nachmittag: tiefblauer Himmel, warme tiefe Sonne, leichter Dunst am Horizont
-    sky: { top: 0x1f4f9a, mid: 0x5f8cc6, horizon: 0xdcd6cc, bottom: 0xe6e3de, glow: 0xffd9a8, stars: 0, moon: 0, clouds: 0.3 },
-    sun: { dir: [-62, 15, 34], color: 0xffe2bf, intensity: 3.4 },
-    hemi: { sky: 0xa6cbe6, ground: 0xe9e8e4, intensity: 0.6 },
-    fog: { color: 0xc9d3dd, near: 140, far: 700 },
-    exposure: 1.0,
+    label: 'Afternoon Sun',
+    // sonniger Nachmittag: klarer blauer Himmel, Sonne seitlich (~24°), lange
+    // klare Schatten, Schnee zeigt seine Struktur
+    sky: { top: 0x1a4c9c, mid: 0x4f86cc, horizon: 0xc9dbe8, bottom: 0xeef1f4, glow: 0xfff2dc, stars: 0, moon: 0, clouds: 0.2 },
+    sun: { dir: [-62, 32, 34], color: 0xfff1de, intensity: 3.1 },
+    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.36 },
+    fog: { color: 0xc4d5e5, near: 160, far: 750 },
+    exposure: 0.8,
     ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
   },
   dusk: {
@@ -40,21 +41,23 @@ export const MOODS = {
   },
   bluebird: {
     label: 'Bluebird',
-    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.18 },
-    sun: { dir: [-40, 62, 28], color: 0xfff7ec, intensity: 3.1 },
-    hemi: { sky: 0x98c4ea, ground: 0xf0f0ee, intensity: 0.58 },
+    // klarer Wintertag: Sonne ~38° hoch, kräftige Schatten, tiefblauer Himmel
+    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.15 },
+    sun: { dir: [-40, 38, 28], color: 0xfff6ea, intensity: 3.1 },
+    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.36 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
-    exposure: 0.88,
+    exposure: 0.8,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
-    label: 'Sunrise',
-    // früher Morgen: warmes Licht von der Seite, lange Schatten, kühler Himmel
-    sky: { top: 0x244c8f, mid: 0x6b92c8, horizon: 0xeccfb6, bottom: 0xe8dcd4, glow: 0xffcc96, stars: 0, moon: 0, clouds: 0.35 },
-    sun: { dir: [55, 16, -60], color: 0xffcf9a, intensity: 3.0 },
-    hemi: { sky: 0xaac8e4, ground: 0xece8e2, intensity: 0.62 },
-    fog: { color: 0xd6d6d8, near: 140, far: 700 },
-    exposure: 1.02,
+    label: 'Morning Sun',
+    // sonniger Morgen: Sonne tief von der Seite (~18°), sehr lange Schatten,
+    // leicht warmes Licht, klarer Himmel
+    sky: { top: 0x1c4f9c, mid: 0x5a8fd0, horizon: 0xd6dfe6, bottom: 0xeceeef, glow: 0xffe6c6, stars: 0, moon: 0, clouds: 0.22 },
+    sun: { dir: [55, 26, -60], color: 0xffeccf, intensity: 3.0 },
+    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.36 },
+    fog: { color: 0xccd8e4, near: 160, far: 750 },
+    exposure: 0.82,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
   },
   night: {
