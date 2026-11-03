@@ -257,7 +257,7 @@ export function baseHeight(d) {
 const TABLE_SLOPE = 0.1;   // leichtes Gefälle auf dem Tisch
 const KNUCKLE = 3;         // Länge der Rundung an der Knuckle (m)
 const LAND_SLOPE = 0.58;   // Neigung der gebauten Landung (~30°)
-const SIDE_SLOPE = 1.1;    // Seitenwände: horizontal pro Meter Höhe
+const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil geschnitten wie echte Kicker)
 
 /** Tischlänge (Lip bis Knuckle) je nach Kickergrösse */
 export function kickerGap(f) {
@@ -666,11 +666,24 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
     const TL1 = [s1.xl, s1.top, s1.z], TR1 = [s1.xr, s1.top, s1.z];
     const BL0 = [s0.xl - s0.spread, s0.bottom, s0.z], BR0 = [s0.xr + s0.spread, s0.bottom, s0.z];
     const BL1 = [s1.xl - s1.spread, s1.bottom, s1.z], BR1 = [s1.xr + s1.spread, s1.bottom, s1.z];
-    pushQuad(TL0, TR0, TR1, TL1, colorFn('top', i, segs), !!sideSlope);
+    if (sideSlope) {
+      // Oberseite in Streifen: die weichen Kanten-Normalen wirken nur am Rand
+      const e0 = Math.min(0.3, (s0.xr - s0.xl) * 0.06);
+      const e1 = Math.min(0.3, (s1.xr - s1.xl) * 0.06);
+      const xs0 = [s0.xl, s0.xl + e0, s0.xr - e0, s0.xr];
+      const xs1 = [s1.xl, s1.xl + e1, s1.xr - e1, s1.xr];
+      for (let q = 0; q < 3; q++) {
+        pushQuad([xs0[q], s0.top, s0.z], [xs0[q + 1], s0.top, s0.z], [xs1[q + 1], s1.top, s1.z], [xs1[q], s1.top, s1.z], colorFn('top', i, segs), true);
+      }
+    } else {
+      pushQuad(TL0, TR0, TR1, TL1, colorFn('top', i, segs));
+    }
     if (sideSlope) {
       // gebauter Schnee: abgerundete Schulter oben, schräge Wand, unten
       // weich in den Boden auslaufend (Profil: [nach aussen, nach unten])
-      const P = [[0, 0], [0.1, 0.05], [0.3, 0.24], [0.85, 0.82], [1.15, 0.97], [1.45, 1.06]];
+      // knappe, saubere Kante oben (wie frisch geshapt), gerade Wand, unten
+      // eine kleine Rundung in den Boden
+      const P = [[0, 0], [0.025, 0.012], [0.09, 0.07], [0.9, 0.9], [1.12, 0.985], [1.38, 1.05]];
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
         const out = Math.max(sl.spread, 0.25);
@@ -742,27 +755,31 @@ function buildKicker(f, mats) {
   mesh.userData.feature = f;
   group.add(mesh);
 
-  // Blaue Farblinien wie in echten Parks: quer über die Kante, entlang der
-  // beiden Absprungkanten und quer über den Knuckle (Ende des Tisches)
-  const dye = new THREE.Color(DYE);
-  const kc = kickerCurve(f);
-  const prof = (u) => f.height * Math.pow(Math.max(0, u), kc);
-  const line = (dStart, length, width, xOff, profileFn) => {
-    const m = new THREE.Mesh(rampGeometry({
-      dStart, length, width, segs: Math.max(2, Math.round(length * 2)),
-      x: (d) => centerX(d) + f.x + xOff,
-      profileFn, colorFn: () => dye, bury: 0.03,
-    }), mats.dye);
-    m.receiveShadow = true;
-    group.add(m);
-  };
-  line(f.lip - 0.45, 0.4, f.width - 0.5, 0, (t) => prof((f.length - 0.45 + 0.4 * t) / f.length) + 0.02);
-  const sideLen = f.length * 0.8;
-  for (const sx of [-1, 1]) {
-    line(f.lip - sideLen, sideLen - 0.1, 0.16, sx * (f.width / 2 - 0.3), (t) => prof((f.length - sideLen + (sideLen - 0.1) * t) / f.length) + 0.02);
+  // Tisch, Knuckle und Landung als sauber geformter Schnee (die Physik
+  // nutzt weiterhin das Gelände, siehe kickerBuild – gleiche Form)
+  {
+    const gap = kickerGap(f);
+    let end = f.lip + gap + 2;
+    while (end < f.lip + f.landing + 30 && kickerBuild(f, end) - baseHeight(end) > 0.06) end += 0.5;
+    const L = end - f.lip;
+    const deck = new THREE.Mesh(rampGeometry({
+      dStart: f.lip,
+      length: L,
+      width: f.width + 1,
+      x: (d) => centerX(d) + f.x,
+      segs: Math.max(12, Math.ceil(L * 1.4)),
+      // knapp über dem Gelände (kein Flimmern), am Ende unter den Schnee
+      profileFn: (t) => {
+        const d = f.lip + t * L;
+        return Math.max(0, kickerBuild(f, d) - baseHeight(d)) + 0.05 * (1 - smooth(0.82, 1, t)) - 0.08 * smooth(0.9, 1, t);
+      },
+      colorFn: () => cSnow,
+      sideSlope: SIDE_SLOPE,
+    }), mats.shaped);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    group.add(deck);
   }
-  const dk = f.lip + kickerGap(f) - 0.5;
-  line(dk, 0.35, f.width - 0.5, 0, () => heightAt(centerX(dk) + f.x, dk) - baseHeight(dk) + 0.025);
   return { group, colliders: [mesh] };
 }
 
@@ -851,22 +868,6 @@ function pieceProfile(piece) {
   };
 }
 
-/** Blaue Linien auf einer kleinen Rampe: beide Kanten und quer über die Kante */
-function rampDye(group, f, mats, dStart, length, width, profileFn) {
-  const dye = new THREE.Color(DYE);
-  const mk = (ds, len, w, xOff, prof) => {
-    const m = new THREE.Mesh(rampGeometry({
-      dStart: ds, length: len, width: w, segs: 6,
-      x: (d) => centerX(d) + f.x + xOff,
-      profileFn: prof, colorFn: () => dye, bury: 0.02,
-    }), mats.dye);
-    m.receiveShadow = true;
-    group.add(m);
-  };
-  for (const sx of [-1, 1]) mk(dStart + length * 0.1, length * 0.9, 0.12, sx * (width / 2 - 0.12), (t) => profileFn(0.1 + 0.9 * t) + 0.02);
-  mk(dStart + length - 0.3, 0.28, width - 0.2, 0, (t) => profileFn((length - 0.3 + 0.28 * t) / length) + 0.02);
-}
-
 /** Schneerampe vor dem Feature (Kicker-in) */
 function jibRamp(f, mats, d0, h, width) {
   const ramp = new THREE.Mesh(rampGeometry({
@@ -927,7 +928,6 @@ function buildBox(f, mats) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
-      rampDye(group, f, mats, d0 - 2.6, 2.6, f.width + 0.9, (t) => piece[0].h * 0.92 * Math.sin(t * Math.PI * 0.5));
     }
     const segs = Math.max(8, Math.round(len * 1.2));
     const box = new THREE.Mesh(rampGeometry({
@@ -1037,7 +1037,6 @@ function buildRail(f, mats) {
       group.add(step);
       colliders.push(step);
       const S = stepShape(f, piece[0].h);
-      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => S.h * Math.pow(t, S.pow));
     }
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 1.3 : 1.05, 0, k));
   });
