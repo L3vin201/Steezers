@@ -104,6 +104,7 @@ const PARTS = {
   pantsPrint: { at: 'hips', yaw: Math.PI - 0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
   boots: { at: 'feet', yaw: -0.75, dist: 0.8, dy: 0.32, ly: 0.1 },
   skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
+  poles: { at: 'handR', yaw: -0.5, dist: 1.1, dy: 0.1, ly: -0.3 },
 };
 
 function partSetup() {

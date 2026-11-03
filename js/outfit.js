@@ -158,6 +158,14 @@ export const OUTFIT_OPTIONS = {
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
     ],
   },
+  // Stöcke: mitnehmen oder ohne fahren
+  poles: {
+    label: 'Poles',
+    options: [
+      { id: 'on', name: 'On', color: 0x2b2b2b },
+      { id: 'off', name: 'Off', color: 0xd8d4cc, none: true },
+    ],
+  },
 };
 
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
@@ -173,6 +181,7 @@ const DEFAULT = {
   gloves: 'ink',
   boots: 'white',
   skis: 'black',
+  poles: 'on',
 };
 
 function load() {
@@ -262,6 +271,7 @@ class OutfitStore {
 
   randomize() {
     for (const k of OUTFIT_KEYS) {
+      if (k === 'poles') continue; // Stöcke bleiben, wie gewählt
       const opts = OUTFIT_OPTIONS[k].options.filter((o) => !o.exclusive);
       this.ids[k] = opts[Math.floor(Math.random() * opts.length)].id;
     }
