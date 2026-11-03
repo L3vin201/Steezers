@@ -2071,10 +2071,16 @@ export class Player {
     const speed = this.vel.length();
 
     // --- Lenken: Ski drehen. Schnell = Radius der Taillierung, langsam = auf der Stelle
+    // Weich ein- und auslenken (Tastatur ist sonst nur 0 oder 1): die Kurve
+    // baut sich in ~0.1 s auf und klingt genauso weich wieder ab
+    const sIn = Math.abs(c.steer) > Math.abs(this._steerS || 0) || Math.sign(c.steer) !== Math.sign(this._steerS || 0);
+    this._steerS = damp(this._steerS || 0, c.steer, sIn ? 9 : 10, dt);
+    if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
+    const steer = this._steerS;
     const carveRate = speed / T.carveRadius;
     const pivot = T.pivotRate * Math.max(0, 1 - speed / 7);
     const turnRate = Math.max(carveRate, pivot) + 0.25;
-    this.heading -= c.steer * turnRate * dt;
+    this.heading -= steer * turnRate * dt;
     this._pisteAssist(dt, c);
     const fwd = this._directions(n);
     const right = this._right;
@@ -2154,7 +2160,7 @@ export class Player {
     this.vel.copy(this._fwd).multiplyScalar(vf).addScaledVector(this._right, vl);
 
     // Kurvenlage (Optik): echte Querbeschleunigung v·ω
-    const latAcc = vf * c.steer * turnRate;
+    const latAcc = vf * steer * turnRate;
     this.lean = damp(this.lean, THREE.MathUtils.clamp(-latAcc / g, -0.7, 0.7), 8, dt);
     this.edge = damp(this.edge, -this.lean * 0.6, 10, dt);
 
@@ -2223,6 +2229,7 @@ export class Player {
   _takeoff(popped) {
     const T = TUNING;
     this.state = 'air';
+    this._steerS = 0;
     this.poling = false;
     this.poleT = 0;
     this.popped = popped;
