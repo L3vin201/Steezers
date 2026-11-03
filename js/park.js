@@ -262,7 +262,7 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.15;  // Flanken von Tisch und Landung (horizontal pro m)
-const FRONT_SLOPE = 0.8;   // Front des Hügels neben dem Kicker
+const FRONT_SLOPE = MOUND_SLOPE; // Front des Hügels neben dem Kicker: gleich wie die Flanken, verschmilzt mit dem Kicker
 const kickerApron = (f) => Math.max(1.5, f.width * 0.45); // Tisch breiter als der Kicker (je Seite)
 
 /** Tischlänge (Lip bis Knuckle) je nach Kickergrösse */
@@ -760,7 +760,8 @@ function buildKicker(f, mats) {
     segs: 24,
     profileFn: (t) => f.height * Math.pow(t, kickerCurve(f)),
     colorFn: (part) => (part === 'top' ? cSnow : cSide),
-    sideSlope: SIDE_SLOPE,
+    // breite, schräge Flanken: der Kicker ist Teil des Schneehügels
+    sideSlope: MOUND_SLOPE,
   });
   const mesh = new THREE.Mesh(geo, mats.shaped);
   mesh.castShadow = true;
