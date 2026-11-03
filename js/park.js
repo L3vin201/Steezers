@@ -258,6 +258,12 @@ const TABLE_SLOPE = 0.1;   // leichtes Gefälle auf dem Tisch
 const KNUCKLE = 3;         // Länge der Rundung an der Knuckle (m)
 const LAND_SLOPE = 0.58;   // Neigung der gebauten Landung (~30°)
 const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil geschnitten wie echte Kicker)
+// Der Kicker steht auf einem breiten Schneehügel (wie in echten Parks):
+// Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
+// Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
+const MOUND_SLOPE = 1.15;  // Flanken von Tisch und Landung (horizontal pro m)
+const FRONT_SLOPE = 0.8;   // Front des Hügels neben dem Kicker
+const kickerApron = (f) => Math.max(1.5, f.width * 0.45); // Tisch breiter als der Kicker (je Seite)
 
 /** Tischlänge (Lip bis Knuckle) je nach Kickergrösse */
 export function kickerGap(f) {
@@ -269,12 +275,14 @@ const kickerCurve = (f) => f.curve || 1.5 + 0.13 * f.height;
 
 /** Tisch liegt tiefer als die Kante – bei grossen Kickern mehr (längerer Flug) */
 const tableDrop = (f) => 0.3 + 0.22 * f.height;
+/** Höhe des Tisches direkt hinter der Lip */
+const kickerTop = (f) => baseHeight(f.lip) + f.height - tableDrop(f);
 
 /** Höhe der gebauten Kicker-Landschaft (Tisch + Landung) in der Mitte, oder -Infinity */
 function kickerBuild(f, d) {
   const gap = kickerGap(f);
   if (d < f.lip || d > f.lip + f.landing + 30) return -Infinity;
-  const top = baseHeight(f.lip) + f.height - tableDrop(f);
+  const top = kickerTop(f);
   const e = d - f.lip;
   if (e <= gap) return top - TABLE_SLOPE * e;
   // Knuckle: Gefälle wächst gleichmässig von TABLE_SLOPE auf LAND_SLOPE
@@ -290,11 +298,16 @@ function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
     if (f.type !== 'kicker') continue;
-    const c = kickerBuild(f, d);
-    if (c === -Infinity) continue;
-    // Plateau mit schrägen Seitenwänden (relativ zur Feature-Mitte)
-    const w = f.width / 2 + 0.5;
-    const side = c - Math.max(0, Math.abs(x - f.x) - w) / SIDE_SLOPE;
+    const ax = Math.abs(x - f.x);
+    let c = kickerBuild(f, d);
+    if (c === -Infinity) {
+      // vor der Lip: Front des Hügels neben dem Kicker (der Kicker selbst ist ein eigenes Modell)
+      if (d >= f.lip || ax < f.width / 2 + 0.2) continue;
+      c = kickerTop(f) - (f.lip - d) / FRONT_SLOPE;
+    }
+    // breites Plateau mit schrägen Flanken (relativ zur Feature-Mitte)
+    const w = f.width / 2 + kickerApron(f);
+    const side = c - Math.max(0, ax - w) / MOUND_SLOPE;
     if (side > h) h = side;
   }
   return h;
@@ -761,20 +774,24 @@ function buildKicker(f, mats) {
     const gap = kickerGap(f);
     let end = f.lip + gap + 2;
     while (end < f.lip + f.landing + 30 && kickerBuild(f, end) - baseHeight(end) > 0.06) end += 0.5;
-    const L = end - f.lip;
+    // Hügel beginnt vor der Lip (steile Front neben dem Kicker, unter dem Kicker verdeckt)
+    const front = Math.max(0.5, (kickerTop(f) - baseHeight(f.lip)) * FRONT_SLOPE);
+    const start = f.lip - front;
+    const L = end - start;
     const deck = new THREE.Mesh(rampGeometry({
-      dStart: f.lip,
+      dStart: start,
       length: L,
-      width: f.width + 1,
+      width: f.width + 2 * kickerApron(f),
       x: (d) => centerX(d) + f.x,
-      segs: Math.max(12, Math.ceil(L * 1.4)),
+      segs: Math.max(16, Math.ceil(L * 1.4)),
       // knapp über dem Gelände (kein Flimmern), am Ende unter den Schnee
       profileFn: (t) => {
-        const d = f.lip + t * L;
-        return Math.max(0, kickerBuild(f, d) - baseHeight(d)) + 0.05 * (1 - smooth(0.82, 1, t)) - 0.08 * smooth(0.9, 1, t);
+        const d = start + t * L;
+        const c = d < f.lip ? kickerTop(f) - (f.lip - d) / FRONT_SLOPE : kickerBuild(f, d);
+        return Math.max(0, c - baseHeight(d)) + 0.05 * (1 - smooth(0.82, 1, t)) - 0.08 * smooth(0.9, 1, t);
       },
       colorFn: () => cSnow,
-      sideSlope: SIDE_SLOPE,
+      sideSlope: MOUND_SLOPE,
     }), mats.shaped);
     deck.castShadow = true;
     deck.receiveShadow = true;
