@@ -17,45 +17,40 @@ const STORAGE_KEY = 'steezers.line.v1';
  * ui: Farben für Karten, Parkkarte und Ladebildschirm (CSS)
  */
 export const MOODS = {
-  golden: {
-    label: 'Golden Hour',
-    // später Nachmittag: tiefblauer Himmel, warme tiefe Sonne, leichter Dunst am Horizont
-    sky: { top: 0x1f4f9a, mid: 0x5f8cc6, horizon: 0xdcd6cc, bottom: 0xe6e3de, glow: 0xffd9a8, stars: 0, moon: 0, clouds: 0.3 },
-    sun: { dir: [-62, 15, 34], color: 0xffe2bf, intensity: 3.4 },
-    hemi: { sky: 0xa6cbe6, ground: 0xe9e8e4, intensity: 0.6 },
-    fog: { color: 0xc9d3dd, near: 140, far: 700 },
-    exposure: 1.0,
-    ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
-  },
-  dusk: {
-    label: 'Blue Hour',
-    // kurz nach Sonnenuntergang: tiefes Blau, nur am Horizont noch ein warmer Streifen
-    sky: { top: 0x0c1736, mid: 0x24427a, horizon: 0xc79a84, bottom: 0x2b3550, glow: 0xffb08a, stars: 0.6, moon: 0, clouds: 0.2 },
-    sun: { dir: [-70, 5, 48], color: 0xff9c7a, intensity: 0.9 },
-    hemi: { sky: 0x5c78b8, ground: 0x2c3550, intensity: 1.15 },
-    fog: { color: 0x3b4b70, near: 90, far: 520 },
-    exposure: 1.25,
-    lamps: true,
-    ui: { a: '#4B3FB0', b: '#F07FA0', c: '#B9B6FF', ink: '#120E33' },
-  },
-  bluebird: {
-    label: 'Bluebird',
-    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.18 },
-    sun: { dir: [-40, 62, 28], color: 0xfff7ec, intensity: 3.1 },
-    hemi: { sky: 0x98c4ea, ground: 0xf0f0ee, intensity: 0.58 },
+  day: {
+    label: 'Day',
+    // klarer Wintertag: Sonne ~38° hoch und seitlich, kräftige Schatten,
+    // tiefblauer Himmel, neutral weisses Licht
+    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.15 },
+    sun: { dir: [-40, 38, 28], color: 0xfff6ea, intensity: 3.1 },
+    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.36 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
-    exposure: 0.88,
+    exposure: 0.8,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
     label: 'Sunrise',
-    // früher Morgen: warmes Licht von der Seite, lange Schatten, kühler Himmel
-    sky: { top: 0x244c8f, mid: 0x6b92c8, horizon: 0xeccfb6, bottom: 0xe8dcd4, glow: 0xffcc96, stars: 0, moon: 0, clouds: 0.35 },
-    sun: { dir: [55, 16, -60], color: 0xffcf9a, intensity: 3.0 },
-    hemi: { sky: 0xaac8e4, ground: 0xece8e2, intensity: 0.62 },
-    fog: { color: 0xd6d6d8, near: 140, far: 700 },
-    exposure: 1.02,
+    // kurz nach Sonnenaufgang: Sonne ~9° vorne rechts, klares gold-rosa Licht,
+    // sehr lange blaue Schatten, Himmel noch kühl, Gipfel leuchten an
+    sky: { top: 0x1d3f80, mid: 0x7894c8, horizon: 0xffc58c, bottom: 0xe6d6cc, glow: 0xffb46a, stars: 0, moon: 0, clouds: 0.3 },
+    sun: { dir: [48, 9, -40], color: 0xffba80, intensity: 2.9 },
+    hemi: { sky: 0x8aa2d6, ground: 0xcfc2bb, intensity: 0.3 },
+    fog: { color: 0xe1c9b8, near: 150, far: 720 },
+    exposure: 0.92,
+    lamps: false,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
+  },
+  sunset: {
+    label: 'Sunset',
+    // Sonnenuntergang: Sonne knapp über dem Horizont vorne links, tiefes
+    // Orange, Himmel oben schon violett-blau, erste Lichter gehen an
+    sky: { top: 0x1a2a5c, mid: 0x6a679f, horizon: 0xf3965a, bottom: 0x4a4466, glow: 0xff8a45, stars: 0.2, moon: 0, clouds: 0.38 },
+    sun: { dir: [-62, 6, -66], color: 0xff9656, intensity: 2.1 },
+    hemi: { sky: 0x6f7cb6, ground: 0x8f7a7e, intensity: 0.42 },
+    fog: { color: 0xa98e98, near: 120, far: 640 },
+    exposure: 1.0,
+    lamps: true,
+    ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
   },
   night: {
     label: 'Night',
@@ -70,6 +65,18 @@ export const MOODS = {
     ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
   },
 };
+
+// Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
+// Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
+export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
+for (const [old, key] of Object.entries(MOOD_ALIAS)) {
+  Object.defineProperty(MOODS, old, { value: MOODS[key], enumerable: false });
+}
+/** Gültiger Stimmungs-Schlüssel (alte Namen werden umgeschrieben) */
+export function canonicalMood(key) {
+  if (MOOD_ALIAS[key]) return MOOD_ALIAS[key];
+  return Object.prototype.hasOwnProperty.call(MOODS, key) && Object.keys(MOODS).includes(key) ? key : 'day';
+}
 
 /**
  * Die Lines. d = Meter ab Start (bergab), x = seitlicher Versatz zur
@@ -117,7 +124,7 @@ export const LINES = [
     id: 'grauhorn',
     num: '01',
     name: 'Grauhorn',
-    mood: 'golden',
+    mood: 'day',
     style: 'Slopestyle',
     level: 'Medium',
     alt: 2412,
@@ -150,7 +157,7 @@ export const LINES = [
     id: 'eisbach',
     num: '02',
     name: 'Eisbach',
-    mood: 'dusk',
+    mood: 'sunset',
     style: 'Jib street',
     level: 'Easy',
     alt: 2150,
@@ -186,7 +193,7 @@ export const LINES = [
     id: 'bigsky',
     num: '03',
     name: 'Big Sky',
-    mood: 'bluebird',
+    mood: 'day',
     style: 'Open lanes',
     level: 'Hard',
     alt: 2690,

@@ -56,7 +56,7 @@ function prep(canvas) {
 
 /** Draufsicht der Line */
 export function drawParkPreview(canvas, def, opts = {}) {
-  const mood = MOODS[def.mood] || MOODS.golden;
+  const mood = MOODS[def.mood] || MOODS.day;
   const S = sampleLine(def);
   const { ctx, W, H } = prep(canvas);
   const pad = opts.pad ?? 14;
@@ -239,7 +239,7 @@ export function drawParkPreview(canvas, def, opts = {}) {
 
 /** Höhenprofil von der Seite (Start links oben, Ziel rechts unten) */
 export function drawProfile(canvas, def) {
-  const mood = MOODS[def.mood] || MOODS.golden;
+  const mood = MOODS[def.mood] || MOODS.day;
   const S = sampleLine(def);
   const { ctx, W, H } = prep(canvas);
   const pad = 10;

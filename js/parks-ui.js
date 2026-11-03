@@ -150,7 +150,7 @@ export class ParksView {
 
   _cardHtml(it, on, i) {
     const d = it.def;
-    const m = MOODS[d.mood] || MOODS.golden;
+    const m = MOODS[d.mood] || MOODS.day;
     const c = featureCounts(d);
     const best = loadBest(d.id);
     const btns = this.pick
@@ -195,7 +195,7 @@ export class ParksView {
     this.$('#pk-board').hidden = true;
     this.detail = id;
     const d = it.def;
-    const m = MOODS[d.mood] || MOODS.golden;
+    const m = MOODS[d.mood] || MOODS.day;
     const c = featureCounts(d);
     const best = loadBest(d.id);
     const on = id === this.currentId;
@@ -255,7 +255,7 @@ export class ParksView {
     const it = this.items.get(id);
     const d = it ? it.def : lineById(id);
     this.board = id;
-    const m = MOODS[d.mood] || MOODS.golden;
+    const m = MOODS[d.mood] || MOODS.day;
     const box = this.$('#pk-board');
     box.style.setProperty('--a', m.ui.a);
     box.style.setProperty('--b', m.ui.b);

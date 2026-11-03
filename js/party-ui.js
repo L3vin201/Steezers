@@ -173,7 +173,7 @@ export class PartyView {
   /** Gewählter Park als Karte mit "Change" (öffnet das Auswahl-Popup) */
   _parkCardHtml(current, action) {
     const l = lineById(current);
-    const mood = MOODS[l.mood] || MOODS.golden;
+    const mood = MOODS[l.mood] || MOODS.day;
     const kind = l.custom ? (l.author ? `Community · by ${esc(l.author)}` : 'Your park') : `Park ${l.num}`;
     return `<div class="pt-sel" style="--pk:${mood.ui.a};--pk2:${mood.ui.b}">
       <span class="pt-sel__band" aria-hidden="true"></span>
