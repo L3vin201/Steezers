@@ -138,7 +138,7 @@ create table if not exists public.community_parks (
   owner uuid not null references public.profiles on delete cascade,
   author text not null default '',
   name text not null check (char_length(name) between 1 and 28),
-  mood text not null default 'golden',
+  mood text not null default 'day',
   shape text not null default 'classic',
   features int not null default 0,
   spec jsonb not null,

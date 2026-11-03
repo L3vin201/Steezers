@@ -11,7 +11,7 @@
 // ==========================================================================
 
 import {
-  K, kicker, rail, box, tube, KINK_DOWN, A_FRAME, RAINBOW, ROUND, LAUNCH, THIN, FAT, WIDE, MOODS, registerLine,
+  K, kicker, rail, box, tube, KINK_DOWN, A_FRAME, RAINBOW, ROUND, LAUNCH, THIN, FAT, WIDE, MOODS, canonicalMood, registerLine,
 } from './lines.js';
 
 /** Hänge zur Auswahl: Form, Breite, Gefälle, Länge */
@@ -154,7 +154,7 @@ export function toLine(spec) {
     author: spec.author || '',
     num: 'C',
     name: spec.name || 'My Park',
-    mood: MOODS[spec.mood] ? spec.mood : 'golden',
+    mood: canonicalMood(spec.mood),
     style: kickers && jibs ? 'Slopestyle' : kickers ? 'Jumps' : 'Jib park',
     level: levelOf(spec),
     alt: 2300,
@@ -176,7 +176,7 @@ export function newSpec(name = '') {
   return {
     id: `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     name,
-    mood: 'golden',
+    mood: 'day',
     shape: 'classic',
     features: [],
     v: 1,
@@ -189,7 +189,7 @@ export function cleanSpec(raw) {
   const spec = {
     id: String(raw.id || '').slice(0, 64) || newSpec().id,
     name: String(raw.name || 'Park').slice(0, 28),
-    mood: MOODS[raw.mood] ? raw.mood : 'golden',
+    mood: canonicalMood(raw.mood),
     shape: SHAPES[raw.shape] ? raw.shape : 'classic',
     author: String(raw.author || '').slice(0, 24),
     features: [],

@@ -290,7 +290,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
   const at = (d, u) => centerX(d) + u;             // Pistenkoordinaten → x
   const edge = (d) => halfAt(d);
   // eigene Parks: Häuser passend zur Stimmung
-  const BY_MOOD = { golden: 'grauhorn', dusk: 'eisbach', bluebird: 'bigsky', night: 'mondhorn', sunrise: 'grauhorn' };
+  const BY_MOOD = { day: 'bigsky', sunrise: 'grauhorn', sunset: 'eisbach', night: 'mondhorn' };
   const L = LAYOUTS[LINE.id] || LAYOUTS[BY_MOOD[LINE.mood]] || LAYOUTS.grauhorn;
 
   // ===== Unten (Zielbereich) ================================================
