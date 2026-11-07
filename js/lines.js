@@ -127,6 +127,7 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
+export const MEGA_FAT = { radius: 0.17, height: 0.95 };   // richtig dicke Rohre (Mega-Rails)
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -148,58 +149,50 @@ export const LINES = [
     style: 'Forest run',
     level: 'Medium',
     alt: 2050,
-    desc: 'A flowing run through a big pine forest at sunrise: tree islands, berms, steep rolls, logs, rail transfers, kickers and a deck rail finale.',
-    width: 26,
+    desc: 'Forest run at sunrise: long tube and a big kicker, then a tree line splits the run into a fat-rail line and a kicker line, a triple kicker onto a mega box, a drop gap and three huge kickers to the finish.',
+    width: 20,
     slope: 0.2,
-    curve: [[34, 560, 0.6], [10, 230, 2.2]],
+    curve: [[30, 620, 0.6], [8, 260, 2.2]],
     sides: 'forest',
     lift: -1,
-    finish: 1000,
-    end: 1090,
-    // Gefälle: ruhige Einfahrt, steile Rolle, Drop, flacher Mittelteil, steiles Finale
-    steeps: [[20, 60, 0.15], [262, 300, 0.42, 8], [600, 632, 0.46, 8], [700, 760, 0.16], [870, 905, 0.38, 8]],
-    islands: [{ d: 118, x: 0, r: 6 }, { d: 398, x: 0, r: 7 }, { d: 722, x: 0, r: 6 }],
+    finish: 1335,
+    end: 1425,
+    // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
+    // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
+    steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [250, 285, 0.42, 8], [295, 590, 0.17, 12],
+      [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
+    // breit, wo zwei Wege nebeneinander liegen
+    wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
+    // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
+    islands: Array.from({ length: 38 }, (_, i) => ({ d: 316 + i * 7, x: 0, r: i === 0 || i === 37 ? 4.6 : 4 })),
     features: [
-      // --- Einfahrt: sofort etwas zu tun
-      log('l1', '01', 'Fallen Log', 42, 10, 0),
-      box('b1', '02', 'Box', 72, 12, -5),
-      log('l2', '03', 'Fallen Log', 72, 11, 5),
-      // (Bauminsel bei 118: links oder rechts vorbei)
-      bank('bk1', 135, 80),
-      rail('r1', '04', 'Kinked Rail', 172, 18, -5, { profile: KINK_DOWN }),
-      tube('t1', '05', 'Tube', 172, 14, 5),
-      // Rail-zu-Rail: von der linken auf die versetzte, tiefere Rail poppen
-      rail('r2', '06', 'Transfer Rail A', 220, 10, -3.2, { height: 0.85 }),
-      rail('r3', '07', 'Transfer Rail B', 233, 12, -2, { height: 0.6 }),
-      log('l3', '08', 'Log', 222, 12, 5),
-      // steile Rolle 262–300
-      kicker('k1', '09', 'Kicker S', 'S', 330, -5),
-      kicker('k2', '10', 'Kicker S', 'S', 330, 5),
-      bank('bk2', 360, 70),
-      // (Bauminsel bei 398)
-      box('b2', '11', 'Rainbow Box', 440, 18, 0, { profile: RAINBOW, ...WIDE }),
-      log('l4', '12', 'Log', 444, 10, -7),
-      log('l5', '13', 'Log', 444, 10, 7),
-      rail('r4', '14', 'Mega Rail', 495, 30, -5, FAT),
-      rail('r5', '15', 'Down Rail', 497, 16, 5, { height: 1.15, drop: 0.6 }),
-      kicker('k3', '16', 'Kicker M', 'M', 570),
-      // Drop 600–632
-      rail('r6', '17', 'Gap Rail', 665, 20, 0, { parts: 3, gap: 1.6 }),
-      log('l6', '18', 'Log', 668, 10, -7),
-      log('l7', '19', 'Log', 668, 10, 7),
-      // (Bauminsel bei 722)
-      bank('bk3', 740, 60),
-      rail('r7', '20', 'C-Rail', 772, 18, -5, { height: 0.95, bend: 2.2 }),
-      tube('t2', '21', 'Long Tube', 772, 20, 5),
-      // Rail-zu-Rail rechts
-      rail('r8', '22', 'Transfer Rail A', 805, 10, 3.2, { height: 0.85 }),
-      rail('r9', '23', 'Transfer Rail B', 818, 12, 2, { height: 0.6 }),
-      kicker('k4', '24', 'Forest Kicker L', 'L', 850),
-      // steiles Finale 870–905, dann Deck mit Rail
-      deck('d1', 925, 12, 0),
-      deckRail('r10', '25', 'Deck Rail', 926, 26, 0),
-      box('b3', '26', 'Long Box', 930, 22, -6, WIDE),
-      log('l8', '27', 'Log', 932, 12, 6),
+      // --- 1: Start, steil, lange Tube, grosser Kicker
+      tube('t1', '01', 'Long Tube', 70, 42, 0, { radius: 0.42, height: 0.85 }),
+      kicker('k1', '02', 'Big Kicker', 'L', 180),
+      // --- 2: links fette Rails mit Transfers
+      rail('r1', '03', 'Mega Rail', 310, 26, -11, MEGA_FAT),
+      rail('r2', '04', 'Transfer A', 352, 14, -12.4, { ...MEGA_FAT, height: 1.0 }),
+      rail('r3', '05', 'Transfer B', 369, 14, -11, { ...MEGA_FAT, height: 0.75 }),
+      rail('r4', '06', 'Gap Rail A', 405, 12, -11, { ...MEGA_FAT, height: 1.1 }),
+      rail('r5', '07', 'Gap Rail B', 420, 16, -11, { ...MEGA_FAT, height: 0.7 }),
+      rail('r6', '08', 'Kinked Mega Rail', 452, 22, -11, { ...MEGA_FAT, profile: KINK_DOWN }),
+      rail('r7', '09', 'Transfer A', 495, 14, -10, { ...MEGA_FAT, height: 1.0 }),
+      rail('r8', '10', 'Transfer B', 512, 16, -11.4, { ...MEGA_FAT, height: 0.75 }),
+      rail('r9', '11', 'Down Rail', 548, 20, -11, { ...MEGA_FAT, height: 1.2, drop: 0.6 }),
+      // --- 2: rechts Kicker-Line
+      kicker('k2', '12', 'Kicker M', 'M', 330, 11),
+      kicker('k3', '13', 'Kicker L', 'L', 410, 11),
+      kicker('k4', '14', 'Kicker L', 'L', 490, 11),
+      kicker('k5', '15', 'Kicker M', 'M', 560, 11),
+      // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
+      kicker('k6', '16', 'XXL Kicker', 'XXL', 655),
+      box('b1', '17', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),
+      // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
+      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
+      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7),
+      kicker('k9', '20', 'Mega Kicker', 'MEGA', 960),
+      kicker('k10', '21', 'Mega Kicker', 'MEGA', 1100),
+      kicker('k11', '22', 'Mega Kicker', 'MEGA', 1240),
     ],
   },
 ];

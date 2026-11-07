@@ -2847,6 +2847,16 @@ export class Player {
 
       this.state = 'rail';
       this.rail = r;
+      // breite Box: seitlich dort bleiben, wo man aufkommt (nicht zur Mitte ziehen)
+      {
+        const w = (r.feature && r.feature.width) || 0;
+        const nx = -r.dir.z;
+        const nz = r.dir.x;
+        const nl = Math.hypot(nx, nz) || 1;
+        const off = ((this.pos.x - px) * nx + (this.pos.z - pz) * nz) / nl;
+        const lim = Math.max(0, w / 2 - 0.45);
+        this.railOff = r.kind === 'box' && w > 2 ? Math.max(-lim, Math.min(lim, off)) : 0;
+      }
       this.railHopY = 0;
       this.railHopV = 0;
       this.railS = Math.max(0, s);
@@ -2969,6 +2979,11 @@ export class Player {
       }
     }
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
+    if (this.railOff) {
+      const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
+      this.pos.x += (-r.dir.z / nl) * this.railOff;
+      this.pos.z += (r.dir.x / nl) * this.railOff;
+    }
     this.pos.y += this.railHopY || 0;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
     this.vel.y += this.railHopV || 0;

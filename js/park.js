@@ -153,7 +153,10 @@ export function centerSlope(d) {
 
 /** Halbe Pistenbreite – im Zielbereich wird es weit (Platz für den Lift) */
 export function halfAt(d) {
-  return LINE.half + 26 * smooth(LINE.finish - 10, LINE.finish + 40, d) + 6 * (1 - smooth(-30, 10, d));
+  let h = LINE.half;
+  // breitere Abschnitte [von, bis, halbe Breite, Übergang]
+  for (const [a, b, w, e = 15] of LINE.wide || []) h = mix(h, w, win(d, a, b, e, e));
+  return h + 26 * smooth(LINE.finish - 10, LINE.finish + 40, d) + 6 * (1 - smooth(-30, 10, d));
 }
 
 // --------------------------------------------------------------------------
@@ -232,7 +235,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
-    steeps: def.steeps || null, islands: def.islands || null,
+    steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -1202,7 +1205,17 @@ function buildBox(f, mats) {
     const len = piece[piece.length - 1].d - d0;
     const profile = pieceProfile(piece);
     // Vor jedem Teilstück eine Schneerampe (bei Gap-Boxen nur vor dem ersten)
-    if (k === 0 && !f.onDeck && !f.log) {
+    if (k === 0 && f.launch) {
+      // Kicker-to-Box: mehrere kleine Absprünge nebeneinander vor einer breiten Box
+      for (const dx of f.launches || [0]) {
+        const g = { ...f, x: f.x + dx };
+        const step = jibStep(g, mats, d0, piece[0].h);
+        group.add(step);
+        colliders.push(step);
+        const S = stepShape(g, piece[0].h);
+        rampDye(group, g, mats, d0 - S.gap - S.len, S.len, 3.2, (t) => S.h * Math.pow(t, S.pow));
+      }
+    } else if (k === 0 && !f.onDeck && !f.log) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
@@ -1261,7 +1274,8 @@ function buildRail(f, mats) {
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
-  const legGeo = new THREE.CylinderGeometry(tube ? 0.06 : 0.03, tube ? 0.06 : 0.03, 1, 8);
+  const legR = tube ? 0.06 : Math.max(0.03, r * 0.4);   // dicke Rails: kräftigere Stützen
+  const legGeo = new THREE.CylinderGeometry(legR, legR, 1, 8);
   pieces.forEach((piece, k) => {
     // Rohrmitte liegt um den Radius unter der Oberkante
     const pts = piece.map((kp) => jibPoint(f, kp, -r));
@@ -1581,6 +1595,7 @@ function buildTrees(mats, max, lift) {
   const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
   const geo = geos[0];
   const variant = new Uint8Array(max);
+  const tier = new Float32Array(max);   // Reihenfolge bei weniger Bäumen (Qualität): kleiner = wichtiger
   const mesh = new THREE.InstancedMesh(geo, mats.tree, max);
   const r = rng(1312);
   const m = new THREE.Matrix4();
@@ -1611,8 +1626,9 @@ function buildTrees(mats, max, lift) {
     return steep < 0.55;
   };
   let i = 0;
-  const plant = (x, d, sc, island = false) => {
+  const plant = (x, d, sc, island = false, t = 3) => {
     if (i >= max || !okAt(x, d, island)) return;
+    tier[i] = t + r() * 0.999;
     p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
     s.set(sc, sc * (0.85 + r() * 0.4), sc);
@@ -1628,12 +1644,12 @@ function buildTrees(mats, max, lift) {
   // Bauminseln auf der Strecke (man fährt links oder rechts vorbei)
   for (const is of LINE.islands || []) {
     const cx = centerX(is.d) + is.x;
-    plant(cx, is.d, 1.25, true);
+    plant(cx, is.d, 1.25, true, 0);
     const n = Math.round(is.r * 1.6);
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + r() * 0.4;
       const rr = is.r * (0.45 + r() * 0.45);
-      plant(cx + Math.cos(a) * rr, is.d + Math.sin(a) * rr, 0.75 + r() * 0.5, true);
+      plant(cx + Math.cos(a) * rr, is.d + Math.sin(a) * rr, 0.75 + r() * 0.5, true, 0);
     }
   }
   // Wald: Tannen dicht an beiden Wegrändern (alle paar Meter, unregelmässig)
@@ -1641,10 +1657,10 @@ function buildTrees(mats, max, lift) {
     for (let d = 10; d < LINE.finish + 30; d += 2.6 + r() * 3) {
       for (const side of [-1, 1]) {
         if (r() < 0.18) continue;
-        plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7);
-        if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8);
+        plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7, false, 0);
+        if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8, false, 1);
         // tiefer Waldgürtel bis ~120 m neben den Weg (aus der Luft ein Wald, kein Streifen)
-        for (let k = 0; k < 6; k++) plant(centerX(d) + side * (halfAt(d) + near + 12 + Math.pow(r(), 0.9) * 110), d + (r() - 0.5) * 4, 0.9 + r() * 0.9);
+        for (let k = 0; k < 6; k++) plant(centerX(d) + side * (halfAt(d) + near + 12 + Math.pow(r(), 0.9) * 110), d + (r() - 0.5) * 4, 0.9 + r() * 0.9, false, 2);
       }
     }
   }
@@ -1675,12 +1691,19 @@ function buildTrees(mats, max, lift) {
   const bins = new Map();
   const mi = new THREE.Matrix4();
   const ci = new THREE.Color();
+  // Rang je Baum: wichtige (Rand, Inseln) zuerst, sonst zufällig über die ganze
+  // Strecke verteilt – so fehlt bei tiefer Qualität nie ein ganzer Abschnitt
+  const byTier = Array.from({ length: i }, (_, k) => k).sort((a, b) => tier[a] - tier[b]);
+  const rank = new Uint32Array(i);
+  byTier.forEach((k, j) => { rank[k] = j; });
   for (let k = 0; k < i; k++) {
     mesh.getMatrixAt(k, mi);
     const key = Math.floor(-mi.elements[14] / BIN) * 4 + variant[k];
     if (!bins.has(key)) bins.set(key, []);
-    bins.get(key).push(k); // aufsteigend: die ersten N Bäume bleiben bei jeder Qualität dieselben
+    bins.get(key).push(k);
   }
+  // nach Rang: die ersten N Bäume bleiben bei jeder Qualität dieselben
+  for (const list of bins.values()) list.sort((a, b) => rank[a] - rank[b]);
   const parts = [];
   for (const list of bins.values()) {
     const vi = variant[list[0]];
@@ -1697,7 +1720,7 @@ function buildTrees(mats, max, lift) {
     part.computeBoundingSphere();
     part.castShadow = true;
     part.receiveShadow = true;
-    part.userData.order = list;
+    part.userData.order = list.map((k) => rank[k]);
     group.add(part);
     parts.push(part);
   }
@@ -2431,7 +2454,7 @@ export function buildPark(scene, quality) {
 
   function setQuality(quality2) {
     q = quality2;
-    trees.userData.setLimit(Math.min(Math.round(q.trees * 3.5), trees.userData.max));
+    trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5)), trees.userData.max));
   }
 
   function update(dt, elapsed, camPos) {
