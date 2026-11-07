@@ -91,7 +91,7 @@ button {
 
 /* Menü: Hintergrund unscharf (leicht vergrössert, damit die Ränder nicht ausfransen).
    Pause: Spiel entsättigt und leicht unscharf. */
-#scene.is-blurred { filter: blur(8px) saturate(1.05); transform: scale(1.04); }
+#scene.is-blurred { filter: blur(3px) saturate(1.05); transform: scale(1.02); }
 #scene.is-paused { filter: saturate(.18) brightness(1.06) blur(2px); }
 
 .ui {
