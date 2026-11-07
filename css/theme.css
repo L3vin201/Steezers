@@ -255,7 +255,8 @@ body.has-menu-bg .screen--parks,
 body.has-menu-bg .screen--news,
 body.has-menu-bg .screen--friends,
 body.has-menu-bg .screen--party,
-body.has-menu-bg .screen--account {
+body.has-menu-bg .screen--account,
+body.has-menu-bg .screen--builder {
   background: linear-gradient(135deg, rgba(8, 14, 30, .62) 0%, rgba(8, 14, 30, .3) 100%);
 }
 
@@ -368,7 +369,7 @@ body.has-menu-bg .screen--account {
 .fr-row { background: rgba(255, 255, 255, .05); }
 
 /* Objekte bleiben hell (eigene Farben zurück) */
-.swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card, .pb-card {
+.swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card {
   --ink: #111111;
   --snow: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
@@ -441,3 +442,147 @@ body.has-menu-bg .screen--account {
 .lk__saved { color: rgba(255, 255, 255, .7); border-color: var(--dg-line); }
 .lk-card__text { background: linear-gradient(180deg, rgba(20, 25, 36, 0) 0%, rgba(20, 25, 36, .92) 42%) !important; }
 .lk-opt__name { background: linear-gradient(180deg, rgba(20, 25, 36, 0) 0%, rgba(20, 25, 36, .9) 45%) !important; color: #fff; }
+
+/* ==========================================================================
+   HUD im Spiel: sauber und ruhig – weisse Zahlen mit weichem Schatten,
+   Hinweise als dunkle Glas-Pillen, schlanke runde Balken, Orange als Akzent
+   ========================================================================== */
+:root {
+  --hud-glass: rgba(12, 16, 26, .55);
+  --hud-line: rgba(255, 255, 255, .16);
+  --hud-shadow: 0 2px 12px rgba(6, 10, 22, .55), 0 1px 2px rgba(6, 10, 22, .5);
+}
+.hud .hud__score-num,
+.hud .hud__kmh,
+.hud .hud__combo-pot,
+.hud .hud__trick-name {
+  -webkit-text-stroke: 0;
+  color: #fff;
+  text-shadow: var(--hud-shadow);
+}
+.hud .hud__score-num.is-minus { color: #ff7a52; }
+.hud .hud__unit { color: #fff; text-shadow: var(--hud-shadow); }
+
+/* Glas-Pillen */
+.hud .hud__score-label,
+.hud .hud__state,
+.hud .hud__live,
+.hud .hud__slide,
+.hud .hud__balance-label,
+.hud .hud__lifthint,
+.hud .hud__trick-rating,
+.hud .hud__delta.is-plus,
+.hud .hud__note {
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: var(--hud-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(6, 10, 22, .25);
+}
+.hud .hud__score-label,
+.hud .hud__state { padding: 3px 10px; letter-spacing: .12em; }
+.hud .hud__state.is-air { background: rgba(255, 255, 255, .92); color: #111; }
+.hud .hud__state.is-crash { background: var(--signal); border-color: var(--signal); }
+.hud .hud__live { padding: 5px 14px; font-size: 13px; }
+.hud .hud__slide { padding: 6px 14px; }
+.hud .hud__slide b,
+.hud .hud__lifthint b,
+.hud .hud__balance-keys b,
+.hud .hud__hint b {
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+}
+.hud .hud__balance-keys,
+.hud .hud__hint { color: #fff; text-shadow: var(--hud-shadow); }
+.hud .hud__balance-label { padding: 4px 14px 3px; }
+
+/* Pop-Balken: schlank, rund, ohne Kästchen */
+.hud .hud__pop-label,
+.hud .hud__pop-max { color: #fff; text-shadow: var(--hud-shadow); letter-spacing: .12em; }
+.hud .hud__pop-bar {
+  height: 8px;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: var(--hud-glass);
+  box-shadow: 0 4px 14px rgba(6, 10, 22, .3);
+}
+.hud .hud__pop-bar::after { display: none; }
+.hud .hud__pop-fill { background: linear-gradient(90deg, rgba(255, 255, 255, .75), #fff); border-radius: 999px; }
+.hud .hud__pop.is-full .hud__pop-fill { background: linear-gradient(90deg, #ff8a4f, var(--signal)); box-shadow: 0 0 14px rgba(255, 79, 31, .8); }
+.hud .hud__pop.is-full .hud__pop-max { color: #ff8a4f; }
+
+/* Rail-Fortschritt */
+.hud .hud__balance-bar { height: 6px; border: 1px solid var(--hud-line); background: var(--hud-glass); }
+.hud .hud__balance-track { background: linear-gradient(90deg, #ff8a4f, var(--signal)); border-radius: 999px; }
+
+/* Combo */
+.hud .hud__combo-mult { border-radius: 999px; padding: 2px 8px; background: var(--signal); color: #fff; box-shadow: 0 2px 10px rgba(255, 79, 31, .5); }
+.hud .hud__combo-timer { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, .25); }
+.hud .hud__combo-fill { background: #fff; border-radius: 999px; }
+
+/* Punkte-Gutschrift */
+.hud .hud__delta { border-radius: 999px; padding: 3px 10px; }
+.hud .hud__delta.is-minus { background: var(--signal); color: #fff; }
+
+/* Trick nach der Landung: grosser weisser Name, Punkte als orange Pille */
+.hud .hud__trick-name { font-style: italic; letter-spacing: .01em; }
+.hud .hud__trick.is-bad .hud__trick-name { color: #ff7a52; }
+.hud .hud__trick-rating,
+.hud .hud__trick-pts { padding: 4px 12px; font-size: 12px; }
+.hud .hud__trick-rating.is-perfect { background: rgba(255, 255, 255, .92); color: #111; }
+.hud .hud__trick-rating.is-sketchy { border-style: dashed; }
+.hud .hud__trick-pts {
+  border: 0;
+  border-radius: 999px;
+  background: var(--signal);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(255, 79, 31, .45);
+}
+.hud .hud__lifthint { padding: 9px 18px 8px; }
+
+/* --------------------------------------------------------------------------
+   Park Builder: dunkles Glas wie die anderen Panels
+   -------------------------------------------------------------------------- */
+.pb-panel,
+.pb-palette,
+.pb-side {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  color: var(--ink);
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--dg-line) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.pb-input {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid var(--dg-line) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.pb-input:focus { border-color: var(--signal) !important; }
+.pb-input::placeholder { color: rgba(255, 255, 255, .4); }
+.pb-step {
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--dg-line) !important;
+  color: rgba(255, 255, 255, .7);
+}
+.pb-step.is-done { color: #fff; }
+.pb-step.is-on { background: #fff !important; color: #111; }
+.pb-card,
+.pb-tool {
+  background: rgba(255, 255, 255, .07) !important;
+  border-color: var(--dg-line) !important;
+  color: #fff;
+}
+.pb-card:hover, .pb-card:focus, .pb-tool:hover, .pb-tool:focus { background: rgba(255, 255, 255, .13) !important; }
+.pb-card.is-on { background: #fff !important; color: #111; }
+.pb-tool.is-on { background: var(--signal) !important; color: #fff; }
