@@ -65,6 +65,15 @@ const TIPS = [
   'A crash costs your whole combo. Sometimes clean beats big.',
   'Hold grabs longer for more style, but let go before you land.',
 ];
+// Tipps für Handy/Tablet (ohne Tastatur)
+const TOUCH_TIPS = [
+  'Push the stick left or right in the air to spin, up or down to flip. Let go and you stop clean.',
+  'Too fast for the kicker? Pull the stick back to brake.',
+  'Rails and boxes lock on by themselves. Tap Pop to hop and stay on the rail.',
+  'Mixing up your tricks scores more than repeating the same one.',
+  'A crash costs your whole combo. Sometimes clean beats big.',
+  'Hold a grab button longer for more style, but let go before you land.',
+];
 const LOAD_MS = 2400;
 
 export class Menu {
@@ -623,10 +632,11 @@ export class Menu {
     const pct = this.loaderEl.querySelector('#loader-pct');
     const step = this.loaderEl.querySelector('#loader-step');
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
-    let ti = Math.floor(Math.random() * TIPS.length);
-    if (ti === this._lastTip) ti = (ti + 1) % TIPS.length;
+    const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
+    let ti = Math.floor(Math.random() * tips.length);
+    if (ti === this._lastTip) ti = (ti + 1) % tips.length;
     this._lastTip = ti;
-    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[ti];
+    this.loaderEl.querySelector('#loader-tip').textContent = tips[ti];
     const duration = reducedMotion() ? 2000 : LOAD_MS;   // immer mindestens 2 s
     let isReady = !ready;
     if (ready) Promise.resolve(ready).catch(() => {}).then(() => { isReady = true; });
@@ -1446,7 +1456,17 @@ export class Menu {
       <div class="bind mono"><span class="bind__action">Look around (hold)</span><span class="bind__keys">${keycaps(['Right mouse'], false)}</span></div>
       <p class="keys-note mono">Esc cancels, Delete clears a key. One key can only do one thing while riding.</p>
     </div>`;
-    boards.innerHTML = kb + board('Controller', 'Board B', 'pad', true, 1);
+    // Touch (Handy/Tablet): eigene Tafel statt Tastatur
+    const touch = `<div class="board" style="--i:0">
+      <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
+      ${[['Ground', [['Steer, carve, speed up, brake', 'Left stick'], ['Charge jump (hold), pop (release)', 'Pop']]],
+        ['Air', [['Spin', 'Stick ←→'], ['Front- / backflip', 'Stick ↑↓'], ['Grabs (hold)', 'Mute · Safety · Japan · Tail · Cross']]],
+        ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Nose / tail press', 'Stick ↑↓'], ['Hop on the rail', 'Pop'], ['Pop off sideways', 'Stick ←→ + Pop']]],
+        ['System', [['Pause', 'II'], ['Respawn (hold = restart)', '↺'], ['Skip the lift ride', 'Skip']]]]
+        .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
+    </div>`;
+    const isTouch = document.body.classList.contains('has-touch-ui');
+    boards.innerHTML = isTouch ? touch + board('Controller', 'Board B', 'pad', true, 1) : kb + board('Controller', 'Board B', 'pad', true, 1);
   }
 
   // ------------------------------------------------------------------------

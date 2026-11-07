@@ -632,12 +632,17 @@ body.has-menu-bg .screen--builder {
   /* Startseite: Logo klein, Karten schlank, alles links in einer ruhigen Spalte */
   .screen--main .brand { top: 10px; left: calc(14px + var(--sa-l)); }
   .screen--main .brand__logo { font-size: 1.5rem; }
+  /* Karten füllen die linke Hälfte von unter dem Logo bis über die Leiste */
   .screen--main .hub {
     left: calc(14px + var(--sa-l));
+    top: 46px;
     bottom: calc(46px + var(--sa-b));
-    width: min(380px, 46vw);
-    gap: 6px;
+    width: min(400px, 48vw);
+    gap: 7px;
+    grid-template-rows: 1.3fr 1fr 1.2fr auto;
+    align-content: stretch;
   }
+  .screen--main .hub > .card { height: auto; min-height: 0 !important; }
   .screen--main .card { padding: 8px 12px; border-radius: 12px; min-height: 0; gap: 1px; }
   .screen--main .card__title { font-size: 1.05rem; }
   .screen--main .card__meta,
@@ -787,3 +792,13 @@ body.has-menu-bg .screen--builder {
   .result__actions .row { padding: 8px 10px !important; }
   .screen--results .receipt { display: none; }
 }
+
+/* Handy/Tablet: keine Tastatur-Hinweise */
+.has-touch-ui .keycap,
+.has-touch-ui .panel__foot,
+.has-touch-ui .hud__hint,
+.has-touch-ui .liftskip__btn b,
+.has-touch-ui .liftcard__skip,
+.has-touch-ui .keys-note,
+.has-touch-ui .row[data-key="mouseSens"],
+.has-touch-ui [data-action="keys-reset"] { display: none !important; }
