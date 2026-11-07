@@ -1168,6 +1168,9 @@ function attachMixamo(rig) {
   const side = { L: 'Left', R: 'Right' };
   const d = (a, b) => P(a).distanceTo(P(b));
 
+  // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
+  // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
+  const LEG_K = 0.92;
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
@@ -1192,11 +1195,11 @@ function attachMixamo(rig) {
     a.pole.scale.x = S === 'L' ? -1 : 1;
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
-    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`), 0);
-    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`), 0);
+    l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`) * LEG_K, 0);
+    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K, 0);
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
-  rig.legLen = d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot');
+  rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot')) * LEG_K;
   rig.armMin = armClearance(model, F, bones, P);
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
@@ -1231,8 +1234,8 @@ function attachMixamo(rig) {
     if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
     if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
-    if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`)];
-    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`)];
+    if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`), LEG_K];
+    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`), LEG_K];
     // Schuh nicht mit dem Unterschenkel gerade drehen: Sohle bleibt flach wie im Modell
     if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, null];
     return null;
@@ -1253,12 +1256,13 @@ function attachMixamo(rig) {
 
   const list = [];
   for (const [n, b] of Object.entries(bones)) {
-    const [joint, anchor, q] = resolve(b);
+    const [joint, anchor, q, squash] = resolve(b);
     const J0 = new THREE.Matrix4().multiplyMatrices(rootInv, joint.matrixWorld);
     const a = P(anchor);
     // gewünschte Ruhelage: am Gelenk, um den Anker gedreht (Glied nach unten)
     const D = new THREE.Matrix4().makeTranslation(...new THREE.Vector3().setFromMatrixPosition(J0).toArray());
     if (q) D.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q));
+    if (squash) D.multiply(new THREE.Matrix4().makeScale(1, squash, 1));   // Glied zeigt nach unten (y)
     D.multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)).multiply(W[n]);
     list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
   }
@@ -1768,7 +1772,7 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
-const HIP_SPREAD = 0.05; // rad je Bein nach aussen
+const HIP_SPREAD = 0.075; // rad je Bein nach aussen (breiter Freestyle-Stand)
 
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
@@ -3114,13 +3118,15 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.7 : 0.44 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      target.crouch = Math.max(tuck ? 0.7 : 0.5 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
-      target.lean = tuck ? 0.46 : 0.24 + ch * 0.4;
-      target.lsx = 0.18; target.lsz = -0.42; target.lel = 0.7;
-      target.rsx = 0.26; target.rsz = 0.38; target.rel = 0.75;
-      target.poleOff = -0.75;
+      // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
+      // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
+      target.lean = tuck ? 0.46 : 0.14 + ch * 0.4;
+      target.lsx = -0.02; target.lsz = -0.5; target.lel = 0.45;
+      target.rsx = 0.06; target.rsz = 0.46; target.rel = 0.5;
+      target.poleOff = -1.05;
       if (tuck) {
         // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
         target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;

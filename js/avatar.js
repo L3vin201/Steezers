@@ -95,7 +95,7 @@ export class Avatar {
     });
     outfit.subscribe((o) => applyOutfit(this.rig, o));
     this.scene.add(this.rig.root);
-    this.pose = { ...basePose(), crouch: 0.05, lean: 0.05, lsx: 0.15, lsz: -0.18, lel: 0.35, rsx: 0.15, rsz: 0.18, rel: 0.35, poleOff: 0.55 };
+    this.pose = { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 };
 
     // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
     this.homeYaw = Math.PI - 0.45;
@@ -163,8 +163,9 @@ export class Avatar {
 
     // Ruhiges Atmen und leichtes Gewichtverlagern
     const p = this.pose;
-    p.lean = 0.05 + Math.sin(this.t * 1.6) * 0.02;
-    p.crouch = 0.06 + Math.sin(this.t * 0.8) * 0.02;
+    // lockerer Freestyle-Stand: Knie leicht gebeugt, Gewicht wippt
+    p.lean = 0.02 + Math.sin(this.t * 1.6) * 0.02;
+    p.crouch = 0.16 + Math.sin(this.t * 0.8) * 0.025;
     p.twist = Math.sin(this.t * 0.45) * 0.08;
     applyPose(this.rig, p);
     this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
@@ -366,7 +367,7 @@ export class Lineup {
         this.labels.appendChild(label);
         r = {
           rig, key: outfitKey, label, phase: Math.random() * 10, x: 0,
-          pose: { ...basePose(), crouch: 0.05, lean: 0.05, lsx: 0.15, lsz: -0.18, lel: 0.35, rsx: 0.15, rsz: 0.18, rel: 0.35, poleOff: 0.55 },
+          pose: { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 },
         };
         r.x = slots[i].x;
         this.riders.set(m.id, r);
