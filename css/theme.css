@@ -874,3 +874,111 @@ body.has-menu-bg .screen--builder {
 /* Namensschild unter die Ski (nicht über die Füsse) */
 .screen--main .avatar canvas { height: calc(100% - 44px); }
 .screen--main .avatar__plate { bottom: 6px; }
+
+/* ==========================================================================
+   Friends: grosses Duell statt kleiner schiefer Tabelle
+   ========================================================================== */
+.fr { grid-template-columns: minmax(0, 480px) minmax(0, 560px); gap: clamp(20px, 3vw, 44px); }
+.fr__left { padding: 24px 24px 18px; }
+.fr .acc__title { font-size: clamp(3rem, 5vw, 4.4rem); }
+
+/* Freunde als Karten */
+.fr-row {
+  padding: 10px 12px !important;
+  border: 1px solid var(--dg-line) !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, .05) !important;
+  transition: background .2s ease, transform .2s var(--ease-out), border-color .2s ease;
+}
+.fr-row:hover { background: rgba(255, 255, 255, .09) !important; transform: translateY(-1px); }
+.fr-row.is-active { border-color: var(--signal) !important; background: rgba(255, 79, 31, .12) !important; box-shadow: none !important; }
+.fr-row__name { font-size: 1.25rem; color: #fff; }
+.fr-row__meta { color: rgba(255, 255, 255, .55); }
+.fr .fr-avatar { width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); }
+.fr-row.is-active .fr-avatar { border-color: var(--signal); }
+.fr__empty { padding: 18px; border: 1px dashed var(--dg-line); border-radius: 14px; color: rgba(255, 255, 255, .6); text-align: center; }
+
+/* Duell-Karte */
+.vs { transform: none !important; border-radius: 20px !important; }
+.vs__head {
+  position: relative;
+  padding: 22px 20px 18px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background:
+    linear-gradient(90deg, rgba(255, 79, 31, .55) 0%, rgba(255, 79, 31, .08) 46%, rgba(60, 140, 255, .08) 54%, rgba(60, 140, 255, .55) 100%) !important;
+}
+.vs__rider { flex-direction: column; gap: 8px !important; text-align: center; }
+.vs__rider--them { flex-direction: column !important; }
+.vs .fr-avatar { width: 72px !important; height: 72px !important; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.vs__name { font-size: 1.5rem !important; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+.vs__mid {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font-family: var(--f-display);
+  font-size: 1.1rem;
+  font-style: italic;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.vs__rows { padding: 14px 20px 8px !important; }
+.vs-row { margin-bottom: 10px; }
+.vs-row dt { justify-content: center !important; font-size: 10px; letter-spacing: .14em; color: rgba(255, 255, 255, .6); margin-bottom: 4px; }
+.vs-row dt span:nth-child(2) { display: none; }
+.vs-row dd { gap: 8px !important; }
+.vs-bar {
+  height: 22px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .07) !important;
+}
+.vs-bar i { border-radius: 999px; }
+.vs-bar--me i { background: linear-gradient(270deg, #ff8a4f, #ff4f1f) !important; }
+.vs-bar--them i { background: linear-gradient(90deg, #6fb0ff, #3c8cff) !important; }
+.vs-bar b { font-size: 12px !important; color: #fff !important; text-shadow: 0 1px 4px rgba(0, 0, 0, .5) !important; }
+.vs-bar--me b { left: 10px !important; }
+.vs-bar--them b { right: 10px !important; }
+.vs-bar.is-lead b::after { content: ' ★'; color: #ffd36b; }
+.vs__foot { border-top: 1px solid var(--dg-line) !important; padding: 12px 20px 16px !important; color: rgba(255, 255, 255, .7); }
+.vs__foot b { color: #fff; }
+
+/* ==========================================================================
+   Party: breiteres Panel, Lichtkegel auf der Bühne, leere Liste als Karte
+   ========================================================================== */
+.pt { grid-template-columns: minmax(0, 500px) minmax(0, 1fr); }
+.pt__left { padding: 24px 24px 18px; }
+.pt .acc__title { font-size: clamp(3rem, 5vw, 4.4rem); }
+.pt-sel { border-radius: 14px !important; padding: 12px 14px 12px 0 !important; }
+.pt-sel__band { border-radius: 14px 0 0 14px; }
+.pt__list .fr__empty,
+.pt__list li:only-child.fr__empty { border: 1px dashed var(--dg-line); border-radius: 14px; padding: 16px; }
+.lineup::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: min(70%, 620px);
+  height: 92%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse 50% 60% at 50% 100%, rgba(255, 236, 210, .22), transparent 70%);
+  pointer-events: none;
+}
+.lineup__tag {
+  padding: 5px 12px 6px !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  border-radius: 999px !important;
+  background: rgba(12, 16, 26, .7) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3) !important;
+}
+.lineup__tag.is-me { background: var(--signal) !important; border-color: transparent !important; }
+.vs { display: flex; flex-direction: column; max-height: calc(100dvh - var(--info-h) - 40px); }
+.vs__rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.vs-row { margin-bottom: 7px; }
+.vs-bar { height: 19px !important; }
