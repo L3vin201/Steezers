@@ -632,23 +632,26 @@ body.has-menu-bg .screen--builder {
   /* Startseite: Logo klein, Karten schlank, alles links in einer ruhigen Spalte */
   .screen--main .brand { top: 10px; left: calc(14px + var(--sa-l)); }
   .screen--main .brand__logo { font-size: 1.5rem; }
-  /* Karten füllen die linke Hälfte von unter dem Logo bis über die Leiste */
+  /* Karten unten links über der Leiste verankert (feste Grössen, auf jedem
+     Gerät gleich), darüber bleibt Luft für Logo und Dorf */
   .screen--main .hub {
     left: calc(14px + var(--sa-l));
-    top: 46px;
-    bottom: calc(46px + var(--sa-b));
-    width: min(400px, 48vw);
+    top: auto;
+    bottom: calc(48px + var(--sa-b));
+    width: min(420px, 50vw);
     gap: 7px;
-    grid-template-rows: 1.3fr 1fr 1.2fr auto;
-    align-content: stretch;
+    grid-template-rows: none;
+    align-content: end;
   }
-  .screen--main .hub > .card { height: auto; min-height: 0 !important; }
   .screen--main .card { padding: 8px 12px; border-radius: 12px; min-height: 0; gap: 1px; }
   .screen--main .card__title { font-size: 1.05rem; }
   .screen--main .card__meta,
   .screen--main .card__top { font-size: 8px; letter-spacing: .08em; }
   .screen--main .card__chip { padding: 2px 6px; }
-  .screen--main .card--park { min-height: 62px; padding: 8px 12px; }
+  .screen--main .card--park { min-height: 78px !important; padding: 10px 12px; }
+  .screen--main .card--locker,
+  .screen--main .card--controls { min-height: 56px !important; }
+  .screen--main .card--ride { min-height: 66px !important; }
   .screen--main .card--park .card__title { font-size: 1.45rem; }
   .screen--main .card--ride { padding: 9px 14px; }
   .screen--main .card--ride .card__title { font-size: 1.6rem; white-space: nowrap; }
@@ -658,8 +661,8 @@ body.has-menu-bg .screen--builder {
   .screen--main .hub__chips { gap: 5px; }
   .screen--main .chip { padding: 4px 9px; font-size: 10px; letter-spacing: .06em; }
   .screen--main .chip .tag { font-size: 7px; }
-  /* Fahrer rechts etwas grösser, Namensschild klein */
-  .screen--main .avatar { height: 74vh; }
+  /* Fahrer rechts gross, Namensschild klein */
+  .screen--main .avatar { height: calc(100dvh - 60px - var(--sa-b)); width: 42vw; }
   .screen--main .avatar__plate { padding: 3px 10px; }
   .screen--main .avatar__name { font-size: .8rem; }
   .screen--main .avatar__num { display: none; }
