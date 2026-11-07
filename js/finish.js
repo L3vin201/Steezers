@@ -234,3 +234,4 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
   }
   return group;
 }
+

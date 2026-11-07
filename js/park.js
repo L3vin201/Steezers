@@ -31,7 +31,7 @@ export const COLORS = {
 // Die aktuelle Line – wird von setLine aus lines.js befüllt. Das Objekt
 // bleibt dasselbe (andere Module importieren es), nur der Inhalt wechselt.
 export const LINE = {
-  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [], liftType: 'chair', inrun: null,
+  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [], liftType: 'chair', inrun: null, dividers: null,
   half: 20, slope: 0.22, curve: [], sides: 'trees', lift: -1,
 };
 
@@ -228,7 +228,7 @@ export function setLine(def) {
     start: 0, finish: def.finish, end: def.end,
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
-    liftType: def.liftType || 'chair', inrun: def.inrun || null,
+    liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -262,7 +262,7 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Der Kicker steht auf einem breiten Schneehügel (wie in echten Parks):
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
-const MOUND_SLOPE = 1.15;  // Flanken von Tisch und Landung (horizontal pro m)
+const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
 const FRONT_SLOPE = MOUND_SLOPE; // Front des Hügels neben dem Kicker: gleich wie die Flanken, verschmilzt mit dem Kicker
 const kickerApron = (f) => Math.max(1.5, f.width * 0.45); // Tisch breiter als der Kicker (je Seite)
 
@@ -295,9 +295,31 @@ function kickerBuild(f, d) {
   return top - TABLE_SLOPE * gap - drop;
 }
 
+/**
+ * Deck: erhöhte Schneeplattform. Rampe hoch (DECK_RAMP m), flache Oberseite,
+ * hinten steile Kante. Höhe über dem Hang an (u, d), sonst -Infinity.
+ */
+const DECK_RAMP = 7;
+function deckTop(f, u, d) {
+  const d0 = f.start - DECK_RAMP;
+  const d1 = f.start + f.length;
+  if (d < d0 - 0.5 || d > d1 + f.height * 1.2 + 0.5) return -Infinity;
+  let t;
+  if (d < f.start) t = f.height * smooth(d0, f.start, d);
+  else if (d <= d1) t = f.height;
+  else t = f.height - (d - d1) / 1.2;          // steile Kante hinten
+  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
+  return t - side / MOUND_SLOPE;
+}
+
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
+    if (f.type === 'deck') {
+      const t = deckTop(f, x, d);
+      if (t > 0) h = Math.max(h, base + t);
+      continue;
+    }
     if (f.type !== 'kicker') continue;
     const ax = Math.abs(x - f.x);
     let c = kickerBuild(f, d);
@@ -325,6 +347,61 @@ const SIDES = {
   open: { rise: 0.05, far: 22, hill: 5.5 },
 };
 
+/**
+ * Roller: sanfte Wellen in der Piste zwischen den Features (macht die
+ * Strecke lebendig, man kann sie pumpen oder für kleine Pops nutzen).
+ * Rund um jedes Feature (Anlauf, Landung, Jib) bleibt es flach.
+ */
+const ROLLER_A = 0.45;     // Höhe der Wellen (m)
+const ROLLER_L = 24;       // Wellenlänge entlang der Piste (m)
+/** 0 = direkt bei einem Feature (Anlauf, Landung, Jib), 1 = frei; m = Startwert */
+function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
+  for (const f of LINE.features) {
+    let d0;
+    let d1;
+    let hw;
+    if (f.type === 'kicker') {
+      d0 = f.lip - f.length - 22;
+      d1 = f.lip + f.landing + 12;
+      hw = tight ? f.width / 2 + 1.5 : f.width / 2 + kickerApron(f) + 4;
+    } else {
+      d0 = f.start - (f.launch ? f.launch.len + f.launch.gap + 6 : 0) - 14;
+      d1 = f.start + (f.length || 10) + 10;
+      hw = (f.width || 1) / 2 + (tight ? 1.5 : 3);
+    }
+    const ed = Math.max(d0 - d, d - d1, 0);
+    const eu = Math.max(Math.abs(u - (f.x || 0)) - hw - pad, 0);
+    m = Math.min(m, smooth(0, 8, Math.max(ed, eu)));
+    if (m <= 0) return 0;
+  }
+  return m;
+}
+
+function rollerHeight(u, d) {
+  if (d < 30 || d > LINE.finish - 45) return 0;
+  const m = freeOfFeatures(u, d, smooth(30, 45, d) * (1 - smooth(LINE.finish - 70, LINE.finish - 45, d)));
+  return m ? ROLLER_A * m * Math.sin((d / ROLLER_L) * Math.PI * 2 + u * 0.07) : 0;
+}
+
+/**
+ * Lane-Wälle: niedrige Schneewälle zwischen den Lines (LINE.dividers =
+ * seitliche Positionen), überfahrbar, neben Features unterbrochen.
+ */
+const DIVIDER_H = 0.5;
+const DIVIDER_W = 1.3;     // halbe Breite (m)
+function dividerHeight(u, d) {
+  const list = LINE.dividers;
+  if (!list || d < 35 || d > LINE.finish - 50) return 0;
+  let best = 0;
+  for (const x of list) {
+    const k = Math.abs(u - x) / DIVIDER_W;
+    if (k < 1.6) best = Math.max(best, Math.exp(-k * k * 1.6));
+  }
+  if (!best) return 0;
+  const m = freeOfFeatures(u, d, smooth(35, 55, d) * (1 - smooth(LINE.finish - 80, LINE.finish - 50, d)), 0, true);
+  return m ? DIVIDER_H * best * m : 0;
+}
+
 export function heightAt(x, d) {
   const u = x - centerX(d);            // seitlich relativ zur Pistenmitte
   const ax = Math.abs(u);
@@ -333,6 +410,9 @@ export function heightAt(x, d) {
   const base0 = baseHeight(d);
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
+  // Roller nur auf der Piste, zum Rand hin auslaufend
+  if (ax < half && LINE.sides !== 'open') h += rollerHeight(u, d) * (1 - smooth(half - 6, half, ax));
+  if (ax < half) h = Math.max(h, base0 + dividerHeight(u, d));
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -426,7 +506,12 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           // Bahnen der Pistenmaschine (ca. 4.5 m) mit leichter Kante dazwischen
           float lp = fract(w.x / 4.5 + sin(w.z * 0.013) * 0.4);
           float seam = smoothstep(0.93, 0.985, lp) * (1.0 - smoothstep(0.985, 1.0, lp));
-          diffuseColor.rgb *= 1.0 - piste * (0.07 * ridge * fade + 0.045 * seam);
+          // gröbere Rillen (ca. 12 cm) mit schmalen dunklen Furchen: bleiben
+          // auch in einigen Metern Entfernung sichtbar (wie frisch präpariert)
+          float ph2 = w.x * 52.0 + sin(w.z * 0.05) * 2.0;
+          float fade2 = 1.0 - smoothstep(0.45, 1.8, fwidth(ph2));
+          float groove = 1.0 - smoothstep(0.0, 0.42, 0.5 + 0.5 * sin(ph2));
+          diffuseColor.rgb *= 1.0 - piste * (0.05 * ridge * fade + 0.12 * groove * fade2 + 0.05 * seam);
           ` : ''}
           ${shaped ? `
           // gebauter Schnee: Schaufel- und Pistenmaschinenspuren, leicht fleckig
@@ -603,9 +688,32 @@ function buildTerrain(mats) {
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('pisteMask', new THREE.BufferAttribute(pisteMask, 1));
   geo.computeVertexNormals();
+  // Relief sichtbar machen: Hänge, Wellen und Mulden leicht kühler/dunkler
+  // (wie Streulicht vom blauen Himmel), Kuppen heller
+  {
+    const nrm = geo.attributes.normal;
+    const cShade = new THREE.Color(0xa9bcd9);
+    const cc = new THREE.Color();
+    const eps = 1;
+    for (let i = 0; i < pos.count; i++) {
+      const ny = nrm.getY(i);
+      const d = -pos.getZ(i);
+      // Normale des Grundhangs an dieser Stelle (ohne Wellen/Wälle/Flanken)
+      const sl = (baseHeight(d - eps) - baseHeight(d + eps)) / (2 * eps);
+      const ny0 = 1 / Math.sqrt(1 + sl * sl);
+      const dev = Math.min(1, Math.max(0, (ny0 - ny) / 0.07));
+      const rel = pos.getY(i) - baseHeight(d);
+      const dip = Math.min(1, Math.max(0, -rel / 0.5));
+      const k = Math.min(0.6, dev * 0.5 + dip * 0.3);
+      cc.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]).lerp(cShade, k);
+      colors[i * 3] = cc.r;
+      colors[i * 3 + 1] = cc.g;
+      colors[i * 3 + 2] = cc.b;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   // In Stücke von ~100 m teilen (gleiche Vertex-Daten, eigener Index-Bereich):
   // so fallen Stücke hinter der Kamera aus dem Bild (Frustum Culling). Als ein
@@ -725,7 +833,8 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
       // weich in den Boden auslaufend (Profil: [nach aussen, nach unten])
       // knappe, saubere Kante oben (wie frisch geshapt), gerade Wand, unten
       // eine kleine Rundung in den Boden
-      const P = [[0, 0], [0.025, 0.012], [0.09, 0.07], [0.9, 0.9], [1.12, 0.985], [1.38, 1.05]];
+      // runde Schulter, flachere Flanke, langer weicher Fuss ins Gelände
+      const P = [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
         const out = Math.max(sl.spread, 0.25);
@@ -828,6 +937,61 @@ function buildKicker(f, mats) {
     group.add(deck);
   }
   return { group, colliders: [mesh] };
+}
+
+/** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
+function buildDeck(f, mats) {
+  const group = new THREE.Group();
+  const d0 = f.start - DECK_RAMP;
+  const d1 = f.start + f.length + f.height * 1.2;
+  const L = d1 - d0;
+  const deck = new THREE.Mesh(rampGeometry({
+    dStart: d0,
+    length: L,
+    width: f.width,
+    x: (d) => centerX(d) + f.x,
+    segs: Math.max(16, Math.ceil(L * 1.5)),
+    profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
+    colorFn: () => FEATURE_SNOW,
+    sideSlope: MOUND_SLOPE,
+  }), mats.shaped);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  group.add(deck);
+  // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
+  const parts = [];
+  const post = (x, y, z, h) => { const g = new THREE.CylinderGeometry(0.035, 0.035, h, 6); g.translate(x, y + h / 2, z); parts.push(g); };
+  const bar = (a, b) => {
+    const v = new THREE.Vector3().subVectors(b, a);
+    const g = new THREE.CylinderGeometry(0.03, 0.03, v.length(), 6);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())));
+    const m = a.clone().addScaledVector(v, 0.5);
+    g.translate(m.x, m.y, m.z);
+    parts.push(g);
+  };
+  const H = 0.95;
+  for (const sx of [-1, 1]) {
+    const pts = [];
+    for (let d = f.start + 0.4; d <= f.start + f.length - 0.2; d += 1.6) pts.push(d);
+    let prevTop = null;
+    let prevMid = null;
+    for (const d of pts) {
+      const x = centerX(d) + f.x + sx * (f.width / 2 - 0.25);
+      const y = baseHeight(d) + f.height;
+      post(x, y - 0.1, -d, H + 0.1);
+      const top = new THREE.Vector3(x, y + H, -d);
+      const mid = new THREE.Vector3(x, y + H * 0.5, -d);
+      if (prevTop) { bar(prevTop, top); bar(prevMid, mid); }
+      prevTop = top;
+      prevMid = mid;
+    }
+  }
+  if (parts.length) {
+    const fence = new THREE.Mesh(mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; })), mats.ink);
+    fence.castShadow = true;
+    group.add(fence);
+  }
+  return { group, colliders: [] };
 }
 
 // --------------------------------------------------------------------------
@@ -987,7 +1151,7 @@ function buildBox(f, mats) {
     const len = piece[piece.length - 1].d - d0;
     const profile = pieceProfile(piece);
     // Vor jedem Teilstück eine Schneerampe (bei Gap-Boxen nur vor dem ersten)
-    if (k === 0) {
+    if (k === 0 && !f.onDeck) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
@@ -1096,7 +1260,7 @@ function buildRail(f, mats) {
       foot.position.set(cx, baseHeight(d) + 0.02, -d);
       group.add(foot);
     }
-    if (k === 0) {
+    if (k === 0 && !f.onDeck) {
       const step = jibStep(f, mats, d0, piece[0].h);
       group.add(step);
       colliders.push(step);
@@ -2125,6 +2289,7 @@ export function buildPark(scene, quality) {
     for (const f of LINE.features) {
       let built;
       if (f.type === 'kicker') built = buildKicker(f, mats);
+      else if (f.type === 'deck') built = buildDeck(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
       else built = buildRail(f, mats);
       root.add(built.group);
