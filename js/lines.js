@@ -123,7 +123,7 @@ export const LINES = [
   {
     id: 'grauhorn',
     num: '01',
-    name: 'Grauhorn',
+    name: 'Ridgeline',
     mood: 'day',
     style: 'Slopestyle',
     level: 'Medium',
@@ -173,7 +173,7 @@ export const LINES = [
   {
     id: 'eisbach',
     num: '02',
-    name: 'Eisbach',
+    name: 'Lantern Lane',
     mood: 'sunset',
     style: 'Jib street',
     level: 'Easy',
@@ -209,7 +209,7 @@ export const LINES = [
   {
     id: 'bigsky',
     num: '03',
-    name: 'Big Sky',
+    name: 'Bluebird Bowl',
     mood: 'day',
     style: 'Open lanes',
     level: 'Hard',
@@ -246,7 +246,7 @@ export const LINES = [
   {
     id: 'mondhorn',
     num: '04',
-    name: 'Mondhorn',
+    name: 'Moonshot',
     mood: 'night',
     style: 'Big mountain',
     level: 'Expert',
@@ -278,7 +278,7 @@ export const LINES = [
   {
     id: 'bigair',
     num: '05',
-    name: 'Adlerhorst',
+    name: 'Launchpad',
     mood: 'sunrise',
     style: 'Big air',
     level: 'Pro',
