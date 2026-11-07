@@ -24,6 +24,7 @@ import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
+import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -36,9 +37,11 @@ const clockEl = document.getElementById('clock');
 const touchState = { on: !window.matchMedia('(any-pointer: fine)').matches };
 if (touchState.on) {
   document.body.classList.add('is-touch');
+  enableTouch(true);
   window.addEventListener('keydown', () => {
     touchState.on = false;
     document.body.classList.remove('is-touch');
+    enableTouch(false);
   }, { once: true });
 }
 
@@ -628,7 +631,10 @@ async function boot() {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     post.render(dt);
+    // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
+    updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
     input.endFrame();
+    endTouchFrame();
 
     autoQuality(realDt);
 

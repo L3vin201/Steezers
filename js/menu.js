@@ -370,14 +370,6 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        if (this.opts.touchState && this.opts.touchState.on) {
-          this._deny(el);
-          const note = this.screens.main.querySelector('.touch-note');
-          note.classList.remove('is-flash');
-          void note.offsetWidth; // Animation neu starten
-          note.classList.add('is-flash');
-          return;
-        }
         this.startGame();
         break;
       case 'locked':
