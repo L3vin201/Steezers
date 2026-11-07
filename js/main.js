@@ -24,6 +24,8 @@ import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
+import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
+import { MenuVillage } from './menuvillage.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -36,9 +38,11 @@ const clockEl = document.getElementById('clock');
 const touchState = { on: !window.matchMedia('(any-pointer: fine)').matches };
 if (touchState.on) {
   document.body.classList.add('is-touch');
+  enableTouch(true);
   window.addEventListener('keydown', () => {
     touchState.on = false;
     document.body.classList.remove('is-touch');
+    enableTouch(false);
   }, { once: true });
 }
 
@@ -372,6 +376,9 @@ async function boot() {
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
+  // Startseite: Skidorf statt Kamerafahrt durch den Park (?cam=… zeigt weiter den Park)
+  const menuVillage = new URLSearchParams(location.search).has('cam') ? null : new MenuVillage(scene);
+  if (menuVillage) menuVillage.setMood(LINE.mood);
   bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
   // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
@@ -424,6 +431,7 @@ async function boot() {
     for (const r of [keyArt, avatar, lockerAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
+    if (menuVillage) menuVillage.setMood(def.mood);
     if (def === shownDef) return;
     shownDef = def;
     park.load(def);
@@ -436,7 +444,7 @@ async function boot() {
   applyResolution = () => {
     const q = quality();
     const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
-    const pr = mode === 'menu' ? Math.min(full, 0.75) : full;
+    const pr = mode === 'menu' ? Math.min(full, 1) : full;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     post.setSize(window.innerWidth, window.innerHeight, pr);
@@ -606,19 +614,25 @@ async function boot() {
       focus = game.replay.active ? game.replay.focus : game.focus;
       fade = game.replay.active ? 0 : game.fade;
     } else {
-      menuCam.update(dt, camera, elapsed);
+      if (menuVillage) menuVillage.update(dt, camera);
+      else menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
-      focus = menuCam.focus;
-      fade = menuCam.fade;
+      focus = menuVillage ? menuVillage.focus : menuCam.focus;
+      fade = menuVillage ? 0 : menuCam.fade;
     }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
     if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
 
+    if (menuVillage) {
+      const inMenu = mode === 'menu';
+      menuVillage.setActive(inMenu);
+      if (park.root) park.root.visible = !inMenu;
+    }
     park.update(dt, elapsed, camera.position);
     snow.update(dt, camera.position, elapsed);
     sky.position.copy(camera.position);
@@ -628,7 +642,10 @@ async function boot() {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     post.render(dt);
+    // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
+    updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
     input.endFrame();
+    endTouchFrame();
 
     autoQuality(realDt);
 
@@ -647,7 +664,8 @@ async function boot() {
   // Shader vorab übersetzen und ein paar Bilder rendern, solange der
   // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
   // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
-  menuCam.update(0, camera, 0);
+  if (menuVillage) menuVillage.update(0, camera);
+  else menuCam.update(0, camera, 0);
   if (renderer.compile) renderer.compile(scene, camera);
   renderer.render(scene, camera);
   requestAnimationFrame((t) => {

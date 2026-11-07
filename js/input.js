@@ -4,6 +4,8 @@
 // Steuerzustand fürs Fahren (gameControls).
 // ==========================================================================
 
+import { touch } from './touch.js';
+
 // Tastenbelegung – Grundlage für die Steuerungs-Infotafel.
 // '/' trennt Alternativen, alle anderen Einträge sind einzelne Tasten.
 export const BINDINGS = [
@@ -340,6 +342,20 @@ class Input {
       // rechter Stick: umschauen (losgelassen → Kamera zurück)
       lookX = dz(pad.axes[2] || 0);
       lookY = dz(pad.axes[3] || 0);
+    }
+    // Touch (Handy/Tablet): Stick wie der linke Controller-Stick
+    if (touch.on) {
+      if (Math.abs(touch.steer) > Math.abs(steer)) steer = touch.steer;
+      if (Math.abs(touch.pitch) > Math.abs(pitch)) pitch = touch.pitch;
+      jump = jump || touch.jump;
+      if (!grab) grab = touch.grab;
+      const e = touch.edges;
+      respawn = respawn || e.has('respawn');
+      restartHold = restartHold || touch.respawnHeld;
+      lift = lift || e.has('lift');
+      skip = skip || lift || e.has('skip');
+      pause = pause || e.has('pause');
+      cam = cam || e.has('cam');
     }
     return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
   }

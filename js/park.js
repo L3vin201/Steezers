@@ -355,7 +355,7 @@ export function heightAt(x, d) {
  * Feines Schneekorn als Bump-Map (Canvas, kachelbar).
  * Grobe Wellen + feines Korn, damit die Oberfläche nicht wie Plastik wirkt.
  */
-function snowBumpTexture() {
+export function snowBumpTexture() {
   const size = 512;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -392,7 +392,7 @@ function snowBumpTexture() {
  * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
  * Rillen/Glitzern entstehen im Shader aus der Weltposition.
  */
-function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
+export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.8,
@@ -1101,7 +1101,7 @@ function canvasTexture(w, h, draw) {
  * Ein dunkler Kern füllt die Mitte, damit der Baum von weitem dicht wirkt.
  * Drei Varianten (schlank, voll, stark verschneit).
  */
-const TREE_VARIANTS = [
+export const TREE_VARIANTS = [
   { seed: 77, tiers: 12, rad: 1.6, step: 0.56, spike: 1.0, snow: 0 },   // schlanke Fichte
   { seed: 91, tiers: 10, rad: 2.05, step: 0.62, spike: 0.8, snow: 0 },  // volle Tanne
   { seed: 133, tiers: 11, rad: 1.8, step: 0.6, spike: 0.9, snow: 1 },   // stark verschneit
@@ -1202,7 +1202,7 @@ function branchTexture(snowAmt, seed) {
 }
 
 let treeMats = null;
-function treeMaterials() {
+export function treeMaterials() {
   if (treeMats) return treeMats;
   treeMats = [0, 1].map((snow) => {
     const map = branchTexture(snow, 501 + snow * 17);
@@ -1213,7 +1213,7 @@ function treeMaterials() {
   return treeMats;
 }
 
-function treeGeometry(v = TREE_VARIANTS[0]) {
+export function treeGeometry(v = TREE_VARIANTS[0]) {
   const r = rng(v.seed);
   const pos = [];
   const nrm = [];
@@ -1536,7 +1536,7 @@ function noise1(seed) {
 }
 
 /** 2D-Wertrauschen (0..1), kachelt nicht sichtbar */
-function noise2(seed) {
+export function noise2(seed) {
   const r = rng(seed);
   const perm = new Uint8Array(512);
   const val = new Float32Array(256);
@@ -1564,7 +1564,7 @@ function noise2(seed) {
  * (Domain Warp). Ergibt scharfe Grate, Gipfel, Sättel und Rinnen in beide
  * Richtungen – keine senkrechten "Vorhang"-Streifen. 0..~1
  */
-function alpineRelief(n, x, y) {
+export function alpineRelief(n, x, y) {
   const wx = x + (n(x * 0.4 + 3.1, y * 0.4 + 9.7) - 0.5) * 1.2;
   const wy = y + (n(x * 0.4 + 21.4, y * 0.4 + 1.3) - 0.5) * 1.2;
   // grobe Form: breite Massive (weiches Rauschen)
@@ -1647,12 +1647,12 @@ function rangeGeometry(side, opt, seed) {
  * Entfernung in der Nebelfarbe der Stimmung. foot: unten in den Hang davor
  * überblenden (Querkette am Talende).
  */
-function mountainMaterial({ rock = 0x6c7179, foot = 0 } = {}) {
+export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false });
   const uniforms = {
     uRock: { value: new THREE.Color(rock) },
     uSnow: { value: new THREE.Color(0xf2f5f9) },
-    uHaze: { value: HAZE.clone() },
+    uHaze: { value: (haze || HAZE).clone() },
     uHazeK: { value: 0.00024 },
     uFoot: { value: veilColor() },
     uFootAmt: { value: foot },

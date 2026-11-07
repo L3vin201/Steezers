@@ -36,10 +36,11 @@ function rng(seed) {
 /**
  * @param {{ heightAt, centerX, halfAt, LINE, lift }} ctx
  */
-export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
+export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = null, lights = null }) {
   const group = new THREE.Group();
   const mood = MOODS[LINE.mood];
-  const lit = mood.lamps ? 1 : 0;                 // Fenster leuchten abends/nachts
+  // Fenster leuchten abends/nachts (lights: von aussen vorgegeben, z. B. Dorf im Menü)
+  const lit = lights != null ? (lights ? 1 : 0) : mood.lamps ? 1 : 0;
   const accent = new THREE.Color(mood.ui.a);
   const r = rng(LINE.id.length * 97 + 13);
   const spots = [];                               // belegte Flächen { x, d, rad }
@@ -291,10 +292,12 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
   const edge = (d) => halfAt(d);
   // eigene Parks: Häuser passend zur Stimmung
   const BY_MOOD = { day: 'bigsky', sunrise: 'grauhorn', sunset: 'eisbach', night: 'mondhorn' };
-  const L = LAYOUTS[LINE.id] || LAYOUTS[BY_MOOD[LINE.mood]] || LAYOUTS.grauhorn;
+  const L = layout || LAYOUTS[LINE.id] || LAYOUTS[BY_MOOD[LINE.mood]] || LAYOUTS.grauhorn;
 
   // ===== Unten (Zielbereich) ================================================
-  if (L.base === 'chalets') {
+  if (L.base === 'square') {
+    buildSquare();
+  } else if (L.base === 'chalets') {
     // Bergrestaurant mit grosser Sonnenterrasse, dahinter kleine Chalets
     const d0 = finish + 40;
     const x0 = at(d0, other * (edge(d0) + 9));
@@ -414,7 +417,9 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
 
   // ===== Oben (Start) =========================================================
   const dT = -22;
-  if (L.top === 'hut') {
+  if (!L.top) {
+    // kein Startbereich (Dorf im Menü)
+  } else if (L.top === 'hut') {
     const x = at(dT, other * (edge(dT) + 9));
     const c = chalet(x, dT, faceCenter(x, dT), 8, 6, 3.2, { balcony: false });
     for (let i = 0; i < 2; i++) bench(c.f, -2 + i * 4, c.y - 0.4, 4.2);
@@ -505,6 +510,102 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift }) {
     box(f, 'woodDark', 1.0, 2.0, 0.06, 2.0, s.y + 1.0, 2.9, 0, 0.6, 0);
     bench(f, -2.5, s.y - 0.2, 5);
     glows.push({ p: new THREE.Vector3(0, s.y + 1.6, 4).applyMatrix4(f), s: 2.2 });
+  }
+
+
+  // ===== Skidorf (Hintergrund im Menü) =======================================
+  // Dorfplatz in der Mitte (0, 0) mit Feuerstelle und Laternen, ringsum
+  // Chalets, Hotel mit Terrasse, Kirche mit Turm, Skischule. Alle Häuser
+  // schauen zum Platz; Lichterketten über dem Platz.
+  function buildSquare() {
+    const faceTo = (x, d) => Math.atan2(-x, d);
+    const W = obj(0, 0, 0, 0);
+    const gy = (x, d) => heightAt(x, d);
+
+    // Hotel (Nordseite), grosse Terrasse mit Tischen, Skiständer
+    const hotel = chalet(0, 32, faceTo(0, 32), 17, 11, 7, { balcony: true, storeys: 2 });
+    deck(hotel.f, hotel.y, 17, 6, 5.5);
+    for (let i = 0; i < 4; i++) table(hotel.f, -6 + i * 4, hotel.y, 8.4, i % 2 ? 'red' : 'white');
+    skiRack(hotel.f, 10, hotel.y - 0.4, 7);
+    skiRack(hotel.f, -10, hotel.y - 0.4, 7);
+
+    // Kirche mit Turm (Westseite)
+    {
+      const x = -30;
+      const d = 18;
+      const yaw = faceTo(x, d);
+      const s = site(x, d, 8, 14, yaw);
+      const f = obj(x, 0, -d, yaw);
+      box(f, 'stone', 8.3, 1.2, 14.3, 0, s.y - 0.2, 0);
+      box(f, 'plaster', 8, 6, 14, 0, s.y + 3.4, 0);
+      // Satteldach längs (First entlang z): Dach um 90° gedreht
+      const fr = obj(x, 0, -d, yaw + Math.PI / 2);
+      gableRoof(fr, 14, 8, s.y + 6.4, 3.2, 0.6, 'roof');
+      for (const z of [-4, 0, 4]) for (const sx of [-1, 1]) box(f, 'window', 0.08, 2.2, 0.9, sx * 4.02, s.y + 3.8, z);
+      box(f, 'woodDark', 1.6, 2.8, 0.15, 0, s.y + 1.8, 7.05);       // Portal
+      // Turm vorne
+      box(f, 'plaster', 3.4, 15, 3.4, 0, s.y + 7.5 + 0.4, 8.6);
+      box(f, 'woodDark', 3.5, 0.3, 3.5, 0, s.y + 12.6, 8.6);
+      for (const [ax, az] of [[0, 1.72], [0, -1.72], [1.72, 0], [-1.72, 0]]) box(f, 'dark', az ? 1.1 : 0.06, 1.6, az ? 0.06 : 1.1, ax, s.y + 13.6, 8.6 + az); // Schallöffnungen
+      put(f, 'white', new THREE.CylinderGeometry(0.9, 0.9, 0.1, 16), 0, s.y + 11.2, 10.33, Math.PI / 2, 0, 0); // Uhr
+      put(f, 'roof', new THREE.ConeGeometry(2.6, 6.5, 4), 0, s.y + 15.4 + 3.25, 8.6, 0, Math.PI / 4, 0);
+      put(f, 'snow', new THREE.ConeGeometry(2.45, 2.2, 4), 0, s.y + 15.6 + 1.1, 8.6, 0, Math.PI / 4, 0);
+      box(f, 'yellow', 0.08, 1.2, 0.08, 0, s.y + 22.3, 8.6);
+      box(f, 'yellow', 0.6, 0.08, 0.08, 0, s.y + 22.5, 8.6);
+    }
+
+    // Skischule / Verleih (moderner Bau, Ostseite)
+    const school = modern(30, 14, faceTo(30, 14), 13, 8, 3.2, 2);
+    skiRack(school.f, -4, school.y - 0.3, 5.5);
+    skiRack(school.f, 0, school.y - 0.3, 5.5);
+    snowmobile(school.f, 5, school.y - 0.3, 6, 0.4, 'orange');
+
+    // Chalets im Ring um den Platz
+    const ring = [
+      [22, 34, 8, 7, 3.6], [-20, 38, 7, 6, 3.4], [38, -8, 8, 7, 3.6], [-40, -6, 9, 7, 3.8],
+      [26, -32, 7, 6, 3.4], [-26, -34, 8, 6, 3.4], [44, 34, 7, 6, 3.4], [-48, 36, 8, 7, 3.6],
+      [56, 10, 7, 6, 3.2], [-60, 14, 7, 6, 3.4], [10, 58, 8, 7, 3.6], [-10, 62, 7, 6, 3.2],
+    ];
+    for (const [x, d, w, dp, h] of ring) {
+      chalet(x, d, faceTo(x, d) + (r() - 0.5) * 0.35, w, dp, h, { balcony: r() < 0.6, wood: r() < 0.3 ? 'woodDark' : 'wood' });
+    }
+
+    // Platz: Feuerstelle, Bänke, Brunnen-Tanne mit Lichterkette, Laternen
+    firePit(W, -6, gy(-6, -4), 4);
+    {
+      // geschmückte Tanne in der Platzmitte
+      const tx = 7;
+      const tz = -3;
+      const ty = gy(tx, -tz);
+      for (let k = 0; k < 5; k++) put(W, 'green', new THREE.ConeGeometry(2.6 - k * 0.45, 2.2, 9), tx, ty + 1.2 + k * 1.3, tz);
+      put(W, 'yellow', new THREE.OctahedronGeometry(0.35), tx, ty + 8.1, tz);
+      for (let i = 0; i < 26; i++) {
+        const k = i / 26;
+        const a = i * 2.4;
+        const rad = 2.5 * (1 - k * 0.85);
+        put(W, lit ? 'bulb' : 'red', new THREE.SphereGeometry(0.1, 6, 4), tx + Math.cos(a) * rad, ty + 1.0 + k * 6.6, tz + Math.sin(a) * rad);
+      }
+      if (lit) glows.push({ p: new THREE.Vector3(tx, ty + 4, tz), s: 7 });
+    }
+    // Laternen rund um den Platz
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3;
+      const x = Math.cos(a) * 16;
+      const z = Math.sin(a) * 16;
+      const y = gy(x, -z);
+      put(W, 'dark', new THREE.CylinderGeometry(0.07, 0.1, 3.4, 6), x, y + 1.7, z);
+      box(W, 'dark', 0.45, 0.12, 0.45, x, y + 3.45, z);
+      put(W, lit ? 'bulb' : 'white', new THREE.SphereGeometry(0.17, 8, 6), x, y + 3.25, z);
+      glows.push({ p: new THREE.Vector3(x, y + 3.25, z), s: 3.2 });
+    }
+    // Lichterketten quer über den Platz
+    const hy = gy(0, 0) + 5.2;
+    stringLights(W, new THREE.Vector3(-16, hy, -14), new THREE.Vector3(16, hy, 14), 20);
+    stringLights(W, new THREE.Vector3(-16, hy, 14), new THREE.Vector3(16, hy, -14), 20);
+    for (const [x, z] of [[-16, -14], [16, 14], [-16, 14], [16, -14]]) put(W, 'woodDark', new THREE.CylinderGeometry(0.1, 0.12, 5.4, 6), x, gy(x, -z) + 2.7, z);
+    // Bänke und Skiständer am Platzrand
+    for (const [x, z, rot] of [[-12, 8, 0.6], [12, 9, -0.6], [-13, -8, 2.5], [13, -9, -2.5]]) bench(W, x, gy(x, -z), z, rot);
+    skiRack(W, -2, gy(-2, 12), -12);
   }
 
   // --- Zusammenführen ---------------------------------------------------------

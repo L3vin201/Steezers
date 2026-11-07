@@ -625,3 +625,170 @@ body.is-replay #ui { display: none !important; }
 body.is-replay-clean .replay > * { display: none; }
 body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
 @media (max-width: 760px) { .replay__keys { display: none; } }
+
+/* ==========================================================================
+   Touch-Steuerung (Handy / Tablet, touch.js)
+   Links Daumen-Stick, rechts Pop mit Grabs im Bogen, oben Pause/Respawn
+   ========================================================================== */
+.touch {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  --tb: rgba(17, 17, 17, .38);
+  --tl: rgba(242, 239, 232, .9);
+}
+.touch[hidden] { display: none; }
+.touch > * { pointer-events: auto; }
+
+/* linke Bildhälfte: hier setzt der Daumen auf, der Stick erscheint dort */
+.touch__zone {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  bottom: 0;
+  width: 45%;
+}
+
+.touch__stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 108px;
+  height: 108px;
+  margin: -54px 0 0 -54px;
+  border-radius: 50%;
+  border: 2px solid var(--tl);
+  background: var(--tb);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s linear;
+}
+.touch__stick.is-active { opacity: 1; }
+.touch__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--tl);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+}
+
+.touch__btn {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  border: 2px solid var(--tl);
+  background: var(--tb);
+  color: var(--snow);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  touch-action: none;
+  transition: transform .08s linear, background .08s linear;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.touch__btn.is-down { transform: scale(.92); background: var(--signal); border-color: var(--signal); color: var(--ink); }
+
+/* oben in der Mitte: Pause, Respawn (halten = Neustart) */
+.touch__top {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+.touch__btn--sys { width: 40px; height: 40px; border-radius: 50%; font-size: 14px; letter-spacing: 0; }
+
+/* rechts: Pop gross, Grabs klein im Viertelkreis darum (oben/links) */
+.touch__pad {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 84px;
+  height: 84px;
+}
+.touch__btn--pop {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  font-size: 13px;
+  background: rgba(255, 79, 31, .55);
+  border-color: var(--signal);
+}
+.touch__btn--grab {
+  --r: 98px;
+  --a: calc(-75deg - var(--i) * 30deg);     /* Bogen von oben rechts (-75°) bis links unten (-195°) */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  font-size: 8.5px;
+  letter-spacing: .02em;
+  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a)));
+}
+.touch__btn--grab.is-down { transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))) scale(.92); }
+
+/* Zusatzknöpfe nur bei Bedarf (Lift am Ziel, Skip/Kamera auf der Liftfahrt) */
+.touch__ctx {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 176px);
+  display: flex;
+  gap: 8px;
+}
+.touch__btn--ctx { display: none; height: 34px; padding: 0 14px; border-radius: 17px; }
+.touch[data-ctx="ride"] [data-show="ride"],
+.touch[data-ctx="hint"] [data-show="hint"] { display: block; }
+/* auf der Liftfahrt keine Fahr-Knöpfe */
+.touch[data-ctx="ride"] .touch__btn--grab { display: none; }
+
+/* Tablet: etwas grösser */
+@media (min-height: 600px) {
+  .touch__pad { width: 100px; height: 100px; right: 32px; bottom: 32px; }
+  .touch__btn--grab { --r: 122px; width: 56px; height: 56px; margin: -28px 0 0 -28px; font-size: 10px; }
+  .touch__ctx { right: 32px; bottom: 240px; }
+}
+
+/* Tasten-Hinweise passen nicht zu Touch */
+.has-touch-ui .hud__hint { display: none; }
+
+/* Hochformat: bitte drehen */
+.rotate-note { display: none; }
+@media (orientation: portrait) {
+  .has-touch-ui .rotate-note {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--ink);
+    color: var(--snow);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .rotate-note__icon { width: 44px; height: 72px; border: 3px solid var(--snow); border-radius: 8px; animation: rotateHint 2.4s var(--ease-io) infinite; }
+}
+@keyframes rotateHint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }

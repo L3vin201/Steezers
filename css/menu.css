@@ -91,7 +91,7 @@ button {
 
 /* Menü: Hintergrund unscharf (leicht vergrössert, damit die Ränder nicht ausfransen).
    Pause: Spiel entsättigt und leicht unscharf. */
-#scene.is-blurred { filter: blur(8px) saturate(1.05); transform: scale(1.04); }
+#scene.is-blurred { filter: blur(3px) saturate(1.05); transform: scale(1.02); }
 #scene.is-paused { filter: saturate(.18) brightness(1.06) blur(2px); }
 
 .ui {
@@ -315,7 +315,7 @@ button {
 }
 
 .touch-note strong { display: block; font-weight: 600; }
-.is-touch .touch-note { display: block; }
+/* Touch-Geräte haben jetzt eine eigene Steuerung (touch.js): kein Hinweis mehr */
 .touch-note.is-flash { animation: flash .5s steps(2) 2; }
 
 @keyframes flash { 50% { opacity: .2; } }
@@ -1004,7 +1004,7 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
   padding: 22px 24px 18px;
   border: 2.5px solid var(--ink);
   border-radius: 16px;
@@ -1114,7 +1114,7 @@ button {
 .chip--ok { background: var(--ink); color: var(--snow); }
 
 /* Vergleich: Ticket mit zwei Fahrern und Balken je Wert */
-.fr__right { display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 90px); }
+.fr__right { display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - 90px); }
 
 .vs {
   border: 2.5px solid var(--ink);
@@ -1216,7 +1216,7 @@ button {
   .fr { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .fr { grid-template-columns: 1fr; align-items: start; overflow-y: auto; padding-bottom: 80px; }
   .fr__left { max-height: none; }
   .fr__list { max-height: none; }
@@ -1274,7 +1274,7 @@ button {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 110px);
+  max-height: calc(100dvh - 110px);
   padding: 22px 24px 16px;
   border: 2.5px solid var(--ink);
   border-radius: 16px;
@@ -1363,7 +1363,7 @@ button {
   flex-direction: column;
   gap: 10px;
   width: min(520px, 100%);
-  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
   padding: 18px 20px;
   border: 2.5px solid var(--ink);
   border-radius: 16px;
@@ -1393,7 +1393,7 @@ button {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 10px;
-  height: calc(100vh - 110px);
+  height: calc(100dvh - 110px);
   min-width: 0;
 }
 
@@ -1476,7 +1476,7 @@ button {
   .pt { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .pt { grid-template-columns: 1fr; align-items: start; overflow-y: auto; padding-bottom: 80px; }
   .pt__left { max-height: none; }
   .pt__right { height: 70vh; }
@@ -2138,7 +2138,7 @@ button {
 
 /* Locker als Karten: Gruppen "Rider" und "Gear", jede Karte zeigt das Teil
    am eigenen Fahrer; darunter die Farben/Stile der aktiven Karte */
-.lk { display: flex; flex-direction: column; gap: 9px; padding: 12px 16px 12px; overflow-y: auto; max-height: calc(100vh - 250px); }
+.lk { display: flex; flex-direction: column; gap: 9px; padding: 12px 16px 12px; overflow-y: auto; max-height: calc(100dvh - 250px); }
 .lk__head { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
 .lk__sec { margin: 0; font: 400 26px/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; }
 .lk__saved { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 4px 9px; border: 1.5px solid var(--ink); border-radius: 999px; opacity: .55; }
@@ -2208,7 +2208,7 @@ button {
 .lk-opt__img img.is-on { opacity: 1; }
 .lk-opt__name { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 5px 5px; font: 400 12px/1.05 var(--f-display); text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, rgba(242,239,232,0), rgba(242,239,232,.95) 45%); }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .lk { max-height: none; padding: 10px; }
   .lk__opts { grid-template-columns: repeat(3, 1fr); }
   .lk__grid--4 { grid-template-columns: repeat(2, 1fr); }
@@ -2763,7 +2763,7 @@ button {
   .locker-stage { left: 56vw; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   :root {
     --st: 13vw;
     --info-h: 50px;
@@ -2804,13 +2804,13 @@ button {
   .panel__foot { display: none; }
 }
 
-@media (max-height: 700px) and (min-width: 761px) {
+@media (max-height: 700px) and (orientation: landscape) {
   .card { min-height: 84px; padding: 10px 14px; }
   .card--park { min-height: 116px; }
   .card--ride { min-height: 76px; }
 }
 
-@media (max-height: 560px) and (min-width: 761px) {
+@media (max-height: 560px) and (orientation: landscape) {
   .ticket { display: none; }
   .panel__foot { display: none; }
 }
@@ -2819,7 +2819,7 @@ button {
    Handy hochkant: alles in die Breite, nichts über den Rand, keine Überlappung
    -------------------------------------------------------------------------- */
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   /* Untere Leiste: kompakt, Shop/Uhr/Hinweise weg, Account nur als Kreis */
   .dock { padding: 0 6px; }
   .dock__nav { gap: 0; min-width: 0; }
@@ -2864,7 +2864,7 @@ button {
     padding: 76px var(--gutter) 14px;
     overflow: visible;
   }
-  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; }
   .map__head { top: 14px; flex-wrap: wrap; gap: 2px 12px; }
   .map__brand { font-size: 1.9rem; }
   .pin {
@@ -2910,7 +2910,7 @@ button {
    statt abgeschnitten zu werden
    -------------------------------------------------------------------------- */
 
-@media (max-height: 500px) and (min-width: 761px) {
+@media (max-height: 500px) and (orientation: landscape) {
   :root { --st: 11vh; --gutter: 14px; }
 
   /* Home: Logo klein, Hub links kompakt, Hinweis oben rechts */
@@ -2965,7 +2965,7 @@ button {
     padding: 56px 0 0 var(--gutter);
     width: 44vw;
   }
-  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  .map__canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; }
   .pin {
     position: relative;
     left: auto !important;
@@ -3000,7 +3000,7 @@ button {
 
 /* Kleine Handys hochkant (wenig Höhe): Hub-Karten kompakt, damit Logo,
    Hinweis und Karten nicht übereinander liegen */
-@media (max-width: 760px) and (max-height: 720px) {
+@media (max-width: 760px) and (max-height: 720px) and (orientation: portrait) {
   .brand__logo { font-size: 2.4rem; }
   .touch-note { top: calc(var(--gutter) + 44px); padding: 7px 10px; }
   .hub { gap: 8px; bottom: 12px; }
@@ -3032,7 +3032,7 @@ button {
 }
 
 /* Handy quer: Fahrer etwas kleiner, damit der Hinweis oben rechts frei liegt */
-@media (max-height: 500px) and (min-width: 761px) {
+@media (max-height: 500px) and (orientation: landscape) {
   .avatar { height: 60vh; }
   .touch-note { width: min(300px, 36vw); }
 }
@@ -3245,7 +3245,7 @@ button {
 @media (max-width: 1100px) {
   .pb-build { grid-template-columns: 190px minmax(0, 1fr) 220px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .pb-build { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; }
 }
 
@@ -3590,7 +3590,7 @@ button {
   display: flex;
   flex-direction: column;
   width: min(880px, 100%);
-  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
   overflow: hidden;
   border: 2.5px solid var(--ink);
   border-radius: 18px;
@@ -3653,13 +3653,13 @@ button {
 .pk-rank--big { max-height: 52vh; overflow-y: auto; padding-right: 4px; }
 .pk-rank--big li { padding: 8px 2px; font-size: 13px; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .pk .cm__tools { width: 100%; }
   .pk .cm__search { width: 100%; }
   .pk-pop__cols { grid-template-columns: 1fr; }
   .pk-pop__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pk-pop__map { height: 160px; }
-  .pk-pop__box { max-height: calc(100vh - 90px); }
+  .pk-pop__box { max-height: calc(100dvh - 90px); }
 }
 
 /* Pause: die untere Leiste fehlt, also reichen Unterseiten (Settings …) bis ganz unten */
@@ -3781,3 +3781,39 @@ button {
 @keyframes keyPulse { 50% { box-shadow: 2px 2px 0 var(--ink), 0 0 0 4px rgba(255, 79, 31, .25); } }
 .keys-note { margin: 12px 0 8px; font-size: 11px; opacity: .65; }
 .keys-reset { margin-top: 4px; }
+
+/* Handy quer (alle Breiten): Notch-Ränder frei, untere Leiste schmal,
+   Locker kompakt in einer Reihe */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --info-h: 40px;
+    --gutter: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .dock { padding: 0 var(--gutter) env(safe-area-inset-bottom); }
+  .dock__nav { gap: 0; min-width: 0; }
+  .dock__tab { padding: 0 10px; font-size: .95rem; }
+  .dock__soon,
+  .dock__more,
+  .dock__clock { display: none; }
+  .lk { max-height: calc(100dvh - var(--st) - var(--info-h) - 44px); padding: 8px 10px; gap: 6px; }
+  .lk__sec { font-size: 18px; }
+  .lk__grid--4 { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .lk-card { box-shadow: 2px 2px 0 var(--ink); aspect-ratio: 1 / 1.1; }
+  .lk-card__img { inset: 0 0 34% 0; }
+  .lk-card__dot { width: 11px; height: 11px; top: 5px; right: 5px; }
+  .lk-card__label { font-size: 7px; letter-spacing: .08em; }
+  .lk-card__name { font-size: 12px; }
+  /* Untermenüs: breiter, Texte kleiner, nichts bricht um */
+  .panel--sub { width: min(680px, calc(100vw - var(--gutter) * 2)); }
+  .row__label { font-size: 1rem; white-space: nowrap; }
+  /* Parks / Community: Kopf in einer Zeile, Liste darunter scrollt */
+  .cm { inset: 0 0 var(--info-h); gap: 8px; padding: 8px var(--gutter) 8px; }
+  .cm__head { flex-wrap: nowrap; align-items: center; gap: 10px; }
+  .cm__title, .pk .cm__title { font-size: 2rem; margin: 0; }
+  .cm__head .acc__eyebrow { display: none; }
+  .cm__tools { flex-wrap: nowrap; gap: 6px; }
+  .cm__search, .pk .cm__search { width: min(180px, 26vw); padding: 6px 10px; font-size: 12px; box-shadow: 2px 2px 0 var(--ink); }
+  .cm__tabs .chip, .pk__seg .seg__btn { padding: 4px 10px; font-size: 11px; }
+  .cm__grid, .pk__grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .panel--locker { top: calc(var(--st) + 22px); max-height: calc(100dvh - var(--st) - var(--info-h) - 30px); width: min(560px, 58vw); }
+}
