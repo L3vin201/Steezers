@@ -38,16 +38,9 @@ function softFloor(radius) {
     g.add(m);
     return m;
   };
-  // weicher Schneefleck, läuft nach aussen ins Bild aus
-  flat(grad([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(245,248,255,0.95)'], [0.72, 'rgba(236,242,252,0.55)'], [1, 'rgba(230,238,252,0)']]), radius * 3.6, radius * 2.0, 0, { toneMapped: false });
-  // Schatten der Figur (vom Licht)
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.4, 48), new THREE.ShadowMaterial({ opacity: 0.5 }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.002;
-  shadow.receiveShadow = true;
-  g.add(shadow);
-  // Kontaktschatten direkt unter den Ski
-  flat(grad([[0, 'rgba(20,26,44,0.6)'], [0.5, 'rgba(20,26,44,0.28)'], [1, 'rgba(20,26,44,0)']], 128, 128), radius * 1.5, radius * 0.9, 0.004);
+  // nur ein weicher, runder Kontaktschatten unter den Ski (keine Kanten,
+  // kein Schneefleck, kein harter Schattenwurf)
+  flat(grad([[0, 'rgba(10,14,28,0.55)'], [0.35, 'rgba(10,14,28,0.35)'], [0.7, 'rgba(10,14,28,0.12)'], [1, 'rgba(10,14,28,0)']], 128, 128), radius * 2.0, radius * 1.1, 0.004);
   return g;
 }
 
