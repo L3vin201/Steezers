@@ -262,7 +262,7 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Der Kicker steht auf einem breiten Schneehügel (wie in echten Parks):
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
-const MOUND_SLOPE = 1.15;  // Flanken von Tisch und Landung (horizontal pro m)
+const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
 const FRONT_SLOPE = MOUND_SLOPE; // Front des Hügels neben dem Kicker: gleich wie die Flanken, verschmilzt mit dem Kicker
 const kickerApron = (f) => Math.max(1.5, f.width * 0.45); // Tisch breiter als der Kicker (je Seite)
 
@@ -325,6 +325,37 @@ const SIDES = {
   open: { rise: 0.05, far: 22, hill: 5.5 },
 };
 
+/**
+ * Roller: sanfte Wellen in der Piste zwischen den Features (macht die
+ * Strecke lebendig, man kann sie pumpen oder für kleine Pops nutzen).
+ * Rund um jedes Feature (Anlauf, Landung, Jib) bleibt es flach.
+ */
+const ROLLER_A = 0.45;     // Höhe der Wellen (m)
+const ROLLER_L = 24;       // Wellenlänge entlang der Piste (m)
+function rollerHeight(u, d) {
+  if (d < 30 || d > LINE.finish - 45) return 0;
+  let m = smooth(30, 45, d) * (1 - smooth(LINE.finish - 70, LINE.finish - 45, d));
+  for (const f of LINE.features) {
+    let d0;
+    let d1;
+    let hw;
+    if (f.type === 'kicker') {
+      d0 = f.lip - f.length - 22;
+      d1 = f.lip + f.landing + 12;
+      hw = f.width / 2 + kickerApron(f) + 4;
+    } else {
+      d0 = f.start - (f.launch ? f.launch.len + f.launch.gap + 6 : 0) - 14;
+      d1 = f.start + (f.length || 10) + 10;
+      hw = (f.width || 1) / 2 + 3;
+    }
+    const ed = Math.max(d0 - d, d - d1, 0);
+    const eu = Math.max(Math.abs(u - (f.x || 0)) - hw, 0);
+    m = Math.min(m, smooth(0, 8, Math.max(ed, eu)));
+    if (m <= 0) return 0;
+  }
+  return ROLLER_A * m * Math.sin((d / ROLLER_L) * Math.PI * 2 + u * 0.07);
+}
+
 export function heightAt(x, d) {
   const u = x - centerX(d);            // seitlich relativ zur Pistenmitte
   const ax = Math.abs(u);
@@ -333,6 +364,8 @@ export function heightAt(x, d) {
   const base0 = baseHeight(d);
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
+  // Roller nur auf der Piste, zum Rand hin auslaufend
+  if (ax < half && LINE.sides !== 'open') h += rollerHeight(u, d) * (1 - smooth(half - 6, half, ax));
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -725,7 +758,8 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
       // weich in den Boden auslaufend (Profil: [nach aussen, nach unten])
       // knappe, saubere Kante oben (wie frisch geshapt), gerade Wand, unten
       // eine kleine Rundung in den Boden
-      const P = [[0, 0], [0.025, 0.012], [0.09, 0.07], [0.9, 0.9], [1.12, 0.985], [1.38, 1.05]];
+      // runde Schulter, flachere Flanke, langer weicher Fuss ins Gelände
+      const P = [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
         const out = Math.max(sl.spread, 0.25);
