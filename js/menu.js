@@ -886,6 +886,12 @@ export class Menu {
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement !== el) this._focus(el);
     });
+    // Maus verlässt den Knopf: Fokus (und damit der weisse Rand) wieder weg
+    this.root.addEventListener('pointerout', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
+      if (el && document.activeElement === el && !el.contains(e.relatedTarget)) el.blur();
+    });
 
     this.root.addEventListener('click', (e) => {
       // Tastatur-Klicks (detail === 0) laufen über input.js
