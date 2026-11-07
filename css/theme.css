@@ -619,15 +619,40 @@ body.has-menu-bg .screen--builder {
     --sa-r: env(safe-area-inset-right, 0px);
     --sa-b: env(safe-area-inset-bottom, 0px);
   }
-  /* untere Leiste: Home-Balken unterhalb, Linie nie über dem Text */
+  /* untere Leiste als schwebende Glas-Pille über dem Home-Balken,
+     aktiver Tab als helle Pille (keine Linie) */
+  :root { --info-h: 56px; --dock-b: max(6px, calc(var(--sa-b) - 8px)); }
   .dock {
-    height: calc(38px + var(--sa-b));
-    padding: 0 calc(10px + var(--sa-r)) var(--sa-b) calc(10px + var(--sa-l));
+    left: calc(10px + var(--sa-l));
+    right: calc(10px + var(--sa-r));
+    bottom: var(--dock-b);
+    height: 40px;
+    padding: 0 5px 0 6px;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 999px;
+    background: rgba(12, 16, 26, .62);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
   }
-  .dock__tab { padding: 0 9px; font-size: .82rem; letter-spacing: .1em; gap: 6px; }
+  .dock__nav { align-items: center; gap: 2px; }
+  .dock__tab {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: .8rem;
+    letter-spacing: .08em;
+    gap: 6px;
+  }
+  .dock__tab::after { display: none; }
+  .dock__tab.is-current { background: rgba(255, 255, 255, .14); color: #fff; }
   .dock__nav .dock__tab::before { width: 14px; height: 14px; }
-  .dock__tab::after { bottom: 3px; left: 9px; right: 9px; height: 2px; }
-  .dock__avatar { width: 26px; height: 26px; font-size: .8rem; }
+  .dock__tab.is-current::before { background: var(--signal); }
+  .dock__account { height: 30px; padding: 0 10px 0 4px; }
+  .dock__avatar { width: 24px; height: 24px; font-size: .75rem; }
+  .dock__soon { display: none; }
+  /* Inhalte enden mit gleichmässigem Abstand über der Leiste */
+  .screen { bottom: calc(40px + var(--dock-b) + 8px) !important; }
+  .screen--pause, .screen--results { bottom: 0 !important; }
 
   /* Startseite: Logo klein, Karten schlank, alles links in einer ruhigen Spalte */
   .screen--main .brand { top: 10px; left: calc(14px + var(--sa-l)); }
@@ -637,7 +662,7 @@ body.has-menu-bg .screen--builder {
   .screen--main .hub {
     left: calc(14px + var(--sa-l));
     top: auto;
-    bottom: calc(48px + var(--sa-b));
+    bottom: 10px;
     width: min(420px, 50vw);
     gap: 7px;
     grid-template-rows: none;
@@ -662,12 +687,12 @@ body.has-menu-bg .screen--builder {
   .screen--main .chip { padding: 4px 9px; font-size: 10px; letter-spacing: .06em; }
   .screen--main .chip .tag { font-size: 7px; }
   /* Fahrer rechts gross, Namensschild klein */
-  .screen--main .avatar { height: calc(100dvh - 60px - var(--sa-b)); width: 42vw; }
+  .screen--main .avatar { height: calc(100dvh - 62px - var(--dock-b)); width: 42vw; }
   .screen--main .avatar__plate { padding: 3px 10px; }
   .screen--main .avatar__name { font-size: .8rem; }
   .screen--main .avatar__num { display: none; }
   .screen--main .ticket { display: none; }
-  .showcase { right: calc(8px + var(--sa-r)); bottom: calc(40px + var(--sa-b)); }
+  .showcase { right: calc(8px + var(--sa-r)); bottom: 4px; }
 
   /* Untermenüs: Platz für Notch und Leiste */
   .subtitle { left: calc(14px + var(--sa-l)); }
