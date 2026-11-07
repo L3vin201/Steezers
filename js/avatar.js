@@ -69,7 +69,8 @@ export class Avatar {
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 1.15 * dist / 5.2, dist);
-    this.camera.lookAt(0, dist < 5.2 ? 0.8 : 0.92, 0);
+    // Blick etwas höher: Fahrer steht unten im Bild (Ski nahe am unteren Rand)
+    this.camera.lookAt(0, dist < 5.2 ? 1.12 : 1.05, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
     this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
