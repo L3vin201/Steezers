@@ -992,3 +992,8 @@ body.has-menu-bg .screen--builder {
 .vs-row { margin-bottom: 5px; }
 .vs-bar { height: 16px !important; }
 .vs-bar b { font-size: 11px !important; }
+/* Vergleichskarte genau so hoch wie die Freunde-Kachel daneben: sie zählt
+   nicht zur Zeilenhöhe (contain: size), streckt sich aber auf diese Höhe */
+.fr { align-items: center; align-content: center; }   /* Zeile = Höhe der Freunde-Kachel */
+.fr__right { align-self: stretch; contain: size; min-height: 0; max-height: none; }
+.fr__right .vs { height: 100%; max-height: none; }
