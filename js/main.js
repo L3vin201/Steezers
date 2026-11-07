@@ -26,6 +26,7 @@ import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { MenuVillage } from './menuvillage.js';
+import { setMenuBg, showMenuBg, menuBgCovers } from './menubg.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -255,6 +256,7 @@ async function boot() {
   // Im Menü ist die Szene unscharf: dann reicht eine geringere Auflösung
   const setMenuLook = (on) => {
     canvas.classList.toggle('is-blurred', on);
+    showMenuBg(on);
     applyResolution();
   };
 
@@ -379,6 +381,9 @@ async function boot() {
   // Startseite: Skidorf statt Kamerafahrt durch den Park (?cam=… zeigt weiter den Park)
   const menuVillage = new URLSearchParams(location.search).has('cam') ? null : new MenuVillage(scene);
   if (menuVillage) menuVillage.setMood(LINE.mood);
+  // Hintergrundbild der Menüs (assets/bg/…); ohne Bild bleibt das 3D-Dorf
+  setMenuBg(LINE.mood);
+  showMenuBg(mode === 'menu');
   bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
   // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
@@ -432,6 +437,7 @@ async function boot() {
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
+    setMenuBg(def.mood);
     if (def === shownDef) return;
     shownDef = def;
     park.load(def);
@@ -641,7 +647,8 @@ async function boot() {
     sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
-    post.render(dt);
+    // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
+    if (!(mode === 'menu' && menuBgCovers())) post.render(dt);
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
     updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
     input.endFrame();
