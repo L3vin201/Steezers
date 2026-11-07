@@ -13,7 +13,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
-import { buildFinishArena, buildParkDecor } from './finish.js';
+import { buildFinishArena } from './finish.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -295,9 +295,31 @@ function kickerBuild(f, d) {
   return top - TABLE_SLOPE * gap - drop;
 }
 
+/**
+ * Deck: erhöhte Schneeplattform. Rampe hoch (DECK_RAMP m), flache Oberseite,
+ * hinten steile Kante. Höhe über dem Hang an (u, d), sonst -Infinity.
+ */
+const DECK_RAMP = 7;
+function deckTop(f, u, d) {
+  const d0 = f.start - DECK_RAMP;
+  const d1 = f.start + f.length;
+  if (d < d0 - 0.5 || d > d1 + f.height * 1.2 + 0.5) return -Infinity;
+  let t;
+  if (d < f.start) t = f.height * smooth(d0, f.start, d);
+  else if (d <= d1) t = f.height;
+  else t = f.height - (d - d1) / 1.2;          // steile Kante hinten
+  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
+  return t - side / MOUND_SLOPE;
+}
+
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
+    if (f.type === 'deck') {
+      const t = deckTop(f, x, d);
+      if (t > 0) h = Math.max(h, base + t);
+      continue;
+    }
     if (f.type !== 'kicker') continue;
     const ax = Math.abs(x - f.x);
     let c = kickerBuild(f, d);
@@ -484,7 +506,12 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           // Bahnen der Pistenmaschine (ca. 4.5 m) mit leichter Kante dazwischen
           float lp = fract(w.x / 4.5 + sin(w.z * 0.013) * 0.4);
           float seam = smoothstep(0.93, 0.985, lp) * (1.0 - smoothstep(0.985, 1.0, lp));
-          diffuseColor.rgb *= 1.0 - piste * (0.07 * ridge * fade + 0.045 * seam);
+          // gröbere Rillen (ca. 12 cm) mit schmalen dunklen Furchen: bleiben
+          // auch in einigen Metern Entfernung sichtbar (wie frisch präpariert)
+          float ph2 = w.x * 52.0 + sin(w.z * 0.05) * 2.0;
+          float fade2 = 1.0 - smoothstep(0.45, 1.8, fwidth(ph2));
+          float groove = 1.0 - smoothstep(0.0, 0.42, 0.5 + 0.5 * sin(ph2));
+          diffuseColor.rgb *= 1.0 - piste * (0.05 * ridge * fade + 0.12 * groove * fade2 + 0.05 * seam);
           ` : ''}
           ${shaped ? `
           // gebauter Schnee: Schaufel- und Pistenmaschinenspuren, leicht fleckig
@@ -912,6 +939,61 @@ function buildKicker(f, mats) {
   return { group, colliders: [mesh] };
 }
 
+/** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
+function buildDeck(f, mats) {
+  const group = new THREE.Group();
+  const d0 = f.start - DECK_RAMP;
+  const d1 = f.start + f.length + f.height * 1.2;
+  const L = d1 - d0;
+  const deck = new THREE.Mesh(rampGeometry({
+    dStart: d0,
+    length: L,
+    width: f.width,
+    x: (d) => centerX(d) + f.x,
+    segs: Math.max(16, Math.ceil(L * 1.5)),
+    profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
+    colorFn: () => FEATURE_SNOW,
+    sideSlope: MOUND_SLOPE,
+  }), mats.shaped);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  group.add(deck);
+  // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
+  const parts = [];
+  const post = (x, y, z, h) => { const g = new THREE.CylinderGeometry(0.035, 0.035, h, 6); g.translate(x, y + h / 2, z); parts.push(g); };
+  const bar = (a, b) => {
+    const v = new THREE.Vector3().subVectors(b, a);
+    const g = new THREE.CylinderGeometry(0.03, 0.03, v.length(), 6);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())));
+    const m = a.clone().addScaledVector(v, 0.5);
+    g.translate(m.x, m.y, m.z);
+    parts.push(g);
+  };
+  const H = 0.95;
+  for (const sx of [-1, 1]) {
+    const pts = [];
+    for (let d = f.start + 0.4; d <= f.start + f.length - 0.2; d += 1.6) pts.push(d);
+    let prevTop = null;
+    let prevMid = null;
+    for (const d of pts) {
+      const x = centerX(d) + f.x + sx * (f.width / 2 - 0.25);
+      const y = baseHeight(d) + f.height;
+      post(x, y - 0.1, -d, H + 0.1);
+      const top = new THREE.Vector3(x, y + H, -d);
+      const mid = new THREE.Vector3(x, y + H * 0.5, -d);
+      if (prevTop) { bar(prevTop, top); bar(prevMid, mid); }
+      prevTop = top;
+      prevMid = mid;
+    }
+  }
+  if (parts.length) {
+    const fence = new THREE.Mesh(mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; })), mats.ink);
+    fence.castShadow = true;
+    group.add(fence);
+  }
+  return { group, colliders: [] };
+}
+
 // --------------------------------------------------------------------------
 // Jibs: Rails, Boxen, Tubes – mit Knicks (profile) und Lücken (parts/gap)
 // --------------------------------------------------------------------------
@@ -1069,7 +1151,7 @@ function buildBox(f, mats) {
     const len = piece[piece.length - 1].d - d0;
     const profile = pieceProfile(piece);
     // Vor jedem Teilstück eine Schneerampe (bei Gap-Boxen nur vor dem ersten)
-    if (k === 0) {
+    if (k === 0 && !f.onDeck) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
@@ -1178,7 +1260,7 @@ function buildRail(f, mats) {
       foot.position.set(cx, baseHeight(d) + 0.02, -d);
       group.add(foot);
     }
-    if (k === 0) {
+    if (k === 0 && !f.onDeck) {
       const step = jibStep(f, mats, d0, piece[0].h);
       group.add(step);
       colliders.push(step);
@@ -2207,6 +2289,7 @@ export function buildPark(scene, quality) {
     for (const f of LINE.features) {
       let built;
       if (f.type === 'kicker') built = buildKicker(f, mats);
+      else if (f.type === 'deck') built = buildDeck(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
       else built = buildRail(f, mats);
       root.add(built.group);
@@ -2223,8 +2306,6 @@ export function buildPark(scene, quality) {
     root.add(village.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
-    // Park-Ausstattung: Schilder mit Nummer, Fahnen an den Kicker-Lippen
-    root.add(buildParkDecor({ LINE, heightAt, centerX }));
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);

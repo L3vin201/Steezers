@@ -104,6 +104,13 @@ export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, ty
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
 export const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
 export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
+// Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
+export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
+// Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
+// und führt über die Kante nach unten
+export const deckRail = (id, num, name, start, length, x, deckH = 1.3, extra = {}) => rail(id, num, name, start, length, x, {
+  onDeck: true, profile: [[0, deckH + 0.5], [0.42, deckH + 0.5], [1, 0.7]], ...extra,
+});
 
 // Jib-Formen (Höhe der Oberkante über dem Hang an Anteil t der Länge)
 export const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, dann runter
@@ -148,7 +155,8 @@ export const LINES = [
       rail('r1', '02', 'Flat Rail', 98, 16, -19, THIN),
       rail('r2', '03', 'Kinked Rail', 150, 20, -19, { profile: KINK_DOWN }),
       rail('r3', '04', 'Gap Rail', 208, 18, -19, { parts: 3, gap: 1.6 }),
-      rail('r5', '05', 'Down Rail', 265, 16, -19, { height: 1.15, drop: 0.6 }),
+      deck('d1', 258, 10, -19),
+      deckRail('r5', '05', 'Deck Rail', 259, 22, -19),
       tube('t1', '06', 'Tube', 318, 14, -19),
       box('b4', '07', 'A-Frame Box', 370, 16, -19, { profile: A_FRAME }),
       kicker('k2', '08', 'Kicker M Left', 'M', 435, -19),
@@ -169,7 +177,8 @@ export const LINES = [
       tube('t3', '22', 'Tube', 612, 18, 0),
       kicker('k8', '23', 'Kicker XL', 'XL', 665),
       kicker('k9', '24', 'Kicker XXL', 'XXL', 770),
-      rail('r10', '25', 'Final Rail', 880, 28, 0),
+      deck('d2', 872, 12, 0),
+      deckRail('r10', '25', 'Deck Rail', 873, 28, 0),
       // --- rechts: gemischt
       tube('t2', '26', 'Tube', 48, 12, 19),
       box('b2', '27', 'Wide Box', 98, 16, 19, WIDE),
@@ -320,7 +329,8 @@ export const LINES = [
       tube('t1', '10', 'Tube', 178, 16, -21),
       box('b1', '11', 'Box', 232, 16, -21),
       rail('r3', '12', 'Kicker to Mega Rail', 295, 24, -21, { ...FAT, height: 2.2, ...LAUNCH(1.9) }),
-      rail('r4', '13', 'Down Rail', 372, 16, -21, { height: 1.15, drop: 0.6 }),
+      deck('d3', 366, 10, -21),
+      deckRail('r4', '13', 'Deck Rail', 367, 22, -21),
       rail('r5', '14', 'Rail', 425, 16, -21),
       rail('r6', '15', 'Gap Rail', 480, 18, -21, { parts: 2, gap: 2.2 }),
       rail('r7', '16', 'C-Rail', 545, 18, -21, { height: 1.0, bend: 2.4 }),
