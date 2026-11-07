@@ -3,7 +3,8 @@
    Liegt über menu.css: keine dicken schwarzen Ränder und harten
    Schlagschatten mehr, dafür runde Ecken, Verläufe mit feiner Textur,
    weiche (farbige) Schatten, kleine schräge Sticker.
-   Bisher umgestellt: Startseite, untere Leiste.
+   Grundbausteine (Schatten, Ränder, Ecken, Titel) sind in menu.css auf
+   diese Variablen umgestellt; hier die Feinheiten je Screen.
    ========================================================================== */
 
 :root {
@@ -11,6 +12,8 @@
   --shine: inset 0 1px 0 rgba(255, 255, 255, .28);
   --lift: 0 10px 28px rgba(8, 14, 30, .28), 0 2px 6px rgba(8, 14, 30, .18);
   --lift-hi: 0 16px 38px rgba(8, 14, 30, .34), 0 3px 8px rgba(8, 14, 30, .2);
+  --lift-sm: 0 4px 14px rgba(8, 14, 30, .18), 0 1px 3px rgba(8, 14, 30, .12);
+  --edge: rgba(17, 17, 17, .14);           /* feine Linie statt schwarzer Rand */
   --sticker: 0 3px 10px rgba(8, 14, 30, .28);
   /* feine Texturen */
   --tx-lines: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .07) 0 2px, transparent 2px 9px);
@@ -212,3 +215,14 @@
 .dock__tab[data-action="news"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2.5'/%3E%3Cpath d='M8 9h8M8 13h8M8 17h5'/%3E%3C/svg%3E"); }
 .dock__tab[data-action="locked"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 9h16l-1.5 11h-13z'/%3E%3Cpath d='M8.5 9V7a3.5 3.5 0 0 1 7 0v2'/%3E%3C/svg%3E"); }
 .dock__soon { border-radius: 4px; }
+
+/* --------------------------------------------------------------------------
+   HUD: schwarze Etiketten als runde Sticker, Karten weich
+   -------------------------------------------------------------------------- */
+.hud__state,
+.hud__score-label,
+.hud__trick-pts,
+.hud__delta { border-radius: 6px; box-shadow: var(--sticker); }
+.hud__kmh,
+.hud__score-num { text-shadow: 0 2px 14px rgba(8, 14, 30, .25); }
+.liftcard { border: 0; box-shadow: var(--lift-hi), var(--shine); }
