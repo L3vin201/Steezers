@@ -52,7 +52,7 @@ So schaltest du Accounts ein:
 - Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
 - **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
 - **R** Respawn, **Esc** Pause
-- Nach dem Ziel: in den farbigen Bereich vor der Talstation fahren oder **E** = Sessellift. Während der Liftfahrt zeigt links eine Karte die letzte Fahrt; **C** wechselt die Kamera, **Leertaste** überspringt, oben startet der nächste Run
+- Ziel: Durch den Zielbogen fahren, dann kommt die Zusammenfassung (Punkte, Aufschlüsselung, Topspeed, Airtime, bester Trick). **Ride again** = mit dem Lift hoch; auf dem Lift **Leertaste** oder **Skip lift** = überspringen, **C** wechselt die Kamera
 - Controller (Standard-Layout) wird unterstützt
 
 ## Struktur

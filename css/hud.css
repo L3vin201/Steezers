@@ -426,7 +426,7 @@
 .hud__lifthint-or { opacity: .55; margin: 0 4px; }
 
 /* Während der Liftfahrt: normales HUD weg, Karte links */
-.hud.is-lift > :not(.liftcard) { visibility: hidden; }
+.hud.is-lift > :not(.liftcard):not(.liftskip) { visibility: hidden; }
 
 .liftcard {
   position: absolute;
@@ -792,3 +792,43 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
   .rotate-note__icon { width: 44px; height: 72px; border: 3px solid var(--snow); border-radius: 8px; animation: rotateHint 2.4s var(--ease-io) infinite; }
 }
 @keyframes rotateHint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* Liftfahrt: Knopf zum Überspringen (unten in der Mitte), dünner Fortschritt */
+.liftskip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity .25s ease, transform .3s var(--ease-out);
+  pointer-events: none;
+}
+.liftskip.is-active { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.liftskip__info { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 8px rgba(6, 10, 22, .6); }
+.liftskip__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 999px;
+  background: rgba(12, 16, 26, .6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(6, 10, 22, .3);
+  transition: background .2s ease, transform .2s var(--ease-out);
+}
+.liftskip__btn:hover { background: var(--signal); border-color: var(--signal); transform: translateY(-2px); }
+.liftskip__btn b { padding: 1px 6px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 5px; font-size: 10px; }
+.liftskip__bar { width: 180px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.liftskip__fill { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left center; }

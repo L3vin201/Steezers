@@ -522,6 +522,8 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   const b3 = posts[0].dir3;
   const zone = basePos.clone().addScaledVector(b3, -4).addScaledVector(posts[0].perp, side * 21);
   const zoneMesh = buildZone(zone, ZONE_R, accent, heightAt, basePos);
+  // Einstiegsfläche nicht mehr nötig: der Lift startet aus der Zusammenfassung
+  zoneMesh.visible = false;
   group.add(zoneMesh);
   group.userData.zone = zoneMesh.userData;
 

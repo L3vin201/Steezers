@@ -201,8 +201,35 @@ export class Hud {
     this.setLiftHint(false);
   }
 
+  /** Liftfahrt: nur ein Knopf zum Überspringen (mit Fortschritt) */
+  showLiftSkip(lineName, onSkip) {
+    if (!this.liftSkip) {
+      this.liftSkip = document.createElement('div');
+      this.liftSkip.className = 'liftskip';
+      this.liftSkip.innerHTML = `
+        <span class="liftskip__info mono"><span class="liftskip__line"></span> · Lift up</span>
+        <button class="liftskip__btn mono" type="button">Skip lift <b>Space</b></button>
+        <span class="liftskip__bar"><span class="liftskip__fill"></span></span>`;
+      this.el.appendChild(this.liftSkip);
+      this.liftSkip.querySelector('.liftskip__btn').addEventListener('click', () => { if (this._onSkip) this._onSkip(); });
+    }
+    this._onSkip = onSkip;
+    this.liftSkip.querySelector('.liftskip__line').textContent = lineName;
+    this.liftSkip.querySelector('.liftskip__fill').style.transform = 'scaleX(0)';
+    this.el.classList.add('is-lift');
+    this.liftSkip.classList.add('is-active');
+    this.setLiftHint(false);
+  }
+
+  hideLiftSkip() {
+    if (!this.liftSkip) return;
+    this.liftSkip.classList.remove('is-active');
+    this.el.classList.remove('is-lift');
+  }
+
   setLiftProgress(k) {
     this.liftCard.querySelector('#lc-progress').style.width = `${(k * 100).toFixed(1)}%`;
+    if (this.liftSkip) this.liftSkip.querySelector('.liftskip__fill').style.transform = `scaleX(${k.toFixed(3)})`;
   }
 
   hideLiftCard() {

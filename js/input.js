@@ -27,7 +27,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Pop off: hold A/D (270 out) or charge fully', keys: ['A', 'D', '+', 'Space'], pad: ['LS ←→', '+', 'A'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Restart the run (hold 3 s)', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Take the lift after the finish / skip the ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
+  { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
   { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
@@ -52,7 +52,7 @@ export const KEY_ACTIONS = [
   { id: 'tail', group: 'Grabs', ctx: 'ride', label: 'Tail', def: ['KeyC', null] },
   { id: 'cross', group: 'Grabs', ctx: 'ride', label: 'Iron Cross', def: ['KeyV', null] },
   { id: 'respawn', group: 'System', ctx: 'ride', label: 'Respawn (hold 3 s = restart run)', def: ['KeyR', null] },
-  { id: 'lift', group: 'System', ctx: 'base', label: 'Take the lift / skip the ride', def: ['KeyE', 'Enter'] },
+  { id: 'lift', group: 'System', ctx: 'base', label: 'Skip the lift ride', def: ['KeyE', 'Enter'] },
   { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
 ];
 // fest belegt (nicht änderbar)

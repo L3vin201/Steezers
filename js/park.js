@@ -13,6 +13,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
+import { buildFinishArena } from './finish.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -2138,6 +2139,8 @@ export function buildPark(scene, quality) {
 
     village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
     root.add(village.group);
+    // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
+    root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
