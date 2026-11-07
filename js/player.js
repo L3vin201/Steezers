@@ -922,7 +922,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.2869, 0.0621, 0.1981, 0.011, 0.004, 0.426, 0.5972, 0.5088, 0.0756, 0.943]; // rider_skin1.glb (tools/meshy/build_mask_teal.py)
+const SLOT_REF = [1, 0.2869, 0.0621, 0.1981, 0.011, 0.0044, 0.426, 0.9387, 0.5088, 0.0755, 0.943]; // rider_skin1.glb (tools/meshy/build_mask_teal.py)
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -3224,12 +3224,12 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.7 : 0.5 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      target.crouch = Math.max(tuck ? 0.7 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
-      target.lean = tuck ? 0.46 : 0.14 + ch * 0.4;
+      target.lean = tuck ? 0.46 : 0.22 + ch * 0.4;   // über den Ski, nicht rücklastig
       target.lsx = -0.02; target.lsz = -0.5; target.lel = 0.45;
       target.rsx = 0.06; target.rsz = 0.46; target.rel = 0.5;
       target.poleOff = -1.05;
