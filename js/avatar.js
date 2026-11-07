@@ -18,24 +18,36 @@ import { outfit } from './outfit.js';
  */
 function softFloor(radius) {
   const g = new THREE.Group();
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.6, 48), new THREE.ShadowMaterial({ opacity: 0.32 }));
+  const grad = (stops, w = 256, h = 256) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    const gr = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    for (const [o, col] of stops) gr.addColorStop(o, col);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const flat = (tex, w, d, y, opts = {}) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, ...opts }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = y;
+    g.add(m);
+    return m;
+  };
+  // weicher Schneefleck, läuft nach aussen ins Bild aus
+  flat(grad([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(245,248,255,0.95)'], [0.72, 'rgba(236,242,252,0.55)'], [1, 'rgba(230,238,252,0)']]), radius * 3.6, radius * 2.0, 0, { toneMapped: false });
+  // Schatten der Figur (vom Licht)
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.4, 48), new THREE.ShadowMaterial({ opacity: 0.5 }));
   shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.002;
   shadow.receiveShadow = true;
   g.add(shadow);
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(8,12,24,0.55)');
-  grad.addColorStop(0.45, 'rgba(8,12,24,0.25)');
-  grad.addColorStop(1, 'rgba(8,12,24,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(radius * 1.8, radius * 1.1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.002;
-  g.add(blob);
+  // Kontaktschatten direkt unter den Ski
+  flat(grad([[0, 'rgba(20,26,44,0.6)'], [0.5, 'rgba(20,26,44,0.28)'], [1, 'rgba(20,26,44,0)']], 128, 128), radius * 1.5, radius * 0.9, 0.004);
   return g;
 }
 
