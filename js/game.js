@@ -12,6 +12,8 @@ import * as THREE from 'three';
 import { LINE } from './park.js';
 import { Player } from './player.js';
 import { TBAR_BAR_Y } from './lift.js';
+
+const sum = (list) => list.reduce((a, x) => a + (x.points || 0), 0);
 import { ChaseCamera } from './camera.js';
 import { Hud } from './hud.js';
 import { TrickSystem } from './tricks.js';
@@ -86,6 +88,15 @@ export class Game {
   }
 
   /** Neu starten (aus dem Pausenmenü) */
+  /** Aus der Zusammenfassung: mit dem Lift nach oben (Überspringen möglich) */
+  takeLift() {
+    this.paused = false;
+    if (this.phase === 'lift' || this.phase === 'toLift') return;
+    this.phase = 'toLift';
+    this.hud.setLiftHint(false);
+    this._fadeThen(() => this._startLift());
+  }
+
   restart() {
     this._newRun();
     this.fade = 0;
@@ -120,7 +131,18 @@ export class Game {
       falls: t.tricks.filter((x) => x.quality === 'fail').length,
       maxMult: t.maxMult,
       bestTrick: t.bestTrick ? `${t.bestTrick.name} · ${t.bestTrick.points}` : null,
+      bestTrickName: t.bestTrick ? t.bestTrick.name : null,
+      bestTrickPoints: t.bestTrick ? t.bestTrick.points : 0,
       time: this.runTime,
+      // Aufschlüsselung der Punkte
+      air: sum(t.tricks.filter((x) => x.airTime != null && x.slideTime == null)),
+      rails: sum(t.tricks.filter((x) => x.slideTime != null)),
+      combo: sum(t.tricks.filter((x) => x.quality === 'bank')),
+      penalty: sum(t.tricks.filter((x) => x.quality === 'fail')),
+      clean: t.tricks.filter((x) => x.quality === 'perfect' || x.quality === 'clean').length,
+      topSpeed: (this.runTop || 0) * 3.6,
+      airTime: this.runAir || 0,
+      jumps: this.runJumps || 0,
     };
   }
 
@@ -130,6 +152,11 @@ export class Game {
     this.phase = 'run';
     this.hud.setLiftHint(false);
     this.runTime = 0;
+    this.runTop = 0;
+    this.runAir = 0;
+    this.runJumps = 0;
+    this._reported = false;
+    this._finishTimer = 0;
     this.player.reset(LINE.start);
     this.player.events.length = 0;
     this.tricks.reset();
@@ -187,7 +214,10 @@ export class Game {
       player.update(h, c);
       if (i === 0 && c.respawn) c = { ...c, respawn: false }; // Respawn nur einmal pro Frame
     }
-    if (!player.finished) this.runTime += dt;
+    if (!player.finished) {
+      this.runTime += dt;
+      this.runTop = Math.max(this.runTop || 0, player.speed);
+    }
 
     // Fahrgeräusche folgen dem Fahrer
     audio.ride({
@@ -241,15 +271,13 @@ export class Game {
       this.phase = 'run';
       this.hud.setLiftHint(false);
     }
-    if (this.phase === 'base') {
-      const lift = this.park.lift;
-      const near = Math.hypot(player.pos.x - lift.zone.x, player.pos.z - lift.zone.z) < lift.zoneRadius;
-      this.hud.setLiftHint(player.state !== 'crash');
-      if ((near || c.lift) && player.state !== 'crash' && player.state !== 'air') {
-        // Kurz abblenden, dann sitzt man schon im Sessel ausserhalb der Station
-        this.phase = 'toLift';
-        this.hud.setLiftHint(false);
-        this._fadeThen(() => this._startLift());
+    // Im Zielbereich: kurz ausrollen lassen, dann die Zusammenfassung
+    if (this.phase === 'base' && !this._reported) {
+      this._finishTimer += dt;
+      const settled = player.state === 'ground' && player.speed < 4;
+      if (this._finishTimer > 2.2 || (this._finishTimer > 0.8 && settled) || player.state === 'crash') {
+        this._reported = true;
+        if (this.onFinish) this.onFinish(this.results());
       }
     }
 
@@ -289,7 +317,8 @@ export class Game {
     this._skipLock = 0.6; // derselbe Tastendruck soll nicht gleich überspringen
     this.player.enterLift();
     audio.ride(null);
-    this.hud.showLiftCard(this.results(), LINE.name);
+    this.hud.showLiftSkip(LINE.name, () => { this._skipClick = true; });
+    this._skipClick = false;
     this.liftChair = lift.makeChair();
     this.scene.add(this.liftChair);
     Object.assign(this._liftCam, { init: false, shot: 0, t: 0, blend: 1 });
@@ -357,7 +386,7 @@ export class Game {
     this.chase.focus.copy(grip);
 
     // Oben angekommen oder übersprungen: neuer Run am Start
-    const skip = this._skipLock <= 0 && c.skip;
+    const skip = (this._skipLock <= 0 && c.skip) || this._skipClick;
     if ((k >= 1 || skip) && this._fadeDir <= 0) this._fadeThen(() => this._newRun());
   }
 
@@ -368,6 +397,7 @@ export class Game {
     }
     if (this.park.lift) this.park.lift.setRide(null);
     this.hud.hideLiftCard();
+    this.hud.hideLiftSkip();
   }
 
   /** Steht eine Rail/Box direkt vor dem Fahrer? (für den Shift-Hinweis) */
@@ -390,6 +420,10 @@ export class Game {
         audio.play('crash');
         break;
       case 'land':
+        if (!this.player.finished) {
+          this.runAir = (this.runAir || 0) + (e.airTime || 0);
+          if ((e.airTime || 0) > 0.6) this.runJumps = (this.runJumps || 0) + 1;
+        }
         this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
         this.chase.shake(Math.min(0.5, (e.impact || 0) / 25));
         this.chase.dip((e.impact || 0) * 0.035);

@@ -672,14 +672,27 @@ export class Menu {
     const q = (id) => this.root.querySelector(`#${id}`);
     const n = (v) => Math.round(v).toLocaleString('en-US');
     const min = Math.floor(r.time / 60);
-    q('res-time').textContent = `${min}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+    q('res-time').textContent = `${String(min).padStart(2, '0')}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
     q('res-score').textContent = n(r.score);
     q('res-badge').hidden = !r.newBest;
     q('res-tricks').textContent = String(r.trickCount);
     q('res-falls').textContent = String(r.falls);
     q('res-combo').textContent = `×${r.maxMult}`;
     q('res-best').textContent = n(r.best);
-    q('res-besttrick').textContent = r.bestTrick || '—';
+    q('res-besttrick').textContent = r.bestTrickName || '—';
+    q('res-bestpts').textContent = r.bestTrickPoints ? `+${n(r.bestTrickPoints)}` : '';
+    q('res-speed').textContent = String(Math.round(r.topSpeed || 0));
+    q('res-air').textContent = (r.airTime || 0).toFixed(1);
+    q('res-jumps').textContent = String(r.jumps || 0);
+    // Aufschlüsselung der Punkte (Stürze nur, wenn es welche gab)
+    const sign = (v) => (v < 0 ? `−${n(-v)}` : `+${n(v)}`);
+    const rows = [
+      ['Tricks & airtime', r.air || 0, `${r.clean || 0} clean landings`],
+      ['Rails & boxes', r.rails || 0, ''],
+      ['Combo bonus', r.combo || 0, `Max ×${r.maxMult}`],
+    ];
+    if (r.penalty) rows.push(['Crashes', r.penalty, `${r.falls} crash${r.falls === 1 ? '' : 'es'}`]);
+    q('res-break').innerHTML = rows.map(([label, v, sub]) => `<li class="${v < 0 ? 'is-minus' : ''}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${sign(v)}</b></li>`).join('');
     q('res-count').textContent = String(r.tricks.length);
     q('res-total').textContent = n(r.score);
     const labels = { perfect: 'perfect', clean: 'clean', sketchy: 'sketchy' };

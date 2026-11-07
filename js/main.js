@@ -294,7 +294,9 @@ async function boot() {
       game.paused = false;
     },
     onRestart: () => {
-      game.restart();
+      // nach dem Ziel ("Ride again"): mit dem Lift hoch, sonst neu am Start
+      if (game.phase === 'base') game.takeLift();
+      else game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
     onReplay: (origin) => (auth.track('replay'), game.replay.start(() => {
