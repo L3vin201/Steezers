@@ -425,8 +425,9 @@ export class Game {
           if ((e.airTime || 0) > 0.6) this.runJumps = (this.runJumps || 0) + 1;
         }
         this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
-        this.chase.shake(Math.min(0.5, (e.impact || 0) / 25));
-        this.chase.dip((e.impact || 0) * 0.035);
+        // satte Landung: immer ein spürbarer Ruck, mehr bei hartem Aufkommen
+        this.chase.shake(Math.min(0.6, 0.12 + (e.impact || 0) / 22));
+        this.chase.dip(0.08 + (e.impact || 0) * 0.045);
         audio.land(e.impact || 4);
         break;
       case 'pop':
@@ -434,6 +435,8 @@ export class Game {
         break;
       case 'railOn':
         audio.hit(e.kind);
+        this.chase.shake(0.18);   // spürbares Einrasten
+        this.chase.dip(0.06);
         break;
       case 'railOff':
         audio.railOff(e.kind);
