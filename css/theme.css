@@ -1039,3 +1039,81 @@ body.has-menu-bg .screen--builder {
 @media (max-height: 500px) and (orientation: landscape) {
   .advent { display: none; }
 }
+
+/* ==========================================================================
+   Handy quer: alle Seiten kompakt (kleine Titel, schlanke Panels, Inhalte
+   scrollen in ihren Panels statt aus dem Bild zu laufen)
+   ========================================================================== */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* gemeinsame Titel und Etiketten */
+  .acc__title, .cm__title, .pk .cm__title, .fr .acc__title, .pt .acc__title, .nw .acc__title, .pb .acc__title { font-size: 1.7rem !important; margin: 2px 0 4px !important; }
+  .acc__eyebrow { font-size: 8px !important; padding: 2px 7px !important; }
+  .acc__lead { font-size: 11px !important; margin-bottom: 6px !important; }
+  .subtitle .subtitle__clip { font-size: 1.9rem; }
+  :root { --st: 2.2rem; }
+
+  /* Friends: zwei Spalten über die volle Höhe, Listen scrollen */
+  .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 10px !important; padding: 8px calc(12px + var(--sa-l)) 8px calc(12px + var(--sa-l)) !important; align-items: stretch !important; align-content: stretch !important; }
+  .fr__left { padding: 10px 12px !important; max-height: none; min-height: 0; overflow: hidden; }
+  .fr__body { display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 6px; }
+  .fr__list { flex: 1; min-height: 0; overflow-y: auto; }
+  .fr .field__label { display: none; }
+  .fr .field__input { padding: 6px 10px !important; font-size: 12px !important; }
+  .fr .seg__btn, .fr__seg .seg__btn { padding: 4px 10px; font-size: 11px; }
+  .fr-row { padding: 6px 8px !important; gap: 8px; }
+  .fr .fr-avatar { width: 32px !important; height: 32px !important; }
+  .fr-row__name { font-size: 1rem !important; }
+  .fr-row__meta { font-size: 8px; }
+  .fr__right { contain: none; }
+  .vs__head { padding: 8px 10px !important; }
+  .vs .fr-avatar { width: 34px !important; height: 34px !important; border-width: 2px; }
+  .vs__name { font-size: .95rem !important; }
+  .vs__mid { width: 28px; height: 28px; font-size: .75rem; }
+  .vs__rows { padding: 6px 10px 4px !important; }
+  .vs-row { margin-bottom: 3px; }
+  .vs-row dt { font-size: 8px; margin-bottom: 2px; }
+  .vs-bar { height: 13px !important; }
+  .vs-bar b { font-size: 9px !important; }
+  .vs__foot { padding: 6px 10px 8px !important; font-size: 9px; }
+
+  /* Party: Panel links schmal und scrollbar, Bühne rechts */
+  .pt { grid-template-columns: minmax(0, 360px) minmax(0, 1fr) !important; padding: 8px calc(12px + var(--sa-l)) !important; gap: 10px !important; align-items: stretch !important; }
+  .pt__left { padding: 10px 12px !important; max-height: none; overflow-y: auto; }
+  .pt__right { height: auto !important; }
+  .pt .seg__btn { padding: 4px 10px; font-size: 11px; }
+  .pt-sec { gap: 5px; }
+  .pt-sel { padding: 6px 8px 6px 0 !important; }
+  .pt-sel .pt-park__name, .pt-sel__name { font-size: .95rem; }
+
+  /* Account: Formular links scrollt, Pass rechts kleiner */
+  .acc { padding: 8px calc(12px + var(--sa-l)) !important; gap: 12px; align-items: stretch !important; }
+  .acc__left { padding: 10px 14px !important; max-height: 100%; overflow-y: auto; }
+  .acc .field__input { padding: 6px 10px !important; font-size: 12px !important; }
+  .acc .field { gap: 3px; margin-bottom: 4px; }
+  .acc .seg__btn { padding: 4px 10px; font-size: 11px; }
+  .acc__right { transform: scale(.72); transform-origin: top center; }
+
+  /* Controls: Tafeln kompakt, scrollen */
+  .boards { max-height: calc(100dvh - var(--st) - 120px); overflow-y: auto; }
+  .board { padding: 8px 10px 10px !important; }
+  .board__head { padding: 6px 10px !important; }
+  .board__title { font-size: 1rem; }
+  .bind { padding: 3px 0; font-size: 10px; }
+
+  /* Parks: Vorschau niedriger, damit Name und Infos sichtbar bleiben */
+  .pk-prev { height: 92px; }
+  .cm-card__name { font-size: 1.1rem; }
+  .cm-card__info { padding: 8px 10px !important; }
+  .cm__grid, .pk__grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important; gap: 8px !important; }
+
+  /* News: Bilder niedriger, Text kleiner */
+  .nw-post__media img { aspect-ratio: auto; height: 34dvh; max-height: 150px; }
+  .nw-post__body { padding: 10px 14px !important; }
+  .nw-post__title { font-size: 20px; }
+  .nw-post__text { font-size: 12px; }
+
+  /* Park Builder: Eingabe und Karten kleiner */
+  .pb-input { font-size: 1.3rem !important; padding: 8px 12px !important; }
+  .pb-step { padding: 3px 9px; font-size: 10px; }
+  .pb-panel { padding: 12px 16px !important; }
+}

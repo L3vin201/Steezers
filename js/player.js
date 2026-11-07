@@ -662,6 +662,7 @@ export const modelsVersion = () => (riderModel ? 1 : 0) + (skiModel ? 2 : 0) + (
  * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.79 m lang.
  */
 const SKI_PLATE = 0.0155;   // Höhe der flachen Platte über dem Belag
+const SKI_WIDEN = 1.12;    // Ski etwas breiter als das Modell (Freeski)
 export async function loadSkiModel(url = 'assets/models/ski.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -714,12 +715,17 @@ function fitSkis(rig) {
   rig.skiTint = new THREE.Color(1, 1, 1);
   const mat = skiMaterial(rig.skiTint);
   const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
+  // Bindung nach der gemessenen Schuhgrösse: Platte unter der ganzen Sohle,
+  // Vorderbacken und Fersenautomat fassen Spitze und Ferse (überlappen den Schuh)
+  const len = boot.heel - boot.toe;
+  const W = boot.w;
   const geos = {
-    toeBase: rb(0.05, 0.016, 0.055, 0.007),
-    toeWing: rb(boot.w * 0.8, 0.02, 0.026, 0.008),
-    heelBase: rb(0.052, 0.022, 0.06, 0.008),
-    heelCup: rb(boot.w * 0.75, 0.026, 0.024, 0.009),
-    rail: rb(0.05, 0.004, boot.heel - boot.toe - 0.06, 0.002),
+    plate: rb(W * 0.62, 0.014, len * 0.92, 0.005),
+    toeBase: rb(W * 0.5, 0.022, 0.075, 0.008),
+    toeWing: rb(W * 0.96, 0.03, 0.042, 0.01),
+    heelBase: rb(W * 0.52, 0.03, 0.09, 0.01),
+    heelCup: rb(W * 0.9, 0.042, 0.036, 0.012),
+    brake: rb(W * 1.02, 0.006, 0.05, 0.003),
   };
   for (const l of Object.values(rig.legs)) {
     for (const c of [...l.ski.children]) l.ski.remove(c);
@@ -730,16 +736,18 @@ function fitSkis(rig) {
       l.ski.add(o);
       return o;
     };
-    // Ski: Platte genau unter der Sohle, Schuhmitte über der Ski-Mitte
-    add(skiModel.geo, mat, 0, sole - SKI_PLATE, mid);
-    // Vorderbacken: flacher Sockel vor der Schuhspitze, Flügel fasst die Spitze
-    add(geos.toeBase, BIND_MATS.body, 0, sole + 0.005, boot.toe - 0.022);
-    add(geos.toeWing, BIND_MATS.body, 0, sole + 0.014, boot.toe - 0.006);
-    // Fersenautomat: Sockel hinter dem Schuh, Schale fasst die Ferse
-    add(geos.heelBase, BIND_MATS.body, 0, sole + 0.008, boot.heel + 0.026);
-    add(geos.heelCup, BIND_MATS.body, 0, sole + 0.024, boot.heel + 0.006);
-    // dünne Metallschiene unter dem Schuh
-    add(geos.rail, BIND_MATS.metal, 0, sole + 0.001, mid);
+    // Ski etwas breiter (Freeski), Schuhmitte über der Ski-Mitte
+    const ski = add(skiModel.geo, mat, 0, sole - SKI_PLATE - 0.012, mid);
+    ski.scale.x = SKI_WIDEN;
+    // Platte: der Schuh steht auf ihr, nicht in der Luft
+    add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
+    // Vorderbacken: Sockel vor der Spitze, Flügel greift über die Schuhspitze
+    add(geos.toeBase, BIND_MATS.body, 0, sole + 0.004, boot.toe - 0.03);
+    add(geos.toeWing, BIND_MATS.body, 0, sole + 0.02, boot.toe + 0.006);
+    // Fersenautomat: Sockel hinter der Ferse, Schale greift über die Ferse, Stopper
+    add(geos.heelBase, BIND_MATS.body, 0, sole + 0.008, boot.heel + 0.04);
+    add(geos.heelCup, BIND_MATS.body, 0, sole + 0.028, boot.heel - 0.004);
+    add(geos.brake, BIND_MATS.metal, 0, sole - 0.002, boot.heel + 0.075);
   }
 }
 
@@ -786,7 +794,102 @@ export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
+  if (mixamo && model.userData.mask) baggyClothes(model, model.userData.mask);
   riderModel = model;
+}
+
+// Kleidung etwas weiter (Freestyle-Look): Jacke und Hose werden von der
+// Knochenachse weggeschoben, weich nach Skin-Gewichten. Hände, Schuhe und
+// Kopf bleiben. Hose unten etwas weiter (fällt locker), Beininnenseite
+// weniger (Lücke bleibt). k = Faktor quer zum Glied, t = 0 oben, 1 unten.
+const BAGGY = {
+  UpLeg: { to: 'Leg', k: (t) => 1.13, inner: 1.04 },
+  Leg: { to: 'Foot', k: (t) => 1.15 + 0.13 * t, inner: 1.05 },
+  Arm: { to: 'ForeArm', k: (t) => 1.1 },
+  ForeArm: { to: 'Hand', k: (t) => 1.12 - 0.08 * Math.max(0, t - 0.8) / 0.2 },
+  Spine: { to: 'Spine2', k: (t) => 1.07, torso: true },
+  Spine1: { to: 'Neck', k: (t) => 1.05 - 0.04 * t, torso: true },
+  Hips: { to: 'Spine', k: (t) => 1.07, torso: true },
+};
+const CLOTH_SLOTS = new Set([1, 2, 3]);   // Jacke, Akzent, Hose (Farbmaske)
+
+function baggyClothes(model, mask) {
+  model.updateMatrixWorld(true);
+  const img = mask.image;
+  if (!img || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const bs = o.skeleton.bones;
+    const idx = new Map(bs.map((b, i) => [b.name.replace(/^mixamorig:?/, ''), i]));
+    const at = (i) => new THREE.Vector3().applyMatrix4(o.skeleton.boneInverses[i].clone().invert()).applyMatrix4(o.bindMatrixInverse);
+    const mid = at(idx.get('Hips') ?? 0);
+    const seg = new Map();
+    const add = (name, c) => {
+      const a = idx.get(name);
+      const b = idx.get(c.to);
+      if (a == null || b == null) return;
+      const A = at(a);
+      const B = at(b);
+      seg.set(a, { ...c, A, dir: B.clone().sub(A), len2: Math.max(1e-6, A.distanceToSquared(B)) });
+    };
+    for (const side of ['Left', 'Right']) {
+      for (const n of ['UpLeg', 'Leg', 'Arm', 'ForeArm']) add(side + n, { ...BAGGY[n], to: side + BAGGY[n].to });
+    }
+    for (const n of ['Hips', 'Spine', 'Spine1']) add(n, BAGGY[n]);
+    const pos = o.geometry.attributes.position;
+    const uv = o.geometry.attributes.uv;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    if (!uv) return;
+    const slotOf = (i) => {
+      const x = Math.min(cv.width - 1, Math.max(0, Math.floor((uv.getX(i) % 1) * cv.width)));
+      const y = Math.min(cv.height - 1, Math.max(0, Math.floor((uv.getY(i) % 1) * cv.height)));
+      return px[(y * cv.width + x) * 4];
+    };
+    // Punkte an derselben Stelle (UV-Nähte) gleich verschieben, sonst reisst es
+    const groups = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const key = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+      const g = groups.get(key) || { ids: [], cloth: 0, n: 0 };
+      g.ids.push(i);
+      g.n++;
+      if (CLOTH_SLOTS.has(slotOf(i))) g.cloth++;
+      groups.set(key, g);
+    }
+    const v = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    for (const g of groups.values()) {
+      if (g.cloth * 2 < g.n) continue;           // nur Kleidung
+      const i = g.ids[0];
+      v.fromBufferAttribute(pos, i);
+      off.set(0, 0, 0);
+      let any = false;
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        const sg = w > 0 && seg.get(si.getComponent(i, k));
+        if (!sg) continue;
+        const t = Math.min(1, Math.max(0, q.copy(v).sub(sg.A).dot(sg.dir) / sg.len2));
+        q.copy(sg.dir).multiplyScalar(t).add(sg.A);
+        if (sg.torso) q.y = v.y;                  // Rumpf nur waagrecht weiten
+        let kk = sg.k(t);
+        if (sg.inner && Math.abs(v.x - mid.x) < Math.abs(q.x - mid.x)) kk = sg.inner;
+        off.addScaledVector(v.clone().sub(q), w * (kk - 1));
+        any = true;
+      }
+      if (any) for (const j of g.ids) pos.setXYZ(j, pos.getX(j) + off.x, pos.getY(j) + off.y, pos.getZ(j) + off.z);
+    }
+    pos.needsUpdate = true;
+    o.geometry.computeVertexNormals();
+    o.geometry.computeBoundingBox();
+    o.geometry.computeBoundingSphere();
+  });
 }
 
 /**
