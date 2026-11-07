@@ -868,3 +868,9 @@ body.has-menu-bg .screen--builder {
 /* Etiketten (Your crew, Steezers account …) in dunklen Panels: kleine helle Pille */
 .acc__eyebrow { display: inline-block !important; align-self: flex-start; justify-self: start; width: auto !important; background: rgba(255, 255, 255, .14) !important; color: #fff !important; }
 .vs__name { color: #fff; }
+
+/* Startseite (PC): Fahrer tiefer, steht knapp über der unteren Leiste */
+.screen--main .showcase { bottom: 0; }
+/* Namensschild unter die Ski (nicht über die Füsse) */
+.screen--main .avatar canvas { height: calc(100% - 44px); }
+.screen--main .avatar__plate { bottom: 6px; }
