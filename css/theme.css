@@ -369,7 +369,7 @@ body.has-menu-bg .screen--builder {
 .fr-row { background: rgba(255, 255, 255, .05); }
 
 /* Objekte bleiben hell (eigene Farben zurück) */
-.swatch, .pass, .ticket, .receipt, .runcard {
+.swatch, .pass, .ticket, .runcard {
   --ink: #111111;
   --snow: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
@@ -830,3 +830,41 @@ body.has-menu-bg .screen--builder {
 .has-touch-ui .keys-note,
 .has-touch-ui .row[data-key="mouseSens"],
 .has-touch-ui [data-action="keys-reset"] { display: none !important; }
+
+/* Letzte helle Flächen: Vorteile-Liste, Vergleichskopf, Tafel-Köpfe, Trickliste dunkel */
+.perks li {
+  background: rgba(14, 18, 28, .62) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--dg-line) !important;
+  color: #fff !important;
+}
+.perks b { background: rgba(255, 255, 255, .14) !important; color: #fff !important; }
+.perks li.is-on b { background: #1E8F55 !important; }
+.vs__head,
+.board__head {
+  background: rgba(255, 255, 255, .08) !important;
+  border: 1px solid var(--dg-line);
+  color: #fff !important;
+}
+.receipt {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--dg-line) !important;
+  color: #fff;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35) !important;
+}
+.receipt li, .receipt__head, .receipt__total { border-color: var(--dg-line) !important; }
+.receipt__barcode { opacity: .5; filter: invert(1); }
+
+/* Park-Karte: gezeichnete Schneeberge nicht mehr reinweiss */
+.screen--main .card__near { fill: #dfe6f0; opacity: .5; }
+.screen--main .card__far { opacity: .22; }
+.screen--main .card--park .card__meta { color: #fff; }
+/* Etiketten (Your crew, Steezers account …) in dunklen Panels: kleine helle Pille */
+.acc__eyebrow { display: inline-block !important; align-self: flex-start; justify-self: start; width: auto !important; background: rgba(255, 255, 255, .14) !important; color: #fff !important; }
+.vs__name { color: #fff; }

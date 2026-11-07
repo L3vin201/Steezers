@@ -11,6 +11,34 @@ import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, 
 import { COLORS } from './park.js';
 import { outfit } from './outfit.js';
 
+
+/**
+ * Unsichtbarer Boden unter dem Fahrer: zeigt nur den Schatten der Figur und
+ * einen weichen Kontaktschatten (statt eines weissen Schneesockels).
+ */
+function softFloor(radius) {
+  const g = new THREE.Group();
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.6, 48), new THREE.ShadowMaterial({ opacity: 0.32 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.receiveShadow = true;
+  g.add(shadow);
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(8,12,24,0.55)');
+  grad.addColorStop(0.45, 'rgba(8,12,24,0.25)');
+  grad.addColorStop(1, 'rgba(8,12,24,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(radius * 1.8, radius * 1.1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.002;
+  g.add(blob);
+  return g;
+}
+
 export class Avatar {
   /** dist: Kameraabstand (kleiner = Fahrer grösser im Bild) */
   constructor(canvas, { dist = 5.2 } = {}) {
@@ -50,17 +78,8 @@ export class Avatar {
     rim.position.set(3, 2.5, -3);
     this.scene.add(rim);
 
-    // Kleiner Schneehügel als Sockel (empfängt den Schatten)
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.05, 1.25, 0.18, 40),
-      new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.9 }),
-    );
-    base.position.y = -0.09;
-    // nähere Kamera (Hauptmenü): Sockel schmaler, damit er nicht am Bildrand abgeschnitten wird
-    const ps = dist < 5.2 ? 0.56 : 1;
-    base.scale.set(ps, 1, ps);
-    base.receiveShadow = true;
-    this.scene.add(base);
+    // Kein Sockel mehr: nur ein weicher Schatten auf dem (unsichtbaren) Boden
+    this.scene.add(softFloor(dist < 5.2 ? 0.75 : 1.1));
 
     // Fahrer
     this.rig = buildRider(outfit.get());
@@ -264,13 +283,8 @@ export class Lineup {
     this.rim = rim;
     this.scene.add(this.hemi, key, rim);
 
-    // Schneebank als gemeinsamer Sockel
-    this.base = new THREE.Mesh(
-      new THREE.CylinderGeometry(1, 1.12, 0.18, 48),
-      new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 0.9 }),
-    );
-    this.base.position.y = -0.09;
-    this.base.receiveShadow = true;
+    // gemeinsamer Boden: nur weicher Schatten (kein weisser Sockel)
+    this.base = softFloor(1.2);
     this.scene.add(this.base);
 
     this.riders = new Map(); // id → { rig, key, pose, phase, label }
