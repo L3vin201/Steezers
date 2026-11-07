@@ -116,7 +116,7 @@ function buildTrees(village) {
     for (let k = 0; k < count; k++) {
       const x = cx + (r() - 0.5) * 26;
       const z = cz + (r() - 0.5) * 26;
-      if (Math.hypot(x, z) < 64) continue;
+      if (Math.hypot(x, z) < 64 || (Math.abs(x) < 14 && z > -90 && z < 80)) continue;
       if (village.occupied(x, -z, 4)) continue;
       const sc = 0.8 + r() * 0.7;
       m.compose(new THREE.Vector3(x, ground(x, z) - 0.2, z), q.setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(sc, sc * (0.85 + r() * 0.4), sc));
@@ -207,17 +207,12 @@ export class MenuVillage {
   update(dt, camera) {
     this.t += dt;
     if (this.village) this.village.update(dt);
-    // langsam um den Platz kreisen, leicht auf und ab
-    const t = this.t;
-    const a = 0.9 + t * 0.022;
-    const rad = 96 + Math.sin(t * 0.045) * 8;
-    const x = Math.cos(a) * rad;
-    const z = Math.sin(a) * rad;
-    const y = ground(x, z) + 9 + Math.sin(t * 0.06) * 2;
-    camera.position.set(x, y, z).add(ORIGIN);
-    this.focus.set(0, ground(0, 0) + 4, 0).add(ORIGIN);
-    // fast waagrecht: Dorf im unteren Drittel, Berge und Himmel darüber
-    camera.lookAt(this.focus.x, this.focus.y + 9, this.focus.z);
+    // feste Kamera: auf der Dorfstrasse, Blick zur Kirche und in die Berge
+    const x = 2.2;
+    const z = 58;
+    camera.position.set(x, ground(x, z) + 4.2, z).add(ORIGIN);
+    this.focus.set(0, ground(0, -10) + 3, -10).add(ORIGIN);
+    camera.lookAt(ORIGIN.x - 1, ground(0, -60) + 9 + ORIGIN.y, ORIGIN.z - 60);
   }
 }
 

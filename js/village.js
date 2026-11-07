@@ -33,6 +33,53 @@ function rng(seed) {
   };
 }
 
+
+/** Oberflächen-Struktur per Shader (Weltkoordinaten): Bretter, Putz, Stein */
+function surface(mat, kind) {
+  mat.customProgramCacheKey = () => `vsurf-${kind}`;
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfW;\nvarying vec3 vSurfN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurfW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSurfN = normalize(mat3(modelMatrix) * objectNormal);');
+    const body = {
+      boards: `
+        float row = vSurfW.y * 5.0;                       // Bretter ca. 20 cm
+        float id = floor(row);
+        float f = fract(row);
+        float gap = smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.94, f);
+        float along = abs(vSurfN.x) > abs(vSurfN.z) ? vSurfW.z : vSurfW.x;
+        float grain = sh_n(vec2(along * 1.3, row * 9.0)) * 0.5 + sh_n(vec2(along * 7.0, row * 30.0)) * 0.5;
+        float tone = 0.82 + 0.3 * sh_h(vec2(id, floor(along / 3.1)));
+        // Dächer/Böden (waagrecht): keine Brettfugen, nur Maserung
+        float wall = 1.0 - step(0.7, abs(vSurfN.y));
+        diffuseColor.rgb *= mix(1.0, tone * (0.68 + 0.32 * gap), wall) * (0.9 + 0.22 * grain);`,
+      boardsV: `
+        float along = abs(vSurfN.x) > abs(vSurfN.z) ? vSurfW.z : vSurfW.x;
+        float f = fract(along * 8.0);
+        diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(0.0, 0.12, f) * smoothstep(1.0, 0.88, f);`,
+      plaster: `
+        float n = sh_n(vSurfW.xz * 1.7 + vSurfW.y * 2.3) * 0.6 + sh_n(vSurfW.xy * 6.0 + vSurfW.z) * 0.4;
+        float stain = smoothstep(0.6, 1.0, sh_n(vec2(vSurfW.x + vSurfW.z, vSurfW.y * 4.0) * 0.6));
+        diffuseColor.rgb *= (0.9 + 0.12 * n) * (1.0 - 0.08 * stain);`,
+      stone: `
+        vec2 q = vec2(vSurfW.x + vSurfW.z, vSurfW.y) * vec2(2.2, 3.4);
+        q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
+        vec2 g = fract(q);
+        float joint = smoothstep(0.0, 0.08, g.x) * smoothstep(1.0, 0.92, g.x) * smoothstep(0.0, 0.1, g.y) * smoothstep(1.0, 0.9, g.y);
+        diffuseColor.rgb *= (0.7 + 0.35 * sh_h(floor(q))) * (0.6 + 0.4 * joint);`,
+    }[kind];
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vSurfW; varying vec3 vSurfN;
+        float sh_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float sh_n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(sh_h(i), sh_h(i + vec2(1.0, 0.0)), f.x), mix(sh_h(i + vec2(0.0, 1.0)), sh_h(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {${body}
+        }`);
+  };
+}
+
 /**
  * @param {{ heightAt, centerX, halfAt, LINE, lift }} ctx
  */
@@ -47,7 +94,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
 
   // --- Materialien ------------------------------------------------------
   const M = {
-    wood: new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.85 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x9a6740, roughness: 0.85 }),
     woodDark: new THREE.MeshStandardMaterial({ color: 0x4e321f, roughness: 0.9 }),
     woodLight: new THREE.MeshStandardMaterial({ color: 0xb98a5c, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.95, flatShading: true }),
@@ -68,6 +115,24 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
     fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(3) }),
     bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe0a0).multiplyScalar(3.5) }),
   };
+  // Holz als Bretter (waagrecht, mit Fugen und Maserung), Putz und Stein leicht
+  // fleckig – berechnet aus der Weltposition, die Geometrie hat keine UVs
+  surface(M.wood, 'boards');
+  surface(M.woodDark, 'boards');
+  surface(M.woodLight, 'boards');
+  surface(M.plaster, 'plaster');
+  surface(M.stone, 'stone');
+  M.shutterGreen = new THREE.MeshStandardMaterial({ color: 0x2f5a3c, roughness: 0.7 });
+  M.shutterRed = new THREE.MeshStandardMaterial({ color: 0x8a2a22, roughness: 0.7 });
+  M.frame = new THREE.MeshStandardMaterial({ color: 0xe9e2d4, roughness: 0.6 });
+  // Fensterglas ohne Licht: dunkel, spiegelt Himmel und Umgebung
+  M.pane = new THREE.MeshStandardMaterial({ color: 0x1a2229, roughness: 0.08, metalness: 0.85 });
+  M.pane.userData.keepEnv = true;
+  M.pane.envMapIntensity = 1.2;
+  M.track = new THREE.MeshStandardMaterial({ color: 0xd9dde4, roughness: 0.95 });
+  M.rut = new THREE.MeshStandardMaterial({ color: 0xb4bac4, roughness: 0.9 });
+  surface(M.shutterGreen, 'boardsV');
+  surface(M.shutterRed, 'boardsV');
   const parts = {};
   for (const k of Object.keys(M)) parts[k] = [];
 
@@ -296,7 +361,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
 
   // ===== Unten (Zielbereich) ================================================
   if (L.base === 'square') {
-    buildSquare();
+    // Dorfstrasse: wird weiter unten gebaut (braucht die Chalet-Bausteine)
   } else if (L.base === 'chalets') {
     // Bergrestaurant mit grosser Sonnenterrasse, dahinter kleine Chalets
     const d0 = finish + 40;
@@ -514,99 +579,179 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
 
 
   // ===== Skidorf (Hintergrund im Menü) =======================================
-  // Dorfplatz in der Mitte (0, 0) mit Feuerstelle und Laternen, ringsum
-  // Chalets, Hotel mit Terrasse, Kirche mit Turm, Skischule. Alle Häuser
-  // schauen zum Platz; Lichterketten über dem Platz.
+  // Dorfstrasse (entlang z, Blick von +z nach -z): beidseitig grosse
+  // Alpenchalets, Giebel zur Strasse, am Ende Platz und Kirche vor den Bergen.
+
+  /** Fenster mit Rahmen, Sprossen und Fensterläden (Wand bei zw, Blick nach sz) */
+  const alpineWindow = (f, x, y, zw, sz, ww, wh, shutter) => {
+    const z = zw + sz * 0.04;
+    box(f, 'frame', ww + 0.24, wh + 0.24, 0.1, x, y, zw + sz * 0.02);
+    // am Tag spiegelndes Glas; abends brennt nicht überall Licht
+    box(f, lit && r() < 0.72 ? 'window' : 'pane', ww, wh, 0.06, x, y, z);
+    box(f, 'frame', 0.07, wh, 0.08, x, y, z + sz * 0.02);
+    box(f, 'frame', ww, 0.07, 0.08, x, y + wh * 0.12, z + sz * 0.02);
+    box(f, 'woodDark', ww + 0.4, 0.1, 0.24, x, y - wh / 2 - 0.14, zw + sz * 0.1);
+    if (shutter) for (const s2 of [-1, 1]) box(f, shutter, ww * 0.52, wh + 0.1, 0.06, x + s2 * (ww * 0.78 + 0.08), y, zw + sz * 0.05);
+  };
+
+  /**
+   * Alpenchalet: Steinsockel, Erdgeschoss verputzt (oder Laden mit grossen
+   * Fenstern), darüber Holzgeschosse mit Balkonen über die ganze Front,
+   * tief heruntergezogenes Satteldach mit dicker Schneeschicht.
+   * Lokal +z = Front (Giebel zur Strasse).
+   */
+  const alpine = (x, d, yaw, w, dep, floors, { shop = false, shutter = 'shutterGreen' } = {}) => {
+    const s = site(x, d, w, dep, yaw);
+    const f = obj(x, 0, -d, yaw);
+    const sock = Math.max(0.7, s.y - s.lo + 0.5);
+    box(f, 'stone', w + 0.25, sock, dep + 0.25, 0, s.y - sock / 2 + 0.35, 0);
+    const g0 = s.y + 0.35;
+    const gh = 3.3;
+    const fh = 2.9;
+    // Erdgeschoss
+    box(f, shop ? 'stone' : 'plaster', w, gh, dep, 0, g0 + gh / 2, 0);
+    if (shop) {
+      for (const sx of [-1, 1]) {
+        box(f, 'woodDark', w * 0.36 + 0.2, 2.3, 0.12, sx * w * 0.24, g0 + 1.5, dep / 2 + 0.03);
+        box(f, 'window', w * 0.36, 2.1, 0.06, sx * w * 0.24, g0 + 1.5, dep / 2 + 0.1);
+      }
+      box(f, 'woodDark', 1.2, 2.4, 0.14, 0, g0 + 1.2, dep / 2 + 0.06);
+      box(f, 'accent', w + 0.4, 0.12, 1.4, 0, g0 + 2.95, dep / 2 + 0.6, 0.25, 0, 0);   // Vordach
+      box(f, 'snow', w + 0.3, 0.14, 1.3, 0, g0 + 3.08, dep / 2 + 0.58, 0.25, 0, 0);
+    } else {
+      const n = Math.max(2, Math.round(w / 3));
+      for (let i = 0; i < n; i++) alpineWindow(f, (i - (n - 1) / 2) * (w / n), g0 + 1.7, dep / 2, 1, 0.95, 1.2, shutter);
+      box(f, 'woodDark', 1.1, 2.2, 0.12, w / 2 - 1.2, g0 + 1.1, dep / 2 + 0.06);
+    }
+    // Seitenfenster Erdgeschoss
+    for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) box(f, 'window', 0.06, 1.1, 0.9, sx * (w / 2 + 0.03), g0 + 1.7, -dep * 0.25 + k * dep * 0.4);
+    // Holzgeschosse
+    let top = g0 + gh;
+    for (let k = 0; k < floors - 1; k++) {
+      const y0 = top;
+      box(f, k % 2 ? 'woodDark' : 'wood', w + 0.1, fh, dep + 0.1, 0, y0 + fh / 2, 0);
+      box(f, 'woodDark', w + 0.3, 0.22, dep + 0.3, 0, y0 + 0.05, 0);   // Gesims
+      const n = Math.max(2, Math.round(w / 2.7));
+      for (let i = 0; i < n; i++) {
+        alpineWindow(f, (i - (n - 1) / 2) * (w / n), y0 + 1.5, dep / 2 + 0.05, 1, 0.85, 1.15, shutter);
+        alpineWindow(f, (i - (n - 1) / 2) * (w / n), y0 + 1.5, -dep / 2 - 0.05, -1, 0.85, 1.15, null);
+      }
+      for (const sx of [-1, 1]) for (let j = 0; j < 3; j++) box(f, 'window', 0.06, 1.0, 0.8, sx * (w / 2 + 0.08), y0 + 1.5, -dep * 0.3 + j * dep * 0.3);
+      // Balkon über die ganze Front
+      const by = y0 + 0.25;
+      box(f, 'woodLight', w + 0.6, 0.16, 1.5, 0, by, dep / 2 + 0.8);
+      box(f, 'woodDark', w + 0.6, 0.12, 0.12, 0, by + 1.05, dep / 2 + 1.5);
+      const posts = Math.round((w + 0.6) / 0.16);
+      for (let i = 0; i <= posts; i += 1) box(f, 'woodLight', 0.08, 0.95, 0.03, -w / 2 - 0.3 + (i / posts) * (w + 0.6), by + 0.55, dep / 2 + 1.5);
+      box(f, 'snow', w + 0.5, 0.1, 0.12, 0, by + 1.14, dep / 2 + 1.5);
+      for (const sx of [-1, 1]) box(f, 'woodDark', 0.14, 0.5, 1.3, sx * (w / 2 + 0.2), by - 0.3, dep / 2 + 0.7, 0.4, 0, 0); // Konsolen
+      top += fh;
+    }
+    // Dach: First senkrecht zur Strasse, Giebel vorne, weit überstehend
+    const rise = w * 0.36;
+    const over = 1.4;
+    const fr = obj(x, 0, -d, yaw + Math.PI / 2);
+    const half = w / 2 + over;
+    const len = Math.hypot(half, rise);
+    const ang = Math.atan2(rise, half);
+    for (const sd of [-1, 1]) {
+      box(fr, 'woodDark', dep + over * 2, 0.3, len, 0, top + rise / 2, sd * half / 2, sd * ang, 0, 0);
+      box(fr, 'snow', dep + over * 2 - 0.1, 0.45, len - 0.15, 0, top + rise / 2 + 0.36, sd * half / 2 - sd * 0.05, sd * ang, 0, 0);
+      box(fr, 'snow', dep + over * 2, 0.35, 0.5, 0, top - 0.05, sd * (half - 0.2), 0, 0, 0);  // Schneewulst an der Traufe
+    }
+    // Giebelfeld vorne/hinten (Holz) mit Fenster
+    const tri = new THREE.Shape();
+    tri.moveTo(-w / 2, 0);
+    tri.lineTo(w / 2, 0);
+    tri.lineTo(0, rise);
+    const tg = new THREE.ExtrudeGeometry(tri, { depth: dep, bevelEnabled: false });
+    put(f, 'wood', tg, 0, top, -dep / 2);
+    alpineWindow(f, 0, top + rise * 0.35, dep / 2 + 0.02, 1, 0.8, 1.0, shutter);
+    // Kamin mit Rauch
+    box(f, 'stone', 0.8, 2.6, 0.8, w * 0.22, top + rise * 0.55 + 0.9, -dep * 0.2);
+    box(f, 'snow', 0.95, 0.2, 0.95, w * 0.22, top + rise * 0.55 + 2.25, -dep * 0.2);
+    smoke.push(new THREE.Vector3(w * 0.22, top + rise * 0.55 + 2.5, -dep * 0.2).applyMatrix4(f));
+    // Schneehaufen an der Hauswand
+    for (const sx of [-1, 1]) put(f, 'snow', new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), sx * (w / 2 + 0.3), s.y - 0.2, dep * 0.1, 0, 0, 0);
+    return { f, y: g0 };
+  };
+
   function buildSquare() {
-    const faceTo = (x, d) => Math.atan2(-x, d);
     const W = obj(0, 0, 0, 0);
     const gy = (x, d) => heightAt(x, d);
-
-    // Hotel (Nordseite), grosse Terrasse mit Tischen, Skiständer
-    const hotel = chalet(0, 32, faceTo(0, 32), 17, 11, 7, { balcony: true, storeys: 2 });
-    deck(hotel.f, hotel.y, 17, 6, 5.5);
-    for (let i = 0; i < 4; i++) table(hotel.f, -6 + i * 4, hotel.y, 8.4, i % 2 ? 'red' : 'white');
-    skiRack(hotel.f, 10, hotel.y - 0.4, 7);
-    skiRack(hotel.f, -10, hotel.y - 0.4, 7);
-
-    // Kirche mit Turm (Westseite)
-    {
-      const x = -30;
-      const d = 18;
-      const yaw = faceTo(x, d);
-      const s = site(x, d, 8, 14, yaw);
-      const f = obj(x, 0, -d, yaw);
-      box(f, 'stone', 8.3, 1.2, 14.3, 0, s.y - 0.2, 0);
-      box(f, 'plaster', 8, 6, 14, 0, s.y + 3.4, 0);
-      // Satteldach längs (First entlang z): Dach um 90° gedreht
-      const fr = obj(x, 0, -d, yaw + Math.PI / 2);
-      gableRoof(fr, 14, 8, s.y + 6.4, 3.2, 0.6, 'roof');
-      for (const z of [-4, 0, 4]) for (const sx of [-1, 1]) box(f, 'window', 0.08, 2.2, 0.9, sx * 4.02, s.y + 3.8, z);
-      box(f, 'woodDark', 1.6, 2.8, 0.15, 0, s.y + 1.8, 7.05);       // Portal
-      // Turm vorne
-      box(f, 'plaster', 3.4, 15, 3.4, 0, s.y + 7.5 + 0.4, 8.6);
-      box(f, 'woodDark', 3.5, 0.3, 3.5, 0, s.y + 12.6, 8.6);
-      for (const [ax, az] of [[0, 1.72], [0, -1.72], [1.72, 0], [-1.72, 0]]) box(f, 'dark', az ? 1.1 : 0.06, 1.6, az ? 0.06 : 1.1, ax, s.y + 13.6, 8.6 + az); // Schallöffnungen
-      put(f, 'white', new THREE.CylinderGeometry(0.9, 0.9, 0.1, 16), 0, s.y + 11.2, 10.33, Math.PI / 2, 0, 0); // Uhr
-      put(f, 'roof', new THREE.ConeGeometry(2.6, 6.5, 4), 0, s.y + 15.4 + 3.25, 8.6, 0, Math.PI / 4, 0);
-      put(f, 'snow', new THREE.ConeGeometry(2.45, 2.2, 4), 0, s.y + 15.6 + 1.1, 8.6, 0, Math.PI / 4, 0);
-      box(f, 'yellow', 0.08, 1.2, 0.08, 0, s.y + 22.3, 8.6);
-      box(f, 'yellow', 0.6, 0.08, 0.08, 0, s.y + 22.5, 8.6);
-    }
-
-    // Skischule / Verleih (moderner Bau, Ostseite)
-    const school = modern(30, 14, faceTo(30, 14), 13, 8, 3.2, 2);
-    skiRack(school.f, -4, school.y - 0.3, 5.5);
-    skiRack(school.f, 0, school.y - 0.3, 5.5);
-    snowmobile(school.f, 5, school.y - 0.3, 6, 0.4, 'orange');
-
-    // Chalets im Ring um den Platz
-    const ring = [
-      [22, 34, 8, 7, 3.6], [-20, 38, 7, 6, 3.4], [38, -8, 8, 7, 3.6], [-40, -6, 9, 7, 3.8],
-      [26, -32, 7, 6, 3.4], [-26, -34, 8, 6, 3.4], [44, 34, 7, 6, 3.4], [-48, 36, 8, 7, 3.6],
-      [56, 10, 7, 6, 3.2], [-60, 14, 7, 6, 3.4], [10, 58, 8, 7, 3.6], [-10, 62, 7, 6, 3.2],
+    // Häuser links/rechts der Strasse (Strasse ca. 12 m breit, x = 0)
+    const lots = [
+      // [x, z, Breite, Tiefe, Geschosse, Laden]
+      [-14, 12, 11, 12, 4, true], [14, 16, 12, 12, 4, false], [-15, -6, 12, 13, 3, false], [15, -4, 11, 12, 3, true],
+      [-14, -24, 11, 12, 4, false], [15, -23, 12, 13, 4, false], [-15, -43, 12, 12, 3, true], [14, -42, 11, 12, 3, false],
+      [-28, 6, 10, 10, 3, false], [29, 2, 10, 10, 3, false], [-30, -28, 10, 11, 3, false], [31, -32, 11, 10, 3, false],
+      [-16, 32, 12, 12, 4, false], [16, 36, 12, 12, 3, false],
     ];
-    for (const [x, d, w, dp, h] of ring) {
-      chalet(x, d, faceTo(x, d) + (r() - 0.5) * 0.35, w, dp, h, { balcony: r() < 0.6, wood: r() < 0.3 ? 'woodDark' : 'wood' });
-    }
-
-    // Platz: Feuerstelle, Bänke, Brunnen-Tanne mit Lichterkette, Laternen
-    firePit(W, -6, gy(-6, -4), 4);
+    lots.forEach(([x, z, w, dep, fl, shop], i) => {
+      const yaw = x < 0 ? Math.PI / 2 : -Math.PI / 2;     // Front zur Strasse
+      alpine(x, -z, yaw + (r() - 0.5) * 0.06, w, dep, fl, { shop, shutter: i % 3 === 1 ? 'shutterRed' : 'shutterGreen' });
+    });
+    // Platz am Ende mit Kirche (Turm zur Strasse)
     {
-      // geschmückte Tanne in der Platzmitte
-      const tx = 7;
-      const tz = -3;
-      const ty = gy(tx, -tz);
-      for (let k = 0; k < 5; k++) put(W, 'green', new THREE.ConeGeometry(2.6 - k * 0.45, 2.2, 9), tx, ty + 1.2 + k * 1.3, tz);
-      put(W, 'yellow', new THREE.OctahedronGeometry(0.35), tx, ty + 8.1, tz);
-      for (let i = 0; i < 26; i++) {
-        const k = i / 26;
-        const a = i * 2.4;
-        const rad = 2.5 * (1 - k * 0.85);
-        put(W, lit ? 'bulb' : 'red', new THREE.SphereGeometry(0.1, 6, 4), tx + Math.cos(a) * rad, ty + 1.0 + k * 6.6, tz + Math.sin(a) * rad);
+      const x = 0;
+      const d = 74;
+      const s = site(x, d, 10, 18, 0);
+      const f = obj(x, 0, -d, 0);
+      box(f, 'stone', 10.4, 1.4, 18.4, 0, s.y - 0.1, 0);
+      box(f, 'plaster', 10, 8, 18, 0, s.y + 4.6, 0);
+      const fr = obj(x, 0, -d, Math.PI / 2);
+      gableRoof(fr, 18, 10, s.y + 8.6, 4.2, 0.7, 'roof');
+      for (const z of [-5, 0, 5]) for (const sx of [-1, 1]) box(f, 'window', 0.08, 3.2, 1.1, sx * 5.02, s.y + 5, z);
+      box(f, 'plaster', 4.4, 22, 4.4, 0, s.y + 11.4, 10.6);
+      box(f, 'woodDark', 1.8, 3.2, 0.15, 0, s.y + 2.1, 12.85);
+      put(f, 'white', new THREE.CylinderGeometry(1.1, 1.1, 0.12, 20), 0, s.y + 17, 12.86, Math.PI / 2, 0, 0);
+      for (const [ax, az] of [[0, 2.22], [2.22, 0], [-2.22, 0]]) box(f, 'dark', az ? 1.2 : 0.06, 2, az ? 0.06 : 1.2, ax, s.y + 19.6, 10.6 + az);
+      put(f, 'roof', new THREE.ConeGeometry(3.3, 9, 4), 0, s.y + 22.4 + 4.5, 10.6, 0, Math.PI / 4, 0);
+      put(f, 'snow', new THREE.ConeGeometry(3.15, 3, 4), 0, s.y + 22.6 + 1.5, 10.6, 0, Math.PI / 4, 0);
+      box(f, 'yellow', 0.1, 1.6, 0.1, 0, s.y + 31.8, 10.6);
+      box(f, 'yellow', 0.8, 0.1, 0.1, 0, s.y + 32.1, 10.6);
+      if (lit) glows.push({ p: new THREE.Vector3(0, s.y + 3, 13.5).applyMatrix4(f), s: 3 });
+    }
+    // Strasse: festgefahrene Fahrbahn mit zwei Fahrspuren, flache Schneewälle am Rand
+    for (let z = 46; z > -66; z -= 3) {
+      const d = -z;
+      box(W, 'track', 9, 0.06, 3.05, 0, gy(0, d) + 0.03, z);
+      for (const tx of [-1.6, 1.6]) box(W, 'rut', 0.35, 0.02, 3.05, tx, gy(tx, d) + 0.065, z);
+      for (const sx of [-1, 1]) {
+        const bank = new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+        bank.scale(1.1 + r() * 0.3, 0.45 + r() * 0.2, 2.3);
+        put(W, 'snow', bank, sx * (5.4 + r() * 0.3), gy(sx * 5.4, d) - 0.05, z + (r() - 0.5) * 0.6);
       }
-      if (lit) glows.push({ p: new THREE.Vector3(tx, ty + 4, tz), s: 7 });
     }
-    // Laternen rund um den Platz
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.3;
-      const x = Math.cos(a) * 16;
-      const z = Math.sin(a) * 16;
-      const y = gy(x, -z);
-      put(W, 'dark', new THREE.CylinderGeometry(0.07, 0.1, 3.4, 6), x, y + 1.7, z);
-      box(W, 'dark', 0.45, 0.12, 0.45, x, y + 3.45, z);
-      put(W, lit ? 'bulb' : 'white', new THREE.SphereGeometry(0.17, 8, 6), x, y + 3.25, z);
-      glows.push({ p: new THREE.Vector3(x, y + 3.25, z), s: 3.2 });
+    // Laternen entlang der Strasse
+    for (let z = 34; z > -62; z -= 14) {
+      for (const sx of [-1, 1]) {
+        const x = sx * 7.6;
+        const zz = z + (sx > 0 ? 7 : 0);
+        const y = gy(x, -zz);
+        put(W, 'dark', new THREE.CylinderGeometry(0.07, 0.1, 4.2, 6), x, y + 2.1, zz);
+        box(W, 'dark', 0.9, 0.08, 0.08, x - sx * 0.4, y + 4.15, zz);
+        box(W, 'dark', 0.42, 0.42, 0.42, x - sx * 0.8, y + 3.9, zz);
+        put(W, lit ? 'bulb' : 'white', new THREE.SphereGeometry(0.16, 8, 6), x - sx * 0.8, y + 3.85, zz);
+        glows.push({ p: new THREE.Vector3(x - sx * 0.8, y + 3.85, zz), s: 3.4 });
+      }
     }
-    // Lichterketten quer über den Platz
-    const hy = gy(0, 0) + 5.2;
-    stringLights(W, new THREE.Vector3(-16, hy, -14), new THREE.Vector3(16, hy, 14), 20);
-    stringLights(W, new THREE.Vector3(-16, hy, 14), new THREE.Vector3(16, hy, -14), 20);
-    for (const [x, z] of [[-16, -14], [16, 14], [-16, 14], [16, -14]]) put(W, 'woodDark', new THREE.CylinderGeometry(0.1, 0.12, 5.4, 6), x, gy(x, -z) + 2.7, z);
-    // Bänke und Skiständer am Platzrand
-    for (const [x, z, rot] of [[-12, 8, 0.6], [12, 9, -0.6], [-13, -8, 2.5], [13, -9, -2.5]]) bench(W, x, gy(x, -z), z, rot);
-    skiRack(W, -2, gy(-2, 12), -12);
+    // Lichterketten quer über die Strasse
+    for (const z of [26, 2, -20, -40]) {
+      const y = gy(0, -z) + 6.6;
+      stringLights(W, new THREE.Vector3(-8.4, y, z), new THREE.Vector3(8.4, y, z + 1), 18);
+    }
+    // Details: Skiständer, Bänke, Schneemobil, Feuer auf dem Platz
+    skiRack(W, -8.2, gy(-8.2, -10), 10);
+    skiRack(W, 8.2, gy(8.2, 18), -18);
+    bench(W, -8, gy(-8, 30), -30, Math.PI / 2);
+    snowmobile(W, 9, gy(9, 2), -2, 0.3, 'red');
+    firePit(W, 6, gy(6, 58), -58);
+    table(W, -7, gy(-7, 56), -56, 'red');
+    table(W, -4, gy(-4, 60), -60, 'white');
   }
+
+  if (L.base === 'square') buildSquare();
 
   // --- Zusammenführen ---------------------------------------------------------
   for (const [k, list] of Object.entries(parts)) {
