@@ -58,10 +58,10 @@ export const TUNING = {
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 6.5,         // rad/s (~370°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
-  spinAccel: 24,        // wie schnell die Drehung anläuft
-  flipMax: 4.2,         // rad/s solange W/S gehalten wird (~1 Flip in 1.5 s)
-  flipAccel: 18,
+  spinMax: 7.3,         // rad/s (~420°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
+  spinAccel: 34,        // wie schnell die Drehung anläuft (knackig)
+  flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
+  flipAccel: 24,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
   spinAssist: 1.8,      // Landehilfe Spin (nur Kicker): max. Nachdrehen kurz vor der Landung (rad/s)
   spinAssistRange: THREE.MathUtils.degToRad(55),
@@ -71,11 +71,13 @@ export const TUNING = {
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
   airDrag: 0.0025,
+  hangTime: 0.32,       // so viel weniger Schwerkraft genau am höchsten Punkt
+  hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),
   landPitch: THREE.MathUtils.degToRad(35),
   railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
-  hardImpact: 15,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s)
+  hardImpact: 18,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
@@ -2072,18 +2074,37 @@ export class Player {
    * Rails mit eigenem Absprung (Kicker to Rail) zählen auch: dort bringt der
    * Speed-Check auf ein Tempo, mit dem man sauber auf der Rail landet.
    */
+  /**
+   * Nächstes Feature in der eigenen Spur (seitlich passend), für den
+   * Speed-Check: Kicker mit ihrem Ideal-Tempo, Rails/Boxen/Tubes mit einem
+   * ruhigen Jib-Tempo. Mit mehreren Lines nebeneinander zählt nur die eigene.
+   */
   _nextKicker() {
     const d = this.d;
+    const u = this.pos.x - this.park.centerX(d);
+    let best = null;
+    let bestStart = Infinity;
     for (const f of LINE.features) {
+      const half = (f.type === 'kicker' ? f.width / 2 : 1.5) + 3;
+      if (Math.abs(u - (f.x || 0)) > half) continue;
+      let start;
+      let ref;
       if (f.type === 'kicker') {
-        const start = f.lip - f.length;
-        if (d > start - 45 && d < start - 2) return f;
+        start = f.lip - 1.5;              // bis kurz vor die Kante (auch auf der Anfahrtsrampe)
+        ref = f;
       } else if (f.launch) {
-        const start = f.start - f.launch.gap - f.launch.len;
-        if (d > start - 45 && d < start - 1) return f._speedRef || (f._speedRef = { speed: 9.5 + f.launch.h * 0.6 });
+        start = f.start - f.launch.gap - f.launch.len;
+        ref = f._speedRef || (f._speedRef = { speed: 9.5 + f.launch.h * 0.6 });
+      } else if (f.type === 'rail' || f.type === 'box' || f.type === 'tube') {
+        start = f.start - 4;
+        ref = f._speedRef || (f._speedRef = { speed: f.type === 'box' ? 10 : 9.5, jib: true });
+      } else continue;
+      if (d > start - 60 && d < start - 1 && start < bestStart) {
+        best = ref;
+        bestStart = start;
       }
     }
-    return null;
+    return best;
   }
 
   _directions(n) {
@@ -2184,7 +2205,9 @@ export class Player {
         // In der Hocke: mehr Tempo erlaubt (mehr Airtime), aber nie so viel,
         // dass man über die ganze Landung ins Flache fliegt
         const ideal = f.speed * (tuck ? T.tuckOverspeed : 1.04);
-        if (vf > ideal) vf -= Math.min(vf - ideal, T.speedCheck * dt); // unauffällig, ohne die Ski quer zu stellen
+        // je weiter drüber, desto kräftiger (bis 2× speedCheck), unauffällig ohne Querstellen
+        const over = vf - ideal;
+        if (over > 0) vf -= Math.min(over, T.speedCheck * Math.min(2, 1 + over / 3) * dt);
       }
       // Schanzen-Anlauf: auch in der Hocke nie schneller als die Landung verträgt
       const g = f || this._kickerRamp();
@@ -2340,7 +2363,10 @@ export class Player {
     }
 
     // Ballistik mit Luftwiderstand
-    this.vel.y -= T.gravity * dt;
+    // Hang-Zeit: um den höchsten Punkt zieht die Schwerkraft etwas schwächer
+    // (wirkt schwebend und kontrollierbar), schnell steigend/fallend normal
+    const apex = 1 - Math.min(1, Math.abs(this.vel.y) / T.hangSpeed);
+    this.vel.y -= T.gravity * (1 - T.hangTime * apex) * dt;
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
 
