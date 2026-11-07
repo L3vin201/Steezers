@@ -999,3 +999,43 @@ body.has-menu-bg .screen--builder {
 .fr__right .vs { height: 100%; max-height: none; }
 /* Ticket sitzt über der Leiste, nicht darauf */
 .screen--main .ticket { margin-bottom: 18px; }
+
+/* --------------------------------------------------------------------------
+   Startseite: Adventskalender-Countdown über dem Skipass
+   -------------------------------------------------------------------------- */
+.showcase__side { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.advent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 6px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 12% 50%, rgba(255, 200, 120, .22), transparent 55%),
+    rgba(12, 16, 26, .62);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+  color: #fff;
+  transform: rotate(-3deg);
+}
+.advent[hidden] { display: none; }
+.advent__icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #e0453a, #b8231c);
+  box-shadow: 0 4px 12px rgba(184, 35, 28, .45);
+}
+.advent__icon svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.advent__text { display: flex; flex-direction: column; line-height: 1.15; }
+.advent__text b { font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.advent__text span { font-family: var(--f-display); font-size: 1.25rem; font-style: italic; letter-spacing: .02em; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .advent { display: none; }
+}

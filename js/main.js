@@ -26,6 +26,9 @@ import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { MenuVillage } from './menuvillage.js';
+import { initAdvent } from './advent.js';
+
+initAdvent();
 import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
 
 const ui = document.getElementById('ui');
