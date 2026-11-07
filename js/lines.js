@@ -104,6 +104,10 @@ export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, ty
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
 export const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
 export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
+// Baumstamm: liegt flach im Schnee (Rail aus Holz, ohne Böcke und Rampe)
+export const log = (id, num, name, start, length, x = 0, extra = {}) => rail(id, num, name, start, length, x, { log: true, height: 0.42, radius: 0.17, ...extra });
+// Bank: Steilkurve, Wand auf der Seite side (-1 links, 1 rechts), Höhe am Rand
+export const bank = (id, start, length, side, height = 2.2) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
 // Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
 export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
 // Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
@@ -129,24 +133,49 @@ export const NARROW = { width: 0.4 };
 // Eingebaute Maps: werden gerade komplett neu gebaut (Wald-Run, Halfpipe,
 // Big Mountain …). Bis dahin nur ein leerer Übungshang, damit das Spiel startet.
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
+// Eingebaute Maps (werden nach und nach neu gebaut). Community- und eigene
+// Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
   {
-    id: 'practice',
-    num: '00',
-    name: 'Practice Slope',
-    mood: 'day',
-    style: 'Practice',
+    // Wald-Run: flowiger Weg durch den Tannenwald bei Sonnenaufgang.
+    // Einfahrt mit Rollern, Banks, Baumstämme, Lichtung mit Kickern, Finale.
+    id: 'timberline',
+    num: '01',
+    name: 'Timberline',
+    mood: 'sunrise',
+    style: 'Forest run',
     level: 'Easy',
-    alt: 2200,
-    desc: 'An empty slope to warm up. New parks are on the way.',
-    width: 48,
+    alt: 2050,
+    desc: 'A flowing run through the pine forest at sunrise: berms, fallen logs, a clearing with kickers and a big jump out of the trees.',
+    width: 22,
     slope: 0.2,
-    curve: [[14, 700, 0.3]],
-    sides: 'trees',
+    curve: [[30, 520, 0.6], [10, 210, 2.2]],
+    sides: 'forest',
     lift: -1,
-    finish: 700,
-    end: 790,
-    features: [],
+    finish: 860,
+    end: 950,
+    features: [
+      // Einfahrt: Roller (automatisch), erste Baumstämme links und rechts
+      log('l1', '01', 'Fallen Log', 70, 9, -5),
+      log('l2', '02', 'Fallen Log', 110, 10, 5),
+      // Banks: Steilkurven, Wand auf der Aussenseite der Kurven
+      // (140–220 Linkskurve → Wand rechts, 255–345 Rechtskurve → Wand links)
+      bank('bk1', 138, 88, 1, 3.2),
+      bank('bk2', 250, 100, -1, 3.2),
+      // Natur-Jibs: Baumstämme hintereinander
+      log('l3', '03', 'Long Log', 345, 14, -3),
+      log('l4', '04', 'Log Gap', 372, 8, 3),
+      log('l5', '05', 'Log Gap', 384, 8, 3),
+      // Lichtung: kleine bis mittlere Kicker
+      kicker('k1', '06', 'Clearing Kicker S', 'S', 455, -4),
+      kicker('k2', '07', 'Clearing Kicker S', 'S', 455, 5),
+      kicker('k3', '08', 'Clearing Kicker M', 'M', 545),
+      // Hohlweg: Linkskurve mit Bank, dann ein Baumstamm
+      bank('bk3', 552, 96, 1, 3.4),
+      log('l6', '09', 'Log', 690, 10, -3),
+      // Finale: grosser Sprung aus dem Wald
+      kicker('k4', '10', 'Forest Kicker L', 'L', 770),
+    ],
   },
 ];
 

@@ -20,6 +20,7 @@ const LAYOUTS = {
   bigsky: { base: 'lodge', top: 'deck' },
   mondhorn: { base: 'cabins', top: 'observatory' },
   bigair: { base: 'stands', top: 'tower' },
+  timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
 };
 
 function rng(seed) {

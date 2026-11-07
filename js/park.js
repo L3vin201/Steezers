@@ -84,7 +84,8 @@ function rawCenter(d) {
  * Übergänge über 14 m. Im Zielbereich läuft die Piste gerade aus.
  */
 function computeCenter() {
-  const zones = LINE.features.map((f) => (f.type === 'kicker'
+  // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
+  const zones = LINE.features.filter((f) => f.type !== 'bank' && !f.log).map((f) => (f.type === 'kicker'
     ? [f.lip - f.length - 48 - f.height * 6, f.lip + kickerGap(f) + 10]
     : [f.start - 42, f.start + f.length + 8]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
@@ -312,9 +313,26 @@ function deckTop(f, u, d) {
   return t - side / MOUND_SLOPE;
 }
 
+/**
+ * Bank (Steilkurve): die Piste neigt sich zur Aussenseite hoch (side = Seite,
+ * auf der die Wand steht), weich ein- und auslaufend über die Länge.
+ */
+function bankHeight(f, u, d) {
+  const t = (d - f.start) / f.length;
+  if (t <= 0 || t >= 1) return 0;
+  const w = Math.sin(Math.PI * t);                  // ein- und auslaufen
+  const half = halfAt(d);
+  const k = Math.max(0, (u * f.side) / half + 0.35) / 1.35;   // 0 innen … 1 aussen
+  return f.height * w * k * k;
+}
+
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
+    if (f.type === 'bank') {
+      h += bankHeight(f, x, d);
+      continue;
+    }
     if (f.type === 'deck') {
       const t = deckTop(f, x, d);
       if (t > 0) h = Math.max(h, base + t);
@@ -628,6 +646,8 @@ function makeMaterials() {
     ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
     railPaint: addLampPools(new THREE.MeshStandardMaterial({ color: 0x8f969d, roughness: 0.3, metalness: 0.88 })), // abgefahrener Stahl
+    logWood: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }),                                // Baumstamm
+    logEnd: new THREE.MeshStandardMaterial({ color: 0xc89a66, roughness: 0.85 }),                                // Schnittfläche
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
     signal: new THREE.MeshStandardMaterial({ color: COLORS.signal, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
     ice: new THREE.MeshStandardMaterial({ color: COLORS.ice, roughness: 0.8, side: THREE.DoubleSide, flatShading: true }),
@@ -1062,6 +1082,18 @@ function pieceLines(f, piece, kind, catchRadius, lift, index) {
   return lines;
 }
 
+/** Höhe der Oberkante eines Teilstücks über dem Hang an d */
+function prof0(f, piece, d) {
+  for (let i = 1; i < piece.length; i++) {
+    if (d <= piece[i].d || i === piece.length - 1) {
+      const a = piece[i - 1];
+      const b = piece[i];
+      return a.h + (b.h - a.h) * clamp((d - a.d) / Math.max(1e-6, b.d - a.d), 0, 1);
+    }
+  }
+  return piece[0].h;
+}
+
 /** Profilfunktion (t über ein Teilstück) für rampGeometry */
 function pieceProfile(piece) {
   const d0 = piece[0].d;
@@ -1151,7 +1183,7 @@ function buildBox(f, mats) {
     const len = piece[piece.length - 1].d - d0;
     const profile = pieceProfile(piece);
     // Vor jedem Teilstück eine Schneerampe (bei Gap-Boxen nur vor dem ersten)
-    if (k === 0 && !f.onDeck) {
+    if (k === 0 && !f.onDeck && !f.log) {
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
@@ -1205,7 +1237,8 @@ function buildRail(f, mats) {
   const group = new THREE.Group();
   const tube = f.type === 'tube';
   const r = f.radius || (tube ? 0.32 : 0.045);
-  const mat = tube ? mats.tubeSteel : mats.railPaint;
+  const log = !!f.log;
+  const mat = log ? mats.logWood : tube ? mats.tubeSteel : mats.railPaint;
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
@@ -1234,10 +1267,38 @@ function buildRail(f, mats) {
         group.add(ring);
       }
     }
-    // Stützen: A-Böcke auf breiten Fussplatten, über die Länge verteilt
+    // Baumstamm: Rinde mit dunklen Ringen an den Enden, kurze Aststümpfe,
+    // liegt auf zwei kleinen Holzklötzen (statt Stahlböcken)
+    if (log) {
+      const endMat = mats.logEnd;
+      for (const [p0, q0] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) {
+        const dir = new THREE.Vector3().subVectors(p0, q0).normalize();
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.98, 16), endMat);
+        disc.position.copy(p0).addScaledVector(dir, r * 0.02);
+        disc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        group.add(disc);
+      }
+      const dd0 = piece[0].d;
+      const dd1 = piece[piece.length - 1].d;
+      for (const t of [0.22, 0.78]) {
+        const d = mix(dd0, dd1, t);
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.35), mats.logWood);
+        blk.position.set(jibX(f, d), baseHeight(d) + 0.05, -d);
+        blk.castShadow = true;
+        group.add(blk);
+      }
+      for (let i = 0; i < 3; i++) {
+        const d = mix(dd0, dd1, 0.25 + i * 0.25);
+        const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.28, 6), mats.logWood);
+        stub.position.set(jibX(f, d) + (i % 2 ? 1 : -1) * r * 0.9, baseHeight(d) + prof0(f, piece, d) - r * 0.3, -d);
+        stub.rotation.z = (i % 2 ? -1 : 1) * 1.1;
+        group.add(stub);
+      }
+    }
+    // Stützen: A-Böcke auf breiten Fussplatten, über die Länge verteilt (nicht beim Baumstamm)
     const d0 = piece[0].d;
     const d1 = piece[piece.length - 1].d;
-    const n = Math.max(2, Math.round((d1 - d0) / 6) + 1);
+    const n = log ? 0 : Math.max(2, Math.round((d1 - d0) / 6) + 1);
     const prof = pieceProfile(piece);
     for (let i = 0; i < n; i++) {
       const t = 0.08 + 0.84 * (i / (n - 1));
@@ -1260,7 +1321,7 @@ function buildRail(f, mats) {
       foot.position.set(cx, baseHeight(d) + 0.02, -d);
       group.add(foot);
     }
-    if (k === 0 && !f.onDeck) {
+    if (k === 0 && !f.onDeck && !f.log) {
       const step = jibStep(f, mats, d0, piece[0].h);
       group.add(step);
       colliders.push(step);
@@ -1494,6 +1555,7 @@ export function treeGeometry(v = TREE_VARIANTS[0]) {
  * Lift-Schneise, Start und Zielbereich bleiben frei.
  */
 function buildTrees(mats, max, lift) {
+  if (LINE.sides === 'forest') max = Math.round(max * 2.2);   // Wald: viel mehr Bäume
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
@@ -1509,8 +1571,9 @@ function buildTrees(mats, max, lift) {
   const up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color();
   const style = LINE.sides;
-  const groups = style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = style === 'trees' ? 6 : 14;                            // nächster Abstand zum Pistenrand
+  const forest = style === 'forest';
+  const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
+  const near = forest ? 1.2 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand
   const treeLine = style === 'bowl' ? 22 : 30;                         // m über der Piste
   const okAt = (x, d) => {
     const half = halfAt(d);
@@ -1519,7 +1582,7 @@ function buildTrees(mats, max, lift) {
     if (lift && lift.near(x, d, 7)) return false;
     if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) return false;
     if (village && village.occupied(x, d, 3)) return false;
-    if (d > -45 && d < 15 && Math.abs(u) < half + 20) return false;
+    if (d > -45 && d < 15 && Math.abs(u) < half + (forest ? 6 : 20)) return false;
     if (d > LINE.finish - 5 && d < LINE.end + 40 && Math.abs(u) < half + 8) return false;
     const rise = heightAt(x, d) - baseHeight(d);
     if (rise > treeLine) return false;
@@ -1541,6 +1604,16 @@ function buildTrees(mats, max, lift) {
     variant[i] = r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;
     i++;
   };
+  // Wald: Tannen dicht an beiden Wegrändern (alle paar Meter, unregelmässig)
+  if (forest) {
+    for (let d = 10; d < LINE.finish + 30; d += 2.6 + r() * 3) {
+      for (const side of [-1, 1]) {
+        if (r() < 0.18) continue;
+        plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7);
+        if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8);
+      }
+    }
+  }
   for (let g = 0; g < groups; g++) {
     const d = -120 + r() * (LINE.end + 220);
     const side = r() < 0.5 ? -1 : 1;
@@ -2288,6 +2361,7 @@ export function buildPark(scene, quality) {
 
     for (const f of LINE.features) {
       let built;
+      if (f.type === 'bank') continue;   // nur Gelände (featureHeight)
       if (f.type === 'kicker') built = buildKicker(f, mats);
       else if (f.type === 'deck') built = buildDeck(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
