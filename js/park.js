@@ -167,6 +167,8 @@ function slopeAt(d) {
   s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
   // Schanze: langer, steiler Anlauf vom Startturm
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
+  // eigene Abschnitte: flacher oder steiler (Drops), weich ein- und auslaufend
+  for (const [a, b, sl, e = 10] of LINE.steeps || []) s = mix(s, sl, win(d, a, b, e, e));
 
   for (const f of LINE.features) {
     if (f.type === 'kicker') {
@@ -230,6 +232,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
+    steeps: def.steeps || null, islands: def.islands || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -322,7 +325,18 @@ function bankHeight(f, u, d) {
   if (t <= 0 || t >= 1) return 0;
   const w = Math.sin(Math.PI * t);                  // ein- und auslaufen
   const half = halfAt(d);
-  const k = Math.max(0, (u * f.side) / half + 0.35) / 1.35;   // 0 innen … 1 aussen
+  // side 'auto': Wand auf der Aussenseite der Kurve (aus der Krümmung)
+  let side = f.side;
+  if (side === 'auto') {
+    if (f._side == null || f._cx !== cxTable) {
+      const m = f.start + f.length / 2;
+      const c = centerX(m + 12) - 2 * centerX(m) + centerX(m - 12);
+      f._side = c > 0 ? -1 : 1;
+      f._cx = cxTable;
+    }
+    side = f._side;
+  }
+  const k = Math.max(0, (u * side) / half + 0.35) / 1.35;   // 0 innen … 1 aussen
   return f.height * w * k * k;
 }
 
@@ -431,6 +445,11 @@ export function heightAt(x, d) {
   // Roller nur auf der Piste, zum Rand hin auslaufend
   if (ax < half && LINE.sides !== 'open') h += rollerHeight(u, d) * (1 - smooth(half - 6, half, ax));
   if (ax < half) h = Math.max(h, base0 + dividerHeight(u, d));
+  // Bauminsel: kleiner Schneehügel unter den Bäumen
+  for (const is of LINE.islands || []) {
+    const dist = Math.hypot(u - is.x, d - is.d);
+    if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
+  }
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -1555,7 +1574,7 @@ export function treeGeometry(v = TREE_VARIANTS[0]) {
  * Lift-Schneise, Start und Zielbereich bleiben frei.
  */
 function buildTrees(mats, max, lift) {
-  if (LINE.sides === 'forest') max = Math.round(max * 2.2);   // Wald: viel mehr Bäume
+  if (LINE.sides === 'forest') max = Math.round(max * 4.5);   // Wald: viel mehr Bäume
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
@@ -1574,11 +1593,13 @@ function buildTrees(mats, max, lift) {
   const forest = style === 'forest';
   const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
   const near = forest ? 1.2 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand
-  const treeLine = style === 'bowl' ? 22 : 30;                         // m über der Piste
-  const okAt = (x, d) => {
+  const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
+  const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
+  const okAt = (x, d, island = false) => {
     const half = halfAt(d);
     const u = x - centerX(d);
-    if (Math.abs(u) < half + near) return false;
+    if (!island && Math.abs(u) < half + near) return false;
+    if (island) return true;
     if (lift && lift.near(x, d, 7)) return false;
     if (lift && Math.hypot(x - lift.zone.x, -d - lift.zone.z) < lift.zoneRadius + 4) return false;
     if (village && village.occupied(x, d, 3)) return false;
@@ -1590,8 +1611,8 @@ function buildTrees(mats, max, lift) {
     return steep < 0.55;
   };
   let i = 0;
-  const plant = (x, d, sc) => {
-    if (i >= max || !okAt(x, d)) return;
+  const plant = (x, d, sc, island = false) => {
+    if (i >= max || !okAt(x, d, island)) return;
     p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
     s.set(sc, sc * (0.85 + r() * 0.4), sc);
@@ -1604,6 +1625,17 @@ function buildTrees(mats, max, lift) {
     variant[i] = r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;
     i++;
   };
+  // Bauminseln auf der Strecke (man fährt links oder rechts vorbei)
+  for (const is of LINE.islands || []) {
+    const cx = centerX(is.d) + is.x;
+    plant(cx, is.d, 1.25, true);
+    const n = Math.round(is.r * 1.6);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + r() * 0.4;
+      const rr = is.r * (0.45 + r() * 0.45);
+      plant(cx + Math.cos(a) * rr, is.d + Math.sin(a) * rr, 0.75 + r() * 0.5, true);
+    }
+  }
   // Wald: Tannen dicht an beiden Wegrändern (alle paar Meter, unregelmässig)
   if (forest) {
     for (let d = 10; d < LINE.finish + 30; d += 2.6 + r() * 3) {
@@ -1611,6 +1643,8 @@ function buildTrees(mats, max, lift) {
         if (r() < 0.18) continue;
         plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7);
         if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8);
+        // tiefer Waldgürtel bis ~120 m neben den Weg (aus der Luft ein Wald, kein Streifen)
+        for (let k = 0; k < 6; k++) plant(centerX(d) + side * (halfAt(d) + near + 12 + Math.pow(r(), 0.9) * 110), d + (r() - 0.5) * 4, 0.9 + r() * 0.9);
       }
     }
   }

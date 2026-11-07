@@ -3078,6 +3078,26 @@ export class Player {
         this.pos.x = px; this.pos.z = pz; this.vel.x = 0; this.vel.z = 0;
       }
     }
+    // Bauminseln: Stämme stehen im Kern der Insel – abprallen, frontal Sturz
+    for (const is of LINE.islands || []) {
+      const cx = this.park.centerX(is.d) + is.x;
+      const cz = -is.d;
+      const rad = is.r * 0.62 + 0.3;
+      let dx = this.pos.x - cx;
+      let dz = this.pos.z - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist >= rad || dist < 1e-4) continue;
+      dx /= dist; dz /= dist;
+      this.pos.x = cx + dx * rad;
+      this.pos.z = cz + dz * rad;
+      // abprallen und entlang gleiten (kein Sturz: man soll vorbei, nicht hängen bleiben)
+      const vn = this.vel.x * dx + this.vel.z * dz;
+      if (vn < 0) {
+        this.vel.x -= dx * vn * 1.3;
+        this.vel.z -= dz * vn * 1.3;
+        this.vel.multiplyScalar(0.92);
+      }
+    }
     // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
     for (const r of this.park.rails) {
       if (r.kind === 'box') continue;    // Boxen sind Modelle (oben)

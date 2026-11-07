@@ -107,7 +107,7 @@ export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, 
 // Baumstamm: liegt flach im Schnee (Rail aus Holz, ohne Böcke und Rampe)
 export const log = (id, num, name, start, length, x = 0, extra = {}) => rail(id, num, name, start, length, x, { log: true, height: 0.42, radius: 0.17, ...extra });
 // Bank: Steilkurve, Wand auf der Seite side (-1 links, 1 rechts), Höhe am Rand
-export const bank = (id, start, length, side, height = 2.2) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
+export const bank = (id, start, length, side = 'auto', height = 3) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
 // Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
 export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
 // Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
@@ -137,44 +137,69 @@ export const NARROW = { width: 0.4 };
 // Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
   {
-    // Wald-Run: flowiger Weg durch den Tannenwald bei Sonnenaufgang.
-    // Einfahrt mit Rollern, Banks, Baumstämme, Lichtung mit Kickern, Finale.
+    // Wald-Run: flowiger Weg durch einen grossen Tannenwald bei Sonnenaufgang.
+    // Bauminseln mitten im Weg, Banks in den Kurven, steile Abschnitte,
+    // Baumstämme, verschiedene Rails (auch Rail-zu-Rail), Kicker, Deck-Finale.
+    // Spuren: links x ≈ -5, Mitte 0, rechts x ≈ 5
     id: 'timberline',
     num: '01',
     name: 'Timberline',
     mood: 'sunrise',
     style: 'Forest run',
-    level: 'Easy',
+    level: 'Medium',
     alt: 2050,
-    desc: 'A flowing run through the pine forest at sunrise: berms, fallen logs, a clearing with kickers and a big jump out of the trees.',
-    width: 22,
+    desc: 'A flowing run through a big pine forest at sunrise: tree islands, berms, steep rolls, logs, rail transfers, kickers and a deck rail finale.',
+    width: 26,
     slope: 0.2,
-    curve: [[30, 520, 0.6], [10, 210, 2.2]],
+    curve: [[34, 560, 0.6], [10, 230, 2.2]],
     sides: 'forest',
     lift: -1,
-    finish: 860,
-    end: 950,
+    finish: 1000,
+    end: 1090,
+    // Gefälle: ruhige Einfahrt, steile Rolle, Drop, flacher Mittelteil, steiles Finale
+    steeps: [[20, 60, 0.15], [262, 300, 0.42, 8], [600, 632, 0.46, 8], [700, 760, 0.16], [870, 905, 0.38, 8]],
+    islands: [{ d: 118, x: 0, r: 6 }, { d: 398, x: 0, r: 7 }, { d: 722, x: 0, r: 6 }],
     features: [
-      // Einfahrt: Roller (automatisch), erste Baumstämme links und rechts
-      log('l1', '01', 'Fallen Log', 70, 9, -5),
-      log('l2', '02', 'Fallen Log', 110, 10, 5),
-      // Banks: Steilkurven, Wand auf der Aussenseite der Kurven
-      // (140–220 Linkskurve → Wand rechts, 255–345 Rechtskurve → Wand links)
-      bank('bk1', 138, 88, 1, 3.2),
-      bank('bk2', 250, 100, -1, 3.2),
-      // Natur-Jibs: Baumstämme hintereinander
-      log('l3', '03', 'Long Log', 345, 14, -3),
-      log('l4', '04', 'Log Gap', 372, 8, 3),
-      log('l5', '05', 'Log Gap', 384, 8, 3),
-      // Lichtung: kleine bis mittlere Kicker
-      kicker('k1', '06', 'Clearing Kicker S', 'S', 455, -4),
-      kicker('k2', '07', 'Clearing Kicker S', 'S', 455, 5),
-      kicker('k3', '08', 'Clearing Kicker M', 'M', 545),
-      // Hohlweg: Linkskurve mit Bank, dann ein Baumstamm
-      bank('bk3', 552, 96, 1, 3.4),
-      log('l6', '09', 'Log', 690, 10, -3),
-      // Finale: grosser Sprung aus dem Wald
-      kicker('k4', '10', 'Forest Kicker L', 'L', 770),
+      // --- Einfahrt: sofort etwas zu tun
+      log('l1', '01', 'Fallen Log', 42, 10, 0),
+      box('b1', '02', 'Box', 72, 12, -5),
+      log('l2', '03', 'Fallen Log', 72, 11, 5),
+      // (Bauminsel bei 118: links oder rechts vorbei)
+      bank('bk1', 135, 80),
+      rail('r1', '04', 'Kinked Rail', 172, 18, -5, { profile: KINK_DOWN }),
+      tube('t1', '05', 'Tube', 172, 14, 5),
+      // Rail-zu-Rail: von der linken auf die versetzte, tiefere Rail poppen
+      rail('r2', '06', 'Transfer Rail A', 220, 10, -3.2, { height: 0.85 }),
+      rail('r3', '07', 'Transfer Rail B', 233, 12, -2, { height: 0.6 }),
+      log('l3', '08', 'Log', 222, 12, 5),
+      // steile Rolle 262–300
+      kicker('k1', '09', 'Kicker S', 'S', 330, -5),
+      kicker('k2', '10', 'Kicker S', 'S', 330, 5),
+      bank('bk2', 360, 70),
+      // (Bauminsel bei 398)
+      box('b2', '11', 'Rainbow Box', 440, 18, 0, { profile: RAINBOW, ...WIDE }),
+      log('l4', '12', 'Log', 444, 10, -7),
+      log('l5', '13', 'Log', 444, 10, 7),
+      rail('r4', '14', 'Mega Rail', 495, 30, -5, FAT),
+      rail('r5', '15', 'Down Rail', 497, 16, 5, { height: 1.15, drop: 0.6 }),
+      kicker('k3', '16', 'Kicker M', 'M', 570),
+      // Drop 600–632
+      rail('r6', '17', 'Gap Rail', 665, 20, 0, { parts: 3, gap: 1.6 }),
+      log('l6', '18', 'Log', 668, 10, -7),
+      log('l7', '19', 'Log', 668, 10, 7),
+      // (Bauminsel bei 722)
+      bank('bk3', 740, 60),
+      rail('r7', '20', 'C-Rail', 772, 18, -5, { height: 0.95, bend: 2.2 }),
+      tube('t2', '21', 'Long Tube', 772, 20, 5),
+      // Rail-zu-Rail rechts
+      rail('r8', '22', 'Transfer Rail A', 805, 10, 3.2, { height: 0.85 }),
+      rail('r9', '23', 'Transfer Rail B', 818, 12, 2, { height: 0.6 }),
+      kicker('k4', '24', 'Forest Kicker L', 'L', 850),
+      // steiles Finale 870–905, dann Deck mit Rail
+      deck('d1', 925, 12, 0),
+      deckRail('r10', '25', 'Deck Rail', 926, 26, 0),
+      box('b3', '26', 'Long Box', 930, 22, -6, WIDE),
+      log('l8', '27', 'Log', 932, 12, 6),
     ],
   },
 ];
