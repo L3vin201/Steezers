@@ -41,7 +41,8 @@ export const TUNING = {
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
-  edgeGrip: 9.5,        // max. Querbeschleunigung, die die Kante hält (m/s²)
+  edgeGrip: 11,         // max. Querbeschleunigung, die die Kante hält (m/s²)
+  carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   speedCheck: 2.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
@@ -2106,7 +2107,10 @@ export class Player {
     const steer = this._steerS;
     const carveRate = speed / T.carveRadius;
     const pivot = T.pivotRate * Math.max(0, 1 - speed / 7);
-    const turnRate = Math.max(carveRate, pivot) + 0.25;
+    // schnell: nur so eng drehen, wie die Kante halten kann (sonst rutscht
+    // man quer und verliert Tempo) – weite, saubere Carving-Bögen
+    const gripTurn = (T.edgeGrip * 1.15) / Math.max(speed, 1);
+    const turnRate = Math.min(Math.max(carveRate, pivot) + 0.25, Math.max(gripTurn, pivot + 0.25));
     this.heading -= steer * turnRate * dt;
     this._pisteAssist(dt, c);
     const fwd = this._directions(n);
@@ -2119,11 +2123,22 @@ export class Player {
     let vf = this.vel.dot(fwd);
     let vl = this.vel.dot(right);
 
-    // --- Kante: Querkraft begrenzt. Was die Kante nicht halten kann, rutscht.
+    // --- Kante: lenkt die Bewegung in die Richtung der Ski um (Tempo bleibt,
+    // nur ein kleiner Carving-Verlust). Was die Kante nicht halten kann, rutscht.
     const gripMax = T.edgeGrip * (0.6 + 0.4 * n.y);
-    const needed = Math.abs(vl) / dt;
-    const lat = Math.min(needed, gripMax);
-    vl -= Math.sign(vl) * lat * dt;
+    const hs = Math.hypot(vf, vl);
+    if (vf > 0.2 && hs > 0.3) {
+      const phi = Math.atan2(vl, vf);                    // Winkel Bewegung ↔ Ski
+      const turn = Math.sign(phi) * Math.min(Math.abs(phi), (gripMax * dt) / hs);
+      const keep = hs * (1 - T.carveLoss * Math.abs(turn));
+      const phi2 = phi - turn;
+      vf = keep * Math.cos(phi2);
+      vl = keep * Math.sin(phi2);
+    } else {
+      // langsam oder rückwärts: Querbewegung einfach abbauen
+      const lat = Math.min(Math.abs(vl) / dt, gripMax);
+      vl -= Math.sign(vl) * lat * dt;
+    }
     // Rutschen kostet Tempo (Reibung quer, wirkt auf die Gesamtgeschwindigkeit)
     this.skid = damp(this.skid, Math.min(1, Math.abs(vl) / 3), 10, dt);
     if (Math.abs(vl) > 0.3) {
