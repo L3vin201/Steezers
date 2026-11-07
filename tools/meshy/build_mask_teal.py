@@ -71,7 +71,7 @@ out = np.zeros((S, S), np.uint8)
 out[on & teal] = 1
 out[on & R_('torso', 'arm', 'hips') & (black | dgrey | lgrey | white) & (yt > 0.85)] = 2
 # Hose: Beine/Hüfte dunkelgrau (und dunkle Reste unten)
-out[on & R_('leg', 'hips', 'foot') & (dgrey | black) & (yt <= 0.95) & (yt > 0.12)] = 3
+out[on & R_('leg', 'hips', 'foot') & (dgrey | black | lgrey) & (yt <= 0.95) & (yt > 0.05)] = 3
 # Fäustlinge: schwarz/dunkel an der Hand
 out[on & R_('hand') & (black | dgrey)] = 4
 out[on & R_('hand') & teal] = 1
@@ -81,12 +81,13 @@ front = zt > 0.02
 out[on & head & (black | dgrey)] = 5
 out[on & head & lgrey & front & (yt > EYE0) & (yt < EYE1)] = 6
 out[on & head & lgrey & ~(front & (yt > EYE0) & (yt < EYE1))] = 5
-out[on & head & white] = 7
+out[on & head & white & front & (yt > EYE0 - 0.05) & (yt < EYE1 + 0.05)] = 7   # Rahmen nur auf Augenhöhe vorne
+out[on & head & white & ~(front & (yt > EYE0 - 0.05) & (yt < EYE1 + 0.05))] = 5
 out[on & head & skin] = 8
 out[on & head & hair] = 9
 out[on & head & teal] = 1
 # Schuhe: weiss/hellgrau unten
-out[on & R_('foot', 'leg') & (white | lgrey) & (yt < 0.3)] = 10
+out[on & R_('foot', 'leg') & white & (yt < 0.3)] = 10
 out[on & R_('foot') & (out == 0)] = 10
 # Haut ausserhalb des Kopfes (Hals/Kinn an der Jacke) bleibt Haut
 out[on & ~head & skin & (yt > 1.35)] = 8
@@ -94,6 +95,17 @@ lin = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4)
 L = lin @ np.array([0.2126, 0.7152, 0.0722])
 ref = [0.0] + [float(np.median(L[out == k])) if (out == k).any() else 1.0 for k in range(1, 11)]
 print({k: int((out == k).sum()) for k in range(11)})
+# Flecken entfernen: einzelne falsch zugeordnete Texel (weisse Punkte auf dem
+# Helm, dunkle am Brustband) nach der Mehrheit der Umgebung setzen
+for _ in range(3):
+  hole = on & (out == 0)
+  for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+    so = np.roll(out, (dy, dx), (0, 1))
+    take = hole & (out == 0) & (so > 0)
+    out[take] = so[take]
+for _ in range(2):
+  sm = np.asarray(Image.fromarray(out).filter(ImageFilter.ModeFilter(5)))
+  out = np.where(on & (sm > 0), sm, out).astype(np.uint8)   # nie auf "keine Zone" setzen
 for it in range(4):
   empty = (reg == 255) & (out == 0)
   for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):

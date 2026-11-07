@@ -68,6 +68,8 @@ export class ParksView {
   refresh() {
     this.$('#pk-title').textContent = this.pick ? this.pick.title : 'Parks';
     this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Official · community · yours';
+    const note = this.$('#pk-notice');
+    if (note) note.hidden = this.tab !== 'parks';
     this.load();
   }
 
@@ -91,6 +93,8 @@ export class ParksView {
 
   _renderTabs() {
     for (const b of this.el.querySelectorAll('[data-action="pk-tab"]')) b.classList.toggle('is-on', b.dataset.key === this.tab);
+    const nt = this.$('#pk-notice');
+    if (nt) nt.hidden = this.tab !== 'parks';
     this.$('#pk-query').placeholder = this.tab === 'parks' ? 'Search park' : 'Search park or rider';
   }
 

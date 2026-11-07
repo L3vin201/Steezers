@@ -1123,3 +1123,30 @@ body.has-menu-bg .screen--builder {
   .screen--main .brand { top: max(14px, env(safe-area-inset-top)); }
   .subtitle { top: 0 !important; }
 }
+
+/* Parks: Hinweis "neue offizielle Parks im Bau" */
+.pk-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg, rgba(255, 79, 31, .22), rgba(255, 79, 31, 0) 60%),
+    rgba(12, 16, 26, .62);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fff;
+}
+.pk-notice[hidden] { display: none; }
+.pk-notice__icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--signal); box-shadow: 0 4px 12px rgba(255, 79, 31, .45); }
+.pk-notice__icon svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pk-notice__text { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, .78); }
+.pk-notice__text b { font-family: var(--f-display); font-size: 1.05rem; font-weight: 400; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .pk-notice { padding: 6px 10px; gap: 8px; }
+  .pk-notice__icon { width: 26px; height: 26px; }
+  .pk-notice__text { font-size: 10px; }
+  .pk-notice__text b { font-size: .85rem; }
+}

@@ -770,7 +770,7 @@ function skiMaterial(tint) {
 }
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_skin1.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
   // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
@@ -803,13 +803,13 @@ export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
 // Kopf bleiben. Hose unten etwas weiter (fällt locker), Beininnenseite
 // weniger (Lücke bleibt). k = Faktor quer zum Glied, t = 0 oben, 1 unten.
 const BAGGY = {
-  UpLeg: { to: 'Leg', k: (t) => 1.13, inner: 1.04 },
-  Leg: { to: 'Foot', k: (t) => 1.14, inner: 1.05 },   // gerade geschnitten
-  Arm: { to: 'ForeArm', k: (t) => 1.1 },
-  ForeArm: { to: 'Hand', k: (t) => 1.12 - 0.08 * Math.max(0, t - 0.8) / 0.2 },
-  Spine: { to: 'Spine2', k: (t) => 1.07, torso: true },
+  UpLeg: { to: 'Leg', k: (t) => 1.04, inner: 1.0 },
+  Leg: { to: 'Foot', k: (t) => 1.04, inner: 1.0 },   // Modell ist schon weit geschnitten
+  Arm: { to: 'ForeArm', k: (t) => 1.04 },
+  ForeArm: { to: 'Hand', k: (t) => 1.04 - 0.04 * Math.max(0, t - 0.8) / 0.2 },
+  Spine: { to: 'Spine2', k: (t) => 1.03, torso: true },
   Spine1: { to: 'Neck', k: (t) => 1.05 - 0.04 * t, torso: true },
-  Hips: { to: 'Spine', k: (t) => 1.07, torso: true },
+  Hips: { to: 'Spine', k: (t) => 1.03, torso: true },
 };
 const CLOTH_SLOTS = new Set([1, 2, 3]);   // Jacke, Akzent, Hose (Farbmaske)
 
@@ -922,7 +922,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.2608, 0.3667, 0.0417, 0.0073, 0.0056, 0.2256, 0.9603, 0.5487, 0.0866, 0.9679]; // rider_teal.glb (tools/meshy/build_mask_teal.py)
+const SLOT_REF = [1, 0.2869, 0.0621, 0.1981, 0.011, 0.0044, 0.426, 0.9387, 0.5088, 0.0755, 0.943]; // rider_skin1.glb (tools/meshy/build_mask_teal.py)
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -1083,14 +1083,8 @@ function recolorMaterial(mat, mask) {
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
           if (kind > 4.5 && kind < 5.5) return base;
-          // 0: Two-tone – breites Band in der Akzentfarbe über Brust und Ärmel
-          if (kind < 0.5) {
-            float lo = 1.1;
-            float hi = 1.25;
-            float e = 0.004;
-            float band = smoothstep(lo - e, lo + e, p.y) * (1.0 - smoothstep(hi - e, hi + e, p.y));
-            return mix(base, alt, band);
-          }
+          // 0: Two-tone – das Modell hat das Brustband selbst (Akzent-Zone)
+          if (kind < 0.5) return base;
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
@@ -1282,12 +1276,13 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 0.92;
+  const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
-  rig.head.scale.setScalar(1.13);
+  rig.head.scale.setScalar(1.05);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];
@@ -1307,6 +1302,13 @@ function attachMixamo(rig) {
     a.pole.scale.x = S === 'L' ? -1 : 1;
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
+    // breiter Stand: Hüftgelenke symmetrisch und etwas weiter aussen (die Beine
+    // bleiben gerade und parallel – kein Kippen, sonst wandern die Knie nach
+    // innen und die Skispitzen öffnen sich)
+    {
+      const halfW = (Math.abs(P('LeftUpLeg').x - P('Hips').x) + Math.abs(P('RightUpLeg').x - P('Hips').x)) / 2;
+      l.hip.position.x = (S === 'L' ? -1 : 1) * (halfW + STANCE_WIDEN);
+    }
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`) * LEG_K, 0);
     l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K, 0);
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
@@ -1884,7 +1886,8 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
-const HIP_SPREAD = 0.075; // rad je Bein nach aussen (breiter Freestyle-Stand)
+const HIP_SPREAD = 0;     // Beine nicht kippen (Breite kommt aus STANCE_WIDEN)
+
 
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
@@ -3230,12 +3233,12 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.7 : 0.5 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      target.crouch = Math.max(tuck ? 0.7 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
-      target.lean = tuck ? 0.46 : 0.14 + ch * 0.4;
+      target.lean = tuck ? 0.46 : 0.22 + ch * 0.4;   // über den Ski, nicht rücklastig
       target.lsx = -0.02; target.lsz = -0.5; target.lel = 0.45;
       target.rsx = 0.06; target.rsz = 0.46; target.rel = 0.5;
       target.poleOff = -1.05;
