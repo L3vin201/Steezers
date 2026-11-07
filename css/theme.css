@@ -369,7 +369,7 @@ body.has-menu-bg .screen--builder {
 .fr-row { background: rgba(255, 255, 255, .05); }
 
 /* Objekte bleiben hell (eigene Farben zurück) */
-.swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card {
+.swatch, .pass, .ticket, .receipt, .runcard {
   --ink: #111111;
   --snow: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
@@ -586,3 +586,36 @@ body.has-menu-bg .screen--builder {
 .pb-card:hover, .pb-card:focus, .pb-tool:hover, .pb-tool:focus { background: rgba(255, 255, 255, .13) !important; }
 .pb-card.is-on { background: #fff !important; color: #111; }
 .pb-tool.is-on { background: var(--signal) !important; color: #fff; }
+
+/* Park- und Community-Karten: dunkel wie die Locker-Kacheln */
+.cm-card {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--dg-line) !important;
+  color: var(--ink);
+}
+.pk-card__best { background: rgba(255, 255, 255, .08) !important; }
+
+/* Tabs über den Parks (liegen direkt auf dem Hintergrund) */
+.pk__seg .seg__btn { color: rgba(255, 255, 255, .75); }
+.pk__seg .seg__btn.is-on { background: #fff !important; color: #111; }
+
+/* Ergebnis: wie die Pause – das Spiel bleibt dahinter sichtbar, abgedunkelt */
+.screen--results {
+  background:
+    linear-gradient(90deg, rgba(8, 12, 22, .72) 0%, rgba(8, 12, 22, .35) 70%) !important;
+}
+
+/* Handy quer: Startseite kompakter (Drop in einzeilig, Namensschild klein) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .card--ride .card__title { font-size: clamp(1.5rem, 5vh + 1vw, 2.2rem); white-space: nowrap; }
+  .screen--main .card__title { font-size: 1.15rem; }
+  .screen--main .card--park .card__title { font-size: 1.6rem; }
+  .screen--main .avatar__plate { padding: 3px 10px; }
+  .screen--main .avatar__name { font-size: .85rem; }
+  .screen--main .avatar__num { display: none; }
+}
