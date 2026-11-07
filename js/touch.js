@@ -162,8 +162,26 @@ export function endTouchFrame() {
   touch.edges.clear();
 }
 
+// Texte im HUD, die sonst Tasten nennen
+const TOUCH_TEXT = {
+  'hud-slide': 'Rail ahead: push the stick sideways in the air to spin on',
+};
+const keyText = new Map();
+
 export function enableTouch(on) {
   touch.on = on;
+  for (const [id, txt] of Object.entries(TOUCH_TEXT)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (!keyText.has(id)) keyText.set(id, el.innerHTML);
+    el.textContent = on ? txt : '';
+    if (!on) el.innerHTML = keyText.get(id);
+  }
+  const bal = document.querySelector('.hud__balance-keys');
+  if (bal) {
+    if (!keyText.has('bal')) keyText.set('bal', bal.innerHTML);
+    bal.innerHTML = on ? 'Stick <b>←→</b> swap · <b>↑↓</b> press · <b>Pop</b> hop · stick + <b>Pop</b> off' : keyText.get('bal');
+  }
   if (on && !document.querySelector('.rotate-note')) {
     const n = document.createElement('div');
     n.className = 'rotate-note mono';
