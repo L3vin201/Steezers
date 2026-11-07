@@ -274,6 +274,12 @@ async function boot() {
       if (menu.partyRide) party.setState('riding');
       board.render();
       audio.setAmbience(0.05);
+      // fertig geladen = alle Shader kompiliert und ein paar Bilder gezeichnet
+      // (dabei landen auch Texturen und Geometrie auf der Grafikkarte)
+      return (async () => {
+        try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (err) { /* egal */ }
+        for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+      })();
     },
     onExitGame: () => {
       mode = 'menu';
