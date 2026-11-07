@@ -63,3 +63,23 @@ function apply() {
   el.classList.toggle('is-on', on);
   document.body.classList.toggle('has-menu-bg', !!current);
 }
+
+/**
+ * Bild für den Ladebildschirm (assets/bg/<Satz>/loading.jpg). Ist es da,
+ * ersetzt es die gezeichnete Szene samt 3D-Fahrer.
+ */
+export async function setLoaderBg() {
+  const url = `assets/bg/${BG_SET}/loading.jpg`;
+  if (!(await load(url))) return false;
+  const loader = document.querySelector('.loader');
+  if (!loader) return false;
+  loader.style.backgroundImage = `url("${url}")`;
+  loader.classList.add('has-img');
+  return true;
+}
+
+/** Hat der Ladebildschirm ein Bild? (dann muss der 3D-Fahrer nicht rendern) */
+export function loaderHasImage() {
+  const loader = document.querySelector('.loader');
+  return !!(loader && loader.classList.contains('has-img'));
+}

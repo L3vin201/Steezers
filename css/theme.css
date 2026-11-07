@@ -258,3 +258,60 @@ body.has-menu-bg .screen--party,
 body.has-menu-bg .screen--account {
   background: linear-gradient(135deg, rgba(8, 14, 30, .62) 0%, rgba(8, 14, 30, .3) 100%);
 }
+
+/* --------------------------------------------------------------------------
+   Ladebildschirm: Bild (assets/bg/…/loading.jpg), unten Park-Name,
+   schlanker Ladebalken, darunter ein Tipp
+   -------------------------------------------------------------------------- */
+.loader.has-img { background-color: #0b1220; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.loader.has-img .loader__art { display: none; }
+.loader.has-img::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgba(6, 10, 22, .82) 0%, rgba(6, 10, 22, .38) 32%, transparent 58%),
+    linear-gradient(180deg, rgba(6, 10, 22, .35) 0%, transparent 18%);
+  pointer-events: none;
+}
+.loader.has-img .loader__main { margin-top: auto; margin-bottom: 18px; padding-top: 0; }
+.loader.has-img .loader__title { font-size: clamp(3rem, 7.5vw, 6.5rem); color: #fff; text-shadow: 0 4px 24px rgba(6, 10, 22, .45); }
+.loader.has-img .loader__sub,
+.loader.has-img .loader__top { color: #fff; text-shadow: 0 1px 8px rgba(6, 10, 22, .5); }
+.loader.has-img .loader__kicker { box-shadow: var(--sticker); transform: rotate(-3deg); }
+
+/* schlanker Balken (auch ohne Bild) */
+.loader__foot { width: min(760px, 100%); color: #fff; }
+.loader__row { margin-bottom: 8px; font-size: 11px; justify-content: flex-end; }
+.loader__step { display: none; }
+.loader__bar {
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .22);
+  overflow: hidden;
+  box-shadow: none;
+}
+.loader__bar::after { display: none; }
+.loader__fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff8a4f, var(--signal));
+  box-shadow: 0 0 14px rgba(255, 79, 31, .7);
+}
+.loader__tip {
+  margin-top: 14px;
+  color: rgba(255, 255, 255, .9);
+  font-size: 12px;
+  line-height: 1.5;
+  text-shadow: 0 1px 6px rgba(6, 10, 22, .5);
+}
+.loader__tip b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--signal);
+  color: #fff;
+  box-shadow: var(--sticker);
+}

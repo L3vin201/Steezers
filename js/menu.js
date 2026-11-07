@@ -618,7 +618,11 @@ export class Menu {
     const fill = this.loaderEl.querySelector('#loader-fill');
     const pct = this.loaderEl.querySelector('#loader-pct');
     const step = this.loaderEl.querySelector('#loader-step');
-    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+    // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
+    let ti = Math.floor(Math.random() * TIPS.length);
+    if (ti === this._lastTip) ti = (ti + 1) % TIPS.length;
+    this._lastTip = ti;
+    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[ti];
     const duration = reducedMotion() ? 600 : LOAD_MS;
     return new Promise((resolve) => {
       const t0 = performance.now();
