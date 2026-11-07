@@ -446,13 +446,44 @@ async function boot() {
   };
 
   // --- Grafikqualität anwenden -------------------------------------------
+  // Dynamische Auflösung: läuft es nicht flüssig, rendert das Spiel mit
+  // weniger Pixeln (bis 55 %) und geht wieder hoch, sobald Luft ist.
+  // So bleibt die Bildrate auch auf schwachen Laptops stabil.
+  const dyn = { scale: 1, t: 0, frames: 0, good: 0, warm: 0 };
   applyResolution = () => {
     const q = quality();
     const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
-    const pr = mode === 'menu' ? Math.min(full, 1) : full;
+    const base = mode === 'menu' ? Math.min(full, 1) : full;
+    const pr = Math.max(0.55, base * dyn.scale);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     post.setSize(window.innerWidth, window.innerHeight, pr);
+  };
+  const dynamicResolution = (realDt) => {
+    // Pause, Ladebildschirm und verdecktes Menü zählen nicht
+    if ((mode === 'game' && (game.paused || !menu.loaderEl.hidden)) || (mode === 'menu' && menuBgCovers()) || document.hidden) {
+      dyn.t = 0; dyn.frames = 0; dyn.warm = 0;
+      return;
+    }
+    if (dyn.warm < 1.5) { dyn.warm += realDt; return; }  // Shader kompilieren
+    dyn.t += realDt;
+    dyn.frames++;
+    if (dyn.t < 0.75) return;
+    const fps = dyn.frames / dyn.t;
+    dyn.t = 0;
+    dyn.frames = 0;
+    let next = dyn.scale;
+    if (fps < 52) {
+      next = Math.max(0.5, dyn.scale * (fps < 35 ? 0.8 : 0.9));
+      dyn.good = 0;
+    } else if (fps > 58 && dyn.scale < 1) {
+      // erst nach ein paar ruhigen Sekunden wieder schärfer (kein Pendeln)
+      if (++dyn.good >= 4) { next = Math.min(1, dyn.scale * 1.06); dyn.good = 0; }
+    }
+    if (Math.abs(next - dyn.scale) > 0.01) {
+      dyn.scale = next;
+      applyResolution();
+    }
   };
 
   function applyQuality() {
@@ -638,8 +669,13 @@ async function boot() {
       menuVillage.setActive(inMenu);
       if (park.root) park.root.visible = !inMenu;
     }
-    park.update(dt, elapsed, camera.position);
-    snow.update(dt, camera.position, elapsed);
+    // Menü mit Hintergrundbild: 3D-Szene ist verdeckt → nichts berechnen
+    const hidden3d = mode === 'menu' && menuBgCovers();
+    canvas.style.visibility = hidden3d ? 'hidden' : '';
+    if (!hidden3d) {
+      park.update(dt, elapsed, camera.position);
+      snow.update(dt, camera.position, elapsed);
+    }
     sky.position.copy(camera.position);
 
     // Sonne folgt dem Bildausschnitt (auf Texel gerastert gegen Flimmern)
@@ -647,13 +683,14 @@ async function boot() {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
-    if (!(mode === 'menu' && menuBgCovers())) post.render(dt);
+    if (!hidden3d) post.render(dt);
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
     updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
     input.endFrame();
     endTouchFrame();
 
     autoQuality(realDt);
+    dynamicResolution(realDt);
 
     // FPS-Anzeige
     fpsFrames++;
