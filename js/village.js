@@ -104,7 +104,8 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
     dark: new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.6, metalness: 0.3 }),
     steel: new THREE.MeshStandardMaterial({ color: 0xb8bdc4, roughness: 0.4, metalness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x2f4152, roughness: 0.08, metalness: 0.7 }),
-    window: new THREE.MeshStandardMaterial({ color: lit ? 0xffd9a0 : 0x3a4a5a, emissive: 0xffb860, emissiveIntensity: lit ? 2.6 : 0, roughness: 0.3 }),
+    // warmes Licht hinter Vorhängen: deutlich gedämpft, sonst überstrahlt es im Dunkeln
+    window: new THREE.MeshStandardMaterial({ color: lit ? 0x8a6a48 : 0x3a4a5a, emissive: 0xffa94d, emissiveIntensity: lit ? 0.9 : 0, roughness: 0.4 }),
     accent: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.6 }),
     red: new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.7 }),
     white: new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.5 }),
@@ -778,7 +779,7 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
     return t;
   })();
   if (lit) {
-    const gm = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false });
+    const gm = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 });
     for (const g of glows) {
       const sp = new THREE.Sprite(gm);
       sp.position.copy(g.p);
