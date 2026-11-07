@@ -770,7 +770,7 @@ function skiMaterial(tint) {
 }
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_teal2.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
   // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
@@ -803,13 +803,13 @@ export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
 // Kopf bleiben. Hose unten etwas weiter (fällt locker), Beininnenseite
 // weniger (Lücke bleibt). k = Faktor quer zum Glied, t = 0 oben, 1 unten.
 const BAGGY = {
-  UpLeg: { to: 'Leg', k: (t) => 1.13, inner: 1.04 },
-  Leg: { to: 'Foot', k: (t) => 1.14, inner: 1.05 },   // gerade geschnitten
-  Arm: { to: 'ForeArm', k: (t) => 1.1 },
-  ForeArm: { to: 'Hand', k: (t) => 1.12 - 0.08 * Math.max(0, t - 0.8) / 0.2 },
-  Spine: { to: 'Spine2', k: (t) => 1.07, torso: true },
+  UpLeg: { to: 'Leg', k: (t) => 1.04, inner: 1.0 },
+  Leg: { to: 'Foot', k: (t) => 1.04, inner: 1.0 },   // Modell ist schon weit geschnitten
+  Arm: { to: 'ForeArm', k: (t) => 1.04 },
+  ForeArm: { to: 'Hand', k: (t) => 1.04 - 0.04 * Math.max(0, t - 0.8) / 0.2 },
+  Spine: { to: 'Spine2', k: (t) => 1.03, torso: true },
   Spine1: { to: 'Neck', k: (t) => 1.05 - 0.04 * t, torso: true },
-  Hips: { to: 'Spine', k: (t) => 1.07, torso: true },
+  Hips: { to: 'Spine', k: (t) => 1.03, torso: true },
 };
 const CLOTH_SLOTS = new Set([1, 2, 3]);   // Jacke, Akzent, Hose (Farbmaske)
 
@@ -922,7 +922,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.2608, 0.3667, 0.0417, 0.0073, 0.0056, 0.2256, 0.9603, 0.5487, 0.0866, 0.9679]; // rider_teal.glb (tools/meshy/build_mask_teal.py)
+const SLOT_REF = [1, 0.2875, 0.0676, 0.1695, 0.003, 0.0029, 0.3203, 0.6514, 0.5024, 0.082, 0.9017]; // rider_teal2.glb (tools/meshy/build_mask_teal.py)
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -1083,14 +1083,8 @@ function recolorMaterial(mat, mask) {
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
           if (kind > 4.5 && kind < 5.5) return base;
-          // 0: Two-tone – breites Band in der Akzentfarbe über Brust und Ärmel
-          if (kind < 0.5) {
-            float lo = 1.1;
-            float hi = 1.25;
-            float e = 0.004;
-            float band = smoothstep(lo - e, lo + e, p.y) * (1.0 - smoothstep(hi - e, hi + e, p.y));
-            return mix(base, alt, band);
-          }
+          // 0: Two-tone – das Modell hat das Brustband selbst (Akzent-Zone)
+          if (kind < 0.5) return base;
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
@@ -1287,7 +1281,7 @@ function attachMixamo(rig) {
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
-  rig.head.scale.setScalar(1.13);
+  rig.head.scale.setScalar(1.05);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];

@@ -71,7 +71,7 @@ out = np.zeros((S, S), np.uint8)
 out[on & teal] = 1
 out[on & R_('torso', 'arm', 'hips') & (black | dgrey | lgrey | white) & (yt > 0.85)] = 2
 # Hose: Beine/Hüfte dunkelgrau (und dunkle Reste unten)
-out[on & R_('leg', 'hips', 'foot') & (dgrey | black) & (yt <= 0.95) & (yt > 0.12)] = 3
+out[on & R_('leg', 'hips', 'foot') & (dgrey | black | lgrey) & (yt <= 0.95) & (yt > 0.05)] = 3
 # Fäustlinge: schwarz/dunkel an der Hand
 out[on & R_('hand') & (black | dgrey)] = 4
 out[on & R_('hand') & teal] = 1
@@ -86,7 +86,7 @@ out[on & head & skin] = 8
 out[on & head & hair] = 9
 out[on & head & teal] = 1
 # Schuhe: weiss/hellgrau unten
-out[on & R_('foot', 'leg') & (white | lgrey) & (yt < 0.3)] = 10
+out[on & R_('foot', 'leg') & white & (yt < 0.3)] = 10
 out[on & R_('foot') & (out == 0)] = 10
 # Haut ausserhalb des Kopfes (Hals/Kinn an der Jacke) bleibt Haut
 out[on & ~head & skin & (yt > 1.35)] = 8
