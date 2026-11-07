@@ -617,21 +617,49 @@ function buildTerrain(mats) {
   const p = geo.attributes.position;
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
+  // Detailstufen je Stück (gleiche Vertices, gröberer Index): nah jeder
+  // Rasterpunkt, ab 140 m jeder zweite, ab 320 m jeder vierte. Spart in der
+  // Ferne den Grossteil der Dreiecke; die Ränder der Stücke bleiben gleich.
+  const W = segX + 1;
+  const coarseIndex = (r0, r1, step) => {
+    const out = [];
+    for (let r = r0; r < r1; r += step) {
+      const rn = Math.min(r1, r + step);
+      for (let c = 0; c < segX; c += step) {
+        const cn = Math.min(segX, c + step);
+        const a = r * W + c;
+        const b = rn * W + c;
+        const c1 = rn * W + cn;
+        const d1 = r * W + cn;
+        out.push(a, b, d1, b, c1, d1);
+      }
+    }
+    return out;
+  };
+  const LOD_DIST = [0, 140, 320];
   for (let r0 = 0; r0 < segZ; r0 += CH) {
     const r1 = Math.min(segZ, r0 + CH);
-    const part = new THREE.BufferGeometry();
-    for (const [k, attr] of Object.entries(geo.attributes)) part.setAttribute(k, attr);
-    part.setIndex(new THREE.BufferAttribute(index.slice(r0 * rowTris, r1 * rowTris), 1));
     // Hülle nur aus den Zeilen dieses Stücks (sonst wäre sie so gross wie das ganze Gelände)
     box.makeEmpty();
     for (let iy = r0; iy <= r1; iy++) {
       for (let ix = 0; ix <= segX; ix++) box.expandByPoint(v.fromBufferAttribute(p, iy * (segX + 1) + ix));
     }
-    part.boundingBox = box.clone();
-    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const mesh = new THREE.Mesh(part, mats.snow);
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    const center = box.getCenter(new THREE.Vector3());
+    const lod = new THREE.LOD();
+    lod.position.copy(center);
+    [1, 2, 4].forEach((step, li) => {
+      const part = new THREE.BufferGeometry();
+      for (const [k, attr] of Object.entries(geo.attributes)) part.setAttribute(k, attr);
+      if (step === 1) part.setIndex(new THREE.BufferAttribute(index.slice(r0 * rowTris, r1 * rowTris), 1));
+      else part.setIndex(coarseIndex(r0, r1, step));
+      part.boundingBox = box.clone();               // Geometrie liegt in Weltkoordinaten
+      part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(part, mats.snow);
+      mesh.position.copy(center).negate();   // Vertices sind in Weltkoordinaten
+      mesh.receiveShadow = true;
+      lod.addLevel(mesh, LOD_DIST[li]);
+    });
+    group.add(lod);
   }
   return group;
 }
@@ -1676,7 +1704,7 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
         }
         float mfbm(vec2 p) {
           float v = 0.0; float a = 0.5;
-          for (int i = 0; i < 4; i++) { v += a * mnoise(p); p = p * 2.07 + vec2(5.3, 1.7); a *= 0.5; }
+          for (int i = 0; i < 3; i++) { v += a * mnoise(p); p = p * 2.07 + vec2(5.3, 1.7); a *= 0.5; }
           return v;
         }`)
       .replace('#include <color_fragment>', `
@@ -1705,9 +1733,10 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
           // Feinrelief pro Pixel: Rippen und Rinnen fangen das Licht ein
           vec2 q = vMW.xz * 0.04 + vec2(vMW.y * 0.025, -vMW.y * 0.015);
           float e = 0.3;
-          float h0 = mfbm(q);
-          float hx = mfbm(q + vec2(e, 0.0));
-          float hz = mfbm(q + vec2(0.0, e));
+          // einfaches Rauschen statt Mehrlagen-Rauschen: sieht fast gleich aus, viel günstiger
+          float h0 = mnoise(q * 1.6);
+          float hx = mnoise((q + vec2(e, 0.0)) * 1.6);
+          float hz = mnoise((q + vec2(0.0, e)) * 1.6);
           vec3 dW = vec3(h0 - hx, 0.0, h0 - hz) * 2.6;
           normal = normalize(normal + (viewMatrix * vec4(dW, 0.0)).xyz);
         }`)
@@ -1910,9 +1939,9 @@ function buildMountains() {
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x3d4047 },
-    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x41444b },
-    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x464950 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 9, haze: 0.16, fog: true, rock: 0x3d4047 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 14, haze: 0.42, fog: false, rock: 0x41444b },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 20, haze: 0.66, fog: false, rock: 0x464950 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {

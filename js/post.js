@@ -95,6 +95,9 @@ export function createPost(renderer, scene, camera) {
   };
 
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.5, 2.5);
+  // Bloom in halber Auflösung: weiches Leuchten sieht gleich aus, kostet ein Viertel
+  const bloomSetSize = bloom.setSize.bind(bloom);
+  bloom.setSize = (w, h) => bloomSetSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
