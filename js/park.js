@@ -1704,7 +1704,7 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
         }
         float mfbm(vec2 p) {
           float v = 0.0; float a = 0.5;
-          for (int i = 0; i < 3; i++) { v += a * mnoise(p); p = p * 2.07 + vec2(5.3, 1.7); a *= 0.5; }
+          for (int i = 0; i < 4; i++) { v += a * mnoise(p); p = p * 2.07 + vec2(5.3, 1.7); a *= 0.5; }
           return v;
         }`)
       .replace('#include <color_fragment>', `
@@ -1733,10 +1733,9 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
           // Feinrelief pro Pixel: Rippen und Rinnen fangen das Licht ein
           vec2 q = vMW.xz * 0.04 + vec2(vMW.y * 0.025, -vMW.y * 0.015);
           float e = 0.3;
-          // einfaches Rauschen statt Mehrlagen-Rauschen: sieht fast gleich aus, viel günstiger
-          float h0 = mnoise(q * 1.6);
-          float hx = mnoise((q + vec2(e, 0.0)) * 1.6);
-          float hz = mnoise((q + vec2(0.0, e)) * 1.6);
+          float h0 = mfbm(q);
+          float hx = mfbm(q + vec2(e, 0.0));
+          float hz = mfbm(q + vec2(0.0, e));
           vec3 dW = vec3(h0 - hx, 0.0, h0 - hz) * 2.6;
           normal = normalize(normal + (viewMatrix * vec4(dW, 0.0)).xyz);
         }`)
@@ -1939,9 +1938,9 @@ function buildMountains() {
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 9, haze: 0.16, fog: true, rock: 0x3d4047 },
-    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 14, haze: 0.42, fog: false, rock: 0x41444b },
-    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 20, haze: 0.66, fog: false, rock: 0x464950 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x3d4047 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x41444b },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x464950 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {

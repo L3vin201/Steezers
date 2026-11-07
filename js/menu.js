@@ -589,8 +589,8 @@ export class Menu {
     this.inGame = true;
     this.root.classList.add('is-playing');
     this.sceneLineId = lineId;
-    if (this.opts.onStartGame) this.opts.onStartGame(lineId);
-    await this._runLoader();
+    const ready = this.opts.onStartGame ? this.opts.onStartGame(lineId) : null;
+    await this._runLoader(ready);
     // Ladebildschirm nach oben wegziehen
     const anim = this.loaderEl.animate(
       [{ transform: 'translateY(0)' }, { transform: 'translateY(-101%)' }],
@@ -614,22 +614,33 @@ export class Menu {
   }
 
   /** Fortschritt und Schritte animieren */
-  _runLoader() {
+  /**
+   * Ladebalken: läuft mindestens LOAD_MS (sichtbar ≥ 2 s) und wird erst voll,
+   * wenn das Spiel wirklich bereit ist (ready: Promise aus onStartGame).
+   */
+  _runLoader(ready = null) {
     const fill = this.loaderEl.querySelector('#loader-fill');
     const pct = this.loaderEl.querySelector('#loader-pct');
     const step = this.loaderEl.querySelector('#loader-step');
-    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
-    const duration = reducedMotion() ? 600 : LOAD_MS;
+    // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
+    let ti = Math.floor(Math.random() * TIPS.length);
+    if (ti === this._lastTip) ti = (ti + 1) % TIPS.length;
+    this._lastTip = ti;
+    this.loaderEl.querySelector('#loader-tip').textContent = TIPS[ti];
+    const duration = reducedMotion() ? 2000 : LOAD_MS;   // immer mindestens 2 s
+    let isReady = !ready;
+    if (ready) Promise.resolve(ready).catch(() => {}).then(() => { isReady = true; });
     return new Promise((resolve) => {
       const t0 = performance.now();
       const tick = (now) => {
-        const k = Math.min(1, Math.max(0, (now - t0) / duration)); // rAF-Zeit kann vor t0 liegen
+        // bis das Spiel bereit ist, bleibt der Balken vor dem Ende stehen
+        const k = Math.min(isReady ? 1 : 0.92, Math.max(0, (now - t0) / duration)); // rAF-Zeit kann vor t0 liegen
         // Nicht linear: ruckelt wie ein echter Ladebalken
         const shown = k < 1 ? Math.max(0, Math.min(1, k + Math.sin(k * 9) * 0.03)) : 1;
         fill.style.transform = `scaleX(${shown.toFixed(3)})`;
         pct.textContent = `${String(Math.round(shown * 100)).padStart(2, '0')} %`;
         step.textContent = LOAD_STEPS[Math.min(LOAD_STEPS.length - 1, Math.floor(k * LOAD_STEPS.length))];
-        if (k < 1) requestAnimationFrame(tick);
+        if (k < 1 || !isReady) requestAnimationFrame(tick);
         else setTimeout(resolve, 180);
       };
       requestAnimationFrame(tick);

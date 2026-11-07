@@ -26,7 +26,7 @@ import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { MenuVillage } from './menuvillage.js';
-import { setMenuBg, showMenuBg, menuBgCovers } from './menubg.js';
+import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -274,6 +274,12 @@ async function boot() {
       if (menu.partyRide) party.setState('riding');
       board.render();
       audio.setAmbience(0.05);
+      // fertig geladen = alle Shader kompiliert und ein paar Bilder gezeichnet
+      // (dabei landen auch Texturen und Geometrie auf der Grafikkarte)
+      return (async () => {
+        try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (err) { /* egal */ }
+        for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+      })();
     },
     onExitGame: () => {
       mode = 'menu';
@@ -383,6 +389,7 @@ async function boot() {
   if (menuVillage) menuVillage.setMood(LINE.mood);
   // Hintergrundbild der Menüs (assets/bg/…/home.jpg); ohne Bild bleibt das 3D-Dorf
   setMenuBg();
+  setLoaderBg();
   showMenuBg(mode === 'menu');
   bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
@@ -447,43 +454,58 @@ async function boot() {
 
   // --- Grafikqualität anwenden -------------------------------------------
   // Dynamische Auflösung: läuft es nicht flüssig, rendert das Spiel mit
-  // weniger Pixeln (bis 55 %) und geht wieder hoch, sobald Luft ist.
-  // So bleibt die Bildrate auch auf schwachen Laptops stabil.
-  const dyn = { scale: 1, t: 0, frames: 0, good: 0, warm: 0 };
+  // etwas weniger Pixeln (bis 75 %) und geht wieder hoch, sobald Luft ist.
+  // Bringt weniger Pixel nichts (Bildrate von etwas anderem begrenzt, z. B.
+  // Energiesparmodus), geht es sofort zurück auf volle Schärfe und versucht
+  // es eine Weile nicht mehr. Umgestellt wird vor dem Zeichnen (kein Flackern).
+  const dyn = { scale: 1, t: 0, frames: 0, good: 0, bad: 0, warm: 0, pending: null, probe: null, pause: 0 };
   applyResolution = () => {
     const q = quality();
     const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
     const base = mode === 'menu' ? Math.min(full, 1) : full;
-    const pr = Math.max(0.55, base * dyn.scale);
+    const pr = Math.max(0.75, base * dyn.scale);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     post.setSize(window.innerWidth, window.innerHeight, pr);
   };
   const dynamicResolution = (realDt) => {
+    if (dyn.pause > 0) { dyn.pause -= realDt; return; }
     // Pause, Ladebildschirm und verdecktes Menü zählen nicht
     if ((mode === 'game' && (game.paused || !menu.loaderEl.hidden)) || (mode === 'menu' && menuBgCovers()) || document.hidden) {
       dyn.t = 0; dyn.frames = 0; dyn.warm = 0;
       return;
     }
-    if (dyn.warm < 1.5) { dyn.warm += realDt; return; }  // Shader kompilieren
+    if (dyn.warm < 2) { dyn.warm += realDt; return; }  // Shader kompilieren
     dyn.t += realDt;
     dyn.frames++;
-    if (dyn.t < 0.75) return;
+    if (dyn.t < 1.5) return;
     const fps = dyn.frames / dyn.t;
     dyn.t = 0;
     dyn.frames = 0;
-    let next = dyn.scale;
-    if (fps < 52) {
-      next = Math.max(0.5, dyn.scale * (fps < 35 ? 0.8 : 0.9));
+    // Hat das letzte Absenken geholfen? Sonst zurück auf volle Schärfe
+    if (dyn.probe) {
+      const helped = fps > dyn.probe.fps * 1.12;
+      if (!helped) { dyn.pending = 1; dyn.pause = 40; dyn.bad = 0; }
+      dyn.probe = null;
+      return;
+    }
+    if (fps < 48) {
+      if (++dyn.bad >= 2 && dyn.scale > 0.76) {
+        dyn.probe = { fps };
+        dyn.pending = Math.max(0.75, dyn.scale - 0.125);
+        dyn.bad = 0;
+      }
       dyn.good = 0;
-    } else if (fps > 58 && dyn.scale < 1) {
-      // erst nach ein paar ruhigen Sekunden wieder schärfer (kein Pendeln)
-      if (++dyn.good >= 4) { next = Math.min(1, dyn.scale * 1.06); dyn.good = 0; }
+    } else {
+      dyn.bad = 0;
+      if (fps > 57 && dyn.scale < 1 && ++dyn.good >= 3) { dyn.pending = Math.min(1, dyn.scale + 0.125); dyn.good = 0; }
     }
-    if (Math.abs(next - dyn.scale) > 0.01) {
-      dyn.scale = next;
-      applyResolution();
-    }
+  };
+  /** vor dem Zeichnen aufrufen: geänderte Auflösung übernehmen */
+  const applyPendingResolution = () => {
+    if (dyn.pending == null) return;
+    if (Math.abs(dyn.pending - dyn.scale) > 0.01) { dyn.scale = dyn.pending; applyResolution(); }
+    dyn.pending = null;
   };
 
   function applyQuality() {
@@ -662,7 +684,7 @@ async function boot() {
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
-    if (keyArt && !menu.loaderEl.hidden) keyArt.render(dt);
+    if (keyArt && !menu.loaderEl.hidden && !loaderHasImage()) keyArt.render(dt);
 
     if (menuVillage) {
       const inMenu = mode === 'menu';
@@ -683,6 +705,7 @@ async function boot() {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
+    applyPendingResolution();
     if (!hidden3d) post.render(dt);
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
     updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
