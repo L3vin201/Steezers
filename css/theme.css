@@ -317,42 +317,89 @@ body.has-menu-bg .screen--account {
 }
 
 /* --------------------------------------------------------------------------
-   Dunkles Glas für Panels (Test: zuerst nur Settings)
+   Dunkles Glas für alle Panels, Formulare und Dialoge
+   Trick: in diesen Flächen werden Tinte und Schnee getauscht – Schrift,
+   Linien, Eingabefelder, Tasten und Knöpfe drehen automatisch mit.
+   Objekte (Locker-Kacheln, Ticket, Rider-Pass, Park-Karten) bleiben hell.
    -------------------------------------------------------------------------- */
 :root {
-  --dg-bg: rgba(14, 18, 28, .72);
-  --dg-line: rgba(255, 255, 255, .12);
-  --dg-tx: #fff;
+  --dg-bg: rgba(14, 18, 28, .74);
+  --dg-line: rgba(255, 255, 255, .13);
   --dg-dim: rgba(255, 255, 255, .6);
 }
-.screen[data-screen="settings"] .panel {
-  background: var(--dg-bg);
+.panel,
+.acc__left,
+.fr__left,
+.fr-row,
+.pt__left,
+.pt__board,
+.vs,
+.nw-post,
+.pk-pop__box,
+.confirm__box,
+.pt-picker__box,
+.invite,
+.map__panel,
+.np {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  color: var(--ink);
+}
+.panel,
+.acc__left,
+.fr__left,
+.pt__left,
+.pt__board,
+.vs,
+.nw-post,
+.pk-pop__box,
+.confirm__box,
+.pt-picker__box,
+.invite,
+.map__panel,
+.np {
+  background: var(--dg-bg) !important;
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   backdrop-filter: blur(16px) saturate(1.2);
   border: 1px solid var(--dg-line);
-  color: var(--dg-tx);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
-.screen[data-screen="settings"] .row { border-bottom-color: var(--dg-line); color: var(--dg-tx); }
-.screen[data-screen="settings"] .row:focus {
-  background: rgba(255, 255, 255, .09);
-  box-shadow: inset 4px 0 0 var(--signal);
+.fr-row { background: rgba(255, 255, 255, .05); }
+
+/* Objekte bleiben hell (eigene Farben zurück) */
+.lk-card, .lk-opt, .swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card, .pb-card, .lk-back, .lk__redeem-input {
+  --ink: #111111;
+  --snow: #F2EFE8;
+  --edge: rgba(17, 17, 17, .14);
 }
-.screen[data-screen="settings"] .rows--tail { border-top: 1px dashed var(--dg-line); }
-.screen[data-screen="settings"] .row__num { color: var(--dg-dim); }
-.screen[data-screen="settings"] .row:focus .row__num { color: var(--signal); }
-.screen[data-screen="settings"] .row__value { color: var(--dg-dim); }
-.screen[data-screen="settings"] .gauge__cell { border-color: rgba(255, 255, 255, .28); }
-.screen[data-screen="settings"] .gauge__cell.is-on { background: #fff; border-color: #fff; }
-.screen[data-screen="settings"] .row:focus .gauge__cell.is-last { background: var(--signal); border-color: var(--signal); }
-.screen[data-screen="settings"] .choice { border-color: rgba(255, 255, 255, .25); }
-.screen[data-screen="settings"] .choice__opt { color: var(--dg-dim); }
-.screen[data-screen="settings"] .choice__opt + .choice__opt { border-left-color: rgba(255, 255, 255, .2); }
-.screen[data-screen="settings"] .choice__opt.is-on { background: #fff; color: var(--ink); }
-.screen[data-screen="settings"] .row:focus .choice__opt.is-on { background: var(--signal); color: #fff; }
-.screen[data-screen="settings"] .panel__foot {
-  background: rgba(0, 0, 0, .22);
-  border-top: 1px solid var(--dg-line);
-  color: var(--dg-dim);
+
+/* feste helle Farben in den Panels */
+.panel .row:focus { background: rgba(255, 255, 255, .09); box-shadow: inset 4px 0 0 var(--signal); }
+.panel .rows--tail { border-top: 1px dashed var(--dg-line); }
+.panel .row { border-bottom-color: var(--dg-line); }
+.panel .row__num, .panel .row__value { color: var(--dg-dim); }
+.panel .row:focus .row__num { color: var(--signal); }
+.panel .row:focus .choice__opt.is-on { color: #fff; }
+.panel .panel__foot { background: rgba(0, 0, 0, .22); border-top: 1px solid var(--dg-line); color: var(--dg-dim); }
+.pk-pop__top, .pk-pop__stats div { background: rgba(255, 255, 255, .06) !important; }
+.pt__full, .pk-sel, .pk__seg { background: rgba(255, 255, 255, .1) !important; }
+.field__input::placeholder { color: rgba(255, 255, 255, .4); }
+
+/* Eingabefelder, Umschalter, Balken und Etiketten in dunklen Panels */
+.acc__left .field__input,
+.panel .field__input,
+.pk-pop__box .field__input,
+.confirm__box .field__input {
+  background: rgba(255, 255, 255, .07);
+  border-color: var(--dg-line);
+  color: #fff;
 }
-.screen[data-screen="settings"] .panel__foot b { border-color: rgba(255, 255, 255, .35); color: #fff; }
+.acc__left .field__input:focus,
+.panel .field__input:focus { border-color: var(--signal); background: rgba(255, 255, 255, .1); }
+.acc__left .seg,
+.panel .seg,
+.fr__left .seg,
+.pt__left .seg { background: rgba(255, 255, 255, .08); }
+.vs-bar { background: rgba(255, 255, 255, .08) !important; }
+.tag { color: #111; }
