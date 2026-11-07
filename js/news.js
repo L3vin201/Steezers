@@ -8,6 +8,17 @@
 
 export const NEWS = [
   {
+    id: 'mobile-2026-11',
+    date: '2026-11-07',
+    tag: 'New',
+    title: 'Now on phones and tablets',
+    text: 'Steezers now runs on your phone and tablet. Turn your device sideways, steer with the thumb stick on the left and pop and grab with the buttons on the right. The home screen also got a new look: a small ski village that follows the time of day of your park, with the lights coming on at dusk.',
+    images: [
+      { src: 'assets/news/mobile-touch.jpg', alt: 'Touch controls on a phone: thumb stick and pop button with grabs' },
+      { src: 'assets/news/mobile-village.jpg', alt: 'The ski village on the home screen at night with lit windows' },
+    ],
+  },
+  {
     id: 'graphics-2026-11',
     date: '2026-11-02',
     tag: 'Update',
