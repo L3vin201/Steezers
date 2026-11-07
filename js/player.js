@@ -762,7 +762,7 @@ function skiMaterial(tint) {
 }
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
   // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
@@ -819,7 +819,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42];
+const SLOT_REF = [1, 0.2608, 0.3667, 0.0417, 0.0073, 0.0056, 0.2256, 0.9603, 0.5487, 0.0866, 0.9679]; // rider_teal.glb (tools/meshy/build_mask_teal.py)
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
