@@ -130,6 +130,7 @@ export const LINES = [
     alt: 2412,
     desc: 'A wide slopestyle course with three lines side by side: jibs on the left, a kicker line that grows to XXL in the middle, a mix on the right. A feature every few seconds.',
     width: 64,
+    dividers: [-9.5, 9.5],       // Schneewälle zwischen den Lines
     slope: 0.22,
     curve: [[22, 820, 0.4], [6, 280, 1.7]],
     sides: 'trees',
@@ -194,6 +195,7 @@ export const LINES = [
     alt: 2150,
     desc: 'A jib street through the forest under the lights: two jib lanes side by side, small kickers across the whole street in between.',
     width: 34,
+    dividers: [0],       // Schneewälle zwischen den Lines
     slope: 0.17,
     curve: [[26, 470, 0], [6, 230, 2.1]],
     sides: 'trees',
@@ -242,6 +244,7 @@ export const LINES = [
     alt: 2690,
     desc: 'A wide open bowl in full sun with three lanes: kickers left, a long jib line in the middle, mixed sizes on the right.',
     width: 64,
+    dividers: [-9.5, 9.5],       // Schneewälle zwischen den Lines
     slope: 0.24,
     curve: [[40, 980, 1.1]],
     sides: 'bowl',
@@ -296,6 +299,7 @@ export const LINES = [
     alt: 2840,
     desc: 'A steep night run under the moon: a big kicker line in the middle up to the Mega Kicker, jibs on the left, mixed jumps on the right.',
     width: 60,
+    dividers: [-10.5, 10.5],       // Schneewälle zwischen den Lines
     slope: 0.27,
     curve: [[22, 620, 2.4]],
     sides: 'bowl',

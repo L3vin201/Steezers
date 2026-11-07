@@ -31,7 +31,7 @@ export const COLORS = {
 // Die aktuelle Line – wird von setLine aus lines.js befüllt. Das Objekt
 // bleibt dasselbe (andere Module importieren es), nur der Inhalt wechselt.
 export const LINE = {
-  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [], liftType: 'chair', inrun: null,
+  id: '', name: '', alt: 0, mood: '', start: 0, finish: 0, end: 0, features: [], liftType: 'chair', inrun: null, dividers: null,
   half: 20, slope: 0.22, curve: [], sides: 'trees', lift: -1,
 };
 
@@ -228,7 +228,7 @@ export function setLine(def) {
     start: 0, finish: def.finish, end: def.end,
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
-    liftType: def.liftType || 'chair', inrun: def.inrun || null,
+    liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -332,9 +332,8 @@ const SIDES = {
  */
 const ROLLER_A = 0.45;     // Höhe der Wellen (m)
 const ROLLER_L = 24;       // Wellenlänge entlang der Piste (m)
-function rollerHeight(u, d) {
-  if (d < 30 || d > LINE.finish - 45) return 0;
-  let m = smooth(30, 45, d) * (1 - smooth(LINE.finish - 70, LINE.finish - 45, d));
+/** 0 = direkt bei einem Feature (Anlauf, Landung, Jib), 1 = frei; m = Startwert */
+function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
   for (const f of LINE.features) {
     let d0;
     let d1;
@@ -342,18 +341,43 @@ function rollerHeight(u, d) {
     if (f.type === 'kicker') {
       d0 = f.lip - f.length - 22;
       d1 = f.lip + f.landing + 12;
-      hw = f.width / 2 + kickerApron(f) + 4;
+      hw = tight ? f.width / 2 + 1.5 : f.width / 2 + kickerApron(f) + 4;
     } else {
       d0 = f.start - (f.launch ? f.launch.len + f.launch.gap + 6 : 0) - 14;
       d1 = f.start + (f.length || 10) + 10;
-      hw = (f.width || 1) / 2 + 3;
+      hw = (f.width || 1) / 2 + (tight ? 1.5 : 3);
     }
     const ed = Math.max(d0 - d, d - d1, 0);
-    const eu = Math.max(Math.abs(u - (f.x || 0)) - hw, 0);
+    const eu = Math.max(Math.abs(u - (f.x || 0)) - hw - pad, 0);
     m = Math.min(m, smooth(0, 8, Math.max(ed, eu)));
     if (m <= 0) return 0;
   }
-  return ROLLER_A * m * Math.sin((d / ROLLER_L) * Math.PI * 2 + u * 0.07);
+  return m;
+}
+
+function rollerHeight(u, d) {
+  if (d < 30 || d > LINE.finish - 45) return 0;
+  const m = freeOfFeatures(u, d, smooth(30, 45, d) * (1 - smooth(LINE.finish - 70, LINE.finish - 45, d)));
+  return m ? ROLLER_A * m * Math.sin((d / ROLLER_L) * Math.PI * 2 + u * 0.07) : 0;
+}
+
+/**
+ * Lane-Wälle: niedrige Schneewälle zwischen den Lines (LINE.dividers =
+ * seitliche Positionen), überfahrbar, neben Features unterbrochen.
+ */
+const DIVIDER_H = 0.5;
+const DIVIDER_W = 1.3;     // halbe Breite (m)
+function dividerHeight(u, d) {
+  const list = LINE.dividers;
+  if (!list || d < 35 || d > LINE.finish - 50) return 0;
+  let best = 0;
+  for (const x of list) {
+    const k = Math.abs(u - x) / DIVIDER_W;
+    if (k < 1.6) best = Math.max(best, Math.exp(-k * k * 1.6));
+  }
+  if (!best) return 0;
+  const m = freeOfFeatures(u, d, smooth(35, 55, d) * (1 - smooth(LINE.finish - 80, LINE.finish - 50, d)), 0, true);
+  return m ? DIVIDER_H * best * m : 0;
 }
 
 export function heightAt(x, d) {
@@ -366,6 +390,7 @@ export function heightAt(x, d) {
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
   // Roller nur auf der Piste, zum Rand hin auslaufend
   if (ax < half && LINE.sides !== 'open') h += rollerHeight(u, d) * (1 - smooth(half - 6, half, ax));
+  if (ax < half) h = Math.max(h, base0 + dividerHeight(u, d));
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
