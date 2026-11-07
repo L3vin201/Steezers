@@ -315,3 +315,91 @@ body.has-menu-bg .screen--account {
   color: #fff;
   box-shadow: var(--sticker);
 }
+
+/* --------------------------------------------------------------------------
+   Dunkles Glas für alle Panels, Formulare und Dialoge
+   Trick: in diesen Flächen werden Tinte und Schnee getauscht – Schrift,
+   Linien, Eingabefelder, Tasten und Knöpfe drehen automatisch mit.
+   Objekte (Locker-Kacheln, Ticket, Rider-Pass, Park-Karten) bleiben hell.
+   -------------------------------------------------------------------------- */
+:root {
+  --dg-bg: rgba(14, 18, 28, .74);
+  --dg-line: rgba(255, 255, 255, .13);
+  --dg-dim: rgba(255, 255, 255, .6);
+}
+.panel,
+.acc__left,
+.fr__left,
+.fr-row,
+.pt__left,
+.pt__board,
+.vs,
+.nw-post,
+.pk-pop__box,
+.confirm__box,
+.pt-picker__box,
+.invite,
+.map__panel,
+.np {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  color: var(--ink);
+}
+.panel,
+.acc__left,
+.fr__left,
+.pt__left,
+.pt__board,
+.vs,
+.nw-post,
+.pk-pop__box,
+.confirm__box,
+.pt-picker__box,
+.invite,
+.map__panel,
+.np {
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--dg-line);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.fr-row { background: rgba(255, 255, 255, .05); }
+
+/* Objekte bleiben hell (eigene Farben zurück) */
+.lk-card, .lk-opt, .swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card, .pb-card, .lk-back, .lk__redeem-input {
+  --ink: #111111;
+  --snow: #F2EFE8;
+  --edge: rgba(17, 17, 17, .14);
+}
+
+/* feste helle Farben in den Panels */
+.panel .row:focus { background: rgba(255, 255, 255, .09); box-shadow: inset 4px 0 0 var(--signal); }
+.panel .rows--tail { border-top: 1px dashed var(--dg-line); }
+.panel .row { border-bottom-color: var(--dg-line); }
+.panel .row__num, .panel .row__value { color: var(--dg-dim); }
+.panel .row:focus .row__num { color: var(--signal); }
+.panel .row:focus .choice__opt.is-on { color: #fff; }
+.panel .panel__foot { background: rgba(0, 0, 0, .22); border-top: 1px solid var(--dg-line); color: var(--dg-dim); }
+.pk-pop__top, .pk-pop__stats div { background: rgba(255, 255, 255, .06) !important; }
+.pt__full, .pk-sel, .pk__seg { background: rgba(255, 255, 255, .1) !important; }
+.field__input::placeholder { color: rgba(255, 255, 255, .4); }
+
+/* Eingabefelder, Umschalter, Balken und Etiketten in dunklen Panels */
+.acc__left .field__input,
+.panel .field__input,
+.pk-pop__box .field__input,
+.confirm__box .field__input {
+  background: rgba(255, 255, 255, .07);
+  border-color: var(--dg-line);
+  color: #fff;
+}
+.acc__left .field__input:focus,
+.panel .field__input:focus { border-color: var(--signal); background: rgba(255, 255, 255, .1); }
+.acc__left .seg,
+.panel .seg,
+.fr__left .seg,
+.pt__left .seg { background: rgba(255, 255, 255, .08); }
+.vs-bar { background: rgba(255, 255, 255, .08) !important; }
+.tag { color: #111; }
