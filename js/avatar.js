@@ -66,9 +66,9 @@ export class Avatar {
     this.camera.lookAt(0, dist < 5.2 ? 0.96 : 0.98, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
-    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
+    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.15);   // weiches Fülllicht: hell, wenig harte Schatten
     this.scene.add(this.hemi);
-    const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
+    const key = new THREE.DirectionalLight(0xfff0dc, 2.1);
     this.key = key;
     key.position.set(-2.5, 4, 3.5);
     key.castShadow = true;

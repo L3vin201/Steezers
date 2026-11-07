@@ -804,7 +804,7 @@ export async function loadRiderModel(url = 'assets/models/rider_teal.glb') {
 // weniger (Lücke bleibt). k = Faktor quer zum Glied, t = 0 oben, 1 unten.
 const BAGGY = {
   UpLeg: { to: 'Leg', k: (t) => 1.13, inner: 1.04 },
-  Leg: { to: 'Foot', k: (t) => 1.15 + 0.13 * t, inner: 1.05 },
+  Leg: { to: 'Foot', k: (t) => 1.14, inner: 1.05 },   // gerade geschnitten
   Arm: { to: 'ForeArm', k: (t) => 1.1 },
   ForeArm: { to: 'Hand', k: (t) => 1.12 - 0.08 * Math.max(0, t - 0.8) / 0.2 },
   Spine: { to: 'Spine2', k: (t) => 1.07, torso: true },
@@ -1082,7 +1082,15 @@ function recolorMaterial(mat, mask) {
         // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo,
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
-          if (kind < 0.5 || (kind > 4.5 && kind < 5.5)) return base;
+          if (kind > 4.5 && kind < 5.5) return base;
+          // 0: Two-tone – breites Band in der Akzentfarbe über Brust und Ärmel
+          if (kind < 0.5) {
+            float lo = 1.1;
+            float hi = 1.25;
+            float e = 0.004;
+            float band = smoothstep(lo - e, lo + e, p.y) * (1.0 - smoothstep(hi - e, hi + e, p.y));
+            return mix(base, alt, band);
+          }
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
@@ -1278,7 +1286,8 @@ function attachMixamo(rig) {
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
-  rig.head.scale.setScalar(1);
+  // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
+  rig.head.scale.setScalar(1.13);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];
