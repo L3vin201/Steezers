@@ -226,3 +226,29 @@
 .hud__kmh,
 .hud__score-num { text-shadow: 0 2px 14px rgba(8, 14, 30, .25); }
 .liftcard { border: 0; box-shadow: var(--lift-hi), var(--shine); }
+
+/* --------------------------------------------------------------------------
+   Hintergrundbild der Menüs (menubg.js): scharf, links leicht abgedunkelt
+   für die Karten, in Untermenüs dunkler getönt
+   -------------------------------------------------------------------------- */
+.menu-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #0c1220 center / cover no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .6s ease, background-image .6s ease;
+}
+.menu-bg.is-on { opacity: 1; }
+.menu-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(8, 12, 24, .5) 0%, rgba(8, 12, 24, .18) 38%, transparent 60%),
+    linear-gradient(0deg, rgba(8, 12, 24, .35) 0%, transparent 22%);
+}
+body.has-menu-bg .screen--sub {
+  background: linear-gradient(135deg, rgba(8, 14, 30, .62) 0%, rgba(8, 14, 30, .3) 100%);
+}
