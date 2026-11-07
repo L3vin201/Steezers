@@ -381,8 +381,8 @@ async function boot() {
   // Startseite: Skidorf statt Kamerafahrt durch den Park (?cam=… zeigt weiter den Park)
   const menuVillage = new URLSearchParams(location.search).has('cam') ? null : new MenuVillage(scene);
   if (menuVillage) menuVillage.setMood(LINE.mood);
-  // Hintergrundbild der Menüs (assets/bg/…); ohne Bild bleibt das 3D-Dorf
-  setMenuBg(LINE.mood);
+  // Hintergrundbild der Menüs (assets/bg/…/home.jpg); ohne Bild bleibt das 3D-Dorf
+  setMenuBg();
   showMenuBg(mode === 'menu');
   bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
@@ -437,7 +437,6 @@ async function boot() {
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
-    setMenuBg(def.mood);
     if (def === shownDef) return;
     shownDef = def;
     park.load(def);
