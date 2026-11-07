@@ -249,6 +249,12 @@
     linear-gradient(90deg, rgba(8, 12, 24, .5) 0%, rgba(8, 12, 24, .18) 38%, transparent 60%),
     linear-gradient(0deg, rgba(8, 12, 24, .35) 0%, transparent 22%);
 }
-body.has-menu-bg .screen--sub {
+/* alle Menü-Seiten zeigen das Bild, abgedunkelt (Pause/Ergebnis liegen über dem Spiel) */
+body.has-menu-bg .screen--sub:not(.screen--pause):not(.screen--results),
+body.has-menu-bg .screen--parks,
+body.has-menu-bg .screen--news,
+body.has-menu-bg .screen--friends,
+body.has-menu-bg .screen--party,
+body.has-menu-bg .screen--account {
   background: linear-gradient(135deg, rgba(8, 14, 30, .62) 0%, rgba(8, 14, 30, .3) 100%);
 }
