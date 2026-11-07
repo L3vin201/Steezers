@@ -234,3 +234,105 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
   }
   return group;
 }
+
+/**
+ * Park-Ausstattung: Schild mit Nummer neben jedem Feature (Farbe nach
+ * Schwierigkeit: grün / blau / schwarz) und Fahnen an den Kicker-Lippen.
+ * @param {{ LINE, heightAt, centerX }} ctx
+ */
+export function buildParkDecor({ LINE, heightAt, centerX }) {
+  const group = new THREE.Group();
+  group.name = 'park-decor';
+  const mood = MOODS[LINE.mood] || MOODS.day;
+  const accent = new THREE.Color(mood.ui ? mood.ui.a : 0xff4f1f);
+  const lit = !!mood.lamps;
+  const level = (f) => {
+    if (f.type === 'kicker') return f.height < 1.5 ? 0 : f.height < 3 ? 1 : 2;
+    const h = f.launch ? f.launch.h + f.height : f.height;
+    return f.profile || f.parts || f.bend || h > 1.2 ? 1 : 0;
+  };
+  const LEVEL_COL = ['#2e9d57', '#2f6fd1', '#15171c'];
+  // Schild-Textur je Feature (Nummer + Farbe), gemeinsamer Atlas
+  const N = LINE.features.length;
+  const cols = 8;
+  const rows = Math.ceil(N / cols);
+  const cw = 128;
+  const ch = 96;
+  const c = document.createElement('canvas');
+  c.width = cols * cw;
+  c.height = rows * ch;
+  const g = c.getContext('2d');
+  LINE.features.forEach((f, i) => {
+    const x0 = (i % cols) * cw;
+    const y0 = Math.floor(i / cols) * ch;
+    g.fillStyle = '#f4f5f7';
+    g.fillRect(x0, y0, cw, ch);
+    g.fillStyle = LEVEL_COL[level(f)];
+    g.fillRect(x0, y0, cw, 26);
+    g.fillStyle = '#15171c';
+    g.font = 'italic 700 58px Anton, Impact, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(parseInt(f.num, 10) || f.num), x0 + cw / 2, y0 + 62);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const signMat = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: lit ? 0.35 : 0.04 });
+  const signGeos = [];
+  const posts = [];
+  const flags = [];
+  const flagShape = new THREE.Shape();
+  flagShape.moveTo(0, 0);
+  flagShape.quadraticCurveTo(0.55, 0.2, 0.5, 1.5);
+  flagShape.quadraticCurveTo(0.25, 1.9, 0, 2.0);
+  LINE.features.forEach((f, i) => {
+    const d0 = f.type === 'kicker' ? f.lip - f.length - 3 : f.start - (f.launch ? f.launch.len + f.launch.gap : 0) - 3;
+    const halfW = f.type === 'kicker' ? f.width / 2 + 1.2 : (f.width || 0.6) / 2 + 1.6;
+    const side = (f.x || 0) >= 0 ? 1 : -1;            // Schild an der Aussenseite der Line
+    const x = centerX(d0) + (f.x || 0) + side * halfW;
+    const y = heightAt(x, d0);
+    // Pfosten + Schild (quer zur Fahrtrichtung, zum Fahrer gedreht)
+    const post = new THREE.CylinderGeometry(0.04, 0.05, 1.9, 6);
+    post.translate(x, y + 0.95, -d0);
+    posts.push(post);
+    const sg = new THREE.PlaneGeometry(0.95, 0.71);
+    const uv = sg.attributes.uv;
+    const u0 = (i % cols) / cols;
+    const v0 = 1 - (Math.floor(i / cols) + 1) / rows;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / cols, v0 + uv.getY(k) / rows);
+    sg.rotateY(side * 0.35);
+    sg.translate(x, y + 1.85, -d0 + 0.03);
+    signGeos.push(sg);
+    // Fahnen links und rechts an der Kicker-Lippe
+    if (f.type === 'kicker') {
+      for (const s of [-1, 1]) {
+        const fx = centerX(f.lip) + f.x + s * (f.width / 2 + kickerApronOf(f) + 0.6);
+        const fy = heightAt(fx, f.lip);
+        const pole = new THREE.CylinderGeometry(0.03, 0.03, 3.2, 6);
+        pole.translate(fx, fy + 1.6, -f.lip);
+        posts.push(pole);
+        const fg = new THREE.ShapeGeometry(flagShape, 6);
+        fg.rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2);
+        fg.translate(fx, fy + 1.15, -f.lip);
+        flags.push(fg);
+      }
+    }
+  });
+  const nonIdx = (list) => list.map((gg) => (gg.index ? gg.toNonIndexed() : gg));
+  if (signGeos.length) group.add(new THREE.Mesh(mergeGeometries(signGeos), signMat));
+  if (posts.length) {
+    const m = new THREE.Mesh(mergeGeometries(nonIdx(posts).map((gg) => { gg.deleteAttribute('uv'); return gg; })), new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.5, metalness: 0.5 }));
+    m.castShadow = true;
+    group.add(m);
+  }
+  if (flags.length) {
+    const m = new THREE.Mesh(mergeGeometries(nonIdx(flags).map((gg) => { gg.deleteAttribute('uv'); return gg; })), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7, side: THREE.DoubleSide }));
+    m.castShadow = true;
+    group.add(m);
+  }
+  return group;
+}
+
+// gleiche Formel wie kickerApron in park.js (Tisch breiter als der Kicker)
+const kickerApronOf = (f) => Math.max(1.5, f.width * 0.45);

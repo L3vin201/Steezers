@@ -13,7 +13,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
-import { buildFinishArena } from './finish.js';
+import { buildFinishArena, buildParkDecor } from './finish.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -661,9 +661,32 @@ function buildTerrain(mats) {
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('pisteMask', new THREE.BufferAttribute(pisteMask, 1));
   geo.computeVertexNormals();
+  // Relief sichtbar machen: Hänge, Wellen und Mulden leicht kühler/dunkler
+  // (wie Streulicht vom blauen Himmel), Kuppen heller
+  {
+    const nrm = geo.attributes.normal;
+    const cShade = new THREE.Color(0xa9bcd9);
+    const cc = new THREE.Color();
+    const eps = 1;
+    for (let i = 0; i < pos.count; i++) {
+      const ny = nrm.getY(i);
+      const d = -pos.getZ(i);
+      // Normale des Grundhangs an dieser Stelle (ohne Wellen/Wälle/Flanken)
+      const sl = (baseHeight(d - eps) - baseHeight(d + eps)) / (2 * eps);
+      const ny0 = 1 / Math.sqrt(1 + sl * sl);
+      const dev = Math.min(1, Math.max(0, (ny0 - ny) / 0.07));
+      const rel = pos.getY(i) - baseHeight(d);
+      const dip = Math.min(1, Math.max(0, -rel / 0.5));
+      const k = Math.min(0.6, dev * 0.5 + dip * 0.3);
+      cc.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]).lerp(cShade, k);
+      colors[i * 3] = cc.r;
+      colors[i * 3 + 1] = cc.g;
+      colors[i * 3 + 2] = cc.b;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   // In Stücke von ~100 m teilen (gleiche Vertex-Daten, eigener Index-Bereich):
   // so fallen Stücke hinter der Kamera aus dem Bild (Frustum Culling). Als ein
@@ -2200,6 +2223,8 @@ export function buildPark(scene, quality) {
     root.add(village.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
+    // Park-Ausstattung: Schilder mit Nummer, Fahnen an den Kicker-Lippen
+    root.add(buildParkDecor({ LINE, heightAt, centerX }));
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
