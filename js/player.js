@@ -1276,6 +1276,7 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 0.92;
+  const STANCE_WIDEN = 0.085; // m je Seite: Hüftgelenke weiter aussen (breiter Freestyle-Stand)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
@@ -1301,6 +1302,13 @@ function attachMixamo(rig) {
     a.pole.scale.x = S === 'L' ? -1 : 1;
     const l = rig.legs[S];
     l.hip.position.copy(P(`${n}UpLeg`)).sub(P('Hips'));
+    // breiter Stand: Hüftgelenke symmetrisch und etwas weiter aussen (die Beine
+    // bleiben gerade und parallel – kein Kippen, sonst wandern die Knie nach
+    // innen und die Skispitzen öffnen sich)
+    {
+      const halfW = (Math.abs(P('LeftUpLeg').x - P('Hips').x) + Math.abs(P('RightUpLeg').x - P('Hips').x)) / 2;
+      l.hip.position.x = (S === 'L' ? -1 : 1) * (halfW + STANCE_WIDEN);
+    }
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`) * LEG_K, 0);
     l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K, 0);
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
@@ -1878,7 +1886,8 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
-const HIP_SPREAD = 0.075; // rad je Bein nach aussen (breiter Freestyle-Stand)
+const HIP_SPREAD = 0;     // Beine nicht kippen (Breite kommt aus STANCE_WIDEN)
+
 
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
