@@ -1276,7 +1276,7 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 0.92;
-  const STANCE_WIDEN = 0.085; // m je Seite: Hüftgelenke weiter aussen (breiter Freestyle-Stand)
+  const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
