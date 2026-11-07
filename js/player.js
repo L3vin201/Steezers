@@ -85,6 +85,7 @@ export const TUNING = {
   boxFriction: 0.7,
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
+  railHopUp: 3.4,       // Sprung auf der Rail (m/s nach oben, ~0.6 m hoch), man bleibt auf der Rail
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
   railHeldDelay: 0,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
@@ -2702,6 +2703,8 @@ export class Player {
 
       this.state = 'rail';
       this.rail = r;
+      this.railHopY = 0;
+      this.railHopV = 0;
       this.railS = Math.max(0, s);
       this.railSpeed = along;
       this.railTime = 0;
@@ -2810,11 +2813,27 @@ export class Player {
     if (Math.abs(o - Math.PI / 2) < Math.PI / 4) info.board += dt;
     else info.fifty += dt;
 
+    // Sprung auf der Rail: hoch und wieder auf dieselbe Rail (Swaps gehen weiter)
+    if (this.railHopY > 0 || this.railHopV > 0) {
+      this.railHopV -= T.gravity * dt;
+      this.railHopY += this.railHopV * dt;
+      if (this.railHopY <= 0) {
+        this.railHopY = 0;
+        this.railHopV = 0;
+        this.landSquash = 0.35;
+        this.events.push({ type: 'railHopLand', kind: r.kind });
+      }
+    }
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
+    this.pos.y += this.railHopY || 0;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
+    this.vel.y += this.railHopV || 0;
 
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
     const released = this.jumpHeld && !c.jump && this.railTime > 0.05;
+    // Loslassen ohne A/D und nicht voll aufgeladen: Sprung auf der Rail.
+    // Mit A/D (seitlich weg / 270 Out) oder voll aufgeladen: von der Rail springen.
+    const hopOnRail = released && c.steer === 0 && this.charge < 0.95;
 
     if (this.railS >= r.len && r.next) {
       // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
@@ -2824,7 +2843,14 @@ export class Player {
       this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
       this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
     } else if (this.railS >= r.len) this._leaveRail(T.railHop, true);
-    else if (released) {
+    else if (hopOnRail) {
+      if (!(this.railHopY > 0)) {
+        this.railHopV = T.railHopUp + T.popCharge * 0.35 * this.charge;
+        this.railHopY = 0.001;
+        this.events.push({ type: 'railHop', kind: r.kind });
+      }
+      this.charge = 0;
+    } else if (released) {
       // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
       // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
       this._noRail = r;
@@ -2850,7 +2876,9 @@ export class Player {
     // Restdrehung zu Ende bringen, dann als Startwert für den Spin raus nehmen
     const orient = wrapAngle(this.railTarget);
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
-    this.vel.y += hop;
+    this.vel.y += hop + (this.railHopV || 0);   // mitten im Rail-Sprung: Schwung mitnehmen
+    this.railHopY = 0;
+    this.railHopV = 0;
     if (side) {
       // quer zur Rail (rechts = +side)
       const k = TUNING.railSideHop * Math.sign(side);
@@ -2875,7 +2903,71 @@ export class Player {
     this.spinVel = 0;
   }
 
+  /** Steckt der Fahrer in einem Feature-Modell (Kicker-Rampe, Box, Absprunghügel)? */
+  _insideFeature(x, z, feetY) {
+    const top = feetY + 8;
+    this._ray.set(this._tmp.set(x, top, z), DOWN);
+    this._ray.far = 8 - 0.22;            // Stufen bis 22 cm fährt man hoch, alles darüber ist Wand
+    return this._ray.intersectObjects(this.park.colliders, false).length > 0;
+  }
+
+  /**
+   * Features sind fest: Kicker, Boxen, Rampen und Rails kann man nicht
+   * durchfahren. Von der Seite oder von unten: abprallen bzw. entlang
+   * rutschen; mit viel Tempo frontal: Sturz. Rückgabe: Aufpralltempo.
+   */
+  _featureWalls(dt) {
+    if (this.state !== 'ground' && this.state !== 'air') return 0;
+    let impact = 0;
+    const px = this.pos.x - this.vel.x * dt;   // Position vor diesem Schritt
+    const pz = this.pos.z - this.vel.z * dt;
+    // Modelle (per Strahl von oben)
+    if (this._insideFeature(this.pos.x, this.pos.z, this.pos.y)) {
+      // nur eine Achse zurücknehmen, wenn das reicht (entlang der Wand rutschen)
+      if (!this._insideFeature(px, this.pos.z, this.pos.y)) {
+        impact = Math.abs(this.vel.x); this.pos.x = px; this.vel.x = 0;
+      } else if (!this._insideFeature(this.pos.x, pz, this.pos.y)) {
+        impact = Math.abs(this.vel.z); this.pos.z = pz; this.vel.z = 0;
+      } else {
+        impact = Math.hypot(this.vel.x, this.vel.z);
+        this.pos.x = px; this.pos.z = pz; this.vel.x = 0; this.vel.z = 0;
+      }
+    }
+    // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
+    for (const r of this.park.rails) {
+      if (r.kind === 'box') continue;    // Boxen sind Modelle (oben)
+      const ap = this._tmp.subVectors(this.pos, r.a);
+      const s = Math.max(0, Math.min(r.len, ap.dot(r.dir)));
+      const qx = r.a.x + r.dir.x * s;
+      const qy = r.a.y + r.dir.y * s;
+      const qz = r.a.z + r.dir.z * s;
+      // Rohr zwischen Füssen und Kopf? (darüber: Einrasten oder Drüberspringen)
+      if (this.pos.y > qy - 0.08 || this.pos.y < qy - 1.7) continue;
+      const rad = (r.kind === 'tube' ? Math.max(0.2, (r.feature.width || 0.4) / 2) : 0.07) + 0.3;
+      let dx = this.pos.x - qx;
+      let dz = this.pos.z - qz;
+      const dist = Math.hypot(dx, dz);
+      if (dist >= rad) continue;
+      if (dist < 1e-4) { dx = -r.dir.z; dz = r.dir.x; } else { dx /= dist; dz /= dist; }
+      this.pos.x = qx + dx * rad;
+      this.pos.z = qz + dz * rad;
+      const vn = this.vel.x * dx + this.vel.z * dz;
+      if (vn < 0) {
+        impact = Math.max(impact, -vn);
+        this.vel.x -= dx * vn;
+        this.vel.z -= dz * vn;
+      }
+    }
+    return impact;
+  }
+
   _keepInBounds(dt = 1 / 120) {
+    // Features sind fest
+    const bump = this._featureWalls(dt);
+    if (bump > TUNING.wallCrash) {
+      this._crash('aufprall', { impact: bump });
+      return;
+    }
     // Gebäude sind fest: abprallen, bei viel Tempo Sturz
     const hit = this.park.collide ? this.park.collide(this.pos, this.vel) : 0;
     if (hit > TUNING.wallCrash && (this.state === 'ground' || this.state === 'air')) {

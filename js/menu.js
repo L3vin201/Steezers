@@ -1402,7 +1402,7 @@ export class Menu {
     const groups = [...new Set(BINDINGS.map((b) => b.group))];
 
     const keycaps = (list, padStyle) => list
-      .map((k) => (k === '/' ? '<span class="key-sep">/</span>' : `<span class="key${padStyle ? ' key--pad' : ''}">${k}</span>`))
+      .map((k) => (k === '/' || k === '+' ? `<span class="key-sep">${k}</span>` : `<span class="key${padStyle ? ' key--pad' : ''}">${k}</span>`))
       .join('');
 
     const board = (title, tag, field, padStyle, i) => {
