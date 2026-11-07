@@ -368,7 +368,7 @@ body.has-menu-bg .screen--account {
 .fr-row { background: rgba(255, 255, 255, .05); }
 
 /* Objekte bleiben hell (eigene Farben zurück) */
-.lk-card, .lk-opt, .swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card, .pb-card, .lk-back, .lk__redeem-input {
+.swatch, .pass, .ticket, .receipt, .runcard, .pk-card, .cm-card, .pb-card {
   --ink: #111111;
   --snow: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
@@ -403,3 +403,41 @@ body.has-menu-bg .screen--account {
 .pt__left .seg { background: rgba(255, 255, 255, .08); }
 .vs-bar { background: rgba(255, 255, 255, .08) !important; }
 .tag { color: #111; }
+
+/* alle Eingabefelder dunkel (alle Menüs liegen jetzt auf dunklem Grund) */
+.field__input,
+.cm__search,
+.lk__redeem-input {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid var(--dg-line) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.field__input:focus,
+.cm__search:focus,
+.lk__redeem-input:focus { border-color: var(--signal) !important; background: rgba(255, 255, 255, .11) !important; }
+.field__input::placeholder,
+.cm__search::placeholder,
+.lk__redeem-input::placeholder { color: rgba(255, 255, 255, .42); }
+
+/* Party: Park-Karten dunkel, Beta-Label lesbar */
+.pt-park,
+.pt-sel { background: rgba(255, 255, 255, .07) !important; color: #fff; border-color: var(--dg-line); }
+.pt-park.is-on { background: #fff !important; color: #111; }
+.pt__beta { background: #fff; color: #111; border: 0; }
+
+/* Locker: Kacheln dunkel statt cremeweiss, Fahrer-Vorschau bleibt gut sichtbar */
+.lk-card,
+.lk-opt {
+  background: radial-gradient(120% 90% at 50% 15%, #3a4357 0%, #232a39 62%, #1a202c 100%) !important;
+  border: 1px solid rgba(255, 255, 255, .1) !important;
+  color: #fff !important;
+}
+.lk-card__label { color: rgba(255, 255, 255, .62); opacity: 1; }
+.lk-card__name { color: #fff; }
+.lk-card.is-active,
+.lk-opt.is-on { border-color: var(--signal) !important; }
+.lk-back { background: rgba(255, 255, 255, .08); color: #fff; border-color: var(--dg-line); }
+.lk__saved { color: rgba(255, 255, 255, .7); border-color: var(--dg-line); }
+.lk-card__text { background: linear-gradient(180deg, rgba(20, 25, 36, 0) 0%, rgba(20, 25, 36, .92) 42%) !important; }
+.lk-opt__name { background: linear-gradient(180deg, rgba(20, 25, 36, 0) 0%, rgba(20, 25, 36, .9) 45%) !important; color: #fff; }
