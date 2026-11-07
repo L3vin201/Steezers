@@ -982,3 +982,13 @@ body.has-menu-bg .screen--builder {
 .vs__rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .vs-row { margin-bottom: 7px; }
 .vs-bar { height: 19px !important; }
+/* Duell-Karte etwas kompakter */
+.fr { grid-template-columns: minmax(0, 480px) minmax(0, 480px); }
+.vs__head { padding: 16px 18px 14px !important; }
+.vs .fr-avatar { width: 58px !important; height: 58px !important; }
+.vs__name { font-size: 1.25rem !important; }
+.vs__mid { width: 38px; height: 38px; font-size: .95rem; }
+.vs__rows { padding: 10px 18px 6px !important; }
+.vs-row { margin-bottom: 5px; }
+.vs-bar { height: 16px !important; }
+.vs-bar b { font-size: 11px !important; }
