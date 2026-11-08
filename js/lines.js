@@ -107,7 +107,7 @@ export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, 
 // Baumstamm: liegt flach im Schnee (Rail aus Holz, ohne Böcke und Rampe)
 export const log = (id, num, name, start, length, x = 0, extra = {}) => rail(id, num, name, start, length, x, { log: true, height: 0.42, radius: 0.17, ...extra });
 // Bank: Steilkurve, Wand auf der Seite side (-1 links, 1 rechts), Höhe am Rand
-export const bank = (id, start, length, side, height = 2.2) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
+export const bank = (id, start, length, side = 'auto', height = 3) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
 // Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
 export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
 // Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
@@ -127,6 +127,7 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
+export const MEGA_FAT = { radius: 0.17, height: 0.95 };   // richtig dicke Rohre (Mega-Rails)
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -137,44 +138,61 @@ export const NARROW = { width: 0.4 };
 // Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
   {
-    // Wald-Run: flowiger Weg durch den Tannenwald bei Sonnenaufgang.
-    // Einfahrt mit Rollern, Banks, Baumstämme, Lichtung mit Kickern, Finale.
+    // Wald-Run: flowiger Weg durch einen grossen Tannenwald bei Sonnenaufgang.
+    // Bauminseln mitten im Weg, Banks in den Kurven, steile Abschnitte,
+    // Baumstämme, verschiedene Rails (auch Rail-zu-Rail), Kicker, Deck-Finale.
+    // Spuren: links x ≈ -5, Mitte 0, rechts x ≈ 5
     id: 'timberline',
     num: '01',
     name: 'Timberline',
     mood: 'sunrise',
     style: 'Forest run',
-    level: 'Easy',
+    level: 'Medium',
     alt: 2050,
-    desc: 'A flowing run through the pine forest at sunrise: berms, fallen logs, a clearing with kickers and a big jump out of the trees.',
-    width: 22,
+    desc: 'Forest run at sunrise: long tube and a big kicker, then a tree line splits the run into a fat-rail line and a kicker line, a triple kicker onto a mega box, a drop gap and three huge kickers to the finish.',
+    width: 20,
     slope: 0.2,
-    curve: [[30, 520, 0.6], [10, 210, 2.2]],
+    curve: [[30, 620, 0.6], [8, 260, 2.2]],
     sides: 'forest',
     lift: -1,
-    finish: 860,
-    end: 950,
+    finish: 1335,
+    end: 1425,
+    // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
+    // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
+    steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [250, 285, 0.42, 8], [295, 590, 0.17, 12],
+      [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
+    // breit, wo zwei Wege nebeneinander liegen
+    wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
+    // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
+    islands: Array.from({ length: 38 }, (_, i) => ({ d: 316 + i * 7, x: 0, r: i === 0 || i === 37 ? 4.6 : 4 })),
     features: [
-      // Einfahrt: Roller (automatisch), erste Baumstämme links und rechts
-      log('l1', '01', 'Fallen Log', 70, 9, -5),
-      log('l2', '02', 'Fallen Log', 110, 10, 5),
-      // Banks: Steilkurven, Wand auf der Aussenseite der Kurven
-      // (140–220 Linkskurve → Wand rechts, 255–345 Rechtskurve → Wand links)
-      bank('bk1', 138, 88, 1, 3.2),
-      bank('bk2', 250, 100, -1, 3.2),
-      // Natur-Jibs: Baumstämme hintereinander
-      log('l3', '03', 'Long Log', 345, 14, -3),
-      log('l4', '04', 'Log Gap', 372, 8, 3),
-      log('l5', '05', 'Log Gap', 384, 8, 3),
-      // Lichtung: kleine bis mittlere Kicker
-      kicker('k1', '06', 'Clearing Kicker S', 'S', 455, -4),
-      kicker('k2', '07', 'Clearing Kicker S', 'S', 455, 5),
-      kicker('k3', '08', 'Clearing Kicker M', 'M', 545),
-      // Hohlweg: Linkskurve mit Bank, dann ein Baumstamm
-      bank('bk3', 552, 96, 1, 3.4),
-      log('l6', '09', 'Log', 690, 10, -3),
-      // Finale: grosser Sprung aus dem Wald
-      kicker('k4', '10', 'Forest Kicker L', 'L', 770),
+      // --- 1: Start, steil, lange Tube, grosser Kicker
+      tube('t1', '01', 'Long Tube', 70, 42, 0, { radius: 0.42, height: 0.85 }),
+      kicker('k1', '02', 'Big Kicker', 'L', 180),
+      // --- 2: links fette Rails mit Transfers
+      rail('r1', '03', 'Mega Rail', 310, 26, -11, MEGA_FAT),
+      rail('r2', '04', 'Transfer A', 352, 14, -12.4, { ...MEGA_FAT, height: 1.0 }),
+      rail('r3', '05', 'Transfer B', 369, 14, -11, { ...MEGA_FAT, height: 0.75 }),
+      rail('r4', '06', 'Gap Rail A', 405, 12, -11, { ...MEGA_FAT, height: 1.1 }),
+      rail('r5', '07', 'Gap Rail B', 420, 16, -11, { ...MEGA_FAT, height: 0.7 }),
+      rail('r6', '08', 'Kinked Mega Rail', 452, 22, -11, { ...MEGA_FAT, profile: KINK_DOWN }),
+      rail('r7', '09', 'Transfer A', 495, 14, -10, { ...MEGA_FAT, height: 1.0 }),
+      rail('r8', '10', 'Transfer B', 512, 16, -11.4, { ...MEGA_FAT, height: 0.75 }),
+      rail('r9', '11', 'Down Rail', 548, 20, -11, { ...MEGA_FAT, height: 1.2, drop: 0.6 }),
+      // --- 2: rechts Kicker-Line
+      kicker('k2', '12', 'Kicker M', 'M', 330, 11),
+      kicker('k3', '13', 'Kicker L', 'L', 410, 11),
+      kicker('k4', '14', 'Kicker L', 'L', 490, 11),
+      kicker('k5', '15', 'Kicker M', 'M', 560, 11),
+      // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
+      kicker('k6', '16', 'XXL Kicker', 'XXL', 655),
+      box('b1', '17', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),
+      // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
+      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
+      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7),
+      kicker('k9', '20', 'Mega Kicker', 'MEGA', 960),
+      kicker('k10', '21', 'Mega Kicker', 'MEGA', 1100),
+      kicker('k11', '22', 'Mega Kicker', 'MEGA', 1240),
     ],
   },
 ];

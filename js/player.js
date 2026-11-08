@@ -770,7 +770,7 @@ function skiMaterial(tint) {
 }
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = 'assets/models/rider_skin1.glb') {
+export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
   // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
@@ -794,7 +794,6 @@ export async function loadRiderModel(url = 'assets/models/rider_skin1.glb') {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  if (mixamo && model.userData.mask) baggyClothes(model, model.userData.mask);
   riderModel = model;
 }
 
@@ -922,7 +921,7 @@ const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'f
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = [1, 0.2869, 0.0621, 0.1981, 0.011, 0.0044, 0.426, 0.9387, 0.5088, 0.0755, 0.943]; // rider_skin1.glb (tools/meshy/build_mask_teal.py)
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42]; // rider_rookie.glb
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -1275,14 +1274,14 @@ function attachMixamo(rig) {
 
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
-  const LEG_K = 0.92;
+  const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
   const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
-  rig.head.scale.setScalar(1.05);
+  rig.head.scale.setScalar(1);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];
@@ -1886,7 +1885,7 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
-const HIP_SPREAD = 0;     // Beine nicht kippen (Breite kommt aus STANCE_WIDEN)
+const HIP_SPREAD = 0.05; // rad je Bein nach aussen (wie beim Fahrer vom Morgen)
 
 
 export function applyPose(rig, p) {
@@ -2848,6 +2847,16 @@ export class Player {
 
       this.state = 'rail';
       this.rail = r;
+      // breite Box: seitlich dort bleiben, wo man aufkommt (nicht zur Mitte ziehen)
+      {
+        const w = (r.feature && r.feature.width) || 0;
+        const nx = -r.dir.z;
+        const nz = r.dir.x;
+        const nl = Math.hypot(nx, nz) || 1;
+        const off = ((this.pos.x - px) * nx + (this.pos.z - pz) * nz) / nl;
+        const lim = Math.max(0, w / 2 - 0.45);
+        this.railOff = r.kind === 'box' && w > 2 ? Math.max(-lim, Math.min(lim, off)) : 0;
+      }
       this.railHopY = 0;
       this.railHopV = 0;
       this.railS = Math.max(0, s);
@@ -2970,6 +2979,11 @@ export class Player {
       }
     }
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
+    if (this.railOff) {
+      const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
+      this.pos.x += (-r.dir.z / nl) * this.railOff;
+      this.pos.z += (r.dir.x / nl) * this.railOff;
+    }
     this.pos.y += this.railHopY || 0;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
     this.vel.y += this.railHopV || 0;
@@ -3076,6 +3090,26 @@ export class Player {
       } else {
         impact = Math.hypot(this.vel.x, this.vel.z);
         this.pos.x = px; this.pos.z = pz; this.vel.x = 0; this.vel.z = 0;
+      }
+    }
+    // Bauminseln: Stämme stehen im Kern der Insel – abprallen, frontal Sturz
+    for (const is of LINE.islands || []) {
+      const cx = this.park.centerX(is.d) + is.x;
+      const cz = -is.d;
+      const rad = is.r * 0.62 + 0.3;
+      let dx = this.pos.x - cx;
+      let dz = this.pos.z - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist >= rad || dist < 1e-4) continue;
+      dx /= dist; dz /= dist;
+      this.pos.x = cx + dx * rad;
+      this.pos.z = cz + dz * rad;
+      // abprallen und entlang gleiten (kein Sturz: man soll vorbei, nicht hängen bleiben)
+      const vn = this.vel.x * dx + this.vel.z * dz;
+      if (vn < 0) {
+        this.vel.x -= dx * vn * 1.3;
+        this.vel.z -= dz * vn * 1.3;
+        this.vel.multiplyScalar(0.92);
       }
     }
     // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
