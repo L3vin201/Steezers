@@ -25,6 +25,7 @@ import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
+import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { initAdvent } from './advent.js';
 
@@ -265,6 +266,7 @@ async function boot() {
   let selectLine = () => {};
   let frameCamera = () => {};
   let applyResolution = () => {};
+  let vexport = null;   // Video-Export (Replay → MP4)
 
   // Im Menü ist die Szene unscharf: dann reicht eine geringere Auflösung
   const setMenuLook = (on) => {
@@ -426,6 +428,10 @@ async function boot() {
       menu.openResults(results);
     },
   });
+
+  // Replay als Video in voller Qualität (Bild für Bild, MP4)
+  vexport = new VideoExport({ renderer, post, camera, canvas, restore: () => { applyResolution(); frameCamera(); } });
+  game.replay.exporter = vexport;
 
   // Party: die anderen Fahrer im Park + Live-Board im HUD
   const remotes = new RemoteRiders(scene);
@@ -660,7 +666,9 @@ async function boot() {
 
   function frame(now) {
     const realDt = Math.max(0, (now - last) / 1000);
-    const dt = Math.min(0.05, realDt);
+    // Video-Export: feste Zeit pro Bild (30 fps), egal wie schnell das Gerät rendert
+    const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
+    const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, realDt);
     last = now;
     elapsed += dt;
 
@@ -670,7 +678,7 @@ async function boot() {
     let fade;
     if (mode === 'game') {
       if (game.replay.active) {
-        game.replay.update(dt, camera);
+        if (!(vexport && vexport.active) || exportStep) game.replay.update(dt, camera);
       } else if (!game.paused) {
         const controls = input.gameControls();
         if (controls.pause && !menu.busy && menu.inGame) {
@@ -732,15 +740,18 @@ async function boot() {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
-    applyPendingResolution();
+    if (!(vexport && vexport.active)) applyPendingResolution();
     if (!hidden3d) post.render(dt);
+    if (exportStep) vexport.capture();
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
     updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);
     input.endFrame();
     endTouchFrame();
 
-    autoQuality(realDt);
-    dynamicResolution(realDt);
+    if (!(vexport && vexport.active)) {
+      autoQuality(realDt);
+      dynamicResolution(realDt);
+    }
 
     // FPS-Anzeige
     fpsFrames++;
