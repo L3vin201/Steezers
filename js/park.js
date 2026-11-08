@@ -235,7 +235,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
-    steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null,
+    steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -1314,6 +1314,40 @@ function kickerMound(f, mats, colliders) {
   m.userData.feature = f;
   colliders.push(m);
   return m;
+}
+
+/**
+ * Farbige Tore über dem Eingang jeder Line (Schwierigkeit wie im Skigebiet:
+ * blau, rot, schwarz). Zwei Pfosten, oben ein Banner in der Farbe mit weissem
+ * Rand – keine Schrift. Man fährt darunter durch (keine Kollision).
+ */
+function buildLaneSigns(signs) {
+  const group = new THREE.Group();
+  const post = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.6, metalness: 0.3 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.7 });
+  for (const sg of signs) {
+    const col = new THREE.MeshStandardMaterial({ color: sg.color, roughness: 0.55 });
+    const d = sg.d;
+    const cx = centerX(d) + sg.x;
+    const w = sg.w || 8;
+    const yb = baseHeight(d);
+    const H = 4.2;
+    for (const sx of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, H + 0.5, 10), post);
+      p.position.set(cx + sx * w / 2, yb + (H + 0.5) / 2 - 0.5, -d);
+      p.castShadow = true;
+      group.add(p);
+    }
+    // Banner: weisser Rahmen, farbige Fläche (beidseitig sichtbar)
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 1.25, 0.12), white);
+    frame.position.set(cx, yb + H - 0.55, -d);
+    frame.castShadow = true;
+    group.add(frame);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.95, 0.16), col);
+    panel.position.copy(frame.position);
+    group.add(panel);
+  }
+  return group;
 }
 
 /** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
@@ -2865,6 +2899,7 @@ export function buildPark(scene, quality) {
     root.add(trees);
     root.add(buildRocks(lift));
     root.add(buildPoles(lift));
+    if (LINE.laneSigns) root.add(buildLaneSigns(LINE.laneSigns));
     lampSpots = [];
     if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
     lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;

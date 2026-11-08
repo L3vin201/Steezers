@@ -194,6 +194,61 @@ export const LINES = [
       kicker('k11', '20', 'Mega Kicker', 'MEGA', 1240),
     ],
   },
+  {
+    // Big-Air-Park über der Baumgrenze bei Sonnenuntergang: Start vom Turm,
+    // Warm-up, drei Lines nach Schwierigkeit (blau/rot/schwarz), Step-down,
+    // zwei Mega-Kicker und der Giant als Big Air vor dem Ziel
+    id: 'skyline',
+    num: '02',
+    name: 'Skyline',
+    mood: 'sunset',
+    style: 'Big air park',
+    level: 'Hard',
+    alt: 2680,
+    desc: 'Open big air park above the tree line at sunset: drop in from the start tower, pick your line – blue, red or black – then a step-down, two mega kickers and the giant big air to the finish.',
+    width: 30,
+    slope: 0.22,
+    curve: [[18, 760, 0.3]],
+    sides: 'open',
+    lift: -1,
+    finish: 1110,
+    end: 1200,
+    // steiler Drop-in vom Startturm, flacher Warm-up, Step-down (Gelände bricht ab)
+    steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [586, 628, 0.58, 4]],
+    // die drei Lines brauchen Platz
+    wide: [[175, 505, 31, 25]],
+    // Schneewälle zwischen den Lines
+    dividers: [-10.5, 8.5],
+    // farbige Tore über dem Eingang jeder Line
+    laneSigns: [
+      { x: -19, d: 205, w: 13, color: 0x2463d6 },
+      { x: -2, d: 205, w: 15, color: 0xd6342b },
+      { x: 19, d: 205, w: 16, color: 0x16181c },
+    ],
+    features: [
+      // --- Warm-up
+      kicker('s1', '01', 'Warm-up S', 'S', 120, -8),
+      kicker('s2', '02', 'Warm-up S', 'S', 120, 8),
+      // --- Blaue Line (links)
+      kicker('b1', '03', 'Blue S', 'S', 250, -19),
+      kicker('b2', '04', 'Blue M', 'M', 345, -19),
+      kicker('b3', '05', 'Blue M', 'M', 440, -19),
+      // --- Rote Line (Mitte)
+      kicker('r1', '06', 'Red M', 'M', 250, -2),
+      kicker('r2', '07', 'Red L', 'L', 345, -2),
+      kicker('r3', '08', 'Red L', 'L', 440, -2),
+      // --- Schwarze Line (rechts)
+      kicker('k1', '09', 'Black XL', 'XL', 250, 19),
+      kicker('k2', '10', 'Black XL', 'XL', 345, 19),
+      kicker('k3', '11', 'Black XXL', 'XXL', 440, 19),
+      // --- zusammen: Step-down (hinter dem Kicker bricht das Gelände ab)
+      kicker('sd', '12', 'Step-down', 'L', 580),
+      // --- Finale: zwei Mega-Kicker, dann der Giant
+      kicker('m1', '13', 'Mega Kicker', 'MEGA', 720),
+      kicker('m2', '14', 'Mega Kicker', 'MEGA', 830),
+      kicker('g1', '15', 'Giant Big Air', 'GIANT', 990),
+    ],
+  },
 ];
 
 // Eigene Parks (Park Builder, Community): zur Laufzeit registriert
