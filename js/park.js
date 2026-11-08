@@ -679,8 +679,19 @@ async function loadKickerMound(url) {
     zEnd = Math.min(zEnd, z);
     if (z < lipZ - L * 0.15 && P.getY(i) > peakY) { peakY = P.getY(i); peakZ = z; }
   }
+  // flaches Stück oben am Absprung (Plateau): vorne und hinten messen – es wird
+  // im Park weggelassen, sonst springt man flach ab
+  let lipFrontZ = lipZ;
+  let lipBackZ = lipZ;
+  for (let i = 0; i < P.count; i++) {
+    const z = P.getZ(i);
+    if (z > bb.max.z - L * 0.4 && Math.abs(P.getX(i) - cx) < (lb - la) / 2 && P.getY(i) > lipY - (lipY - y0) * 0.015) {
+      lipFrontZ = Math.max(lipFrontZ, z);
+      lipBackZ = Math.min(lipBackZ, z);
+    }
+  }
   return {
-    geo, y0, lipY, lipZ, cx, zEnd,
+    geo, y0, lipY, lipZ: lipBackZ, lipFrontZ, cx, zEnd,
     tableZ: peakZ,                                 // hier wird der Tisch verlängert (Kuppe, flach)
     rampHalf: Number.isFinite(la) ? (lb - la) / 2 : (xb - xa) / 2,
     hillL: cx - bb.min.x, hillR: bb.max.x - cx,   // Hügel links/rechts vom Absprung (ungleich)
@@ -1249,11 +1260,18 @@ function kickerMound(f, mats, colliders) {
   // Modells: der Tisch endet kurz vor der Stelle, wo man mit normalem Tempo landet
   const toTable = (K.lipZ - K.tableZ) * sc;
   const landLen = (K.tableZ - K.zEnd) * sc;
-  const flight = 13 + f.height * 1.3;                 // Flugweite mit normalem Tempo (Test-Fahrer)
-  const extra = Math.max(0, flight - landLen * 0.35 - toTable);
-  // kleine Kicker: Landung des Modells zu kurz für die Flugweite → etwas länger
-  const landK = Math.max(1, (flight + 6 - toTable - extra) / Math.max(1, landLen));
-  const dOf = (z) => (z >= K.tableZ ? f.lip + (K.lipZ - z) * sc : f.lip + toTable + extra + (K.tableZ - z) * sc * landK);
+  // Flugweite ohne Hocke (Test-Fahrer): der Tisch endet kurz davor, man landet
+  // gleich nach der Knuckle. Mit voller Hocke fliegt man bis ~1.8× so weit –
+  // so lang ist die Landung mindestens.
+  const flight = 13 + f.height * 1.3;
+  const extra = Math.max(0, flight - 4 - toTable);
+  const landK = Math.max(1, (flight * 1.8 + 5 - toTable - extra) / Math.max(1, landLen));
+  const dOf = (z) => {
+    if (z >= K.lipFrontZ) return f.lip + (K.lipFrontZ - z) * sc;   // Absprung bis zur Kante
+    if (z >= K.lipZ) return f.lip;                                 // flaches Stück an der Kante: weg
+    if (z >= K.tableZ) return f.lip + (K.lipZ - z) * sc;
+    return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
+  };
   // Hügel links und rechts vom Absprung gleich breit (der Absprung selbst bleibt)
   const half = (K.hillL + K.hillR) / 2;
   const rh = K.rampHalf * 1.05;

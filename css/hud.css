@@ -617,6 +617,9 @@ body.is-replay #ui { display: none !important; }
 .replay__chip.is-on { background: var(--snow); color: var(--ink); }
 .replay__chip--ghost { border: 1.5px solid rgba(242, 239, 232, .35); }
 .replay__chip--exit { margin-left: auto; background: var(--snow); color: var(--ink); }
+.replay__save { display: inline-flex; align-items: center; gap: 6px; }
+.replay.is-recording .replay__save { background: var(--signal); border-color: var(--signal); color: var(--snow); animation: rec-blink 1s steps(2) infinite; }
+@keyframes rec-blink { 50% { opacity: .65; } }
 .replay__chip--exit:hover { background: var(--signal); color: var(--snow); }
 .replay__keys { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(17, 17, 17, .72);
   font-size: 10px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }

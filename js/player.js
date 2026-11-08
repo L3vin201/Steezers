@@ -2829,7 +2829,7 @@ export class Player {
       // Füsse müssen auf Höhe der Oberkante sein (von oben kommend oder knapp darunter)
       // Bis ~60 cm unter der Oberkante wird man noch "hochgezogen" (vom Absprunghügel)
       const dy = this.pos.y - py;
-      if (dy < -0.62 || dy > 0.6) continue;
+      if (dy < (this.state === 'air' ? -0.75 : -0.62) || dy > 0.6) continue;
       if (this.state === 'air' && this.vel.y > 1.5 && dy < 0) continue;
       // Im Sprung erst im Fallen einrasten: so bleibt Zeit, vorher anzudrehen
       if (this.state === 'air' && this.vel.y > 0.6 && this.airTime < 0.45) continue;
@@ -3127,6 +3127,8 @@ export class Player {
       const qz = r.a.z + r.dir.z * s;
       // Rohr zwischen Füssen und Kopf? (darüber: Einrasten oder Drüberspringen)
       if (this.pos.y > qy - 0.08 || this.pos.y < qy - 1.7) continue;
+      // in der Luft knapp unter der Oberkante: keine Wand – man rastet ein
+      if (this.state === 'air' && this.pos.y > qy - 0.75) continue;
       const rad = (r.kind === 'tube' ? Math.max(0.2, (r.feature.width || 0.4) / 2) : 0.07) + 0.3;
       let dx = this.pos.x - qx;
       let dz = this.pos.z - qz;
@@ -3137,7 +3139,8 @@ export class Player {
       this.pos.z = qz + dz * rad;
       const vn = this.vel.x * dx + this.vel.z * dz;
       if (vn < 0) {
-        impact = Math.max(impact, -vn);
+        // in der Luft nur abprallen (kein Sturz „Too hard“), am Boden frontal: Sturz
+        if (this.state === 'ground') impact = Math.max(impact, -vn);
         this.vel.x -= dx * vn;
         this.vel.z -= dz * vn;
       }

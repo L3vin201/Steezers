@@ -221,6 +221,7 @@ export class Replay {
 
   stop() {
     if (!this.active) return;
+    if (this._rec) { this._recCancel = true; this._rec.stop(); }
     this.active = false;
     window.removeEventListener('keydown', this._onKey, true);
     this.ui.hidden = true;
@@ -244,7 +245,7 @@ export class Replay {
     const rate = SPEEDS[this.speedIdx];
     if (this.playing) {
       this.t = this._frameAt(this._timeOf(this.t) + dt * rate);
-      if (this.t >= this.count - 1) { this.t = this.count - 1; this.playing = false; this._render(); }
+      if (this.t >= this.count - 1) { this.t = this.count - 1; this.playing = false; this._render(); if (this._rec) this._rec.stop(); }
     }
     this._apply(this.t);
     this._updateCamera(dt, camera, rate);
@@ -343,6 +344,61 @@ export class Replay {
     if (used) { e.preventDefault(); e.stopPropagation(); }
   }
 
+  /**
+   * Replay als Video speichern: von vorne abspielen, das 3D-Bild (ohne Knöpfe)
+   * aufnehmen und am Ende herunterladen. MP4, wenn der Browser es kann, sonst WebM.
+   */
+  _record() {
+    if (this._rec) return;
+    const canvas = document.getElementById('scene');
+    if (!canvas || !canvas.captureStream || typeof MediaRecorder === 'undefined') {
+      this._saveLabel('Not supported');
+      return;
+    }
+    const types = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    const type = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+    const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    let rec;
+    try {
+      rec = new MediaRecorder(canvas.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
+    } catch (err) {
+      this._saveLabel('Not supported');
+      return;
+    }
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      this._rec = null;
+      this.ui.classList.remove('is-recording');
+      if (this._recCancel || !chunks.length) { this._recCancel = false; this._saveLabel('Video'); return; }
+      const blob = new Blob(chunks, { type: type || 'video/webm' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `steezers-replay.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this._saveLabel('Saved ✓');
+      setTimeout(() => this._saveLabel('Video'), 2500);
+    };
+    // von vorne, normale Geschwindigkeit
+    this.t = 0;
+    this.playing = true;
+    this._camInit = false;
+    this._recCancel = false;
+    this._rec = rec;
+    this.ui.classList.add('is-recording');
+    this._saveLabel('Recording…');
+    rec.start(500);
+    this._render();
+  }
+
+  _saveLabel(text) {
+    const l = this.ui && this.ui.querySelector('.replay__save-label');
+    if (l) l.textContent = text;
+  }
+
   _toggle() {
     if (!this.playing && this.t >= this.count - 1) this.t = 0;
     this.playing = !this.playing;
@@ -391,6 +447,7 @@ export class Replay {
         <div class="replay__group" role="group" aria-label="Camera">
           ${CAMS.map((c) => `<button class="replay__chip mono" data-r="cam" data-c="${c}" type="button">${CAM_LABEL[c]}</button>`).join('')}
         </div>
+        <button class="replay__chip replay__chip--ghost replay__save mono" data-r="save" type="button" title="Save the replay as a video file" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="replay__save-label">Video</span></button>
         <button class="replay__chip replay__chip--ghost mono" data-r="clean" type="button" title="Hide all buttons (H)">Hide UI</button>
         <button class="replay__chip replay__chip--exit mono" data-r="exit" type="button">Exit</button>
       </div>
@@ -411,6 +468,7 @@ export class Replay {
       else if (r === 'speed') { this.speedIdx = Number(b.dataset.i); this._render(); }
       else if (r === 'cam') this._setCam(b.dataset.c);
       else if (r === 'clean') document.body.classList.add('is-replay-clean');
+      else if (r === 'save') this._record();
       else if (r === 'exit') this.stop();
     });
     const bar = this._els.bar;
