@@ -365,7 +365,10 @@ function featureHeight(x, d, base) {
       // Kicker mit Modell: Hügel (Tisch waagrecht + Landung) gehört zum Gelände
       const c = kickerHill(f, d);
       if (c === -Infinity) continue;
-      const side = c - Math.max(0, ax - kickerHillHalf(f)) / MOUND_SLOPE;
+      // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
+      const hr = Math.max(0, c - base);
+      const out = Math.max(hr * MOUND_SLOPE, 0.06);
+      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax - kickerHillHalf(f)) / out) * (hr + 0.1);
       if (side > h) h = side;
       continue;
     }
@@ -581,7 +584,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           float piste = vPiste;
           float along = -vSnowWorld.z;
           float lane = floor(vPisteU / 4.8);
-          float ph = (vPisteU / 0.07) * 6.2832 + sin(along * 0.045 + lane * 1.7) * 1.2;
+          float ph = (vPisteU / 0.045) * 6.2832 + sin(along * 0.045 + lane * 1.7) * 0.8;
           float fade = 1.0 - smoothstep(0.6, 1.6, fwidth(ph));
           // Ableitung des Profils h = (0.5 + 0.5·cos)^0.55 → Neigung quer zur Piste
           float c = 0.5 + 0.5 * cos(ph);
@@ -593,7 +596,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           // Naht zwischen zwei Bahnen: flacher, weicher Wulst (beidseitig)
           float lp = fract(vPisteU / 4.8 + 0.5) - 0.5;
           float seamS = -lp / 0.012 * exp(-(lp * lp) / (0.012 * 0.012));
-          float k = piste * (0.3 * slope * fade + 0.12 * slope2 * fade2 + 0.18 * seamS);
+          float k = piste * (0.11 * slope * fade + 0.025 * slope2 * fade2 + 0.07 * seamS);
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
         }
@@ -1093,6 +1096,22 @@ function buildTerrain(mats) {
 // colorFn(part, i, segs) → THREE.Color für 'top' | 'side' | 'cap'
 // --------------------------------------------------------------------------
 
+// Profil der Seitenwände gebauter Features: [nach aussen (× spread), nach unten (× Höhe)]
+const SHARP_EDGE = [[0, 0], [0.15, 0.012], [0.3, 0.05], [0.55, 0.3], [0.8, 0.6], [1, 0.88], [1.4, 1.0], [2.2, 1.04]];
+const SOFT_EDGE = [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
+/** Höhe der Seitenwand: wie viel (Anteil der Höhe) ist man out × spread neben der Kante gefallen */
+function edgeDrop(P, x) {
+  if (x <= 0) return 0;
+  for (let i = 1; i < P.length; i++) {
+    if (x <= P[i][0]) {
+      const [x0, y0] = P[i - 1];
+      const [x1, y1] = P[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+  }
+  return 2;
+}
+
 function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false }) {
   // x: fester Wert oder Funktion von d (folgt der Pistenmitte)
   const xAt = typeof x === 'function' ? x : () => x;
@@ -1149,9 +1168,7 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
       // eine kleine Rundung in den Boden
       // runde Schulter, flachere Flanke, langer weicher Fuss ins Gelände
       // sharp: kantig geschnitten (Park-Kicker) – schmale Kante oben, gerade Wand, kurzer Fuss
-      const P = sharp
-        ? [[0, 0], [0.15, 0.012], [0.3, 0.05], [0.55, 0.3], [0.8, 0.6], [1, 0.88], [1.4, 1.0], [2.2, 1.04]]
-        : [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
+      const P = sharp ? SHARP_EDGE : SOFT_EDGE;
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
         const out = Math.max(sl.spread, sharp ? 0.06 : 0.25);
