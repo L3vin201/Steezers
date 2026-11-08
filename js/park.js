@@ -1273,8 +1273,8 @@ function kickerMound(f, mats, colliders) {
     return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
   };
   // Hügel links und rechts vom Absprung gleich breit (der Absprung selbst bleibt)
-  const half = (K.hillL + K.hillR) / 2;
   const rh = K.rampHalf * 1.05;
+  const half = Math.min((K.hillL + K.hillR) / 2, rh * 1.3);   // Hügel nur wenig breiter als der Absprung (Platz daneben)
   const xOf = (x) => {
     const u = x - K.cx;
     if (Math.abs(u) <= rh) return u;

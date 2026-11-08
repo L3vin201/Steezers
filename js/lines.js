@@ -178,11 +178,11 @@ export const LINES = [
       rail('r8', '08', 'Transfer B', 485, 14, -11, { ...MEGA_FAT, height: 0.75, noStep: true }),
       rail('r9', '09', 'Down Rail', 530, 18, -11, { ...MEGA_FAT, height: 1.2, drop: 0.6 }),
       // --- 2: rechts Kicker-Line
-      kicker('k2', '10', 'Kicker M', 'M', 330, 11),
-      kicker('k3', '11', 'Kicker L', 'L', 410, 11),
-      kicker('k4', '12', 'Kicker L', 'L', 490, 11),
+      kicker('k2', '10', 'Kicker M', 'M', 330, 12.5),
+      kicker('k3', '11', 'Kicker L', 'L', 410, 12.5),
+      kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
       // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
-      rail('r10', '13', 'Up Rail Drop', 545, 22, 11, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
+      rail('r10', '13', 'Up Rail Drop', 545, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
       // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
       kicker('k6', '14', 'XXL Kicker', 'XXL', 655),
       box('b1', '15', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),

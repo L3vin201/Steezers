@@ -3072,7 +3072,17 @@ export class Player {
     const top = feetY + 8;
     this._ray.set(this._tmp.set(x, top, z), DOWN);
     this._ray.far = 8 - 0.22;            // Stufen bis 22 cm fährt man hoch, alles darüber ist Wand
-    return this._ray.intersectObjects(this.park.colliders, false).length > 0;
+    const hits = this._ray.intersectObjects(this.park.colliders, false);
+    if (!hits.length) return false;
+    // in der Luft knapp unter der Oberkante einer Box/Tube: keine Wand – man rastet ein
+    if (this.state === 'air') {
+      return hits.some((h) => {
+        const f = h.object.userData.feature;
+        const jib = f && (f.type === 'box' || f.type === 'tube' || f.type === 'rail');
+        return !(jib && h.point.y < feetY + 0.75);
+      });
+    }
+    return true;
   }
 
   /**
