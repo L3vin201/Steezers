@@ -635,6 +635,7 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
+const KICKER_RAMP_STRETCH = 1.8;   // Absprung des Modells in die Länge ziehen: Kante ~33° statt ~50° (sonst fliegt man zu hoch)
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -1263,11 +1264,11 @@ function kickerMound(f, mats, colliders) {
   // Flugweite ohne Hocke (Test-Fahrer): der Tisch endet kurz davor, man landet
   // gleich nach der Knuckle. Mit voller Hocke fliegt man bis ~1.8× so weit –
   // so lang ist die Landung mindestens.
-  const flight = 13 + f.height * 1.3;
+  const flight = 18.5 + f.height * 1.9;   // gemessen (flache Kante, normales Tempo)
   const extra = Math.max(0, flight - 4 - toTable);
-  const landK = Math.max(1, (flight * 1.8 + 5 - toTable - extra) / Math.max(1, landLen));
+  const landK = Math.max(1, (flight * 1.7 + 5 - toTable - extra) / Math.max(1, landLen));
   const dOf = (z) => {
-    if (z >= K.lipFrontZ) return f.lip + (K.lipFrontZ - z) * sc;   // Absprung bis zur Kante
+    if (z >= K.lipFrontZ) return f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;   // Absprung (länger = flachere Kante)
     if (z >= K.lipZ) return f.lip;                                 // flaches Stück an der Kante: weg
     if (z >= K.tableZ) return f.lip + (K.lipZ - z) * sc;
     return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
