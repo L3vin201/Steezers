@@ -643,7 +643,7 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
-const KICKER_RAMP_STRETCH = 1.8;   // Absprung des Modells in die Länge ziehen: Kante ~33° statt ~50° (sonst fliegt man zu hoch)
+const KICKER_RAMP_STRETCH = 3.5;   // Absprung länger: zusammen mit dem Hügel (steigt bis zur Kante) ~33° an der Kante
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -1262,11 +1262,21 @@ function buildKicker(f, mats) {
  * Lip genau bei f.lip, Absprung in der Spurmitte; folgt Gelände und Pistenkurve.
  * Das Modell ist auch die feste Fläche für die Physik.
  */
+const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
+/** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
+function kickerRampScale(f) {
+  const K = KICKER_MOUND;
+  return (f.height * (1 - KICKER_HILL_H)) / (K.lipY - K.y0);
+}
 /** Länge des Absprungs aus dem Modell auf diesem Kicker (m) */
 function kickerRampLen(f) {
   const K = KICKER_MOUND;
-  const sc = f.height / (K.lipY - K.y0);
-  return (K.rampStartZ - K.lipFrontZ) * sc * KICKER_RAMP_STRETCH;
+  return (K.rampStartZ - K.lipFrontZ) * kickerRampScale(f) * KICKER_RAMP_STRETCH;
+}
+/** Oberfläche des Hügels in der Mitte (Boden unter dem Absprung) */
+function kickerHillY(f, d) {
+  const c = kickerHill(f, d);
+  return c === -Infinity ? baseHeight(d) : Math.max(baseHeight(d), c);
 }
 
 /**
@@ -1278,11 +1288,13 @@ function kickerRampLen(f) {
 function kickerHill(f, d) {
   const d0 = f.lip - kickerRampLen(f);
   if (d < d0) return -Infinity;
-  const yT = baseHeight(f.lip) + f.height - tableDrop(f);           // Tisch (waagrecht)
+  const yT = baseHeight(f.lip) + f.height * KICKER_HILL_H;           // Tisch (waagrecht)
   if (d < f.lip) {
+    // Hügel steigt mit dem Absprung an und wird genau an der Kante flach
+    // (Kante von Ansteigen zu Flach = Lip des Absprungs)
     const t = (d - d0) / (f.lip - d0);
     const b = baseHeight(d);
-    return b + (yT - b) * Math.pow(t, 2.2);                          // bleibt unter der Rampe
+    return b + (yT - b) * Math.pow(t, 1.8);
   }
   // Tisch endet ~5 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
   const dT = f.lip + Math.max(kickerGap(f), 7.5 + f.height * 1.5);
@@ -1297,7 +1309,7 @@ function kickerHill(f, d) {
   return y > baseHeight(d) ? y : -Infinity;
 }
 
-/** halbe Breite des Hügels: etwas breiter als der Absprung */
+/** halbe Breite des Hügels: deutlich breiter als der Absprung (der steht ganz darauf) */
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
   const sc = f.height / (K.lipY - K.y0);
@@ -1312,7 +1324,7 @@ function kickerHillHalf(f) {
  */
 function kickerMound(f, mats, colliders) {
   const K = KICKER_MOUND;
-  const sc = f.height / (K.lipY - K.y0);
+  const sc = kickerRampScale(f);
   const group = new THREE.Group();
   // --- Absprung: nur die Dreiecke der Rampe aus dem Modell
   const src = K.geo.index ? K.geo.toNonIndexed() : K.geo;
@@ -1326,7 +1338,7 @@ function kickerMound(f, mats, colliders) {
       // flaches Stück an der Kante weg, Rampe länger (flachere Kante)
       const d = z < K.lipFrontZ ? f.lip : f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
       const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc;
-      const y = baseHeight(d) + (SP.getY(i + k) - K.y0) * sc - 0.03;
+      const y = kickerHillY(f, d) + (SP.getY(i + k) - K.y0) * sc - 0.03;   // steht ganz auf dem Hügel
       pos.push(x, y, -d);
     }
   }
