@@ -358,8 +358,16 @@ function featureHeight(x, d, base) {
       if (t > 0) h = Math.max(h, base + t);
       continue;
     }
-    if (f.type !== 'kicker' || KICKER_MOUND) continue;   // mit Modell: Hügel ist ein festes Modell (Kollision per Strahl)
+    if (f.type !== 'kicker') continue;
     const ax = Math.abs(x - f.x);
+    if (KICKER_MOUND) {
+      // Kicker mit Modell: Hügel (Tisch waagrecht + Landung) gehört zum Gelände
+      const c = kickerHill(f, d);
+      if (c === -Infinity) continue;
+      const side = c - Math.max(0, ax - kickerHillHalf(f)) / MOUND_SLOPE;
+      if (side > h) h = side;
+      continue;
+    }
     const c = kickerBuild(f, d);
     if (c === -Infinity) continue;      // vor der Lip: nur die Rampe (eigenes Modell), daneben nichts
     // Tisch und Landung so breit wie die Rampe, kantige Wände
@@ -635,7 +643,6 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
-const KICKER_SIDE_STRETCH = 3;     // Hügel neben dem Absprung: Front weich in die Länge (glatt, auffahrbar)
 const KICKER_RAMP_STRETCH = 1.8;   // Absprung des Modells in die Länge ziehen: Kante ~33° statt ~50° (sonst fliegt man zu hoch)
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -693,7 +700,7 @@ async function loadKickerMound(url) {
     }
   }
   return {
-    geo, y0, lipY, lipZ: lipBackZ, lipFrontZ, cx, zEnd,
+    geo, y0, lipY, lipZ: lipBackZ, lipFrontZ, cx, zEnd, L, rampStartZ: bb.max.z,
     tableZ: peakZ,                                 // hier wird der Tisch verlängert (Kuppe, flach)
     rampHalf: Number.isFinite(la) ? (lb - la) / 2 : (xb - xa) / 2,
     hillL: cx - bb.min.x, hillR: bb.max.x - cx,   // Hügel links/rechts vom Absprung (ungleich)
@@ -1255,65 +1262,118 @@ function buildKicker(f, mats) {
  * Lip genau bei f.lip, Absprung in der Spurmitte; folgt Gelände und Pistenkurve.
  * Das Modell ist auch die feste Fläche für die Physik.
  */
+/** Länge des Absprungs aus dem Modell auf diesem Kicker (m) */
+function kickerRampLen(f) {
+  const K = KICKER_MOUND;
+  const sc = f.height / (K.lipY - K.y0);
+  return (K.rampStartZ - K.lipFrontZ) * sc * KICKER_RAMP_STRETCH;
+}
+
+/**
+ * Hügel unter und hinter dem Absprung (Skizze des Besitzers): beginnt mit dem
+ * Absprung und steigt mit ihm an, oben ein WAAGRECHTER Tisch (egal wie das
+ * Gelände darunter ist), etwas tiefer als die Kante; am Ende des Tisches die
+ * Landung bis aufs Gelände. Absolute Höhe in der Mitte, oder -Infinity.
+ */
+function kickerHill(f, d) {
+  const d0 = f.lip - kickerRampLen(f);
+  if (d < d0) return -Infinity;
+  const yT = baseHeight(f.lip) + f.height - tableDrop(f);           // Tisch (waagrecht)
+  if (d < f.lip) {
+    const t = (d - d0) / (f.lip - d0);
+    const b = baseHeight(d);
+    return b + (yT - b) * Math.pow(t, 2.2);                          // bleibt unter der Rampe
+  }
+  // Tisch endet ~5 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
+  const dT = f.lip + Math.max(kickerGap(f), 7.5 + f.height * 1.5);
+  if (d <= dT) return yT;
+  // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
+  // Piste darunter, sonst käme sie nie unten an
+  const k = d - dT;
+  const kn = f.knuckle || KNUCKLE;
+  const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
+  const land = Math.max(0.35, s + 0.25);   // etwas flacher, dafür lang genug auch für Sprünge mit Hocke
+  const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
+  return y > baseHeight(d) ? y : -Infinity;
+}
+
+/** halbe Breite des Hügels: etwas breiter als der Absprung */
+function kickerHillHalf(f) {
+  const K = KICKER_MOUND;
+  const sc = f.height / (K.lipY - K.y0);
+  return K.rampHalf * sc * 1.5;
+}
+
+/**
+ * Kicker mit dem Modell des Besitzers: Absprung aus dem Modell (Form wie
+ * modelliert, Kante abgeflacht wie abgemacht), gleichmässig auf die
+ * Kickerhöhe skaliert, steht auf der Piste. Der Hügel (kickerHill) ist eigener
+ * Schnee mit weichen Flanken und gehört zum Gelände (Physik).
+ */
 function kickerMound(f, mats, colliders) {
   const K = KICKER_MOUND;
   const sc = f.height / (K.lipY - K.y0);
-  // Tisch oben verlängern (an der flachen Kuppe), Landung behält die Neigung des
-  // Modells: der Tisch endet kurz vor der Stelle, wo man mit normalem Tempo landet
-  const toTable = (K.lipZ - K.tableZ) * sc;
-  const landLen = (K.tableZ - K.zEnd) * sc;
-  // Flugweite ohne Hocke (Test-Fahrer): der Tisch endet kurz davor, man landet
-  // gleich nach der Knuckle. Mit voller Hocke fliegt man bis ~1.8× so weit –
-  // so lang ist die Landung mindestens.
-  const flight = 18.5 + f.height * 1.9;   // gemessen (flache Kante, normales Tempo)
-  const extra = Math.max(0, flight - 4 - toTable);
-  const landK = Math.max(1, (flight * 1.7 + 5 - toTable - extra) / Math.max(1, landLen));
-  const dOf = (z, ramp) => {
-    if (z < K.tableZ) return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
-    if (z < K.lipZ) return f.lip + (K.lipZ - z) * sc;
-    if (ramp) {
-      // Absprung: flaches Stück an der Kante weg, Rampe länger (flachere Kante)
-      if (z < K.lipFrontZ) return f.lip;
-      return f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
+  const group = new THREE.Group();
+  // --- Absprung: nur die Dreiecke der Rampe aus dem Modell
+  const src = K.geo.index ? K.geo.toNonIndexed() : K.geo;
+  const SP = src.attributes.position;
+  const inRamp = (i) => SP.getZ(i) >= K.lipZ - K.L * 0.02 && Math.abs(SP.getX(i) - K.cx) <= K.rampHalf * 1.05;
+  const pos = [];
+  for (let i = 0; i < SP.count; i += 3) {
+    if (!(inRamp(i) && inRamp(i + 1) && inRamp(i + 2))) continue;
+    for (let k = 0; k < 3; k++) {
+      const z = SP.getZ(i + k);
+      // flaches Stück an der Kante weg, Rampe länger (flachere Kante)
+      const d = z < K.lipFrontZ ? f.lip : f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
+      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc;
+      const y = baseHeight(d) + (SP.getY(i + k) - K.y0) * sc - 0.03;
+      pos.push(x, y, -d);
     }
-    // Hügel neben dem Absprung: vorne weich und glatt ansteigend (auffahrbar)
-    return f.lip + (K.lipZ - z) * sc * KICKER_SIDE_STRETCH;
-  };
-  // Hügel links und rechts vom Absprung gleich breit (der Absprung selbst bleibt)
-  const rh = K.rampHalf * 1.05;
-  const half = Math.min((K.hillL + K.hillR) / 2, rh * 1.5);   // Hügel nur wenig breiter als der Absprung (Platz daneben)
-  const xOf = (x) => {
-    const u = x - K.cx;
-    if (Math.abs(u) <= rh) return u;
-    const side = u < 0 ? K.hillL : K.hillR;
-    return Math.sign(u) * (rh + (Math.abs(u) - rh) * (half - rh) / Math.max(1e-4, side - rh));
-  };
-  const g = K.geo.clone();
-  const P = g.attributes.position;
-  for (let i = 0; i < P.count; i++) {
-    const d = dOf(P.getZ(i), Math.abs(P.getX(i) - K.cx) <= K.rampHalf * 1.02);
-    const x = centerX(d) + f.x + xOf(P.getX(i)) * sc;
-    const y = baseHeight(d) + (P.getY(i) - K.y0) * sc - 0.03;
-    P.setXYZ(i, x, y, -d);
   }
-  // eigene Schnee-Oberfläche (wie die übrigen gebauten Features): Farbe + Kachelung in Weltmetern
-  const uv = new Float32Array(P.count * 2);
-  const col = new Float32Array(P.count * 3);
-  for (let i = 0; i < P.count; i++) {
-    uv[i * 2] = P.getX(i) / 3;
-    uv[i * 2 + 1] = P.getZ(i) / 3;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const n = pos.length / 3;
+  const uv = new Float32Array(n * 2);
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    uv[i * 2] = pos[i * 3] / 3;
+    uv[i * 2 + 1] = pos[i * 3 + 2] / 3;
     col[i * 3] = FEATURE_SNOW.r; col[i * 3 + 1] = FEATURE_SNOW.g; col[i * 3 + 2] = FEATURE_SNOW.b;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeBoundingBox();
+  g.computeVertexNormals();
   g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mats.shaped);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  m.userData.feature = f;
-  colliders.push(m);
-  return m;
+  const ramp = new THREE.Mesh(g, mats.shaped);
+  ramp.castShadow = true;
+  ramp.receiveShadow = true;
+  ramp.userData.feature = f;
+  group.add(ramp);
+  colliders.push(ramp);
+  // --- Hügel: Tisch waagrecht, Landung bis aufs Gelände (gleiche Form wie die Physik)
+  const d0 = f.lip - kickerRampLen(f);
+  let dE = f.lip + 5;
+  while (dE < f.lip + 200 && kickerHill(f, dE) !== -Infinity) dE += 0.5;
+  const L = dE - d0;
+  const hill = new THREE.Mesh(rampGeometry({
+    dStart: d0,
+    length: L,
+    width: kickerHillHalf(f) * 2,
+    x: (d) => centerX(d) + f.x,
+    segs: Math.max(24, Math.ceil(L * 1.4)),
+    profileFn: (t) => {
+      const d = d0 + t * L;
+      const c = kickerHill(f, d);
+      return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.04;
+    },
+    colorFn: () => FEATURE_SNOW,
+    sideSlope: MOUND_SLOPE,
+    sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
+  }), mats.shaped);
+  hill.castShadow = true;
+  hill.receiveShadow = true;
+  group.add(hill);
+  return group;
 }
 
 /**
