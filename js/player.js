@@ -2523,7 +2523,10 @@ export class Player {
       // Pops (kurze Flugzeit): Drehung läuft schneller an
       const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
       const max = cap * (1 + 0.2 * this._windup);
-      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
+      // Stick/Touch: schon bei gut halbem Ausschlag volle Drehung (auf dem Handy
+      // schiebt man den Daumen selten bis an den Rand); Tasten sind ohnehin ±1
+      const sIn = Math.sign(steerIn) * Math.min(1, Math.abs(steerIn) * 1.8);
+      this.spinVel = approach(this.spinVel, -sIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else if (this._spinGoal != null) {
       // Pop-Begrenzung: genau auf der erlaubten Stellung stoppen
@@ -2554,7 +2557,8 @@ export class Player {
     if (flipAgainst) {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
     } else if (pitchIn !== 0 && !flipTooLate) {
-      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
+      // wie beim Spin: gut halber Ausschlag = volle Flip-Geschwindigkeit
+      this.flipVel = approach(this.flipVel, Math.sign(pitchIn) * Math.min(1, Math.abs(pitchIn) * 1.8) * T.flipMax, T.flipAccel * dt);
       this._flipGoal = null;
     } else if (this.airTime > 0.06) {
       // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
