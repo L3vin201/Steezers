@@ -635,7 +635,6 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
-const KICKER_LAND_END = 34;   // Landung reicht bis so weit hinter die Lip (m)
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -680,7 +679,12 @@ async function loadKickerMound(url) {
     zEnd = Math.min(zEnd, z);
     if (z < lipZ - L * 0.15 && P.getY(i) > peakY) { peakY = P.getY(i); peakZ = z; }
   }
-  return { geo, y0, lipY, lipZ, cx, knuckleZ: peakZ - L * 0.06, zEnd };
+  return {
+    geo, y0, lipY, lipZ, cx, zEnd,
+    tableZ: peakZ,                                 // hier wird der Tisch verlängert (Kuppe, flach)
+    rampHalf: Number.isFinite(la) ? (lb - la) / 2 : (xb - xa) / 2,
+    hillL: cx - bb.min.x, hillR: bb.max.x - cx,   // Hügel links/rechts vom Absprung (ungleich)
+  };
 }
 async function loadJibParts(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1241,17 +1245,29 @@ function buildKicker(f, mats) {
 function kickerMound(f, mats, colliders) {
   const K = KICKER_MOUND;
   const sc = f.height / (K.lipY - K.y0);
-  // Landung (hinter der Knuckle) in die Länge ziehen, bis ~34 m hinter die Lip:
-  // dort landet man mit dem normalen Tempo. Absprung und Kuppe bleiben wie modelliert.
-  const toKnuckle = (K.lipZ - K.knuckleZ) * sc;
-  const landLen = (K.knuckleZ - K.zEnd) * sc;
-  const stretch = Math.max(1, (KICKER_LAND_END - toKnuckle) / Math.max(1, landLen));
-  const dOf = (z) => (z >= K.knuckleZ ? f.lip + (K.lipZ - z) * sc : f.lip + toKnuckle + (K.knuckleZ - z) * sc * stretch);
+  // Tisch oben verlängern (an der flachen Kuppe), Landung behält die Neigung des
+  // Modells: der Tisch endet kurz vor der Stelle, wo man mit normalem Tempo landet
+  const toTable = (K.lipZ - K.tableZ) * sc;
+  const landLen = (K.tableZ - K.zEnd) * sc;
+  const flight = 13 + f.height * 1.3;                 // Flugweite mit normalem Tempo (Test-Fahrer)
+  const extra = Math.max(0, flight - landLen * 0.35 - toTable);
+  // kleine Kicker: Landung des Modells zu kurz für die Flugweite → etwas länger
+  const landK = Math.max(1, (flight + 6 - toTable - extra) / Math.max(1, landLen));
+  const dOf = (z) => (z >= K.tableZ ? f.lip + (K.lipZ - z) * sc : f.lip + toTable + extra + (K.tableZ - z) * sc * landK);
+  // Hügel links und rechts vom Absprung gleich breit (der Absprung selbst bleibt)
+  const half = (K.hillL + K.hillR) / 2;
+  const rh = K.rampHalf * 1.05;
+  const xOf = (x) => {
+    const u = x - K.cx;
+    if (Math.abs(u) <= rh) return u;
+    const side = u < 0 ? K.hillL : K.hillR;
+    return Math.sign(u) * (rh + (Math.abs(u) - rh) * (half - rh) / Math.max(1e-4, side - rh));
+  };
   const g = K.geo.clone();
   const P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
     const d = dOf(P.getZ(i));
-    const x = centerX(d) + f.x + (P.getX(i) - K.cx) * sc;
+    const x = centerX(d) + f.x + xOf(P.getX(i)) * sc;
     const y = baseHeight(d) + (P.getY(i) - K.y0) * sc - 0.03;
     P.setXYZ(i, x, y, -d);
   }
