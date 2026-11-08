@@ -635,6 +635,7 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
+const KICKER_SIDE_STRETCH = 3;     // Hügel neben dem Absprung: Front weich in die Länge (glatt, auffahrbar)
 const KICKER_RAMP_STRETCH = 1.8;   // Absprung des Modells in die Länge ziehen: Kante ~33° statt ~50° (sonst fliegt man zu hoch)
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1267,15 +1268,20 @@ function kickerMound(f, mats, colliders) {
   const flight = 18.5 + f.height * 1.9;   // gemessen (flache Kante, normales Tempo)
   const extra = Math.max(0, flight - 4 - toTable);
   const landK = Math.max(1, (flight * 1.7 + 5 - toTable - extra) / Math.max(1, landLen));
-  const dOf = (z) => {
-    if (z >= K.lipFrontZ) return f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;   // Absprung (länger = flachere Kante)
-    if (z >= K.lipZ) return f.lip;                                 // flaches Stück an der Kante: weg
-    if (z >= K.tableZ) return f.lip + (K.lipZ - z) * sc;
-    return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
+  const dOf = (z, ramp) => {
+    if (z < K.tableZ) return f.lip + toTable + extra + (K.tableZ - z) * sc * landK;
+    if (z < K.lipZ) return f.lip + (K.lipZ - z) * sc;
+    if (ramp) {
+      // Absprung: flaches Stück an der Kante weg, Rampe länger (flachere Kante)
+      if (z < K.lipFrontZ) return f.lip;
+      return f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
+    }
+    // Hügel neben dem Absprung: vorne weich und glatt ansteigend (auffahrbar)
+    return f.lip + (K.lipZ - z) * sc * KICKER_SIDE_STRETCH;
   };
   // Hügel links und rechts vom Absprung gleich breit (der Absprung selbst bleibt)
   const rh = K.rampHalf * 1.05;
-  const half = Math.min((K.hillL + K.hillR) / 2, rh * 1.3);   // Hügel nur wenig breiter als der Absprung (Platz daneben)
+  const half = Math.min((K.hillL + K.hillR) / 2, rh * 1.5);   // Hügel nur wenig breiter als der Absprung (Platz daneben)
   const xOf = (x) => {
     const u = x - K.cx;
     if (Math.abs(u) <= rh) return u;
@@ -1285,7 +1291,7 @@ function kickerMound(f, mats, colliders) {
   const g = K.geo.clone();
   const P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
-    const d = dOf(P.getZ(i));
+    const d = dOf(P.getZ(i), Math.abs(P.getX(i) - K.cx) <= K.rampHalf * 1.02);
     const x = centerX(d) + f.x + xOf(P.getX(i)) * sc;
     const y = baseHeight(d) + (P.getY(i) - K.y0) * sc - 0.03;
     P.setXYZ(i, x, y, -d);
