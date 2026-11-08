@@ -1854,24 +1854,27 @@ function polePose(t, target) {
 // Die greifende Hand setzt die IK an den Ski; hier zählen Körper, Beine und
 // der freie Arm (Stil-Geste). TWEAK kommt mit der Haltedauer dazu.
 const GRAB_POSES = {
-  // rechte Hand an die Aussenkante des linken Ski vor der Bindung, Knie hoch, linker Arm weit raus
-  mute:   { poleOff: -0.95, tuckLegs: 1.45, lean: 0.6, twist: 0.35, skiPitch: 0.12, rsx: 1.0, rsz: -0.3, rel: 0.4, lsx: -0.35, lsz: -1.35, lel: 0.25 },
-  // rechte Hand an den rechten Ski unter dem Schuh, kompakt, linker Arm seitlich
-  safety: { poleOff: -0.95, tuckLegs: 1.5, lean: 0.65, twist: -0.15, rsx: 0.6, rsz: 0.2, rel: 0.4, lsx: 0.35, lsz: -1.25, lel: 0.2 },
-  // linke Hand an die Spitze des rechten Ski, Ski nach hinten gezogen, rechter Arm hoch
-  japan:  { poleOff: -0.95, tuckLegs: 1.3, lean: 0.75, twist: -0.4, legBack: 0.5, lsx: 1.0, lsz: 0.3, rel: 0.25, rsx: 1.7, rsz: 0.9, lel: 0.4 },
-  // rechte Hand ans Ende des rechten Ski, Spitzen nach unten, linker Arm nach vorne
-  tail:   { poleOff: -0.95, tuckLegs: 1.3, lean: 0.5, twist: 0.5, skiPitch: -0.6, legBack: -0.2, rsx: -0.5, rsz: 0.3, rel: 0.2, lsx: 1.15, lsz: -0.7, lel: 0.2 },
+  // Stil wie bei echten Freeskiern: Oberkörper eher aufrecht, Knie zur Brust,
+  // der Ski kommt zur Hand; der freie Arm locker zur Seite/hinten, Stöcke
+  // zeigen nach hinten-unten (nicht nach oben)
+  // Mute: rechte Hand an die Aussenkante des linken Ski vor der Bindung, linker Arm seitlich raus
+  mute:   { poleOff: -1.5, tuckLegs: 1.5, lean: 0.08, twist: 0.3, skiPitch: 0.1, rsx: 0.9, rsz: -0.25, rel: 0.35, lsx: -0.15, lsz: -0.75, lel: 0.3 },
+  // Safety: rechte Hand an den rechten Ski unter dem Schuh, kompakt, linker Arm seitlich tief
+  safety: { poleOff: -1.5, tuckLegs: 1.55, lean: 0.1, twist: -0.12, rsx: 0.55, rsz: 0.2, rel: 0.35, lsx: -0.15, lsz: -0.7, lel: 0.3 },
+  // Japan: linke Hand an die Spitze des rechten Ski, Ski hinter den Körper gezogen, rechter Arm hoch-hinten
+  japan:  { poleOff: -1.4, tuckLegs: 1.25, lean: 0.38, twist: -0.35, legBack: 0.75, skiPitch: 0.25, lsx: 0.9, lsz: 0.25, lel: 0.3, rsx: -0.2, rsz: 1.25, rel: 0.35 },
+  // Tail: rechte Hand ans Ende des rechten Ski, Spitzen leicht nach unten, linker Arm nach vorne
+  tail:   { poleOff: -1.45, tuckLegs: 1.35, lean: 0.3, twist: 0.4, skiPitch: -0.28, legBack: -0.05, rsx: -0.4, rsz: 0.3, rel: 0.2, lsx: 0.95, lsz: -0.55, lel: 0.25 },
   // Iron Cross: Spitzen gekreuzt, rechte Hand an die Kreuzung, linker Arm hinten raus
-  cross:  { poleOff: -0.95, tuckLegs: 1.35, lean: 0.7, cross: 1, skiPitch: 0.25, twist: 0.15, rsx: 1.1, rsz: -0.2, rel: 0.5, lsx: -0.4, lsz: -1.25, lel: 0.2 },
+  cross:  { poleOff: -1.5, tuckLegs: 1.35, lean: 0.12, cross: 1, skiPitch: 0.2, twist: 0.12, rsx: 1.0, rsz: -0.2, rel: 0.45, lsx: -0.3, lsz: -0.75, lel: 0.25 },
 };
 // Tweak: je länger gehalten, desto mehr (voll nach ~0.6 s)
 const GRAB_TWEAK = {
-  mute: { twist: 0.3, edge: 0.4, skiPitch: 0.15 },
-  safety: { skiPitch: 0.35, twist: -0.2, edge: -0.2 },
-  japan: { legBack: 0.4, twist: -0.25, edge: -0.35 },
-  tail: { skiPitch: -0.2, twist: 0.25 },
-  cross: { cross: 0.25, skiPitch: 0.2, lean: 0.1 },
+  mute: { twist: 0.25, edge: 0.45, skiPitch: 0.12 },
+  safety: { skiPitch: 0.3, twist: -0.18, edge: -0.25 },
+  japan: { legBack: 0.3, twist: -0.2, edge: -0.4, skiPitch: 0.15 },
+  tail: { skiPitch: -0.12, twist: 0.2, edge: 0.2 },
+  cross: { cross: 0.25, skiPitch: 0.15 },
 };
 
 // Wo die Hand den Ski greift: Hand, Ski und Punkt auf dem Ski (x nach aussen
