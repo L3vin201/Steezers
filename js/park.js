@@ -236,6 +236,7 @@ export function setLine(def) {
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
+    corduroy: def.corduroy !== false,
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -533,32 +534,27 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
   mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? 'snow-shaped' : 'snow-plain');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nvarying float vPiste;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPiste = pisteMask;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nattribute float pisteU;\nvarying float vPiste;\nvarying float vPisteU;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPiste = pisteMask;\nvPisteU = pisteU;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vSnowWorld;
         varying float vPiste;
+        varying float vPisteU;
         float snowHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec3 w = vSnowWorld;
           ${corduroy ? `
-          // Kordsamt: feine Rillen längs der Fahrtrichtung + breite Bahnen der Pistenmaschine
-          float piste = vPiste; // vom Gelände: 1 auf der präparierten Piste
-          // feine Rillen (ca. 4 cm), blenden aus, sobald sie kleiner als ein Pixel werden
-          float ph = w.x * 157.0 + sin(w.z * 0.05) * 6.0;
-          float fade = 1.0 - smoothstep(0.35, 1.2, fwidth(ph));
-          float ridge = 0.5 + 0.5 * sin(ph);
-          // Bahnen der Pistenmaschine (ca. 4.5 m) mit leichter Kante dazwischen
-          float lp = fract(w.x / 4.5 + sin(w.z * 0.013) * 0.4);
-          float seam = smoothstep(0.93, 0.985, lp) * (1.0 - smoothstep(0.985, 1.0, lp));
-          // gröbere Rillen (ca. 12 cm) mit schmalen dunklen Furchen: bleiben
-          // auch in einigen Metern Entfernung sichtbar (wie frisch präpariert)
-          float ph2 = w.x * 52.0 + sin(w.z * 0.05) * 2.0;
-          float fade2 = 1.0 - smoothstep(0.45, 1.8, fwidth(ph2));
-          float groove = 1.0 - smoothstep(0.0, 0.42, 0.5 + 0.5 * sin(ph2));
-          diffuseColor.rgb *= 1.0 - piste * (0.05 * ridge * fade + 0.12 * groove * fade2 + 0.05 * seam);
+          // Kordsamt: Bahnen der Pistenmaschine (~4.8 m, folgen der Piste),
+          // jede Bahn minimal anders hell, an der Naht ein feiner Wulst.
+          // Die Rillen selbst entstehen über die Normale (unten): Licht auf den
+          // Kämmen, Schatten in den Furchen – je nach Sonnenstand anders.
+          float piste = vPiste;
+          float lane = floor(vPisteU / 4.8);
+          float laneV = fract(sin(lane * 91.7) * 4375.85);
+          float lp = fract(vPisteU / 4.8);
+          diffuseColor.rgb *= 1.0 - piste * (0.025 * laneV - 0.012);
           ` : ''}
           ${shaped ? `
           // gebauter Schnee: feine Rillen der Pistenmaschine (längs der Fahrt),
@@ -575,7 +571,33 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           float tw = snowHash(cell + floor(cameraPosition.xz * 0.7));
           float sparkle = step(0.9965, h) * step(0.5, tw);
           diffuseColor.rgb += sparkle * 0.55;
-        }`);
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${corduroy ? `
+        {
+          // Rillen der Pistenmaschine als Relief: Kämme ~7 cm, breit und rund,
+          // dazwischen schmale Furchen; leicht wandernd, ausgeblendet, sobald
+          // sie kleiner als ein Pixel werden (kein Flimmern)
+          float piste = vPiste;
+          float along = -vSnowWorld.z;
+          float lane = floor(vPisteU / 4.8);
+          float ph = (vPisteU / 0.07) * 6.2832 + sin(along * 0.045 + lane * 1.7) * 1.2;
+          float fade = 1.0 - smoothstep(0.6, 1.6, fwidth(ph));
+          // Ableitung des Profils h = (0.5 + 0.5·cos)^0.55 → Neigung quer zur Piste
+          float c = 0.5 + 0.5 * cos(ph);
+          float slope = -0.55 * pow(max(c, 0.02), -0.45) * 0.5 * sin(ph);
+          // gröbere Wellen (~18 cm): auch aus einigen Metern noch sichtbar
+          float ph2 = (vPisteU / 0.18) * 6.2832 + sin(along * 0.03 + lane * 2.3) * 0.8;
+          float fade2 = 1.0 - smoothstep(0.5, 1.4, fwidth(ph2));
+          float slope2 = -sin(ph2);
+          // Naht zwischen zwei Bahnen: flacher, weicher Wulst (beidseitig)
+          float lp = fract(vPisteU / 4.8 + 0.5) - 0.5;
+          float seamS = -lp / 0.012 * exp(-(lp * lp) / (0.012 * 0.012));
+          float k = piste * (0.3 * slope * fade + 0.12 * slope2 * fade2 + 0.18 * seamS);
+          vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+          normal = normalize(normal - side * k);
+        }
+        ` : ''}`);
   };
   return mat;
 }
@@ -896,7 +918,7 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   return {
-    snow: addLampPools(snowMaterial(bump, { corduroy: true })),
+    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // Waldweg (corduroy: false) ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
@@ -953,6 +975,7 @@ function buildTerrain(mats) {
   const uv = geo.attributes.uv;
   const colors = new Float32Array(pos.count * 3);
   const pisteMask = new Float32Array(pos.count);
+  const pisteU = new Float32Array(pos.count);   // seitliche Lage zur Pistenmitte (Rillen folgen den Kurven)
   const cSnow = new THREE.Color(COLORS.snow);
   const cWhite = new THREE.Color(0xffffff);
   const cIce = new THREE.Color(COLORS.ice);
@@ -971,6 +994,7 @@ function buildTerrain(mats) {
     const half = halfAt(d);
     const offPiste = smooth(half, half + 20, Math.abs(u));
     pisteMask[i] = 1 - smooth(half - 1.5, half + 0.5, Math.abs(u));
+    pisteU[i] = u;
     const vary = 0.5 + 0.5 * Math.sin(x * 0.21 + d * 0.13) * Math.cos(d * 0.07);
     c.copy(cWhite).lerp(cSnow, 0.15).lerp(cIce, offPiste * (0.08 + vary * 0.12));
     colors[i * 3] = c.r;
@@ -978,6 +1002,7 @@ function buildTerrain(mats) {
     colors[i * 3 + 2] = c.b;
   }
   geo.setAttribute('pisteMask', new THREE.BufferAttribute(pisteMask, 1));
+  geo.setAttribute('pisteU', new THREE.BufferAttribute(pisteU, 1));
   geo.computeVertexNormals();
   // Relief sichtbar machen: Hänge, Wellen und Mulden leicht kühler/dunkler
   // (wie Streulicht vom blauen Himmel), Kuppen heller
@@ -1262,6 +1287,7 @@ function buildKicker(f, mats) {
  * Lip genau bei f.lip, Absprung in der Spurmitte; folgt Gelände und Pistenkurve.
  * Das Modell ist auch die feste Fläche für die Physik.
  */
+const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
@@ -1304,7 +1330,7 @@ function kickerHill(f, d) {
   const k = d - dT;
   const kn = f.knuckle || KNUCKLE;
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
-  const land = Math.max(0.35, s + 0.25);   // etwas flacher, dafür lang genug auch für Sprünge mit Hocke
+  const land = Math.max(0.3, s + 0.14);   // flach: nur wenig steiler als die Piste, dafür lang
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
@@ -1337,7 +1363,7 @@ function kickerMound(f, mats, colliders) {
       const z = SP.getZ(i + k);
       // flaches Stück an der Kante weg, Rampe länger (flachere Kante)
       const d = z < K.lipFrontZ ? f.lip : f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
-      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc;
+      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc * KICKER_RAMP_WIDE;
       const y = kickerHillY(f, d) + (SP.getY(i + k) - K.y0) * sc - 0.03;   // steht ganz auf dem Hügel
       pos.push(x, y, -d);
     }
