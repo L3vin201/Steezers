@@ -2541,10 +2541,19 @@ export class Player {
       // nächste saubere Stellung in Drehrichtung (vorwärts oder switch), mit
       // dem Schwung, den man noch hat. So schnell, dass es vor dem Aufsetzen
       // sicher reicht (verbleibende Flugzeit eingerechnet).
+      // Nie schneller werden als die Drehung schon ist: weich auslaufen bis
+      // zur nächsten sauberen Stellung in Drehrichtung (kein Bremsen-und-wieder-
+      // Beschleunigen, wenn man kurz loslässt)
       const a = ALIGN_ACCEL;
-      const ahead = this.spin + Math.sign(this.spinVel) * (this.spinVel * this.spinVel) / (2 * a);
-      const goal = Math.round(ahead / Math.PI) * Math.PI;
-      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, T.spinMax * 1.8), a * dt);
+      const dir = Math.sign(this.spinVel) || 0;
+      const ahead = this.spin + dir * (this.spinVel * this.spinVel) / (2 * a);
+      const goal = dir > 0 ? Math.ceil(ahead / Math.PI - 0.15) * Math.PI
+        : dir < 0 ? Math.floor(ahead / Math.PI + 0.15) * Math.PI
+          : Math.round(this.spin / Math.PI) * Math.PI;
+      // schneller nur, wenn die restliche Flugzeit sonst nicht reicht
+      const need = Math.abs(goal - this.spin) / Math.max(0.12, this._timeToLand() - 0.12);
+      const cap = Math.max(Math.abs(this.spinVel), 2.5, Math.min(need, T.spinMax * 1.8));
+      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, cap), a * dt);
     } else {
       this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
@@ -2566,10 +2575,13 @@ export class Player {
     } else if (this.airTime > 0.06) {
       // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
       // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
+      // wie beim Spin: nie schneller werden, weich in die aufrechte Stellung
       const a = ALIGN_ACCEL;
       const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
       const goal = Math.round(ahead / TAU) * TAU;
-      this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, T.flipMax * 1.8), a * dt);
+      const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
+      const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.8));
+      this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
     } else {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
     }
