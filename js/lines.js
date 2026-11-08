@@ -156,12 +156,12 @@ export const LINES = [
     sides: 'forest',
     corduroy: false,   // Waldweg: keine Pistenrillen
     lift: -1,
-    finish: 1335,
-    end: 1425,
+    finish: 1375,
+    end: 1465,
     // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
     // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
     steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [246, 270, 0.42, 6], [282, 590, 0.12, 12],
-      [570, 598, 0.62, 3], [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
+      [590, 618, 0.62, 3], [620, 650, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
     // breit, wo zwei Wege nebeneinander liegen
     wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
     // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
@@ -183,9 +183,9 @@ export const LINES = [
       kicker('k3', '11', 'Kicker L', 'L', 410, 12.5),
       kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
       // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
-      rail('r10', '13', 'Up Rail Drop', 545, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
+      rail('r10', '13', 'Up Rail Drop', 565, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
       // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
-      kicker('k6', '14', 'XXL Kicker', 'XXL', 655),
+      kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
       box('b1', '15', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),
       // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
       kicker('k7', '16', 'Drop Kicker', 'M', 850, -7),
@@ -212,8 +212,8 @@ export const LINES = [
     curve: [[18, 760, 0.3]],
     sides: 'open',
     lift: -1,
-    finish: 1110,
-    end: 1200,
+    finish: 1150,
+    end: 1240,
     // steiler Drop-in vom Startturm, flacher Warm-up, Step-down (Gelände bricht ab)
     steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [586, 628, 0.58, 4]],
     // die drei Lines brauchen Platz
