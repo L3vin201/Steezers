@@ -1150,3 +1150,6 @@ body.has-menu-bg .screen--builder {
   .pk-notice__text { font-size: 10px; }
   .pk-notice__text b { font-size: .85rem; }
 }
+
+/* Spielstart / zurück ins Menü: kurze Abblende statt Wisch-Fläche */
+.menu-fade { position: fixed; inset: 0; z-index: 9000; background: #0d1220; opacity: 0; pointer-events: none; }

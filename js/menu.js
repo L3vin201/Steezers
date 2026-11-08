@@ -588,7 +588,7 @@ export class Menu {
     for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = lineById(lineId).name;
     this.lastMainFocus = document.activeElement;
     audio.play('confirm');
-    await this._transition('Drop in', () => {
+    await this._fade(() => {
       if (document.activeElement) document.activeElement.blur();
       this._fillLoader(lineId);
       this.loaderEl.hidden = false;
@@ -600,12 +600,11 @@ export class Menu {
     this.sceneLineId = lineId;
     const ready = this.opts.onStartGame ? this.opts.onStartGame(lineId) : null;
     await this._runLoader(ready);
-    // Ladebildschirm nach oben wegziehen
+    // Ladebildschirm weich ausblenden (das Spiel erscheint darunter)
     const anim = this.loaderEl.animate(
-      [{ transform: 'translateY(0)' }, { transform: 'translateY(-101%)' }],
-      { duration: 420, easing: 'cubic-bezier(.76,0,.24,1)', fill: 'forwards' },
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 380, easing: 'ease-in-out', fill: 'forwards' },
     );
-    audio.play('wipe');
     await anim.finished;
     this.loaderEl.hidden = true;
     anim.cancel();
@@ -776,7 +775,7 @@ export class Menu {
   async exitGame() {
     if (this.busy) return;
     audio.play('back');
-    await this._transition(WIPE_LABELS.main, () => {
+    await this._fade(() => {
       if (this.opts.onExitGame) this.opts.onExitGame();
       this.inGame = false;
       this.root.classList.remove('is-playing', 'is-paused');
@@ -835,9 +834,41 @@ export class Menu {
     this._focusFirst(name);
   }
 
-  /** Menü-Seiten: sofort wechseln (kein Wisch-Übergang mehr) */
+  /** Menü-Seiten: wechseln und die neue Seite dezent einblenden (kurz, ruhig) */
   async _switch(swap) {
     swap();
+    const el = this.screens[this.current];
+    if (el && el.animate && !reducedMotion()) {
+      el.animate(
+        [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' },
+      );
+    }
+  }
+
+  /**
+   * Spielstart / zurück ins Menü: kurz ins Dunkle abblenden, wechseln,
+   * weich wieder aufblenden (statt Wisch-Fläche)
+   */
+  async _fade(swap) {
+    this.busy = true;
+    if (reducedMotion() || !document.body.animate) {
+      swap();
+      this.busy = false;
+      return;
+    }
+    if (!this._fadeEl) {
+      this._fadeEl = document.createElement('div');
+      this._fadeEl.className = 'menu-fade';
+      document.body.appendChild(this._fadeEl);
+    }
+    const f = this._fadeEl;
+    const opts = { duration: 200, easing: 'ease-out', fill: 'forwards' };
+    await f.animate([{ opacity: 0 }, { opacity: 1 }], opts).finished;
+    swap();
+    await new Promise((r) => setTimeout(r, 40));
+    await f.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, duration: 320, easing: 'ease-in-out' }).finished;
+    this.busy = false;
   }
 
   /** Wipe: Fläche wischt rein, Screen wechselt, Fläche wischt raus (nur Spielstart/-ende) */
