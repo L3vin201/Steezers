@@ -358,7 +358,7 @@ function featureHeight(x, d, base) {
       if (t > 0) h = Math.max(h, base + t);
       continue;
     }
-    if (f.type !== 'kicker') continue;
+    if (f.type !== 'kicker' || KICKER_MOUND) continue;   // mit Modell: Hügel ist ein festes Modell (Kollision per Strahl)
     const ax = Math.abs(x - f.x);
     const c = kickerBuild(f, d);
     if (c === -Infinity) continue;      // vor der Lip: nur die Rampe (eigenes Modell), daneben nichts
@@ -620,7 +620,52 @@ let RAIL_PARTS = null;
 let TUBE_PARTS = null;   // gleiches Prinzip mit assets/models/tube.glb (dicke Ränder)
 export async function loadRailModel() {
   const load = (url) => loadJibParts(url).catch((err) => { console.warn('Jib model not loaded', url, err); return null; });
-  [RAIL_PARTS, TUBE_PARTS] = await Promise.all([load('assets/models/rail.glb'), load('assets/models/tube.glb')]);
+  [RAIL_PARTS, TUBE_PARTS, KICKER_MOUND] = await Promise.all([
+    load('assets/models/rail.glb'),
+    load('assets/models/tube.glb'),
+    loadKickerMound('assets/models/kicker.glb').catch((err) => { console.warn('Kicker model not loaded', err); return null; }),
+  ]);
+}
+
+/**
+ * Kicker-Hügel aus assets/models/kicker.glb (Meshy): runder Schneehügel mit
+ * Absprung, der Absprung sitzt seitlich. Genommen wird nur die Hälfte ohne
+ * Absprung, gespiegelt (sauber symmetrisch). Den Absprung baut der Park selbst.
+ * Ergebnis auf Einheitsmass: x -1…1 (Breite), y 0 = Boden, 1 = Kuppe,
+ * z wie im Modell (vorne = +z); KZ = Stützstellen entlang z.
+ */
+let KICKER_MOUND = null;
+const KZ = { front: 0.31, top: 0.0, knuckle: -0.12, end: -0.46 };
+async function loadKickerMound(url) {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return null;
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  g.applyMatrix4(mesh.matrixWorld);
+  g.computeBoundingBox();
+  const bb = g.boundingBox;
+  const P = g.attributes.position;
+  const XM = -0.12 * (bb.max.x - bb.min.x) / 0.69;   // Schnitt neben dem Absprung
+  const half = XM - bb.min.x;
+  const y0 = bb.min.y;
+  // Kuppe: höchster Punkt im Schnittbereich
+  let top = -Infinity;
+  for (let i = 0; i < P.count; i++) if (P.getX(i) < XM) top = Math.max(top, P.getY(i));
+  const out = [];
+  for (let i = 0; i < P.count; i += 3) {
+    const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3;
+    if (cx >= XM) continue;
+    const tri = [0, 1, 2].map((k) => [(Math.min(P.getX(i + k), XM) - XM) / half, (P.getY(i + k) - y0) / (top - y0), P.getZ(i + k)]);
+    out.push(...tri[0], ...tri[1], ...tri[2]);
+    // gespiegelte Hälfte (Reihenfolge umdrehen, damit die Fläche nach aussen zeigt)
+    out.push(-tri[0][0], tri[0][1], tri[0][2], -tri[2][0], tri[2][1], tri[2][2], -tri[1][0], tri[1][1], tri[1][2]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return mergeVertices(geo, 1e-4);
 }
 async function loadJibParts(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1146,8 +1191,12 @@ function buildKicker(f, mats) {
       group.add(m);
       colliders.push(m);
     };
-    // Mitte: Tisch ab der Lip (nahtlos an den Absprung, kantig), Knuckle, Landung
-    strip(f.lip, f.width + 2 * kickerApron(f), 0, (d) => kickerBuild(f, d), true);
+    if (KICKER_MOUND) {
+      group.add(kickerMound(f, mats, colliders));
+    } else {
+      // Mitte: Tisch ab der Lip (nahtlos an den Absprung, kantig), Knuckle, Landung
+      strip(f.lip, f.width + 2 * kickerApron(f), 0, (d) => kickerBuild(f, d), true);
+    }
     // Shaper-Farbe: Linie an der Lip, an beiden Kanten des Absprungs und am Knuckle
     rampDye(group, f, mats, f.lip - f.length, f.length, f.width, (t) => f.height * Math.pow(t, kickerCurve(f)));
     const kd = f.lip + gap;
@@ -1158,9 +1207,54 @@ function buildKicker(f, mats) {
       colorFn: () => new THREE.Color(DYE), bury: 0.02,
     }), mats.dye);
     knuckle.receiveShadow = true;
-    group.add(knuckle);
+    if (!KICKER_MOUND) group.add(knuckle);
   }
   return { group, colliders };
+}
+
+/**
+ * Kicker-Hügel aus dem Modell auf diesen Kicker setzen: vorne unter der Lip,
+ * Kuppe = Tisch (bis zur Knuckle), dahinter die Landung. Höhe = Tischhöhe,
+ * Breite etwas breiter als der Absprung. Folgt Gelände und Pistenkurve.
+ */
+function kickerMound(f, mats, colliders) {
+  const gap = kickerGap(f);
+  const Ht = kickerTop(f) - baseHeight(f.lip);
+  const halfW = f.width * 0.56;   // kaum breiter als der Absprung (keine "Ohren" daneben)
+  // Stützstellen z (Modell) → d (Piste)
+  const zs = [KZ.front, KZ.top, KZ.knuckle, KZ.end];
+  const ds = [f.lip - 0.6, f.lip + 1.2, f.lip + gap, f.lip + gap + f.landing * 0.35];
+  const dAt = (z) => {
+    if (z >= zs[0]) return ds[0] - (z - zs[0]) * (ds[1] - ds[0]) / (zs[0] - zs[1]);
+    for (let i = 1; i < zs.length; i++) {
+      if (z >= zs[i]) return ds[i - 1] + (zs[i - 1] - z) / (zs[i - 1] - zs[i]) * (ds[i] - ds[i - 1]);
+    }
+    return ds[3] + (zs[3] - z) * (ds[3] - ds[2]) / (zs[2] - zs[3]);
+  };
+  const g = KICKER_MOUND.clone();
+  const P = g.attributes.position;
+  const uv = new Float32Array(P.count * 2);
+  const col = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    const d = dAt(P.getZ(i));
+    const x = centerX(d) + f.x + P.getX(i) * halfW;
+    const y = baseHeight(d) + Math.max(-0.3, P.getY(i) * Ht - 0.02);
+    P.setXYZ(i, x, y, -d);
+    uv[i * 2] = x / 3;
+    uv[i * 2 + 1] = -d / 3;
+    col[i * 3] = FEATURE_SNOW.r; col[i * 3 + 1] = FEATURE_SNOW.g; col[i * 3 + 2] = FEATURE_SNOW.b;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, mats.shaped);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.userData.feature = f;
+  colliders.push(m);
+  return m;
 }
 
 /** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */

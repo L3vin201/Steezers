@@ -160,7 +160,7 @@ export const LINES = [
     // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
     // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
     steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [246, 270, 0.42, 6], [282, 590, 0.12, 12],
-      [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
+      [570, 598, 0.62, 3], [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
     // breit, wo zwei Wege nebeneinander liegen
     wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
     // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
@@ -183,7 +183,8 @@ export const LINES = [
       kicker('k2', '12', 'Kicker M', 'M', 330, 11),
       kicker('k3', '13', 'Kicker L', 'L', 410, 11),
       kicker('k4', '14', 'Kicker L', 'L', 490, 11),
-      kicker('k5', '15', 'Kicker M', 'M', 560, 11),
+      // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
+      rail('r10', '15', 'Up Rail Drop', 545, 22, 11, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
       // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
       kicker('k6', '16', 'XXL Kicker', 'XXL', 655),
       box('b1', '17', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),
