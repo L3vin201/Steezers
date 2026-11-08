@@ -654,11 +654,26 @@ async function loadJibParts(url) {
   const legTris = [];
   const capTris = [];
   const capX = bb.max.x - rp * 2.5;
+  // linke Stütze: Lage aus den Punkten deutlich unter dem Rohr bestimmen,
+  // dann nur Dreiecke nehmen, die ganz in dieser Säule liegen (sonst kommen
+  // lange Dreiecke der Rohr-Unterseite mit und werden zu langen Strichen)
+  let sx = 0;
+  let n = 0;
+  for (let i = 0; i < P.count; i++) {
+    if (P.getX(i) < 0 && P.getY(i) < yc - rp * 3) { sx += P.getX(i); n++; }
+  }
+  const colX = n ? sx / n : -0.3;
+  let colW = 0;
+  for (let i = 0; i < P.count; i++) {
+    if (P.getX(i) < 0 && P.getY(i) < yc - rp * 3) colW = Math.max(colW, Math.abs(P.getX(i) - colX));
+  }
+  const inCol = (x) => Math.abs(x - colX) <= colW * 1.25 + 1e-4;
   for (let i = 0; i < P.count; i += 3) {
     let cx = 0;
     let cy = 0;
-    for (let k = 0; k < 3; k++) { cx += P.getX(i + k) / 3; cy += P.getY(i + k) / 3; }
-    if (cy < yc - rp * 1.05 && cx < 0) legTris.push(i);       // linke Stütze
+    let col = true;
+    for (let k = 0; k < 3; k++) { cx += P.getX(i + k) / 3; cy += P.getY(i + k) / 3; col = col && inCol(P.getX(i + k)); }
+    if (cy < yc - rp * 0.9 && col) legTris.push(i);              // linke Stütze
     else if (cy > yc - rp * 1.05 && cx > capX) capTris.push(i); // rechtes Rohrende
   }
   const part = (tris, fn) => {
@@ -1244,6 +1259,30 @@ function jibPieces(f) {
       const extra = [];
       for (let i = 1; i < 12; i++) extra.push(t0 + (t1 - t0) * (i / 12));
       ts = [...new Set([...ts, ...extra])].sort((a, b) => a - b);
+    }
+    // Gelände macht eine Kurve (Steilstück, Kicker-Anlauf)? Dann das gerade
+    // Stück teilen, sonst taucht das Rohr in den Schnee oder schwebt
+    for (let it = 0; it < 6; it++) {
+      const out = [ts[0]];
+      let split = false;
+      for (let i = 1; i < ts.length; i++) {
+        const a = f.start + ts[i - 1] * f.length;
+        const b = f.start + ts[i] * f.length;
+        const ha = baseHeight(a);
+        const hb = baseHeight(b);
+        let dev = 0;
+        for (let k = 1; k < 8; k++) {
+          const d = a + (b - a) * (k / 8);
+          dev = Math.max(dev, Math.abs(baseHeight(d) - (ha + (hb - ha) * (k / 8))));
+        }
+        if (dev > 0.025 && b - a > 0.8) {
+          out.push((ts[i - 1] + ts[i]) / 2);
+          split = true;
+        }
+        out.push(ts[i]);
+      }
+      ts = out;
+      if (!split) break;
     }
     pieces.push(ts.map((t) => ({ d: f.start + t * f.length, h: hAt(t) })));
   }
@@ -1845,7 +1884,7 @@ function buildTrees(mats, max, lift) {
   let i = 0;
   const plant = (x, d, sc, island = false, t = 3) => {
     if (i >= max || !okAt(x, d, island)) return;
-    tier[i] = t + r() * 0.999;
+    tier[i] = t + r() * (t >= 2 && t < 3 ? 0.08 : 0.999);   // Wald: nach Abstand zur Piste, kaum gemischt
     p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
     s.set(sc, sc * (0.85 + r() * 0.4), sc);
@@ -1876,15 +1915,36 @@ function buildTrees(mats, max, lift) {
         if (r() < 0.18) continue;
         plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7, false, 0);
         if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8, false, 1);
-        // tiefer Waldgürtel bis ~120 m neben den Weg (aus der Luft ein Wald, kein Streifen)
-        for (let k = 0; k < 6; k++) plant(centerX(d) + side * (halfAt(d) + near + 12 + Math.pow(r(), 0.9) * 110), d + (r() - 0.5) * 4, 0.9 + r() * 0.9, false, 2);
+      }
+    }
+    // Wald dahinter wie gewachsen: dichte Waldstücke und Lichtungen (Rauschen),
+    // nahe am Rand fast geschlossen. Auf einem Raster mit Zufallsversatz, damit
+    // die Bäume nie zu eng und nie gleichmässig verstreut stehen.
+    const nBig = noise2(77);
+    const nSmall = noise2(78);
+    const STEP = 4.2;
+    for (let d = 10; d < LINE.finish + 30; d += STEP) {
+      for (const side of [-1, 1]) {
+        const edge = halfAt(d) + near + 8;
+        for (let o = 0; o < 140; o += STEP) {
+          const dd = d + (r() - 0.5) * STEP * 0.9;
+          const x = centerX(dd) + side * (edge + o + (r() - 0.5) * STEP * 0.9);
+          const dens = nBig(x / 38, dd / 38) * 0.7 + nSmall(x / 11, dd / 11) * 0.3;
+          // Rand (erste ~18 m) fast immer Wald, weiter draussen Waldstücke mit Lichtungen
+          const want = o < 18 ? 0.85 : smooth(0.4, 0.62, dens);
+          if (r() > want) continue;
+          // im dichten Wald grosse, alte Bäume; am Rand der Waldstücke junge, kleine
+          const age = o < 18 ? 0.8 + r() * 0.5 : 0.55 + smooth(0.4, 0.75, dens) * 0.7 + r() * 0.35;
+          plant(x, dd, age, false, 2 + (o / 140) * 0.9);
+        }
       }
     }
   }
   for (let g = 0; g < groups; g++) {
     const d = -120 + r() * (LINE.end + 220);
     const side = r() < 0.5 ? -1 : 1;
-    const cx = centerX(d) + side * (halfAt(d) + near + 4 + Math.pow(r(), 1.4) * 150);
+    // Wald: Gruppen nur ausserhalb des Waldgürtels (Start, Ziel, weit draussen)
+    const cx = centerX(d) + side * (halfAt(d) + near + 4 + (forest && d > 10 && d < LINE.finish + 30 ? 150 + r() * 60 : Math.pow(r(), 1.4) * 150));
     const n = 3 + Math.floor(r() * 12);
     const R = 5 + n * 1.3;
     // grosser Baum in der Mitte, kleinere aussen
@@ -1895,7 +1955,7 @@ function buildTrees(mats, max, lift) {
     }
   }
   // vereinzelte Bäume
-  for (let k = 0; k < groups * 1.5; k++) {
+  for (let k = 0; k < (forest ? 0 : groups * 1.5); k++) {
     const d = -120 + r() * (LINE.end + 220);
     const side = r() < 0.5 ? -1 : 1;
     plant(centerX(d) + side * (halfAt(d) + near + r() * 170), d, 0.6 + r() * 0.8);
