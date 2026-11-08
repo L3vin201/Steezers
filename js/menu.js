@@ -550,7 +550,7 @@ export class Menu {
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
-    await this._transition(WIPE_LABELS[name], () => {
+    await this._switch(() => {
       this.stack.push(name);
       this._show(name);
     });
@@ -567,7 +567,7 @@ export class Menu {
     if (this.busy || this.inGame || this.current === name || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
-    await this._transition(WIPE_LABELS[name], () => {
+    await this._switch(() => {
       this.stack = name === 'main' ? ['main'] : ['main', name];
       // Party-Seite zeigt den Park der Session (stellt sie selbst ein)
       if (!(name === 'party' && party.session)) this._syncScene();
@@ -803,7 +803,7 @@ export class Menu {
     if (this.busy || this.stack.length < 2) return;
     audio.play('back');
     const target = this.stack[this.stack.length - 2];
-    await this._transition(WIPE_LABELS[target], () => {
+    await this._switch(() => {
       this.stack.pop();
       if (target !== 'parks') this._syncScene();
       this._show(target);
@@ -835,7 +835,12 @@ export class Menu {
     this._focusFirst(name);
   }
 
-  /** Wipe: Fläche wischt rein, Screen wechselt, Fläche wischt raus */
+  /** Menü-Seiten: sofort wechseln (kein Wisch-Übergang mehr) */
+  async _switch(swap) {
+    swap();
+  }
+
+  /** Wipe: Fläche wischt rein, Screen wechselt, Fläche wischt raus (nur Spielstart/-ende) */
   async _transition(label, swap) {
     this.busy = true;
     const w = this.wipeEl;
