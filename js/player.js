@@ -2917,7 +2917,8 @@ export class Player {
 
     // Tempo entlang der Linie: Gefälle beschleunigt, Reibung bremst
     this.railSpeed += -T.gravity * r.dir.y * dt;
-    this.railSpeed -= (r.kind === 'rail' ? T.railFriction : T.boxFriction) * dt;
+    // eigene Reibung je Feature möglich (z. B. dicke Rails einer Line, damit das Tempo konstant bleibt)
+    this.railSpeed -= ((r.feature && r.feature.friction) || (r.kind === 'rail' ? T.railFriction : T.boxFriction)) * dt;
     this.railS += this.railSpeed * dt;
 
     // A/D kurz antippen: sauberer 90°-Swap. A/D halten: frei und gleichmässig

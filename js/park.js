@@ -1571,7 +1571,7 @@ function buildRail(f, mats) {
       foot.position.set(cx, baseHeight(d) + 0.02, -d);
       group.add(foot);
     }
-    if (k === 0 && !f.onDeck && !f.log) {
+    if (k === 0 && !f.onDeck && !f.log && !f.noStep) {
       const step = jibStep(f, mats, d0, piece[0].h);
       group.add(step);
       colliders.push(step);
