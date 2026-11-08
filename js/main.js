@@ -41,13 +41,23 @@ const clockEl = document.getElementById('clock');
 // Sobald eine Taste gedrückt wird, ist klar: Tastatur vorhanden → Hinweis weg.
 const touchState = { on: !window.matchMedia('(any-pointer: fine)').matches };
 if (touchState.on) {
-  document.body.classList.add('is-touch');
-  enableTouch(true);
-  window.addEventListener('keydown', () => {
-    touchState.on = false;
-    document.body.classList.remove('is-touch');
-    enableTouch(false);
-  }, { once: true });
+  const setTouch = (on) => {
+    touchState.on = on;
+    document.body.classList.toggle('is-touch', on);
+    enableTouch(on);
+  };
+  setTouch(true);
+  // Tippen in Textfelder (Party-Code, Name, Chat) oder auf der Bildschirm-
+  // Tastatur zählt nicht als echte Tastatur – sonst wäre die Touch-Steuerung weg
+  window.addEventListener('keydown', (e) => {
+    if (!touchState.on) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (!e.key || e.key === 'Unidentified' || e.key === 'Process' || e.isComposing) return;
+    setTouch(false);
+  });
+  // Wieder Bildschirm berührt: Touch-Steuerung zurück
+  window.addEventListener('touchstart', () => { if (!touchState.on) setTouch(true); }, { passive: true });
 }
 
 // --------------------------------------------------------------------------
