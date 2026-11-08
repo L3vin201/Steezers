@@ -2270,13 +2270,36 @@ function buildTrees(mats, max, lift) {
   byTier.forEach((k, j) => { rank[k] = j; });
   for (let k = 0; k < i; k++) {
     mesh.getMatrixAt(k, mi);
-    const key = Math.floor(-mi.elements[14] / BIN) * 4 + variant[k];
+    // Abschnitte längs (120 m) und quer (80 m): so werden auch Bäume weit neben der Piste früh vereinfacht
+    const key = `${Math.floor(-mi.elements[14] / BIN)}_${Math.floor(mi.elements[12] / 80)}_${variant[k]}`;
     if (!bins.has(key)) bins.set(key, []);
     bins.get(key).push(k);
   }
   // nach Rang: die ersten N Bäume bleiben bei jeder Qualität dieselben
   for (const list of bins.values()) list.sort((a, b) => rank[a] - rank[b]);
   const parts = [];
+  const lows = [];
+  // Ferne Bäume: einfache Tannenform (zwei Kegel, ~28 Dreiecke statt ~236),
+  // ohne Schatten – im Dunst nicht zu unterscheiden, spart den Grossteil
+  const lowGeos = geos.map((g0) => {
+    g0.computeBoundingBox();
+    const bb = g0.boundingBox;
+    const H = bb.max.y - Math.max(0, bb.min.y);
+    const R = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+    const lower = new THREE.ConeGeometry(R * 0.82, H * 0.62, 7, 1, true);
+    lower.translate(0, H * 0.12 + H * 0.31, 0);
+    const upper = new THREE.ConeGeometry(R * 0.55, H * 0.55, 7, 1, true);
+    upper.translate(0, H * 0.45 + H * 0.275, 0);
+    const trunk = new THREE.CylinderGeometry(R * 0.06, R * 0.08, H * 0.16, 5, 1, true);
+    trunk.translate(0, H * 0.08, 0);
+    const m = mergeGeometries([lower, upper, trunk].map((q) => { q.deleteAttribute('uv'); return q.toNonIndexed(); }));
+    m.computeVertexNormals();
+    return m;
+  });
+  const lowMats = [
+    new THREE.MeshStandardMaterial({ color: 0x6d857c, roughness: 1, side: THREE.DoubleSide }),   // Mischung aus Nadeln und Schnee (wie die nahen Bäume aus der Ferne)
+    new THREE.MeshStandardMaterial({ color: 0xc3d0cd, roughness: 1, side: THREE.DoubleSide }),
+  ];
   for (const list of bins.values()) {
     const vi = variant[list[0]];
     const tm = treeMaterials()[TREE_VARIANTS[vi].snow];
@@ -2295,17 +2318,39 @@ function buildTrees(mats, max, lift) {
     part.userData.order = list.map((k) => rank[k]);
     group.add(part);
     parts.push(part);
+    // gleiche Bäume als einfache Form für die Ferne
+    const low = new THREE.InstancedMesh(lowGeos[vi], lowMats[TREE_VARIANTS[vi].snow], list.length);
+    low.instanceMatrix = part.instanceMatrix;
+    low.instanceColor = part.instanceColor;
+    low.boundingSphere = part.boundingSphere;
+    low.castShadow = false;
+    low.receiveShadow = true;
+    low.visible = false;
+    low.userData.order = part.userData.order;
+    group.add(low);
+    lows.push(low);
   }
+  /** Je Abschnitt: nah = volle Bäume (mit Schatten), fern = einfache Form */
+  const LOD_D = 85;
+  group.userData.lod = (camPos) => {
+    for (let k = 0; k < parts.length; k++) {
+      const bs = parts[k].boundingSphere;
+      const far = bs.center.distanceTo(camPos) - bs.radius > LOD_D;
+      parts[k].visible = !far;
+      lows[k].visible = far;
+    }
+  };
   mesh.dispose();
   group.userData.max = i;
   /** Qualität: nur die ersten n Bäume (gleiche Auswahl wie früher mit mesh.count) */
   group.userData.setLimit = (n) => {
-    for (const part of parts) {
+    parts.forEach((part, k) => {
       const order = part.userData.order;
       let c = 0;
       while (c < order.length && order[c] < n) c++;
       part.count = c;
-    }
+      lows[k].count = c;
+    });
   };
   return group;
 }
@@ -3031,6 +3076,7 @@ export function buildPark(scene, quality) {
   }
 
   function update(dt, elapsed, camPos) {
+    if (trees && trees.userData.lod) trees.userData.lod(camPos);
     lift.update(dt);
     if (village) village.update(dt);
     if (lampUniforms.lampOn.value) updateLampPools(camPos);
