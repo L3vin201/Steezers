@@ -521,7 +521,17 @@ async function boot() {
   /** vor dem Zeichnen aufrufen: geänderte Auflösung übernehmen */
   const applyPendingResolution = () => {
     if (dyn.pending == null) return;
-    if (Math.abs(dyn.pending - dyn.scale) > 0.01) { dyn.scale = dyn.pending; applyResolution(); }
+    if (Math.abs(dyn.pending - dyn.scale) > 0.01) {
+      // Hin und Her (runter, wieder rauf …) erkennen: dann lange Ruhe. Jeder
+      // Wechsel legt die Bildpuffer neu an – auf manchen Laptops blitzt das
+      // schwarz auf, darum selten wechseln.
+      const up = dyn.pending > dyn.scale;
+      if (dyn.lastDir != null && up !== dyn.lastDir) dyn.flips = (dyn.flips || 0) + 1;
+      dyn.lastDir = up;
+      dyn.scale = dyn.pending;
+      applyResolution();
+      dyn.pause = Math.max(dyn.pause, (dyn.flips || 0) >= 2 ? 120 : 10);
+    }
     dyn.pending = null;
   };
 
