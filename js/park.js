@@ -581,6 +581,80 @@ let lampSpots = [];
 let village = null; // Gebäude im Start-/Zielbereich (siehe village.js)
 
 /** Lichtkegel in ein Material einbauen (behält vorhandene Shader-Anpassungen) */
+/**
+ * Abgefahrener Lack: wo die Fläche nach oben zeigt (Gleitfläche), ist der Lack
+ * weg und blanker Stahl glänzt durch; der Rand ist leicht ausgefranst.
+ */
+function wornPaint(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWornP;\nvarying vec3 vWornN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWornP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWornN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWornP;\nvarying vec3 vWornN;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        {
+          // Kratzer längs der Rail: Rauschen in feinen Streifen
+          float h1 = fract(sin(dot(floor(vWornP.xz * vec2(9.0, 2.5) + vWornP.y * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+          float bare = smoothstep(0.5, 0.8, normalize(vWornN).y + (h1 - 0.5) * 0.12);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.9) * (0.9 + h1 * 0.1), bare);
+          roughnessFactor = mix(roughnessFactor, 0.26 + h1 * 0.12, bare);
+          metalnessFactor = mix(metalnessFactor, 0.55, bare);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'worn';
+  return mat;
+}
+
+/** Ständer einer Park-Rail: Pfosten, Streben, Querträger und zwei Kufen im Schnee */
+let STAND_GEO = null;
+function railStand(mats, cx, groundY, topY, d, yaw, r) {
+  if (!STAND_GEO) {
+    STAND_GEO = {
+      post: new THREE.BoxGeometry(0.09, 1, 0.09),
+      saddle: new THREE.BoxGeometry(0.2, 0.035, 0.14),
+      cross: new THREE.BoxGeometry(1.3, 0.07, 0.07),
+      skid: new THREE.BoxGeometry(0.08, 0.06, 1.1),
+      brace: new THREE.CylinderGeometry(0.022, 0.022, 1, 6),
+    };
+  }
+  const G = STAND_GEO;
+  const m = mats.railStand;
+  const st = new THREE.Group();
+  st.position.set(cx, groundY, -d);
+  st.rotation.y = yaw;
+  const h = Math.max(0.15, topY - groundY);
+  const baseY = 0.03;                              // Kufen stecken knapp im Schnee
+  const post = new THREE.Mesh(G.post, m);
+  post.scale.y = h - baseY;
+  post.scale.x = post.scale.z = Math.max(1, r / 0.12);
+  post.position.y = baseY + (h - baseY) / 2;
+  st.add(post);
+  const sad = new THREE.Mesh(G.saddle, m);
+  sad.position.y = h - 0.02;
+  sad.scale.x = Math.max(1, r / 0.1);
+  st.add(sad);
+  const cross = new THREE.Mesh(G.cross, m);
+  cross.position.y = baseY + 0.05;
+  st.add(cross);
+  for (const sx of [-1, 1]) {
+    const skid = new THREE.Mesh(G.skid, m);
+    skid.position.set(sx * 0.62, baseY, 0);
+    st.add(skid);
+    // Strebe vom Pfosten schräg zum Querträger
+    const a = new THREE.Vector3(0, baseY + (h - baseY) * 0.55, 0);
+    const b = new THREE.Vector3(sx * 0.55, baseY + 0.07, 0);
+    const v = b.clone().sub(a);
+    const br = new THREE.Mesh(G.brace, m);
+    br.scale.y = v.length();
+    br.position.copy(a).addScaledVector(v, 0.5);
+    br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+    st.add(br);
+  }
+  st.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return st;
+}
+
 function addLampPools(mat) {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
@@ -667,7 +741,9 @@ function makeMaterials() {
     tubeSteel: addLampPools(new THREE.MeshStandardMaterial({ color: 0x8e969e, roughness: 0.46, metalness: 0.8 })),
     ink: new THREE.MeshStandardMaterial({ color: COLORS.ink, roughness: 0.6, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.6 }),
-    railPaint: addLampPools(new THREE.MeshStandardMaterial({ color: 0x8f969d, roughness: 0.3, metalness: 0.88 })), // abgefahrener Stahl
+    // Rail: dunkel lackiert, oben (wo gerutscht wird) blank geschliffener Stahl
+    railPaint: addLampPools(wornPaint(new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.55, metalness: 0.35 }))),
+    railStand: addLampPools(new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.62, metalness: 0.3 })),
     logWood: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }),                                // Baumstamm
     logEnd: new THREE.MeshStandardMaterial({ color: 0xc89a66, roughness: 0.85 }),                                // Schnittfläche
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
@@ -1284,11 +1360,22 @@ function buildRail(f, mats) {
       seg.userData.feature = f;
       group.add(seg);
     }
-    for (const p of pts) {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * (tube ? 1 : 1.1), tube ? 20 : 10, tube ? 12 : 8), mat);
+    pts.forEach((p, pi) => {
+      const end = pi === 0 || pi === pts.length - 1;
+      if (!tube && !log && end) {
+        // flache Endkappe mit leicht grösserem Rand (geschweisster Deckel)
+        const q = pts[pi === 0 ? 1 : pi - 1];
+        const dir = new THREE.Vector3().subVectors(p, q).normalize();
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.03, 16), mats.railStand);
+        cap.position.copy(p).addScaledVector(dir, 0.012);
+        cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        group.add(cap);
+        return;
+      }
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * (tube ? 1 : 1.02), tube ? 20 : 14, tube ? 12 : 10), mat);
       cap.position.copy(p);
       group.add(cap);
-    }
+    });
     if (tube) {
       // Schweissringe an den Enden des Stahlrohrs
       const ringMat = mats.ink;
@@ -1337,6 +1424,12 @@ function buildRail(f, mats) {
       const t = 0.08 + 0.84 * (i / (n - 1));
       const d = mix(d0, d1, t);
       const cx = jibX(f, d);
+      if (!tube) {
+        // Park-Rail: Ständer mit Kufen, quer zur Fahrtrichtung ausgerichtet
+        const yaw = Math.atan2(-(jibX(f, d + 0.5) - jibX(f, d - 0.5)), 1);
+        group.add(railStand(mats, cx, baseHeight(d), baseHeight(d) + prof(t) - r * 2, d, yaw, r));
+        continue;
+      }
       const top = new THREE.Vector3(cx, baseHeight(d) + prof(t) - r * (tube ? 1.6 : 1.8), -d);
       const ground = baseHeight(d) - 0.25;
       const spread = tube ? 0.35 : 0.45;
