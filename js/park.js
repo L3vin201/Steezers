@@ -270,7 +270,6 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
-const FRONT_SLOPE = MOUND_SLOPE; // Front des Hügels neben dem Kicker: gleich wie die Flanken, verschmilzt mit dem Kicker
 const kickerApron = (f) => Math.max(1.5, f.width * 0.45); // Tisch breiter als der Kicker (je Seite)
 
 /** Tischlänge (Lip bis Knuckle) je nach Kickergrösse */
@@ -286,13 +285,26 @@ const tableDrop = (f) => 0.3 + 0.22 * f.height;
 /** Höhe des Tisches direkt hinter der Lip */
 const kickerTop = (f) => baseHeight(f.lip) + f.height - tableDrop(f);
 
+/**
+ * Hügel neben dem Kicker vor der Lip: gleiche Rundung wie der Absprung, nur
+ * so hoch wie der Tisch – Kicker und Hügel wirken wie eine Schneemasse.
+ */
+function kickerFront(f, d) {
+  const t = (d - (f.lip - f.length)) / f.length;
+  if (t <= 0) return -Infinity;
+  return baseHeight(d) + (f.height - 0.03) * Math.pow(Math.min(1, t), kickerCurve(f));
+}
+
 /** Höhe der gebauten Kicker-Landschaft (Tisch + Landung) in der Mitte, oder -Infinity */
 function kickerBuild(f, d) {
   const gap = kickerGap(f);
   if (d < f.lip || d > f.lip + f.landing + 30) return -Infinity;
   const top = kickerTop(f);
   const e = d - f.lip;
-  if (e <= gap) return top - TABLE_SLOPE * e;
+  // direkt hinter der Lip weich vom Lip-Niveau auf den Tisch (keine Stufe)
+  const B = Math.max(1.2, tableDrop(f) * 1.6);
+  const roll = e < B ? tableDrop(f) * (1 - e / B) ** 2 : 0;
+  if (e <= gap) return top - TABLE_SLOPE * e + roll;
   // Knuckle: Gefälle wächst gleichmässig von TABLE_SLOPE auf LAND_SLOPE
   const k = e - gap;
   const land = f.landSlope || LAND_SLOPE;
@@ -361,7 +373,8 @@ function featureHeight(x, d, base) {
     if (c === -Infinity) {
       // vor der Lip: Front des Hügels neben dem Kicker (der Kicker selbst ist ein eigenes Modell)
       if (d >= f.lip || ax < f.width / 2 + 0.2) continue;
-      c = kickerTop(f) - (f.lip - d) / FRONT_SLOPE;
+      c = kickerFront(f, d);
+      if (c === -Infinity) continue;
     }
     // breites Plateau mit schrägen Flanken (relativ zur Feature-Mitte)
     const w = f.width / 2 + kickerApron(f);
@@ -554,9 +567,13 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           diffuseColor.rgb *= 1.0 - piste * (0.05 * ridge * fade + 0.12 * groove * fade2 + 0.05 * seam);
           ` : ''}
           ${shaped ? `
-          // gebauter Schnee: Schaufel- und Pistenmaschinenspuren, leicht fleckig
-          float sh = snowHash(floor(w.xz * 3.0) + floor(w.y * 3.0));
-          diffuseColor.rgb *= 0.965 + 0.035 * sh;
+          // gebauter Schnee: feine Rillen der Pistenmaschine (längs der Fahrt),
+          // weich und leicht unregelmässig, keine Fahrspuren
+          float gp = w.x * 60.0 + sin(w.z * 0.21) * 1.5;
+          float gf = 1.0 - smoothstep(0.45, 1.6, fwidth(gp));
+          float gr = 1.0 - smoothstep(0.0, 0.5, 0.5 + 0.5 * sin(gp));
+          float mottle = 0.5 + 0.25 * sin(w.x * 1.7 + w.z * 0.9) + 0.25 * sin(w.z * 2.3 - w.x * 0.6 + w.y);
+          diffuseColor.rgb *= (1.0 - 0.07 * gr * gf) * (0.975 + 0.025 * mottle);
           ` : ''}
           // Glitzern: einzelne Kristalle, die je nach Blickwinkel aufblitzen
           vec2 cell = floor(w.xz * 34.0);
@@ -1030,8 +1047,8 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
           : [sl.xr + P[k][0] * out, sl.top - P[k][1] * h, sl.z];
       };
       for (let k = 0; k < P.length - 1; k++) {
-        pushQuad(at(s0, 1, k + 1), at(s1, 1, k + 1), at(s1, 1, k), at(s0, 1, k), colorFn('side', i, segs), true);
-        pushQuad(at(s0, -1, k + 1), at(s0, -1, k), at(s1, -1, k), at(s1, -1, k + 1), colorFn('side', i, segs), true);
+        pushQuad(at(s0, 1, k + 1), at(s1, 1, k + 1), at(s1, 1, k), at(s0, 1, k), colorFn('side', i, segs));
+        pushQuad(at(s0, -1, k + 1), at(s0, -1, k), at(s1, -1, k), at(s1, -1, k + 1), colorFn('side', i, segs));
       }
     } else {
       pushQuad(BR0, BR1, TR1, TR0, colorFn('side', i, segs));
@@ -1100,9 +1117,8 @@ function buildKicker(f, mats) {
     const gap = kickerGap(f);
     let end = f.lip + gap + 2;
     while (end < f.lip + f.landing + 30 && kickerBuild(f, end) - baseHeight(end) > 0.06) end += 0.5;
-    // Hügel beginnt vor der Lip (steile Front neben dem Kicker, unter dem Kicker verdeckt)
-    const front = Math.max(0.5, (kickerTop(f) - baseHeight(f.lip)) * FRONT_SLOPE);
-    const start = f.lip - front;
+    // Hügel beginnt mit dem Absprung (gleiche Rundung daneben, eine Schneemasse)
+    const start = f.lip - f.length;
     const L = end - start;
     const deck = new THREE.Mesh(rampGeometry({
       dStart: start,
@@ -1113,7 +1129,9 @@ function buildKicker(f, mats) {
       // knapp über dem Gelände (kein Flimmern), am Ende unter den Schnee
       profileFn: (t) => {
         const d = start + t * L;
-        const c = d < f.lip ? kickerTop(f) - (f.lip - d) / FRONT_SLOPE : kickerBuild(f, d);
+        // vor der Lip knapp unter dem Absprung (kein Flimmern), dahinter knapp über dem Gelände
+        if (d < f.lip) return Math.max(0, kickerFront(f, d) - baseHeight(d) - 0.04);
+        const c = kickerBuild(f, d);
         return Math.max(0, c - baseHeight(d)) + 0.05 * (1 - smooth(0.82, 1, t)) - 0.08 * smooth(0.9, 1, t);
       },
       colorFn: () => cSnow,
@@ -1122,6 +1140,17 @@ function buildKicker(f, mats) {
     deck.castShadow = true;
     deck.receiveShadow = true;
     group.add(deck);
+    // Shaper-Farbe: Linie an der Lip, an beiden Kanten des Absprungs und am Knuckle
+    rampDye(group, f, mats, f.lip - f.length, f.length, f.width, (t) => f.height * Math.pow(t, kickerCurve(f)));
+    const kd = f.lip + gap;
+    const knuckle = new THREE.Mesh(rampGeometry({
+      dStart: kd - 0.18, length: 0.36, width: f.width - 0.3, segs: 2,
+      x: (d) => centerX(d) + f.x,
+      profileFn: (t) => kickerBuild(f, kd - 0.18 + 0.36 * t) - baseHeight(kd - 0.18 + 0.36 * t) + 0.07,
+      colorFn: () => new THREE.Color(DYE), bury: 0.02,
+    }), mats.dye);
+    knuckle.receiveShadow = true;
+    group.add(knuckle);
   }
   return { group, colliders: [mesh] };
 }
@@ -1283,7 +1312,7 @@ function rampDye(group, f, mats, dStart, length, width, profileFn) {
   const dye = new THREE.Color(DYE);
   const mk = (ds, len, w, xOff, prof) => {
     const m = new THREE.Mesh(rampGeometry({
-      dStart: ds, length: len, width: w, segs: 6,
+      dStart: ds, length: len, width: w, segs: Math.max(6, Math.ceil(len * 2)),
       x: (d) => centerX(d) + f.x + xOff,
       profileFn: prof, colorFn: () => dye, bury: 0.02,
     }), mats.dye);
