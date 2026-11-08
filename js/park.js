@@ -628,14 +628,13 @@ export async function loadRailModel() {
 }
 
 /**
- * Kicker-Hügel aus assets/models/kicker.glb (Meshy): runder Schneehügel mit
- * Absprung, der Absprung sitzt seitlich. Genommen wird nur die Hälfte ohne
- * Absprung, gespiegelt (sauber symmetrisch). Den Absprung baut der Park selbst.
- * Ergebnis auf Einheitsmass: x -1…1 (Breite), y 0 = Boden, 1 = Kuppe,
- * z wie im Modell (vorne = +z); KZ = Stützstellen entlang z.
+ * Kicker aus assets/models/kicker.glb (Meshy): Absprung vor einem runden
+ * Schneehügel, 1:1 wie modelliert (Form; Oberfläche = eigener Schnee). Gemessen werden Boden,
+ * Lip (höchster Punkt des Absprungs) und die Mitte des Absprungs – im Park wird
+ * das Modell gleichmässig auf die Kickerhöhe skaliert und so verschoben, dass
+ * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
-const KZ = { front: 0.31, top: 0.0, knuckle: -0.12, end: -0.46 };
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -643,29 +642,27 @@ async function loadKickerMound(url) {
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
   if (!mesh) return null;
-  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-  g.applyMatrix4(mesh.matrixWorld);
-  g.computeBoundingBox();
-  const bb = g.boundingBox;
-  const P = g.attributes.position;
-  const XM = -0.12 * (bb.max.x - bb.min.x) / 0.69;   // Schnitt neben dem Absprung
-  const half = XM - bb.min.x;
+  const geo = mesh.geometry.clone();
+  geo.applyMatrix4(mesh.matrixWorld);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const P = geo.attributes.position;
   const y0 = bb.min.y;
-  // Kuppe: höchster Punkt im Schnittbereich
-  let top = -Infinity;
-  for (let i = 0; i < P.count; i++) if (P.getX(i) < XM) top = Math.max(top, P.getY(i));
-  const out = [];
-  for (let i = 0; i < P.count; i += 3) {
-    const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3;
-    if (cx >= XM) continue;
-    const tri = [0, 1, 2].map((k) => [(Math.min(P.getX(i + k), XM) - XM) / half, (P.getY(i + k) - y0) / (top - y0), P.getZ(i + k)]);
-    out.push(...tri[0], ...tri[1], ...tri[2]);
-    // gespiegelte Hälfte (Reihenfolge umdrehen, damit die Fläche nach aussen zeigt)
-    out.push(-tri[0][0], tri[0][1], tri[0][2], -tri[2][0], tri[2][1], tri[2][2], -tri[1][0], tri[1][1], tri[1][2]);
+  const L = bb.max.z - bb.min.z;
+  // Absprung = vorderer Teil (+z): Lip = höchster Punkt dort, Mitte aus der Breite ganz vorne
+  let lipY = -Infinity;
+  let lipZ = 0;
+  let xa = Infinity;
+  let xb = -Infinity;
+  for (let i = 0; i < P.count; i++) {
+    const z = P.getZ(i);
+    const y = P.getY(i);
+    if (z > bb.max.z - L * 0.4 && y > lipY) { lipY = y; lipZ = z; }
+    if (z > bb.max.z - L * 0.12 && y > y0 + (bb.max.y - y0) * 0.05) { xa = Math.min(xa, P.getX(i)); xb = Math.max(xb, P.getX(i)); }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  return mergeVertices(geo, 1e-4);
+  const mat = mesh.material;
+  if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+  return { geo, map: mat.map || null, y0, lipY, lipZ, cx: (xa + xb) / 2 };
 }
 async function loadJibParts(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1139,6 +1136,12 @@ function slideLine(a, b, kind, feature, catchRadius) {
 
 function buildKicker(f, mats) {
   const group = new THREE.Group();
+  if (KICKER_MOUND) {
+    // Kicker-Modell 1:1 (Absprung + Hügel), auch als feste Fläche
+    const colliders = [];
+    group.add(kickerMound(f, mats, colliders));
+    return { group, colliders };
+  }
   const cSnow = FEATURE_SNOW.clone();
   const cSide = cSnow;
   // Übergang (Transition): Kreisbogen-ähnlich, Absprung ~28° zum Hang.
@@ -1213,40 +1216,40 @@ function buildKicker(f, mats) {
 }
 
 /**
- * Kicker-Hügel aus dem Modell auf diesen Kicker setzen: vorne unter der Lip,
- * Kuppe = Tisch (bis zur Knuckle), dahinter die Landung. Höhe = Tischhöhe,
- * Breite etwas breiter als der Absprung. Folgt Gelände und Pistenkurve.
+ * Kicker-Modell auf diesen Kicker setzen: gleichmässig skaliert (Lip = Kickerhöhe),
+ * Lip genau bei f.lip, Absprung in der Spurmitte; folgt Gelände und Pistenkurve.
+ * Das Modell ist auch die feste Fläche für die Physik.
  */
 function kickerMound(f, mats, colliders) {
-  const gap = kickerGap(f);
-  const Ht = kickerTop(f) - baseHeight(f.lip);
-  const halfW = f.width * 0.56;   // kaum breiter als der Absprung (keine "Ohren" daneben)
-  // Stützstellen z (Modell) → d (Piste)
-  const zs = [KZ.front, KZ.top, KZ.knuckle, KZ.end];
-  const ds = [f.lip - 0.6, f.lip + 1.2, f.lip + gap, f.lip + gap + f.landing * 0.35];
-  const dAt = (z) => {
-    if (z >= zs[0]) return ds[0] - (z - zs[0]) * (ds[1] - ds[0]) / (zs[0] - zs[1]);
-    for (let i = 1; i < zs.length; i++) {
-      if (z >= zs[i]) return ds[i - 1] + (zs[i - 1] - z) / (zs[i - 1] - zs[i]) * (ds[i] - ds[i - 1]);
-    }
-    return ds[3] + (zs[3] - z) * (ds[3] - ds[2]) / (zs[2] - zs[3]);
-  };
-  const g = KICKER_MOUND.clone();
+  const K = KICKER_MOUND;
+  const sc = f.height / (K.lipY - K.y0);
+  // Tempo vor dem Kicker so, dass man im oberen Teil der Landung des Modells
+  // aufkommt (Flugweite ≈ 0.115 · v² an der Lip, gemessen mit dem Test-Fahrer;
+  // die Rampe hoch geht ~85 % der Höhe an Tempo verloren)
+  let zEnd = Infinity;
+  const PP = K.geo.attributes.position;
+  for (let i = 0; i < PP.count; i++) zEnd = Math.min(zEnd, PP.getZ(i));
+  const landEnd = (K.lipZ - zEnd) * sc;          // Ende der Landung hinter der Lip (m)
+  const flight = landEnd * 0.5;
+  f.speed = Math.sqrt(flight / 0.115 + 2 * 9.81 * f.height * 0.85);
+  const g = K.geo.clone();
   const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const d = f.lip + (K.lipZ - P.getZ(i)) * sc;
+    const x = centerX(d) + f.x + (P.getX(i) - K.cx) * sc;
+    const y = baseHeight(d) + (P.getY(i) - K.y0) * sc - 0.03;
+    P.setXYZ(i, x, y, -d);
+  }
+  // eigene Schnee-Oberfläche (wie die übrigen gebauten Features): Farbe + Kachelung in Weltmetern
   const uv = new Float32Array(P.count * 2);
   const col = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) {
-    const d = dAt(P.getZ(i));
-    const x = centerX(d) + f.x + P.getX(i) * halfW;
-    const y = baseHeight(d) + Math.max(-0.3, P.getY(i) * Ht - 0.02);
-    P.setXYZ(i, x, y, -d);
-    uv[i * 2] = x / 3;
-    uv[i * 2 + 1] = -d / 3;
+    uv[i * 2] = P.getX(i) / 3;
+    uv[i * 2 + 1] = P.getZ(i) / 3;
     col[i * 3] = FEATURE_SNOW.r; col[i * 3 + 1] = FEATURE_SNOW.g; col[i * 3 + 2] = FEATURE_SNOW.b;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, mats.shaped);
