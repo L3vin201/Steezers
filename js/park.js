@@ -635,6 +635,7 @@ export async function loadRailModel() {
  * der Absprung in der Mitte der Spur liegt.
  */
 let KICKER_MOUND = null;
+const KICKER_LAND_END = 34;   // Landung reicht bis so weit hinter die Lip (m)
 async function loadKickerMound(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -660,9 +661,26 @@ async function loadKickerMound(url) {
     if (z > bb.max.z - L * 0.4 && y > lipY) { lipY = y; lipZ = z; }
     if (z > bb.max.z - L * 0.12 && y > y0 + (bb.max.y - y0) * 0.05) { xa = Math.min(xa, P.getX(i)); xb = Math.max(xb, P.getX(i)); }
   }
-  const mat = mesh.material;
-  if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
-  return { geo, map: mat.map || null, y0, lipY, lipZ, cx: (xa + xb) / 2 };
+  // Mitte des Absprungs an der Kante selbst messen (vorne ist die Rampe leicht schief)
+  let la = Infinity;
+  let lb = -Infinity;
+  for (let i = 0; i < P.count; i++) {
+    if (Math.abs(P.getZ(i) - lipZ) < L * 0.03 && P.getY(i) > lipY - (lipY - y0) * 0.08) {
+      la = Math.min(la, P.getX(i));
+      lb = Math.max(lb, P.getX(i));
+    }
+  }
+  const cx = Number.isFinite(la) ? (la + lb) / 2 : (xa + xb) / 2;
+  // Kuppe des Hügels (hinter dem Absprung) und Ende der Landung
+  let peakY = -Infinity;
+  let peakZ = 0;
+  let zEnd = Infinity;
+  for (let i = 0; i < P.count; i++) {
+    const z = P.getZ(i);
+    zEnd = Math.min(zEnd, z);
+    if (z < lipZ - L * 0.15 && P.getY(i) > peakY) { peakY = P.getY(i); peakZ = z; }
+  }
+  return { geo, y0, lipY, lipZ, cx, knuckleZ: peakZ - L * 0.06, zEnd };
 }
 async function loadJibParts(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1223,19 +1241,16 @@ function buildKicker(f, mats) {
 function kickerMound(f, mats, colliders) {
   const K = KICKER_MOUND;
   const sc = f.height / (K.lipY - K.y0);
-  // Tempo vor dem Kicker so, dass man im oberen Teil der Landung des Modells
-  // aufkommt (Flugweite ≈ 0.115 · v² an der Lip, gemessen mit dem Test-Fahrer;
-  // die Rampe hoch geht ~85 % der Höhe an Tempo verloren)
-  let zEnd = Infinity;
-  const PP = K.geo.attributes.position;
-  for (let i = 0; i < PP.count; i++) zEnd = Math.min(zEnd, PP.getZ(i));
-  const landEnd = (K.lipZ - zEnd) * sc;          // Ende der Landung hinter der Lip (m)
-  const flight = landEnd * 0.5;
-  f.speed = Math.sqrt(flight / 0.115 + 2 * 9.81 * f.height * 0.85);
+  // Landung (hinter der Knuckle) in die Länge ziehen, bis ~34 m hinter die Lip:
+  // dort landet man mit dem normalen Tempo. Absprung und Kuppe bleiben wie modelliert.
+  const toKnuckle = (K.lipZ - K.knuckleZ) * sc;
+  const landLen = (K.knuckleZ - K.zEnd) * sc;
+  const stretch = Math.max(1, (KICKER_LAND_END - toKnuckle) / Math.max(1, landLen));
+  const dOf = (z) => (z >= K.knuckleZ ? f.lip + (K.lipZ - z) * sc : f.lip + toKnuckle + (K.knuckleZ - z) * sc * stretch);
   const g = K.geo.clone();
   const P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
-    const d = f.lip + (K.lipZ - P.getZ(i)) * sc;
+    const d = dOf(P.getZ(i));
     const x = centerX(d) + f.x + (P.getX(i) - K.cx) * sc;
     const y = baseHeight(d) + (P.getY(i) - K.y0) * sc - 0.03;
     P.setXYZ(i, x, y, -d);
