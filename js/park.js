@@ -524,7 +524,7 @@ export function snowBumpTexture() {
  * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
  * Rillen/Glitzern entstehen im Shader aus der Weltposition.
  */
-export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
+export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.8,
@@ -534,7 +534,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
     bumpScale: 1.6,
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
-  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? 'snow-shaped' : 'snow-plain');
+  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nattribute float pisteU;\nvarying float vPiste;\nvarying float vPisteU;')
@@ -564,7 +564,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false } = {}) {
           // weich und leicht unregelmässig, keine Fahrspuren
           float gp = w.x * 60.0 + sin(w.z * 0.21) * 1.5;
           float gf = 1.0 - smoothstep(0.45, 1.6, fwidth(gp));
-          float gr = 1.0 - smoothstep(0.0, 0.5, 0.5 + 0.5 * sin(gp));
+          float gr = ${ridges ? '1.0 - smoothstep(0.0, 0.5, 0.5 + 0.5 * sin(gp))' : '0.0'};
           float mottle = 0.5 + 0.25 * sin(w.x * 1.7 + w.z * 0.9) + 0.25 * sin(w.z * 2.3 - w.x * 0.6 + w.y);
           diffuseColor.rgb *= (1.0 - 0.07 * gr * gf) * (0.975 + 0.025 * mottle);
           ` : ''}
@@ -925,7 +925,7 @@ function makeMaterials() {
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
-    shaped: addLampPools(snowMaterial(bump, { shaped: true })),
+    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.corduroy !== false })),   // Waldweg: auch auf Features keine Rillen
     // Markierungen der Shaper: Farbe in den Schnee gesprayt
     dye: addLampPools(dyeMaterial()),
     // Box: Kunststoffdeck oben, lackierte Stahlwanne an den Seiten
