@@ -1287,6 +1287,7 @@ function buildKicker(f, mats) {
  * Lip genau bei f.lip, Absprung in der Spurmitte; folgt Gelände und Pistenkurve.
  * Das Modell ist auch die feste Fläche für die Physik.
  */
+const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
@@ -1329,7 +1330,7 @@ function kickerHill(f, d) {
   const k = d - dT;
   const kn = f.knuckle || KNUCKLE;
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
-  const land = Math.max(0.35, s + 0.25);   // etwas flacher, dafür lang genug auch für Sprünge mit Hocke
+  const land = Math.max(0.3, s + 0.14);   // flach: nur wenig steiler als die Piste, dafür lang
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
@@ -1362,7 +1363,7 @@ function kickerMound(f, mats, colliders) {
       const z = SP.getZ(i + k);
       // flaches Stück an der Kante weg, Rampe länger (flachere Kante)
       const d = z < K.lipFrontZ ? f.lip : f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
-      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc;
+      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc * KICKER_RAMP_WIDE;
       const y = kickerHillY(f, d) + (SP.getY(i + k) - K.y0) * sc - 0.03;   // steht ganz auf dem Hügel
       pos.push(x, y, -d);
     }
