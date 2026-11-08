@@ -606,6 +606,67 @@ function wornPaint(mat) {
   return mat;
 }
 
+/**
+ * Rail-Modell (assets/models/rail.glb, Meshy): gerades Rohr mit zwei geraden
+ * Stützen. Daraus werden eine Stütze und eine Endkappe ausgeschnitten und auf
+ * Einheitsmass gebracht (Dicke = Rohrradius 1). Im Park wird die Stütze genau
+ * von der Rohrmitte bis in den Schnee gestreckt, das Rohr selbst wird in der
+ * richtigen Länge (mit Knicks) gebaut. Ohne Modell: gebaute Ständer.
+ */
+let RAIL_PARTS = null;
+export async function loadRailModel(url = 'assets/models/rail.glb') {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync(url);
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  g.applyMatrix4(mesh.matrixWorld);
+  const P = g.attributes.position;
+  g.computeBoundingBox();
+  const bb = g.boundingBox;
+  // Rohr liegt entlang der längsten Achse (x im Modell), oben
+  const rp = (bb.max.z - bb.min.z) / 2;               // Rohrradius
+  const yc = bb.max.y - rp;                          // Rohrmitte
+  const legTris = [];
+  const capTris = [];
+  const capX = bb.max.x - rp * 2.5;
+  for (let i = 0; i < P.count; i += 3) {
+    let cx = 0;
+    let cy = 0;
+    for (let k = 0; k < 3; k++) { cx += P.getX(i + k) / 3; cy += P.getY(i + k) / 3; }
+    if (cy < yc - rp * 1.05 && cx < 0) legTris.push(i);       // linke Stütze
+    else if (cy > yc - rp * 1.05 && cx > capX) capTris.push(i); // rechtes Rohrende
+  }
+  const part = (tris, fn) => {
+    const pos = new Float32Array(tris.length * 9);
+    tris.forEach((i, t) => {
+      for (let k = 0; k < 3; k++) {
+        const v = fn(P.getX(i + k), P.getY(i + k), P.getZ(i + k));
+        pos.set(v, t * 9 + k * 3);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = mergeVertices(geo, 1e-5);
+    m.computeVertexNormals();
+    return m;
+  };
+  // Stütze: Mitte auf x/z = 0, oben (Rohrmitte) y = 0, unten y = -1
+  let lx = 0;
+  let lz = 0;
+  let lyMin = Infinity;
+  for (const i of legTris) for (let k = 0; k < 3; k++) { lx += P.getX(i + k); lz += P.getZ(i + k); lyMin = Math.min(lyMin, P.getY(i + k)); }
+  lx /= legTris.length * 3;
+  lz /= legTris.length * 3;
+  const legH = yc - lyMin;
+  const leg = part(legTris, (x, y, z) => [(x - lx) / rp, Math.min(0, (y - yc) / legH), (z - lz) / rp]);
+  // Endkappe: Schnittebene bei x = capX → 0, Rohrachse = +y (wie CylinderGeometry)
+  const cap = part(capTris, (x, y, z) => [(y - yc) / rp, (x - capX) / rp, (z - (bb.max.z + bb.min.z) / 2) / rp]);
+  RAIL_PARTS = { leg, cap, capLen: (bb.max.x - capX) / rp };
+}
+
 /** Ständer einer Park-Rail: Pfosten, Streben, Querträger und zwei Kufen im Schnee */
 let STAND_GEO = null;
 function railStand(mats, cx, groundY, topY, d, yaw, r) {
@@ -1362,6 +1423,18 @@ function buildRail(f, mats) {
     }
     pts.forEach((p, pi) => {
       const end = pi === 0 || pi === pts.length - 1;
+      if (!tube && !log && end && RAIL_PARTS) {
+        // Endkappe aus dem Rail-Modell (überlappt das Rohrende)
+        const q = pts[pi === 0 ? 1 : pi - 1];
+        const dir = new THREE.Vector3().subVectors(p, q).normalize();
+        const cap = new THREE.Mesh(RAIL_PARTS.cap, mats.railStand);
+        cap.scale.setScalar(r);
+        cap.position.copy(p).addScaledVector(dir, -RAIL_PARTS.capLen * r);
+        cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        cap.castShadow = true;
+        group.add(cap);
+        return;
+      }
       if (!tube && !log && end) {
         // flache Endkappe mit leicht grösserem Rand (geschweisster Deckel)
         const q = pts[pi === 0 ? 1 : pi - 1];
@@ -1424,6 +1497,19 @@ function buildRail(f, mats) {
       const t = 0.08 + 0.84 * (i / (n - 1));
       const d = mix(d0, d1, t);
       const cx = jibX(f, d);
+      if (!tube && RAIL_PARTS) {
+        // Stütze aus dem Rail-Modell: von der Rohrmitte gerade bis 20 cm in den Schnee
+        const dx = jibX(f, d + 0.5) - jibX(f, d - 0.5);
+        const pc = baseHeight(d) + prof(t) - r;
+        const leg = new THREE.Mesh(RAIL_PARTS.leg, mats.railStand);
+        leg.position.set(cx, pc, -d);
+        leg.scale.set(r, pc - (baseHeight(d) - 0.2), r);
+        leg.rotation.y = Math.atan2(1, dx);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        group.add(leg);
+        continue;
+      }
       if (!tube) {
         // Park-Rail: Ständer mit Kufen, quer zur Fahrtrichtung ausgerichtet
         const yaw = Math.atan2(-(jibX(f, d + 0.5) - jibX(f, d - 0.5)), 1);
