@@ -187,7 +187,8 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
       const a = ctrl[i - 1];
       const b = ctrl[i];
       const w = worst(a, b);
-      if (w.gap < 0 && Math.abs(a.y - b.y) > 50) {
+      // auch kurze Abschnitte teilen: breite Pistenteile (wide) sonst angeschnitten
+      if (w.gap < 0 && Math.abs(a.y - b.y) > 10) {
         next.push(new THREE.Vector2(edgeX(w.d), w.d));
         changed = true;
       }

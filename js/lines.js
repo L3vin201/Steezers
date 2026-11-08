@@ -127,7 +127,7 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
-export const MEGA_FAT = { radius: 0.17, height: 0.95 };   // richtig dicke Rohre (Mega-Rails)
+export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 1.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -159,7 +159,7 @@ export const LINES = [
     end: 1425,
     // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
     // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
-    steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [250, 285, 0.42, 8], [295, 590, 0.17, 12],
+    steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [246, 270, 0.42, 6], [282, 590, 0.12, 12],
       [600, 636, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
     // breit, wo zwei Wege nebeneinander liegen
     wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
@@ -169,15 +169,15 @@ export const LINES = [
       // --- 1: Start, steil, lange Tube, grosser Kicker
       tube('t1', '01', 'Long Tube', 70, 42, 0, { radius: 0.42, height: 0.85 }),
       kicker('k1', '02', 'Big Kicker', 'L', 180),
-      // --- 2: links fette Rails mit Transfers
+      // --- 2: links fette Rails in einer Linie; Transfers: von A (höher) über 3 m Lücke auf B (tiefer, ohne Absprung)
       rail('r1', '03', 'Mega Rail', 310, 26, -11, MEGA_FAT),
-      rail('r2', '04', 'Transfer A', 352, 14, -12.4, { ...MEGA_FAT, height: 1.0 }),
-      rail('r3', '05', 'Transfer B', 369, 14, -11, { ...MEGA_FAT, height: 0.75 }),
+      rail('r2', '04', 'Transfer A', 352, 14, -11, { ...MEGA_FAT, height: 1.1 }),
+      rail('r3', '05', 'Transfer B', 369, 14, -11, { ...MEGA_FAT, height: 0.75, noStep: true }),
       rail('r4', '06', 'Gap Rail A', 405, 12, -11, { ...MEGA_FAT, height: 1.1 }),
-      rail('r5', '07', 'Gap Rail B', 420, 16, -11, { ...MEGA_FAT, height: 0.7 }),
+      rail('r5', '07', 'Gap Rail B', 420, 16, -11, { ...MEGA_FAT, height: 0.7, noStep: true }),
       rail('r6', '08', 'Kinked Mega Rail', 452, 22, -11, { ...MEGA_FAT, profile: KINK_DOWN }),
-      rail('r7', '09', 'Transfer A', 495, 14, -10, { ...MEGA_FAT, height: 1.0 }),
-      rail('r8', '10', 'Transfer B', 512, 16, -11.4, { ...MEGA_FAT, height: 0.75 }),
+      rail('r7', '09', 'Transfer A', 495, 14, -11, { ...MEGA_FAT, height: 1.1 }),
+      rail('r8', '10', 'Transfer B', 512, 16, -11, { ...MEGA_FAT, height: 0.75, noStep: true }),
       rail('r9', '11', 'Down Rail', 548, 20, -11, { ...MEGA_FAT, height: 1.2, drop: 0.6 }),
       // --- 2: rechts Kicker-Line
       kicker('k2', '12', 'Kicker M', 'M', 330, 11),
