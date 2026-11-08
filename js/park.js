@@ -594,8 +594,8 @@ function wornPaint(mat) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWornP;\nvarying vec3 vWornN;')
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         {
-          // Kratzer längs der Rail: Rauschen in feinen Streifen
-          float h1 = fract(sin(dot(floor(vWornP.xz * vec2(9.0, 2.5) + vWornP.y * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+          // Kratzer: weiche Wellen statt Blöcke (keine Treppen am Rand)
+          float h1 = 0.5 + 0.25 * sin(dot(vWornP.xz, vec2(17.0, 23.0))) + 0.25 * sin(dot(vWornP.xz, vec2(-31.0, 7.0)) + vWornP.y * 9.0);
           float bare = smoothstep(0.5, 0.8, normalize(vWornN).y + (h1 - 0.5) * 0.12);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.9) * (0.9 + h1 * 0.1), bare);
           roughnessFactor = mix(roughnessFactor, 0.26 + h1 * 0.12, bare);
@@ -614,13 +614,18 @@ function wornPaint(mat) {
  * richtigen Länge (mit Knicks) gebaut. Ohne Modell: gebaute Ständer.
  */
 let RAIL_PARTS = null;
-export async function loadRailModel(url = 'assets/models/rail.glb') {
+let TUBE_PARTS = null;   // gleiches Prinzip mit assets/models/tube.glb (dicke Ränder)
+export async function loadRailModel() {
+  const load = (url) => loadJibParts(url).catch((err) => { console.warn('Jib model not loaded', url, err); return null; });
+  [RAIL_PARTS, TUBE_PARTS] = await Promise.all([load('assets/models/rail.glb'), load('assets/models/tube.glb')]);
+}
+async function loadJibParts(url) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
   let mesh = null;
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
-  if (!mesh) return;
+  if (!mesh) return null;
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   g.applyMatrix4(mesh.matrixWorld);
   const P = g.attributes.position;
@@ -664,7 +669,7 @@ export async function loadRailModel(url = 'assets/models/rail.glb') {
   const leg = part(legTris, (x, y, z) => [(x - lx) / rp, Math.min(0, (y - yc) / legH), (z - lz) / rp]);
   // Endkappe: Schnittebene bei x = capX → 0, Rohrachse = +y (wie CylinderGeometry)
   const cap = part(capTris, (x, y, z) => [(y - yc) / rp, (x - capX) / rp, (z - (bb.max.z + bb.min.z) / 2) / rp]);
-  RAIL_PARTS = { leg, cap, capLen: (bb.max.x - capX) / rp };
+  return { leg, cap, capLen: (bb.max.x - capX) / rp };
 }
 
 /** Ständer einer Park-Rail: Pfosten, Streben, Querträger und zwei Kufen im Schnee */
@@ -805,6 +810,9 @@ function makeMaterials() {
     // Rail: dunkel lackiert, oben (wo gerutscht wird) blank geschliffener Stahl
     railPaint: addLampPools(wornPaint(new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.55, metalness: 0.35 }))),
     railStand: addLampPools(new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.62, metalness: 0.3 })),
+    // Tube: rot lackiert, oben abgefahren; Ränder im gleichen Lack
+    tubePaint: addLampPools(wornPaint(new THREE.MeshStandardMaterial({ color: 0xa8302a, roughness: 0.42, metalness: 0.25 }))),
+    tubeRim: addLampPools(new THREE.MeshStandardMaterial({ color: 0x9a2b26, roughness: 0.5, metalness: 0.25 })),
     logWood: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }),                                // Baumstamm
     logEnd: new THREE.MeshStandardMaterial({ color: 0xc89a66, roughness: 0.85 }),                                // Schnittfläche
     pine: new THREE.MeshStandardMaterial({ color: COLORS.pine, roughness: 0.9, flatShading: true }),
@@ -1407,7 +1415,8 @@ function buildRail(f, mats) {
   const tube = f.type === 'tube';
   const r = f.radius || (tube ? 0.32 : 0.045);
   const log = !!f.log;
-  const mat = log ? mats.logWood : tube ? mats.tubeSteel : mats.railPaint;
+  const parts = tube ? TUBE_PARTS : log ? null : RAIL_PARTS;
+  const mat = log ? mats.logWood : tube ? (parts ? mats.tubePaint : mats.tubeSteel) : mats.railPaint;
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
@@ -1423,13 +1432,13 @@ function buildRail(f, mats) {
     }
     pts.forEach((p, pi) => {
       const end = pi === 0 || pi === pts.length - 1;
-      if (!tube && !log && end && RAIL_PARTS) {
-        // Endkappe aus dem Rail-Modell (überlappt das Rohrende)
+      if (end && parts) {
+        // Endkappe / Rand aus dem Modell (überlappt das Rohrende)
         const q = pts[pi === 0 ? 1 : pi - 1];
         const dir = new THREE.Vector3().subVectors(p, q).normalize();
-        const cap = new THREE.Mesh(RAIL_PARTS.cap, mats.railStand);
+        const cap = new THREE.Mesh(parts.cap, tube ? mats.tubeRim : mats.railStand);
         cap.scale.setScalar(r);
-        cap.position.copy(p).addScaledVector(dir, -RAIL_PARTS.capLen * r);
+        cap.position.copy(p).addScaledVector(dir, -parts.capLen * r);
         cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         cap.castShadow = true;
         group.add(cap);
@@ -1449,7 +1458,7 @@ function buildRail(f, mats) {
       cap.position.copy(p);
       group.add(cap);
     });
-    if (tube) {
+    if (tube && !parts) {
       // Schweissringe an den Enden des Stahlrohrs
       const ringMat = mats.ink;
       for (const [p, q] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) {
@@ -1497,11 +1506,11 @@ function buildRail(f, mats) {
       const t = 0.08 + 0.84 * (i / (n - 1));
       const d = mix(d0, d1, t);
       const cx = jibX(f, d);
-      if (!tube && RAIL_PARTS) {
-        // Stütze aus dem Rail-Modell: von der Rohrmitte gerade bis 20 cm in den Schnee
+      if (parts) {
+        // Stütze aus dem Modell: von der Rohrmitte gerade bis 20 cm in den Schnee
         const dx = jibX(f, d + 0.5) - jibX(f, d - 0.5);
         const pc = baseHeight(d) + prof(t) - r;
-        const leg = new THREE.Mesh(RAIL_PARTS.leg, mats.railStand);
+        const leg = new THREE.Mesh(parts.leg, mats.railStand);
         leg.position.set(cx, pc, -d);
         leg.scale.set(r, pc - (baseHeight(d) - 0.2), r);
         leg.rotation.y = Math.atan2(1, dx);
