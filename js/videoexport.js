@@ -1,0 +1,185 @@
+// ==========================================================================
+// videoexport.js – Replay als Video in voller Qualität (für TikTok & Co.)
+//
+// Statt den Bildschirm live mitzuschneiden (ruckelt, so scharf wie das Gerät)
+// wird das Replay Bild für Bild mit fester Zeit (30 fps) in der gewünschten
+// Grösse gerendert und mit WebCodecs als H.264 kodiert, dann als MP4 gespeichert
+// (mp4-muxer, nur beim Export geladen). Ohne WebCodecs: Live-Aufnahme als Ersatz.
+// ==========================================================================
+
+const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs';
+const FPS = 30;
+const CODECS = ['avc1.640033', 'avc1.640028', 'avc1.4d0028', 'avc1.42003e'];
+
+export const EXPORT_SIZES = {
+  tiktok: { w: 1080, h: 1920, label: 'TikTok 9:16' },
+  wide: { w: 1920, h: 1080, label: 'Wide 16:9' },
+};
+
+/** Kann der Browser Bild für Bild kodieren? */
+export function canExportFrames() {
+  return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+}
+
+export class VideoExport {
+  /**
+   * @param {{ renderer, post, camera, canvas, restore: () => void }} ctx
+   * restore: Auflösung und Kamera wieder wie vorher (nach dem Export)
+   */
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.active = false;    // Export läuft (Hauptschleife rendert mit fester Zeit)
+    this.ready = false;     // Encoder bereit, Bilder werden aufgenommen
+    this.frame = 0;
+    this.ui = null;
+  }
+
+  /** Zeitschritt für die Hauptschleife während des Exports */
+  get dt() { return this.ready ? 1 / FPS : 0; }
+
+  async start(replay, sizeKey = 'tiktok') {
+    if (this.active || !canExportFrames()) return false;
+    const { w, h } = EXPORT_SIZES[sizeKey] || EXPORT_SIZES.tiktok;
+    this.active = true;
+    this.ready = false;
+    this.cancelled = false;
+    this.replay = replay;
+    this.size = sizeKey;
+    this._showUI(0);
+    try {
+      const { Muxer, ArrayBufferTarget } = await import(MUXER_URL);
+      // höchste unterstützte H.264-Variante wählen
+      let config = null;
+      for (const codec of CODECS) {
+        const c = { codec, width: w, height: h, bitrate: 24e6, framerate: FPS, avc: { format: 'avc' } };
+        try {
+          const s = await VideoEncoder.isConfigSupported(c);
+          if (s.supported) { config = c; break; }
+        } catch (err) { /* nächste */ }
+      }
+      if (!config) throw new Error('H.264 not supported');
+      this.target = new ArrayBufferTarget();
+      this.muxer = new Muxer({
+        target: this.target,
+        video: { codec: 'avc', width: w, height: h, frameRate: FPS },
+        fastStart: 'in-memory',
+        firstTimestampBehavior: 'offset',
+      });
+      this.encoder = new VideoEncoder({
+        output: (chunk, meta) => this.muxer.addVideoChunk(chunk, meta),
+        error: (e) => { console.warn('Video export failed', e); this._fail(); },
+      });
+      this.encoder.configure(config);
+    } catch (err) {
+      console.warn('Video export not available', err);
+      this._fail();
+      return false;
+    }
+    // Bild in Exportgrösse rendern (Bildschirm zeigt solange den Fortschritt)
+    const { renderer, post, camera } = this.ctx;
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    post.setSize(w, h, 1);
+    camera.aspect = w / h;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    // Replay von vorne, normale Geschwindigkeit
+    replay.t = 0;
+    replay.playing = true;
+    replay.speedIdx = 0;
+    replay._camInit = false;
+    replay._render();
+    this.frame = 0;
+    this.total = Math.max(1, Math.ceil(replay.duration * FPS));
+    this.ready = true;
+    return true;
+  }
+
+  /** Nach dem Zeichnen eines Bildes (Hauptschleife): aufnehmen */
+  capture() {
+    if (!this.ready || this.cancelled) return;
+    // erst in ein 2D-Bild kopieren (robuster als direkt vom WebGL-Canvas,
+    // manche Grafiktreiber hängen sonst beim Auslesen)
+    const src = this.ctx.canvas;
+    if (!this.copy || this.copy.width !== src.width || this.copy.height !== src.height) {
+      this.copy = document.createElement('canvas');
+      this.copy.width = src.width;
+      this.copy.height = src.height;
+      this.copyCtx = this.copy.getContext('2d', { alpha: false });
+    }
+    this.copyCtx.drawImage(src, 0, 0);
+    const frame = new VideoFrame(this.copy, { timestamp: Math.round((this.frame * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+    this.encoder.encode(frame, { keyFrame: this.frame % (FPS * 2) === 0 });
+    frame.close();
+    this.frame++;
+    this._showUI(Math.min(0.99, this.frame / this.total));
+    if (!this.replay.playing) this._finish();
+  }
+
+  /** Encoder überlastet? Dann dieses Bild noch nicht weiterspielen */
+  get busy() { return !!(this.encoder && this.encoder.encodeQueueSize > 6); }
+
+  cancel() {
+    if (!this.active) return;
+    this.cancelled = true;
+    try { if (this.encoder && this.encoder.state !== 'closed') this.encoder.close(); } catch (err) { /* */ }
+    this._end();
+  }
+
+  async _finish() {
+    this.ready = false;
+    try {
+      await this.encoder.flush();
+      this.muxer.finalize();
+      const blob = new Blob([this.target.buffer], { type: 'video/mp4' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `steezers-${this.size}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+      this._showUI(1, 'Saved ✓');
+      setTimeout(() => this._end(), 1200);
+    } catch (err) {
+      console.warn('Video export failed', err);
+      this._fail();
+    }
+    try { this.encoder.close(); } catch (err) { /* */ }
+  }
+
+  _fail() {
+    this._showUI(0, 'Export not supported on this device');
+    setTimeout(() => this._end(), 2200);
+    this.ready = false;
+  }
+
+  _end() {
+    this.active = false;
+    this.ready = false;
+    this.encoder = null;
+    this.muxer = null;
+    if (this.ui) this.ui.hidden = true;
+    this.ctx.restore();
+  }
+
+  _showUI(p, text) {
+    if (!this.ui) {
+      const el = document.createElement('div');
+      el.className = 'vexport';
+      el.innerHTML = `
+        <div class="vexport__box">
+          <div class="vexport__title mono">Exporting video</div>
+          <div class="vexport__bar"><span class="vexport__fill"></span></div>
+          <div class="vexport__pct mono">0%</div>
+          <button class="vexport__cancel mono" type="button">Cancel</button>
+        </div>`;
+      el.querySelector('.vexport__cancel').addEventListener('click', () => this.cancel());
+      document.body.appendChild(el);
+      this.ui = el;
+    }
+    this.ui.hidden = false;
+    this.ui.querySelector('.vexport__fill').style.width = `${Math.round(p * 100)}%`;
+    this.ui.querySelector('.vexport__pct').textContent = text || `${Math.round(p * 100)}% · ${EXPORT_SIZES[this.size || 'tiktok'].label}`;
+  }
+}

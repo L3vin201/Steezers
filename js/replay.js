@@ -11,6 +11,7 @@
 // Mit "H" verschwindet die ganze Oberfläche (saubere Aufnahmen für Videos).
 // ==========================================================================
 
+import { canExportFrames } from './videoexport.js';
 import * as THREE from 'three';
 import { syncRig } from './player.js';
 import { centerX, halfAt, heightAt } from './park.js';
@@ -394,6 +395,28 @@ export class Replay {
     this._render();
   }
 
+  /** Video-Knopf: Auswahl TikTok / Wide (Export Bild für Bild), sonst Live-Aufnahme */
+  _saveClick() {
+    const menu = this.ui.querySelector('.replay__savemenu');
+    if (this.exporter && canExportFrames()) {
+      menu.hidden = !menu.hidden;
+    } else {
+      this._record();
+    }
+  }
+
+  async _export(key) {
+    this.ui.querySelector('.replay__savemenu').hidden = true;
+    if (!this.exporter) return;
+    this.ui.classList.add('is-exporting');
+    await this.exporter.start(this, key);
+    const wait = () => {
+      if (this.exporter.active) { requestAnimationFrame(wait); return; }
+      this.ui.classList.remove('is-exporting');
+    };
+    wait();
+  }
+
   _saveLabel(text) {
     const l = this.ui && this.ui.querySelector('.replay__save-label');
     if (l) l.textContent = text;
@@ -448,6 +471,10 @@ export class Replay {
           ${CAMS.map((c) => `<button class="replay__chip mono" data-r="cam" data-c="${c}" type="button">${CAM_LABEL[c]}</button>`).join('')}
         </div>
         <button class="replay__chip replay__chip--ghost replay__save mono" data-r="save" type="button" title="Save the replay as a video file" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="replay__save-label">Video</span></button>
+        <div class="replay__savemenu" hidden>
+          <button class="replay__chip mono" data-r="export" data-k="tiktok" type="button">TikTok 9:16</button>
+          <button class="replay__chip mono" data-r="export" data-k="wide" type="button">Wide 16:9</button>
+        </div>
         <button class="replay__chip replay__chip--ghost mono" data-r="clean" type="button" title="Hide all buttons (H)">Hide UI</button>
         <button class="replay__chip replay__chip--exit mono" data-r="exit" type="button">Exit</button>
       </div>
@@ -468,7 +495,8 @@ export class Replay {
       else if (r === 'speed') { this.speedIdx = Number(b.dataset.i); this._render(); }
       else if (r === 'cam') this._setCam(b.dataset.c);
       else if (r === 'clean') document.body.classList.add('is-replay-clean');
-      else if (r === 'save') this._record();
+      else if (r === 'save') this._saveClick();
+      else if (r === 'export') this._export(b.dataset.k);
       else if (r === 'exit') this.stop();
     });
     const bar = this._els.bar;
