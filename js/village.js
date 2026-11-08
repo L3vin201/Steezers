@@ -21,6 +21,7 @@ const LAYOUTS = {
   mondhorn: { base: 'cabins', top: 'observatory' },
   bigair: { base: 'stands', top: 'tower' },
   timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
+  skyline: { base: 'stands', top: 'tower' },     // Big-Air-Park: Tribüne im Ziel, Startturm mit Startbogen
 };
 
 function rng(seed) {
