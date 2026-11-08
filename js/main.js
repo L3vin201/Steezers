@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
-import { buildPark, setLine, LINE, COLORS } from './park.js';
+import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
 import { lineById, loadLineId, MOODS } from './lines.js';
 import { registerStoredParks } from './parkbuilder.js';
 
@@ -384,6 +384,8 @@ async function boot() {
   // Gespeicherte Line zuerst setzen, damit der Park gleich richtig gebaut wird
   let shownDef = lineById(loadLineId());
   setLine(shownDef);
+  // Rail-Modell (Stützen, Endkappen) vor dem Park laden; ohne Modell: gebaute Ständer
+  await loadRailModel().catch((err) => console.warn('Rail model not loaded, using fallback', err));
   const park = buildPark(scene, quality());
   const snow = new Snow(scene, QUALITY.high.snow);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
