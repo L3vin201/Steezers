@@ -79,7 +79,7 @@ out[head & dark & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.005) & (zt < 0.06)] 
 # Halstuch: das Schwarze vorne unter der Brille. Zone 11 = übers Gesicht
 # (ohne Halstuch: Haut mit Mund), Zone 12 = Kragen am Hals darunter
 # (ohne Halstuch: Farbe der Kapuze). Grenze vorne als Bogen um den Kopf.
-CHIN = float(os.environ.get('CHIN', '1.352'))
+CHIN = float(os.environ.get('CHIN', '1.372'))
 frontal = np.abs(np.arctan2(xt, zt)) < 1.05
 gaiter = head & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.25) & frontal & (zt > 0.04) & (out == 0)
 out[gaiter & (yt >= CHIN)] = 11
