@@ -51,8 +51,11 @@ for t in idx.reshape(-1, 3):
   e = -1.5 / max(np.hypot(*(P.max(0) - P.min(0))), 1)
   m = (l1 >= e) & (l2 >= e) & (l3 >= e)
   reg[ys[m], xs[m]] = r
-  c = pos[t].mean(0)
-  yt[ys[m], xs[m]] = c[1]; zt[ys[m], xs[m]] = c[2]; xt[ys[m], xs[m]] = c[0]
+  # genaue Lage je Pixel (baryzentrisch) statt Dreiecksmitte: glatte Zonengrenzen
+  Q = pos[t]
+  w1 = np.clip(l1[m], 0, 1); w2 = np.clip(l2[m], 0, 1); w3 = np.clip(l3[m], 0, 1); ws = w1 + w2 + w3 + 1e-9
+  for k, arr in ((0, xt), (1, yt), (2, zt)):
+    arr[ys[m], xs[m]] = (w1 * Q[0, k] + w2 * Q[1, k] + w3 * Q[2, k]) / ws
 lum = img @ np.array([0.2126, 0.7152, 0.0722])
 lum = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))).astype(np.float32) / 255
 warm = (img[:, :, 0] - img[:, :, 2]) > 0.25
@@ -73,11 +76,16 @@ out[band & white] = 7
 # Helm: dunkel, über dem Brillenband – und hinten/seitlich auf Höhe des Bandes
 out[head & dark & (yt >= ly1 + 0.005)] = 5
 out[head & dark & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.005) & (zt < 0.06)] = 5
-# Halstuch: das Schwarze vorne unter der Brille (Mund, Nase, Kinn) = Zone 11
-face = head & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.255) & (zt > 0.06) & (np.abs(xt) < 0.15) & (out == 0)
-out[face] = 11
+# Halstuch: das Schwarze vorne unter der Brille. Zone 11 = übers Gesicht
+# (ohne Halstuch: Haut mit Mund), Zone 12 = Kragen am Hals darunter
+# (ohne Halstuch: Farbe der Kapuze). Grenze vorne als Bogen um den Kopf.
+CHIN = float(os.environ.get('CHIN', '1.352'))
+frontal = np.abs(np.arctan2(xt, zt)) < 1.05
+gaiter = head & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.25) & frontal & (zt > 0.04) & (out == 0)
+out[gaiter & (yt >= CHIN)] = 11
+out[gaiter & (yt < CHIN)] = 12
 # Kapuze/Kragen: Rest am Kopf unten = Jacke (dunkler Teil)
-hood = head & (yt < ly0 - 0.03) & ~face & ~warm
+hood = head & (yt < ly0 - 0.03) & ~gaiter & ~warm
 out[hood & dark] = 2
 out[hood & white] = 1
 # Jacke: Rumpf, Arme, Oberschenkel über dem Saum
@@ -100,10 +108,10 @@ boots = on & R_('leg', 'foot') & (out == 0) & (white | (yt < 0.025)) & (yt < 0.3
 out[boots] = 10
 lin = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4)
 L = lin @ np.array([0.2126, 0.7152, 0.0722])
-ref = [1.0] + [max(0.02, float(np.median(L[out == k]))) if (out == k).any() else 1.0 for k in range(1, 12)]
+ref = [1.0] + [max(0.02, float(np.median(L[out == k]))) if (out == k).any() else 1.0 for k in range(1, 13)]
 # Schuhe: Bezug ist die helle Schale (nicht der Median mit der Sohle)
 if (out == 10).any(): ref[10] = float(np.percentile(L[out == 10], 75))
-print({k: int((out == k).sum()) for k in range(12)})
+print({k: int((out == k).sum()) for k in range(13)})
 for it in range(4):
   empty = (reg == 255) & (out == 0)
   for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
