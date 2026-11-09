@@ -926,6 +926,15 @@ function makeMaterials() {
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
     shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.corduroy !== false })),   // Waldweg: auch auf Features keine Rillen
+    // Kicker-Hügel: liegt fast genau auf dem Gelände (Physik), gewinnt aber
+    // den Tiefentest dank Polygon-Offset (kein Flimmern, Spuren bleiben sichtbar)
+    hill: (() => {
+      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.corduroy !== false }));
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = -1;
+      m.polygonOffsetUnits = -1;
+      return m;
+    })(),
     // Markierungen der Shaper: Farbe in den Schnee gesprayt
     dye: addLampPools(dyeMaterial()),
     // Box: Kunststoffdeck oben, lackierte Stahlwanne an den Seiten
@@ -1419,12 +1428,13 @@ function kickerMound(f, mats, colliders) {
     profileFn: (t) => {
       const d = d0 + t * L;
       const c = kickerHill(f, d);
-      return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.04;
+      // nur 1 cm über der Physik: sonst stecken Ski und Spuren im Hügel
+      return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.01;
     },
     colorFn: () => FEATURE_SNOW,
     sideSlope: MOUND_SLOPE,
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
-  }), mats.shaped);
+  }), mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
   group.add(hill);

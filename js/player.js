@@ -129,7 +129,7 @@ function checkpoints() {
     { d: LINE.start, reached: -Infinity, speed: 0 },
     ...LINE.features.map((f) => {
       const start = f.type === 'kicker' ? f.lip - f.length : f.start;
-      return { d: start - 32, reached: start - 2, speed: f.speed || 10 };
+      return { d: start - 32, reached: start - 2, speed: f.speed || 10, x: f.x || 0 };
     }),
   ];
 }
@@ -2110,10 +2110,30 @@ export class Player {
   /** Respawn am letzten Feature, das man erreicht hat */
   respawn(manual = false) {
     const furthest = this.maxD;
+    // nur Features der eigenen Line (seitlich in der Nähe), sonst landet man
+    // nach einem Sturz in der Rail-Line plötzlich bei den Kickern
+    const here = this.pos.x - this.park.centerX(-this.pos.z);
     const cps = checkpoints();
     let cp = cps[0];
-    for (const c of cps) if (c.reached <= furthest) cp = c;
-    this.reset(cp.d, cp.speed);
+    let any = cps[0];
+    for (const c of cps) {
+      if (c.reached > furthest) continue;
+      any = c;
+      if (c.x === undefined || Math.abs(c.x - here) < 8) cp = c;
+    }
+    // eigene Line liegt weit zurück (z. B. zwischen den Lines gefahren): beim
+    // letzten Feature überhaupt, aber dort, wo man gefahren ist
+    if (cp.d < any.d - 100) cp = { ...any, x: undefined };
+    // in der Spur des Features (sonst dort, wo man gefahren ist) und nie in
+    // einer Bauminsel: dort zur Seite, auf der man gefahren ist
+    let lane = cp.x !== undefined ? cp.x : THREE.MathUtils.clamp(here, -LINE.half + 3, LINE.half - 3);
+    for (const is of LINE.islands || []) {
+      if (Math.abs(cp.d - is.d) < is.r + 6 && Math.abs(lane - is.x) < is.r + 2) {
+        const side = Math.sign(here - is.x) || 1;
+        lane = is.x + side * (is.r + 2.5);
+      }
+    }
+    this.reset(cp.d, cp.speed, lane);
     this.maxD = furthest;
     this.events.push({ type: 'respawn', manual });
   }
