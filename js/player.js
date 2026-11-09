@@ -794,8 +794,104 @@ export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  if (mixamo) shrinkBoots(model);
+  if (mixamo) { slimShins(model); shrinkBoots(model); }
   riderModel = model;
+}
+
+/**
+ * Unterschenkel schmaler, nach unten zunehmend: Punkte am Schienbein-Knochen
+ * rücken zur Knochenachse (weich nach Skin-Gewicht, keine Kante am Knie).
+ */
+function slimShins(model) {
+  model.updateMatrixWorld(true);
+  const bone = {};
+  model.traverse((o) => { if (o.isBone) bone[o.name.replace(/^mixamorig:?/, '')] = o; });
+  const seg = {};
+  for (const S of ['Left', 'Right']) {
+    if (!bone[`${S}Leg`] || !bone[`${S}Foot`]) return;
+    const A = bone[`${S}Leg`].getWorldPosition(new THREE.Vector3());
+    const B = bone[`${S}Foot`].getWorldPosition(new THREE.Vector3());
+    seg[S] = { A, dir: B.clone().sub(A), len2: A.distanceToSquared(B) };
+  }
+  const v = new THREE.Vector3();
+  const q = new THREE.Vector3();
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const pos = o.geometry.attributes.position;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    const bs = o.skeleton.bones;
+    const inv = o.matrixWorld.clone().invert();
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      let S = null;
+      for (let k = 0; k < 4; k++) {
+        const b = bs[si.getComponent(i, k)];
+        const m = b && b.name.match(/(Left|Right)Leg$/);
+        if (m) { w += sw.getComponent(i, k); S = m[1]; }
+      }
+      if (!S || w <= 0) continue;
+      const g = seg[S];
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      const t = Math.min(1, Math.max(0, q.copy(v).sub(g.A).dot(g.dir) / g.len2));
+      q.copy(g.dir).multiplyScalar(t).add(g.A);
+      const k = 1 - SHIN_SLIM * Math.pow(t, 1.3) * w;
+      v.sub(q).multiplyScalar(k).add(q).applyMatrix4(inv);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true;
+  });
+}
+
+/**
+ * Sauberer Skischuh (eigene Geometrie, am Knöchel): Sohle, Schale mit
+ * runder Spitze, Rist, nach vorne geneigte Manschette, Powerstrap und
+ * Schnallen. Farbe = Schuhfarbe aus dem Locker. Bleibt beim Sturz am Fuss.
+ */
+const BOOT_MATS = {
+  sole: new THREE.MeshStandardMaterial({ color: 0x232427, roughness: 0.7 }),
+  strap: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.55 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xc4c8cd, roughness: 0.25, metalness: 0.9 }),
+};
+function buildBoots(rig, yS) {
+  const b = rig.boot;
+  const L = b.heel - b.toe;
+  const W = b.w;
+  const mid = (b.toe + b.heel) / 2;
+  rig.bootMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.32, metalness: 0.05 });
+  const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 3, r);
+  const geo = {
+    sole: rb(W * 1.02, 0.024, L, 0.01),
+    shell: rb(W, 0.08, L * 0.97, 0.034),
+    instep: rb(W * 0.9, 0.07, L * 0.55, 0.03),
+    cuff: rb(W * 0.9, 0.13, Math.min(0.13, L * 0.45), 0.04),
+    buckle: rb(W * 0.55, 0.012, 0.016, 0.005),
+  };
+  for (const [S, side] of [['L', -1], ['R', 1]]) {
+    const ankle = rig.legs[S].ankle;
+    if (rig.legs[S].boot) ankle.remove(rig.legs[S].boot);
+    const g = new THREE.Group();
+    const add = (gg, m, x, y, z, rx = 0) => {
+      const o = new THREE.Mesh(gg, m);
+      o.position.set(x, y, z);
+      o.rotation.x = rx;
+      o.castShadow = true;
+      g.add(o);
+      return o;
+    };
+    const cz = b.heel - Math.min(0.13, L * 0.45) / 2 - 0.02;   // Manschette über der Ferse
+    add(geo.sole, BOOT_MATS.sole, 0, yS + 0.012, mid);
+    add(geo.shell, rig.bootMat, 0, yS + 0.06, mid);
+    add(geo.instep, rig.bootMat, 0, yS + 0.11, mid + L * 0.12, -0.18);
+    const lean = -0.22;                                   // Manschette nach vorne geneigt
+    // Manschette bleibt unter der Hose (nichts sticht durch den Stoff)
+    add(geo.cuff, rig.bootMat, 0, yS + 0.16, cz, lean);
+    // Schnallen vorne auf dem Rist
+    add(geo.buckle, BOOT_MATS.metal, 0, yS + 0.125, mid - L * 0.14, -0.55);
+    add(geo.buckle, BOOT_MATS.metal, 0, yS + 0.145, mid - L * 0.02, -0.45);
+    ankle.add(g);
+    rig.legs[S].boot = g;
+  }
 }
 
 /**
@@ -803,8 +899,10 @@ export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
  * hängen, rücken zur Fussmitte; die Sohle bleibt auf gleicher Höhe (Ski und
  * Bindung passen weiter). Übergang zur Hose über das Skin-Gewicht, ohne Kante.
  */
-const BOOT_K = 0.86;    // Länge/Breite
-const BOOT_KY = 0.92;   // Höhe
+const BOOT_K = 0.6;    // Modell-Schuh: Länge/Breite (verschwindet im neuen Schuh)
+const BOOT_KY = 0.7;    // Modell-Schuh: Höhe
+const BOOT_SIZE = 0.88; // neuer Schuh im Verhältnis zum Modell-Schuh (etwas kleiner)
+const SHIN_SLIM = 0.32; // Hose am Unterschenkel unten so viel schmaler (oben am Knie 0)
 function shrinkBoots(model) {
   model.updateMatrixWorld(true);
   const v = new THREE.Vector3();
@@ -1332,6 +1430,7 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
+  const SHIN_K = 0.9;   // Unterschenkel etwas kürzer (wirkte unten zu lang)
   const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
@@ -1366,16 +1465,25 @@ function attachMixamo(rig) {
       l.hip.position.x = (S === 'L' ? -1 : 1) * (halfW + STANCE_WIDEN);
     }
     l.knee.position.set(0, -d(`${n}UpLeg`, `${n}Leg`) * LEG_K, 0);
-    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K, 0);
+    l.ankle.position.set(0, -d(`${n}Leg`, `${n}Foot`) * LEG_K * SHIN_K, 0);
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
-  rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot')) * LEG_K;
+  rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot') * SHIN_K) * LEG_K;
   rig.armMin = armClearance(model, F, bones, P);
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
   rig.skiLift = lift;
   // Schuhsohle relativ zum Knöchel (umgedreht: vorne = -z), aus dem Modell gemessen
   rig.boot = measureBoot(model, F, P('LeftFoot'), footY);
+  // Modell-Schuh ist eingeschrumpft (steckt unsichtbar im neuen Schuh):
+  // sauberer Skischuh in der Grösse BOOT_SIZE des Originals
+  {
+    const b = rig.boot;
+    const mid = (b.toe + b.heel) / 2;
+    const half = ((b.heel - b.toe) / 2 / BOOT_K) * BOOT_SIZE;
+    rig.boot = { toe: mid - half, heel: mid + half, w: Math.min(0.13, (b.w / BOOT_K) * BOOT_SIZE) };
+    buildBoots(rig, rig.skiY + 0.01 + lift);
+  }
   rig.root.updateMatrixWorld(true);
   const rootInv = rig.root.matrixWorld.clone().invert();
 
@@ -1405,7 +1513,7 @@ function attachMixamo(rig) {
     if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`), LEG_K];
-    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`), LEG_K];
+    if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`), LEG_K * SHIN_K];
     // Schuh nicht mit dem Unterschenkel gerade drehen: Sohle bleibt flach wie im Modell
     if (/(Foot|ToeBase|Toe_End)$/.test(n)) return [rig.legs[S].ankle, `${x}Foot`, null];
     return null;
@@ -1871,6 +1979,7 @@ export function applyOutfit(rig, o) {
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
+    if (o.boots && rig.bootMat) rig.bootMat.color.setHex(o.boots.color);
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
   }
 }
