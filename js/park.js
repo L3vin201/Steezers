@@ -1758,7 +1758,7 @@ function buildBox(f, mats) {
         bury: 0.05,
       }), mats.steel));
     }
-    lines.push(...pieceLines(f, piece, 'box', Math.max(1.15, f.width / 2 + 0.75), 0, k));
+    lines.push(...pieceLines(f, piece, 'box', Math.max(0.75, f.width / 2 + 0.35), 0, k));
   });
   return { group, colliders, rails: lines };
 }
@@ -1912,7 +1912,8 @@ function buildRail(f, mats) {
       const S = stepShape(f, piece[0].h);
       rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => S.h * Math.pow(t, S.pow));
     }
-    lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 1.3 : 1.05, 0, k));
+    // seitlicher Fangbereich: die Füsse müssen wirklich über der Rail sein
+    lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.72 : 0.6, 0, k));
   });
   return { group, colliders, rails: lines };
 }
