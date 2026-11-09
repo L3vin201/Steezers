@@ -1819,10 +1819,10 @@ export function applyOutfit(rig, o) {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance'];
 
 export function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0 };
 }
 
 /**
@@ -1901,7 +1901,9 @@ export function applyPose(rig, p) {
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
     // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
-    leg.hip.rotation.z = side * HIP_SPREAD;
+    // stance: breiterer Stand (Rails/Tubes), Knie folgen nach aussen
+    const spread = HIP_SPREAD + (p.stance || 0);
+    leg.hip.rotation.z = side * spread;
     // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
     const cr = p.cross || 0;
     if (cr) {
@@ -1912,7 +1914,7 @@ export function applyPose(rig, p) {
     if (!leg.ski.userData.free) {
       leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr);
       // Aufkanten in der Kurve; Spreizung ausgleichen, damit der Ski flach bleibt
-      leg.ski.rotation.z = p.edge + side * 0.12 * cr - side * HIP_SPREAD;
+      leg.ski.rotation.z = p.edge + side * 0.12 * cr - side * spread;
       leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
     }
   }
@@ -2879,10 +2881,13 @@ export class Player {
       const py = r.a.y + r.dir.y * s;
       const pz = r.a.z + r.dir.z * s;
       if (Math.hypot(this.pos.x - px, this.pos.z - pz) > r.catchRadius) continue;
-      // Füsse müssen auf Höhe der Oberkante sein (von oben kommend oder knapp darunter)
-      // Bis ~60 cm unter der Oberkante wird man noch "hochgezogen" (vom Absprunghügel)
+      // Füsse müssen auf Höhe der Oberkante sein: in der Luft erst, wenn man
+      // von oben auf ihr ankommt (kein Hinunter- oder Hochziehen), am Boden
+      // (Einfahrt über die Rampe) etwas tiefer
       const dy = this.pos.y - py;
-      if (dy < (this.state === 'air' ? -0.75 : -0.62) || dy > 0.6) continue;
+      const above = this.state === 'air' ? Math.max(0.12, -this.vel.y * 0.04) : 0.3;
+      if (dy < (this.state === 'air' ? -0.42 : -0.62) || dy > above) continue;
+      if (this.state === 'air' && this.vel.y > 0.5) continue;   // noch im Steigen: nicht einrasten
       if (this.state === 'air' && this.vel.y > 1.5 && dy < 0) continue;
       // Im Sprung erst im Fallen einrasten: so bleibt Zeit, vorher anzudrehen
       if (this.state === 'air' && this.vel.y > 0.6 && this.airTime < 0.45) continue;
@@ -2902,6 +2907,7 @@ export class Player {
       // Aus einem Spin heraus aufgesprungen: 90 / 270 / 450 On
       const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
+      const wasAir = this.state === 'air';
       this.state = 'rail';
       this.rail = r;
       // breite Box: seitlich dort bleiben, wo man aufkommt (nicht zur Mitte ziehen)
@@ -2913,9 +2919,14 @@ export class Player {
         const off = ((this.pos.x - px) * nx + (this.pos.z - pz) * nz) / nl;
         const lim = Math.max(0, w / 2 - 0.45);
         this.railOff = r.kind === 'box' && w > 2 ? Math.max(-lim, Math.min(lim, off)) : 0;
+        // seitlicher Rest: weich auf die Linie gleiten statt hinzuspringen
+        this._railSnap = off - this.railOff;
       }
-      this.railHopY = 0;
-      this.railHopV = 0;
+      // knapp über der Oberkante: die letzten Zentimeter fallen (kein Hinunterziehen),
+      // knapp darunter: weich hoch statt springen
+      this.railHopY = wasAir && dy > 0 ? dy : 0;
+      this.railHopV = this.railHopY ? Math.min(0, this.vel.y) : 0;
+      this._railSnapY = Math.min(0, dy);
       this.railS = Math.max(0, s);
       this.railSpeed = along;
       this.railTime = 0;
@@ -3042,6 +3053,16 @@ export class Player {
       this.pos.x += (-r.dir.z / nl) * this.railOff;
       this.pos.z += (r.dir.x / nl) * this.railOff;
     }
+    // Einrasten weich: seitlicher und (von knapp unten) senkrechter Rest klingt schnell ab
+    if (this._railSnap || this._railSnapY) {
+      const k = Math.exp(-16 * dt);
+      this._railSnap = Math.abs(this._railSnap * k) < 0.004 ? 0 : this._railSnap * k;
+      this._railSnapY = Math.abs(this._railSnapY * k) < 0.004 ? 0 : this._railSnapY * k;
+      const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
+      this.pos.x += (-r.dir.z / nl) * this._railSnap;
+      this.pos.z += (r.dir.x / nl) * this._railSnap;
+      this.pos.y += this._railSnapY;
+    }
     this.pos.y += this.railHopY || 0;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
     this.vel.y += this.railHopV || 0;
@@ -3096,6 +3117,8 @@ export class Player {
     this.vel.y += hop + (this.railHopV || 0);   // mitten im Rail-Sprung: Schwung mitnehmen
     this.railHopY = 0;
     this.railHopV = 0;
+    this._railSnap = 0;
+    this._railSnapY = 0;
     if (side) {
       // quer zur Rail (rechts = +side)
       const k = TUNING.railSideHop * Math.sign(side);
@@ -3132,7 +3155,7 @@ export class Player {
       return hits.some((h) => {
         const f = h.object.userData.feature;
         const jib = f && (f.type === 'box' || f.type === 'tube' || f.type === 'rail');
-        return !(jib && h.point.y < feetY + 0.75);
+        return !(jib && h.point.y < feetY + 0.45);
       });
     }
     return true;
@@ -3399,6 +3422,7 @@ export class Player {
       target.lean = 0.15 + this.railPress * 0.3;
       target.twist = -Math.sin(this.railOrient) * 0.7; // im Boardslide schaut der Oberkörper die Rail hinunter
       target.skiSplay = 0.04;
+      target.stance = 0.1;   // wie im echten Park: Beine etwas breiter, sicherer Stand
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
       // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
