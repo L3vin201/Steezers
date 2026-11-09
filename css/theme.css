@@ -1153,3 +1153,19 @@ body.has-menu-bg .screen--builder {
 
 /* Spielstart / zurück ins Menü: kurze Abblende statt Wisch-Fläche */
 .menu-fade { position: fixed; inset: 0; z-index: 9000; background: #0d1220; opacity: 0; pointer-events: none; }
+
+/* Ladebalken: Lichtschimmer läuft rein per CSS (Compositor) weiter, auch wenn
+   der Rechner beim ersten Bild der Strecke kurz beschäftigt ist */
+.loader__bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .55) 50%, transparent 100%);
+  width: 35%;
+  transform: translateX(-120%);
+  animation: loaderShine 1.1s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes loaderShine { to { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) { .loader__bar::before { animation: none; display: none; } }
