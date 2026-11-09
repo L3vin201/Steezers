@@ -742,9 +742,8 @@ function fitSkis(rig) {
     // Platte: der Schuh steht auf ihr, nicht in der Luft
     add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
     // Vorderbacken: Sockel vor der Spitze, Flügel greift über die Schuhspitze
-    // eng an der Spitze (runde Schuhspitzen: sonst steht der Backen davor)
-    add(geos.toeBase, BIND_MATS.body, 0, sole + 0.004, boot.toe - 0.018);
-    add(geos.toeWing, BIND_MATS.body, 0, sole + 0.02, boot.toe + 0.02);
+    add(geos.toeBase, BIND_MATS.body, 0, sole + 0.004, boot.toe - 0.03);
+    add(geos.toeWing, BIND_MATS.body, 0, sole + 0.02, boot.toe + 0.006);
     // Fersenautomat: Sockel hinter der Ferse, Schale greift über die Ferse, Stopper
     add(geos.heelBase, BIND_MATS.body, 0, sole + 0.008, boot.heel + 0.04);
     add(geos.heelCup, BIND_MATS.body, 0, sole + 0.028, boot.heel - 0.004);
@@ -770,27 +769,8 @@ function skiMaterial(tint) {
   return mat;
 }
 
-/**
- * Fahrer-Modelle (Meshy, Mixamo-Skelett) und was je Modell anders ist:
- * slotRef = mittlere Helligkeit je Farbzone im Original (aus dem Masken-Skript),
- * shinK = Unterschenkel-Länge.
- */
-const RIDER_MODELS = {
-  'rider_rookie.glb': {
-    slotRef: [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42, 1],
-    shinK: 0.9,
-    fixes: true,      // weite Hose, grosse Schuhe: Modell wird angepasst
-  },
-  // tools/meshy/build_mask_arctic.py
-  'rider_arctic.glb': {
-    slotRef: [1, 0.7231, 0.02, 0.0223, 0.0232, 0.02, 0.6382, 0.783, 1, 1, 0.6504, 0.02],
-    shinK: 1,
-  },
-};
-const RIDER_URL = 'assets/models/rider_arctic.glb';
-
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
-export async function loadRiderModel(url = RIDER_URL) {
+export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   // erst am Ende als "geladen" melden: sonst baut z. B. die Locker-Vorschau
   // den Fahrer, bevor die Farbmaske da ist, und alles bleibt grau
@@ -814,10 +794,7 @@ export async function loadRiderModel(url = RIDER_URL) {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  const cfg = RIDER_MODELS[url.split('/').pop()] || {};
-  model.userData.cfg = cfg;
-  // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
-  if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
+  if (mixamo) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
   riderModel = model;
 }
 
@@ -1092,11 +1069,11 @@ function measureBoot(model, F, foot, footY) {
 }
 
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
-const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin', 'recess', 'boots', 'gaiter'];
+const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin', 'recess', 'boots'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
-const SLOT_REF = RIDER_MODELS['rider_rookie.glb'].slotRef;   // Ersatz, falls ein Modell keine eigenen Werte hat
+const SLOT_REF = [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42]; // rider_rookie.glb
 
 /** Material des Modells so erweitern, dass die Zonen der Maske umgefärbt werden */
 // --------------------------------------------------------------------------
@@ -1202,7 +1179,7 @@ function recolorMaterial(mat, mask) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
     sh.uniforms.slotCol = { value: cols };
-    sh.uniforms.slotRef = { value: (riderModel && riderModel.userData.cfg && riderModel.userData.cfg.slotRef) || SLOT_REF };
+    sh.uniforms.slotRef = { value: SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
     sh.uniforms.slotLogo = { value: logo };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
@@ -1450,7 +1427,7 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
-  const SHIN_K = (riderModel.userData.cfg && riderModel.userData.cfg.shinK) || 1;   // Unterschenkel je Modell
+  const SHIN_K = 0.9;   // Unterschenkel etwas kürzer (wirkte unten zu lang)
   const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
@@ -1518,17 +1495,6 @@ function attachMixamo(rig) {
         return [rig.arms[hx === 'Left' ? 'L' : 'R'].hand, `${hx}Hand`, limb(`${hx}ForeArm`, `${hx}Hand`)];
       }
     }
-    // dasselbe am Fuss: Hilfsknochen unter dem Unterschenkel, die am Schuh
-    // liegen, an den Knöchel (sonst wandert die Schuhspitze mit dem Schienbein)
-    if (/^Bone_/.test(n) && W[n]) {
-      const pn = P(n);
-      const dl = pn.distanceTo(P('LeftFoot'));
-      const dr = pn.distanceTo(P('RightFoot'));
-      if (Math.min(dl, dr) < 0.3) {
-        const fx = dl < dr ? 'Left' : 'Right';
-        return [rig.legs[fx === 'Left' ? 'L' : 'R'].ankle, `${fx}Foot`, null];
-      }
-    }
     if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
     if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
     if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
@@ -1586,7 +1552,7 @@ function attachMixamo(rig) {
   // Nur Helm (aufgemalt, wird über die Maske umgefärbt) – keine Mütze, kein Halstuch
   rig.helmet = new THREE.Group();
   rig.beanie = new THREE.Group();
-  rig.gaiter = new THREE.Group();   // Halstuch ist im Modell aufgemalt (Zone 'gaiter' der Maske)
+  rig.gaiter = new THREE.Group();
   rig.model = { root: model, bones: list };
   syncRig(rig);
 }
@@ -1974,7 +1940,7 @@ export function applyOutfit(rig, o) {
   rig.arms.R.pole.visible = poles;
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
-  rig.gaiter.visible = !!(o.gaiter && !o.gaiter.none && o.gaiter.color != null);
+  rig.gaiter.visible = !!(o.gaiter && o.gaiter.color != null);
   if (rig.gaiter.visible) M.gaiter.color.setHex(o.gaiter.color);
   // Miuch: grosser Kuhkopf statt Helm (am Kopfgelenk, deckt Helm und Brille)
   const cow = o.headwear.type === 'cowhead';
@@ -2001,7 +1967,6 @@ export function applyOutfit(rig, o) {
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
-    if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
   }
 }
