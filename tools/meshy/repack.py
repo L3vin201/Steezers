@@ -16,13 +16,18 @@ pbr.pop('metallicRoughnessTexture', None)
 pbr['metallicFactor'] = 0.0
 pbr['roughnessFactor'] = 0.8
 col_tex = pbr['baseColorTexture']['index']
-nrm_tex = mat['normalTexture']['index']
-used_tex = [nrm_tex, col_tex]
-# Texturen neu nummerieren
+# Texturen neu nummerieren (Normal-Map ist optional: manche Meshy-Modelle haben keine)
 old_tex = j['textures']
-j['textures'] = [old_tex[nrm_tex], old_tex[col_tex]]
-mat['normalTexture']['index'] = 0
-pbr['baseColorTexture']['index'] = 1
+if 'normalTexture' in mat:
+  nrm_tex = mat['normalTexture']['index']
+  j['textures'] = [old_tex[nrm_tex], old_tex[col_tex]]
+  mat['normalTexture']['index'] = 0
+  pbr['baseColorTexture']['index'] = 1
+  KINDS = ['normal', 'color']
+else:
+  j['textures'] = [old_tex[col_tex]]
+  pbr['baseColorTexture']['index'] = 0
+  KINDS = ['color']
 img_new = {}
 def img_bytes(ii, kind):
   im = j['images'][ii]; bv = j['bufferViews'][im['bufferView']]; o = bv.get('byteOffset', 0)
@@ -44,8 +49,8 @@ for a in j['accessors']:
   a['bufferView'] = vmap[vi]
 images = []
 for k, t in enumerate(j['textures']):
-  data, mime = img_bytes(t['source'], 'png' if k == 0 else 'jpg')
-  images.append({'name': ['normal', 'color'][k], 'mimeType': mime, 'bufferView': add_view(data)})
+  data, mime = img_bytes(t['source'], 'png' if KINDS[k] == 'normal' else 'jpg')
+  images.append({'name': KINDS[k], 'mimeType': mime, 'bufferView': add_view(data)})
   t['source'] = k
 j['images'] = images
 # Puffer zusammensetzen (4-Byte-Ausrichtung)
