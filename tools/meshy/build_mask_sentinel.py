@@ -63,6 +63,7 @@ R_ = lambda *ns: np.isin(reg, [REG.index(n) for n in ns])
 on = reg != 255
 white = lum >= 0.5
 dark = ~white
+BACK = float(os.environ.get('BACK', '-0.06'))  # dahinter (Hinterkopf) bleibt es Helm
 SIDE = float(os.environ.get('SIDE', '0.03'))   # Helm an der Seite erst ab hier (über dem Glasrand)
 HEM = float(os.environ.get('HEM', '0.77'))      # Unterkante der Jacke
 BOOT = float(os.environ.get('BOOT', '0.17'))    # Schuh bis hier (darüber Hose)
@@ -76,7 +77,8 @@ band = head & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.03)
 out[band & white] = 7
 # Helm: dunkel, über dem Brillenband – und hinten/seitlich auf Höhe des Bandes
 out[head & dark & (yt >= ly1 + 0.005)] = 5
-out[head & dark & ~warm & (yt > ly0 + SIDE) & (yt < ly1 + 0.005) & (zt < 0.06)] = 5
+# (hinten am Kopf reicht der Helm weiter hinunter; nur an den Seiten beginnt er erst über dem Glasrand)
+out[head & dark & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.005) & (zt < 0.06) & ((yt > ly0 + SIDE) | (zt < BACK))] = 5
 # Halstuch: das Schwarze vorne unter der Brille. Zone 11 = übers Gesicht
 # (ohne Halstuch: Haut mit Mund), Zone 12 = Kragen am Hals darunter
 # (ohne Halstuch: Farbe der Kapuze). Grenze vorne als Bogen um den Kopf.
@@ -91,7 +93,7 @@ gap = on & (out == 0) & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.2) & frontal
 out[gap & (yt >= CHIN)] = 11
 out[gap & (yt < CHIN)] = 12
 # Seite unter Helm und Brillenband (Wangen): gehört zur Maske, nicht zum Helm
-cheek = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt <= ly0 + SIDE) & (zt < 0.06)
+cheek = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt <= ly0 + SIDE) & (zt < 0.06) & (zt >= BACK)
 out[cheek] = 11
 # Nasenkerbe der Brille: dunkles Stück vorne zwischen Glas und Halstuch = Halstuch
 notch = head & (out == 0) & dark & ~warm & frontal & (zt > 0.04) & (yt >= ly0 + 0.004) & (yt < ly1)
