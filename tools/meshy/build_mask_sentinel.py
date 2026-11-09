@@ -84,6 +84,14 @@ frontal = np.abs(np.arctan2(xt, zt)) < 1.05
 gaiter = head & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.25) & frontal & (zt > 0.04) & (out == 0)
 out[gaiter & (yt >= CHIN)] = 11
 out[gaiter & (yt < CHIN)] = 12
+# Reste dazwischen (dunkle Kante zwischen Gesicht und Kragen, auch an Hals-/
+# Rumpfknochen): vorne über dem Kinn = Gesicht, darunter = Kragen
+gap = on & (out == 0) & dark & ~warm & (yt < ly0 + 0.004) & (yt > 1.2) & frontal & (zt > 0.0) & R_('head', 'torso')
+out[gap & (yt >= CHIN)] = 11
+out[gap & (yt < CHIN)] = 12
+# Nasenkerbe der Brille: dunkles Stück vorne zwischen Glas und Halstuch = Halstuch
+notch = head & (out == 0) & dark & ~warm & frontal & (zt > 0.04) & (yt >= ly0 + 0.004) & (yt < ly1)
+out[notch] = 11
 # Kapuze/Kragen: Rest am Kopf unten = Jacke (dunkler Teil)
 hood = head & (yt < ly0 - 0.03) & ~gaiter & ~warm
 out[hood & dark] = 2
