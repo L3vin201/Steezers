@@ -1888,7 +1888,7 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
-const HIP_SPREAD = 0.05; // rad je Bein nach aussen (wie beim Fahrer vom Morgen)
+const HIP_SPREAD = 0.15; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
 export function applyPose(rig, p) {
@@ -3422,7 +3422,6 @@ export class Player {
       target.lean = 0.15 + this.railPress * 0.3;
       target.twist = -Math.sin(this.railOrient) * 0.7; // im Boardslide schaut der Oberkörper die Rail hinunter
       target.skiSplay = 0.04;
-      target.stance = 0.1;   // wie im echten Park: Beine etwas breiter, sicherer Stand
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
       // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
