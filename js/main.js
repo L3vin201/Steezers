@@ -461,6 +461,39 @@ async function boot() {
   applyMood(MOODS[LINE.mood]);
 
   // Line wechseln (vor einem Run, hinter dem Ladebildschirm)
+  /**
+   * Park vorwärmen: alle Teile (auch ausserhalb des Bildes und ferne Baum-
+   * Varianten) einmal zeichnen, damit Geometrie, Texturen, Shader und Schatten
+   * auf der Grafikkarte sind. Der Bildschirm zeigt dabei Startbild oder Menü.
+   */
+  const warmPark = () => {
+    if (!park.root) return;
+    const saved = [];
+    // ganze Szene (Park, Fahrer, Ski, Schnee, Himmel): im Menü ist vieles versteckt
+    scene.traverse((o) => {
+      if (o.isMesh || o.isGroup) {
+        saved.push([o, o.visible, o.frustumCulled]);
+        o.visible = true;
+        o.frustumCulled = false;
+      }
+    });
+    const cx = park.centerX(20);
+    const cy = park.heightAt(cx, 20);
+    const pos = camera.position.clone();
+    const quat = camera.quaternion.clone();
+    camera.position.set(cx, cy + 6, -10);
+    camera.lookAt(cx, cy, -60);
+    try {
+      if (renderer.compile) renderer.compile(scene, camera);
+      // genau wie im Spiel zeichnen (Schatten + Nachbearbeitung), damit auch
+      // diese Shader und Puffer schon bereit sind
+      post.render(0);
+    } catch (err) { /* egal */ }
+    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+    camera.position.copy(pos);
+    camera.quaternion.copy(quat);
+  };
+
   selectLine = (id) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
     for (const r of [keyArt, avatar, lockerAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
@@ -473,6 +506,8 @@ async function boot() {
     menuCam.rebuild(park);
     applyMood(MOODS[def.mood]);
     tuneEnv();
+    // neuer Park im Menü: kurz danach vorwärmen (der Klick reagiert sofort)
+    if (mode === 'menu') setTimeout(warmPark, 60);
   };
 
   // --- Grafikqualität anwenden -------------------------------------------
@@ -481,6 +516,7 @@ async function boot() {
   // Bringt weniger Pixel nichts (Bildrate von etwas anderem begrenzt, z. B.
   // Energiesparmodus), geht es sofort zurück auf volle Schärfe und versucht
   // es eine Weile nicht mehr. Umgestellt wird vor dem Zeichnen (kein Flackern).
+  const DYNAMIC_RES = false;   // aus (Flackern/Hänger beim Umschalten), Qualität regelt autoQuality
   const dyn = { scale: 1, t: 0, frames: 0, good: 0, bad: 0, warm: 0, pending: null, probe: null, pause: 0 };
   applyResolution = () => {
     const q = quality();
@@ -750,7 +786,9 @@ async function boot() {
 
     if (!(vexport && vexport.active)) {
       autoQuality(realDt);
-      dynamicResolution(realDt);
+      // Dynamische Auflösung aus: jedes Umschalten legt die Bildpuffer neu an –
+      // das gab schwarzes Flackern und kurze Hänger auf manchen Laptops
+      if (DYNAMIC_RES) dynamicResolution(realDt);
     }
 
     // FPS-Anzeige
@@ -768,6 +806,9 @@ async function boot() {
   // Shader vorab übersetzen und ein paar Bilder rendern, solange der
   // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
   // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
+  // Park schon jetzt einmal auf die Grafikkarte laden (alles, nicht nur was
+  // die Kamera sieht) – sonst hängt der Klick auf "Ride" auf schwachen Geräten
+  warmPark();
   if (menuVillage) menuVillage.update(0, camera);
   else menuCam.update(0, camera, 0);
   if (renderer.compile) renderer.compile(scene, camera);
