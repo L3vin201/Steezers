@@ -94,7 +94,16 @@ out[gap & (yt >= CHIN)] = 11
 out[gap & (yt < CHIN)] = 12
 # Seite unter Helm und Brillenband (Wangen): gehört zur Maske, nicht zum Helm
 cheek = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt <= ly0 + SIDE) & (zt < 0.06) & (zt >= BACK)
-out[cheek] = 11
+# Keil unter dem Band hinten gehört noch zum Helm: Grenze schräg, hinten
+# tiefer, nach vorne zum Band hin höher (vorne bei z = 0.02 am Band)
+wedge = cheek & (yt > ly0 + SIDE - (0.02 - zt) * 0.62) & (zt < 0.02)
+out[wedge] = 5
+out[cheek & ~wedge] = 11
+# schwarze Reste zwischen Band, Brille und Maske (seitlich): Maske
+rest = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt < ly1 - 0.01) & (zt >= BACK)
+out[rest] = 11
+# kleines schwarzes Stück oben an der Brillenseite (über dem Band): Helm
+out[head & (out == 0) & dark & ~warm & (yt >= ly1 - 0.01)] = 5
 # Nasenkerbe der Brille: dunkles Stück vorne zwischen Glas und Halstuch = Halstuch
 notch = head & (out == 0) & dark & ~warm & frontal & (zt > 0.04) & (yt >= ly0 + 0.004) & (yt < ly1)
 out[notch] = 11
