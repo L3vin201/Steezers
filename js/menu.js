@@ -30,7 +30,6 @@ const LOCKER_PARTS = {
   helmet: { label: 'Helmet', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
   goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
   skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
-  gaiter: { label: 'Gaiter', frame: 'gaiter', sections: [['gaiter', 'Color', 'gaiter']] },
   jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
@@ -1008,8 +1007,7 @@ export class Menu {
         <span class="lk-card__text"><span class="lk-card__label mono">${c.label}</span><span class="lk-card__name"></span></span>`;
       return el;
     };
-    // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
-    for (const part of ['helmet', 'goggles', 'gaiter', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
+    for (const part of ['helmet', 'goggles', 'skin', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
     wrap.querySelector('#lk-gear').appendChild(card('boots'));
     wrap.querySelector('#lk-gear').appendChild(card('skis'));
     wrap.querySelector('#lk-gear').appendChild(card('poles'));

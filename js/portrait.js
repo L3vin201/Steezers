@@ -97,7 +97,6 @@ const PARTS = {
   helmet: { at: 'head', yaw: -0.6, dist: 0.75, dy: 0.12, ly: 0.08 },
   goggles: { at: 'head', yaw: -0.25, dist: 0.5, dy: 0.06, ly: 0.07 },
   skin: { at: 'head', yaw: 0.35, dist: 0.62, dy: 0.04, ly: 0.02 },
-  gaiter: { at: 'head', yaw: 0.45, dist: 0.62, dy: -0.02, ly: -0.04 },
   jacket: { at: 'torso', yaw: -0.45, dist: 1.55, dy: 0.12, ly: 0.12 },
   jacketPrint: { at: 'torso', yaw: Math.PI - 0.35, dist: 1.45, dy: 0.12, ly: 0.12 },
   gloves: { at: 'handR', yaw: -0.35, dist: 0.36, dy: 0.08, ly: -0.04 },
