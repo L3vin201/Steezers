@@ -1235,11 +1235,11 @@ function recolorMaterial(mat, mask) {
           c = mix(c, skin * vec3(0.66, 0.42, 0.4), lip * front);
           float nose = (1.0 - smoothstep(0.01, 0.018, ax)) * (1.0 - smoothstep(0.004, 0.009, abs(p.y - 1.426)));
           c = mix(c, skin * 0.86, nose * front * 0.5);
-          // nur ein ovales Gesicht in der Mitte, rundherum das Futter der
-          // Kapuze (die Halstuch-Form ist breiter als ein Gesicht)
-          float ov = length(vec2(p.x / 0.078, (p.y - 1.412) / 0.042));
-          float inside = (1.0 - smoothstep(0.92, 1.0, ov)) * smoothstep(0.02, 0.07, p.z);
-          return mix(hood * 0.85, c, inside);
+          // die Halstuch-Form ist breiter als ein Gesicht: zum Rand hin weich
+          // abgedunkelt (Schatten), damit das Gesicht schmaler wirkt – ohne Rand
+          float ov = length(vec2(p.x / 0.085, (p.y - 1.41) / 0.05));
+          c *= mix(1.0, 0.68, smoothstep(0.75, 1.35, ov));
+          return c;
         }
         varying vec3 vBind;
         // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
