@@ -119,6 +119,22 @@ export const OUTFIT_OPTIONS = {
       { id: 'smoke', name: 'Smoke', color: 0x2a2a2e, frame: CLOTH.snow },
     ],
   },
+  // Halstuch (über Mund und Nase bis unter die Brille, im Modell aufgemalt)
+  gaiter: {
+    label: 'Gaiter',
+    options: [
+      { id: 'ink', name: 'Black', color: CLOTH.ink },
+      { id: 'charcoal', name: 'Charcoal', color: CLOTH.charcoal },
+      { id: 'snow', name: 'White', color: CLOTH.snow },
+      { id: 'stone', name: 'Stone', color: CLOTH.stone },
+      { id: 'signal', name: 'Signal', color: CLOTH.signal },
+      { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
+      { id: 'glacier', name: 'Glacier', color: CLOTH.glacier },
+      { id: 'pine', name: 'Pine', color: CLOTH.pine },
+      { id: 'burgundy', name: 'Burgundy', color: CLOTH.burgundy },
+      { id: 'lilac', name: 'Lilac', color: CLOTH.lilac },
+    ],
+  },
   gloves: {
     label: 'Gloves',
     options: [
@@ -178,6 +194,7 @@ const DEFAULT = {
   pantsPrint: 'solid',
   headwear: 'helmet-ink',
   goggles: 'gold',
+  gaiter: 'ink',
   gloves: 'ink',
   boots: 'white',
   skis: 'black',
