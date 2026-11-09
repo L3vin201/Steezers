@@ -78,7 +78,10 @@ out[band & white] = 7
 # Helm: dunkel, über dem Brillenband – und hinten/seitlich auf Höhe des Bandes
 out[head & dark & (yt >= ly1 + 0.005)] = 5
 # (hinten am Kopf reicht der Helm weiter hinunter; nur an den Seiten beginnt er erst über dem Glasrand)
-out[head & dark & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.005) & (zt < 0.06) & ((yt > ly0 + SIDE) | (zt < BACK))] = 5
+# Unterkante der Helmschale (gemessen an der Maske darunter): hinten tiefer,
+# nach vorne zur Brille hin steigend – eine glatte Linie für Seite und Hinterkopf
+edge = np.interp(zt, [-0.25, -0.12, -0.06, -0.02, 0.0, 0.02, 0.035], [1.42, 1.432, 1.441, 1.451, 1.468, 1.483, 1.492])
+out[head & dark & ~warm & (yt > ly0 - 0.03) & (yt < ly1 + 0.005) & (zt < 0.06) & ((yt > ly0 + SIDE) | ((zt < BACK) & (yt > edge)))] = 5
 # Halstuch: das Schwarze vorne unter der Brille. Zone 11 = übers Gesicht
 # (ohne Halstuch: Haut mit Mund), Zone 12 = Kragen am Hals darunter
 # (ohne Halstuch: Farbe der Kapuze). Grenze vorne als Bogen um den Kopf.
@@ -94,11 +97,12 @@ out[gap & (yt >= CHIN)] = 11
 out[gap & (yt < CHIN)] = 12
 # Seite unter Helm und Brillenband (Wangen): gehört zur Maske, nicht zum Helm
 cheek = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt <= ly0 + SIDE) & (zt < 0.06) & (zt >= BACK)
-# Keil unter dem Band hinten gehört noch zum Helm: Grenze schräg, hinten
-# tiefer, nach vorne zum Band hin höher (vorne bei z = 0.02 am Band)
-wedge = cheek & (yt > ly0 + SIDE - (0.02 - zt) * 0.62) & (zt < 0.02)
-out[wedge] = 5
-out[cheek & ~wedge] = 11
+# Unterkante der Helmschale an der Seite (gemessen an der Maske darunter):
+# hinten tiefer, nach vorne zur Brille hin steigend – glatte Linie statt
+# Abstands-Schwelle (die gab einen gezackten Rand)
+helm = cheek & (yt > edge) & (zt < 0.035)
+out[helm] = 5
+out[cheek & ~helm] = 11
 # schwarze Reste zwischen Band, Brille und Maske (seitlich): Maske
 rest = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt < ly1 - 0.01) & (zt >= BACK)
 out[rest] = 11
