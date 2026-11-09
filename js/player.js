@@ -794,8 +794,57 @@ export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  if (mixamo) { slimShins(model); shrinkBoots(model); }
+  if (mixamo) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
   riderModel = model;
+}
+
+/**
+ * Stoff zwischen den Beinen weg: Dreiecke, die vom linken zum rechten
+ * Hosenbein reichen (unterhalb vom Schritt), fliegen aus dem Index – sonst
+ * hängt dort eine Verbindung, die sich beim Fahren spannt.
+ */
+function cutLegWeb(model) {
+  model.updateMatrixWorld(true);
+  let up = null;
+  model.traverse((o) => { if (o.isBone && /LeftUpLeg$/.test(o.name)) up = o; });
+  if (!up) return;
+  const crotch = up.getWorldPosition(new THREE.Vector3()).y - 0.08;
+  const v = new THREE.Vector3();
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.geometry.index) return;
+    const pos = o.geometry.attributes.position;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    const bs = o.skeleton.bones;
+    // Seite je Punkt: +1 linkes Bein, -1 rechtes, 0 sonst; nur unterhalb vom Schritt
+    const side = new Int8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (v.y > crotch) continue;
+      let l = 0;
+      let r = 0;
+      for (let k = 0; k < 4; k++) {
+        const b = bs[si.getComponent(i, k)];
+        const w = sw.getComponent(i, k);
+        if (!b || w <= 0) continue;
+        if (/Left(UpLeg|Leg|Foot|ToeBase)$/.test(b.name)) l += w;
+        else if (/Right(UpLeg|Leg|Foot|ToeBase)$/.test(b.name)) r += w;
+      }
+      side[i] = l > 0.5 ? 1 : r > 0.5 ? -1 : 0;
+    }
+    const src = o.geometry.index.array;
+    const keep = [];
+    for (let t = 0; t < src.length; t += 3) {
+      const a = side[src[t]];
+      const b = side[src[t + 1]];
+      const c = side[src[t + 2]];
+      const hasL = a > 0 || b > 0 || c > 0;
+      const hasR = a < 0 || b < 0 || c < 0;
+      if (hasL && hasR) continue;
+      keep.push(src[t], src[t + 1], src[t + 2]);
+    }
+    o.geometry.setIndex(keep);
+  });
 }
 
 /**
