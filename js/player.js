@@ -2511,8 +2511,12 @@ export class Player {
       this._spinCap = T.spinMax;
       this._spinBudget = Infinity;
     }
-    const steerIn = this._steerLock ? 0 : c.steer;
-    const pitchIn = this._pitchLock ? 0 : c.pitch;
+    // In der Luft wie die Tastatur: Stick/Touch zählt als gedrückte Taste
+    // (seitlich ab 1/3 Ausschlag, Flip erst ab halbem Ausschlag nach oben/unten,
+    // damit ein leicht schräger Daumen keinen ungewollten Flip auslöst)
+    const digital = (v, th) => (Math.abs(v) >= th ? Math.sign(v) : 0);
+    const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
+    const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
     // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
     this._windup = Math.max(0, (this._windup || 0) - dt * 2);
@@ -2526,10 +2530,7 @@ export class Player {
       // Pops (kurze Flugzeit): Drehung läuft schneller an
       const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
       const max = cap * (1 + 0.2 * this._windup);
-      // Stick/Touch: schon bei gut halbem Ausschlag volle Drehung (auf dem Handy
-      // schiebt man den Daumen selten bis an den Rand); Tasten sind ohnehin ±1
-      const sIn = Math.sign(steerIn) * Math.min(1, Math.abs(steerIn) * 1.8);
-      this.spinVel = approach(this.spinVel, -sIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
+      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else if (this._spinGoal != null) {
       // Pop-Begrenzung: genau auf der erlaubten Stellung stoppen
@@ -2569,8 +2570,7 @@ export class Player {
     if (flipAgainst) {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
     } else if (pitchIn !== 0 && !flipTooLate) {
-      // wie beim Spin: gut halber Ausschlag = volle Flip-Geschwindigkeit
-      this.flipVel = approach(this.flipVel, Math.sign(pitchIn) * Math.min(1, Math.abs(pitchIn) * 1.8) * T.flipMax, T.flipAccel * dt);
+      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
       this._flipGoal = null;
     } else if (this.airTime > 0.06) {
       // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
