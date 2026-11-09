@@ -844,82 +844,16 @@ function slimShins(model) {
 }
 
 /**
- * Sauberer Skischuh (eigene Geometrie, am Knöchel): Sohle, Schale mit
- * runder Spitze, Rist, nach vorne geneigte Manschette, Powerstrap und
- * Schnallen. Farbe = Schuhfarbe aus dem Locker. Bleibt beim Sturz am Fuss.
- */
-const BOOT_MATS = {
-  sole: new THREE.MeshStandardMaterial({ color: 0x232427, roughness: 0.7 }),
-  strap: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.55 }),
-  metal: new THREE.MeshStandardMaterial({ color: 0xc4c8cd, roughness: 0.25, metalness: 0.9 }),
-};
-function buildBoots(rig, yS) {
-  const b = rig.boot;
-  const L = b.heel - b.toe;
-  const W = b.w;
-  const mid = (b.toe + b.heel) / 2;
-  rig.bootMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.32, metalness: 0.05 });
-  const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 3, r);
-  const geo = {
-    sole: rb(W * 1.02, 0.024, L, 0.01),
-    shell: rb(W, 0.08, L * 0.97, 0.034),
-    instep: rb(W * 0.9, 0.07, L * 0.55, 0.03),
-    cuff: rb(W * 0.9, 0.13, Math.min(0.13, L * 0.45), 0.04),
-    buckle: rb(W * 0.55, 0.012, 0.016, 0.005),
-  };
-  for (const [S, side] of [['L', -1], ['R', 1]]) {
-    const ankle = rig.legs[S].ankle;
-    if (rig.legs[S].boot) ankle.remove(rig.legs[S].boot);
-    const g = new THREE.Group();
-    const add = (gg, m, x, y, z, rx = 0) => {
-      const o = new THREE.Mesh(gg, m);
-      o.position.set(x, y, z);
-      o.rotation.x = rx;
-      o.castShadow = true;
-      g.add(o);
-      return o;
-    };
-    const cz = b.heel - Math.min(0.13, L * 0.45) / 2 - 0.02;   // Manschette über der Ferse
-    add(geo.sole, BOOT_MATS.sole, 0, yS + 0.012, mid);
-    add(geo.shell, rig.bootMat, 0, yS + 0.06, mid);
-    add(geo.instep, rig.bootMat, 0, yS + 0.11, mid + L * 0.12, -0.18);
-    const lean = -0.22;                                   // Manschette nach vorne geneigt
-    // Manschette bleibt unter der Hose (nichts sticht durch den Stoff)
-    add(geo.cuff, rig.bootMat, 0, yS + 0.16, cz, lean);
-    // Schnallen vorne auf dem Rist
-    add(geo.buckle, BOOT_MATS.metal, 0, yS + 0.125, mid - L * 0.14, -0.55);
-    add(geo.buckle, BOOT_MATS.metal, 0, yS + 0.145, mid - L * 0.02, -0.45);
-    ankle.add(g);
-    rig.legs[S].boot = g;
-  }
-}
-
-/**
  * Skischuhe des Modells etwas kleiner (wirkten zu gross): Punkte, die am Fuss
  * hängen, rücken zur Fussmitte; die Sohle bleibt auf gleicher Höhe (Ski und
  * Bindung passen weiter). Übergang zur Hose über das Skin-Gewicht, ohne Kante.
  */
-const BOOT_K = 0.6;    // Modell-Schuh: Länge/Breite (verschwindet im neuen Schuh)
-const BOOT_KY = 0.7;    // Modell-Schuh: Höhe
-const BOOT_SIZE = 0.88; // neuer Schuh im Verhältnis zum Modell-Schuh (etwas kleiner)
+const BOOT_K = 0.82;    // Länge/Breite
+const BOOT_KY = 0.9;    // Höhe
 const SHIN_SLIM = 0.32; // Hose am Unterschenkel unten so viel schmaler (oben am Knie 0)
 function shrinkBoots(model) {
   model.updateMatrixWorld(true);
   const v = new THREE.Vector3();
-  // Farbmaske lesen: welche Punkte sind Schuh (Slot 'boots')
-  let px = null;
-  let mw = 0;
-  let mh = 0;
-  const img = model.userData.mask && model.userData.mask.image;
-  if (img && typeof document !== 'undefined') {
-    const cv = document.createElement('canvas');
-    mw = cv.width = img.width;
-    mh = cv.height = img.height;
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    cx.drawImage(img, 0, 0);
-    px = cx.getImageData(0, 0, mw, mh).data;
-  }
-  const BOOT_SLOT = SLOTS.indexOf('boots');
   const isFoot = (b) => /(Left|Right)(Foot|ToeBase|Toe_End)$/.test(b.name);
   model.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -959,30 +893,6 @@ function shrinkBoots(model) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
       v.set(a.x + (v.x - a.x) * k, a.y0 + (v.y - a.y0) * ky, a.z + (v.z - a.z) * k).applyMatrix4(inv);
       pos.setXYZ(i, v.x, v.y, v.z);
-    }
-    // Rest des Modell-Schuhs (Schaft, hängt am Unterschenkel) ganz
-    // entfernen: Dreiecke, die nur aus Schuh-Punkten über der Sohle bestehen,
-    // fliegen aus dem Index (Punkte verschieben gäbe Spitzen beim Beugen).
-    // Die Sohle bleibt (daran wird die Schuhgrösse gemessen) – sie steckt im neuen Schuh.
-    const uv = o.geometry.attributes.uv;
-    const index = o.geometry.index;
-    if (px && uv && index) {
-      const hide = new Uint8Array(pos.count);
-      for (let i = 0; i < pos.count; i++) {
-        const x = Math.min(mw - 1, Math.max(0, Math.floor((uv.getX(i) % 1) * mw)));
-        const y = Math.min(mh - 1, Math.max(0, Math.floor((uv.getY(i) % 1) * mh)));
-        if (px[(y * mw + x) * 4] !== BOOT_SLOT) continue;
-        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-        const a = Math.abs(v.x - c.L.x) < Math.abs(v.x - c.R.x) ? c.L : c.R;
-        if (v.y > a.y0 + 0.035) hide[i] = 1;
-      }
-      const src = index.array;
-      const keep = [];
-      for (let t = 0; t < src.length; t += 3) {
-        if (hide[src[t]] && hide[src[t + 1]] && hide[src[t + 2]]) continue;
-        keep.push(src[t], src[t + 1], src[t + 2]);
-      }
-      o.geometry.setIndex(keep);
     }
     pos.needsUpdate = true;
     o.geometry.computeBoundingBox();
@@ -1513,15 +1423,6 @@ function attachMixamo(rig) {
   rig.skiLift = lift;
   // Schuhsohle relativ zum Knöchel (umgedreht: vorne = -z), aus dem Modell gemessen
   rig.boot = measureBoot(model, F, P('LeftFoot'), footY);
-  // Modell-Schuh ist eingeschrumpft (steckt unsichtbar im neuen Schuh):
-  // sauberer Skischuh in der Grösse BOOT_SIZE des Originals
-  {
-    const b = rig.boot;
-    const mid = (b.toe + b.heel) / 2;
-    const half = ((b.heel - b.toe) / 2 / BOOT_K) * BOOT_SIZE;
-    rig.boot = { toe: mid - half, heel: mid + half, w: Math.min(0.13, (b.w / BOOT_K) * BOOT_SIZE) };
-    buildBoots(rig, rig.skiY + 0.01 + lift);
-  }
   rig.root.updateMatrixWorld(true);
   const rootInv = rig.root.matrixWorld.clone().invert();
 
@@ -2017,7 +1918,6 @@ export function applyOutfit(rig, o) {
     C[7].setHex(o.goggles.frame);
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
-    if (o.boots && rig.bootMat) rig.bootMat.color.setHex(o.boots.color);
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
   }
 }
