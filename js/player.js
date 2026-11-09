@@ -794,7 +794,64 @@ export async function loadRiderModel(url = 'assets/models/rider_rookie.glb') {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
+  if (mixamo) shrinkBoots(model);
   riderModel = model;
+}
+
+/**
+ * Skischuhe des Modells etwas kleiner (wirkten zu gross): Punkte, die am Fuss
+ * hängen, rücken zur Fussmitte; die Sohle bleibt auf gleicher Höhe (Ski und
+ * Bindung passen weiter). Übergang zur Hose über das Skin-Gewicht, ohne Kante.
+ */
+const BOOT_K = 0.86;    // Länge/Breite
+const BOOT_KY = 0.92;   // Höhe
+function shrinkBoots(model) {
+  model.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const isFoot = (b) => /(Left|Right)(Foot|ToeBase|Toe_End)$/.test(b.name);
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const pos = o.geometry.attributes.position;
+    const si = o.geometry.attributes.skinIndex;
+    const sw = o.geometry.attributes.skinWeight;
+    const bs = o.skeleton.bones;
+    const inv = o.matrixWorld.clone().invert();
+    const foot = (i) => {
+      let w = 0;
+      let left = 0;
+      for (let k = 0; k < 4; k++) {
+        const b = bs[si.getComponent(i, k)];
+        const wk = sw.getComponent(i, k);
+        if (b && wk > 0 && isFoot(b)) { w += wk; left += /Left/.test(b.name) ? wk : 0; }
+      }
+      return { w, side: left > w / 2 ? 'L' : 'R' };
+    };
+    // Mitte und Sohle je Fuss
+    const c = { L: { x: 0, z: 0, n: 0, y0: Infinity }, R: { x: 0, z: 0, n: 0, y0: Infinity } };
+    for (let i = 0; i < pos.count; i++) {
+      const f = foot(i);
+      if (f.w < 0.5) continue;
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      const a = c[f.side];
+      a.x += v.x; a.z += v.z; a.n++;
+      a.y0 = Math.min(a.y0, v.y);
+    }
+    if (!c.L.n || !c.R.n) return;
+    for (const a of [c.L, c.R]) { a.x /= a.n; a.z /= a.n; }
+    for (let i = 0; i < pos.count; i++) {
+      const f = foot(i);
+      if (f.w <= 0) continue;
+      const a = c[f.side];
+      const k = 1 - (1 - BOOT_K) * f.w;
+      const ky = 1 - (1 - BOOT_KY) * f.w;
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      v.set(a.x + (v.x - a.x) * k, a.y0 + (v.y - a.y0) * ky, a.z + (v.z - a.z) * k).applyMatrix4(inv);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true;
+    o.geometry.computeBoundingBox();
+    o.geometry.computeBoundingSphere();
+  });
 }
 
 // Kleidung etwas weiter (Freestyle-Look): Jacke und Hose werden von der
@@ -1901,9 +1958,13 @@ export function applyPose(rig, p) {
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
     // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
-    // stance: breiterer Stand (Rails/Tubes), Knie folgen nach aussen
+    // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
+    // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
+    // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
     const spread = HIP_SPREAD + (p.stance || 0);
+    if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     leg.hip.rotation.z = side * spread;
+    leg.ankle.rotation.z = -side * spread;
     // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
     const cr = p.cross || 0;
     if (cr) {
@@ -1914,7 +1975,7 @@ export function applyPose(rig, p) {
     if (!leg.ski.userData.free) {
       leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr);
       // Aufkanten in der Kurve; Spreizung ausgleichen, damit der Ski flach bleibt
-      leg.ski.rotation.z = p.edge + side * 0.12 * cr - side * spread;
+      leg.ski.rotation.z = p.edge + side * 0.12 * cr;
       leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
     }
   }
