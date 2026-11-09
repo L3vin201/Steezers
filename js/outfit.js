@@ -119,7 +119,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'smoke', name: 'Smoke', color: 0x2a2a2e, frame: CLOTH.snow },
     ],
   },
-  // Halstuch (über Mund und Nase bis unter die Brille, im Modell aufgemalt)
+  // Halstuch (über Mund und Nase bis unter die Brille, im Modell aufgemalt) – oder ausgezogen
   gaiter: {
     label: 'Gaiter',
     options: [
@@ -133,6 +133,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'burgundy', name: 'Burgundy', color: CLOTH.burgundy },
       { id: 'lilac', name: 'Lilac', color: CLOTH.lilac },
+      { id: 'none', name: 'None', color: 0xdcaa84, none: true },   // ausgezogen: Gesicht sichtbar
     ],
   },
   gloves: {

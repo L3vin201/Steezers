@@ -777,13 +777,13 @@ function skiMaterial(tint) {
  */
 const RIDER_MODELS = {
   'rider_rookie.glb': {
-    slotRef: [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42, 1],
+    slotRef: [1, 0.812, 0.218, 0.218, 0.0345, 0.367, 0.0297, 0.816, 0.6875, 0.0345, 0.42, 1, 1],
     shinK: 0.9,
     fixes: true,      // weite Hose, grosse Schuhe: Modell wird angepasst
   },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
-    slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02],
+    slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
@@ -1092,7 +1092,7 @@ function measureBoot(model, F, foot, footY) {
 }
 
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
-const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin', 'recess', 'boots', 'gaiter'];
+const SLOTS = ['', 'jacket', 'accent', 'pants', 'gloves', 'headwear', 'lens', 'frame', 'skin', 'recess', 'boots', 'gaiter', 'gaiterNeck'];
 // mittlere Helligkeit (linear) jeder Zone im Original – daraus wird die
 // Schattierung der Textur auf die neue Farbe übertragen (tools/meshy/build_mask_rookie.py)
 // Schuhe: Bezug auf die helle Schale (nicht den Median mit Sohle und Schnallen)
@@ -1198,12 +1198,14 @@ function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
   cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
+  cols.face = { value: 0 };                     // 1 = ohne Halstuch: Haut mit Mund zeigen
   const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
     sh.uniforms.slotCol = { value: cols };
     sh.uniforms.slotRef = { value: (riderModel && riderModel.userData.cfg && riderModel.userData.cfg.slotRef) || SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
+    sh.uniforms.slotFace = cols.face;
     sh.uniforms.slotLogo = { value: logo };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
@@ -1216,7 +1218,24 @@ function recolorMaterial(mat, mask) {
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
         uniform vec3 slotPat;
+        uniform float slotFace;
         uniform sampler2D slotLogo;
+        // Gesicht ohne Halstuch: Haut, darauf ein ruhiger Mund und ein Hauch
+        // Schatten unter Nase und Kinn (Ruhelage: Modell schaut nach +z)
+        vec3 faceSkin(vec3 skin, vec3 p) {
+          vec3 c = skin;
+          float ax = abs(p.x);
+          float front = smoothstep(0.05, 0.11, p.z);
+          // Mund: flacher, leicht geschwungener Bogen
+          float my = 1.378 + ax * ax * 3.0;
+          float lip = (1.0 - smoothstep(0.034, 0.04, ax)) * (1.0 - smoothstep(0.0045, 0.0075, abs(p.y - my)));
+          c = mix(c, skin * vec3(0.62, 0.36, 0.34), lip * front);
+          // Nasenschatten und Kinn
+          float nose = (1.0 - smoothstep(0.012, 0.022, ax)) * (1.0 - smoothstep(0.006, 0.014, abs(p.y - 1.41)));
+          c = mix(c, skin * 0.84, nose * front * 0.6);
+          c *= mix(0.86, 1.0, smoothstep(1.27, 1.33, p.y));
+          return c;
+        }
         varying vec3 vBind;
         // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
         float logoMask(vec3 p) {
@@ -1300,6 +1319,10 @@ function recolorMaterial(mat, mask) {
             if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
+            // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
+            if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], vBind); s = 1.0; }
+            // Kragen des Halstuchs: ohne Halstuch in der Farbe der Kapuze
+            if (sid == 12) c = slotFace > 0.5 ? slotCol[2] : slotCol[11];
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
@@ -2002,6 +2025,7 @@ export function applyOutfit(rig, o) {
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
+    if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
   }
 }
@@ -2076,6 +2100,9 @@ const GRAB_IK = {
   cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
 };
 
+// Fahrhaltung (Freestyle): Oberkörper-Neigung, Schulter vor (x) / ab (z),
+// Ellbogen, Stöcke
+const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
@@ -3578,10 +3605,12 @@ export class Player {
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
-      target.lean = tuck ? 0.46 : 0.22 + ch * 0.4;   // über den Ski, nicht rücklastig
-      target.lsx = -0.02; target.lsz = -0.5; target.lel = 0.45;
-      target.rsx = 0.06; target.rsz = 0.46; target.rel = 0.5;
-      target.poleOff = -1.05;
+      // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
+      // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
+      target.lean = tuck ? 0.46 : RIDE_POSE.lean + ch * 0.3;
+      target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
+      target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
+      target.poleOff = RIDE_POSE.pole;
       if (tuck) {
         // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
         target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;
@@ -3600,8 +3629,8 @@ export class Player {
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
       if (!tuck && Math.abs(this.lean) > 0.08) {
         const l = THREE.MathUtils.clamp(this.lean / 0.5, -1, 1) * (this.switch ? -1 : 1);
-        target.lsx = 0.12 + Math.max(0, l) * 0.35;  target.lsz = -0.42 - Math.max(0, -l) * 0.3;
-        target.rsx = 0.2 + Math.max(0, -l) * 0.35;  target.rsz = 0.38 + Math.max(0, l) * 0.3;
+        target.lsx = RIDE_POSE.sx - 0.12 + Math.max(0, l) * 0.25;  target.lsz = -RIDE_POSE.sz - Math.max(0, -l) * 0.25;
+        target.rsx = RIDE_POSE.sx - 0.07 + Math.max(0, -l) * 0.25;  target.rsz = RIDE_POSE.sz + Math.max(0, l) * 0.25;
         target.twist += l * 0.12;
       }
       // Landung abfedern: Oberkörper geht mit nach vorne, Hände vor den Körper
