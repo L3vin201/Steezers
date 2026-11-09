@@ -73,25 +73,47 @@ export const GROUPS = ['Kickers', 'Rails', 'Boxes', 'Tubes'];
 
 const isKicker = (key) => key.startsWith('kicker');
 
-/** Platz, den ein Feature braucht: [d0, d1] entlang, [x0, x1] quer */
+/**
+ * Hügel unter den Kickern (gemessen im Spiel, auf allen Hängen gleich):
+ * [beginnt vor der Lip, endet nach der Lip (Ende der Landung), halbe Breite]
+ * in m. Der Hügel ist viel breiter als der Absprung – daneben hat kein
+ * anderes Feature Platz (es würde im Hügel verschwinden).
+ */
+const HILL = {
+  XS: [0.5, 36.5, 11], S: [1.5, 43, 13], M: [3, 53.5, 16.5], L: [5.5, 63, 21.5],
+  XL: [7, 70, 24.25], XXL: [9, 79.5, 27.75], MEGA: [11, 90, 31.5],
+};
+
+/**
+ * Platz, den ein Feature braucht: [d0, d1] entlang, [x0, x1] quer (ganzer
+ * Freiraum, für die Anzeige). body: das Feature selbst (Anlauf, Absprung,
+ * Tisch, Landung); zone: Freiraum, in dem kein anderes Feature stehen darf
+ * (beim Kicker zusätzlich der ganze Hügel).
+ */
 export function footprint(spec, item) {
   const x = laneX(spec.shape, item.lane);
+  const half = SHAPES[spec.shape].width / 2;
   if (isKicker(item.k)) {
-    const s = K[item.k.split('-')[1]];
-    const gap = Math.round((s.height * 1.45 + 2) * 2) / 2;
+    const size = item.k.split('-')[1];
+    const s = K[size];
+    const [back, end, hw] = HILL[size];
+    const body = { d0: item.d - s.length - 30, d1: item.d + end, x0: x - s.width / 2 - 1.5, x1: x + s.width / 2 + 1.5 };
+    const hill = { d0: item.d - back, d1: item.d + end, x0: Math.max(-half, x - hw), x1: Math.min(half, x + hw) };
     return {
-      d0: item.d - s.length - 30,                // Anlauf frei halten
-      d1: item.d + gap + s.landing * 0.8,         // Tisch und Landung
-      x0: x - s.width / 2 - 1.5,
-      x1: x + s.width / 2 + 1.5,
-      lip: item.d,
+      d0: body.d0, d1: body.d1, x0: Math.min(body.x0, hill.x0), x1: Math.max(body.x1, hill.x1),
+      lip: item.d, body: [body], zone: [body, hill],
     };
   }
   const f = CATALOG[item.k].make(item.d, x, item.len);
   const ramp = f.launch ? f.launch.gap + f.launch.len : 6;
-  const half = 1.8 + (f.bend || 0) + (f.width || 0) / 2;
-  return { d0: item.d - ramp - 10, d1: item.d + item.len + 12, x0: x - half, x1: x + half };
+  const hw = 1.8 + (f.bend || 0) + (f.width || 0) / 2;
+  const r = { d0: item.d - ramp - 10, d1: item.d + item.len + 12, x0: x - hw, x1: x + hw };
+  return { ...r, body: [r], zone: [r] };
 }
+
+const hits = (a, b) => a.d0 < b.d1 && b.d0 < a.d1 && a.x0 < b.x1 && b.x0 < a.x1;
+/** Stehen sich zwei Features im Weg? (eines steht im Freiraum des anderen) */
+const clash = (a, b) => a.body.some((r) => b.zone.some((z) => hits(r, z))) || b.body.some((r) => a.zone.some((z) => hits(r, z)));
 
 /**
  * Prüft, ob ein Feature an diese Stelle passt. Rückgabe: '' = ok, sonst
@@ -101,13 +123,13 @@ export function fit(spec, item, ignore = null) {
   const shape = SHAPES[spec.shape];
   const fp = footprint(spec, item);
   const half = shape.width / 2;
-  if (fp.x0 < -half + 0.5 || fp.x1 > half - 0.5) return 'Too wide for this lane';
+  const b = fp.body[0];
+  if (b.x0 < -half + 0.5 || b.x1 > half - 0.5) return 'Too wide for this lane';
   if (fp.d0 < 25) return 'Too close to the start';
   if (fp.d1 > shape.length - 25) return 'Too close to the finish';
   for (const other of spec.features) {
     if (other === ignore || other === item) continue;
-    const o = footprint(spec, other);
-    if (fp.d0 < o.d1 && o.d0 < fp.d1 && fp.x0 < o.x1 && o.x0 < fp.x1) return `Too close to ${CATALOG[other.k].label}`;
+    if (clash(fp, footprint(spec, other))) return `Too close to ${CATALOG[other.k].label}`;
   }
   return '';
 }
@@ -195,12 +217,17 @@ export function cleanSpec(raw) {
     features: [],
     v: 1,
   };
-  for (const f of Array.isArray(raw.features) ? raw.features.slice(0, 60) : []) {
-    if (!f || !CATALOG[f.k]) continue;
+  const list = (Array.isArray(raw.features) ? raw.features.slice(0, 60) : []).filter((f) => f && CATALOG[f.k]);
+  // Kicker zuerst (gross, bleiben wo sie sind); was nicht mehr passt (z. B.
+  // ältere Parks: Rail neben einem Kicker, heute im Hügel), rutscht an die
+  // nächste freie Stelle in seiner Spur statt wegzufallen
+  list.sort((a, b) => isKicker(b.k) - isKicker(a.k));
+  for (const f of list) {
     const item = { k: f.k, d: snap(Number(f.d) || 0), lane: [-1, 0, 1].includes(f.lane) ? f.lane : 0 };
     const c = CATALOG[f.k];
     if (!isKicker(f.k)) item.len = Math.max(c.min, Math.min(c.max, Math.round(Number(f.len) || c.len)));
-    if (!fit(spec, item)) spec.features.push(item);
+    const ok = fit(spec, item) ? nearestFree(spec, item) : item;
+    if (ok) spec.features.push(ok);
   }
   return spec;
 }

@@ -291,7 +291,7 @@ export class BuilderView {
       const body0 = isKicker(f.k) ? f.d - K[f.k.split('-')[1]].length - 4 : f.d - 8;
       const body1 = isKicker(f.k) ? f.d + 16 : f.d + f.len + 2;
       const lx = laneX(this.spec.shape, f.lane);
-      if (w.d >= body0 && w.d <= body1 && Math.abs(w.x - lx) <= Math.max(4, (fp.x1 - fp.x0) / 2)) best = f;
+      if (w.d >= body0 && w.d <= body1 && Math.abs(w.x - lx) <= Math.max(4, (fp.body[0].x1 - fp.body[0].x0) / 2)) best = f;
     }
     return best;
   }
@@ -385,16 +385,18 @@ export class BuilderView {
     const dragged = this.drag && this.drag.item;
     // Freiraum des gewählten / platzierten Features zart zeigen
     const zone = (it, color) => {
-      const fp = footprint(this.spec, it);
-      ctx.beginPath();
-      ctx.moveTo(...P(fp.d0, fp.x0)); ctx.lineTo(...P(fp.d0, fp.x1)); ctx.lineTo(...P(fp.d1, fp.x1)); ctx.lineTo(...P(fp.d1, fp.x0)); ctx.closePath();
-      ctx.fillStyle = color + '14';
-      ctx.fill();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = color + '88';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // Freiraum (beim Kicker: Anlauf + ganzer Hügel)
+      for (const r of footprint(this.spec, it).zone) {
+        ctx.beginPath();
+        ctx.moveTo(...P(r.d0, r.x0)); ctx.lineTo(...P(r.d0, r.x1)); ctx.lineTo(...P(r.d1, r.x1)); ctx.lineTo(...P(r.d1, r.x0)); ctx.closePath();
+        ctx.fillStyle = color + '14';
+        ctx.fill();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = color + '88';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     };
     if (this.sel && this.sel !== dragged) zone(this.sel, '#ff5a1f');
     if (this.ghost) zone(this.ghost.item, this.ghost.why ? '#e0352b' : '#22a05a');
@@ -408,7 +410,7 @@ export class BuilderView {
     for (const f of this.spec.features) {
       if (f === dragged) continue;
       const fp = footprint(this.spec, f);
-      const [tx, ty] = P(isKicker(f.k) ? f.d - 2 : f.d + f.len / 2, fp.x1);
+      const [tx, ty] = P(isKicker(f.k) ? f.d - 2 : f.d + f.len / 2, fp.body[0].x1);
       const label = CATALOG[f.k].label;
       const w = ctx.measureText(label).width + 8;
       ctx.fillStyle = f === this.sel ? '#ff5a1f' : 'rgba(255,255,255,.85)';
