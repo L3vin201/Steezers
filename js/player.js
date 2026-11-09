@@ -1233,12 +1233,14 @@ function recolorMaterial(mat, mask) {
           float w = 1.0 - smoothstep(0.016, 0.021, ax);
           float lip = w * (1.0 - smoothstep(0.002, 0.004, abs(p.y - my)));
           c = mix(c, skin * vec3(0.66, 0.42, 0.4), lip * front);
-          float nose = (1.0 - smoothstep(0.01, 0.018, ax)) * (1.0 - smoothstep(0.004, 0.009, abs(p.y - 1.426)));
-          c = mix(c, skin * 0.86, nose * front * 0.5);
           // die Halstuch-Form ist breiter als ein Gesicht: zum Rand hin weich
           // abgedunkelt (Schatten), damit das Gesicht schmaler wirkt – ohne Rand
-          float ov = length(vec2(p.x / 0.085, (p.y - 1.41) / 0.05));
+          // nur seitlich und unten – oben an der Brille kein Schatten (sonst wirkt es wie ein Einschnitt)
+          float ov = length(vec2(p.x / 0.085, min(0.0, p.y - 1.41) / 0.05));
           c *= mix(1.0, 0.68, smoothstep(0.75, 1.35, ov));
+          // direkt unter der Brille hat die Halstuch-Form eine Stufe: dort liegt
+          // der Schatten der Brille, so wirkt die Kante natürlich statt wie ein Schnitt
+          c *= mix(1.0, 0.8, smoothstep(1.424, 1.438, p.y));
           return c;
         }
         varying vec3 vBind;
