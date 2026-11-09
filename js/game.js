@@ -419,6 +419,12 @@ export class Game {
         this.chase.shake(0.6);
         audio.play('crash');
         break;
+      case 'crashHit':
+        // Körper prallt beim Sturz auf: Schnee spritzt, kurzer Ruck
+        this.spray.burst(this.player.pos, this.player.vel, Math.min(10, 3 + e.impact * 1.5));
+        this.chase.shake(Math.min(0.45, 0.1 + e.impact * 0.06));
+        audio.land(Math.min(8, e.impact * 1.5));
+        break;
       case 'land':
         if (!this.player.finished) {
           this.runAir = (this.runAir || 0) + (e.airTime || 0);
