@@ -906,6 +906,20 @@ const SHIN_SLIM = 0.32; // Hose am Unterschenkel unten so viel schmaler (oben am
 function shrinkBoots(model) {
   model.updateMatrixWorld(true);
   const v = new THREE.Vector3();
+  // Farbmaske lesen: welche Punkte sind Schuh (Slot 'boots')
+  let px = null;
+  let mw = 0;
+  let mh = 0;
+  const img = model.userData.mask && model.userData.mask.image;
+  if (img && typeof document !== 'undefined') {
+    const cv = document.createElement('canvas');
+    mw = cv.width = img.width;
+    mh = cv.height = img.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0);
+    px = cx.getImageData(0, 0, mw, mh).data;
+  }
+  const BOOT_SLOT = SLOTS.indexOf('boots');
   const isFoot = (b) => /(Left|Right)(Foot|ToeBase|Toe_End)$/.test(b.name);
   model.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -945,6 +959,30 @@ function shrinkBoots(model) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
       v.set(a.x + (v.x - a.x) * k, a.y0 + (v.y - a.y0) * ky, a.z + (v.z - a.z) * k).applyMatrix4(inv);
       pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    // Rest des Modell-Schuhs (Schaft, hängt am Unterschenkel) ganz
+    // entfernen: Dreiecke, die nur aus Schuh-Punkten über der Sohle bestehen,
+    // fliegen aus dem Index (Punkte verschieben gäbe Spitzen beim Beugen).
+    // Die Sohle bleibt (daran wird die Schuhgrösse gemessen) – sie steckt im neuen Schuh.
+    const uv = o.geometry.attributes.uv;
+    const index = o.geometry.index;
+    if (px && uv && index) {
+      const hide = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        const x = Math.min(mw - 1, Math.max(0, Math.floor((uv.getX(i) % 1) * mw)));
+        const y = Math.min(mh - 1, Math.max(0, Math.floor((uv.getY(i) % 1) * mh)));
+        if (px[(y * mw + x) * 4] !== BOOT_SLOT) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        const a = Math.abs(v.x - c.L.x) < Math.abs(v.x - c.R.x) ? c.L : c.R;
+        if (v.y > a.y0 + 0.035) hide[i] = 1;
+      }
+      const src = index.array;
+      const keep = [];
+      for (let t = 0; t < src.length; t += 3) {
+        if (hide[src[t]] && hide[src[t + 1]] && hide[src[t + 2]]) continue;
+        keep.push(src[t], src[t + 1], src[t + 2]);
+      }
+      o.geometry.setIndex(keep);
     }
     pos.needsUpdate = true;
     o.geometry.computeBoundingBox();
