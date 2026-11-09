@@ -63,6 +63,7 @@ R_ = lambda *ns: np.isin(reg, [REG.index(n) for n in ns])
 on = reg != 255
 white = lum >= 0.5
 dark = ~white
+INNER_R = float(os.environ.get('INNER_R', '0.145'))  # Maske innen, Kapuze aussen
 BACK = float(os.environ.get('BACK', '-0.06'))  # dahinter (Hinterkopf) bleibt es Helm
 SIDE = float(os.environ.get('SIDE', '0.03'))   # Helm an der Seite erst ab hier (über dem Glasrand)
 HEM = float(os.environ.get('HEM', '0.77'))      # Unterkante der Jacke
@@ -105,7 +106,8 @@ out[helm] = 5
 out[cheek & ~helm] = 11
 # schwarze Reste zwischen Band, Brille und Maske (seitlich): Maske
 rest = head & (out == 0) & dark & ~warm & (yt > ly0 - 0.035) & (yt < ly1 - 0.01) & (zt >= BACK)
-out[rest] = 11
+out[rest & (yt <= ly0 + SIDE)] = 11
+out[rest & (yt > ly0 + SIDE)] = 5          # oben am Band: Helm
 # kleines schwarzes Stück oben an der Brillenseite (über dem Band): Helm
 out[head & (out == 0) & dark & ~warm & (yt >= ly1 - 0.01)] = 5
 # Nasenkerbe der Brille: dunkles Stück vorne zwischen Glas und Halstuch = Halstuch
@@ -115,6 +117,11 @@ out[notch] = 11
 hood = head & (yt < ly0 - 0.03) & ~gaiter & ~warm
 out[hood & dark] = 2
 out[hood & white] = 1
+# Gesicht seitlich unter der Brille, das als Kapuze galt: was innen nahe der
+# Kopfachse liegt, ist Maske (die Kapuze liegt weiter aussen)
+inner = on & R_("head", "torso") & (out == 2) & ~warm & (yt > 1.3) & (yt < ly0) & (np.hypot(xt, zt + 0.01) < INNER_R) & (zt > -0.06)
+out[inner & (yt >= CHIN)] = 11
+out[inner & (yt < CHIN)] = 12
 # Jacke: Rumpf, Arme, Oberschenkel über dem Saum
 jacket = on & ~head & ~R_('hand') & (yt >= HEM) & ~warm
 out[jacket & white] = 1
