@@ -1222,22 +1222,24 @@ function recolorMaterial(mat, mask) {
         uniform sampler2D slotLogo;
         // Gesicht ohne Halstuch: Haut, darauf ein ruhiger Mund und ein Hauch
         // Schatten unter Nase und Kinn (Ruhelage: Modell schaut nach +z)
-        vec3 faceSkin(vec3 skin, vec3 p) {
+        vec3 faceSkin(vec3 skin, vec3 hood, vec3 p) {
           vec3 c = skin;
           float ax = abs(p.x);
           float front = smoothstep(0.06, 0.12, p.z);
-          // Rundung: zu den Seiten und nach unten etwas dunkler
-          c *= 1.0 - 0.22 * smoothstep(0.04, 0.13, ax);
-          c *= mix(0.9, 1.0, smoothstep(1.375, 1.40, p.y));
-          // kleiner, weicher Mund mittig zwischen Kinn und Brille, leicht lächelnd
-          float my = 1.397 + ax * ax * 4.0;
-          float w = 1.0 - smoothstep(0.018, 0.024, ax);
-          float lip = w * (1.0 - smoothstep(0.0022, 0.0045, abs(p.y - my)));
+          // Rundung: zu den Seiten etwas dunkler
+          c *= 1.0 - 0.18 * smoothstep(0.03, 0.08, ax);
+          // kleiner, weicher Mund, leicht lächelnd
+          float my = 1.401 + ax * ax * 4.0;
+          float w = 1.0 - smoothstep(0.016, 0.021, ax);
+          float lip = w * (1.0 - smoothstep(0.002, 0.004, abs(p.y - my)));
           c = mix(c, skin * vec3(0.66, 0.42, 0.4), lip * front);
-          // Hauch Schatten unter der Nase (direkt unter der Brille)
-          float nose = (1.0 - smoothstep(0.01, 0.02, ax)) * (1.0 - smoothstep(0.004, 0.01, abs(p.y - 1.424)));
+          float nose = (1.0 - smoothstep(0.01, 0.018, ax)) * (1.0 - smoothstep(0.004, 0.009, abs(p.y - 1.426)));
           c = mix(c, skin * 0.86, nose * front * 0.5);
-          return c;
+          // nur ein ovales Gesicht in der Mitte, rundherum das Futter der
+          // Kapuze (die Halstuch-Form ist breiter als ein Gesicht)
+          float ov = length(vec2(p.x / 0.078, (p.y - 1.412) / 0.042));
+          float inside = (1.0 - smoothstep(0.92, 1.0, ov)) * smoothstep(0.02, 0.07, p.z);
+          return mix(hood * 0.85, c, inside);
         }
         varying vec3 vBind;
         // Schriftzug: Rücken gross, Brust klein (Ruhelage: Modell schaut nach +z)
@@ -1323,7 +1325,7 @@ function recolorMaterial(mat, mask) {
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
-            if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], vBind); s = 1.0; }
+            if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
             // Kragen am Hals: gehört zur Kapuze (Jacken-Akzentfarbe), mit und ohne Halstuch
             if (sid == 12) c = slotCol[2];
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
