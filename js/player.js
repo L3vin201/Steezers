@@ -1225,15 +1225,18 @@ function recolorMaterial(mat, mask) {
         vec3 faceSkin(vec3 skin, vec3 p) {
           vec3 c = skin;
           float ax = abs(p.x);
-          float front = smoothstep(0.05, 0.11, p.z);
-          // Mund: flacher, leicht geschwungener Bogen
-          float my = 1.378 + ax * ax * 3.0;
-          float lip = (1.0 - smoothstep(0.034, 0.04, ax)) * (1.0 - smoothstep(0.0045, 0.0075, abs(p.y - my)));
-          c = mix(c, skin * vec3(0.62, 0.36, 0.34), lip * front);
-          // Nasenschatten und Kinn
-          float nose = (1.0 - smoothstep(0.012, 0.022, ax)) * (1.0 - smoothstep(0.006, 0.014, abs(p.y - 1.41)));
-          c = mix(c, skin * 0.84, nose * front * 0.6);
-          c *= mix(0.86, 1.0, smoothstep(1.27, 1.33, p.y));
+          float front = smoothstep(0.06, 0.12, p.z);
+          // Rundung: zu den Seiten und nach unten etwas dunkler
+          c *= 1.0 - 0.22 * smoothstep(0.04, 0.13, ax);
+          c *= mix(0.9, 1.0, smoothstep(1.375, 1.40, p.y));
+          // kleiner, weicher Mund mittig zwischen Kinn und Brille, leicht lächelnd
+          float my = 1.397 + ax * ax * 4.0;
+          float w = 1.0 - smoothstep(0.018, 0.024, ax);
+          float lip = w * (1.0 - smoothstep(0.0022, 0.0045, abs(p.y - my)));
+          c = mix(c, skin * vec3(0.66, 0.42, 0.4), lip * front);
+          // Hauch Schatten unter der Nase (direkt unter der Brille)
+          float nose = (1.0 - smoothstep(0.01, 0.02, ax)) * (1.0 - smoothstep(0.004, 0.01, abs(p.y - 1.424)));
+          c = mix(c, skin * 0.86, nose * front * 0.5);
           return c;
         }
         varying vec3 vBind;
@@ -1321,8 +1324,8 @@ function recolorMaterial(mat, mask) {
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], vBind); s = 1.0; }
-            // Kragen des Halstuchs: ohne Halstuch in der Farbe der Kapuze
-            if (sid == 12) c = slotFace > 0.5 ? slotCol[2] : slotCol[11];
+            // Kragen am Hals: gehört zur Kapuze (Jacken-Akzentfarbe), mit und ohne Halstuch
+            if (sid == 12) c = slotCol[2];
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
