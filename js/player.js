@@ -2717,8 +2717,44 @@ export class Player {
     this._crashRoll = 0;
     this._crashRollVel = (fall === 'side' ? 1 : 0.4) * Math.min(1, sp / 10) * 9 * (Math.random() < 0.5 ? -1 : 1);
     this._crashRestRoll = fall === 'back' ? 0 : fall === 'front' ? Math.PI : this._crashSideSign * Math.PI / 2;
+    this._startTumble(fall, sp, flipDir, info);
     this._ejectSkis(sp, reason);
     this.events.push({ type: 'crash', reason, ...info });
+  }
+
+  /**
+   * Sturz als einfacher Körper (Drehpunkt Hüfte): behält den Schwung, wird
+   * kurz hochgeworfen und dreht sich weiter (Überschlag nach vorne, nach
+   * hinten oder seitlich), prallt auf, rutscht und kommt liegend zur Ruhe.
+   */
+  _startTumble(fall, sp, flipDir, info) {
+    const cb = this._cb || (this._cb = { q: new THREE.Quaternion(), w: new THREE.Vector3(), tq: new THREE.Quaternion() });
+    cb.q.copy(this.rig.pivot.quaternion);
+    cb.h = this.rig.pivot.position.y;
+    cb.hits = 0;
+    cb.contact = false;
+    cb.air = 1;
+    cb.drag = 0;
+    const yaw = this._crashYaw;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const rnd = (a) => (Math.random() - 0.5) * 2 * a;
+    const imp = Math.min(1, (info.impact || 0) / 10);
+    const k = Math.min(1, sp / 14);
+    if (fall === 'front') {
+      cb.w.copy(right).multiplyScalar(-(1.8 + sp * 0.13 + (flipDir > 0 ? Math.abs(this.flipVel || 0) * 0.4 : 0)));
+      cb.vh = 0.3 + 0.8 * k + imp * 0.6;
+    } else if (fall === 'back') {
+      cb.w.copy(right).multiplyScalar(2.2 + sp * 0.12 + (flipDir < 0 ? Math.abs(this.flipVel || 0) * 0.5 : 0));
+      cb.vh = 0.4 + 0.9 * k;
+    } else {
+      cb.w.copy(fwd).multiplyScalar(this._crashSideSign * (1.6 + sp * 0.15));
+      cb.vh = 0.4 + 0.8 * k;
+    }
+    // Drehung aus der Luft (Spin) läuft weiter, dazu etwas Zufall
+    cb.w.y += (this.spinVel || 0) * 0.6 + rnd(1.2 * k);
+    cb.w.addScaledVector(fwd, rnd(1.2 * k)).addScaledVector(right, rnd(0.6 * k));
+    cb.vh = Math.min(3.4, cb.vh);
   }
 
   /** Bindung geht auf: Ski fliegen weg und rutschen alleine weiter */
@@ -2802,7 +2838,9 @@ export class Player {
     // Rutschen auf dem Körper: hohe Reibung
     const horiz = this._tmp.set(this.vel.x, 0, this.vel.z);
     const sp = horiz.length();
-    if (sp > 0) horiz.setLength(Math.max(0, sp - 0.6 * TUNING.gravity * dt));
+    // im Flug (Körper kurz in der Luft) kaum Bremsen, am Boden hohe Reibung
+    const fr = this._cb && !this._cb.contact ? 0.08 : 0.55;
+    if (sp > 0) horiz.setLength(Math.max(0, sp - fr * TUNING.gravity * dt));
     this.vel.x = horiz.x;
     this.vel.z = horiz.z;
     this.vel.y -= TUNING.gravity * dt;
@@ -3571,59 +3609,118 @@ export class Player {
     syncRig(rig);
   }
 
-  // Sturz: Kippen (über die Spitzen, nach hinten oder seitlich), bei Tempo
-  // ein Überschlag, dann Rollen und Ausrutschen, am Ende flach liegen.
+  // Sturz: Körper fliegt mit Schwung weiter, überschlägt sich, prallt auf
+  // (federt, Schnee spritzt), rutscht und bleibt auf Rücken oder Bauch liegen.
+  // Arme und Beine reagieren: erst abfangen, im Flug ausgebreitet, beim
+  // Rutschen nachgeschleift, am Ende locker.
   _updateCrashVisual(dt) {
     const rig = this.rig;
+    const cb = this._cb;
     const t = this.crashT;
     const s = this._crashSeed;
+    const n = this.normal;
+    const g = TUNING.gravity;
+    const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+    const h = Math.min(dt, 0.06) / steps;
+    const slide = Math.hypot(this.vel.x, this.vel.z);
+    const u = this._tmp;
+    const a = this._tmp2 || (this._tmp2 = new THREE.Vector3());
+    let hit = 0;
+    for (let i = 0; i < steps; i++) {
+      cb.vh -= g * h;
+      cb.h += cb.vh * h;
+      const wl = cb.w.length();
+      if (wl > 1e-5) cb.q.premultiply(this._q2.setFromAxisAngle(a.copy(cb.w).divideScalar(wl), wl * h));
+      cb.q.normalize();
+      // tiefster Punkt: Kopf/Füsse (Körperachse) oder Rücken/Bauch (liegend)
+      u.set(0, 1, 0).applyQuaternion(cb.q);
+      const uy = u.dot(n);
+      const ay = Math.abs(uy);
+      const low = cb.h - (uy > 0 ? 0.86 : 0.62) * ay - 0.17 * Math.sqrt(1 - Math.min(1, uy * uy));
+      // Kontakt mit kleinem Band: beim Umkippen sinkt die Hüfte, der Körper
+      // bleibt dabei am Boden (Kippmoment und Reibung wirken weiter)
+      cb.contact = low < 0.06;
+      if (low < 0) cb.h -= low;
+      if (cb.contact) {
+        if (low < 0 && cb.vh < 0) {
+          const imp = -cb.vh;
+          if (imp > 1.3 && cb.hits < 4) {
+            cb.vh = imp * 0.34;          // aufprallen und etwas hochfedern
+            cb.w.multiplyScalar(0.62);
+            // erster harter Aufprall mit Tempo: der Körper rollt über die Längsachse weiter
+            if (!cb.hits && slide > 6) cb.w.addScaledVector(u, this._crashSideSign * Math.min(7, slide * 0.35));
+            cb.hits++;
+            hit = Math.max(hit, imp);
+          } else cb.vh = 0;
+        }
+        // Steht er auf Füssen oder Kopf: kippt um wie ein fallender Körper
+        // (nie im Gleichgewicht stehen bleiben). Liegt er fast flach: legt
+        // sich ganz hin, statt wieder hochzukippen.
+        a.crossVectors(n, u);
+        let al = a.length();
+        if (al < 1e-3) { a.set(Math.cos(this._crashYaw), 0, -Math.sin(this._crashYaw)); al = -1; }
+        else a.divideScalar(al);
+        if (ay > 0.3) {
+          cb.w.addScaledVector(a, Math.sign(uy) * Math.sign(al) * 13 * Math.max(0.8, Math.sqrt(1 - uy * uy)) * h);
+        } else {
+          const wa = cb.w.dot(a);
+          cb.w.addScaledVector(a, (30 * uy - 6 * wa) * h);
+        }
+        // Reibung am Boden: Überschlagen bremst stark, Rollen um die Längsachse weniger
+        const along = u.dot(cb.w);
+        const keep = Math.exp(-(slide > 3 ? 0.9 : 3) * h);
+        const lose = Math.exp(-(ay > 0.5 ? 1.2 : slide > 3 ? 2.6 : 6) * h);
+        cb.w.addScaledVector(u, -along).multiplyScalar(lose).addScaledVector(u, along * keep);
+      }
+    }
+    if (hit) this.events.push({ type: 'crashHit', impact: hit });
 
-    // Kippen um die Füsse: beschleunigt wie ein fallender Körper
-    const kFall = Math.min(1, t / 0.42);
-    const fallAng = (kFall * kFall) * Math.PI / 2;
-    const tumble = this._crashTumble * ease(THREE.MathUtils.clamp((t - 0.25) / 0.75, 0, 1));
-    this._crashRoll += this._crashRollVel * dt;
-    // Wenn es langsam wird: auf Rücken, Bauch oder Seite zur Ruhe kommen
-    const restK = THREE.MathUtils.smoothstep(t, 1.0, 2.0);
-    const rest = this._crashRestRoll + Math.round((this._crashRoll - this._crashRestRoll) / Math.PI) * Math.PI;
-    const roll = lerp(this._crashRoll, rest, restK);
+    // zur Ruhe kommen: flach auf Rücken oder Bauch, Hüfte knapp über dem Schnee
+    const restK = cb.contact ? THREE.MathUtils.smoothstep(t, 0.9, 2.0) * (1 - THREE.MathUtils.smoothstep(slide, 2, 6)) : 0;
+    if (restK > 0) {
+      u.set(0, 1, 0).applyQuaternion(cb.q);
+      a.copy(u).addScaledVector(n, -u.dot(n));
+      if (a.lengthSq() < 1e-4) a.set(Math.cos(this._crashYaw), 0, -Math.sin(this._crashYaw)).cross(n);
+      a.normalize();
+      const tq = cb.tq.setFromUnitVectors(u, a).multiply(cb.q);
+      // Brust nach oben oder unten (was näher ist)
+      const chest = this._tmp3 || (this._tmp3 = new THREE.Vector3());
+      chest.set(0, 0, -1).applyQuaternion(tq);
+      const face = chest.dot(n) >= 0 ? n : this._tmp4 || (this._tmp4 = new THREE.Vector3());
+      if (face !== n) face.copy(n).negate();
+      tq.premultiply(this._q2.setFromUnitVectors(chest.addScaledVector(a, -chest.dot(a)).normalize(), face));
+      cb.q.slerp(tq, 1 - Math.exp(-restK * 5 * dt));
+      cb.w.multiplyScalar(Math.exp(-restK * 6 * dt));
+    }
+    rig.pivot.quaternion.copy(cb.q);
+    rig.pivot.position.set(0, cb.h, 0);
 
-    const q = this._qCrash.setFromUnitVectors(UP, this.normal);
-    q.multiply(this._q2.setFromAxisAngle(UP, this._crashYaw));
-    const f = this._crashFall;
-    if (f === 'front') q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(fallAng + tumble)));
-    else if (f === 'back') q.multiply(this._q2.setFromAxisAngle(AXIS_X, fallAng));
-    else q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._crashSideSign * fallAng));
-    q.multiply(this._q2.setFromAxisAngle(UP, roll));
-    // Am Anfang aus der Luft-/Fahrhaltung heraus überblenden
-    const kIn = THREE.MathUtils.smoothstep(t, 0, 0.18);
-    rig.pivot.quaternion.copy(this._crashRot).slerp(q, kIn);
-
-    // Hüfte sinkt zum Boden; beim Überschlag kurz etwas höher
-    rig.pivot.position.x = 0;
-    rig.pivot.position.z = 0;
-    rig.pivot.position.y = lerp(PIVOT_Y, 0.24, ease(kFall)) + Math.sin(Math.min(1, tumble / (Math.PI * 2 || 1)) * Math.PI) * 0.35;
-
-    // Glieder: erst abfangen (Arme vor), dann schlackern (langsam, nicht zappelig),
-    // am Ende locker liegen
-    const flail = Math.exp(-t * 1.2) * (1 - restK);
+    // Glieder
+    cb.air = damp(cb.air, cb.contact ? 0 : 1, 8, dt);
+    cb.drag = damp(cb.drag, cb.contact && slide > 2 ? 1 : 0, 5, dt);
+    const flail = Math.min(1, cb.w.length() / 5) * (1 - restK);
     const sw = (fq, ph) => Math.sin(t * fq + s + ph) * flail;
-    const brace = 1 - THREE.MathUtils.smoothstep(t, 0.25, 0.6);
+    const brace = 1 - THREE.MathUtils.smoothstep(t, 0.12, 0.35);    // erster Moment: abfangen
+    const front = this._crashFall === 'front' ? 1 : this._crashFall === 'back' ? -1 : 0;
+    const air = cb.air * (1 - brace);
+    const drag = cb.drag * (1 - brace) * (1 - restK);
+    const calm = Math.max(0, 1 - air - drag - brace);
+    const mix = (b, ai, dr, ca) => b * brace + ai * air + dr * drag + ca * calm;
     const target = {
-      crouch: lerp(0.2 + sw(4.2, 0) * 0.3, 0.25 + 0.15 * Math.sin(s), restK),
-      tuckLegs: lerp(0.15 + sw(3.6, 1) * 0.35, 0.2 + 0.2 * Math.sin(s * 1.3), restK),
-      lean: lerp(0.3 + sw(3.1, 2) * 0.4, 0.05, restK),
-      twist: sw(2.7, 3) * 0.5,
-      lsx: lerp(lerp(0.6 + sw(4.4, 4) * 1.1, 1.5, brace), 0.9 + 0.6 * Math.sin(s * 2.1), restK),
-      lsz: lerp(-1.0 + sw(3.3, 5) * 0.6, -1.3, restK),
-      lel: lerp(0.4 + sw(3.8, 6) * 0.5, 0.35, restK),
-      rsx: lerp(lerp(0.7 + sw(4.0, 7) * 1.1, 1.5, brace), 0.6 + 0.6 * Math.sin(s * 1.7), restK),
-      rsz: lerp(1.0 + sw(3.5, 8) * 0.6, 1.25, restK),
-      rel: lerp(0.4 + sw(3.4, 9) * 0.5, 0.45, restK),
-      legBack: sw(3.2, 10) * 0.4,
-      skiSplay: 0.25 + sw(2.6, 11) * 0.3,
+      crouch: mix(0.7, 0.15 + sw(3.4, 0) * 0.25, 0.05, lerp(0.2, 0.25 + 0.15 * Math.sin(s), restK)),
+      tuckLegs: mix(0.25, 0.25 + sw(3.1, 1) * 0.4, 0.05 + sw(2.3, 1) * 0.15, 0.15 + 0.15 * Math.sin(s * 1.3)),
+      lean: mix(0.55 * front, 0.15 + sw(2.8, 2) * 0.3, -0.15, 0.05),
+      twist: mix(0, sw(2.2, 3) * 0.6, sw(1.7, 3) * 0.3, 0.1 * Math.sin(s * 3)),
+      lsx: mix(front >= 0 ? 1.7 : 0.9, 0.9 + sw(4.2, 4) * 0.9, 2.7, 0.9 + 0.6 * Math.sin(s * 2.1)),
+      lsz: mix(-0.5, -1.45 + sw(3.6, 5) * 0.35, -0.55, -1.3),
+      lel: mix(0.5, 0.3 + sw(3.9, 6) * 0.3, 0.25, 0.35),
+      rsx: mix(front >= 0 ? 1.7 : 0.9, 0.9 + sw(3.8, 7) * 0.9, 2.7, 0.6 + 0.6 * Math.sin(s * 1.7)),
+      rsz: mix(0.5, 1.45 + sw(3.3, 8) * 0.35, 0.55, 1.25),
+      rel: mix(0.5, 0.3 + sw(3.5, 9) * 0.3, 0.25, 0.45),
+      legBack: mix(-0.2 * front, sw(2.9, 10) * 0.5, 0.1, 0),
+      skiSplay: mix(0.2, 0.45 + sw(2.4, 11) * 0.25, 0.3, 0.25),
     };
-    this._blendPose(target, dt, 10);
+    this._blendPose(target, dt, 11);
   }
 
   /**
