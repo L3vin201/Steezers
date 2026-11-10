@@ -1238,9 +1238,6 @@ function recolorMaterial(mat, mask) {
           // nur seitlich und unten – oben an der Brille kein Schatten (sonst wirkt es wie ein Einschnitt)
           float ov = length(vec2(p.x / 0.085, min(0.0, p.y - 1.41) / 0.05));
           c *= mix(1.0, 0.68, smoothstep(0.75, 1.35, ov));
-          // direkt unter der Brille hat die Halstuch-Form eine Stufe: dort liegt
-          // der Schatten der Brille, so wirkt die Kante natürlich statt wie ein Schnitt
-          c *= mix(1.0, 0.8, smoothstep(1.424, 1.438, p.y));
           return c;
         }
         varying vec3 vBind;
@@ -1309,6 +1306,12 @@ function recolorMaterial(mat, mask) {
           vec3 ink = dot(base, vec3(0.2126, 0.7152, 0.0722)) > 0.35 ? vec3(0.05) : vec3(0.92);
           return mix(base, ink, txt);
         }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifdef USE_MAP
+        // Gesicht ohne Halstuch: Normale fast zur Kamera – gleichmässiges Licht,
+        // die Stufe der Halstuch-Form unter der Brille zeichnet sich nicht ab
+        if (slotFace > 0.5 && int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5) == 11) normal = normalize(mix(normal, normalize(vViewPosition), 0.85));
+        #endif`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         {
@@ -2002,6 +2005,7 @@ export function applyOutfit(rig, o) {
   const poles = !(o.poles && o.poles.none);
   rig.arms.L.pole.visible = poles;
   rig.arms.R.pole.visible = poles;
+  rig.noPoles = !poles;   // Anschub ohne Stöcke: Skating statt Stockschub
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
   rig.gaiter.visible = !!(o.gaiter && !o.gaiter.none && o.gaiter.color != null);
@@ -2067,6 +2071,21 @@ function polePose(t, target) {
   target.lean = lean;
   target.crouch = crouch;
   target.poleOff = pole;
+}
+
+/**
+ * Anschub ohne Stöcke (Locker → Poles Off): Skating, Ski in V-Stellung,
+ * Arme schwingen abwechselnd mit, der Körper wippt. t = 0..1 (zwei Schritte)
+ */
+function skatePose(t, target) {
+  const s = Math.sin(t * Math.PI * 2);
+  target.crouch = 0.4 + 0.12 * Math.abs(s);
+  target.lean = 0.42 + 0.06 * Math.abs(s);
+  target.lsx = 0.55 * s; target.rsx = -0.55 * s;
+  target.lel = 0.55; target.rel = 0.55;
+  target.lsz = -0.35; target.rsz = 0.35;
+  target.twist = 0.18 * s;
+  target.skiSplay = 0.32;
 }
 
 // Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
@@ -3599,7 +3618,8 @@ export class Player {
     this._popExt = this.state === 'air' ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
     if (this.state === 'ground' && this.poling) {
-      polePose(this.poleT, target);
+      if (this.rig.noPoles) skatePose(this.poleT, target);
+      else polePose(this.poleT, target);
     } else if (this.state === 'ground') {
       const tuck = c.pitch > 0.3;
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
