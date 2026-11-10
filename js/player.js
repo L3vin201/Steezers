@@ -1316,6 +1316,8 @@ function recolorMaterial(mat, mask) {
         #ifdef USE_MAP
         {
           int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
+          if (sid == 12) sid = 2;
           // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
           if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
           else if (sid > 0 && sid < ${SLOTS.length}) {
@@ -1331,8 +1333,6 @@ function recolorMaterial(mat, mask) {
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
-            // Kragen am Hals: gehört zur Kapuze (Jacken-Akzentfarbe), mit und ohne Halstuch
-            if (sid == 12) c = slotCol[2];
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
@@ -2005,7 +2005,7 @@ export function applyOutfit(rig, o) {
   const poles = !(o.poles && o.poles.none);
   rig.arms.L.pole.visible = poles;
   rig.arms.R.pole.visible = poles;
-  rig.noPoles = !poles;   // Anschub ohne Stöcke: Skating statt Stockschub
+  rig.noPoles = !poles;   // Anschub ohne Stöcke: Arme bleiben ruhig
   M.lips.color.setHex(o.skin.color).multiply(new THREE.Color(0.82, 0.62, 0.6));
   // Halstuch und Mütze gibt es nicht mehr im Locker (nur noch Helme)
   rig.gaiter.visible = !!(o.gaiter && !o.gaiter.none && o.gaiter.color != null);
@@ -2071,21 +2071,6 @@ function polePose(t, target) {
   target.lean = lean;
   target.crouch = crouch;
   target.poleOff = pole;
-}
-
-/**
- * Anschub ohne Stöcke (Locker → Poles Off): Skating, Ski in V-Stellung,
- * Arme schwingen abwechselnd mit, der Körper wippt. t = 0..1 (zwei Schritte)
- */
-function skatePose(t, target) {
-  const s = Math.sin(t * Math.PI * 2);
-  target.crouch = 0.4 + 0.12 * Math.abs(s);
-  target.lean = 0.42 + 0.06 * Math.abs(s);
-  target.lsx = 0.55 * s; target.rsx = -0.55 * s;
-  target.lel = 0.55; target.rel = 0.55;
-  target.lsz = -0.35; target.rsz = 0.35;
-  target.twist = 0.18 * s;
-  target.skiSplay = 0.32;
 }
 
 // Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
@@ -3618,8 +3603,13 @@ export class Player {
     this._popExt = this.state === 'air' ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
     if (this.state === 'ground' && this.poling) {
-      if (this.rig.noPoles) skatePose(this.poleT, target);
-      else polePose(this.poleT, target);
+      polePose(this.poleT, target);
+      // ohne Stöcke (Locker → Poles Off): gleicher Anschub, aber die Arme
+      // bleiben ruhig in der Fahrhaltung (kein Stockschub ins Leere)
+      if (this.rig.noPoles) {
+        target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
+        target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
+      }
     } else if (this.state === 'ground') {
       const tuck = c.pitch > 0.3;
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –

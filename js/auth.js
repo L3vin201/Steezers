@@ -42,6 +42,13 @@ class Auth {
     this._outfitTimer = 0;
     this._trackQueue = [];
     this._applying = false;
+    // Online-Status: wer gerade da ist (Realtime Presence, live) und wann
+    // jemand zuletzt da war (profiles.last_seen, dazu lokal beim Verlassen)
+    this.online = new Set();
+    this._leftAt = new Map();
+    this._presenceFns = new Set();
+    this._presence = null;
+    this._seenTimer = 0;
     this.ready = this._init();
   }
 
@@ -60,6 +67,66 @@ class Auth {
 
   _emit() {
     for (const fn of this.listeners) fn(this);
+  }
+
+  /** Online-Status anderer Fahrer hat sich geändert (live) */
+  onPresence(fn) {
+    this._presenceFns.add(fn);
+    return () => this._presenceFns.delete(fn);
+  }
+
+  /** Ist dieser Fahrer gerade online? */
+  isOnline(id) { return this.online.has(id); }
+
+  /** Zuletzt online (ms seit 1970) – lokal gesehenes Verlassen oder aus dem Profil */
+  lastSeen(p) {
+    const local = this._leftAt.get(p.id) || 0;
+    const db = p.last_seen ? Date.parse(p.last_seen) : 0;
+    return Math.max(local, db) || null;
+  }
+
+  _startPresence() {
+    this._stopPresence();
+    if (!this.client || !this.user) return;
+    const me = this.user.id;
+    const ch = this.client.channel('online', { config: { presence: { key: me } } });
+    this._presence = ch;
+    const sync = () => {
+      if (this._presence !== ch) return;
+      const now = new Set(Object.keys(ch.presenceState()));
+      for (const id of this.online) if (!now.has(id)) this._leftAt.set(id, Date.now());
+      this.online = now;
+      for (const fn of this._presenceFns) fn(this);
+    };
+    ch.on('presence', { event: 'sync' }, sync);
+    ch.subscribe((status) => {
+      if (status === 'SUBSCRIBED' && this._presence === ch) ch.track({ at: Date.now() });
+    });
+    // "zuletzt online": jede Minute und beim Verlassen in der Datenbank vermerken
+    this._touchSeen();
+    this._seenTimer = setInterval(() => this._touchSeen(), 60000);
+    if (!this._seenBound) {
+      this._seenBound = true;
+      window.addEventListener('pagehide', () => this._touchSeen());
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this._touchSeen(); });
+    }
+  }
+
+  _stopPresence() {
+    clearInterval(this._seenTimer);
+    this._seenTimer = 0;
+    if (this._presence && this.client) this.client.removeChannel(this._presence);
+    this._presence = null;
+    this.online = new Set();
+  }
+
+  _touchSeen() {
+    if (!this.signedIn || this._noSeen) return;
+    this.client.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', this.user.id)
+      .then(({ error }) => {
+        // Spalte fehlt noch (SQL nicht ausgeführt): nicht weiter versuchen
+        if (error) { this._noSeen = true; console.warn('last_seen not saved', error.message); }
+      });
   }
 
   async _init() {
@@ -132,6 +199,7 @@ class Auth {
     this.user = user;
     this.profile = null;
     if (!user) {
+      this._stopPresence();
       outfit.setOwned([]);   // Gäste haben keine exklusiven Teile
       this.status = 'guest';
       this._emit();
@@ -151,6 +219,7 @@ class Auth {
     await this._merge();
     this.status = 'in';
     this._emit();
+    this._startPresence();
   }
 
   /**
@@ -279,7 +348,9 @@ class Auth {
     const ids = [...new Set(rows.map((r) => (r.requester === me ? r.addressee : r.requester)))];
     let profiles = [];
     if (ids.length) {
-      const res = await this.client.from('profiles').select('id, username, rider_no, outfit, bests, xp, created_at').in('id', ids);
+      // mit "zuletzt online" – fehlt die Spalte noch, ohne
+      let res = await this.client.from('profiles').select('id, username, rider_no, outfit, bests, xp, created_at, last_seen').in('id', ids);
+      if (res.error) res = await this.client.from('profiles').select('id, username, rider_no, outfit, bests, xp, created_at').in('id', ids);
       profiles = res.data || [];
     }
     const byId = new Map(profiles.map((p) => [p.id, p]));
