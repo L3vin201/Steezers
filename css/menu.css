@@ -1093,6 +1093,10 @@ button {
 }
 
 .fr-row__meta { display: block; margin-top: 3px; font-size: 9px; opacity: .65; }
+/* Online-Status bei Freunden: grüner Punkt, sonst "Last seen …" */
+.fr-status { white-space: nowrap; }
+.fr-status.is-on { color: #3ddc84; font-weight: 700; }
+.fr-status.is-on::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 6px #3ddc84; vertical-align: 1px; }
 .fr-row__btns { display: flex; gap: 6px; }
 
 .fr-avatar {

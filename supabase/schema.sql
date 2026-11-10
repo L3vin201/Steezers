@@ -17,6 +17,9 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Zuletzt online (für die Freundesliste; "gerade online" kommt live über Realtime Presence)
+alter table public.profiles add column if not exists last_seen timestamptz;
+
 -- Namen sind eindeutig, egal ob gross oder klein geschrieben
 create unique index if not exists profiles_username_lower on public.profiles (lower(username));
 

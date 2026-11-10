@@ -43,6 +43,19 @@ function avatar(p) {
   return `<span class="fr-avatar"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(p.outfit || {}))}">${esc(p.username[0])}</span>`;
 }
 
+/** "Online" oder "Last seen 5 min ago" (live aus auth) */
+function presence(p) {
+  if (auth.isOnline(p.id)) return '<span class="fr-status is-on">Online</span> · ';
+  const t = auth.lastSeen(p);
+  if (!t) return '<span class="fr-status">Offline</span> · ';
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  const ago = s < 60 ? 'just now'
+    : s < 3600 ? `${Math.floor(s / 60)} min ago`
+      : s < 86400 ? `${Math.floor(s / 3600)} h ago`
+        : `${Math.floor(s / 86400)} d ago`;
+  return `<span class="fr-status">Last seen ${ago}</span> · `;
+}
+
 export class FriendsView {
   constructor(screen, menu) {
     this.el = screen;
@@ -60,6 +73,9 @@ export class FriendsView {
       this._searchTimer = setTimeout(() => this._search(q.value), 280);
     });
     auth.subscribe(() => { if (!this.el.hidden) this.refresh(); });
+    // Online-Status live: bei jeder Änderung und jede halbe Minute (für "vor x min")
+    auth.onPresence(() => { if (!this.el.hidden) this._renderList(); });
+    setInterval(() => { if (!this.el.hidden && this.tab === 'friends') this._renderList(); }, 30000);
     stats.subscribe(() => { if (!this.el.hidden) this._renderVs(); });
   }
 
@@ -121,9 +137,11 @@ export class FriendsView {
     const no = (p) => `#${String(p.rider_no).padStart(3, '0')} · Level ${1 + Math.floor((p.xp || 0) / 1000)}`;
     let html = '';
     if (this.tab === 'friends') {
-      html = this.state.friends.map((p) => {
+      // Online zuerst, dann wer zuletzt da war
+      const order = (p) => (auth.isOnline(p.id) ? 1e15 : 0) + (auth.lastSeen(p) || 0);
+      html = [...this.state.friends].sort((a, b) => order(b) - order(a)).map((p) => {
         const best = Math.max(0, ...Object.values(p.bests || {}));
-        return rowHtml(p, btn('fr-view', p.id, 'Stats', true) + btn('fr-remove', p.id, '✕'), `${no(p)} · Best ${num(best)}`);
+        return rowHtml(p, btn('fr-view', p.id, 'Stats', true) + btn('fr-remove', p.id, '✕'), `${presence(p)}${no(p)} · Best ${num(best)}`);
       }).join('');
       if (!html) html = '<li class="fr__empty">No friends yet. Search for a rider name above and send a request.</li>';
     } else {
