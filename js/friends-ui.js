@@ -99,9 +99,10 @@ export class FriendsView {
     const inn = auth.signedIn;
     this.$('#fr-gate').hidden = inn;
     this.$('#fr-body').hidden = !inn;
+    this.$('#fr-search').hidden = !inn;   // suchen geht nur mit Konto
     this.$('#fr-eyebrow').textContent = inn ? `${auth.profile.username}'s crew` : 'Your crew';
     this.$('#fr-gate-text').textContent = auth.configured
-      ? 'Sign in to add friends, see their stats and ride together.'
+      ? 'Your progress stays on this device. Your crew lives in your account.'
       : 'Accounts are switching on soon. Then you can add friends and compare your stats.';
     if (inn) {
       this.state = await auth.friendsState();

@@ -314,12 +314,32 @@
           </label>
         </header>
 
-        <div class="fr__gate crew__gate" id="fr-gate" hidden>
-          <p class="acc__lead" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
-          <button class="menu__item card card--ride card--small" data-action="fr-signin">
-            <span class="card__title">Sign in</span>
-            <span class="card__meta mono">Free account</span>
-          </button>
+        <!-- ohne Konto: angedeutete Crew-Wand, davor eine Karte zum Anmelden -->
+        <div class="fr__gate crew-gate" id="fr-gate" hidden>
+          <div class="crew-gate__ghosts" aria-hidden="true">
+            <span class="crew-ghost" style="--tile:#ff4f1f"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#9cc7d9"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#1f3b2e"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#d9a42b"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#a99cc8"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#1d2a44"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#6e1f2a"><i></i><b></b><s></s></span>
+            <span class="crew-ghost" style="--tile:#8d9b84"><i></i><b></b><s></s></span>
+          </div>
+          <div class="crew-gate__card">
+            <span class="crew-gate__tag mono">Free account</span>
+            <h3 class="crew-gate__title">Ride with your crew</h3>
+            <ul class="crew-gate__list mono">
+              <li>Add friends by rider name</li>
+              <li>See who is on the hill right now</li>
+              <li>Duel your stats head to head</li>
+            </ul>
+            <p class="crew-gate__text mono" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
+            <button class="menu__item card card--ride card--small crew-gate__btn" data-action="fr-signin">
+              <span class="card__title">Sign in</span>
+              <span class="card__meta mono">Takes 10 seconds</span>
+            </button>
+          </div>
         </div>
 
         <div class="crew__body" id="fr-body">
