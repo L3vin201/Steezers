@@ -74,8 +74,11 @@ export const TUNING = {
   hangTime: 0.32,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
-  landYaw: THREE.MathUtils.degToRad(40),
-  landPitch: THREE.MathUtils.degToRad(35),
+  landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
+  landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
+  // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
+  // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
+  crashPitch: THREE.MathUtils.degToRad(72),
   railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
   hardImpact: 18,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
@@ -2558,6 +2561,11 @@ export class Player {
     }
     // Rutschen kostet Tempo (Reibung quer, wirkt auf die Gesamtgeschwindigkeit)
     this.skid = damp(this.skid, Math.min(1, Math.abs(vl) / 3), 10, dt);
+    if (this._landSkid > 0) {
+      // nach schiefer Landung: Spray und Rutschgeräusch, bis die Ski gerade sind
+      this._landSkid -= dt;
+      this.skid = Math.max(this.skid, Math.min(1, this._landSkid * 2.5));
+    }
     if (Math.abs(vl) > 0.3) {
       const loss = T.skidFriction * g * dt * Math.min(1, Math.abs(vl) / 2);
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.4);
@@ -2720,6 +2728,8 @@ export class Player {
     this._spinBudget = Infinity;
     this._spinDir = 0;
     this._flipDir = 0;
+    this._spinAccS = 0;
+    this._spinVelPrev = 0;
     // Sprung von einem Kicker (Rampe oder Kante)? → Spin-Landehilfe
     this._kickAir = LINE.features.some((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3);
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
@@ -2731,7 +2741,13 @@ export class Player {
     this.grabTime = 0;
     this.airGrabs = {};
     this.skid = 0;
-    if (Math.hypot(this.vel.x, this.vel.z) > 0.5) this.heading = Math.atan2(-this.vel.x, -this.vel.z);
+    if (Math.hypot(this.vel.x, this.vel.z) > 0.5) {
+      // Blickrichtung auf die Flugrichtung setzen, aber die Figur dreht sich
+      // weich nach (sonst springt sie, wenn man quer in den Absprung rutscht)
+      const h0 = this.heading;
+      this.heading = Math.atan2(-this.vel.x, -this.vel.z);
+      this.visYaw += wrapAngle(h0 - this.heading);
+    }
     // Neigung beim Absprung (Kicker-Kante: Spitzen zeigen nach oben); in der
     // Luft gleicht sich der Körper weich an die Neigung der Landung an
     // (Startwert = aktuelle Körperneigung: passt auch beim Absprung von der Rail)
@@ -2740,6 +2756,13 @@ export class Player {
     this._load = 0;
     // Eindreh-Winkel in die Luft mitnehmen (sonst springt der Körper beim Pop zurück)
     this.visYaw += -(this._wind || 0) * ease(Math.max(this.charge, this._lastPopCharge || 0)) * 0.22;
+    // Pop aus dem Ausholen: Arme schwingen in die Drehrichtung
+    const w = this._wind || 0;
+    if (Math.abs(w) > 0.2) {
+      const pv = this._poseVel || (this._poseVel = {});
+      pv.lsx = (pv.lsx || 0) + w * 6; pv.rsx = (pv.rsx || 0) - w * 6;
+      pv.twist = (pv.twist || 0) - w * 5;
+    }
     this._wind = 0;
     this._airSeed = Math.random() * 100;
     this.events.push({ type: 'takeoff', popped, d: this.d, switch: this.switch });
@@ -2849,12 +2872,16 @@ export class Player {
         : dir < 0 ? Math.floor(ahead / Math.PI + 0.15) * Math.PI
           : Math.round(this.spin / Math.PI) * Math.PI;
       // schneller nur, wenn die restliche Flugzeit sonst nicht reicht
-      const need = Math.abs(goal - this.spin) / Math.max(0.12, this._timeToLand() - 0.12);
-      const cap = Math.max(Math.abs(this.spinVel), 2.5, Math.min(need, T.spinMax * 1.8));
+      // Nie schneller als die Drehung schon ist (früher bis 1.8× spinMax, wenn
+      // die Flugzeit knapp wurde – das gab plötzlich rasend schnelle Spins).
+      // Reicht es nicht ganz, landet man eben unterdreht und dreht am Boden gerade.
+      const cap = Math.max(Math.abs(this.spinVel), 2.5);
       this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, cap), a * dt);
     } else {
       this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
+    this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
+    this._spinVelPrev = this.spinVel;
     this.spin += this.spinVel * dt;
     if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
     // Drehung steht still → Richtung wieder frei
@@ -2877,7 +2904,7 @@ export class Player {
       const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
       const goal = Math.round(ahead / TAU) * TAU;
       const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
-      const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.8));
+      const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.15));
       this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
     } else {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
@@ -2954,18 +2981,23 @@ export class Player {
     const yawDiff = wrapAngle(facing - travel);
     const pitch = wrapAngle(this.flip);
     const ad = Math.abs(yawDiff);
-    // Kurzer Abgang von einer Rail: Ski drehen beim Aufsetzen noch nach (wacklig, aber kein Sturz)
-    const yawTol = this._spinStart != null && this.airTime < 0.35 ? Math.PI / 2 - 0.05 : T.landYaw;
-    const forwardOk = ad < yawTol;
-    const switchOk = ad > Math.PI - yawTol;
-    const pitchOk = Math.abs(pitch) < T.landPitch;
+    // Vorwärts oder switch: was näher liegt. Schief (unter-/überdreht) ist
+    // kein Sturz mehr – man rutscht kurz und dreht sich am Boden gerade.
+    const switchOk = ad > Math.PI / 2;
+    const forwardOk = !switchOk;
+    const offYaw0 = switchOk ? Math.PI - ad : ad;
+    const pitchOk = Math.abs(pitch) < T.crashPitch;
     const impact = Math.max(0, -this.vel.dot(n));
 
     const fromRail = this._spinStart != null;
     const spinDeg = Math.abs(THREE.MathUtils.radToDeg(this.spin - (fromRail ? this._spinStart : 0)));
     const flipDeg = THREE.MathUtils.radToDeg(this.flip);
+    // Gewertet wird nur, was gedreht wurde: deutlich unterdreht (mehr als die
+    // saubere Toleranz) zählt die letzte ganz geschaffte Stellung
+    const unit = fromRail ? 90 : 180;
+    const under = offYaw0 > T.landYaw;
     const info = {
-      spin: fromRail ? Math.round(spinDeg / 90) * 90 : Math.round(spinDeg / 180) * 180,
+      spin: under ? Math.floor(spinDeg / unit + 0.05) * unit : Math.round(spinDeg / unit) * unit,
       fromRail,
       spinDir: Math.sign(this.spin),
       flips: Math.round(flipDeg / 360),
@@ -2975,16 +3007,16 @@ export class Player {
       wasSwitch: this.switch,
     };
 
-    // Mit Grab in der Hand landen geht nicht gut
-    if (!(forwardOk || switchOk) || !pitchOk || impact > T.hardImpact || this.grab) {
+    // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken voran) oder viel zu hart
+    if (!pitchOk || impact > T.hardImpact) {
       this.normal.copy(n);
-      const reason = !(forwardOk || switchOk) ? 'drehung' : !pitchOk ? 'flip' : this.grab ? 'grab' : 'aufprall';
-      this._crash(reason, info);
+      this._crash(!pitchOk ? 'flip' : 'aufprall', info);
       return;
     }
 
-    const offYaw = switchOk ? Math.PI - ad : ad;
-    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 7) / 8);
+    const offYaw = offYaw0;
+    // Grab noch in der Hand: wackelig, aber kein Sturz mehr
+    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 7) / 8, this.grab ? 0.7 : 0);
 
     // Körper schaut nach der Landung in "facing": rückwärts = Switch
     this.switch = switchOk;
@@ -2995,6 +3027,12 @@ export class Player {
     // Senkrechten Anteil schlucken (Beine federn), Tempo bleibt parallel
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
+    // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
+    if (offYaw > T.landYaw * 0.5) {
+      const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
+      this.vel.multiplyScalar(1 - 0.3 * sk * sk);
+      this._landSkid = 0.15 + offYaw * 0.45;
+    }
     this.normal.copy(n);
     this.state = 'ground';
     this._noRail = null;
@@ -3643,7 +3681,8 @@ export class Player {
     // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
     rig.pivot.position.copy(_footAlign.set(0, PIVOT_Y, 0).applyQuaternion(qAlign));
 
-    this.visYaw = damp(this.visYaw, 0, 9, dt);
+    // schief gelandet: Ski drehen sichtbar (aber zügig) in die Fahrtrichtung
+    this.visYaw = damp(this.visYaw, 0, Math.abs(this.visYaw) > 0.4 ? 6.5 : 9, dt);
     this.visPitch = damp(this.visPitch, 0, 9, dt);
 
     // Bremsen: Ski quer zur Fahrt (Hockey-Stop)
@@ -3729,8 +3768,15 @@ export class Player {
       const wind = (this._wind || 0) * ch;
       if (Math.abs(wind) > 0.01) {
         target.twist += wind * WIND_TWIST;
-        target.lsx += wind * 0.45 * WIND_TWIST; target.rsx -= wind * 0.45 * WIND_TWIST;
-        target.lsz -= Math.abs(wind) * 0.2; target.rsz += Math.abs(wind) * 0.2;
+        // Arme holen aus: der Arm auf der Drehseite schwingt quer vor die
+        // Brust, der andere weit nach hinten-aussen (wie vor einem echten Spin)
+        const wR = Math.max(0, wind);   // Spin nach rechts: rechter Arm vor die Brust
+        const wL = Math.max(0, -wind);  // Spin nach links: linker Arm vor die Brust
+        target.rsx = lerp(target.rsx, 1.0, wR); target.rsz = lerp(target.rsz, -0.15, wR); target.rel = lerp(target.rel, 1.1, wR);
+        target.lsx = lerp(target.lsx, -0.6, wR); target.lsz = lerp(target.lsz, -0.75, wR); target.lel = lerp(target.lel, 0.35, wR);
+        target.lsx = lerp(target.lsx, 1.0, wL); target.lsz = lerp(target.lsz, 0.15, wL); target.lel = lerp(target.lel, 1.1, wL);
+        target.rsx = lerp(target.rsx, -0.6, wL); target.rsz = lerp(target.rsz, 0.75, wL); target.rel = lerp(target.rel, 0.35, wL);
+        target.poleOff = lerp(target.poleOff, -1.2, Math.abs(wind));
         target.crouch += Math.abs(wind) * 0.08;
       }
       target.edge = this.edge;
@@ -3881,7 +3927,19 @@ export class Player {
       }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
       // (weich eingeblendet statt ab einer Schwelle umgeschaltet)
-      target.twist = lerp(target.twist, THREE.MathUtils.clamp(this.spinVel * 0.07, -0.55, 0.55), THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.1, 1.2));
+      // Beim Andrehen ziehen die Schultern noch weiter voraus, beim Auslaufen
+      // (Arme öffnen) holen die Beine auf und die Schultern bremsen zuerst
+      const spinAcc = this._spinAccS || 0;
+      const lead = THREE.MathUtils.clamp(this.spinVel * 0.07 + spinAcc * 0.01, -0.7, 0.7);
+      target.twist = lerp(target.twist, lead, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.1, 1.2));
+      // Spin läuft aus (bremst Richtung saubere Stellung): Arme gehen auf, Beine
+      // strecken sich schon Richtung Landung
+      const opening = THREE.MathUtils.clamp(-spinAcc * Math.sign(this.spinVel || 1) / 25, 0, 1) * Math.min(1, Math.abs(this.spinVel) / 2);
+      if (opening > 0.01) {
+        target.lsz = lerp(target.lsz, -0.7, opening); target.rsz = lerp(target.rsz, 0.7, opening);
+        target.lsx = lerp(target.lsx, 0.55, opening); target.rsx = lerp(target.rsx, 0.55, opening);
+        target.tuckLegs = lerp(target.tuckLegs, 0.35, opening * 0.6);
+      }
       // Flip als Layout: der ganze Körper biegt sich wie eine Banane nach hinten
       // (Hüfte vor, Kopf und Beine zurück, Knie leicht gebeugt), Arme weit
       // offen. Keine feste Pose: t läuft pro Umdrehung von 0 bis 1, die
@@ -3954,7 +4012,19 @@ export class Player {
     // Kopf schaut in die Kurve voraus
     if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
     // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
-    if (this.state === 'air' && !this.grab) lookBack += THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6);
+    // Spotting: der Kopf dreht voraus und sucht die Landung – je näher die
+    // nächste saubere Stellung, desto weiter schaut er schon dorthin
+    if (this.state === 'air' && !this.grab && Math.abs(this.spinVel) > 0.3) {
+      const dir = Math.sign(this.spinVel);
+      const k = this.spin / Math.PI;
+      const next = (dir > 0 ? Math.ceil(k + 0.02) : Math.floor(k - 0.02)) * Math.PI;
+      const rem = Math.abs(next - this.spin);                 // Rest bis zur nächsten Stellung
+      // stetig: direkt nach einer Stellung geradeaus, dann voraus, kurz vor
+      // der nächsten wieder zurück (kein Sprung beim Durchdrehen)
+      const S = THREE.MathUtils.smoothstep;
+      const spot = dir * 0.75 * S(rem, 0, 0.6) * (1 - S(rem, 2.0, Math.PI));
+      lookBack += lerp(THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6), spot, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 1, 4));
+    }
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
     if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
       rig.head.rotation.y = this._headYaw;

@@ -202,7 +202,8 @@ export class ChaseCamera {
       this.pos.x += (this._desired.x - this.pos.x) * k;
       this.pos.z += (this._desired.z - this.pos.z) * k;
       this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 2.5 : 5)));
-      if (this.pos.y < ground) this.pos.y = ground;
+      // Gelände: weich ausweichen (Ziel liegt schon darüber), hart erst knapp über dem Schnee
+      if (this.pos.y < ground - 0.3) this.pos.y = ground - 0.3;
       this.look.lerp(this._lookTarget, 1 - Math.exp(-dt * 10));
     }
 
@@ -213,11 +214,19 @@ export class ChaseCamera {
     camera.position.copy(this.pos);
     camera.position.y += this.dipY;
     camera.lookAt(this.look);
+    // Kurvenlage: Kamera legt sich leicht mit in die Kurve (wie eine Drohne)
+    const rollGoal = player.state === 'ground' && !this.orbiting ? THREE.MathUtils.clamp(player.lean || 0, -0.7, 0.7) * 0.11 : 0;
+    this.roll = damp(this.roll || 0, rollGoal, 3, dt);
+    if (Math.abs(this.roll) > 1e-4) camera.rotateZ(this.roll);
+    this._t = (this._t || 0) + dt;
     if (this.shakeAmt > 0.001) {
+      // weiches Wackeln (Rauschen statt Zufall pro Bild: kein Flimmern)
       const a = this.shakeAmt * this.shakeAmt;
-      camera.position.x += (Math.random() - 0.5) * a * 0.5;
-      camera.position.y += (Math.random() - 0.5) * a * 0.5;
-      camera.rotateZ((Math.random() - 0.5) * a * 0.06);
+      const t = this._t;
+      const n = (f, p) => Math.sin(t * f + p) * 0.6 + Math.sin(t * f * 1.73 + p * 2.1) * 0.4;
+      camera.position.x += n(31, 0.3) * a * 0.22;
+      camera.position.y += n(37, 1.7) * a * 0.22;
+      camera.rotateZ(n(29, 2.9) * a * 0.028);
       this.shakeAmt *= Math.exp(-dt * 7);
     }
 
