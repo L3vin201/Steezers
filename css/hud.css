@@ -729,7 +729,7 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
   inset: 0;
   border-radius: 50%;
   font-size: 13px;
-  background: rgba(255, 79, 31, .55);
+  background: rgba(0, 0, 0, .55);
   border-color: var(--signal);
 }
 .touch__btn--grab {
