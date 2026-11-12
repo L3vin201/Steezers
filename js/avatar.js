@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
-import { outfit } from './outfit.js';
+import { outfit, resolveOutfit } from './outfit.js';
 
 
 /**
@@ -49,7 +49,11 @@ const _Y = new THREE.Vector3(0, 1, 0);
 
 export class Avatar {
   /** dist: Kameraabstand (kleiner = Fahrer grösser im Bild) */
-  constructor(canvas, { dist = 5.2, carry = false } = {}) {
+  /**
+   * outfitIds: Outfit eines anderen Fahrers (Profilseite eines Freundes);
+   * ohne: der eigene Fahrer (folgt dem Locker)
+   */
+  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null } = {}) {
     this.canvas = canvas;
     // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
     this.carry = carry;
@@ -93,15 +97,8 @@ export class Avatar {
     this.scene.add(softFloor(dist < 5.2 ? 0.75 : 1.1));
 
     // Fahrer
-    this.rig = buildRider(outfit.get());
-    this.rig.root.traverse((o) => {
-      if (o.isMesh) o.castShadow = true;
-      if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
-    });
-    outfit.subscribe((o) => applyOutfit(this.rig, o));
-    this.scene.add(this.rig.root);
-    this.pose = { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 };
-    if (carry) this._setupCarry();
+    this._buildRig(outfitIds ? resolveOutfit(outfitIds) : outfit.get());
+    if (!outfitIds) outfit.subscribe((o) => applyOutfit(this.rig, o));
 
     // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
     this.homeYaw = Math.PI - 0.45;
@@ -112,6 +109,26 @@ export class Avatar {
     this._bindDrag();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  _buildRig(data) {
+    if (this.rig) this.scene.remove(this.rig.root);
+    this.rig = buildRider(data);
+    this.rig.root.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+      if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
+    });
+    this.scene.add(this.rig.root);
+    this.pose = { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 };
+    if (this.carry) this._setupCarry();
+  }
+
+  /** Anderen Fahrer zeigen (Outfit-IDs eines Freundes) */
+  setRider(outfitIds) {
+    const key = JSON.stringify(outfitIds || {});
+    if (key === this._riderKey) return;
+    this._riderKey = key;
+    this._buildRig(resolveOutfit(outfitIds || {}));
   }
 
   /**

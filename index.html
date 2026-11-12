@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261112s"></script>
+  <script src="js/domain.js?v=20261112t"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -98,9 +98,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261112s">
-  <link rel="stylesheet" href="css/hud.css?v=20261112s">
-  <link rel="stylesheet" href="css/theme.css?v=20261112s">
+  <link rel="stylesheet" href="css/menu.css?v=20261112t">
+  <link rel="stylesheet" href="css/hud.css?v=20261112t">
+  <link rel="stylesheet" href="css/theme.css?v=20261112t">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -191,6 +191,34 @@
         </h1>
         <span class="brand__meta mono">v0.5 Beta · Season 26/27</span>
       </header>
+
+      <!-- Freunde: Knopf oben rechts, öffnet die Liste (Anfragen, Suche, Freunde) -->
+      <button class="menu__item crew-btn" data-action="fr-toggle" id="crew-btn" aria-label="Friends" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3c2.9-.4 5.1 1.3 5.6 4.4"/></svg>
+        <span class="crew-btn__on mono" id="crew-on" hidden></span>
+        <span class="crew-btn__req mono" id="crew-req" hidden></span>
+      </button>
+      <aside class="crew-panel" id="crew-panel" aria-label="Friends" hidden>
+        <header class="crew-panel__head">
+          <h3 class="crew-panel__title">Friends</h3>
+          <span class="crew-panel__count mono" id="fr-count"></span>
+          <button class="menu__item crew-panel__close" data-action="fr-toggle" aria-label="Close">✕</button>
+        </header>
+        <div class="crew-panel__gate" id="fr-gate" hidden>
+          <p class="crew-panel__gate-text" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
+          <button class="menu__item card card--ride card--small" data-action="fr-signin"><span class="card__title">Sign in</span></button>
+        </div>
+        <div class="crew-panel__body" id="fr-body">
+          <label class="crew-panel__search" id="fr-search">
+            <input class="field__input" id="fr-query" autocomplete="off" maxlength="16" spellcheck="false" placeholder="Add a rider by name">
+            <ul class="crew__results" id="fr-results" aria-live="polite"></ul>
+          </label>
+          <div class="crew-panel__reqs" id="fr-reqs"></div>
+          <div class="crew-panel__list" id="fr-list"></div>
+          <div class="crew-panel__pending" id="fr-pending"></div>
+          <p class="acc__msg mono" id="fr-msg" role="status"></p>
+        </div>
+      </aside>
 
       <!-- Hub: Karten links unten. Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
       <nav class="menu hub" aria-label="Main menu">
@@ -320,77 +348,41 @@
     </section>
 
     <!-- ============ ACCOUNT ============ -->
-    <!-- Freunde: Suche, Anfragen, Liste links; Vergleich rechts -->
-    <section class="screen screen--friends" data-screen="friends" aria-label="Friends" hidden>
-      <div class="crew">
-        <header class="crew__head">
-          <div class="crew__titles">
-            <span class="acc__eyebrow mono" id="fr-eyebrow">Your crew</span>
-            <h2 class="acc__title crew__title">Friends</h2>
-            <p class="crew__count mono" id="fr-count"></p>
+    <!-- Profil eines Freundes: Name, Level, Stats im Vergleich, rechts sein Fahrer -->
+    <section class="screen screen--profile" data-screen="profile" aria-label="Rider profile" hidden>
+      <div class="prof">
+        <div class="prof__left">
+          <div class="prof__head">
+            <button class="menu__item chip chip--small prof__back" data-action="back">← Back</button>
+            <h2 class="acc__title prof__name" id="prof-name">Rider</h2>
+            <p class="prof__meta mono" id="prof-meta"></p>
           </div>
-          <label class="crew__search" id="fr-search">
-            <span class="crew__search-label mono">Add a rider</span>
-            <input class="field__input" id="fr-query" autocomplete="off" maxlength="16" spellcheck="false" placeholder="Rider name">
-            <ul class="crew__results" id="fr-results" aria-live="polite"></ul>
-          </label>
-        </header>
-
-        <!-- ohne Konto: angedeutete Crew-Wand, davor eine Karte zum Anmelden -->
-        <div class="fr__gate crew-gate" id="fr-gate" hidden>
-          <div class="crew-gate__ghosts" aria-hidden="true">
-            <span class="crew-ghost" style="--tile:#ff4f1f"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#9cc7d9"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#1f3b2e"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#d9a42b"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#a99cc8"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#1d2a44"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#6e1f2a"><i></i><b></b><s></s></span>
-            <span class="crew-ghost" style="--tile:#8d9b84"><i></i><b></b><s></s></span>
-          </div>
-          <div class="crew-gate__card">
-            <h3 class="crew-gate__title">Ride with your crew</h3>
-            <ul class="crew-gate__list mono">
-              <li>Add friends by rider name</li>
-              <li>See who is on the hill right now</li>
-              <li>Duel your stats head to head</li>
-            </ul>
-            <p class="crew-gate__text mono" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
-            <button class="menu__item card card--ride card--small crew-gate__btn" data-action="fr-signin">
-              <span class="card__title">Sign in</span>
-              
-            </button>
+          <article class="vs prof__vs" id="fr-vs" aria-label="Compare">
+            <header class="vs__head">
+              <div class="vs__rider">
+                <span class="fr-avatar" id="vs-me-av">?</span>
+                <span class="vs__name" id="vs-me">You</span>
+              </div>
+              <span class="vs__mid mono"><b class="vs__pts" id="vs-pts-me">0</b><i>vs</i><b class="vs__pts" id="vs-pts-them">0</b></span>
+              <div class="vs__rider vs__rider--them">
+                <span class="fr-avatar" id="vs-them-av">?</span>
+                <span class="vs__name" id="vs-them">Friend</span>
+              </div>
+            </header>
+            <dl class="vs__rows mono" id="vs-rows"></dl>
+            <footer class="vs__foot mono" id="vs-foot"></footer>
+          </article>
+          <div class="prof__actions">
+            <button class="menu__item chip chip--small" data-action="fr-remove" id="fr-pop-remove">Remove friend</button>
           </div>
         </div>
-
-        <div class="crew__body" id="fr-body">
-          <div class="crew__reqs" id="fr-reqs"></div>
-          <div class="crew__wall" id="fr-list"></div>
-          <div class="crew__pending" id="fr-pending"></div>
-          <p class="acc__msg mono" id="fr-msg" role="status"></p>
+        <div class="prof__rider">
+          <canvas id="prof-avatar" aria-label="Rider"></canvas>
+          <div class="avatar__plate prof__plate">
+            <span class="avatar__num mono" id="prof-no">#000</span>
+            <span class="avatar__name" id="prof-plate-name">Rider</span>
+          </div>
         </div>
-      </div>
-
-      <!-- Vergleich: erst beim Klick auf einen Freund, als Popup -->
-      <div class="crew-pop" id="fr-pop" hidden>
-        <div class="crew-pop__back" data-close></div>
-        <article class="crew-pop__card vs" id="fr-vs" role="dialog" aria-modal="true" aria-label="Compare">
-          <button class="menu__item crew-pop__close" data-action="fr-close" aria-label="Close">✕</button>
-          <header class="vs__head">
-            <div class="vs__rider">
-              <span class="fr-avatar" id="vs-me-av">?</span>
-              <span class="vs__name" id="vs-me">You</span>
-            </div>
-            <span class="vs__mid mono"><b class="vs__pts" id="vs-pts-me">0</b><i>vs</i><b class="vs__pts" id="vs-pts-them">0</b></span>
-            <div class="vs__rider vs__rider--them">
-              <span class="fr-avatar" id="vs-them-av">?</span>
-              <span class="vs__name" id="vs-them">Friend</span>
-            </div>
-          </header>
-          <dl class="vs__rows mono" id="vs-rows"></dl>
-          <footer class="vs__foot mono" id="vs-foot"></footer>
-          <div class="crew-pop__actions"><button class="menu__item chip chip--small" data-action="fr-remove" id="fr-pop-remove">Remove friend</button></div>
-        </article>
       </div>
     </section>
 
@@ -628,7 +620,6 @@
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
         <button class="dock__tab" data-action="locker">Locker</button>
-        <button class="dock__tab" data-action="friends">Friends</button>
         <button class="dock__tab" data-action="party">Party <span class="dock__live mono" id="dock-party" hidden>Live</span><b class="fr__count dock__badge mono" id="dock-party-n" hidden>0</b></button>
         <button class="dock__tab" data-action="news">News</button>
         <button class="dock__tab is-locked" data-action="locked">Shop <span class="dock__soon mono">Soon</span></button>
@@ -783,6 +774,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261112s"></script>
+  <script type="module" src="js/main.js?v=20261112t"></script>
 </body>
 </html>
