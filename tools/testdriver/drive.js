@@ -61,11 +61,17 @@ const SCENES = {
     seq: [[2.2, C()]],
     shots: [0.15, 0.25, 0.35, 0.45, 0.55, 0.7, 0.9, 1.2].map((t) => [t, 'chase']),
   },
-  // Kicker mit Japan bis kurz vor die Landung (Grab löst sich weich zur Landung)
+  // Kicker mit Japan, rechtzeitig losgelassen: muss gestanden werden
+  grabok: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.95, C({ grab: 'japan' })], [1.5, C()]],
+    shots: [3.1, 3.4, 3.7, 3.9, 4.05, 4.2, 4.35, 4.6].map((t) => [t, 'side']),
+  },
+  // Kicker mit Japan bis in die Landung gehalten: muss ein Sturz sein (Held the grab)
   grabland: {
     start: { d: 150, speed: 13, lane: 0 },
-    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [1.25, C({ grab: 'japan' })], [1.2, C()]],
-    shots: [3.1, 3.4, 3.7, 3.9, 4.05, 4.2, 4.35, 4.6].map((t) => [t, 'side']),
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [1.8, C({ grab: 'japan' })], [0.6, C()]],
+    shots: [3.4, 3.9, 4.2, 4.5].map((t) => [t, 'side']),
   },
   // Kicker mit 360 (A halten) und Mute-Grab
   spin: {
