@@ -61,6 +61,12 @@ const SCENES = {
     seq: [[2.2, C()]],
     shots: [0.15, 0.25, 0.35, 0.45, 0.55, 0.7, 0.9, 1.2].map((t) => [t, 'chase']),
   },
+  // Kicker mit Japan bis kurz vor die Landung (Grab löst sich weich zur Landung)
+  grabland: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [1.25, C({ grab: 'japan' })], [1.2, C()]],
+    shots: [3.1, 3.4, 3.7, 3.9, 4.05, 4.2, 4.35, 4.6].map((t) => [t, 'side']),
+  },
   // Kicker mit 360 (A halten) und Mute-Grab
   spin: {
     start: { d: 150, speed: 13, lane: 0 },

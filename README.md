@@ -100,4 +100,5 @@ js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
 js/xp.js          Level-Kurve (50 Level) und XP-Formel eines Runs
 tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
+tools/testdriver/grablab.js Grab-Labor: jeder Grab aus mehreren Winkeln, misst ob ein Ski durch ein Bein geht (auch im Spin/Flip)
 ```
