@@ -2068,3 +2068,128 @@ button.crew-row:hover, button.crew-row:focus-visible { background: rgba(255, 255
 .cmp-row__them::after { left: 0; background: rgba(255, 255, 255, .85); }
 .prof__vs .vs__foot { padding: 10px 18px 14px !important; border-top: 1px solid var(--dg-line) !important; color: rgba(255, 255, 255, .65); line-height: 1.7; }
 .prof__vs .vs__foot b { color: #fff; }
+
+/* ==========================================================================
+   Parks: Holzwand mit Lichterkette, Parks als Polaroids
+   ========================================================================== */
+.pk-wall {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #3a2718 url('../assets/ui/wood.jpg') center / cover;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, .55), 0 20px 50px rgba(0, 0, 0, .4);
+}
+.pk-wall .pk__grid {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 34px 38px;
+  margin: 0;
+  padding: 36px 28px 40px;
+}
+
+.pol {
+  position: relative;
+  width: 290px;
+  padding: 12px 12px 10px;
+  background: #f6f3ec;
+  border-radius: 3px;
+  color: #222;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .3);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform .25s var(--ease-out), box-shadow .25s ease;
+  animation: polIn .4s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes polIn { from { opacity: 0; transform: rotate(var(--tilt, 0deg)) translateY(-14px); } }
+.pol:hover, .pol:focus-within { transform: rotate(0deg) translateY(-6px) scale(1.02); box-shadow: 0 24px 44px rgba(0, 0, 0, .5), 0 3px 6px rgba(0, 0, 0, .3); z-index: 2; }
+.pol.is-on { outline: 4px solid var(--signal); outline-offset: 6px; }
+.pol--small { width: 240px; }
+.pol__tape {
+  position: absolute; z-index: 2; top: -13px; left: 50%; width: 104px; height: 28px;
+  transform: translateX(-50%) rotate(var(--tr, -3deg));
+  background: rgba(255, 236, 170, .62); box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+}
+.pol__pin {
+  position: absolute; z-index: 2; top: -7px; left: 50%; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff8a6a, #d6342b 60%, #8e1d17); box-shadow: 0 3px 4px rgba(0, 0, 0, .45);
+}
+.pol__open { position: relative; display: block; width: 100%; padding: 0 !important; border: 0; background: #ddd; cursor: pointer; }
+.pol__open::before { display: none !important; }
+.pol__open:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.pol__img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; filter: saturate(1.05) contrast(1.03); }
+canvas.pol__img { background: #e9edf3; }
+.pol__num {
+  position: absolute; left: 8px; top: 8px; padding: 3px 7px; background: rgba(17, 17, 17, .78); color: #fff;
+  font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+}
+.pol.is-on .pol__num { background: var(--signal); }
+.pol__cap { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 4px 2px; }
+.pol__name { font-family: 'Permanent Marker', var(--f-display); font-weight: 400; font-size: 30px; line-height: 1.05; color: #1d1d1f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pol--small .pol__name { font-size: 24px; }
+.pol__best { position: absolute; right: 2px; top: 6px; font-family: 'Permanent Marker', cursive; font-size: 16px; color: #d6342b; transform: rotate(-6deg); }
+.pol__by { font-family: 'Permanent Marker', cursive; font-size: 14px; color: #3f63c9; }
+.pol__meta { margin-top: 3px; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: #6b675f; }
+.pol__meta i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.pol__btns { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.pol__gap { flex: 1; }
+.pol__btn {
+  padding: 6px 13px !important; border: 1px solid rgba(17, 17, 17, .18); border-radius: 999px; background: transparent;
+  color: #1d1d1f; font: 400 13px var(--f-display); letter-spacing: .03em; text-transform: uppercase; cursor: pointer;
+}
+.pol__btn::before { display: none !important; }
+.pol__btn:hover, .pol__btn:focus-visible { background: #1d1d1f; color: #fff; outline: none; }
+.pol__btn--go { border-color: var(--signal); background: var(--signal); color: #fff; }
+.pol__btn--go:hover, .pol__btn--go:focus-visible { background: #e2401a; box-shadow: 0 0 0 3px rgba(255, 79, 31, .3); }
+.pol__trophy { padding: 5px 8px !important; }
+.pol__trophy svg { width: 15px; height: 15px; display: block; color: #b88a1a; }
+.pol__cur { padding: 6px 4px; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--signal); }
+/* leer: Hinweis wie ein Zettel an der Wand */
+.pk-wall .pk-empty { margin: 30px auto; padding: 24px 28px; max-width: 420px; background: #f6f3ec; color: #222; border: 0; border-radius: 3px; transform: rotate(-1.5deg); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+.pk-wall .pk-empty .mono { color: #333; }
+.pk-wall .pk-empty__sub { color: #555; }
+
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .pk-wall .pk__grid { padding: 44px 14px 24px; gap: 18px 20px; }
+  .pol { width: 196px; padding: 8px 8px 7px; }
+  .pol--small { width: 176px; }
+  .pol__name { font-size: 20px; }
+  .pol--small .pol__name { font-size: 18px; }
+  .pol__best { font-size: 12px; }
+  .pol__meta { font-size: 8px; }
+  .pol__btn { padding: 4px 9px !important; font-size: 11px; }
+}
+/* Polaroid-Foto im 4:3 (passt mehr auf die Wand) */
+.pol__img { aspect-ratio: 4 / 3; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--parks .pk-notice { display: none !important; }
+  /* Handy quer: eine Reihe, seitlich scrollen */
+  .pk-wall .pk__grid { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 20px 18px 16px; align-items: flex-start; }
+  .pol { flex: none; width: 170px; }
+  .pol--small { width: 160px; }
+  .pol__btns { margin-top: 4px; }
+}
+/* gewählt: nur der orange Rahmen aussen, kein zweiter am Foto */
+.pol__open:focus-visible { outline: none; }
+.pol:focus-within:not(.is-on) { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: 6px; }
+/* kein Ausblenden am Rand der Wand (schnitt die Karten ab) */
+.pk-wall .pk__grid { -webkit-mask-image: none !important; mask-image: none !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .pol, .pol--small { width: 138px; padding: 6px 6px 5px; }
+  .pol__name, .pol--small .pol__name { font-size: 15px; }
+  .pol__meta { display: none; }
+  .pol__best { font-size: 10px; top: 4px; }
+  .pol__cap { padding: 5px 2px 0; }
+  .pol__btn { padding: 3px 7px !important; font-size: 10px; }
+  .pol__trophy { display: none; }
+  .pol__cur { font-size: 8px; }
+  .pol__num { font-size: 8px; padding: 2px 5px; }
+  .pol__tape { width: 64px; height: 18px; top: -9px; }
+}

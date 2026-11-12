@@ -248,7 +248,7 @@ export class Menu {
     const items = this._focusables(name);
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
-    if (name === 'parks') target = this.screens.parks.querySelector('.pk-card.is-on .pk-card__open') || this.screens.parks.querySelector('.pk-card__open');
+    if (name === 'parks') target = this.screens.parks.querySelector('.pol.is-on .pol__open') || this.screens.parks.querySelector('.pol__open');
     this._focus(target, true);
   }
 
