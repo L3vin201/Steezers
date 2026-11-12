@@ -1710,7 +1710,7 @@ button {
 
 .pass__xp {
   height: 12px;
-  margin: 6px 0 14px;
+  margin: 6px 0 4px;
   border: 1px solid var(--edge);
   border-radius: 999px;
   overflow: hidden;
@@ -1723,6 +1723,12 @@ button {
   width: 6%;
   background: var(--signal);
   transition: width .6s var(--ease-out);
+}
+
+.pass__xptext {
+  margin-bottom: 10px;
+  font-size: 9px;
+  opacity: .65;
 }
 
 .pass__barcode { height: 34px; }
@@ -2318,6 +2324,77 @@ button {
 .result__grid div { padding: 8px 10px 8px 0; }
 .result__grid div + div { padding-left: 10px; border-left: 1px solid var(--edge); }
 .result__grid dd { margin: 3px 0 0; font-size: 15px; font-weight: 600; }
+
+/* Level & XP aus dem Run */
+.result__xp {
+  position: relative;
+  padding: 10px 0 8px;
+  border-bottom: 2px dashed rgba(17, 17, 17, .25);
+}
+
+.result__xp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10px;
+}
+
+.result__xp-lv b {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 1.7rem;
+  margin-left: 4px;
+}
+
+.result__xp-gain {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.result__xp-gain.is-dim { font-weight: 400; opacity: .6; }
+
+.result__xp-bar {
+  height: 12px;
+  margin: 6px 0 5px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(17, 17, 17, .08);
+}
+
+.result__xp-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--signal);
+  transition: width .9s var(--ease-out);
+}
+
+.result__xp-fill.is-instant { transition: none; }
+
+.result__xp-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9px;
+  opacity: .7;
+}
+
+.result__lvup {
+  position: absolute;
+  right: 0;
+  top: -6px;
+  padding: 4px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--signal);
+  font-size: 11px;
+  font-weight: 700;
+  animation: badge .5s var(--ease-out) both;
+}
+
+.result__lvup b { font-size: 14px; margin-left: 3px; }
+.result__lvup[hidden] { display: none; }
 
 .result__best {
   display: flex;

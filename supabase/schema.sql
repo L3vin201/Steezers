@@ -4,7 +4,7 @@
 -- Kann mehrfach ausgeführt werden.
 -- ==========================================================================
 
--- Profil je Account: Name, Outfit, Bestwerte; XP/Level für später
+-- Profil je Account: Name, Outfit, Bestwerte, XP (Level wird daraus berechnet)
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   username text not null
@@ -518,3 +518,67 @@ grant execute on function public.stats_overview(int) to authenticated;
 
 -- Dich selbst als Admin eintragen (einmal, im SQL Editor; E-Mail anpassen):
 --   insert into public.admins (user_id) select id from auth.users where email = 'deine@mail.ch';
+
+-- ==========================================================================
+-- Level & XP
+-- XP gibt es nur über award_run_xp() (Server rechnet, mit Obergrenzen). Das
+-- Profil selbst darf xp nicht ändern – ein Trigger setzt sonst den alten Wert
+-- zurück. Formel = js/xp.js (XP_RULES): 1 XP je 15 Punkte (max. 3000),
+-- abgebrochen die Hälfte, +100 im Ziel, +150 für einen neuen Bestwert.
+-- ==========================================================================
+alter table public.profiles add column if not exists last_xp_at timestamptz;
+
+create or replace function public.guard_xp()
+returns trigger language plpgsql as $$
+begin
+  if coalesce(current_setting('steezers.xp_ok', true), '') <> 'on' then
+    new.xp := old.xp;
+    new.last_xp_at := old.last_xp_at;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_guard_xp on public.profiles;
+create trigger profiles_guard_xp before update on public.profiles
+  for each row execute function public.guard_xp();
+
+create or replace function public.award_run_xp(p_score integer, p_finished boolean, p_new_best boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  cur integer;
+  last timestamptz;
+  pts integer;
+  fin integer;
+  best integer;
+  gained integer;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  select xp, last_xp_at into cur, last from public.profiles where id = auth.uid() for update;
+  if not found then
+    raise exception 'no profile';
+  end if;
+  -- ein Run dauert länger: so schnell hintereinander gibt es nichts
+  if last is not null and last > now() - interval '20 seconds' then
+    return jsonb_build_object('gained', 0, 'xp', cur, 'reason', 'too_soon');
+  end if;
+  pts := least(3000, greatest(0, coalesce(p_score, 0)) / 15);
+  if not coalesce(p_finished, false) then
+    pts := pts / 2;
+  end if;
+  fin := case when coalesce(p_finished, false) then 100 else 0 end;
+  best := case when coalesce(p_finished, false) and coalesce(p_new_best, false) then 150 else 0 end;
+  gained := pts + fin + best;
+  if gained <= 0 then
+    return jsonb_build_object('gained', 0, 'xp', cur);
+  end if;
+  perform set_config('steezers.xp_ok', 'on', true);
+  update public.profiles set xp = xp + gained, last_xp_at = now() where id = auth.uid();
+  perform set_config('steezers.xp_ok', 'off', true);
+  return jsonb_build_object('gained', gained, 'xp', cur + gained, 'points', pts, 'finish', fin, 'best', best);
+end;
+$$;
+revoke all on function public.award_run_xp(integer, boolean, boolean) from public;
+grant execute on function public.award_run_xp(integer, boolean, boolean) to authenticated;

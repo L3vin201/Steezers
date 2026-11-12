@@ -79,6 +79,8 @@ export class Game {
   }
 
   stop() {
+    // Run mittendrin verlassen (Hauptmenü): zählt als abgebrochen (halbe XP)
+    if (this.phase === 'run') this._reportRun(false);
     this._endLift();
     this.active = false;
     audio.ride(null);
@@ -146,7 +148,25 @@ export class Game {
     };
   }
 
+  /**
+   * Run zu Ende (im Ziel oder abgebrochen): für XP melden – genau einmal pro
+   * Run. auth.js holt die XP vom Server und meldet sie mit 'steezers:xp'.
+   */
+  _reportRun(finished) {
+    if (this._xpSent) return;
+    const t = this.tricks;
+    const score = Math.round(t.total || 0);
+    if (!finished && score <= 0) return;   // nichts gefahren: nichts zu melden
+    this._xpSent = true;
+    window.dispatchEvent(new CustomEvent('steezers:runEnd', {
+      detail: { lineId: LINE.id, score, finished, newBest: finished && t.total > t.prevBest && t.total > 0 },
+    }));
+  }
+
   _newRun() {
+    // neuer Run, während der alte noch lief (R halten): alter Run zählt als abgebrochen
+    if (this.phase === 'run') this._reportRun(false);
+    this._xpSent = false;
     stats.jump();
     this._endLift();
     this.phase = 'run';
@@ -277,6 +297,7 @@ export class Game {
       const settled = player.state === 'ground' && player.speed < 4;
       if (this._finishTimer > 2.2 || (this._finishTimer > 0.8 && settled) || player.state === 'crash') {
         this._reported = true;
+        this._reportRun(true);
         if (this.onFinish) this.onFinish(this.results());
       }
     }

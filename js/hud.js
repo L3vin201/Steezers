@@ -261,6 +261,11 @@ export class Hud {
     }
   }
 
+  /** Kurze Meldung im Trick-Feld (z. B. XP nach einem abgebrochenen Run) */
+  notify(title, sub = '', pts = '') {
+    this._showTrick(title, sub, pts, 'perfect', false);
+  }
+
   _showTrick(name, rating, pts, quality, bad) {
     this.trickName.textContent = name;
     this.trickRating.textContent = rating;
