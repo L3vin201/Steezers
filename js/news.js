@@ -10,7 +10,17 @@
 
 import { daysUntilDec1, adventLabel } from './advent.js';
 
+// Offizielles Release (Ende der Beta). Zeitpunkt in UTC: 18:00 Schweizer Zeit.
+export const RELEASE_AT = '2026-11-28T17:00:00Z';
+
 export const ANNOUNCEMENTS = [
+  {
+    id: 'release-1-0',
+    kind: 'release',
+    tag: 'Official release',
+    title: 'Steezers 1.0',
+    text: 'The beta is almost over. On release day Steezers leaves the beta – be there when it drops.',
+  },
   {
     id: 'advent-2026',
     kind: 'advent',
@@ -168,6 +178,59 @@ const list = (cls, label, items) => (items && items.length ? `
     <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
   </div>` : '');
 
+// Release: grosser Countdown (Tage, Stunden, Minuten, Sekunden), tickt live
+const pad = (v) => String(v).padStart(2, '0');
+function releaseParts(now = Date.now()) {
+  const left = Math.max(0, Date.parse(RELEASE_AT) - now);
+  const s = Math.floor(left / 1000);
+  return { left, d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
+function releaseWhen() {
+  const d = new Date(RELEASE_AT);
+  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${day} · ${time}`;
+}
+function release(n) {
+  const t = releaseParts();
+  const out = t.left <= 0;
+  const cell = (k, v, label) => `<div class="nw-rel__cell"><b data-k="${k}">${pad(v)}</b><span class="mono">${label}</span></div>`;
+  return `
+    <article class="nw-rel${out ? ' is-out' : ''}" data-release>
+      <div class="nw-rel__glow" aria-hidden="true"></div>
+      <div class="nw-rel__top">
+        <span class="nw-post__meta mono"><b>${esc(n.tag)}</b>${esc(releaseWhen())}</span>
+        <span class="nw-rel__beta mono">${out ? 'Out now' : 'Beta ends in'}</span>
+      </div>
+      <h3 class="nw-rel__title">${esc(n.title)}</h3>
+      <div class="nw-rel__clock" role="timer" aria-live="off">
+        ${cell('d', t.d, 'Days')}<i>:</i>${cell('h', t.h, 'Hours')}<i>:</i>${cell('m', t.m, 'Minutes')}<i>:</i>${cell('s', t.s, 'Seconds')}
+      </div>
+      <p class="nw-rel__text">${esc(out ? 'Steezers 1.0 is out. Drop in!' : n.text)}</p>
+    </article>`;
+}
+let releaseTimer = 0;
+function tickRelease() {
+  const el = document.querySelector('[data-release]');
+  if (!el || !el.isConnected || el.offsetParent === null) { clearInterval(releaseTimer); releaseTimer = 0; return; }
+  const t = releaseParts();
+  for (const k of ['d', 'h', 'm', 's']) {
+    const b = el.querySelector(`[data-k="${k}"]`);
+    const v = pad(t[k]);
+    if (b && b.textContent !== v) {
+      b.textContent = v;
+      b.classList.remove('is-tick');
+      void b.offsetWidth;
+      b.classList.add('is-tick');
+    }
+  }
+  if (t.left <= 0 && !el.classList.contains('is-out')) { clearInterval(releaseTimer); releaseTimer = 0; paintCurrent(); }
+}
+function startReleaseTimer() {
+  clearInterval(releaseTimer);
+  releaseTimer = document.querySelector('[data-release]') ? setInterval(tickRelease, 1000) : 0;
+}
+
 // Adventskalender: Bild links, rechts Countdown und die 24 Türchen
 function advent(n) {
   const d = daysUntilDec1();
@@ -193,7 +256,7 @@ function advent(n) {
 }
 
 const VIEWS = {
-  announcements: () => ANNOUNCEMENTS.map((n) => (n.kind === 'advent' ? advent(n) : `
+  announcements: () => ANNOUNCEMENTS.map((n) => (n.kind === 'release' ? release(n) : n.kind === 'advent' ? advent(n) : `
     <article class="nw-post">
       <div class="nw-post__media nw-post__media--${Math.min(n.images.length, 2)}">
         ${n.images.map((im) => `<img src="${esc(im.src)}" alt="${esc(im.alt)}" loading="lazy" decoding="async">`).join('')}
@@ -228,6 +291,7 @@ const VIEWS = {
 let current = 'announcements';
 
 function paint(root) {
+  lastRoot = root;
   const feed = root.querySelector('#nw-feed');
   for (const b of root.querySelectorAll('[data-action="nw-tab"]')) {
     const on = b.dataset.key === current;
@@ -237,7 +301,11 @@ function paint(root) {
   feed.dataset.view = current;
   feed.innerHTML = VIEWS[current]();
   feed.scrollTop = 0;
+  startReleaseTimer();
 }
+
+let lastRoot = null;
+function paintCurrent() { if (lastRoot) paint(lastRoot); }
 
 /** News-Seite zeichnen (beim Öffnen) */
 export function renderNews(feed) {
@@ -253,6 +321,7 @@ export function renderNews(feed) {
     head.appendChild(tabs);
   }
   if (!feed.dataset.view) paint(root);
+  else startReleaseTimer();
 }
 
 /** Tab wechseln (Aktion aus dem Menü) */
