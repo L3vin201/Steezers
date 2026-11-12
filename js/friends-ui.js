@@ -1,9 +1,11 @@
 // ==========================================================================
-// friends-ui.js – Freunde-Seite
+// friends-ui.js – Freunde
 //
-// Links: Fahrer suchen und hinzufügen, Freunde / Anfragen. Rechts: deine
-// Statistiken im direkten Vergleich mit dem gewählten Freund. Ohne Account: Hinweis zum Einloggen, rechts nur die
-// eigenen Statistiken.
+// Home: Knopf oben rechts (grüner Punkt = Freunde online, orange Zahl =
+// neue Anfragen). Klick öffnet oben rechts eine hohe Liste: Suchfeld,
+// Anfragen, Freunde (Profilbild mit grünem Punkt, sonst "zuletzt online").
+// Klick auf einen Freund: Profilseite mit Name, Level, Stats im Vergleich
+// mit dir und rechts sein Fahrer im eigenen Skin (wie auf Home).
 // ==========================================================================
 
 import { auth } from './auth.js';
@@ -32,62 +34,92 @@ const ROWS = [
 ];
 
 /** Farbe der Jacke aus dem Outfit (für den Avatar-Kreis) */
-function jacketColor(outfit) {
-  const id = outfit && outfit.jacket;
-  const item = OUTFIT_OPTIONS.jacket.options.find((o) => o.id === id);
+function jacketColor(o) {
+  const id = o && o.jacket;
+  const item = OUTFIT_OPTIONS.jacket.options.find((x) => x.id === id);
   const c = item && item.color;
   return typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : null;
 }
 
-function avatar(p) {
+function avatar(p, online = false) {
   const col = jacketColor(p.outfit);
-  return `<span class="fr-avatar"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(p.outfit || {}))}">${esc(p.username[0])}</span>`;
+  return `<span class="crew-av${online ? ' is-on' : ''}"><span class="fr-avatar"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(p.outfit || {}))}">${esc((p.username || '?')[0])}</span></span>`;
 }
 
-/** "On the hill" oder "Seen 5 min ago" (live aus auth) */
-function status(p) {
-  if (auth.isOnline(p.id)) return '<span class="crew-tile__st is-on">On the hill</span>';
+/** "Online" oder "Seen 5 min ago" */
+function seen(p) {
+  if (auth.isOnline(p.id)) return 'Online';
   const t = auth.lastSeen(p);
-  if (!t) return '<span class="crew-tile__st">Offline</span>';
+  if (!t) return 'Offline';
   const sec = Math.max(0, (Date.now() - t) / 1000);
-  const ago = sec < 60 ? 'just now'
-    : sec < 3600 ? `${Math.floor(sec / 60)} min ago`
-      : sec < 86400 ? `${Math.floor(sec / 3600)} h ago`
-        : `${Math.floor(sec / 86400)} d ago`;
-  return `<span class="crew-tile__st">Seen ${ago}</span>`;
+  if (sec < 60) return 'Seen just now';
+  if (sec < 3600) return `Seen ${Math.floor(sec / 60)} min ago`;
+  if (sec < 86400) return `Seen ${Math.floor(sec / 3600)} h ago`;
+  return `Seen ${Math.floor(sec / 86400)} d ago`;
 }
 
 const level = (p) => levelInfo(p.xp).level;
-const bestOf = (p) => Math.max(0, ...Object.values(p.bests || {}));
 
 export class FriendsView {
-  constructor(screen, menu) {
-    this.el = screen;
+  /** home: Home-Screen (Knopf + Liste), profile: Profilseite */
+  constructor(home, profile, menu) {
+    this.home = home;
+    this.prof = profile;
     this.menu = menu;
     this.state = { friends: [], incoming: [], outgoing: [] };
-    this.selected = null;     // Profil des gewählten Freundes
+    this.selected = null;     // Profil des Freundes auf der Profilseite
     this.theirStats = null;
+    this.avatar = null;       // 3D-Fahrer auf der Profilseite (wird von main.js gesetzt)
     this._searchTimer = 0;
     this._searchSeq = 0;
+    this._loaded = false;
 
-    const q = screen.querySelector('#fr-query');
+    const q = this.$('#fr-query');
     q.addEventListener('input', () => {
       clearTimeout(this._searchTimer);
       this._searchTimer = setTimeout(() => this._search(q.value), 280);
     });
-    auth.subscribe(() => { if (!this.el.hidden) this.refresh(); });
-    // Online-Status live: bei jeder Änderung und jede halbe Minute (für "vor x min")
-    auth.onPresence(() => { if (!this.el.hidden) this._renderList(); });
-    setInterval(() => { if (!this.el.hidden) this._renderList(); }, 30000);
-    stats.subscribe(() => { if (!this.el.hidden && this.selected) this._renderVs(); });
-    // Vergleich-Popup: Klick daneben oder Escape schliesst
-    this.$('.crew-pop__back').addEventListener('click', () => this._closePop());
+    auth.subscribe(() => this.refresh());
+    // Online-Status live; "vor x min" jede halbe Minute neu
+    auth.onPresence(() => this._renderList());
+    setInterval(() => { if (this.isOpen) this._renderList(); }, 30000);
+    // Anfragen und Online-Zahl für den Knopf: regelmässig nachladen
+    setInterval(() => { if (auth.signedIn && !document.hidden && this.menu.current === 'main') this.refresh(); }, 60000);
+    stats.subscribe(() => { if (this.selected && this.menu.current === 'profile') this._renderVs(); });
+    // Klick neben die Liste schliesst sie
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.isOpen) return;
+      if (e.target.closest('#crew-panel') || e.target.closest('#crew-btn')) return;
+      this.close();
+    });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.popOpen) { e.preventDefault(); e.stopImmediatePropagation(); this._closePop(); }
+      if (e.key === 'Escape' && this.isOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.close(); }
     }, true);
+    this.refresh();
   }
 
-  $(sel) { return this.el.querySelector(sel); }
+  $(sel) { return this.home.querySelector(sel) || this.prof.querySelector(sel); }
+
+  get isOpen() { return !this.$('#crew-panel').hidden; }
+
+  open() {
+    const p = this.$('#crew-panel');
+    p.hidden = false;
+    p.classList.remove('is-in');
+    void p.offsetWidth;
+    p.classList.add('is-in');
+    this.$('#crew-btn').setAttribute('aria-expanded', 'true');
+    this.refresh();
+    // Tastatur/Controller: gleich ins Suchfeld bzw. auf den ersten Eintrag
+    const first = auth.signedIn ? this.$('#fr-query') : this.$('#fr-gate .menu__item');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+  }
+
+  close() {
+    this.$('#crew-panel').hidden = true;
+    this.$('#crew-btn').setAttribute('aria-expanded', 'false');
+    this.$('#fr-results').innerHTML = '';
+  }
 
   _msg(text, kind = '') {
     const m = this.$('#fr-msg');
@@ -95,91 +127,65 @@ export class FriendsView {
     m.className = `acc__msg mono${kind ? ` is-${kind}` : ''}`;
   }
 
-  /** Beim Öffnen und nach jeder Änderung */
+  /** Daten neu laden und alles zeichnen */
   async refresh() {
     const inn = auth.signedIn;
     this.$('#fr-gate').hidden = inn;
     this.$('#fr-body').hidden = !inn;
-    this.$('#fr-search').hidden = !inn;   // suchen geht nur mit Konto
-    this.$('#fr-eyebrow').textContent = inn ? `${auth.profile.username}'s crew` : 'Your crew';
+    this.$('#crew-panel').classList.toggle('is-gate', !inn);
     this.$('#fr-gate-text').textContent = auth.configured
-      ? 'Your progress stays on this device. Your crew lives in your account.'
+      ? 'Sign in to add friends, see who is online and compare your stats.'
       : 'Accounts are switching on soon. Then you can add friends and compare your stats.';
     if (inn) {
       this.state = await auth.friendsState();
       if (this.state.error) this._msg(this.state.error, 'bad');
-      // gewählter Freund noch befreundet?
-      if (this.selected && !this.state.friends.some((f) => f.id === this.selected.id)) {
-        this.selected = null;
-        this.theirStats = null;
-      }
+      if (this.selected && !this.state.friends.some((f) => f.id === this.selected.id) && this.menu.current === 'profile') this.menu.back();
     } else {
       this.state = { friends: [], incoming: [], outgoing: [] };
-      this.selected = null;
     }
+    this._loaded = true;
     this._renderList();
-    if (this.popOpen && !this.selected) this._closePop();
   }
 
-  get popOpen() { return !this.$('#fr-pop').hidden; }
-
-  async _openPop(friend) {
-    this.selected = friend;
-    this.theirStats = null;
-    this._renderVs();
-    const pop = this.$('#fr-pop');
-    pop.hidden = false;
-    pop.classList.remove('is-in');
-    void pop.offsetWidth;
-    pop.classList.add('is-in');
-    this.$('#fr-pop-remove').dataset.id = friend.id;
-    this.theirStats = await auth.friendStats(friend.id);
-    if (this.selected === friend) this._renderVs();
-  }
-
-  _closePop() {
-    this.$('#fr-pop').hidden = true;
-    this.selected = null;
-    this.theirStats = null;
-  }
-
-  /** Crew-Wand: Anfragen oben, dann Freunde als Kacheln (online zuerst), unten gesendete Anfragen */
+  /** Knopf (Badges) und Liste */
   _renderList() {
     const { friends, incoming, outgoing } = this.state;
     const online = friends.filter((p) => auth.isOnline(p.id)).length;
+    // Knopf: grüner Punkt mit Zahl (online), orange Zahl (Anfragen)
+    const on = this.$('#crew-on');
+    on.hidden = !online;
+    on.textContent = online;
+    const req = this.$('#crew-req');
+    req.hidden = !incoming.length;
+    req.textContent = incoming.length;
     this.$('#fr-count').innerHTML = friends.length
-      ? `${friends.length} ${friends.length === 1 ? 'rider' : 'riders'}${online ? ` · <span class="crew__live">${online} on the hill</span>` : ''}`
+      ? `${friends.length}${online ? ` · <span class="crew__live">${online} online</span>` : ''}`
       : '';
     const btn = (action, id, label, ok = false) => `<button class="menu__item chip chip--small${ok ? ' chip--ok' : ''}" data-action="${action}" data-id="${esc(id)}">${label}</button>`;
 
-    this.$('#fr-reqs').innerHTML = incoming.map((p) => `
-      <div class="crew-req">
+    this.$('#fr-reqs').innerHTML = incoming.length ? `<span class="crew-panel__label mono">Requests</span>${incoming.map((p) => `
+      <div class="crew-row crew-row--req">
         ${avatar(p)}
-        <p class="crew-req__text"><b>${esc(p.username)}</b> wants to ride with you</p>
-        <span class="crew-req__btns">${btn('fr-accept', p.id, 'Accept', true)}${btn('fr-remove', p.id, 'Decline')}</span>
-      </div>`).join('');
+        <span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">wants to ride with you</span></span>
+        <span class="crew-row__btns">${btn('fr-accept', p.id, 'Accept', true)}${btn('fr-remove', p.id, '✕')}</span>
+      </div>`).join('')}` : '';
 
     const order = (p) => (auth.isOnline(p.id) ? 1e15 : 0) + (auth.lastSeen(p) || 0);
     this.$('#fr-list').innerHTML = friends.length
-      ? [...friends].sort((a, b) => order(b) - order(a)).map((p) => {
-        const on = auth.isOnline(p.id);
-        const col = jacketColor(p.outfit) || '#3a3f4f';
-        // helle Jacke: dunkle Schrift
-        const rgb = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16) / 255);
-        const light = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 > 0.6;
+      ? `<span class="crew-panel__label mono">Your crew</span>${[...friends].sort((a, b) => order(b) - order(a)).map((p) => {
+        const isOn = auth.isOnline(p.id);
         return `
-        <button class="menu__item crew-tile${on ? ' is-on' : ''}${light ? ' is-light' : ''}" data-action="fr-view" data-id="${esc(p.id)}" style="--tile:${col}">
-          <span class="crew-tile__top mono"><span class="crew-tile__lv">LV ${level(p)}</span>${on ? '<span class="crew-tile__live">Live</span>' : `<span class="crew-tile__no">#${String(p.rider_no).padStart(3, '0')}</span>`}</span>
-          <span class="crew-tile__face">${avatar(p)}</span>
-          <span class="crew-tile__name">${esc(p.username)}</span>
-          <span class="crew-tile__meta mono">${status(p)}<span class="crew-tile__best">Best ${num(bestOf(p))}</span></span>
+        <button class="menu__item crew-row${isOn ? ' is-on' : ''}" data-action="fr-view" data-id="${esc(p.id)}">
+          ${avatar(p, isOn)}
+          <span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">${esc(seen(p))}</span></span>
+          <span class="crew-row__lv mono">LV ${level(p)}</span>
         </button>`;
-      }).join('')
-      : `<div class="crew__empty"><b>No one here yet.</b><span class="mono">Type a rider name up top to send your first request.</span></div>`;
+      }).join('')}`
+      : `<div class="crew-panel__empty mono">No friends yet. Type a rider name above to send your first request.</div>`;
 
     this.$('#fr-pending').innerHTML = outgoing.length
-      ? `<span class="crew__sub mono">Waiting for an answer</span>${outgoing.map((p) => `
-        <div class="crew-pend">${avatar(p)}<b>${esc(p.username)}</b>${btn('fr-remove', p.id, 'Cancel')}</div>`).join('')}`
+      ? `<span class="crew-panel__label mono">Waiting for an answer</span>${outgoing.map((p) => `
+        <div class="crew-row crew-row--pend">${avatar(p)}<span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">Request sent</span></span>${btn('fr-remove', p.id, 'Cancel')}</div>`).join('')}`
       : '';
   }
 
@@ -208,27 +214,54 @@ export class FriendsView {
       : '<li class="crew-hit crew-hit--none mono">No rider with that name.</li>';
   }
 
-  /** Vergleich im Popup: du gegen den gewählten Freund */
+  // ------------------------------------------------------------------------
+  // Profilseite
+  // ------------------------------------------------------------------------
+
+  async _openProfile(friend) {
+    this.selected = friend;
+    this.theirStats = null;
+    this.close();
+    this._renderProfile();
+    await this.menu.open('profile');
+    this.theirStats = await auth.friendStats(friend.id);
+    if (this.selected === friend) this._renderVs();
+  }
+
+  _renderProfile() {
+    const f = this.selected;
+    if (!f) return;
+    const P = this.prof;
+    P.querySelector('#prof-name').textContent = f.username;
+    P.querySelector('#prof-plate-name').textContent = f.username;
+    P.querySelector('#prof-no').textContent = `#${String(f.rider_no || 0).padStart(3, '0')}`;
+    const info = levelInfo(f.xp);
+    const isOn = auth.isOnline(f.id);
+    P.querySelector('#prof-meta').innerHTML = `<span class="prof__lv">Level ${info.level}</span><span class="prof__st${isOn ? ' is-on' : ''}">${esc(seen(f))}</span>`;
+    P.querySelector('#fr-pop-remove').dataset.id = f.id;
+    if (this.avatar) this.avatar.setRider(f.outfit || {});
+    this._renderVs();
+  }
+
+  /** Vergleich: du gegen den Freund */
   _renderVs() {
     const me = stats.data;
     const them = this.selected ? this.theirStats || {} : null;
     const p = auth.signedIn ? auth.profile : null;
-    this.$('#vs-me').textContent = p ? p.username : 'You';
-    this.$('#vs-me-av').textContent = (p ? p.username : 'Y')[0].toUpperCase();
-    const meCol = p ? jacketColor(p.outfit) : null;
-    this.$('#vs-me-av').style.setProperty('--av', meCol || 'var(--mood-a)');
-    this.$('#vs-them').textContent = this.selected ? this.selected.username : 'Pick a friend';
-    this.$('#vs-them-av').textContent = this.selected ? this.selected.username[0].toUpperCase() : '?';
-    const thCol = this.selected ? jacketColor(this.selected.outfit) : null;
-    this.$('#vs-them-av').style.setProperty('--av', thCol || 'var(--mood-b)');
-    // Profilbilder: Kopf im eigenen Skin
-    setPortrait(this.$('#vs-me-av'), p ? p.outfit : outfit.ids);
-    if (this.selected) setPortrait(this.$('#vs-them-av'), this.selected.outfit || {});
-    else clearPortrait(this.$('#vs-them-av'));
+    const $ = (s) => this.prof.querySelector(s);
+    $('#vs-me').textContent = p ? p.username : 'You';
+    $('#vs-me-av').textContent = (p ? p.username : 'Y')[0].toUpperCase();
+    $('#vs-me-av').style.setProperty('--av', (p && jacketColor(p.outfit)) || 'var(--mood-a)');
+    $('#vs-them').textContent = this.selected ? this.selected.username : 'Friend';
+    $('#vs-them-av').textContent = this.selected ? this.selected.username[0].toUpperCase() : '?';
+    $('#vs-them-av').style.setProperty('--av', (this.selected && jacketColor(this.selected.outfit)) || 'var(--mood-b)');
+    setPortrait($('#vs-me-av'), p ? p.outfit : outfit.ids);
+    if (this.selected) setPortrait($('#vs-them-av'), this.selected.outfit || {});
+    else clearPortrait($('#vs-them-av'));
 
     let wa = 0;
     let wb = 0;
-    this.$('#vs-rows').innerHTML = ROWS.map(([label, get, fmt]) => {
+    $('#vs-rows').innerHTML = ROWS.map(([label, get, fmt]) => {
       const a = get(me) || 0;
       const b = them ? get(them) || 0 : 0;
       const max = Math.max(a, b, 1e-9);
@@ -238,25 +271,23 @@ export class FriendsView {
       if (aLead) wa++;
       if (bLead) wb++;
       return `<div class="vs-row">
-        <dt><span>${label}</span><span>${them ? '' : fmt(a)}</span></dt>
+        <dt><span>${label}</span><span></span></dt>
         <dd>
           <span class="vs-bar vs-bar--me${aLead ? ' is-lead' : ''}"><i style="--w:${(a / max) * 100}%"></i><b>${fmt(a)}</b></span>
           <span class="vs-bar vs-bar--them${bLead ? ' is-lead' : ''}"><i style="--w:${them ? (b / max) * 100 : 0}%"></i><b>${them ? fmt(b) : ''}</b></span>
         </dd></div>`;
     }).join('');
-
-    // Spielstand: in wie vielen Kategorien jeder vorne ist
-    this.$('#vs-pts-me').textContent = wa;
-    this.$('#vs-pts-them').textContent = wb;
-    this.$('#vs-pts-me').classList.toggle('is-lead', wa > wb);
-    this.$('#vs-pts-them').classList.toggle('is-lead', wb > wa);
+    $('#vs-pts-me').textContent = wa;
+    $('#vs-pts-them').textContent = wb;
+    $('#vs-pts-me').classList.toggle('is-lead', wa > wb);
+    $('#vs-pts-them').classList.toggle('is-lead', wb > wa);
     const fav = (s) => {
       const id = favouritePark(s);
       const line = LINES.find((l) => l.id === id);
       return line ? line.name : '—';
     };
     const bt = (s) => (s && s.bestTrick ? `${s.bestTrick.name} · ${num(s.bestTrick.points)}` : '—');
-    this.$('#vs-foot').innerHTML = them
+    $('#vs-foot').innerHTML = them
       ? `Best trick: <b>${esc(bt(me))}</b> vs <b>${esc(bt(them))}</b><br>Favourite park: <b>${esc(fav(me))}</b> vs <b>${esc(fav(them))}</b>`
       : '';
   }
@@ -265,10 +296,11 @@ export class FriendsView {
   async action(action, el) {
     const id = el && el.dataset.id;
     switch (action) {
-      case 'fr-close':
-        this._closePop();
+      case 'fr-toggle':
+        if (this.isOpen) this.close(); else this.open();
         return true;
       case 'fr-signin':
+        this.close();
         this.menu.openTab('account');
         return true;
       case 'fr-add': {
@@ -295,15 +327,18 @@ export class FriendsView {
           { ok: isFriend ? 'Remove' : isIncoming ? 'Decline' : 'Cancel request', sub: isFriend ? 'You can add them again later.' : '' },
         );
         if (!ok) return true;
-        if (this.selected && this.selected.id === id) this._closePop();
         await auth.removeFriend(id);
         this._msg('Removed.', 'ok');
+        if (this.selected && this.selected.id === id && this.menu.current === 'profile') {
+          this.selected = null;
+          await this.menu.back();
+        }
         await this.refresh();
         return true;
       }
       case 'fr-view': {
         const f = this.state.friends.find((x) => x.id === id);
-        if (f) await this._openPop(f);
+        if (f) await this._openProfile(f);
         return true;
       }
       default:
