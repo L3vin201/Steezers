@@ -31,8 +31,12 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
   Vercel baut `dev` unter einem festen Test-Link
   (https://steezersdev-git-dev-l3vin201.vercel.app), `main` ist das echte Spiel.
 - Nach jeder fertigen Änderung: committen, pushen und **immer gleich einen
-  Pull Request auf `dev` erstellen** (nicht erst nachfragen). Nie direkt
-  auf `main`.
+  Pull Request auf `dev` erstellen** (nicht erst nachfragen).
+- Ausnahme (Wunsch des Besitzers): **kleine Änderungen ohne Risiko fürs
+  Gameplay** (z. B. Texte, Google/SEO, Links, Meta-Angaben, kleine
+  Schönheitsfehler) gehen mit dem PR **direkt auf `main`**. Dem Besitzer
+  dann klar sagen, dass dieser PR direkt live geht. Alles mit Gameplay,
+  Physik, Datenbank oder grösseren UI-Umbauten geht über `dev`.
 - Live geht es nur mit einem **Release-PR `dev` → `main`**, und den gibt es
   nur, wenn der Besitzer es sagt (nachdem er auf dem Test-Link getestet hat).
   Zum Release gehört ein Eintrag in den News (Updates / Bug fixes in
