@@ -28,6 +28,7 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { initAdvent } from './advent.js';
+import { levelInfo, fmtXp } from './xp.js';
 
 initAdvent();
 import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
@@ -427,6 +428,17 @@ async function boot() {
       game.paused = true;
       menu.openResults(results);
     },
+  });
+
+  // XP eines abgebrochenen Runs (R halten / Neustart): kurz im HUD zeigen.
+  // Runs im Ziel zeigt der Ergebnis-Screen.
+  window.addEventListener('steezers:xp', (e) => {
+    const d = e.detail;
+    if (d.finished || !d.gained || mode !== 'game') return;
+    const a = levelInfo(d.before);
+    const b = levelInfo(d.after);
+    if (b.level > a.level) { game.hud.notify(`Level ${b.level}`, 'Level up', `+${fmtXp(d.gained)} XP`); audio.play('finish'); }
+    else game.hud.notify(`+${fmtXp(d.gained)} XP`, 'Run aborted', '');
   });
 
   // Replay als Video in voller Qualität (Bild für Bild, MP4)

@@ -55,6 +55,15 @@ So schaltest du Accounts ein:
 - Ziel: Durch den Zielbogen fahren, dann kommt die Zusammenfassung (Punkte, Aufschlüsselung, Topspeed, Airtime, bester Trick). **Ride again** = mit dem Lift hoch; auf dem Lift **Leertaste** oder **Skip lift** = überspringen, **C** wechselt die Kamera
 - Controller (Standard-Layout) wird unterstützt
 
+## Level & XP
+
+Nur mit Account. Jeder Run gibt XP: 1 XP je 15 Style-Punkte (höchstens 3000), +100 im Ziel,
++150 für einen neuen Bestwert; ein abgebrochener Run (R halten, Hauptmenü) gibt die halben Punkte-XP.
+50 Level, Level 2 nach etwa einem Run, Level 50 bei rund 300'000 XP (`js/xp.js`).
+Die XP vergibt der Server (`award_run_xp` in `supabase/schema.sql`, mit Obergrenzen und
+höchstens einem Run alle 20 s); das Profil selbst kann `xp` nicht ändern.
+Nach dem Update **`supabase/schema.sql` einmal neu ausführen**, sonst werden keine XP gespeichert.
+
 ## Struktur
 
 ```
@@ -89,5 +98,6 @@ js/snow.js        Schneefall
 js/input.js       Tastatur + Gamepad, Tastenbelegung
 js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
+js/xp.js          Level-Kurve (50 Level) und XP-Formel eines Runs
 tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
 ```

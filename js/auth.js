@@ -49,6 +49,8 @@ class Auth {
     this._presenceFns = new Set();
     this._presence = null;
     this._seenTimer = 0;
+    // Run zu Ende → XP vom Server holen (nur mit Account; Gäste bekommen die Info)
+    window.addEventListener('steezers:runEnd', (e) => this._awardRunXp(e.detail));
     this.ready = this._init();
   }
 
@@ -453,6 +455,26 @@ class Auth {
   async friendStats(id) {
     const { data } = await this.client.from('profile_stats').select('stats').eq('id', id).maybeSingle();
     return data ? data.stats : null;
+  }
+
+  /**
+   * XP für einen Run: der Server rechnet (award_run_xp, mit Obergrenzen).
+   * Meldet das Ergebnis mit 'steezers:xp' (für Ergebnis-Screen, Pass, HUD).
+   */
+  async _awardRunXp({ score, finished, newBest }) {
+    const send = (detail) => window.dispatchEvent(new CustomEvent('steezers:xp', { detail: { finished, ...detail } }));
+    if (!this.signedIn) { send({ guest: true }); return; }
+    const before = this.profile.xp || 0;
+    try {
+      const { data, error } = await this.client.rpc('award_run_xp', { p_score: Math.max(0, Math.round(score)), p_finished: !!finished, p_new_best: !!newBest });
+      if (error || !data) throw error || new Error('no data');
+      this.profile.xp = data.xp;
+      this._emit();
+      send({ before, after: data.xp, gained: data.gained, reason: data.reason || null });
+    } catch (err) {
+      console.warn('XP not saved', err);
+      send({ error: true, before, after: before, gained: 0 });
+    }
   }
 
   async _update(patch) {

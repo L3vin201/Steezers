@@ -11,6 +11,7 @@ import { stats, favouritePark } from './stats.js';
 import { LINES } from './lines.js';
 import { OUTFIT_OPTIONS, outfit } from './outfit.js';
 import { setPortrait, clearPortrait } from './portrait.js';
+import { levelInfo } from './xp.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
@@ -56,7 +57,7 @@ function status(p) {
   return `<span class="crew-tile__st">Seen ${ago}</span>`;
 }
 
-const level = (p) => 1 + Math.floor((p.xp || 0) / 1000);
+const level = (p) => levelInfo(p.xp).level;
 const bestOf = (p) => Math.max(0, ...Object.values(p.bests || {}));
 
 export class FriendsView {

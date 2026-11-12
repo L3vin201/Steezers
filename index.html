@@ -464,6 +464,7 @@
                 <div><span>Since</span><b id="pass-since">—</b></div>
               </div>
               <div class="pass__xp" aria-label="XP"><span class="pass__xp-fill" id="pass-xp"></span></div>
+              <div class="pass__xptext mono" id="pass-xptext">Sign in to earn XP</div>
               <div class="pass__barcode" data-barcode="STZRIDERPASS2627"></div>
             </div>
             <span class="pass__stamp" id="pass-stamp">Guest</span>
@@ -474,7 +475,7 @@
             <li class="is-on"><b>✓</b>Stats &amp; friends</li>
             <li class="is-on"><b>✓</b>Build &amp; share your own parks</li>
             <li class="is-on"><b>✓</b>Parties with friends</li>
-            <li><b>Soon</b>XP &amp; levels</li>
+            <li class="is-on"><b>✓</b>Levels &amp; XP from every run</li>
           </ul>
         </div>
       </div>
@@ -529,6 +530,16 @@
             <div><dt class="mono">Airtime</dt><dd><span id="res-air">0.0</span><small>s</small></dd></div>
             <div><dt class="mono">Landed</dt><dd><span id="res-jumps">0</span><small>jumps</small></dd></div>
           </dl>
+          <!-- Level & XP aus diesem Run (wird nach dem Speichern gefüllt) -->
+          <div class="result__xp" id="res-xp">
+            <div class="result__xp-head mono">
+              <span class="result__xp-lv">Level <b id="res-xp-lv">1</b></span>
+              <span class="result__xp-gain" id="res-xp-gain">…</span>
+            </div>
+            <div class="result__xp-bar"><span class="result__xp-fill" id="res-xp-fill"></span></div>
+            <div class="result__xp-foot mono"><span id="res-xp-parts"></span><span id="res-xp-next"></span></div>
+            <div class="result__lvup mono" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></div>
+          </div>
           <div class="result__best"><span class="mono">Best trick</span><b id="res-besttrick">—</b><em id="res-bestpts"></em></div>
           <dl class="result__mini mono">
             <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>

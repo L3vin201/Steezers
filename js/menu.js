@@ -21,6 +21,7 @@ import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party } from './party.js';
 import { stats } from './stats.js';
+import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
 
 const INTRO_MS = 1500;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -103,6 +104,12 @@ export class Menu {
         e.stopImmediatePropagation();
       }
     }, true);
+
+    // XP eines Runs vom Server: im Ergebnis-Screen zeigen (falls offen)
+    window.addEventListener('steezers:xp', (e) => {
+      this._xpLast = { ...e.detail, at: Date.now() };
+      if (e.detail.finished && this.current === 'results' && !e.detail.guest) this._xpAnimate(e.detail);
+    });
 
     this.stack = ['main'];
     this.busy = false;
@@ -714,9 +721,98 @@ export class Menu {
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
       : '<li><span>No tricks this run</span><b>0</b></li>';
+    this._xpRender(r);
     this._partyLabels();
     this.stack = ['results'];
     this._show('results');
+  }
+
+  // ------------------------------------------------------------------------
+  // Level & XP im Ergebnis: erst der Stand vor dem Run, dann füllt sich der
+  // Balken mit den neuen XP (bei Level-up bis voll, Banner, dann weiter).
+  // ------------------------------------------------------------------------
+
+  _xpRender(r) {
+    const q = (id) => this.root.querySelector(`#${id}`);
+    clearTimeout(this._xpTimer);
+    clearInterval(this._xpCount);
+    q('res-lvup').hidden = true;
+    const gain = q('res-xp-gain');
+    gain.classList.remove('is-dim');
+    const fill = q('res-xp-fill');
+    const preview = runXp({ score: r.score, finished: true, newBest: r.newBest });
+    q('res-xp-parts').textContent = preview.parts.filter(([, v]) => v > 0).map(([k, v]) => `${k} +${fmtXp(v)}`).join(' · ');
+    if (!auth.signedIn) {
+      // Gast: Level/XP gibt es nur mit Account
+      q('res-xp-lv').textContent = '—';
+      gain.textContent = `+${fmtXp(preview.total)} XP with an account`;
+      gain.classList.add('is-dim');
+      q('res-xp-next').textContent = 'Sign in to level up';
+      fill.classList.add('is-instant');
+      fill.style.width = '0%';
+      return;
+    }
+    // Stand vor dem Run zeigen; die echten XP kommen vom Server ('steezers:xp')
+    const xpNow = auth.profile ? auth.profile.xp || 0 : 0;
+    const res = this._xpLast && Date.now() - this._xpLast.at < 8000 && this._xpLast.finished ? this._xpLast : null;
+    const start = levelInfo(res ? res.before : xpNow);
+    this._xpSetBar(start, true);
+    gain.textContent = res ? '' : 'Saving XP …';
+    gain.classList.toggle('is-dim', !res);
+    if (res) this._xpAnimate(res);
+  }
+
+  _xpSetBar(info, instant) {
+    const q = (id) => this.root.querySelector(`#${id}`);
+    const fill = q('res-xp-fill');
+    fill.classList.toggle('is-instant', !!instant);
+    if (instant) void fill.offsetWidth;   // Übergang sicher aus
+    fill.style.width = `${(info.max ? 1 : info.progress) * 100}%`;
+    q('res-xp-lv').textContent = String(info.level);
+    q('res-xp-next').textContent = info.max ? 'Max level' : `${fmtXp(info.need - info.into)} XP to level ${info.level + 1}`;
+  }
+
+  /** Ergebnis vom Server: Balken füllen, bei Level-up Banner und Sound */
+  _xpAnimate(res) {
+    const q = (id) => this.root.querySelector(`#${id}`);
+    const gain = q('res-xp-gain');
+    if (res.error) { gain.textContent = 'XP could not be saved'; gain.classList.add('is-dim'); return; }
+    if (!res.gained) {
+      gain.textContent = res.reason === 'too_soon' ? '+0 XP · too soon after the last run' : '+0 XP';
+      gain.classList.add('is-dim');
+      return;
+    }
+    gain.classList.remove('is-dim');
+    // Zahl hochzählen
+    const t0 = performance.now();
+    clearInterval(this._xpCount);
+    this._xpCount = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 900);
+      gain.textContent = `+${fmtXp(res.gained * (1 - Math.pow(1 - k, 3)))} XP`;
+      if (k >= 1) clearInterval(this._xpCount);
+    }, 30);
+    const a = levelInfo(res.before);
+    const b = levelInfo(res.after);
+    let lv = a.level;
+    const step = () => {
+      if (lv < b.level) {
+        // bis voll, dann Level-up und von vorne
+        q('res-xp-fill').classList.remove('is-instant');
+        q('res-xp-fill').style.width = '100%';
+        this._xpTimer = setTimeout(() => {
+          lv++;
+          q('res-lvup-n').textContent = String(lv);
+          const banner = q('res-lvup');
+          banner.hidden = true; void banner.offsetWidth; banner.hidden = false;
+          audio.play('finish');
+          this._xpSetBar(levelInfo(xpAtLevel(lv)), true);   // Anfang des neuen Levels
+          this._xpTimer = setTimeout(step, 250);
+        }, 950);
+      } else {
+        this._xpSetBar(b, false);
+      }
+    };
+    this._xpTimer = setTimeout(step, 350);
   }
 
   /** In einer Party führt "Main Menu" zurück in die Lobby */
@@ -1326,12 +1422,14 @@ export class Menu {
     if (p) {
       set('#acc-eyebrow', 'Your account');
       set('#acc-title', `Hey ${p.username}`);
-      set('#acc-lead', 'Your outfit, best runs and stats are saved. Add friends to compare, build your own parks and share them. XP is on the way.');
+      set('#acc-lead', 'Your outfit, best runs, stats and level are saved. Every run earns XP. Add friends to compare, build your own parks and share them.');
       this._renderPassName(p.username);
       set('#pass-no', `#${String(p.rider_no).padStart(3, '0')}`);
-      set('#pass-level', String(1 + Math.floor((p.xp || 0) / 1000)));
+      const lv = levelInfo(p.xp);
+      set('#pass-level', String(lv.level));
+      set('#pass-xptext', lv.max ? `Max level · ${fmtXp(lv.xp)} XP` : `${fmtXp(lv.into)} / ${fmtXp(lv.need)} XP to level ${lv.level + 1}`);
       set('#pass-since', new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }));
-      scr.querySelector('#pass-xp').style.width = `${Math.max(6, ((p.xp || 0) % 1000) / 10)}%`;
+      scr.querySelector('#pass-xp').style.width = `${Math.max(3, lv.progress * 100)}%`;
       const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div><div><dt>Rider no.</dt><dd>#${String(p.rider_no).padStart(3, '0')}</dd></div>${this._statsHtml()}${bests}`;
@@ -1344,7 +1442,8 @@ export class Menu {
       set('#pass-no', '—');
       set('#pass-level', '1');
       set('#pass-since', '—');
-      scr.querySelector('#pass-xp').style.width = '6%';
+      set('#pass-xptext', 'Sign in to earn XP and level up');
+      scr.querySelector('#pass-xp').style.width = '3%';
       this._renderPassName(scr.querySelector('input[name="username"]').value);
     }
   }
