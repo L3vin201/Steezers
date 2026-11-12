@@ -423,7 +423,7 @@ button {
   font-size: 13px;
   letter-spacing: .04em;
   text-transform: uppercase;
-  transform: rotate(4deg);
+  transform: none;
 }
 
 .card__icon {
@@ -627,7 +627,7 @@ button {
   background: var(--snow);
   box-shadow: var(--lift);
   outline: none;
-  transform: translate(-50%, -50%) rotate(var(--tilt, -2deg));
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
   transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out), background .2s linear;
 }
 
@@ -784,7 +784,7 @@ button {
   margin-bottom: 8px;
   background: var(--snow);
   border: 1px solid var(--edge);
-  transform: rotate(-3deg);
+  transform: none;
 }
 
 .ticket__stub {
@@ -1126,7 +1126,7 @@ button {
   background: var(--snow);
   box-shadow: var(--lift-hi);
   overflow: hidden;
-  transform: rotate(-1.2deg);
+  transform: none;
 }
 
 .vs__head {
@@ -1297,7 +1297,7 @@ button {
   font-weight: 600;
   letter-spacing: .1em;
   text-transform: uppercase;
-  transform: rotate(-3deg);
+  transform: none;
 }
 .pt__body { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; padding: 2px 6px 4px 2px; margin: 0 -6px 0 -2px; }
 .pt__body > .card { flex: none; margin: 0; }
@@ -1648,11 +1648,11 @@ button {
   overflow: hidden;
   background: var(--snow);
   box-shadow: var(--lift-hi);
-  transform: rotate(-4deg);
+  transform: none;
   transition: transform .4s var(--ease-out);
 }
 
-.pass:hover { transform: rotate(-1deg) translateY(-6px); }
+.pass:hover { transform: translateY(-4px); }
 
 .pass__band {
   display: flex;
@@ -1747,7 +1747,7 @@ button {
   font-size: 1.5rem;
   letter-spacing: .06em;
   text-transform: uppercase;
-  transform: rotate(-12deg);
+  transform: none;
   opacity: .85;
 }
 
@@ -2060,7 +2060,7 @@ button {
   width: clamp(240px, 22vw, 320px);
   background: var(--snow);
   border: 1px solid var(--edge);
-  transform: rotate(1.5deg);
+  transform: none;
   z-index: 2;
 }
 
@@ -2308,8 +2308,8 @@ button {
 .result__badge[hidden] { display: none; }
 
 @keyframes badge {
-  from { transform: scale(1.4) rotate(-6deg); opacity: 0; }
-  to { transform: rotate(-2deg); opacity: 1; }
+  from { transform: scale(1.4) ; opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 
 .result__grid {
@@ -2422,7 +2422,7 @@ button {
   flex-direction: column;
   background: var(--snow);
   border: 1px solid var(--edge);
-  transform: rotate(1.2deg);
+  transform: none;
   z-index: 2;
 }
 
@@ -2803,7 +2803,7 @@ button {
 @keyframes panelIn  { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ruleIn   { from { transform: scaleX(0); } to { transform: none; } }
-@keyframes ticketIn { from { transform: translateY(60px) rotate(5deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
+@keyframes ticketIn { from { transform: translateY(60px) ; opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes hint     { 0%, 100% { opacity: 0; } 15%, 85% { opacity: .8; } }
 
 .is-intro .wordmark__l {
@@ -3034,7 +3034,7 @@ button {
   .acc__left { padding: 14px 16px; }
   .acc__title { font-size: 2.2rem; margin: 6px 0 4px; }
   .acc__lead { margin-bottom: 8px; }
-  .pass { transform: rotate(-3deg) scale(.82); transform-origin: top center; }
+  .pass { transform: scale(.82); transform-origin: top center; }
 
   /* Parkkarte: Schilder als Liste links, Infotafel rechts (scrollt bei Bedarf) */
   .map__head { top: 8px; }

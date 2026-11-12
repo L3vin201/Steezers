@@ -166,7 +166,7 @@ export class PartyView {
     : 'Accounts are switching on soon. Then you can ride together with your friends.'}</p>
       ${auth.configured ? `<button class="menu__item card card--ride card--small" data-action="pt-signin">
         <span class="card__title">Sign in</span>
-        <span class="card__meta mono">Free account</span>
+        
       </button>` : ''}`;
   }
 
