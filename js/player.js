@@ -2906,8 +2906,26 @@ export class Player {
       }
     }
     if (want) B.goal = null;
+    // Gedreht wird um das belastete Ende (Spitze/Ende liegt auf dem Schnee):
+    // dabei wandert die Körpermitte – das bewegt die echte Position mit
+    // (nur sichtbar verschoben gäbe es beim Ende des Butters einen Sprung)
+    const before = this._butterOffset(B, B.yaw);
     B.yaw += B.vel * dt;
+    const after = this._butterOffset(B, B.yaw);
+    this.pos.x += after.x - before.x;
+    this.pos.z += after.z - before.z;
     B.max = Math.max(B.max, Math.abs(B.yaw));
+  }
+
+  /** Versatz der Körpermitte bei Drehung um das belastete Ende (Butter) */
+  _butterOffset(B, yaw) {
+    const y0 = this.heading + (this.switch ? Math.PI : 0);
+    const r = 0.62 * B.end;
+    const ex = -Math.sin(y0) * r;
+    const ez = -Math.cos(y0) * r;
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    return { x: ex - (ex * c + ez * sn), z: ez - (-ex * sn + ez * c) };
   }
 
   /**
@@ -3941,21 +3959,6 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
-    // Butter: um die belastete Spitze/das Ende drehen (nicht um die Mitte)
-    if (this.state === 'ground' && this.butter && this.butter.yaw) {
-      const y0 = this.heading + (this.switch ? Math.PI : 0);
-      const r = 0.62 * this.butter.end;
-      const ex = -Math.sin(y0) * r;
-      const ez = -Math.cos(y0) * r;
-      const by = this.butter.yaw;
-      const cb = Math.cos(by);
-      const sb = Math.sin(by);
-      // gedrehter Vektor (Drehung um die Hochachse)
-      const rx = ex * cb + ez * sb;
-      const rz = -ex * sb + ez * cb;
-      rig.root.position.x += ex - rx;
-      rig.root.position.z += ez - rz;
-    }
 
     if (this.state === 'crash') {
       this._updateCrashVisual(dt);
@@ -4390,7 +4393,7 @@ export class Player {
     // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
     // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
     updateJoints(rig);
-    if (this.state === 'ground' && !(bt && bt.press > 0.05)) {   // Butter setzt die Höhe selbst
+    if (this.state === 'ground' && !bt) {   // Butter setzt die Höhe selbst
       let need = 0;
       for (const S of ['L', 'R']) {
         const ski = rig.legs[S].ski;
@@ -4409,7 +4412,7 @@ export class Player {
     }
     // Butter: genau so hoch, dass der gebogene Ski mit dem belasteten Ende auf
     // dem Schnee liegt (Gelände an mehreren Punkten entlang des Ski abgefragt)
-    if (bt && bt.press > 0.05) {
+    if (bt) {
       let need = -Infinity;
       for (const S of ['L', 'R']) {
         const leg = rig.legs[S];
@@ -4429,11 +4432,19 @@ export class Player {
         }
       }
       if (Number.isFinite(need)) {
+        // ohne Druck nur anheben (wie sonst), mit Druck auch absenken (Ende liegt auf)
+        if (bt.press < 0.05) need = Math.max(0, need);
         this._butterLift = this._butterLift == null ? need : damp(this._butterLift, need, 30, dt);
         rig.root.position.y += this._butterLift;
         updateJoints(rig);
       }
-    } else this._butterLift = null;
+    } else if (this._butterLift) {
+      // Butter vorbei: Höhe weich zurück (kein Ruck)
+      this._butterLift = Math.abs(this._butterLift) < 0.002 ? null : damp(this._butterLift, 0, 14, dt);
+      // nur was über die normale Anhebung (Ski nie im Schnee) hinausgeht
+      const extra = (this._butterLift || 0) - (this._skiLift || 0);
+      if (extra > 0) { rig.root.position.y += extra; updateJoints(rig); }
+    }
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
     keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);
   }
