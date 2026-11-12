@@ -128,6 +128,12 @@ export class Avatar {
       if (rig.legs[S].skiBend) rig.legs[S].skiBend.value.x = rig.legs[S].skiBend.value.y = 0;
       // Bindung ohne Schuh: schlanker (sie ist auf die Schuhbreite gebaut),
       // die Metallplatte unter dem Schuh weg
+      // Belag-Mitte am Skiende (im Ski-Koordinatensystem): daran wird der Ski
+      // aufgestellt, so liegen die Beläge der beiden Ski genau aufeinander
+      const body = ski.children[0];
+      if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
+      const bb0 = body.geometry.boundingBox;
+      ski.userData.baseTail = new THREE.Vector3(0, body.position.y + bb0.min.y * body.scale.y, body.position.z + bb0.max.z * body.scale.z);
       for (const c of ski.children.slice(1)) {
         if (!c.geometry) continue;
         if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
@@ -141,9 +147,9 @@ export class Avatar {
     // rechter Stock in die linke Hand, direkt neben den linken
     const lp = rig.arms.L.pole;
     const rp = rig.arms.R.pole;
-    this._grip = lp.position.clone();   // Griff sitzt so in der Faust
-    this.skiLean = 0.2;    // Ski unten so weit ausserhalb der Faust (m) → lehnen zur Schulter
-    this.skiFace = 0.35;   // Oberseite leicht zur Kamera gedreht (zeigt die Ski)
+    this._grip = lp.position.clone();    // Griff sitzt so in der linken Faust
+    this._gripR = rp.position.clone();   // … und so in der rechten (gespiegelt)
+    this.skiFace = 0.25;   // Oberseite leicht zur Kamera gedreht (zeigt die Ski)
     if (rp.parent) rp.parent.remove(rp);
     rig.arms.L.hand.add(rp);
     this.carryPoles = [lp, rp];
@@ -160,25 +166,19 @@ export class Avatar {
     const rig = this.rig;
     rig.root.updateMatrixWorld(true);
     const inv = this._m4.copy(rig.root.matrixWorld).invert();
-    // --- Ski: Belag an Belag, leicht schräg an die Schulter gelehnt, die
-    // rechte Faust umschliesst beide (gleicher Griffpunkt wie bei den Stöcken)
-    const grip = rig.arms.R.hand.localToWorld(this._v.copy(this._grip)).applyMatrix4(inv);
-    const half = 0.85;
-    const tail = this._tail || (this._tail = new THREE.Vector3());
-    tail.set(grip.x + this.skiLean, 0.012, grip.z + 0.03);
-    const dir = this._dir || (this._dir = new THREE.Vector3());
-    dir.copy(grip).sub(tail).normalize();
-    const qTilt = this._qT || (this._qT = new THREE.Quaternion());
-    qTilt.setFromUnitVectors(_Y, dir);
-    const qUp = this._q1.setFromAxisAngle(_X, Math.PI / 2);   // Spitze (−z) nach oben
+    // --- Ski: senkrecht, Belag an Belag ohne Lücke, Enden auf dem Boden; die
+    // rechte Faust sitzt mittig auf den Ski (gleicher Griffpunkt wie bei den Stöcken)
+    const grip = rig.arms.R.hand.localToWorld(this._v.copy(this._gripR)).applyMatrix4(inv);
+    const axisTail = this._tail || (this._tail = new THREE.Vector3());
+    axisTail.set(grip.x, 0.006, grip.z);
+    const qUp = this._q1.setFromAxisAngle(_X, Math.PI / 2);   // Spitze (−z) nach oben, Ende (+z) unten
     this.carrySkis.forEach((ski, i) => {
-      // Belag an Belag: der eine Ski zeigt die Oberseite nach vorne, der andere nach hinten
-      const yaw = this.skiFace + (i ? Math.PI : 0);
-      ski.quaternion.copy(qTilt).multiply(this._q2.setFromAxisAngle(_Y, yaw)).multiply(qUp);
-      // Mitte des Ski entlang der Achse, je eine halbe Skidicke neben der Achse
-      const n = this._n || (this._n = new THREE.Vector3());
-      n.set(0, 0, 1).applyAxisAngle(_Y, this.skiFace).applyQuaternion(qTilt).multiplyScalar(i ? -0.022 : 0.022);
-      ski.position.copy(tail).addScaledVector(dir, half).add(n);
+      // der eine Ski zeigt die Oberseite nach vorne, der andere nach hinten
+      ski.quaternion.copy(this._q2.setFromAxisAngle(_Y, this.skiFace + (i ? Math.PI : 0))).multiply(qUp);
+      // Punkt "Belag-Mitte am Skiende" im Ski: genau auf die Achse am Boden
+      const B = this._B || (this._B = new THREE.Vector3());
+      B.copy(ski.userData.baseTail).applyQuaternion(ski.quaternion);
+      ski.position.copy(axisTail).sub(B);
     });
     // --- Stöcke: beide senkrecht in der linken Hand, Spitzen auf dem Boden
     const hq = rig.arms.L.hand.getWorldQuaternion(this._q1).invert();
