@@ -50,8 +50,13 @@ const vertexShader = /* glsl */ `
   uniform vec3 uCenter;
   uniform vec3 uHalf;
   uniform vec2 uWind;       // aufintegrierter Wind (m)
+  uniform vec3 uRush;       // aufintegrierter Fahrtwind (m): Flocken kommen schneller entgegen
+  uniform vec3 uRel;        // Geschwindigkeit der Flocken relativ zur Kamera (m/s)
   uniform float uHalfH;     // halbe Bildhöhe in Pixeln
+  uniform vec2 uHalfV;      // halbe Bildgrösse in Pixeln
   varying float vAlpha;
+  varying vec2 vStreak;     // Streifen in Pixeln (Richtung * Länge)
+  varying float vSize;      // Durchmesser der Flocke in Pixeln
   void main() {
     float t = uTime;
     vec3 p = seed.xyz * uHalf;
@@ -62,6 +67,7 @@ const vertexShader = /* glsl */ `
     float ph = t * motion.y + motion.w;
     p.x += sin(ph) * motion.z + sin(ph * 2.3 + 1.7) * motion.z * 0.3;
     p.z += cos(ph * 0.8) * motion.z * 0.7;
+    p += uRush;
     // um die Kamera umbrechen (Box wandert mit)
     vec3 rel = mod(p - uCenter + uHalf, 2.0 * uHalf) - uHalf;
     vec3 world = uCenter + rel;
@@ -69,14 +75,25 @@ const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * mv;
     float dist = -mv.z;
     // Grösse in Pixeln (perspektivisch), nah nicht riesig, fern nicht kleiner als ~1 px
-    float px = seed.w * projectionMatrix[1][1] * uHalfH / max(dist, 0.1);
-    gl_PointSize = clamp(px, 1.5, 24.0);
+    float px = clamp(seed.w * projectionMatrix[1][1] * uHalfH / max(dist, 0.1), 1.5, 24.0);
+    // Bewegungsstreifen: wo die Flocke vor ~1/40 s im Bild war
+    vec3 back = world - (uRel + vec3(0.0, -motion.x, 0.0)) * 0.025;
+    vec4 cb = projectionMatrix * viewMatrix * vec4(back, 1.0);
+    vec2 a = gl_Position.xy / max(gl_Position.w, 0.01);
+    vec2 b = cb.xy / max(cb.w, 0.01);
+    vec2 st = (a - b) * uHalfV;
+    float len = length(st);
+    st *= min(len, 28.0) / max(len, 0.001);
+    vStreak = st;
+    vSize = px;
+    gl_PointSize = px + length(st);
     // Ausblenden: am Rand der Box, ganz nah vor der Kamera, winzige Punkte schwächer
     vec3 e = abs(rel) / uHalf;
     float edge = 1.0 - smoothstep(0.78, 1.0, max(max(e.x, e.y), e.z));
     float nearF = smoothstep(0.5, 2.2, dist);
     float tiny = clamp(px / 2.0, 0.4, 1.0);
-    vAlpha = edge * nearF * tiny;
+    // lange Streifen verteilen das Licht: etwas schwächer
+    vAlpha = edge * nearF * tiny / (1.0 + length(st) / max(px, 1.0) * 0.35);
   }`;
 
 const fragmentShader = /* glsl */ `
@@ -84,9 +101,24 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
   varying float vAlpha;
+  varying vec2 vStreak;
+  varying float vSize;
   void main() {
-    vec4 tex = texture2D(uMap, gl_PointCoord);
-    float a = tex.a * vAlpha * uOpacity;
+    float S = vSize + length(vStreak);
+    // Lage im Punkt (Pixel, Mitte = 0; y nach oben wie im Bild)
+    vec2 q = (gl_PointCoord - 0.5) * vec2(1.0, -1.0) * S;
+    float L = length(vStreak);
+    float tex;
+    if (L < 1.5) {
+      tex = texture2D(uMap, gl_PointCoord).a;
+    } else {
+      // Streifen: Abstand zur Strecke (Kapsel), weich auslaufend
+      vec2 h = vStreak * 0.5;
+      float t = clamp(dot(q + h, vStreak) / (L * L), 0.0, 1.0);
+      float dd = length(q + h - vStreak * t) / max(vSize * 0.5, 0.75);
+      tex = 1.0 - smoothstep(0.25, 1.0, dd);
+    }
+    float a = tex * vAlpha * uOpacity;
     if (a < 0.01) discard;
     gl_FragColor = vec4(uColor, a);
     #include <tonemapping_fragment>
@@ -122,7 +154,10 @@ export class Snow {
       uCenter: { value: new THREE.Vector3() },
       uHalf: { value: HALF.clone() },
       uWind: { value: new THREE.Vector2() },
+      uRush: { value: new THREE.Vector3() },
+      uRel: { value: new THREE.Vector3() },
       uHalfH: { value: 400 },
+      uHalfV: { value: new THREE.Vector2(640, 400) },
       uMap: { value: flakeTexture() },
       uColor: { value: new THREE.Color(1, 1, 1) },
       uOpacity: { value: 0.9 },
@@ -140,6 +175,9 @@ export class Snow {
     scene.add(this.points);
     this._wind = new THREE.Vector2();
     this._size = new THREE.Vector2();
+    this._rush = new THREE.Vector3();
+    this._camVel = new THREE.Vector3();
+    this._prevCenter = null;
   }
 
   setCount(n) {
@@ -172,6 +210,27 @@ export class Snow {
     if (Math.abs(this._wind.x) > 1e4) this._wind.x %= HALF.x * 2;
     if (Math.abs(this._wind.y) > 1e4) this._wind.y %= HALF.z * 2;
     u.uWind.value.copy(this._wind);
-    if (renderer) u.uHalfH.value = renderer.getDrawingBufferSize(this._size).y / 2;
+    // Fahrtwind: die Flocken kommen beim schnellen Fahren schneller entgegen
+    // (zusätzlich zur echten Relativbewegung, wie es sich auf Ski anfühlt)
+    if (this._prevCenter && dt > 0) {
+      const v = this._tmpV || (this._tmpV = new THREE.Vector3());
+      v.copy(center).sub(this._prevCenter).divideScalar(dt);
+      if (v.lengthSq() > 60 * 60) v.set(0, 0, 0);   // Schnitt/Respawn: kein Sprung
+      this._camVel.lerp(v, 1 - Math.exp(-dt * 8));
+    } else this._camVel.set(0, 0, 0);
+    (this._prevCenter || (this._prevCenter = new THREE.Vector3())).copy(center);
+    const RUSH = 0.7;   // 0.7 = 70 % schneller entgegen als die echte Fahrt
+    this._rush.addScaledVector(this._camVel, -RUSH * dt);
+    for (const k of ['x', 'y', 'z']) if (Math.abs(this._rush[k]) > 1e4) this._rush[k] %= HALF[k] * 2;
+    u.uRush.value.copy(this._rush);
+    // für die Streifen: Bewegung der Flocke relativ zur Kamera
+    u.uRel.value.copy(this._camVel).multiplyScalar(-(1 + RUSH));
+    u.uRel.value.x += wx;
+    u.uRel.value.z += wz;
+    if (renderer) {
+      renderer.getDrawingBufferSize(this._size);
+      u.uHalfH.value = this._size.y / 2;
+      u.uHalfV.value.set(this._size.x / 2, this._size.y / 2);
+    }
   }
 }
