@@ -1429,6 +1429,15 @@ export class Menu {
     const p = auth.signedIn ? auth.profile : null;
     const set = (sel, text) => { const el = this.root.querySelector(sel); if (el) el.textContent = text; };
 
+    // Level-Box auf Home
+    {
+      const L = levelInfo(p ? p.xp : 0);
+      set('#hub-level-num', String(p ? L.level : 1));
+      set('#hub-level-xp', !p ? 'Sign in to level up' : L.max ? 'Max level' : `${fmtXp(L.into)} / ${fmtXp(L.need)} XP`);
+      const fill = this.root.querySelector('#hub-level-fill');
+      if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
+    }
+
     // Untere Leiste
     const dockBtn = this.root.querySelector('.dock__account');
     dockBtn.classList.toggle('is-in', Boolean(p));
