@@ -455,10 +455,15 @@ async function boot() {
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
   let lockerAvatar = null;
+  let profAvatar = null;
   let keyArt = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
+    // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
+    profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
+    menu.friendsView.avatar = profAvatar;
+    profAvatar.setMood(MOODS[LINE.mood]);
     keyArt = new KeyArt(document.getElementById('loader-rider'));
     keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
@@ -512,7 +517,7 @@ async function boot() {
 
   selectLine = (id) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
-    for (const r of [keyArt, avatar, lockerAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
+    for (const r of [keyArt, avatar, lockerAvatar, profAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
@@ -763,6 +768,7 @@ async function boot() {
       else menuCam.update(dt, camera, elapsed);
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
+      if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
       focus = menuVillage ? menuVillage.focus : menuCam.focus;

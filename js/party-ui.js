@@ -263,7 +263,7 @@ export class PartyView {
     if (host) {
       const fr = this.friends;
       const rows = !fr ? '<li class="fr__empty mono">Loading friends …</li>'
-        : !fr.length ? '<li class="fr__empty mono">Add friends on the Friends page to invite them.</li>'
+        : !fr.length ? '<li class="fr__empty mono">Add friends with the friends button on Home to invite them.</li>'
           : fr.map((f) => {
             const inside = party.members.some((m) => m.id === f.id);
             const done = this.invited.has(f.id);

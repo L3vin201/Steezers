@@ -1860,3 +1860,167 @@ body.has-menu-bg .screen--builder {
    "… 's crew", "Step 1 of 4", "Beta" usw.) – Wunsch des Besitzers */
 .ui .acc__eyebrow,
 .ui .pt__top { display: none !important; }
+
+/* ==========================================================================
+   Freunde: Knopf oben rechts auf Home, hohe Liste darunter, Profilseite
+   ========================================================================== */
+.crew-btn {
+  position: absolute;
+  z-index: 6;
+  top: clamp(16px, 3.2vh, 30px);
+  right: calc(var(--gutter) * 1.5);
+  width: 50px;
+  height: 50px;
+  padding: 0 !important;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  color: #fff;
+  cursor: pointer;
+  transition: transform .2s var(--ease-out), box-shadow .2s ease;
+}
+.crew-btn::before { display: none !important; }
+.crew-btn:hover, .crew-btn:focus-visible, .crew-btn[aria-expanded="true"] { transform: translateY(-2px); box-shadow: var(--lift), 0 0 0 2px var(--signal); outline: none; }
+.crew-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.crew-btn__on, .crew-btn__req {
+  position: absolute;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid #12161f;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.crew-btn__on { right: -3px; bottom: -3px; background: #39d27f; color: #0b2414; }
+.crew-btn__req { right: -4px; top: -4px; background: var(--signal); color: #fff; }
+.crew-btn__on[hidden], .crew-btn__req[hidden] { display: none; }
+
+.crew-panel {
+  position: absolute;
+  z-index: 7;
+  top: calc(clamp(16px, 3.2vh, 30px) + 60px);
+  right: calc(var(--gutter) * 1.5);
+  bottom: 18px;
+  width: min(370px, calc(100vw - 2 * var(--gutter)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--dg-line);
+  border-radius: 18px;
+  background: rgba(14, 18, 28, .92);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  color: #fff;
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+}
+.crew-panel[hidden] { display: none; }
+.crew-panel.is-in { animation: crewPanelIn .22s var(--ease-out) both; }
+@keyframes crewPanelIn { from { opacity: 0; transform: translateY(-8px) scale(.98); transform-origin: top right; } }
+.crew-panel__head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 10px 20px; }
+.crew-panel__title { margin: 0; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.9rem; line-height: 1; text-transform: uppercase; }
+.crew-panel__count { flex: 1; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.crew-panel__close {
+  width: 32px; height: 32px; padding: 0 !important; display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 50%; background: transparent; color: #fff; font-size: 12px; cursor: pointer;
+}
+.crew-panel__close::before { display: none !important; }
+.crew-panel__close:hover, .crew-panel__close:focus-visible { background: #fff; color: #14171f; outline: none; }
+.crew-panel__gate { display: flex; flex-direction: column; gap: 14px; padding: 6px 20px 20px; }
+.crew-panel__gate[hidden], .crew-panel__body[hidden] { display: none; }
+.crew-panel__gate-text { margin: 0; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .8); }
+.crew-panel__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; scrollbar-width: thin; }
+.crew-panel__search { position: relative; display: block; margin: 0 4px 12px; }
+.crew-panel__search .field__input { width: 100%; }
+.crew-panel__label { display: block; margin: 14px 8px 6px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.crew-panel__empty { margin: 14px 8px; padding: 18px 14px; border: 1px dashed var(--dg-line); border-radius: 12px; font-size: 11px; line-height: 1.5; color: rgba(255, 255, 255, .7); }
+
+/* eine Zeile: Profilbild (grüner Punkt = online) · Name + Status · rechts Level/Knöpfe */
+.crew-row {
+  width: 100%;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px !important;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+.crew-row::before { display: none !important; }
+button.crew-row { cursor: pointer; transition: background .15s linear; }
+button.crew-row:hover, button.crew-row:focus-visible { background: rgba(255, 255, 255, .08); outline: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.crew-row + .crew-row { margin-top: 2px; }
+.crew-row__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.crew-row__text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.15rem; line-height: 1; text-transform: uppercase; }
+.crew-row__text .mono { font-size: 10px; letter-spacing: .06em; color: rgba(255, 255, 255, .6); }
+.crew-row.is-on .crew-row__text .mono { color: #39d27f; }
+.crew-row__lv { padding: 3px 7px 2px; border-radius: 999px; background: rgba(255, 255, 255, .1); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+.crew-row__btns { display: flex; gap: 6px; }
+.crew-row--req { background: rgba(255, 79, 31, .1); box-shadow: inset 3px 0 0 var(--signal); }
+.crew-av { position: relative; display: inline-flex; }
+.crew-av .fr-avatar { width: 40px; height: 40px; font-size: 1.2rem; }
+.crew-av.is-on::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #39d27f;
+  border: 2px solid #121722;
+}
+
+/* Profilseite: links Name, Level, Vergleich; rechts sein Fahrer */
+.screen--profile .prof {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 48px);
+  padding: 22px calc(var(--gutter) * 1.5) 18px;
+}
+.prof__left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.prof__head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.prof__back { margin-bottom: 4px; }
+.prof__name { margin: 0 !important; overflow-wrap: anywhere; }
+.prof__meta { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
+.prof__lv { padding: 3px 9px 2px; border-radius: 999px; background: var(--signal); color: #fff; font-weight: 700; }
+.prof__st.is-on { color: #39d27f; }
+.prof__st.is-on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #39d27f; vertical-align: middle; }
+.prof__vs { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.prof__actions { display: flex; gap: 8px; }
+.prof__rider { position: relative; min-height: 0; }
+.prof__rider canvas { display: block; width: 100%; height: calc(100% - 44px); cursor: grab; touch-action: none; }
+.prof__rider canvas:active { cursor: grabbing; }
+.prof__plate { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); }
+
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .crew-btn { width: 40px; height: 40px; top: 8px; right: calc(var(--gutter) + 4px); }
+  .crew-btn svg { width: 20px; height: 20px; }
+  .crew-panel { top: 56px; bottom: 8px; width: min(330px, calc(100vw - 2 * var(--gutter))); }
+  .crew-panel__title { font-size: 1.4rem; }
+  .crew-panel__head { padding: 10px 12px 6px 14px; }
+  .screen--profile .prof { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; padding: 8px var(--gutter) 6px; }
+  .prof__vs .vs-row { margin-bottom: 3px; }
+}
+.prof__plate { padding: 6px 16px; border-radius: 999px; background: var(--glass-dark); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--sticker); color: #fff; }
+/* Profil: dunkle Seite (Knöpfe hell auf dunkel wie überall) */
+.screen--profile { --ink: #f4f2ee; --snow: #161b27; --edge: var(--dg-line); color: #fff; }
+/* ausgeloggt: Liste nur so hoch wie der Inhalt */
+.crew-panel.is-gate { bottom: auto; }

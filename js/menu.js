@@ -91,7 +91,7 @@ export class Menu {
     this.sceneEl = document.getElementById('scene');
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
-    this.friendsView = new FriendsView(this.screens.friends, this);
+    this.friendsView = new FriendsView(this.screens.main, this.screens.profile, this);
     this.builderView = new BuilderView(this.screens.builder, this);
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
@@ -229,6 +229,8 @@ export class Menu {
     let screen = this.screens[name];
     // Park-Seite: Detailansicht/Rangliste offen → nur darin navigieren
     if (name === 'parks' && this.parksView && this.parksView.popupOpen) screen = screen.querySelector(this.parksView.board ? '#pk-board' : '#pk-detail');
+    // Freundesliste offen: Tastatur/Gamepad bleiben in der Liste
+    if (name === 'main' && this.friendsView && this.friendsView.isOpen) screen = screen.querySelector('#crew-panel');
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
@@ -259,6 +261,8 @@ export class Menu {
     if (this.inGame || this.busy || action === 'any') return;
 
     if (action === 'back') {
+      // Freundesliste auf Home offen: nur sie schliessen
+      if (this.current === 'main' && this.friendsView.isOpen) { audio.play('back'); this.friendsView.close(); return; }
       // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
@@ -457,7 +461,6 @@ export class Menu {
       case 'account':
       case 'news':
       case 'party':
-      case 'friends':
       case 'settings':
       case 'controls':
       case 'locker':
@@ -919,10 +922,10 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'friends' || name === 'party' || name === 'news' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' ? name : 'home';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'));
     if (name === 'party') this.partyView.refresh();
-    if (name === 'friends') this.friendsView.refresh();
+    if (name !== 'main' && this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();
     if (name === 'parks') this.parksView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
