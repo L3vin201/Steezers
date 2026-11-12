@@ -270,12 +270,14 @@ export class FriendsView {
       const bLead = them && (lowerIsBetter ? b < a : b > a);
       if (aLead) wa++;
       if (bLead) wb++;
-      return `<div class="vs-row">
-        <dt><span>${label}</span><span></span></dt>
-        <dd>
-          <span class="vs-bar vs-bar--me${aLead ? ' is-lead' : ''}"><i style="--w:${(a / max) * 100}%"></i><b>${fmt(a)}</b></span>
-          <span class="vs-bar vs-bar--them${bLead ? ' is-lead' : ''}"><i style="--w:${them ? (b / max) * 100 : 0}%"></i><b>${them ? fmt(b) : ''}</b></span>
-        </dd></div>`;
+      // Wert links (du) · Name der Statistik in der Mitte · Wert rechts (er);
+      // darunter ein dünner Balken von der Mitte nach aussen
+      return `<div class="cmp-row">
+        <b class="cmp-row__a${aLead ? ' is-lead' : ''}">${fmt(a)}</b>
+        <span class="cmp-row__label">${label}</span>
+        <b class="cmp-row__b${bLead ? ' is-lead' : ''}">${them ? fmt(b) : '–'}</b>
+        <span class="cmp-row__bar"><i class="cmp-row__me" style="--w:${(a / max) * 100}%"></i><i class="cmp-row__them" style="--w:${them ? (b / max) * 100 : 0}%"></i></span>
+      </div>`;
     }).join('');
     $('#vs-pts-me').textContent = wa;
     $('#vs-pts-them').textContent = wb;
