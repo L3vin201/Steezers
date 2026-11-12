@@ -132,6 +132,8 @@ export class Avatar {
     const lp = rig.arms.L.pole;
     const rp = rig.arms.R.pole;
     this._grip = lp.position.clone();   // Griff sitzt so in der Faust
+    this.skiLean = 0.2;    // Ski unten so weit ausserhalb der Faust (m) → lehnen zur Schulter
+    this.skiFace = 0.35;   // Oberseite leicht zur Kamera gedreht (zeigt die Ski)
     if (rp.parent) rp.parent.remove(rp);
     rig.arms.L.hand.add(rp);
     this.carryPoles = [lp, rp];
@@ -148,17 +150,25 @@ export class Avatar {
     const rig = this.rig;
     rig.root.updateMatrixWorld(true);
     const inv = this._m4.copy(rig.root.matrixWorld).invert();
-    // --- Ski: senkrecht, Spitzen oben, Enden auf dem Boden, Belag an Belag,
-    // die rechte Hand greift sie etwa in der Mitte
-    const hand = rig.arms.R.hand.getWorldPosition(this._v).applyMatrix4(inv);
+    // --- Ski: Belag an Belag, leicht schräg an die Schulter gelehnt, die
+    // rechte Faust umschliesst beide (gleicher Griffpunkt wie bei den Stöcken)
+    const grip = rig.arms.R.hand.localToWorld(this._v.copy(this._grip)).applyMatrix4(inv);
     const half = 0.85;
-    const out = 0.05;   // Ski stehen minimal ausserhalb der Hand
+    const tail = this._tail || (this._tail = new THREE.Vector3());
+    tail.set(grip.x + this.skiLean, 0.012, grip.z + 0.03);
+    const dir = this._dir || (this._dir = new THREE.Vector3());
+    dir.copy(grip).sub(tail).normalize();
+    const qTilt = this._qT || (this._qT = new THREE.Quaternion());
+    qTilt.setFromUnitVectors(_Y, dir);
     const qUp = this._q1.setFromAxisAngle(_X, Math.PI / 2);   // Spitze (−z) nach oben
     this.carrySkis.forEach((ski, i) => {
-      const sgn = i ? 1 : -1;
-      ski.quaternion.copy(this._q2.setFromAxisAngle(_Y, i ? Math.PI : 0)).multiply(qUp);
-      ski.position.set(hand.x + out, half + 0.01, hand.z + sgn * 0.028);
-      ski.updateMatrix();
+      // Belag an Belag: der eine Ski zeigt die Oberseite nach vorne, der andere nach hinten
+      const yaw = this.skiFace + (i ? Math.PI : 0);
+      ski.quaternion.copy(qTilt).multiply(this._q2.setFromAxisAngle(_Y, yaw)).multiply(qUp);
+      // Mitte des Ski entlang der Achse, je eine halbe Skidicke neben der Achse
+      const n = this._n || (this._n = new THREE.Vector3());
+      n.set(0, 0, 1).applyAxisAngle(_Y, this.skiFace).applyQuaternion(qTilt).multiplyScalar(i ? -0.022 : 0.022);
+      ski.position.copy(tail).addScaledVector(dir, half).add(n);
     });
     // --- Stöcke: beide senkrecht in der linken Hand, Spitzen auf dem Boden
     const hq = rig.arms.L.hand.getWorldQuaternion(this._q1).invert();
