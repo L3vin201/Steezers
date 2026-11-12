@@ -63,9 +63,11 @@ export const TUNING = {
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
-  spinAssist: 0.6,      // Landehilfe Spin: max. Nachdrehen kurz vor der Landung (rad/s) – sanft, kein Magnet
-  spinAssistRange: THREE.MathUtils.degToRad(30),
-  spinAlign: 24,        // Spin nach dem Loslassen: so weich läuft er auf die saubere Stellung aus (rad/s²)
+  spinAssist: 0.35,     // Landehilfe Spin: max. Nachdrehen kurz vor der Landung (rad/s) – nur ein Hauch
+  spinAssistRange: THREE.MathUtils.degToRad(20),
+  spinStop: 34,         // Loslassen: so stark bremst das Öffnen der Arme den Spin (rad/s²)
+  spinStopMin: 22,      // … höchstens so weich (sonst dreht er zu lange weiter)
+  spinStopMax: 60,      // … höchstens so hart (sonst wirkt es wie Einrasten)
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
@@ -2274,6 +2276,8 @@ export class Player {
     this.skid = 0;           // wie stark gerade gerutscht wird (0..1)
     this.visYaw = 0;
     this.visPitch = 0;
+    this._visYawVel = 0;
+    this._visPitchVel = 0;
     this.landSquash = 0;
     this.braking = 0;
     this.poling = false;
@@ -2859,26 +2863,28 @@ export class Player {
       const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -cap, cap);
       this.spinVel = approach(this.spinVel, want, T.stopAccel * (cap / T.spinMax) * dt);
     } else if (this.airTime > 0.06) {
-      // losgelassen: sofort automatisch für die Landung ausrichten – auf die
-      // nächste saubere Stellung in Drehrichtung (vorwärts oder switch), mit
-      // dem Schwung, den man noch hat. So schnell, dass es vor dem Aufsetzen
-      // sicher reicht (verbleibende Flugzeit eingerechnet).
-      // Nie schneller werden als die Drehung schon ist: weich auslaufen bis
-      // zur nächsten sauberen Stellung in Drehrichtung (kein Bremsen-und-wieder-
-      // Beschleunigen, wenn man kurz loslässt)
-      // weicher als bei Flips: der Spin läuft mit Schwung aus statt einzurasten
-      const a = T.spinAlign;
-      const dir = Math.sign(this.spinVel) || 0;
-      const ahead = this.spin + dir * (this.spinVel * this.spinVel) / (2 * a);
-      const goal = dir > 0 ? Math.ceil(ahead / Math.PI - 0.15) * Math.PI
-        : dir < 0 ? Math.floor(ahead / Math.PI + 0.15) * Math.PI
-          : Math.round(this.spin / Math.PI) * Math.PI;
-      // schneller nur, wenn die restliche Flugzeit sonst nicht reicht
-      // Nie schneller als die Drehung schon ist (früher bis 1.8× spinMax, wenn
-      // die Flugzeit knapp wurde – das gab plötzlich rasend schnelle Spins).
-      // Reicht es nicht ganz, landet man eben unterdreht und dreht am Boden gerade.
-      const cap = Math.max(Math.abs(this.spinVel), 2.5);
-      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, cap, 3.2), a * dt);
+      // Losgelassen: Arme öffnen bremst den Spin gleichmässig ab (kein
+      // Weiterdrehen mit vollem Tempo, kein Einrasten). Liegt eine saubere
+      // Stellung nahe dort, wo er von selbst stoppen würde, wird die Bremsung
+      // so angepasst, dass er genau dort zum Stehen kommt – sonst bleibt er
+      // einfach stehen, wo er ist (schief gelandet = kurz rutschen).
+      const v = this.spinVel;
+      const dir = Math.sign(v);
+      let acc = T.spinStop;
+      if (dir !== 0) {
+        const natural = this.spin + dir * (v * v) / (2 * T.spinStop);
+        const goal = Math.round(natural / Math.PI) * Math.PI;
+        const dist = (goal - this.spin) * dir;
+        if (dist > 0.02) {
+          const need = (v * v) / (2 * dist);
+          if (need >= T.spinStopMin && need <= T.spinStopMax) acc = need;
+        }
+        this.spinVel = approach(v, 0, acc * dt);
+      } else {
+        // steht fast: nur ganz sanft in eine nahe saubere Stellung gleiten
+        const off = Math.round(this.spin / Math.PI) * Math.PI - this.spin;
+        if (Math.abs(off) < 0.3) this.spinVel = THREE.MathUtils.clamp(off * 2, -0.5, 0.5);
+      }
     } else {
       this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
@@ -3025,6 +3031,10 @@ export class Player {
     this.heading = travel;
     this.visYaw = wrapAngle(yawDiff - (this.switch ? Math.PI : 0));
     this.visPitch = pitch;
+    // Restschwung mitnehmen: die Ski drehen beim Aufsetzen noch etwas weiter
+    // und federn dann weich in die Fahrtrichtung (statt gerade gezogen zu werden)
+    this._visYawVel = this.spinVel * 0.55;
+    this._visPitchVel = this.flipVel * 0.35;
 
     // Senkrechten Anteil schlucken (Beine federn), Tempo bleibt parallel
     this.vel.addScaledVector(n, -this.vel.dot(n));
@@ -3680,9 +3690,16 @@ export class Player {
     // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
     rig.pivot.position.copy(_footAlign.set(0, PIVOT_Y, 0).applyQuaternion(qAlign));
 
-    // schief gelandet: Ski drehen sichtbar (aber zügig) in die Fahrtrichtung
-    this.visYaw = damp(this.visYaw, 0, Math.abs(this.visYaw) > 0.4 ? 6.5 : 9, dt);
-    this.visPitch = damp(this.visPitch, 0, 9, dt);
+    // Ski/Körper federn weich in die Fahrtrichtung (gedämpfte Feder mit dem
+    // Restschwung der Drehung – kein Einrasten)
+    {
+      const w = Math.abs(this.visYaw) > 0.5 ? 7 : 9;
+      this._visYawVel = (this._visYawVel || 0) + (-w * w * this.visYaw - 2 * 0.95 * w * (this._visYawVel || 0)) * dt;
+      this.visYaw += this._visYawVel * dt;
+      const wp = 9;
+      this._visPitchVel = (this._visPitchVel || 0) + (-wp * wp * this.visPitch - 2 * 0.95 * wp * (this._visPitchVel || 0)) * dt;
+      this.visPitch += this._visPitchVel * dt;
+    }
 
     // Bremsen: Ski quer zur Fahrt (Hockey-Stop)
     const skidYaw = this.braking * 1.15 * (this.lean >= 0 ? 1 : -1);

@@ -117,6 +117,12 @@ const SCENES = {
     seq: [[0.5, C()]],
     shots: [[0.1, 'down'], [0.3, 'down'], [0.3, 'side'], [0.45, 'down']],
   },
+  // Pop-Spin vom Boden: A beim Pop, kurz halten, dann los – darf danach nicht mehr lange weiterdrehen
+  popspin: {
+    start: { d: 290, speed: 9, lane: 10 },
+    seq: [[0.4, C()], [0.5, C({ jump: true, steer: -1 })], [0.2, C({ steer: -1 })], [1.6, C()]],
+    shots: [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8].map((t) => [t, 'chase']),
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },
@@ -237,6 +243,14 @@ const SCENES = {
   }
   const maxSpin = Math.max(...log.map((r) => Math.abs(r.spinVel)));
   console.log(`Kamera: max. Drehtempo ${maxW.toFixed(0)}°/s, max. Sprung ${maxJ.toFixed(0)}°/s pro Bild; max. Spin-Tempo ${(maxSpin * 180 / Math.PI).toFixed(0)}°/s`);
+  // wie weit dreht es nach dem letzten Loslassen von A/D noch weiter (Grad)
+  {
+    let tRel = 0; let acc = 0;
+    for (const [dur, c] of S.seq) { acc += dur; if (c.steer) tRel = acc; }
+    const at = log.find((r) => r.t >= tRel - 1e-6);
+    const air = log.filter((r) => r.t >= tRel && r.state === 'air');
+    if (at && tRel && air.length) console.log(`Nach dem Loslassen weitergedreht: ${Math.abs((air[air.length - 1].spin - at.spin) * 180 / Math.PI).toFixed(0)}°`);
+  }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);
   if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
