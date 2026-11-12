@@ -37,6 +37,12 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
     shots: 'every:0.2:side',
   },
+  // gerader Sprung, von hinten: Balance in der Luft und Landung
+  air: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [2.0, C()]],
+    shots: [2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.3, 4.4, 4.6].map((t) => [t, 'back']),
+  },
   // Kicker mit 360 (A halten) und Mute-Grab
   spin: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -54,6 +60,12 @@ const SCENES = {
     start: { d: 345, speed: 9, lane: -11 },
     seq: [[5, C()]],
     shots: 'every:0.5:side',
+  },
+  // Eindrehen: Pop laden und dabei D halten (Bilder von oben und von hinten)
+  windup: {
+    start: { d: 290, speed: 10, lane: 10 },
+    seq: [[0.4, C()], [0.7, C({ jump: true, steer: 1 })], [0.6, C({ steer: 1 })]],
+    shots: [[0.35, 'top'], [1.05, 'top'], [1.05, 'back'], [1.05, 'front'], [1.25, 'back'], [1.45, 'back']],
   },
   // Pop auf der Piste
   ollie: {
@@ -127,6 +139,8 @@ const SCENES = {
           const P = p.pos.clone();
           const fwd = { x: -Math.sin(p.heading), z: -Math.cos(p.heading) };
           if (cam === 'side') { cam2.position.set(P.x - fwd.z * 5, P.y + 1.2, P.z + fwd.x * 5); cam2.lookAt(P.x, P.y + 0.9, P.z); }
+          else if (cam === 'top') { cam2.position.set(P.x - fwd.x * 0.5, P.y + 4.5, P.z - fwd.z * 0.5); cam2.lookAt(P.x, P.y + 0.8, P.z); }
+          else if (cam === 'back') { cam2.position.set(P.x - fwd.x * 3.6, P.y + 1.5, P.z - fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.9, P.z); }
           else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
           cam2.aspect = 640 / 480; cam2.updateProjectionMatrix();
           renderer.render(scene, cam2);

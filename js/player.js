@@ -109,6 +109,8 @@ const damp = (current, target, rate, dt) => current + (target - current) * (1 - 
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
+// weiches Rauschen (-1..1) aus drei Sinus mit krummen Frequenzen: lebendig, aber nie ruckartig
+const wobble = (t, seed, f = 1) => (Math.sin(t * 1.7 * f + seed) * 0.5 + Math.sin(t * 2.9 * f + seed * 2.3) * 0.32 + Math.sin(t * 4.6 * f + seed * 4.1) * 0.18);
 
 /**
  * Nächste saubere Stellung in Drehrichtung (Vielfaches von step).
@@ -2113,6 +2115,8 @@ const GRAB_IK = {
 
 // Fahrhaltung (Freestyle): Oberkörper-Neigung, Schulter vor (x) / ab (z),
 // Ellbogen, Stöcke
+// Eindrehen vor dem Pop: Schultern gegen die Drehrichtung (Vorzeichen der Torso-Drehung)
+const WIND_TWIST = 0.85;
 const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
@@ -2628,6 +2632,8 @@ export class Player {
 
     // --- Absprung aufladen
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
+    // Eindrehen (nur Darstellung): wie stark mit Richtung geladen wird
+    this._wind = damp(this._wind || 0, c.jump && Math.abs(c.steer) > 0.3 ? Math.sign(c.steer) : 0, 7, dt);
     const released = this.jumpHeld && !c.jump;
 
     // --- Bewegen
@@ -2732,6 +2738,10 @@ export class Player {
     (this._takeoffUp || (this._takeoffUp = new THREE.Vector3())).copy(this._smoothUp);
     (this._airUp || (this._airUp = new THREE.Vector3())).copy(this._smoothUp);
     this._load = 0;
+    // Eindreh-Winkel in die Luft mitnehmen (sonst springt der Körper beim Pop zurück)
+    this.visYaw += -(this._wind || 0) * ease(Math.max(this.charge, this._lastPopCharge || 0)) * 0.22;
+    this._wind = 0;
+    this._airSeed = Math.random() * 100;
     this.events.push({ type: 'takeoff', popped, d: this.d, switch: this.switch });
   }
 
@@ -2999,7 +3009,15 @@ export class Player {
     const pv = this._poseVel || (this._poseVel = {});
     pv.crouch = (pv.crouch || 0) + Math.min(7, 1.2 + impact * 0.45);
     pv.lean = (pv.lean || 0) + Math.min(3, impact * 0.18);
+    // Arme fangen den Stoss mit ab (gehen kurz nach vorne-unten)
+    pv.lsx = (pv.lsx || 0) + Math.min(4, 1 + impact * 0.3);
+    pv.rsx = (pv.rsx || 0) + Math.min(4, 1 + impact * 0.3);
     this._load = 0;
+    // Ausgleichen nach der Landung: je schiefer/härter, desto mehr rudern
+    // Arme und Oberkörper, bis der Fahrer wieder ruhig steht
+    this._landWob = Math.min(1, 0.18 + Math.max(0, sloppiness) * 0.8 + impact / 30);
+    this._landWobT = 0;
+    this._landWobSide = Math.sign(wrapAngle(offYaw * (yawDiff >= 0 ? 1 : -1))) || (Math.random() < 0.5 ? -1 : 1);
     this.events.push({ type: 'land', ...info, switch: this.switch, sloppiness: Math.max(0, sloppiness), impact });
   }
 
@@ -3266,6 +3284,10 @@ export class Player {
       this.braking = 0;
       this.poling = false;
       this.landSquash = 0.4;
+      // Beine schlucken das Aufsetzen auf der Rail (je schneller man fällt, desto mehr)
+      const pv = this._poseVel || (this._poseVel = {});
+      pv.crouch = (pv.crouch || 0) + Math.min(5, 1.5 + Math.max(0, -this.vel.y) * 0.4);
+      this._landWob = 0;
       this.events.push({ type: 'railOn', kind: r.kind, orient, spinIn });
       return true;
     }
@@ -3626,7 +3648,9 @@ export class Player {
 
     // Bremsen: Ski quer zur Fahrt (Hockey-Stop)
     const skidYaw = this.braking * 1.15 * (this.lean >= 0 ? 1 : -1);
-    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + (onRail ? this.railOrient : 0);
+    // Eindrehen beim Laden: Hüfte und Ski drehen schon etwas in die Drehrichtung
+    const windYaw = this.state === 'ground' ? -(this._wind || 0) * ease(this.charge) * 0.22 : 0;
+    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + (onRail ? this.railOrient : 0);
 
     const q = rig.pivot.quaternion;
     q.copy(qAlign);
@@ -3698,7 +3722,17 @@ export class Player {
       target.twist = -0.06 - this.braking * 0.5;
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
-      if (ch > 0.15 && Math.abs(c.steer) > 0.3) target.twist += -Math.sign(c.steer) * 0.5 * ch * (this.switch ? -1 : 1);
+      // Eindrehen: Schultern und Arme gegen die Drehrichtung aufziehen, Hüfte
+      // und Ski drehen schon leicht mit (siehe _windYaw) – beim Pop löst sich
+      // die Spannung in den Spin
+      // (Drehung um die Hochachse: gleiche Richtung vorwärts wie switch)
+      const wind = (this._wind || 0) * ch;
+      if (Math.abs(wind) > 0.01) {
+        target.twist += wind * WIND_TWIST;
+        target.lsx += wind * 0.45 * WIND_TWIST; target.rsx -= wind * 0.45 * WIND_TWIST;
+        target.lsz -= Math.abs(wind) * 0.2; target.rsz += Math.abs(wind) * 0.2;
+        target.crouch += Math.abs(wind) * 0.08;
+      }
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
       if (!tuck && Math.abs(this.lean) > 0.08) {
@@ -3739,7 +3773,7 @@ export class Player {
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
       // Schultern hängen der Drehung der Ski nach (Ober-/Unterkörper getrennt),
       // der Kopf schaut in die Kurve
-      const yr = (this._yawRate || 0) * (this.switch ? -1 : 1);
+      const yr = this._yawRate || 0;
       target.twist += THREE.MathUtils.clamp(-yr * 0.2, -0.38, 0.38);
       // Schnee-Vibration bei Tempo (sehr leicht, unregelmässig)
       const vib = Math.min(1, Math.max(0, this.speed - 4) / 14);
@@ -3753,6 +3787,22 @@ export class Player {
       const armK = THREE.MathUtils.clamp(leanL / 0.5, -1, 1);
       target.rsz += Math.max(0, armK) * 0.15;
       target.lsz -= Math.max(0, -armK) * 0.15;
+      // Ausgleichen nach der Landung (gedämpfte Schwingung)
+      if (this._landWob > 0) {
+        this._landWobT += dt;
+        const lt = this._landWobT;
+        const e = this._landWob * Math.exp(-lt * 3.2);
+        const sd = this._landWobSide || 1;
+        target.lsz -= e * 0.55; target.rsz += e * 0.55;
+        target.lsx += (0.25 + Math.sin(lt * 8.5) * 0.45) * e;
+        target.rsx += (0.25 + Math.sin(lt * 8.5 + 2.2) * 0.45) * e;
+        target.lel -= e * 0.2; target.rel -= e * 0.2;
+        target.roll += Math.sin(lt * 7) * e * 0.16 * sd;
+        target.legDiff += Math.sin(lt * 7 + 0.6) * e * 0.05 * sd;
+        target.lean += Math.sin(lt * 5.5 + 1) * e * 0.14;
+        target.twist += Math.sin(lt * 6.2) * e * 0.2 * sd;
+        if (e < 0.01) this._landWob = 0;
+      }
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
         const t = performance.now() / 1000;
@@ -3769,6 +3819,20 @@ export class Player {
       target.lean = 0.15 + this.railPress * 0.3;
       target.twist = -Math.sin(this.railOrient) * 0.7; // im Boardslide schaut der Oberkörper die Rail hinunter
       target.skiSplay = 0.04;
+      // Aufsetzen abfedern
+      target.crouch = Math.max(target.crouch, 0.5 + this.landSquash * 0.6);
+      // Balancieren: Arme arbeiten, Oberkörper und Knie korrigieren ständig ein wenig
+      const rt = this.railTime;
+      const sd = (this._airSeed || 0) + 3;
+      const bal = Math.min(1, rt * 4) * (1 - ease(this.charge) * 0.6);
+      target.lsx += wobble(rt, sd, 1.2) * 0.32 * bal;
+      target.rsx += wobble(rt, sd + 4.4, 1.2) * 0.32 * bal;
+      target.lsz -= Math.abs(wobble(rt, sd + 8.8, 0.9)) * 0.25 * bal;
+      target.rsz += Math.abs(wobble(rt, sd + 2.6, 0.9)) * 0.25 * bal;
+      target.roll = wobble(rt, sd + 6.1, 1.1) * 0.08 * bal;
+      target.headRoll = -target.roll * 0.5;
+      target.lean += wobble(rt, sd + 9.7, 0.8) * 0.06 * bal;
+      target.crouch += wobble(rt, sd + 12.3, 1.6) * 0.04 * bal;
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
       // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
@@ -3793,11 +3857,27 @@ export class Player {
       const calm = (1 - spinK) * (1 - Math.min(1, Math.abs(this.flipVel) / 2.5));
       if (calm > 0.01) {
         const t = this.airTime;
+        const sd = this._airSeed || 0;
         const sh = Math.sin(t * 2.6) * Math.min(1, t * 2.5);
         target.twist += sh * 0.22 * calm;
         target.edge = (target.edge || 0) - sh * 0.12 * calm;
-        target.lsx += Math.sin(t * 2.1 + 1.1) * 0.12 * calm;
-        target.rsx += Math.sin(t * 2.1 + 2.4) * 0.12 * calm;
+        // Balance in der Luft: Arme gleichen aus (heben, kreisen leicht),
+        // Knie arbeiten abwechselnd, Hüfte und Oberkörper korrigieren –
+        // nie zweimal gleich (Zufalls-Phase pro Sprung)
+        const k = calm * Math.min(1, t * 3);
+        const big = Math.min(1, 0.55 + t * 0.35);   // längere Flüge: mehr Ausgleich
+        target.lsx += (Math.sin(t * 2.1 + 1.1) * 0.12 + wobble(t, sd) * 0.42 * big) * k;
+        target.rsx += (Math.sin(t * 2.1 + 2.4) * 0.12 + wobble(t, sd + 7.3) * 0.42 * big) * k;
+        target.lsz -= (0.18 + Math.abs(wobble(t, sd + 3.1, 0.8)) * 0.4 * big) * k;
+        target.rsz += (0.18 + Math.abs(wobble(t, sd + 5.9, 0.8)) * 0.4 * big) * k;
+        target.lel += wobble(t, sd + 11.2, 1.3) * 0.25 * k;
+        target.rel += wobble(t, sd + 13.7, 1.3) * 0.25 * k;
+        target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 1.1) * 0.07 * k;
+        target.tuckLegs += wobble(t, sd + 19.9, 0.9) * 0.12 * k;
+        target.roll = (target.roll || 0) + wobble(t, sd + 23.3, 0.9) * 0.1 * k;
+        target.lean += wobble(t, sd + 29.1, 0.7) * 0.1 * k;
+        target.headRoll = (target.headRoll || 0) + wobble(t, sd + 31.7, 0.8) * 0.08 * k;
+        target.poleOff += wobble(t, sd + 37.3, 1.2) * 0.25 * k;
       }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
       // (weich eingeblendet statt ab einer Schwelle umgeschaltet)
