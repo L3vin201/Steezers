@@ -1855,3 +1855,8 @@ body.has-menu-bg .screen--builder {
   .nw-rel__text { font-size: 12px; }
   .nw-rel::after { font-size: 150px; bottom: -22%; }
 }
+
+/* Keine kleinen Etiketten mehr über den Seitentiteln ("What's new",
+   "… 's crew", "Step 1 of 4", "Beta" usw.) – Wunsch des Besitzers */
+.ui .acc__eyebrow,
+.ui .pt__top { display: none !important; }
