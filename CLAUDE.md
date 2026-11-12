@@ -41,6 +41,11 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
   nur, wenn der Besitzer es sagt (nachdem er auf dem Test-Link getestet hat).
   Zum Release gehört ein Eintrag in den News (Updates / Bug fixes in
   `js/news.js`), Text vorher mit dem Besitzer abstimmen.
+  Reihenfolge beim Release: (1) News-Text vorschlagen und bestätigen lassen,
+  (2) PR mit dem News-Eintrag auf `dev`, (3) Release-PR `dev` → `main`.
+  Dem Besitzer sagen: zuerst (2) mergen, dann (3).
+- Vor jedem Commit prüfen, ob der letzte PR schon gemergt ist (sonst landet
+  der Commit im offenen PR → dann dessen Titel/Text anpassen).
 - Achtung Datenbank: Test-Link und Live-Spiel nutzen **dieselbe**
   Supabase-Datenbank. Änderungen an `supabase/schema.sql` wirken sofort auf
   alle Spieler, sobald sie in Supabase ausgeführt werden. Darum nur Änderungen,

@@ -44,10 +44,15 @@ function softFloor(radius) {
   return g;
 }
 
+const _X = new THREE.Vector3(1, 0, 0);
+const _Y = new THREE.Vector3(0, 1, 0);
+
 export class Avatar {
   /** dist: Kameraabstand (kleiner = Fahrer grösser im Bild) */
-  constructor(canvas, { dist = 5.2 } = {}) {
+  constructor(canvas, { dist = 5.2, carry = false } = {}) {
     this.canvas = canvas;
+    // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
+    this.carry = carry;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -96,6 +101,7 @@ export class Avatar {
     outfit.subscribe((o) => applyOutfit(this.rig, o));
     this.scene.add(this.rig.root);
     this.pose = { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 };
+    if (carry) this._setupCarry();
 
     // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
     this.homeYaw = Math.PI - 0.45;
@@ -106,6 +112,69 @@ export class Avatar {
     this._bindDrag();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /**
+   * Ski abschnallen: beide Ski senkrecht in die rechte Hand (Enden auf dem
+   * Boden), beide Stöcke in die linke Hand. Lage wird jedes Bild nach der
+   * Pose gesetzt (_placeCarry), damit alles in der Hand bleibt.
+   */
+  _setupCarry() {
+    const rig = this.rig;
+    this.carrySkis = ['L', 'R'].map((S) => {
+      const ski = rig.legs[S].ski;
+      if (ski.parent) ski.parent.remove(ski);
+      rig.root.add(ski);
+      if (rig.legs[S].skiBend) rig.legs[S].skiBend.value.x = rig.legs[S].skiBend.value.y = 0;
+      return ski;
+    });
+    // rechter Stock in die linke Hand, direkt neben den linken
+    const lp = rig.arms.L.pole;
+    const rp = rig.arms.R.pole;
+    this._grip = lp.position.clone();   // Griff sitzt so in der Faust
+    if (rp.parent) rp.parent.remove(rp);
+    rig.arms.L.hand.add(rp);
+    this.carryPoles = [lp, rp];
+    // Pose: aufrecht in den Schuhen; links Ellbogen ~90° (Stöcke), rechts
+    // Arm leicht seitlich (Ski stehen neben dem Fahrer)
+    Object.assign(this.pose, { crouch: 0.05, lean: 0, lsx: 0.22, lsz: -0.2, lel: 0.75, rsx: 0.12, rsz: 0.36, rel: 0.45, poleOff: 0 });
+    this._m4 = new THREE.Matrix4();
+    this._v = new THREE.Vector3();
+    this._q1 = new THREE.Quaternion();
+    this._q2 = new THREE.Quaternion();
+  }
+
+  _placeCarry() {
+    const rig = this.rig;
+    rig.root.updateMatrixWorld(true);
+    const inv = this._m4.copy(rig.root.matrixWorld).invert();
+    // --- Ski: senkrecht, Spitzen oben, Enden auf dem Boden, Belag an Belag,
+    // die rechte Hand greift sie etwa in der Mitte
+    const hand = rig.arms.R.hand.getWorldPosition(this._v).applyMatrix4(inv);
+    const half = 0.85;
+    const out = 0.05;   // Ski stehen minimal ausserhalb der Hand
+    const qUp = this._q1.setFromAxisAngle(_X, Math.PI / 2);   // Spitze (−z) nach oben
+    this.carrySkis.forEach((ski, i) => {
+      const sgn = i ? 1 : -1;
+      ski.quaternion.copy(this._q2.setFromAxisAngle(_Y, i ? Math.PI : 0)).multiply(qUp);
+      ski.position.set(hand.x + out, half + 0.01, hand.z + sgn * 0.028);
+      ski.updateMatrix();
+    });
+    // --- Stöcke: beide senkrecht in der linken Hand, Spitzen auf dem Boden
+    const hq = rig.arms.L.hand.getWorldQuaternion(this._q1).invert();
+    const rq = rig.root.getWorldQuaternion(this._q2);
+    const tipY = rig.poleTip ?? -1.1;
+    this.carryPoles.forEach((pole, i) => {
+      pole.quaternion.copy(hq).multiply(rq);
+      pole.position.copy(this._grip);
+      if (i) pole.position.x += 0.035;
+      // durch die Hand rutschen lassen, bis die Spitze auf dem Boden steht
+      pole.updateMatrixWorld(true);
+      const tip = this._v.set(0, tipY, 0).applyMatrix4(pole.matrixWorld);
+      const dy = THREE.MathUtils.clamp(0.012 - tip.y, -0.3, 0.3);
+      const up = new THREE.Vector3(0, dy, 0).applyQuaternion(hq.clone().multiply(rq));
+      pole.position.add(up);
+    });
   }
 
   /** Licht an die Stimmung des gewählten Parks anpassen (sanft, Fahrer bleibt gut lesbar) */
@@ -170,9 +239,13 @@ export class Avatar {
     applyPose(this.rig, p);
     this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
-    // Stockspitzen auf dem Podest aufsetzen, nicht hineinstecken (Oberkante y = 0)
-    polesBesideSkis(this.rig, 0.3);
-    keepPolesAbove(this.rig, 0.012);
+    if (this.carry) {
+      this._placeCarry();
+    } else {
+      // Stockspitzen auf dem Podest aufsetzen, nicht hineinstecken (Oberkante y = 0)
+      polesBesideSkis(this.rig, 0.3);
+      keepPolesAbove(this.rig, 0.012);
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
