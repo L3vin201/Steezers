@@ -243,7 +243,8 @@ const SCENES = {
         const q = p._pose;
         const cd = camera.getWorldDirection(new camera.position.constructor());
         return { cx: +camera.position.x.toFixed(3), cy: +camera.position.y.toFixed(3), cz: +camera.position.z.toFixed(3), cdx: cd.x, cdy: cd.y, cdz: cd.z,
-          spinVel: +p.spinVel.toFixed(2), state: p.state, ny: p.normal.y, nz: p.normal.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+          spinVel: +p.spinVel.toFixed(2), state: p.state, ny: p.normal.y, nz: p.normal.z,
+          rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
       t += DT;
@@ -299,6 +300,17 @@ const SCENES = {
     const at = log.find((r) => r.t >= tRel - 1e-6);
     const air = log.filter((r) => r.t >= tRel && r.state === 'air');
     if (at && tRel && air.length) console.log(`Nach dem Loslassen weitergedreht: ${Math.abs((air[air.length - 1].spin - at.spin) * 180 / Math.PI).toFixed(0)}°`);
+  }
+  // Sprünge der Figur: Bewegung pro Bild minus das, was das Tempo erklärt
+  {
+    let worst = 0; let at = 0;
+    for (let i = 1; i < log.length; i++) {
+      const a = log[i - 1]; const b = log[i];
+      const dx = b.rx - a.rx - b.vx * DT; const dy = b.ry - a.ry - b.vyy * DT; const dz = b.rz - a.rz - b.vz * DT;
+      const j = Math.hypot(dx, dy, dz);
+      if (j > worst && b.state === a.state) { worst = j; at = b.t; }
+    }
+    console.log(`Figur: grösster Sprung pro Bild ${(worst * 100).toFixed(1)} cm (bei t=${at})`);
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);
