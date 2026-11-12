@@ -1259,21 +1259,29 @@ function recolorMaterial(mat, mask) {
         // Gesicht ohne Halstuch: Haut, darauf ein ruhiger Mund und ein Hauch
         // Schatten unter Nase und Kinn (Ruhelage: Modell schaut nach +z)
         vec3 faceSkin(vec3 skin, vec3 hood, vec3 p) {
-          vec3 c = skin;
+          // Die Fläche ist die Form des Halstuchs (breit): nur ein schmales Oval
+          // in der Mitte ist Gesicht, aussen dunkle Sturmhauben-/Haar-Zone
           float ax = abs(p.x);
           float front = smoothstep(0.06, 0.12, p.z);
-          // Rundung: zu den Seiten etwas dunkler
-          c *= 1.0 - 0.18 * smoothstep(0.03, 0.08, ax);
-          // kleiner, weicher Mund, leicht lächelnd
-          float my = 1.401 + ax * ax * 4.0;
-          float w = 1.0 - smoothstep(0.016, 0.021, ax);
-          float lip = w * (1.0 - smoothstep(0.002, 0.004, abs(p.y - my)));
-          c = mix(c, skin * vec3(0.66, 0.42, 0.4), lip * front);
-          // die Halstuch-Form ist breiter als ein Gesicht: zum Rand hin weich
-          // abgedunkelt (Schatten), damit das Gesicht schmaler wirkt – ohne Rand
-          // nur seitlich und unten – oben an der Brille kein Schatten (sonst wirkt es wie ein Einschnitt)
-          float ov = length(vec2(p.x / 0.085, min(0.0, p.y - 1.41) / 0.05));
-          c *= mix(1.0, 0.68, smoothstep(0.75, 1.35, ov));
+          // Ei-Form: oben breit bis unter die Brille (kein Rand dort), zum Kinn schmal
+          vec2 q = vec2(p.x / 0.09, 0.0);
+          vec3 c = skin;
+          // Rundung: Wangen zur Seite dunkler, Kinn unten etwas Schatten
+          // ganz sanfte Rundung zur Seite (kein dunkler Rand)
+          c *= 1.0 - 0.06 * smoothstep(0.5, 1.0, abs(q.x));
+          // Nase: kleiner Schatten unter der Spitze, Glanzpunkt darüber
+          float nose = exp(-pow((p.x) / 0.014, 2.0) - pow((p.y - 1.417) / 0.008, 2.0));
+          float noseHi = exp(-pow((p.x) / 0.007, 2.0) - pow((p.y - 1.426) / 0.007, 2.0));
+          c *= 1.0 - 0.08 * nose * front;
+          c += skin * 0.12 * noseHi * front;
+          // leicht gerötete Wangen (kalt)
+          float cheek = exp(-pow((ax - 0.034) / 0.014, 2.0) - pow((p.y - 1.412) / 0.012, 2.0));
+          c = mix(c, c * vec3(1.06, 0.88, 0.86), 0.55 * cheek * front);
+          // Mund: deutlicher, leicht lächelnd
+          float my = 1.394 + ax * ax * 5.0;
+          float w = 1.0 - smoothstep(0.019, 0.025, ax);
+          float lip = w * (1.0 - smoothstep(0.0025, 0.0055, abs(p.y - my)));
+          c = mix(c, skin * vec3(0.5, 0.28, 0.27), lip * front);
           return c;
         }
         varying vec3 vBind;
