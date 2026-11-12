@@ -31,3 +31,5 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
   Pull Request auf `main` erstellen** (nicht erst nachfragen).
 - Gameplay-Änderungen mit dem Test-Fahrer prüfen
   (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
+- Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
+  CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
