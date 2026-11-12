@@ -6,6 +6,7 @@
 // ==========================================================================
 
 import { renderNews, newsAction } from './news.js';
+import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
@@ -167,13 +168,20 @@ export class Menu {
     st.setProperty('--mood-b', mood.ui.b);
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
+    // Park-Karte auf Home: echtes Foto aus dem Park statt gezeichneter Berge
+    const card = this.root.querySelector('.card--park');
+    if (card) {
+      const photo = line.photo || parkPhoto(line.id);
+      card.classList.toggle('has-photo', !!photo);
+      card.style.setProperty("--park-photo", photo ? `url("${new URL(photo, location.href).href}")` : "none");
+    }
 
     const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
     set('#hub-park-num', numLabel);
     set('#hub-park-mood', mood.label);
     set('#hub-park-name', line.name);
     set('#hub-park-info', `${line.style} · ${line.features.length} features`);
-    set('#hub-ride-sub', `${line.name} · ${mood.label}`);
+    set('#hub-ride-sub', 'Pick your park');
     set('.js-line-name', line.name);
 
     set('#map-num', numLabel);
@@ -398,7 +406,8 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        this.startGame();
+        // Drop in: zuerst den Park wählen (Ride auf dem Polaroid fährt los)
+        this.openParks();
         break;
       case 'locked':
         this._deny(el);
@@ -1318,6 +1327,15 @@ export class Menu {
     stats.subscribe(() => this._renderAccount());
     // neues Outfit → Profilbild im Dock gleich mitziehen
     outfit.subscribe(() => { if (auth.signedIn) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids); });
+    // Locker-Karte auf Home in der Farbe der eigenen Jacke
+    const jacketTint = () => {
+      const card = this.root.querySelector('.card--locker');
+      const o = outfit.get();
+      const c = o && o.jacket && typeof o.jacket.color === 'number' ? o.jacket.color : 0x2a2f3a;
+      if (card) card.style.setProperty('--jacket', `#${c.toString(16).padStart(6, '0')}`);
+    };
+    outfit.subscribe(jacketTint);
+    jacketTint();
     this._renderAccount();
   }
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261113c"></script>
+  <script src="js/domain.js?v=20261113s"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -94,13 +94,13 @@
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261113c">
-  <link rel="stylesheet" href="css/hud.css?v=20261113c">
-  <link rel="stylesheet" href="css/theme.css?v=20261113c">
+  <link rel="stylesheet" href="css/menu.css?v=20261113s">
+  <link rel="stylesheet" href="css/hud.css?v=20261113s">
+  <link rel="stylesheet" href="css/theme.css?v=20261113s">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -190,6 +190,7 @@
           <span class="brand__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
         </h1>
         <span class="brand__meta mono">v0.5 Beta · Season 26/27</span>
+        <span class="hand hand--season" aria-hidden="true">season 26/27</span>
       </header>
 
       <!-- Freunde: Knopf oben rechts, öffnet die Liste (Anfragen, Suche, Freunde) -->
@@ -255,6 +256,7 @@
         <button class="menu__item card card--ride" data-action="drive" style="--i:3">
           <span class="card__title">Drop in</span>
           <span class="card__meta mono"><span id="hub-ride-sub">Ridgeline · Day</span> <span class="keycap">Enter</span></span>
+          <span class="hand hand--send" aria-hidden="true">send it!</span>
         </button>
 
         <div class="hub__chips">
@@ -772,6 +774,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261113c"></script>
+  <script type="module" src="js/main.js?v=20261113s"></script>
 </body>
 </html>
