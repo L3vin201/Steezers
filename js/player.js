@@ -3243,7 +3243,10 @@ export class Player {
     }
 
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
-    if (this.pos.y <= h && this.vel.y <= 0.5) this._land(h, this._n);
+    // Landen, sobald man den Boden erreicht und sich in ihn hinein bewegt –
+    // gemessen an seiner Neigung: auf einer Kicker-Rampe steigt man noch (vel.y > 0),
+    // bewegt sich aber trotzdem in die Rampe hinein (sonst fliegt man durch sie)
+    if (this.pos.y <= h && (this.vel.y <= 0.5 || this.vel.dot(this._n) < 0.3)) this._land(h, this._n);
   }
 
   _land(h, n) {
@@ -4428,7 +4431,8 @@ export class Player {
           const y = B4.x * uF * uF + B4.y * uB * uB;
           _skiPt.set(0, y, zg);
           if (ski0) _skiPt.applyMatrix4(ski0.matrixWorld); else _skiPt.applyMatrix4(leg.ski.matrixWorld);
-          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y);
+          // echter Boden (Gelände UND Kicker/Boxen), nicht nur das Gelände
+          need = Math.max(need, this.groundAt(_skiPt.x, _skiPt.z, Math.max(_skiPt.y, this.pos.y), this._tmp2) - _skiPt.y);
         }
       }
       if (Number.isFinite(need)) {
