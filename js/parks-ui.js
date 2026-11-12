@@ -53,6 +53,7 @@ export class ParksView {
     window.addEventListener('resize', () => { if (!this.el.hidden) this._drawPreviews(); });
   }
 
+
   $(sel) { return this.el.querySelector(sel); }
 
   /** Seite öffnen (vom Menü). opts.tab, opts.pick = { title, onPick } */
@@ -154,28 +155,38 @@ export class ParksView {
 
   _cardHtml(it, on, i) {
     const d = it.def;
-    const m = MOODS[d.mood] || MOODS.day;
-    const c = featureCounts(d);
     const best = loadBest(d.id);
+    // Schwierigkeit als Pistenfarbe
+    const lv = String(d.level || '').toLowerCase();
+    const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+    const m = MOODS[d.mood] || MOODS.day;
+    // Polaroid: leicht schief, abwechselnd Klebeband oder Pinnnadel
+    const tilt = [-2.6, 2.2, -1.4, 3, -3, 1.6][i % 6];
+    const hold = i % 3 === 1 ? '<span class="pol__pin" aria-hidden="true"></span>' : `<span class="pol__tape" style="--tr:${[-4, 5, -2][i % 3]}deg" aria-hidden="true"></span>`;
+    const photo = d.photo
+      ? `<img class="pol__img" src="${esc(d.photo)}" alt="" loading="lazy" decoding="async">`
+      : `<canvas class="pol__img pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
     const btns = this.pick
-      ? (on ? '<span class="chip chip--small pk-sel mono">Current</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
-      : `<button class="menu__item chip chip--small${on ? ' is-on' : ''}" data-action="pk-select" data-id="${esc(it.id)}">${on ? 'Selected' : 'Select'}</button>
-         <button class="menu__item chip chip--small chip--ok" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+      ? (on ? '<span class="pol__cur mono">Current</span>' : `<button class="menu__item pol__btn pol__btn--go" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
+      : `${on ? '<span class="pol__cur mono">Selected</span>' : `<button class="menu__item pol__btn" data-action="pk-select" data-id="${esc(it.id)}">Select</button>`}
+         <button class="menu__item pol__btn pol__btn--go" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+    const by = it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`;
     return `
-      <article class="cm-card pk-card${on ? ' is-on' : ''}" style="--a:${m.ui.a};--b:${m.ui.b};--i:${Math.min(i, 12)}">
-        <button class="menu__item pk-card__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
-          <canvas class="cm-card__prev pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>
-          <span class="pk-card__badge mono">${this._kind(it)}</span>
-          ${best ? `<span class="pk-card__best mono">Best ${num(best)}</span>` : ''}
+      <article class="pol${on ? ' is-on' : ''}${it.official ? '' : ' pol--small'}" style="--tilt:${tilt}deg;--i:${Math.min(i, 12)}">
+        ${hold}
+        <button class="menu__item pol__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
+          ${photo}
+          ${it.official ? `<span class="pol__num mono">Park ${esc(d.num)}</span>` : ''}
         </button>
-        <div class="cm-card__info">
-          <b class="cm-card__name">${esc(d.name)}</b>
-          <span class="cm-card__meta mono">${esc(d.style)} · ${esc(d.level || '')} · ${d.finish} m${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
-          <span class="cm-card__tags mono"><i>${esc(m.label)}</i>${c.kickers ? `<i>${plural(c.kickers, 'kicker')}</i>` : ''}${c.rails + c.tubes ? `<i>${plural(c.rails + c.tubes, 'rail')}</i>` : ''}${c.boxes ? `<i>${plural(c.boxes, 'box')}</i>`.replace('boxs', 'boxes') : ''}</span>
+        <div class="pol__cap">
+          <b class="pol__name">${esc(d.name)}</b>
+          ${best ? `<span class="pol__best">Best ${num(best)}</span>` : ''}
+          ${by}
+          <span class="pol__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m · ${esc(m.label)}${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
         </div>
-        <div class="cm-card__btns">
-          <button class="menu__item chip chip--small pk-trophy" data-action="pk-board" data-id="${esc(it.id)}" aria-label="Leaderboard" title="Leaderboard">${TROPHY}</button>
-          <span class="pk-card__gap"></span>
+        <div class="pol__btns">
+          <button class="menu__item pol__btn pol__trophy" data-action="pk-board" data-id="${esc(it.id)}" aria-label="Leaderboard" title="Leaderboard">${TROPHY}</button>
+          <span class="pol__gap"></span>
           ${btns}
         </div>
       </article>`;
@@ -323,7 +334,7 @@ export class ParksView {
     this.$('#pk-detail').hidden = true;
     this.$('#pk-board').hidden = true;
     if (had && !silent) {
-      const first = this.$('#pk-grid .pk-card.is-on .pk-card__open') || this.$('#pk-grid .pk-card__open');
+      const first = this.$('#pk-grid .pol.is-on .pol__open') || this.$('#pk-grid .pol__open');
       if (first) first.focus({ preventScroll: true });
     }
   }

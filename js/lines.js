@@ -143,6 +143,7 @@ export const LINES = [
     // Baumstämme, verschiedene Rails (auch Rail-zu-Rail), Kicker, Deck-Finale.
     // Spuren: links x ≈ -5, Mitte 0, rechts x ≈ 5
     id: 'timberline',
+    photo: 'assets/parks/timberline.jpg',   // Foto für die Park-Wand
     num: '01',
     name: 'Timberline',
     mood: 'sunrise',
@@ -200,6 +201,7 @@ export const LINES = [
     // Warm-up, drei Lines nach Schwierigkeit (blau/rot/schwarz), Step-down,
     // zwei Mega-Kicker und der Giant als Big Air vor dem Ziel
     id: 'skyline',
+    photo: 'assets/parks/skyline.jpg',   // Foto für die Park-Wand
     num: '02',
     name: 'Skyline',
     mood: 'sunset',
