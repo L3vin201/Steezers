@@ -6,6 +6,7 @@
 // ==========================================================================
 
 import { renderNews, newsAction } from './news.js';
+import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
@@ -167,6 +168,13 @@ export class Menu {
     st.setProperty('--mood-b', mood.ui.b);
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
+    // Park-Karte auf Home: echtes Foto aus dem Park statt gezeichneter Berge
+    const card = this.root.querySelector('.card--park');
+    if (card) {
+      const photo = line.photo || parkPhoto(line.id);
+      card.classList.toggle('has-photo', !!photo);
+      card.style.setProperty("--park-photo", photo ? `url("${new URL(photo, location.href).href}")` : "none");
+    }
 
     const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
     set('#hub-park-num', numLabel);

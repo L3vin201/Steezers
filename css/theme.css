@@ -2283,3 +2283,68 @@ canvas.pol__img { background: #e9edf3; }
   .pk-note__label { font-size: 16px; }
   .pk-note__ride { font-size: 1.1rem; padding: 8px 12px !important; }
 }
+
+/* ==========================================================================
+   Weniger "KI-Look": Nebentexte in einer ruhigen Schrift, normale
+   Schreibweise statt winziger GROSSBUCHSTABEN mit weiter Sperrung.
+   Kurze Etiketten (Tags, Nummern) bleiben in Grossbuchstaben.
+   ========================================================================== */
+:root { --f-text: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.screen .mono,
+.dock .mono,
+.crew-panel .mono,
+.screen [class*="__meta"],
+.screen [class*="__label"],
+.screen [class*="__eyebrow"] {
+  font-family: var(--f-text) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 400;
+}
+/* kurze Etiketten bleiben klein und gross geschrieben */
+.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge,
+.screen .crew-btn__on, .screen .crew-btn__req, .screen .prof__lv,
+.screen .nw-post__meta b, .screen .dock__soon, .screen .pk-card__badge {
+  font-family: var(--f-mono) !important;
+  text-transform: uppercase !important;
+  letter-spacing: .06em !important;
+}
+/* etwas grösser, damit es gut lesbar bleibt */
+.screen .card__meta, .screen .card__sub { font-size: 13px !important; }
+/* Park-Karte auf Home: Foto aus dem Park, unten abgedunkelt für die Schrift */
+.screen--main .card--park.has-photo {
+  background:
+    linear-gradient(180deg, rgba(10, 12, 20, .15) 0%, rgba(10, 12, 20, .25) 45%, rgba(10, 12, 20, .78) 100%),
+    var(--park-photo) center 40% / cover !important;
+}
+.screen--main .card--park.has-photo .card__scene { display: none; }
+.screen--main .card--park.has-photo .card__meta { color: rgba(255, 255, 255, .88); }
+/* Hauptknopf: kein Leuchten, nur ein normaler Schatten */
+.screen--main .card--ride { box-shadow: var(--lift) !important; background: #f2531f !important; }
+.screen--main .card--ride:hover, .screen--main .card--ride:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+/* Tastenhinweis im Knopf: schlicht, ohne Kasten */
+.screen--main .card--ride .keycap { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 0 0 6px !important; opacity: .7; font-family: var(--f-text) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
+/* "Soon" in der Leiste ohne Kasten */
+.dock__soon { border: 0 !important; background: none !important; padding: 0 !important; opacity: .55; }
+/* Fliesstext (Sätze) nie in Schreibmaschinen-Schrift */
+.screen p,
+.screen .nw-notes__text, .screen .nw-notes li, .screen .nw-fixes li, .screen .nw-post__text,
+.screen .nw-advent__text, .screen .nw-rel__text, .screen .acc__lead, .screen .perks li,
+.screen .crew-panel__gate-text, .screen .crew-row__text .mono, .screen .vs__foot,
+.screen .pk-note__desc, .screen .pk-rank li.pk-rank__empty, .screen .field__input, .screen .acc__msg {
+  font-family: var(--f-text) !important;
+  letter-spacing: 0 !important;
+}
+.screen .nw-notes li, .screen .nw-fixes li { font-size: 15px; }
+.screen .acc__lead { font-size: 14px; line-height: 1.5; }
+/* Nebentexte nie winzig */
+.screen .mono, .screen [class*="__meta"], .screen [class*="__label"], .dock .mono { font-size: 12px !important; }
+.screen .card__meta { font-size: 13px !important; }
+/* Einstellungen: Zeilen-Titel bleiben in der grossen Spiel-Schrift */
+.screen .row__label { font-family: var(--f-display) !important; text-transform: uppercase !important; font-size: clamp(1.2rem, min(1.9vw, 3.6vh), 1.9rem) !important; }
+.screen .row--minor .row__label { font-size: clamp(1rem, min(1.5vw, 3vh), 1.5rem) !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen .mono, .screen [class*="__meta"], .screen [class*="__label"], .dock .mono, .screen .card__meta { font-size: 11px !important; }
+  .screen .row__label { font-size: 1.1rem !important; }
+}
+.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge, .screen .crew-btn__on, .screen .crew-btn__req, .screen .nw-post__meta b { font-size: 10px !important; }
