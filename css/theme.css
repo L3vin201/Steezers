@@ -1376,3 +1376,88 @@ body.has-menu-bg .screen--builder {
 .perks li { background: transparent !important; box-shadow: none !important; }
 .perks b,
 .perks li.is-on b { background: transparent !important; color: var(--signal) !important; }
+
+/* ==========================================================================
+   News: drei Tabs (Announcements, Updates, Bug fixes)
+   Gleiche dunkle Glas-Karten wie die Posts, Orange als Akzent.
+   ========================================================================== */
+.nw .cm__head { align-items: flex-end; width: 100%; max-width: 900px; padding-right: 12px; }
+.nw__tabs { margin: 0; }
+.nw__feed { gap: 16px; }
+
+.nw-notes,
+.nw-fixes {
+  flex: none;
+  border: 1px solid var(--dg-line);
+  border-radius: 14px;
+  background: var(--dg-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: var(--lift);
+  color: #f4f2ee;
+}
+.nw-notes { padding: 18px 22px 20px; }
+.nw-notes.is-latest { border-top: 4px solid var(--signal); }
+.nw-notes__title {
+  margin: 8px 0 4px;
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-style: italic;
+  font-size: clamp(24px, 2.8vw, 34px);
+  line-height: .95;
+  text-transform: uppercase;
+}
+.nw-notes__text { margin: 0; max-width: 62ch; font-size: 14px; line-height: 1.5; opacity: .82; }
+.nw-notes__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 28px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dg-line);
+}
+.nw-notes__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .6);
+}
+.nw-notes__group--new .nw-notes__label { color: var(--signal); }
+.nw-notes ul,
+.nw-fixes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.nw-notes li,
+.nw-fixes li { position: relative; padding-left: 20px; font-size: 14px; line-height: 1.4; }
+.nw-notes li::before,
+.nw-fixes li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+.nw-notes__group--new li::before { content: '+'; color: var(--signal); }
+.nw-notes__group--changed li::before { content: '↑'; color: rgba(255, 255, 255, .55); }
+
+.nw-fixes { display: grid; grid-template-columns: 150px 1fr; gap: 14px 22px; padding: 18px 22px; }
+.nw-fixes__date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.nw-fixes__date i { font-style: normal; font-weight: 400; font-size: 10px; opacity: .6; }
+.nw-fixes li::before { content: '✓'; color: var(--signal); }
+
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .nw-notes { padding: 12px 14px 14px; }
+  .nw-notes__cols { grid-template-columns: 1fr; }
+  .nw-notes li, .nw-fixes li, .nw-notes__text { font-size: 12px; }
+  .nw-fixes { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
+}

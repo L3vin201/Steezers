@@ -5,7 +5,7 @@
 // Maus-Hover setzt den Fokus, damit Tastatur und Maus sich nie streiten.
 // ==========================================================================
 
-import { renderNews } from './news.js';
+import { renderNews, newsAction } from './news.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA } from './settings.js';
@@ -315,6 +315,13 @@ export class Menu {
     if (action && action.startsWith('pk-')) {
       audio.play('tick');
       this.parksView.action(action, el);
+      return;
+    }
+
+    // News-Seite: Tabs
+    if (action && action.startsWith('nw-')) {
+      audio.play('tick');
+      newsAction(action, el);
       return;
     }
 
