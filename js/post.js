@@ -4,8 +4,8 @@
 //   low:  direkt rendern (wie bisher)
 //   mid:  Bloom (Lichter, Fenster, Sonne und Schneeglitzern leuchten weich)
 //         + Farbkorrektur je Park + Vignette
-//   high: zusätzlich Umgebungsverdeckung (GTAO): weiche Schatten in Ecken
-//         und Kanten, Kicker und Gebäude bekommen Tiefe
+//   high: wie mid (GTAO ist aus: machte den Schnee fleckig-dunkel und
+//         malte auf Distanz dunkle Rechtecke)
 // Reihenfolge: Szene → GTAO → Bloom → Tonemapping/sRGB → Farbkorrektur
 // ==========================================================================
 
@@ -59,9 +59,9 @@ const GradeShader = {
 
 // Stimmung je Park: Bloom (Schwelle im HDR-Bild vor dem Tonemapping) und Farben
 const LOOKS = {
-  day: { bloom: [0.06, 0.35, 5.0], shadow: [0.45, 0.48, 0.55], high: [1.0, 0.98, 0.95], sat: 1.03, contrast: 1.03, vignette: 0.1 },
-  sunrise: { bloom: [0.12, 0.45, 3.2], shadow: [0.42, 0.45, 0.58], high: [1.0, 0.93, 0.84], sat: 1.04, contrast: 1.04, vignette: 0.14 },
-  sunset: { bloom: [0.22, 0.5, 2.2], shadow: [0.4, 0.4, 0.58], high: [1.0, 0.86, 0.72], sat: 1.05, contrast: 1.05, vignette: 0.2 },
+  day: { bloom: [0.06, 0.35, 5.0], shadow: [0.46, 0.49, 0.55], high: [1.0, 0.98, 0.95], sat: 1.08, contrast: 1.06, vignette: 0.1 },
+  sunrise: { bloom: [0.12, 0.45, 3.2], shadow: [0.46, 0.49, 0.56], high: [1.0, 0.95, 0.88], sat: 1.08, contrast: 1.06, vignette: 0.12 },
+  sunset: { bloom: [0.22, 0.5, 2.2], shadow: [0.45, 0.46, 0.56], high: [1.0, 0.9, 0.78], sat: 1.08, contrast: 1.06, vignette: 0.16 },
   night: { bloom: [0.4, 0.5, 1.0], shadow: [0.36, 0.42, 0.6], high: [1.0, 0.86, 0.66], sat: 1.0, contrast: 1.1, vignette: 0.3 },
 };
 
@@ -73,7 +73,7 @@ export function createPost(renderer, scene, camera) {
 
   const gtao = new GTAOPass(scene, camera, size.x, size.y);
   gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.6, thickness: 1.5, scale: 1.0, samples: 12 });
-  gtao.blendIntensity = 0.85;
+  gtao.blendIntensity = 0.6;   // weniger: sonst schmutzig-dunkle Flecken im Schnee
   composer.addPass(gtao);
   // Durchsichtiges (Sprites, Schneeflocken, Glas, Nebel) für die AO-Berechnung
   // ausblenden – sonst wirft es dunkle Rechtecke
@@ -85,7 +85,11 @@ export function createPost(renderer, scene, camera) {
       hideAge = 0;
       hideList = [];
       scene.traverse((o) => {
-        if (o.userData.noAO || o.isSprite || o.isPoints || o.isLine || (o.material && !Array.isArray(o.material) && (o.material.transparent || o.material.alphaTest > 0))) hideList.push(o);
+        // auch Unsichtbares (Kollisions-Körper: material.visible = false) –
+        // der AO-Pass zeichnet mit eigenem Material und würde sie sonst als
+        // dunkle Rechtecke ins Bild bringen
+        const m = o.material && !Array.isArray(o.material) ? o.material : null;
+        if (o.userData.noAO || o.isSprite || o.isPoints || o.isLine || (m && (m.transparent || m.alphaTest > 0 || m.visible === false || m.colorWrite === false))) hideList.push(o);
       });
     }
     const was = hideList.map((o) => o.visible);
@@ -108,7 +112,9 @@ export function createPost(renderer, scene, camera) {
     /** Grafikstufe: 'low' | 'mid' | 'high' */
     setQuality(level) {
       on = level !== 'low';
-      gtao.enabled = level === 'high';
+      // GTAO aus: machte Mulden und Ecken im Schnee schmutzig-dunkel und
+      // malte auf Distanz dunkle Rechtecke über die Berge
+      gtao.enabled = false;
     },
     /** Stimmung des Parks (Schlüssel aus MOODS) */
     setMood(key) {

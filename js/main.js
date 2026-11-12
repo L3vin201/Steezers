@@ -222,7 +222,9 @@ function createRenderer() {
   try {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    // AgX: neutrales Weiss im Schnee, Lichter laufen weich aus (ACES färbte
+    // Schnee rosa/lila und machte Schatten zu dunkel)
+    r.toneMapping = THREE.AgXToneMapping;
     r.toneMappingExposure = 1.2;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     return r;
@@ -464,10 +466,11 @@ async function boot() {
     avatar = null;
   }
 
-  // Umgebungslicht dezent halten (sonst wirkt alles wie Plastik)
+  // Umgebungslicht vom Himmel: hellt Schatten im Schnee hellblau auf (wie echt),
+  // Metall (Rails) spiegelt den Himmel deutlich
   const tuneEnv = () => scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    for (const m of mats) if (m.isMeshStandardMaterial && !m.userData.keepEnv) m.envMapIntensity = m.metalness > 0.5 ? 1 : 0.5;
+    for (const m of mats) if (m.isMeshStandardMaterial && !m.userData.keepEnv) m.envMapIntensity = m.metalness > 0.5 ? 1.25 : 0.8;
   });
   tuneEnv();
   applyMood(MOODS[LINE.mood]);
