@@ -181,7 +181,7 @@ export class Menu {
     set('#hub-park-mood', mood.label);
     set('#hub-park-name', line.name);
     set('#hub-park-info', `${line.style} · ${line.features.length} features`);
-    set('#hub-ride-sub', `${line.name} · ${mood.label}`);
+    set('#hub-ride-sub', 'Pick your park');
     set('.js-line-name', line.name);
 
     set('#map-num', numLabel);
@@ -406,7 +406,8 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        this.startGame();
+        // Drop in: zuerst den Park wählen (Ride auf dem Polaroid fährt los)
+        this.openParks();
         break;
       case 'locked':
         this._deny(el);

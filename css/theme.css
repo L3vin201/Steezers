@@ -2577,3 +2577,5 @@ canvas.pol__img { background: #e9edf3; }
 .ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus { filter: brightness(1.03); }
 /* Symbole kleiner, damit sie den Titel nicht berühren */
 .screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { width: 30px; height: 30px; top: 12px; left: 14px; }
+/* Park-Auswahl nicht mehr auf Home (Drop in öffnet die Park-Wand) */
+.screen--main .card--park { display: none !important; }
