@@ -85,6 +85,12 @@ const SCENES = {
     seq: [[0.4, C()], [0.7, C({ jump: true, steer: 1 })], [0.6, C({ steer: 1 })]],
     shots: [[0.35, 'back'], [0.75, 'back'], [1.05, 'back'], [1.05, 'front'], [1.05, 'top'], [1.15, 'back'], [1.25, 'back'], [1.45, 'back']],
   },
+  // auf der Rail Leertaste halten und D: man muss die Rail fertig fahren, am Ende Pop (270 Out möglich)
+  railhold: {
+    start: { d: 345, speed: 9, lane: -11 },
+    seq: [[1.1, C()], [1.6, C({ jump: true })], [0.3, C({ jump: true, steer: 1 })], [2, C({ steer: 1 })]],
+    shots: 'every:0.4:side',
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },

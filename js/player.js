@@ -96,7 +96,6 @@ export const TUNING = {
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
-  railSideHop: 3.2,     // seitlich weg beim Absprung mit A/D (m/s)
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -3437,8 +3436,10 @@ export class Player {
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
     const released = this.jumpHeld && !c.jump && this.railTime > 0.05;
     // Loslassen ohne A/D und nicht voll aufgeladen: Sprung auf der Rail.
-    // Mit A/D (seitlich weg / 270 Out) oder voll aufgeladen: von der Rail springen.
-    const hopOnRail = released && c.steer === 0 && this.charge < 0.95;
+    // Hindernisse werden immer fertig gefahren: Leertaste auf der Rail ist
+    // immer ein Hüpfer (man bleibt drauf), runter geht es erst am Ende.
+    // Am Ende Leertaste gehalten (geladen) = Pop vom Ende, mit A/D z. B. 270 Out.
+    const hopOnRail = released;
 
     if (this.railS >= r.len && r.next) {
       // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
@@ -3447,24 +3448,21 @@ export class Player {
       this.railSpeed = Math.max(0.6, this.railSpeed * Math.max(0.85, r.dir.dot(r.next.dir)));
       this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
       this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
-    } else if (this.railS >= r.len) this._leaveRail(T.railHop, true);
-    else if (hopOnRail) {
+    } else if (this.railS >= r.len) {
+      const popped = c.jump && this.charge > 0.05;
+      this._leaveRail(T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+    } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
         this.railHopV = T.railHopUp + T.popCharge * 0.35 * this.charge;
         this.railHopY = 0.001;
         this.events.push({ type: 'railHop', kind: r.kind });
       }
       this.charge = 0;
-    } else if (released) {
-      // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
-      // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
-      this._noRail = r;
-      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true, c.steer);
     }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
 
-  _leaveRail(hop, clean, side = 0) {
+  _leaveRail(hop, clean) {
     const T = TUNING;
     const r = this.rail;
     const info = this.railInfo;
@@ -3486,12 +3484,6 @@ export class Player {
     this.railHopV = 0;
     this._railSnap = 0;
     this._railSnapY = 0;
-    if (side) {
-      // quer zur Rail (rechts = +side)
-      const k = TUNING.railSideHop * Math.sign(side);
-      this.vel.x += -r.dir.z * k / Math.hypot(r.dir.x, r.dir.z);
-      this.vel.z += r.dir.x * k / Math.hypot(r.dir.x, r.dir.z);
-    }
     this.rail = null;
     this.railInfo = null;
     this.railOrient = 0;
