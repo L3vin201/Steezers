@@ -5,6 +5,7 @@
 // ==========================================================================
 
 const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
+import { offAxisName } from './tricks.js';
 const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
 
 /** 12345 → "12,345" */
@@ -115,11 +116,20 @@ export class Hud {
     if (player.state === 'air' && player.airTime > 0.15) {
       const parts = [];
       const deg = Math.floor(Math.abs(player.spin) / Math.PI + 0.15) * 180;
-      if (deg >= 180) parts.push(String(deg));
       const flips = Math.floor(Math.abs(player.flip) / (Math.PI * 2) + 0.2);
-      if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
-      if (player.grab) parts.push(GRAB_NAMES[player.grab]);
+      const off = offAxisName(deg, flips * Math.sign(player.flip || 1));
+      if (off) parts.push(off);
+      else {
+        if (deg >= 180) parts.push(String(deg));
+        if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
+      }
+      if (player.grab) parts.push(GRAB_NAMES[player.grab] + (player.grab2 ? ` + ${GRAB_NAMES[player.grab2]}` : ''));
       live = parts.join(' · ');
+    } else if (player.state === 'ground' && player.butter && player.butter.time > 0.15) {
+      // Butter live: Ende + bisher gedrehte Grad
+      const B = player.butter;
+      const deg = Math.floor(Math.abs(B.yaw) / Math.PI + 0.2) * 180;
+      live = `${B.end > 0 ? 'Nose' : 'Tail'} Butter${deg ? ` ${deg}` : ''}`;
     }
     this._set('live', live, (v) => {
       this.liveEl.textContent = v;

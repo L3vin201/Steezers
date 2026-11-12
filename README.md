@@ -45,7 +45,10 @@ So schaltest du Accounts ein:
 - **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
 - **Leertaste** halten = Absprung laden, loslassen = Pop
 - In der Luft: **A/D** halten = Spin, **W/S** halten = Front-/Backflip, loslassen = sauber stoppen
-- **J K L I** Grabs (Mute, Safety, Japan, Tail)
+- **Q E F C V** Grabs (Mute, Safety, Japan, Tail, Iron Cross). Loslassen und den nächsten drücken = Grab-Wechsel („Mute to Japan“), zwei gleichzeitig = Double Grab („Mute + Japan“)
+- **A/D + W/S** gleichzeitig in der Luft = schräge Achse: **Cork** (rückwärts 360/720/1080), **Rodeo** (rückwärts 540/900), **Misty** (vorwärts)
+- **Shift** (Controller **LB**) halten = **Butter**: W auf die Spitze, S aufs Ende, A/D dreht auf dem Schnee; loslassen = in die nächste saubere Stellung (vorwärts oder switch). Butters halten die Combo zwischen den Features am Leben, Pop aus dem Butter nimmt die Drehung mit
+- Rails: von der Seite mit den Enden zuerst drauf = **Lipslide**; gegen die Drehrichtung wieder runter = **Pretzel** (z. B. Pretzel 270 Out)
 - Rails, Boxen und Tubes rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
 - Viele Formen: dünne und dicke Rails, breite Boxen, Tubes, Kinks (Flat-Down, Down-Flat-Down), A-Frame, Rainbow, Mega-Rails und Gap-Rails mit Lücken zum Drüberspringen
 - Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **A/D** halten = frei drehen, **W/S** halten = Nose-/Tail-Press, **Leertaste** antippen = Sprung auf der Rail (man bleibt drauf), Hindernisse werden immer fertig gefahren: Leertaste halten = am Ende mit Pop abspringen (mit **A/D** in der Luft z. B. **270 Out**)

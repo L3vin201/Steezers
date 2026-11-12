@@ -13,20 +13,25 @@ export const BINDINGS = [
   { group: 'Ground', action: 'Brake (skis sideways)', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
   { group: 'Ground', action: 'Carve', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
   { group: 'Ground', action: 'Charge jump (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Ground', action: 'Butter (hold): W nose, S tail, A/D spin on the snow', keys: ['Shift'], pad: ['LB'] },
   { group: 'Air', action: 'Spin (hold, let go to stop clean)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Air', action: 'Frontflip / backflip (hold, let go to stop)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
+  { group: 'Air', action: 'Cork / rodeo / misty: spin + flip together', keys: ['A', 'D', '+', 'W', 'S'], pad: ['LS ↗↘'] },
+  { group: 'Grabs', action: 'Switch grabs in the air: let go, press the next one', keys: ['—'], pad: ['—'] },
+  { group: 'Grabs', action: 'Double grab: hold two grab keys', keys: ['—'], pad: ['—'] },
   { group: 'Grabs', action: 'Mute (hold)', keys: ['Q'], pad: ['X'] },
   { group: 'Grabs', action: 'Safety (hold)', keys: ['E'], pad: ['B'] },
   { group: 'Grabs', action: 'Japan (hold)', keys: ['F'], pad: ['Y'] },
   { group: 'Grabs', action: 'Tail (hold)', keys: ['C'], pad: ['RB'] },
   { group: 'Grabs', action: 'Iron Cross, tips crossed (hold)', keys: ['V'], pad: ['LT'] },
   { group: 'Rails & Boxes', action: 'Lock on is automatic. Spin in the air for a 270 on', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Lipslide: come from the side, tails over the rail first', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Pretzel: spin off against your spin on', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
   { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Restart the run (hold 3 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
   { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
@@ -46,6 +51,7 @@ export const KEY_ACTIONS = [
   { id: 'left', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap left', def: ['KeyA', 'ArrowLeft'] },
   { id: 'right', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap right', def: ['KeyD', 'ArrowRight'] },
   { id: 'jump', group: 'Riding', ctx: 'ride', label: 'Charge jump (hold), pop (release)', def: ['Space', null] },
+  { id: 'butter', group: 'Riding', ctx: 'ride', label: 'Butter (hold)', def: ['ShiftLeft', 'ShiftRight'] },
   { id: 'mute', group: 'Grabs', ctx: 'ride', label: 'Mute', def: ['KeyQ', null] },
   { id: 'safety', group: 'Grabs', ctx: 'ride', label: 'Safety', def: ['KeyE', null] },
   { id: 'japan', group: 'Grabs', ctx: 'ride', label: 'Japan', def: ['KeyF', null] },
@@ -58,6 +64,7 @@ export const KEY_ACTIONS = [
 // fest belegt (nicht änderbar)
 const RESERVED = new Set(['Escape', 'Tab', 'MetaLeft', 'MetaRight']);
 const KEYMAP_STORAGE = 'steezers.keys.v1';
+const GRAB_IDS = ['mute', 'safety', 'japan', 'tail', 'cross'];
 
 /** Lesbarer Name einer Taste (event.code) */
 export function keyLabel(code) {
@@ -309,8 +316,10 @@ class Input {
     let steer = (tapped('right') ? 1 : 0) - (tapped('left') ? 1 : 0);
     let pitch = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0);
     let jump = held('jump');
-    let slide = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    let grab = held('mute') ? 'mute' : held('safety') ? 'safety' : held('japan') ? 'japan' : held('tail') ? 'tail' : held('cross') ? 'cross' : null;
+    let slide = held('butter');
+    // Grabs: welche gehalten werden (Tastatur + Controller), in der Reihenfolge
+    // des Drückens – der erste ist der Haupt-Grab, ein zweiter = Double Grab
+    const grabHeld = new Set(GRAB_IDS.filter((g) => held(g)));
     // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
     const respawn = false;
     let restartHold = held('respawn');
@@ -334,7 +343,11 @@ class Input {
       if (Math.abs(ly) > Math.abs(pitch)) pitch = -ly;
       jump = jump || b[PAD.A] || b[PAD.RT];
       slide = slide || b[PAD.LB];
-      if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : b[PAD.LT] ? 'cross' : null;
+      if (b[PAD.X]) grabHeld.add('mute');
+      if (b[PAD.B]) grabHeld.add('safety');
+      if (b[PAD.Y]) grabHeld.add('japan');
+      if (b[PAD.RB]) grabHeld.add('tail');
+      if (b[PAD.LT]) grabHeld.add('cross');
       restartHold = restartHold || !!b[PAD.SELECT];
       lift = lift || this.padEdges[PAD.UP];
       skip = skip || lift || this.padEdges[PAD.A];
@@ -349,7 +362,7 @@ class Input {
       if (Math.abs(touch.steer) > Math.abs(steer)) steer = touch.steer;
       if (Math.abs(touch.pitch) > Math.abs(pitch)) pitch = touch.pitch;
       jump = jump || touch.jump;
-      if (!grab) grab = touch.grab;
+      if (touch.grab) grabHeld.add(touch.grab);
       const e = touch.edges;
       restartHold = restartHold || touch.respawnHeld;
       lift = lift || e.has('lift');
@@ -357,7 +370,12 @@ class Input {
       pause = pause || e.has('pause');
       cam = cam || e.has('cam');
     }
-    return { steer, pitch, jump: !!jump, slide: !!slide, grab, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
+    // Reihenfolge merken: neu gedrückte hinten anhängen, losgelassene raus
+    this._grabSeq = (this._grabSeq || []).filter((g) => grabHeld.has(g));
+    for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
+    const grab = this._grabSeq[0] || null;
+    const grab2 = this._grabSeq[1] || null;
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
   }
 }
 

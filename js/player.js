@@ -97,6 +97,9 @@ export const TUNING = {
   railPopCharge: 1.9,   // Pop auf der Rail: so viel mehr bei voll geladen (~1.2 m hoch)
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
   railHeldDelay: 0,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
+  butterSpin: 3.8,      // Butter: Drehen auf dem Schnee um Spitze/Ende (rad/s)
+  butterDrag: 1.1,      // Butter bremst etwas (m/s²)
+  butterMin: 1.2,       // ab diesem Tempo geht ein Butter
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
@@ -2380,6 +2383,7 @@ export class Player {
     this.vel.set(-Math.sin(this.heading) * speed, 0, -Math.cos(this.heading) * speed);
     this.charge = 0;
     this.jumpHeld = false;
+    this.butter = null;
     this.sinceGround = 0;
     this.popped = false;
     this.airTime = 0;
@@ -2664,7 +2668,10 @@ export class Player {
     const sIn = Math.abs(c.steer) > Math.abs(this._steerS || 0) || Math.sign(c.steer) !== Math.sign(this._steerS || 0);
     this._steerS = damp(this._steerS || 0, c.steer, sIn ? 9 : 10, dt);
     if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
-    const steer = this._steerS;
+    // Butter (Shift/LB): Ski drehen auf Spitze oder Ende über den Schnee,
+    // Fahrtrichtung bleibt – dafür kein Carven (A/D dreht den Butter)
+    this._updateButter(dt, c, speed);
+    const steer = this.butter ? 0 : this._steerS;
     const carveRate = speed / T.carveRadius;
     const pivot = T.pivotRate * Math.max(0, 1 - speed / 7);
     // schnell: nur so eng drehen, wie die Kante halten kann (sonst rutscht
@@ -2717,7 +2724,9 @@ export class Player {
     }
 
     // --- Stockschübe (schwach, nur bei wenig Tempo) und Hocke
-    const wantsGo = c.pitch > 0.3 && !c.jump;
+    // beim Buttern sind W/S Spitze/Ende – kein Stockschub, keine Hocke, kein Bremsen
+    const pitchG = this.butter ? 0 : c.pitch;
+    const wantsGo = pitchG > 0.3 && !c.jump;
     if (wantsGo && vf < T.pushMaxSpeed) this.poling = true;
     if (this.poling) {
       this.poleT += dt * T.poleRate;
@@ -2732,15 +2741,16 @@ export class Player {
     }
     const tuck = wantsGo && !this.poling;
 
+    if (this.butter) vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.butterDrag * dt);
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
     const k = tuck ? T.tuckDrag : T.drag;
     const resist = (T.snowFriction * g * n.y + k * speed * speed) * dt;
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
     // --- Bremsen: Ski quer stellen
-    this.braking = damp(this.braking, c.pitch < -0.3 ? 1 : 0, 10, dt);
-    if (c.pitch < -0.3) {
-      const b = T.brakeDecel * -c.pitch * dt;
+    this.braking = damp(this.braking, pitchG < -0.3 ? 1 : 0, 10, dt);
+    if (pitchG < -0.3) {
+      const b = T.brakeDecel * -pitchG * dt;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
@@ -2826,6 +2836,43 @@ export class Player {
   }
 
   /**
+   * Butter: Shift/LB halten, W = auf die Spitze, S = aufs Ende, A/D dreht die
+   * Ski auf dem Schnee um das belastete Ende. Loslassen: weich in die nächste
+   * saubere Stellung (vorwärts oder switch) – dann zählt es als Trick.
+   */
+  _updateButter(dt, c, speed) {
+    const T = TUNING;
+    const want = c.slide && speed > T.butterMin && this.state === 'ground';
+    if (want && !this.butter) {
+      this.butter = { yaw: 0, vel: 0, time: 0, end: c.pitch < -0.3 ? -1 : 1, max: 0 };
+    }
+    const B = this.butter;
+    if (!B) return;
+    B.time += dt;
+    if (c.pitch > 0.3) B.end = 1; else if (c.pitch < -0.3) B.end = -1;
+    if (want) {
+      B.vel = approach(B.vel, -(c.steer || 0) * T.butterSpin, 16 * dt);
+    } else {
+      // losgelassen: in die nächste saubere Stellung gleiten (in Drehrichtung)
+      const dir = Math.sign(B.vel);
+      const k = B.yaw / Math.PI;
+      const goal = (Math.abs(B.vel) > 1 ? (dir > 0 ? Math.ceil(k - 0.25) : Math.floor(k + 0.25)) : Math.round(k)) * Math.PI;
+      B.vel = THREE.MathUtils.clamp((goal - B.yaw) * 7, -T.butterSpin, T.butterSpin);
+      if (Math.abs(goal - B.yaw) < 0.03) {
+        const turns = Math.round(goal / Math.PI);
+        if (turns % 2 !== 0) this.switch = !this.switch;   // 180, 540 … → jetzt switch
+        const deg = Math.abs(turns) * 180;
+        if (deg > 0 || B.time > 0.6) this.events.push({ type: 'butter', deg, end: B.end, time: B.time, switch: this.switch });
+        this.visYaw = wrapAngle(this.visYaw + (B.yaw - goal));
+        this.butter = null;
+        return;
+      }
+    }
+    B.yaw += B.vel * dt;
+    B.max = Math.max(B.max, Math.abs(B.yaw));
+  }
+
+  /**
    * Pop vom Boden oder von der Rail: kurze Flugzeit. Damit trotzdem Drehungen
    * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
    * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
@@ -2854,6 +2901,10 @@ export class Player {
 
   _takeoff(popped) {
     const T = TUNING;
+    // aus einem Butter abgesprungen: die Drehung auf dem Schnee geht in den Spin über
+    const butterYaw = this.butter ? this.butter.yaw : 0;
+    const butterVel = this.butter ? this.butter.vel : 0;
+    this.butter = null;
     this.state = 'air';
     this._steerS = 0;
     this.poling = false;
@@ -2882,9 +2933,14 @@ export class Player {
     this._steerLock = false;
     this._pitchLock = (this._prevPitch || 0) > 0;
     this.grab = null;
+    this.grab2 = null;
     this.grabTime = 0;
     this.airGrabs = {};
+    this.airGrabOrder = [];   // Reihenfolge der Grabs (Grab-Wechsel: "Mute to Japan")
+    this.airDouble = {};      // Sekunden mit zwei Grabs gleichzeitig (Double Grab)
     this.skid = 0;
+    // Butter → Sprung: die Drehung auf dem Schnee geht weiter
+    if (butterYaw) { this.spin = butterYaw; this.spinVel = butterVel * 0.8; }
     if (Math.hypot(this.vel.x, this.vel.z) > 0.5) {
       // Blickrichtung auf die Flugrichtung setzen, aber die Figur dreht sich
       // weich nach (sonst springt sie, wenn man quer in den Absprung rutscht)
@@ -2982,6 +3038,11 @@ export class Player {
     const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
     const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
+    // Spin + Flip gleichzeitig = schräge Achse (Cork/Rodeo/Misty): beides
+    // aufeinander abgestimmt – etwas langsamer gedreht und geflippt, so passt
+    // 1 Flip auf ~540° Drehung (grosse Kicker: 720 und mehr)
+    const cork = steerIn !== 0 && pitchIn !== 0;
+    this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
     // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
     this._windup = Math.max(0, (this._windup || 0) - dt * 2);
     // Drehrichtung ist nach dem Anlaufen fest (Drehimpuls): Gegenlenken bremst
@@ -2993,7 +3054,7 @@ export class Player {
       const cap = this._spinCap || T.spinMax;
       // Pops (kurze Flugzeit): Drehung läuft schneller an
       const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
-      const max = cap * (1 + 0.2 * this._windup);
+      const max = cap * (1 + 0.2 * this._windup) * (cork ? 0.85 : 1);
       this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
       this._spinGoal = null;
     } else if (this._spinGoal != null) {
@@ -3041,7 +3102,7 @@ export class Player {
     if (flipAgainst) {
       this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
     } else if (pitchIn !== 0 && !flipTooLate) {
-      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax, T.flipAccel * dt);
+      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
       this._flipGoal = null;
     } else if (this.airTime > 0.06) {
       // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
@@ -3091,9 +3152,19 @@ export class Player {
       this.grab = c.grab;
       this.grabTime += dt;
       this.airGrabs[c.grab] = (this.airGrabs[c.grab] || 0) + dt;
-      this.spin += this.spinVel * dt * 0.08;
+      if (!this.airGrabOrder.includes(c.grab)) this.airGrabOrder.push(c.grab);
+      // zweite Grab-Taste dazu = Double Grab (andere Hand)
+      this.grab2 = c.grab2 && c.grab2 !== c.grab ? c.grab2 : null;
+      if (this.grab2) {
+        this.airGrabs[this.grab2] = (this.airGrabs[this.grab2] || 0) + dt;
+        if (!this.airGrabOrder.includes(this.grab2)) this.airGrabOrder.push(this.grab2);
+        const pair = [this.grab, this.grab2].sort().join('+');
+        this.airDouble[pair] = (this.airDouble[pair] || 0) + dt;
+      }
+      this.spin += this.spinVel * dt * (this.grab2 ? 0.11 : 0.08);
     } else {
       this.grab = null;
+      this.grab2 = null;
     }
 
     this.pos.addScaledVector(this.vel, dt);
@@ -3150,6 +3221,10 @@ export class Player {
       flips: Math.round(flipDeg / 360),
       grab: this.grab,
       grabs: { ...this.airGrabs },
+      grabOrder: (this.airGrabOrder || []).slice(),
+      // Pretzel: von der Rail gegen die Drehrichtung auf/auf der Rail weggedreht
+      pretzel: fromRail && spinDeg >= 80 && !!this._railTurnDir && Math.sign(this.spin - this._spinStart) === -this._railTurnDir,
+      doubles: { ...(this.airDouble || {}) },
       airTime: this.airTime,
       wasSwitch: this.switch,
     };
@@ -3213,6 +3288,7 @@ export class Player {
 
   _crash(reason, info = {}) {
     this.state = 'crash';
+    this.butter = null;
     this.crashT = 0;
     this.grab = null;
     this.charge = 0;
@@ -3419,10 +3495,25 @@ export class Player {
         return true;
       }
       const orient = facing;   // genau so, wie man aufkommt (kein Ausrichten)
+      // Von welcher Seite kommt man? (+1 = rechts der Rail, −1 = links): aus
+      // der seitlichen Lage, sonst aus der seitlichen Bewegung
+      const rnx = -r.dir.z;
+      const rnz = r.dir.x;
+      const rnl = Math.hypot(rnx, rnz) || 1;
+      const latOff = ((this.pos.x - px) * rnx + (this.pos.z - pz) * rnz) / rnl;
+      const latVel = (this.vel.x * rnx + this.vel.z * rnz) / rnl;
+      const fromSide = Math.abs(latOff) > 0.08 ? Math.sign(latOff) : Math.abs(latVel) > 0.3 ? -Math.sign(latVel) : 0;
+      // Quer auf der Rail: Spitzen zur Rail hin = Boardslide, Enden zuerst
+      // über die Rail (Spitzen von ihr weg) = Lipslide
+      const sideways = Math.abs(Math.abs(wrapAngle(orient)) - Math.PI / 2) < Math.PI / 4;
+      const lip = sideways && fromSide !== 0 && Math.sign(wrapAngle(orient)) * fromSide < 0;
+      // Drehrichtung beim Aufspringen (für Pretzel beim Absprung)
+      this._railTurnDir = this.state === 'air' && Math.abs(this.spin) > 0.6 ? Math.sign(this.spin) : sideways ? Math.sign(wrapAngle(orient)) : 0;
       // Aus einem Spin heraus aufgesprungen: 90 / 270 / 450 On
       const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
       const wasAir = this.state === 'air';
+      this.butter = null;
       this.state = 'rail';
       this.rail = r;
       // breite Box: seitlich dort bleiben, wo man aufkommt (nicht zur Mitte ziehen)
@@ -3462,6 +3553,7 @@ export class Player {
         nose: 0,                    // Sekunden Nose-Press
         tail: 0,                    // Sekunden Tail-Press
         board: 0,                   // Sekunden quer (Boardslide)
+        lip,                        // quer aufgesprungen mit den Enden zuerst (Lipslide)
         fifty: 0,                   // Sekunden längs (50-50)
       };
       this.railPress = 0;           // -1 Tail … 1 Nose (für die Darstellung)
@@ -3490,7 +3582,7 @@ export class Player {
     const o = Math.abs(wrapAngle(this.railOrient));
     const board = Math.abs(o - Math.PI / 2) < Math.PI / 4;
     const sw = !board && o > Math.PI / 2;
-    let name = board ? 'Boardslide' : `${sw ? 'Switch ' : ''}50-50`;
+    let name = board ? (this.railInfo.lip ? 'Lipslide' : 'Boardslide') : `${sw ? 'Switch ' : ''}50-50`;
     if (this.railPress > 0.5) name = 'Nose Press';
     else if (this.railPress < -0.5) name = 'Tail Press';
     return name;
@@ -3529,12 +3621,14 @@ export class Player {
       this.railOrient += step;
       this.railTarget = this.railOrient;
       this._railSpun += Math.abs(step);
+      this._railTurnDir = Math.sign(step);
       if (Math.floor(this._railSpun / Q) > before) this.events.push({ type: 'railSwap', kind: r.kind });
     } else if (!pressing && prev !== 0) {
       if (this._railHold <= T.railTapTime) {
         // Antippen: zur nächsten Viertelstellung in diese Richtung
         this.railTarget = Math.round((this.railOrient - Math.sign(prev) * Q) / Q) * Q;
         this._railSpun += Math.abs(this.railTarget - this.railOrient);
+        this._railTurnDir = -Math.sign(prev);
         this.events.push({ type: 'railSwap', kind: r.kind });
       } else {
         // nach freiem Drehen: Stellung bleibt genau so (kein Ausrichten)
@@ -3809,6 +3903,21 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
+    // Butter: um die belastete Spitze/das Ende drehen (nicht um die Mitte)
+    if (this.state === 'ground' && this.butter && this.butter.yaw) {
+      const y0 = this.heading + (this.switch ? Math.PI : 0);
+      const r = 0.62 * this.butter.end;
+      const ex = -Math.sin(y0) * r;
+      const ez = -Math.cos(y0) * r;
+      const by = this.butter.yaw;
+      const cb = Math.cos(by);
+      const sb = Math.sin(by);
+      // gedrehter Vektor (Drehung um die Hochachse)
+      const rx = ex * cb + ez * sb;
+      const rz = -ex * sb + ez * cb;
+      rig.root.position.x += ex - rx;
+      rig.root.position.z += ez - rz;
+    }
 
     if (this.state === 'crash') {
       this._updateCrashVisual(dt);
@@ -3845,7 +3954,8 @@ export class Player {
     const skidYaw = this.braking * 1.15 * (this.lean >= 0 ? 1 : -1);
     // Eindrehen beim Laden: Hüfte und Ski drehen schon etwas in die Drehrichtung
     const windYaw = this.state === 'ground' ? -(this._wind || 0) * ease(this.charge) * 0.22 : 0;
-    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + (onRail ? this.railOrient : 0);
+    const butterYaw = this.state === 'ground' && this.butter ? this.butter.yaw : 0;
+    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + butterYaw + (onRail ? this.railOrient : 0);
 
     const q = rig.pivot.quaternion;
     q.copy(qAlign);
@@ -3888,7 +3998,7 @@ export class Player {
         target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       }
     } else if (this.state === 'ground') {
-      const tuck = c.pitch > 0.3;
+      const tuck = c.pitch > 0.3 && !this.butter;
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
       // voll geladen leichtes Zittern in den Beinen
       const ch = ease(this.charge);
@@ -3990,6 +4100,20 @@ export class Player {
       const armK = THREE.MathUtils.clamp(leanL / 0.5, -1, 1);
       target.rsz += Math.max(0, armK) * 0.15;
       target.lsz -= Math.max(0, -armK) * 0.15;
+      // Butter: Gewicht ganz auf Spitze (W) oder Ende (S), Ski kippen, Arme balancieren
+      if (this.butter) {
+        const B = this.butter;
+        const k = Math.min(1, B.time * 6);
+        const e = B.end;
+        target.skiPitch = lerp(target.skiPitch || 0, e > 0 ? -0.2 : 0.22, k);   // − = Enden hoch (Nose Butter)
+        target.lean = lerp(target.lean, e > 0 ? 0.62 : -0.02, k);
+        target.crouch = lerp(target.crouch, e > 0 ? 0.5 : 0.62, k);
+        target.lsz = lerp(target.lsz, -0.75, k); target.rsz = lerp(target.rsz, 0.75, k);
+        target.lsx = lerp(target.lsx, 0.35, k); target.rsx = lerp(target.rsx, 0.35, k);
+        // Oberkörper führt die Drehung an
+        target.twist += THREE.MathUtils.clamp(B.vel * 0.12, -0.45, 0.45);
+        target.poleOff = -1.0;
+      }
       // Ausgleichen nach der Landung (gedämpfte Schwingung)
       if (this._landWob > 0) {
         this._landWobT += dt;
@@ -4183,6 +4307,7 @@ export class Player {
     }
     this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? 15 : 13) : 12);
     this._grabIK(dt);
+    this._armIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
     // Kopf schaut in die Kurve voraus
@@ -4255,6 +4380,14 @@ export class Player {
     }
     const G = (this._grabMirror ? GRABS_M : GRABS)[this.grab];
     this._grabDef = G;
+    // Double Grab: die zweite Hand nimmt ihren Grab (bei gleicher Hand gespiegelt)
+    let G2 = null;
+    if (this.grab2) {
+      G2 = GRABS[this.grab2];
+      if (G2.hand === G.hand) G2 = GRABS_M[this.grab2];
+      if (G2.hand === G.hand) G2 = null;
+    }
+    this._grabDef2 = G2;
     const t = this.grabTime;
     const seed = this._airSeed || 0;
     const spinK = S(Math.abs(this.spinVel), 1.5, 5);
@@ -4276,8 +4409,10 @@ export class Player {
       const L0 = G[side];
       const TW = G.tweak[side] || {};
       const v = (k) => (L0[k] || 0) + (TW[k] || 0) * tw;
-      target['hip' + side] = (v('hip') + compact * 8 - landK * 18) * D2R;
-      target['knee' + side] = (v('knee') + compact * 6 - landK * 22) * D2R;
+      // Double Grab: jedes Bein so weit hoch, wie einer der beiden Grabs es braucht
+      const up = (k) => Math.max(v(k), G2 ? (G2[side][k] || 0) : -Infinity);
+      target['hip' + side] = (up('hip') + compact * 8 - landK * 18) * D2R;
+      target['knee' + side] = (up('knee') + compact * 6 - landK * 22) * D2R;
       target['abd' + side] = v('abd') * (1 - landK * 0.6) * D2R;
       target['rot' + side] = v('rot') * (1 - landK * 0.7) * D2R;
       target['yaw' + side] = v('yaw') * (1 - landK * 0.8) * D2R;
@@ -4295,6 +4430,12 @@ export class Player {
     if (G.hand === 'R') { target.rsx = 0.85; target.rsz = 0.05; target.rel = 0.55; } else { target.lsx = 0.85; target.lsz = -0.05; target.lel = 0.55; }
     // freier Arm: Variante dieses Sprungs, im Spin/Flip enger am Körper,
     // hält mit kleinen Ausgleichsbewegungen die Balance
+    if (G2) {
+      // zweite Hand Richtung ihres Ski (die Arm-IK setzt sie genau an), kein freier Arm
+      if (G2.hand === 'R') { target.rsx = 0.85; target.rsz = 0.05; target.rel = 0.55; } else { target.lsx = 0.85; target.lsz = -0.05; target.lel = 0.55; }
+      target.lean += 0.06;
+      return;
+    }
     const fa = G.free[(this._grabVar || 0) % G.free.length];
     const tight = G.hand === 'R' ? { lsx: 0.55, lsz: -0.4, lel: 1.0 } : { rsx: 0.55, rsz: 0.4, rel: 1.0 };
     for (const [k, val] of Object.entries(fa)) {
@@ -4415,6 +4556,59 @@ export class Player {
     const f = pose.map((p0, i) => lerp(p0, v[i], w));
     set(f);
     arm.pole.rotation.x = -0.6 - f[0] * 0.5 + this._pose.poleOff;
+    syncRig(rig);
+  }
+
+  /**
+   * Double Grab: die zweite Hand an ihren Ski – kleine IK nur über den Arm
+   * (Schulter, Ellbogen); Beine und Oberkörper hat die erste IK schon gesetzt.
+   */
+  _armIK(dt) {
+    const want = this.state === 'air' && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
+    if (want && want !== this._ik2Def) { this._ik2Def = want; this._ik2Sol = null; }
+    this._ik2W = damp(this._ik2W || 0, want ? 1 : 0, 10, dt);
+    if (this._ik2W < 0.01 || !this._ik2Def) return;
+    const G0 = this._ik2Def;
+    const rig = this.rig;
+    const arm = rig.arms[G0.hand];
+    const ski = rig.legs[G0.ski].ski;
+    const side = G0.ski === 'R' ? 1 : -1;
+    const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x];
+    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.4]];
+    const set = (v) => { arm.shoulder.rotation.set(v[0], 0, v[1]); arm.elbow.rotation.x = v[2]; };
+    updateJoints(rig);
+    const target = this._ikT;
+    const grip = this._ikG;
+    target.set(G0.grip.x * side, 0.04, G0.grip.z).applyMatrix4(ski.matrixWorld);
+    const err = (v) => {
+      set(v);
+      arm.shoulder.updateMatrixWorld(true);
+      grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
+      return grip.distanceToSquared(target) + 0.001 * ((v[0] - pose[0]) ** 2 + (v[1] - pose[1]) ** 2 + (v[2] - pose[2]) ** 2);
+    };
+    const v = (this._ik2Sol || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
+    let best = err(v);
+    let step = this._ik2Sol ? 0.1 : 0.3;
+    let evals = 0;
+    const BUDGET = want ? 60 : 0;
+    for (let it = 0; it < 30 && step > 0.003 && evals < BUDGET; it++) {
+      let improved = false;
+      for (let i = 0; i < 3; i++) {
+        for (const sg of [1, -1]) {
+          const old = v[i];
+          v[i] = THREE.MathUtils.clamp(old + sg * step, LIM[i][0], LIM[i][1]);
+          evals++;
+          const e = err(v);
+          if (e < best) { best = e; improved = true; break; }
+          v[i] = old;
+        }
+      }
+      if (!improved) step *= 0.5;
+    }
+    this._ik2Sol = v.slice();
+    const w = ease(this._ik2W);
+    set(pose.map((p0, i) => lerp(p0, v[i], w)));
+    arm.pole.rotation.x = -0.6 - arm.shoulder.rotation.x * 0.5 + this._pose.poleOff;
     syncRig(rig);
   }
 
