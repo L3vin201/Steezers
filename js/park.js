@@ -535,6 +535,9 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
   mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
+  // Rillen-Relief: auf der präparierten Piste und – genau gleich – auf
+  // gebautem Schnee (Kicker, Hügel, Rampen), sofern die Line Rillen hat
+  const cord = corduroy || (shaped && ridges);
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nattribute float pisteU;\nvarying float vPiste;\nvarying float vPisteU;')
@@ -563,11 +566,9 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           ${shaped ? `
           // gebauter Schnee: feine Rillen der Pistenmaschine (längs der Fahrt),
           // weich und leicht unregelmässig, keine Fahrspuren
-          float gp = w.x * 60.0 + sin(w.z * 0.21) * 1.5;
-          float gf = 1.0 - smoothstep(0.45, 1.6, fwidth(gp));
-          float gr = ${ridges ? '1.0 - smoothstep(0.0, 0.5, 0.5 + 0.5 * sin(gp))' : '0.0'};
+          // (die Rillen selbst kommen als Relief, gleich wie auf der Piste)
           float mottle = 0.5 + 0.25 * sin(w.x * 1.7 + w.z * 0.9) + 0.25 * sin(w.z * 2.3 - w.x * 0.6 + w.y);
-          diffuseColor.rgb *= (1.0 - 0.07 * gr * gf) * (0.975 + 0.025 * mottle);
+          diffuseColor.rgb *= 0.975 + 0.025 * mottle;
           ` : ''}
           // Glitzern: einzelne Kristalle, die je nach Blickwinkel aufblitzen
           vec2 cell = floor(w.xz * 34.0);
@@ -576,37 +577,40 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float sparkle = step(0.9965, h) * step(0.5, tw);
           diffuseColor.rgb += sparkle * 0.55;
         }`)
-      .replace('#include <normal_fragment_maps>', `${corduroy ? 'vec3 cordBase = normal;' : ''}
+      .replace('#include <normal_fragment_maps>', `${cord ? 'vec3 cordBase = normal;' : ''}
         #include <normal_fragment_maps>
-        ${corduroy ? `
+        ${cord ? `
         {
           // Kordsamt der Pistenmaschine (wie auf echten präparierten Pisten):
           // sehr feine, regelmässige Kämme ~2.8 cm, heller Grat, dunkle Furche.
           // Jede Bahn (~4.8 m) ist leicht anders versetzt und minimal schräg,
           // an der Naht ein flacher Wulst. Gepresster Schnee ist glatt: das
           // grobe Korn wird auf der Piste stark zurückgenommen.
-          float piste = vPiste;
+          // Piste: Lage quer zur Pistenmitte; gebauter Schnee: Weltposition quer zur Fahrt
+          float piste = ${corduroy ? 'vPiste' : '1.0'};
+          float pu = ${corduroy ? 'vPisteU' : 'vSnowWorld.x'};
           normal = normalize(mix(normal, cordBase, piste * 0.7));
           float along = -vSnowWorld.z;
-          float lane = floor(vPisteU / 4.8);
+          float lane = floor(pu / 4.8);
           float laneV = fract(sin(lane * 91.7) * 4375.85);
-          float u = vPisteU + along * (laneV - 0.5) * 0.004 + sin(along * 0.05 + lane * 1.7) * 0.012;
+          float u = pu + along * (laneV - 0.5) * 0.004 + sin(along * 0.05 + lane * 1.7) * 0.012;
           float ph = (u / 0.028 + laneV) * 6.2832;
           float fade = 1.0 - smoothstep(0.7, 1.9, fwidth(ph));
           // Profil: runde Kämme, schmale Furchen → Neigung quer zur Piste
           float c = 0.5 + 0.5 * cos(ph);
           float slope = -0.55 * pow(max(c, 0.03), -0.45) * 0.5 * sin(ph);
           // Naht zwischen zwei Bahnen: flacher, weicher Wulst (beidseitig)
-          float lp = fract(vPisteU / 4.8 + 0.5) - 0.5;
-          float seamS = -lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02));
+          // (Nähte nur auf der Piste; auf Kickern wäre das eine Linie mitten im Absprung)
+          float lp = fract(pu / 4.8 + 0.5) - 0.5;
+          float seamS = ${corduroy ? '-lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02))' : '0.0'};
           float k = piste * (0.24 * slope * fade + 0.06 * seamS);
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
           // Furchen etwas dunkler (Schatten im Kordsamt), in der Ferne gemittelt
-          cordShade = 1.0 - piste * (0.07 * (1.0 - c) * fade + 0.025 * (1.0 - fade));
+          cordShade = 1.0 - piste * (0.11 * (1.0 - c) * fade + 0.035 * (1.0 - fade));
         }
         ` : ''}`)
-      .replace('#include <opaque_fragment>', `${corduroy ? 'outgoingLight *= cordShade;' : ''}
+      .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
         #include <opaque_fragment>`);
   };
   return mat;

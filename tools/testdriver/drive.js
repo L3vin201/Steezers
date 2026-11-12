@@ -110,6 +110,13 @@ const SCENES = {
     seq: [[0.6, C({ pitch: -1 })]],
     shots: [[0.6, 'chase'], [0.6, 'trailclose'], [0.6, 'down']],
   },
+  // Rillen auf Kicker und Landung (Skyline): müssen wie auf der Piste aussehen
+  cordkick: {
+    line: 'skyline',
+    start: { d: 112, speed: 8, lane: -8 },
+    seq: [[0.5, C()]],
+    shots: [[0.1, 'down'], [0.3, 'down'], [0.3, 'side'], [0.45, 'down']],
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },

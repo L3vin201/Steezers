@@ -13,51 +13,26 @@ const UP = new THREE.Vector3(0, 1, 0);
 // Skispuren: zwei Rillen hinter dem Fahrer, beim Bremsen breite Rutschspuren
 // --------------------------------------------------------------------------
 
-// Spur-Textur (quer zur Spur): linke Hälfte = Carving-Rille, rechte Hälfte =
-// Rutschspur. Farbe wird mit der Schneefarbe multipliziert, Alpha = Deckung.
-const GROOVE_U = [0.02, 0.47];
-const SMEAR_U = [0.53, 0.98];
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function trackTexture() {
-  const W = 256;
+/** Weiche Kanten für Spuren: in der Breite und an den Enden ausblenden */
+function trackAlpha() {
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = 4;
+  c.width = 64;
+  c.height = 64;
   const g = c.getContext('2d');
-  const img = g.createImageData(W, 4);
-  for (let x = 0; x < W; x++) {
-    const u = x / (W - 1);
-    let b = 1;
-    let a = 0;
-    if (u <= 0.5) {
-      // Rille: scharfe Kanten, eine Wand im Schatten, flacher Boden, heller Rand
-      const t = (u - GROOVE_U[0]) / (GROOVE_U[1] - GROOVE_U[0]);
-      a = sstep(0, 0.12, t) * (1 - sstep(0.88, 1, t));
-      b = t < 0.38 ? lerpN(0.5, 0.74, sstep(0.05, 0.38, t))   // Schattenwand
-        : t < 0.78 ? 0.8                                        // Rillenboden (gepresst)
-          : lerpN(0.8, 1, sstep(0.78, 0.9, t));                // aufgeworfener heller Rand
-    } else {
-      // Rutschspur: breit, weich, leicht dunkler (abgeschabter Schnee)
-      const t = (u - SMEAR_U[0]) / (SMEAR_U[1] - SMEAR_U[0]);
-      const m = Math.abs(t * 2 - 1);
-      a = (1 - m * m) * 0.75;
-      b = 0.86;
-    }
-    for (let y = 0; y < 4; y++) {
-      const i = (y * W + x) * 4;
-      img.data[i] = img.data[i + 1] = Math.round(b * 255);
-      img.data[i + 2] = Math.round(Math.min(1, b * 1.06) * 255); // Schatten im Schnee leicht blau
-      img.data[i + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+  const img = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const u = Math.abs(x / 63 - 0.5) * 2;
+      const v = Math.abs(y / 63 - 0.5) * 2;
+      const a = (1 - u * u) * (1 - Math.pow(v, 6));
+      const i = (y * 64 + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(a * 255);
+      img.data[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  t.anisotropy = 4;
-  return t;
+  return new THREE.CanvasTexture(c);
 }
-const lerpN = (a, b, t) => a + (b - a) * t;
 
 export class SkiTracks {
   /**
@@ -71,15 +46,14 @@ export class SkiTracks {
     const uv = new Float32Array(max * 4 * 2);
     const idx = new Uint32Array(max * 6);
     for (let i = 0; i < max; i++) {
-      uv.set([GROOVE_U[0], 0.5, GROOVE_U[1], 0.5, GROOVE_U[0], 0.5, GROOVE_U[1], 0.5], i * 8);
+      uv.set([0, 0.5, 1, 0.5, 0, 0.5, 1, 0.5], i * 8);
       const v = i * 4;
       idx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6);
     }
     const geo = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('position', this.posAttr);
-    this.uvAttr = new THREE.BufferAttribute(uv, 2).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('uv', this.uvAttr);
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(max * 4 * 3).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     // laufende Nummer je Viereck: im Replay werden nur die Stücke gezeigt,
@@ -89,11 +63,11 @@ export class SkiTracks {
     this.serial = 0;
     this._cut = { value: 1e9 };
     const mat = new THREE.MeshStandardMaterial({
-      map: trackTexture(),
-      color: new THREE.Color(COLORS.snow).lerp(new THREE.Color(COLORS.ice), 0.15),
-      roughness: 0.55,
+      alphaMap: trackAlpha(),
+      color: new THREE.Color(COLORS.ice).lerp(new THREE.Color(COLORS.snow), 0.35),
+      roughness: 0.6,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.55,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -154,15 +128,12 @@ export class SkiTracks {
       // Rillen genau unter den Ski: seitlicher Versatz aus der Figur
       const legs = player.rig && player.rig.legs;
       points = ['L', 'R'].map((k, i) => {
-        let off = i ? 0.1 : -0.1;
+        let off = i ? 0.13 : -0.13;
         if (legs) {
           this._p.setFromMatrixPosition(legs[k].ski.matrixWorld).sub(player.pos);
-          // unter dem Ski, aber nie weiter auseinander als ein Freeski-Stand
-          const m = Math.abs(this._p.dot(this._right));
-          off = (i ? 1 : -1) * Math.min(0.11, Math.max(0.07, m));
+          off = this._p.dot(this._right);
         }
-        // aufgekantet = tiefere, etwas breitere Rille
-        return { off, w: 0.055 + Math.min(0.025, Math.abs(player.edge || 0) * 0.05) };
+        return { off, w: 0.11 };
       });
     }
 
@@ -193,8 +164,6 @@ export class SkiTracks {
       arr[o + 3] = st.p.x + st.r.x * hw0; arr[o + 4] = st.p.y + st.r.y * hw0; arr[o + 5] = st.p.z + st.r.z * hw0;
       arr[o + 6] = p.x - this._right.x * hw1; arr[o + 7] = p.y - this._right.y * hw1; arr[o + 8] = p.z - this._right.z * hw1;
       arr[o + 9] = p.x + this._right.x * hw1; arr[o + 10] = p.y + this._right.y * hw1; arr[o + 11] = p.z + this._right.z * hw1;
-      const [u0, u1] = mode === 'skid' ? SMEAR_U : GROOVE_U;
-      this.uvAttr.array.set([u0, 0.5, u1, 0.5, u0, 0.5, u1, 0.5], this.index * 8);
       this.serial++;
       this.serAttr.array.fill(this.serial, this.index * 4, this.index * 4 + 4);
       this.index = (this.index + 1) % this.max;
@@ -205,15 +174,12 @@ export class SkiTracks {
     // nur die neuen Vierecke hochladen (three leert die Liste nach dem Hochladen)
     if (this.index > first) {
       this.posAttr.addUpdateRange(first * 12, (this.index - first) * 12);
-      this.uvAttr.addUpdateRange(first * 8, (this.index - first) * 8);
       this.serAttr.addUpdateRange(first * 4, (this.index - first) * 4);
     } else {
       this.posAttr.clearUpdateRanges(); // Umlauf im Ringpuffer: alles hochladen
-      this.uvAttr.clearUpdateRanges();
       this.serAttr.clearUpdateRanges();
     }
     this.posAttr.needsUpdate = true;
-    this.uvAttr.needsUpdate = true;
     this.serAttr.needsUpdate = true;
   }
 }
