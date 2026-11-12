@@ -1552,3 +1552,80 @@ body.has-menu-bg .screen--builder {
   .nw-advent__doors { grid-template-columns: repeat(12, 1fr); gap: 4px; }
   .nw-advent__door i { font-size: .8rem; }
 }
+
+/* ==========================================================================
+   Freunde & Party: Feinschliff auf das Niveau der anderen Seiten
+   - weisser Titel wie Parks/News/Locker, Seite links bündig und volle Breite
+   - Kacheln ohne Streifenmuster: Jackenfarbe als ruhiger Verlauf
+   - kein doppelter Abstand zur Leiste (der Screen endet schon darüber)
+   ========================================================================== */
+.screen--friends .acc__title,
+.screen--party .acc__title {
+  color: #f4f2ee;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 4px 18px rgba(8, 10, 20, .35);
+}
+
+/* Freunde */
+.crew {
+  inset: 0;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0;
+  padding: 22px calc(var(--gutter) * 1.5) 0;
+}
+.crew__head { margin-bottom: 18px; }
+.crew__body {
+  padding-bottom: 28px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+.crew__wall { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.crew-tile,
+.crew-ghost {
+  background:
+    linear-gradient(180deg, transparent 35%, rgba(8, 10, 18, .35) 100%),
+    linear-gradient(150deg, var(--tile) 0%, color-mix(in srgb, var(--tile) 50%, #0b0f18) 100%);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+.crew-tile.is-light {
+  background:
+    linear-gradient(180deg, transparent 45%, rgba(8, 10, 18, .12) 100%),
+    linear-gradient(150deg, var(--tile) 0%, color-mix(in srgb, var(--tile) 78%, #8a8f9c) 100%);
+}
+/* online: leuchtender Rand statt nur Abzeichen */
+.crew-tile.is-on { box-shadow: var(--lift), 0 0 0 2px #39d27f; }
+.crew-tile.is-on:hover, .crew-tile.is-on:focus-visible { box-shadow: var(--lift-hi), 0 0 0 2px #fff; }
+.crew-req {
+  background: var(--glass-dark);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.crew-gate__ghosts { opacity: .5; }
+.crew-pop { inset: 0; }
+
+/* Party */
+.pt { inset: 0; padding-bottom: var(--gutter); }
+/* Refresh sah durch die halbe Deckkraft des Labels deaktiviert aus */
+.pt-sec__label { opacity: 1; color: rgba(255, 255, 255, .7); }
+.pt-sec__label .chip { color: #fff; }
+/* Fokus (Tastatur/Controller) auf Knöpfen: oranger Ring statt hellblauer
+   Fläche – die sah aus wie deaktiviert */
+.screen--party .chip:focus,
+.screen--friends .chip:focus {
+  background: var(--snow);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--signal);
+}
+.screen--party .chip--ok:focus,
+.screen--friends .chip--ok:focus { background: #fff; color: #14171f; }
+
+/* Party-Einladung am Handy: kompakt, deckt weniger zu */
+@media (max-height: 500px) and (orientation: landscape), (max-width: 640px) {
+  .invite { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; width: min(340px, calc(100vw - 2 * var(--gutter))); padding: 7px 9px; }
+  .invite__av { width: 32px; height: 32px; font-size: 1rem; }
+  .invite__eyebrow { display: none; }
+  .invite__text { font-size: .95rem; }
+  .invite__btns { flex-direction: row; }
+  .invite__btns .chip { padding: 4px 9px; font-size: 11px; }
+}

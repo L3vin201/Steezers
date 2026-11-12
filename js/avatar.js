@@ -435,7 +435,7 @@ export class Lineup {
       polesBesideSkis(rig, 0.3);
       keepPolesAbove(rig, 0.012);
       // Namensschild über dem Kopf
-      v.set(r.x, r.row ? 2.3 : 1.98, rig.root.position.z).project(this.camera);
+      v.set(r.x, r.row ? 2.12 : 1.8, rig.root.position.z).project(this.camera);
       r.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
     }
     this.renderer.render(this.scene, this.camera);

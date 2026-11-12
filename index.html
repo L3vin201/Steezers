@@ -75,9 +75,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/menu.css">
-  <link rel="stylesheet" href="css/hud.css">
-  <link rel="stylesheet" href="css/theme.css">
+  <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
+       alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
+  <link rel="stylesheet" href="css/menu.css?v=20261112c">
+  <link rel="stylesheet" href="css/hud.css?v=20261112c">
+  <link rel="stylesheet" href="css/theme.css?v=20261112c">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -760,6 +762,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=20261112c"></script>
 </body>
 </html>
