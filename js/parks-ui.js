@@ -170,11 +170,10 @@ export class ParksView {
       : `<canvas class="pol__img pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
     const btns = this.pick
       ? (on ? '<span class="pol__cur mono">Current</span>' : `<button class="menu__item pol__btn pol__btn--go" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
-      : `${on ? '<span class="pol__cur mono">Selected</span>' : `<button class="menu__item pol__btn" data-action="pk-select" data-id="${esc(it.id)}">Select</button>`}
-         <button class="menu__item pol__btn pol__btn--go" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+      : `         <button class="menu__item pol__btn pol__btn--go" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
     const by = it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`;
     return `
-      <article class="pol${on ? ' is-on' : ''}${it.official ? '' : ' pol--small'}" style="--tilt:${tilt}deg;--i:${Math.min(i, 12)}">
+      <article class="pol${on && this.pick ? ' is-on' : ''}${it.official ? '' : ' pol--small'}" style="--tilt:${tilt}deg;--i:${Math.min(i, 12)}">
         ${hold}
         <button class="menu__item pol__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
           ${photo}
@@ -224,7 +223,7 @@ export class ParksView {
     const btns = this.pick
       ? (on ? '<span class="pk-note__cur mono">Current park</span>' : `<button class="menu__item pk-go pk-note__ride" data-action="pk-pick" data-id="${esc(id)}">Pick</button>`)
       : `<button class="menu__item pk-go pk-note__ride" data-action="pk-ride" data-id="${esc(id)}">Ride</button>
-         ${on ? '<span class="pk-note__cur mono">Selected</span>' : `<button class="menu__item pk-note__btn" data-action="pk-select" data-id="${esc(id)}">Select</button>`}`;
+`;
     const lv = String(d.level || '').toLowerCase();
     const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
     const photo = d.photo || this._photoOf(d.id);
