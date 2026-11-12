@@ -1264,13 +1264,11 @@ function recolorMaterial(mat, mask) {
           float ax = abs(p.x);
           float front = smoothstep(0.06, 0.12, p.z);
           // Ei-Form: oben breit bis unter die Brille (kein Rand dort), zum Kinn schmal
-          float yy = (p.y - 1.41) / 0.055;
-          float hw = mix(0.062, 0.04, clamp(-yy, 0.0, 1.0));
-          vec2 q = vec2(p.x / hw, yy > 0.0 ? yy * 0.25 : yy);
-          float ov = length(q);
+          vec2 q = vec2(p.x / 0.09, 0.0);
           vec3 c = skin;
           // Rundung: Wangen zur Seite dunkler, Kinn unten etwas Schatten
-          c *= 1.0 - 0.08 * smoothstep(0.5, 1.0, abs(q.x));
+          // ganz sanfte Rundung zur Seite (kein dunkler Rand)
+          c *= 1.0 - 0.06 * smoothstep(0.5, 1.0, abs(q.x));
           // Nase: kleiner Schatten unter der Spitze, Glanzpunkt darüber
           float nose = exp(-pow((p.x) / 0.014, 2.0) - pow((p.y - 1.417) / 0.008, 2.0));
           float noseHi = exp(-pow((p.x) / 0.007, 2.0) - pow((p.y - 1.426) / 0.007, 2.0));
@@ -1284,11 +1282,6 @@ function recolorMaterial(mat, mask) {
           float w = 1.0 - smoothstep(0.019, 0.025, ax);
           float lip = w * (1.0 - smoothstep(0.0025, 0.0055, abs(p.y - my)));
           c = mix(c, skin * vec3(0.5, 0.28, 0.27), lip * front);
-          // aussen: dunkle Zone (Sturmhaube/Haare unter dem Helm), weicher Rand
-          // gleiches Schwarz wie Helm und Kragen (sonst wirkt es wie ein Schatten), klarer Rand
-          vec3 dark = vec3(0.012, 0.012, 0.014);
-          float edge = smoothstep(0.96, 1.02, ov);
-          c = mix(c, dark, edge);
           return c;
         }
         varying vec3 vBind;
