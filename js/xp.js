@@ -4,23 +4,24 @@
 // einen Bonus fürs Ankommen im Ziel und für einen neuen Bestwert.
 // Vergeben werden die XP vom Server (supabase/schema.sql: award_run_xp) –
 // die Formel hier ist dieselbe und dient nur der Anzeige.
-// 50 Level: am Anfang schnell (Level 2 nach ~1 Run), später langsamer.
+// 50 Level: Level 2 nach ein paar Runs, Level 50 nach sehr vielen Stunden.
+// (Runs bringen oft 50'000–150'000 Punkte – darauf ist die Formel abgestimmt.)
 // ==========================================================================
 
 export const MAX_LEVEL = 50;
 
 // XP-Formel (muss zu award_run_xp in supabase/schema.sql passen)
 export const XP_RULES = {
-  perPoints: 15,      // 1 XP je 15 Style-Punkte
-  pointsCap: 3000,    // höchstens so viel XP aus den Punkten eines Runs
+  perPoints: 200,     // 1 XP je 200 Style-Punkte
+  pointsCap: 1000,    // höchstens so viel XP aus den Punkten eines Runs
   aborted: 0.5,       // abgebrochener Run (nicht im Ziel): halbe Punkte-XP
-  finish: 100,        // im Ziel angekommen
-  newBest: 150,       // neuer persönlicher Bestwert auf dieser Line
+  finish: 50,         // im Ziel angekommen
+  newBest: 75,        // neuer persönlicher Bestwert auf dieser Line
 };
 
 /** XP, die man von Level L zu L+1 braucht (gerundet auf 50) */
 export function xpToNext(level) {
-  const raw = 500 + 42 * Math.pow(Math.max(0, level - 1), 1.5);
+  const raw = 600 + 60 * Math.pow(Math.max(0, level - 1), 1.5);
   return Math.round(raw / 50) * 50;
 }
 

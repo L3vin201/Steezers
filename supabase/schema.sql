@@ -523,8 +523,8 @@ grant execute on function public.stats_overview(int) to authenticated;
 -- Level & XP
 -- XP gibt es nur über award_run_xp() (Server rechnet, mit Obergrenzen). Das
 -- Profil selbst darf xp nicht ändern – ein Trigger setzt sonst den alten Wert
--- zurück. Formel = js/xp.js (XP_RULES): 1 XP je 15 Punkte (max. 3000),
--- abgebrochen die Hälfte, +100 im Ziel, +150 für einen neuen Bestwert.
+-- zurück. Formel = js/xp.js (XP_RULES): 1 XP je 200 Punkte (max. 1000),
+-- abgebrochen die Hälfte, +50 im Ziel, +75 für einen neuen Bestwert.
 -- ==========================================================================
 alter table public.profiles add column if not exists last_xp_at timestamptz;
 
@@ -564,12 +564,12 @@ begin
   if last is not null and last > now() - interval '20 seconds' then
     return jsonb_build_object('gained', 0, 'xp', cur, 'reason', 'too_soon');
   end if;
-  pts := least(3000, greatest(0, coalesce(p_score, 0)) / 15);
+  pts := least(1000, greatest(0, coalesce(p_score, 0)) / 200);
   if not coalesce(p_finished, false) then
     pts := pts / 2;
   end if;
-  fin := case when coalesce(p_finished, false) then 100 else 0 end;
-  best := case when coalesce(p_finished, false) and coalesce(p_new_best, false) then 150 else 0 end;
+  fin := case when coalesce(p_finished, false) then 50 else 0 end;
+  best := case when coalesce(p_finished, false) and coalesce(p_new_best, false) then 75 else 0 end;
   gained := pts + fin + best;
   if gained <= 0 then
     return jsonb_build_object('gained', 0, 'xp', cur);
