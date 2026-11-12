@@ -43,6 +43,24 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.0, C()]],
     shots: [2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.3, 4.4, 4.6].map((t) => [t, 'back']),
   },
+  // unterdreht: nur kurz A, dann los – muss trotzdem gestanden werden (am Boden gerade drehen)
+  under: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true, steer: -1 })], [0.25, C({ steer: -1 })], [2.6, C()]],
+    shots: [3.9, 4.0, 4.1, 4.2, 4.3, 4.4, 4.6, 4.8].map((t) => [t, 'chase']),
+  },
+  // Spin bis kurz vor die Landung gehalten (früher: rasend schnelles Nachdrehen)
+  late: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true, steer: 1 })], [1.25, C({ steer: 1 })], [2, C()]],
+    shots: 'every:0.2:chase',
+  },
+  // aus 30 cm Höhe fallen lassen, 75° quer gedreht: kein Sturz, am Boden gerade drehen
+  sideways: {
+    start: { d: 300, speed: 11, lane: 10, drop: { h: 0.3, spin: 1.35 } },
+    seq: [[2.2, C()]],
+    shots: [0.15, 0.25, 0.35, 0.45, 0.55, 0.7, 0.9, 1.2].map((t) => [t, 'chase']),
+  },
   // Kicker mit 360 (A halten) und Mute-Grab
   spin: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -65,7 +83,7 @@ const SCENES = {
   windup: {
     start: { d: 290, speed: 10, lane: 10 },
     seq: [[0.4, C()], [0.7, C({ jump: true, steer: 1 })], [0.6, C({ steer: 1 })]],
-    shots: [[0.35, 'top'], [1.05, 'top'], [1.05, 'back'], [1.05, 'front'], [1.25, 'back'], [1.45, 'back']],
+    shots: [[0.35, 'back'], [0.75, 'back'], [1.05, 'back'], [1.05, 'front'], [1.05, 'top'], [1.15, 'back'], [1.25, 'back'], [1.45, 'back']],
   },
   // Pop auf der Piste
   ollie: {
@@ -110,6 +128,14 @@ const SCENES = {
     game._fadeDir = 0; game.fade = 0;
     game.player.reset(st.d, st.speed, st.lane);
     game.chase.snap();
+    if (st.drop) {
+      // Testfall in der Luft starten (Höhe, Drehung)
+      const p = game.player;
+      p._takeoff(false);
+      p.pos.y += st.drop.h;
+      p.spin = st.drop.spin || 0;
+      p.flip = st.drop.flip || 0;
+    }
   }, S.start);
 
   const DT = 1 / 60;
@@ -125,7 +151,9 @@ const SCENES = {
         game.update(dt, camera, c);
         const p = game.player;
         const q = p._pose;
-        return { state: p.state, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+        const cd = camera.getWorldDirection(new camera.position.constructor());
+        return { cx: +camera.position.x.toFixed(3), cy: +camera.position.y.toFixed(3), cz: +camera.position.z.toFixed(3), cdx: cd.x, cdy: cd.y, cdz: cd.z,
+          spinVel: +p.spinVel.toFixed(2), state: p.state, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
       t += DT;
@@ -155,6 +183,23 @@ const SCENES = {
   console.log(`Szene ${scene}: ${log.length} Schritte, Zustände: ${states}`);
   console.log(`Rail-Zeit: ${(log.filter((r) => r.state === 'rail').length / 60).toFixed(2)} s`);
   console.log(`Tempo ${log[0].v} → ${log[log.length - 1].v} m/s, Stürze: ${log.some((r) => r.state === 'crash') ? 'JA' : 'nein'}`);
+  // Kamera: Drehtempo der Blickrichtung (Grad/s) und dessen Sprünge (Ruck)
+  let maxW = 0;
+  let maxJ = 0;
+  let prevW = null;
+  for (let i = 1; i < log.length; i++) {
+    const a = log[i - 1];
+    const b = log[i];
+    const dot = Math.min(1, a.cdx * b.cdx + a.cdy * b.cdy + a.cdz * b.cdz);
+    const w = Math.acos(dot) * 180 / Math.PI / DT;
+    if (prevW != null) maxJ = Math.max(maxJ, Math.abs(w - prevW));
+    maxW = Math.max(maxW, w);
+    prevW = w;
+  }
+  const maxSpin = Math.max(...log.map((r) => Math.abs(r.spinVel)));
+  console.log(`Kamera: max. Drehtempo ${maxW.toFixed(0)}°/s, max. Sprung ${maxJ.toFixed(0)}°/s pro Bild; max. Spin-Tempo ${(maxSpin * 180 / Math.PI).toFixed(0)}°/s`);
+  const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
+  console.log(`Landungen: ${lands}`);
   if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
   await browser.close();
 })();
