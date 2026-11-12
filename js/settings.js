@@ -32,9 +32,9 @@ export const SETTINGS_SCHEMA = [
 
 // Grafikstufen – wirken auf Pixel Ratio, Schatten, Partikel, Bäume
 export const QUALITY = {
-  low:  { pixelRatio: 1,    shadows: false, shadowSize: 0,    snow: 700,  trees: 260 },
-  mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 2200, trees: 560 },
-  high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 4500, trees: 900 },
+  low:  { pixelRatio: 1,    shadows: false, shadowSize: 0,    snow: 1500, trees: 260 },
+  mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 4000, trees: 560 },
+  high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 7000, trees: 900 },
 };
 
 /** Maus-Empfindlichkeit 0..1 → Radiant pro Pixel (Standard 0.5 → 0.005) */

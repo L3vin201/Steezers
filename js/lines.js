@@ -23,9 +23,9 @@ export const MOODS = {
     // tiefblauer Himmel, neutral weisses Licht
     sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.15 },
     sun: { dir: [-40, 38, 28], color: 0xfff6ea, intensity: 3.1 },
-    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.36 },
+    hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.85 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
-    exposure: 0.8,
+    exposure: 0.98,
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
@@ -33,10 +33,10 @@ export const MOODS = {
     // kurz nach Sonnenaufgang: Sonne ~9° vorne rechts, klares gold-rosa Licht,
     // sehr lange blaue Schatten, Himmel noch kühl, Gipfel leuchten an
     sky: { top: 0x1d3f80, mid: 0x7894c8, horizon: 0xffc58c, bottom: 0xe6d6cc, glow: 0xffb46a, stars: 0, moon: 0, clouds: 0.3 },
-    sun: { dir: [48, 9, -40], color: 0xffba80, intensity: 2.9 },
-    hemi: { sky: 0x8aa2d6, ground: 0xcfc2bb, intensity: 0.3 },
+    sun: { dir: [48, 9, -40], color: 0xffd0a2, intensity: 2.9 },
+    hemi: { sky: 0x9cb4e0, ground: 0xd8d0ca, intensity: 0.75 },
     fog: { color: 0xe1c9b8, near: 150, far: 720 },
-    exposure: 0.92,
+    exposure: 1.12,
     lamps: false,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
   },
@@ -45,10 +45,10 @@ export const MOODS = {
     // Sonnenuntergang: Sonne knapp über dem Horizont vorne links, tiefes
     // Orange, Himmel oben schon violett-blau, erste Lichter gehen an
     sky: { top: 0x1a2a5c, mid: 0x6a679f, horizon: 0xf3965a, bottom: 0x4a4466, glow: 0xff8a45, stars: 0.2, moon: 0, clouds: 0.38 },
-    sun: { dir: [-62, 6, -66], color: 0xff9656, intensity: 2.1 },
-    hemi: { sky: 0x6f7cb6, ground: 0x8f7a7e, intensity: 0.42 },
+    sun: { dir: [-62, 6, -66], color: 0xff9e62, intensity: 2.3 },
+    hemi: { sky: 0x7a80b4, ground: 0x9a8086, intensity: 0.58 },
     fog: { color: 0xa98e98, near: 120, far: 640 },
-    exposure: 1.0,
+    exposure: 0.86,
     lamps: true,
     ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
   },
@@ -58,9 +58,9 @@ export const MOODS = {
     // die Piste ist mit Flutlicht-Laternen beleuchtet
     sky: { top: 0x02050f, mid: 0x081430, horizon: 0x1c2c4c, bottom: 0x10182c, glow: 0xdde6ff, stars: 2, moon: 1, clouds: 0 },
     sun: { dir: [-20, 30, -80], color: 0xb4c4ff, intensity: 0.32 }, // über dem Tal: beim Fahren im Bild, nicht zu flach
-    hemi: { sky: 0x3f5490, ground: 0x1a2238, intensity: 1.0 },
+    hemi: { sky: 0x3f5490, ground: 0x1a2238, intensity: 1.4 },
     fog: { color: 0x101a30, near: 70, far: 430 },
-    exposure: 1.38,
+    exposure: 1.6,
     lamps: true,
     ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
   },
