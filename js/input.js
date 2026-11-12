@@ -25,7 +25,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
-  { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
+  { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Restart the run (hold 3 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
@@ -51,7 +51,7 @@ export const KEY_ACTIONS = [
   { id: 'japan', group: 'Grabs', ctx: 'ride', label: 'Japan', def: ['KeyF', null] },
   { id: 'tail', group: 'Grabs', ctx: 'ride', label: 'Tail', def: ['KeyC', null] },
   { id: 'cross', group: 'Grabs', ctx: 'ride', label: 'Iron Cross', def: ['KeyV', null] },
-  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Respawn (hold 3 s = restart run)', def: ['KeyR', null] },
+  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run (hold 2 s)', def: ['KeyR', null] },
   { id: 'lift', group: 'System', ctx: 'base', label: 'Skip the lift ride', def: ['KeyE', 'Enter'] },
   { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
 ];
@@ -311,7 +311,8 @@ class Input {
     let jump = held('jump');
     let slide = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     let grab = held('mute') ? 'mute' : held('safety') ? 'safety' : held('japan') ? 'japan' : held('tail') ? 'tail' : held('cross') ? 'cross' : null;
-    let respawn = hit('respawn');
+    // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
+    const respawn = false;
     let restartHold = held('respawn');
     let lift = hit('lift') || this.pressed.has('NumpadEnter');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
@@ -334,7 +335,6 @@ class Input {
       jump = jump || b[PAD.A] || b[PAD.RT];
       slide = slide || b[PAD.LB];
       if (!grab) grab = b[PAD.X] ? 'mute' : b[PAD.B] ? 'safety' : b[PAD.Y] ? 'japan' : b[PAD.RB] ? 'tail' : b[PAD.LT] ? 'cross' : null;
-      respawn = respawn || this.padEdges[PAD.SELECT];
       restartHold = restartHold || !!b[PAD.SELECT];
       lift = lift || this.padEdges[PAD.UP];
       skip = skip || lift || this.padEdges[PAD.A];
@@ -351,7 +351,6 @@ class Input {
       jump = jump || touch.jump;
       if (!grab) grab = touch.grab;
       const e = touch.edges;
-      respawn = respawn || e.has('respawn');
       restartHold = restartHold || touch.respawnHeld;
       lift = lift || e.has('lift');
       skip = skip || lift || e.has('skip');

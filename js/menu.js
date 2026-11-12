@@ -1506,7 +1506,7 @@ export class Menu {
       ${[['Ground', [['Steer, carve, speed up, brake', 'Left stick'], ['Charge jump (hold), pop (release)', 'Pop']]],
         ['Air', [['Spin', 'Stick ←→'], ['Front- / backflip', 'Stick ↑↓'], ['Grabs (hold)', 'Mute · Safety · Japan · Tail · Cross']]],
         ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Nose / tail press', 'Stick ↑↓'], ['Hop on the rail', 'Pop'], ['Pop off at the end', 'Hold Pop']]],
-        ['System', [['Pause', 'II'], ['Respawn (hold = restart)', '↺'], ['Skip the lift ride', 'Skip']]]]
+        ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺'], ['Skip the lift ride', 'Skip']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;
     const isTouch = document.body.classList.contains('has-touch-ui');

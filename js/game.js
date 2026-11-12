@@ -34,7 +34,7 @@ const LIFT_SHOTS = [
 ];
 const LIFT_SHOT_TIME = 7;
 
-const RESTART_HOLD = 3; // Sekunden R halten für einen Neustart
+const RESTART_HOLD = 2; // Sekunden R halten für einen Neustart (kurz drücken macht nichts mehr)
 
 export class Game {
   constructor({ scene, park, onFinish }) {
@@ -177,7 +177,7 @@ export class Game {
   update(dt, camera, controls) {
     const player = this.player;
 
-    // R halten: nach 3 s ganzer Run neu (kurz drücken = Respawn wie bisher)
+    // R halten: nach 2 s ganzer Run neu (einen Respawn per Taste gibt es nicht mehr)
     if (controls.restartHold && this.phase !== 'lift' && !this._rLock) {
       // echte Zeit (nicht dt): auch bei Rucklern genau 3 s
       const now = performance.now();
