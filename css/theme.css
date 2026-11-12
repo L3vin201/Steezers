@@ -2471,3 +2471,83 @@ canvas.pol__img { background: #e9edf3; }
 }
 /* Titel selbst weiss lassen, der Strich ist der Akzent */
 .perks b, .perks li.is-on b { color: #fff !important; }
+
+/* ==========================================================================
+   Knöpfe mit Wumms: fester, dunkler Schatten nach unten (wie ein dickes
+   Brett), beim Drücken sinkt der Knopf ein. Filzstift-Notizen gelb.
+   ========================================================================== */
+:root { --hand-yellow: #ffd84a; --solid: #07090d; }
+.ui .card--ride,
+.ui .screen--main .card--ride {
+  box-shadow: 0 7px 0 var(--solid), 0 16px 26px rgba(0, 0, 0, .45) !important;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s linear !important;
+}
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 9px 0 var(--solid), 0 20px 30px rgba(0, 0, 0, .5), 0 0 0 3px var(--hand-yellow) !important;
+}
+.ui .card--ride:active, .ui .screen--main .card--ride:active {
+  transform: translateY(6px) !important;
+  box-shadow: 0 1px 0 var(--solid), 0 6px 12px rgba(0, 0, 0, .4) !important;
+}
+/* Karten auf Home (Park, Locker, Controls) und kleine Knöpfe: gleicher fester Schatten */
+.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
+  box-shadow: 0 6px 0 rgba(4, 6, 10, .85), 0 14px 24px rgba(0, 0, 0, .35) !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+}
+.screen--main .card--park:hover, .screen--main .card--park:focus,
+.screen--main .card--locker:hover, .screen--main .card--locker:focus,
+.screen--main .card--controls:hover, .screen--main .card--controls:focus {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 0 rgba(4, 6, 10, .85), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
+}
+.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
+  transform: translateY(5px) !important;
+  box-shadow: 0 1px 0 rgba(4, 6, 10, .85), 0 5px 10px rgba(0, 0, 0, .3) !important;
+}
+.ui .screen .chip, .ui .screen--main .chip {
+  box-shadow: 0 4px 0 rgba(4, 6, 10, .85), 0 8px 14px rgba(0, 0, 0, .3) !important;
+  transition: transform .1s ease, box-shadow .1s ease !important;
+}
+.ui .screen .chip:hover, .ui .screen .chip:focus { transform: translateY(-1px) !important; box-shadow: 0 5px 0 rgba(4, 6, 10, .85), 0 10px 16px rgba(0, 0, 0, .35), 0 0 0 2px #fff !important; }
+.ui .screen .chip:active { transform: translateY(3px) !important; box-shadow: 0 1px 0 rgba(4, 6, 10, .85) !important; }
+/* Polaroid-Knöpfe auf Papier: kleiner fester Schatten */
+.pol__btn, .pk-note__btn { box-shadow: 0 3px 0 rgba(17, 17, 17, .25); }
+.pol__btn--go, .pk-note__ride { box-shadow: 0 4px 0 #000 !important; }
+.pol__btn:active, .pk-note__btn:active, .pol__btn--go:active, .pk-note__ride:active { transform: translateY(3px); box-shadow: 0 1px 0 #000 !important; }
+/* gelbe Filzstift-Notizen */
+.hand--season { color: var(--hand-yellow) !important; opacity: 1; }
+.screen--main .card__badge, .screen--main .chip .tag { color: var(--hand-yellow) !important; }
+.screen--main .card--park .card__link { color: var(--hand-yellow) !important; }
+/* fetter: schräger harter Schatten + dunkler Rand (Drop in & Haupt-Knöpfe) */
+.ui .card--ride, .ui .screen--main .card--ride {
+  border: 3px solid var(--solid) !important;
+  box-shadow: 6px 8px 0 var(--solid), 0 18px 30px rgba(0, 0, 0, .45) !important;
+}
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 8px 10px 0 var(--solid), 0 22px 34px rgba(0, 0, 0, .5) !important;
+  outline: 3px solid var(--hand-yellow); outline-offset: 4px;
+}
+.ui .card--ride:active, .ui .screen--main .card--ride:active {
+  transform: translate(5px, 7px) !important;
+  box-shadow: 1px 1px 0 var(--solid) !important;
+}
+.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
+  border: 2px solid rgba(4, 6, 10, .9) !important;
+  box-shadow: 5px 6px 0 rgba(4, 6, 10, .9), 0 14px 24px rgba(0, 0, 0, .35) !important;
+}
+.screen--main .card--park:hover, .screen--main .card--park:focus,
+.screen--main .card--locker:hover, .screen--main .card--locker:focus,
+.screen--main .card--controls:hover, .screen--main .card--controls:focus {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 7px 8px 0 rgba(4, 6, 10, .9), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
+}
+.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
+  transform: translate(4px, 5px) !important; box-shadow: 1px 1px 0 rgba(4, 6, 10, .9) !important;
+}
+.ui .screen .chip, .ui .screen--main .chip { border: 2px solid rgba(4, 6, 10, .9) !important; box-shadow: 3px 4px 0 rgba(4, 6, 10, .9) !important; }
+.ui .screen .chip:hover, .ui .screen .chip:focus { transform: translate(-1px, -1px) !important; box-shadow: 4px 5px 0 rgba(4, 6, 10, .9), 0 0 0 2px #fff !important; }
+.ui .screen .chip:active { transform: translate(3px, 4px) !important; box-shadow: 0 0 0 rgba(4, 6, 10, .9) !important; }
