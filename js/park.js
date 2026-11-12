@@ -544,6 +544,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
         varying vec3 vSnowWorld;
         varying float vPiste;
         varying float vPisteU;
+        float cordShade = 1.0;
         float snowHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
@@ -575,32 +576,38 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float sparkle = step(0.9965, h) * step(0.5, tw);
           diffuseColor.rgb += sparkle * 0.55;
         }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', `${corduroy ? 'vec3 cordBase = normal;' : ''}
+        #include <normal_fragment_maps>
         ${corduroy ? `
         {
-          // Rillen der Pistenmaschine als Relief: Kämme ~7 cm, breit und rund,
-          // dazwischen schmale Furchen; leicht wandernd, ausgeblendet, sobald
-          // sie kleiner als ein Pixel werden (kein Flimmern)
+          // Kordsamt der Pistenmaschine (wie auf echten präparierten Pisten):
+          // sehr feine, regelmässige Kämme ~2.8 cm, heller Grat, dunkle Furche.
+          // Jede Bahn (~4.8 m) ist leicht anders versetzt und minimal schräg,
+          // an der Naht ein flacher Wulst. Gepresster Schnee ist glatt: das
+          // grobe Korn wird auf der Piste stark zurückgenommen.
           float piste = vPiste;
+          normal = normalize(mix(normal, cordBase, piste * 0.7));
           float along = -vSnowWorld.z;
           float lane = floor(vPisteU / 4.8);
-          float ph = (vPisteU / 0.045) * 6.2832 + sin(along * 0.045 + lane * 1.7) * 0.8;
-          float fade = 1.0 - smoothstep(0.6, 1.6, fwidth(ph));
-          // Ableitung des Profils h = (0.5 + 0.5·cos)^0.55 → Neigung quer zur Piste
+          float laneV = fract(sin(lane * 91.7) * 4375.85);
+          float u = vPisteU + along * (laneV - 0.5) * 0.004 + sin(along * 0.05 + lane * 1.7) * 0.012;
+          float ph = (u / 0.028 + laneV) * 6.2832;
+          float fade = 1.0 - smoothstep(0.7, 1.9, fwidth(ph));
+          // Profil: runde Kämme, schmale Furchen → Neigung quer zur Piste
           float c = 0.5 + 0.5 * cos(ph);
-          float slope = -0.55 * pow(max(c, 0.02), -0.45) * 0.5 * sin(ph);
-          // gröbere Wellen (~18 cm): auch aus einigen Metern noch sichtbar
-          float ph2 = (vPisteU / 0.18) * 6.2832 + sin(along * 0.03 + lane * 2.3) * 0.8;
-          float fade2 = 1.0 - smoothstep(0.5, 1.4, fwidth(ph2));
-          float slope2 = -sin(ph2);
+          float slope = -0.55 * pow(max(c, 0.03), -0.45) * 0.5 * sin(ph);
           // Naht zwischen zwei Bahnen: flacher, weicher Wulst (beidseitig)
           float lp = fract(vPisteU / 4.8 + 0.5) - 0.5;
-          float seamS = -lp / 0.012 * exp(-(lp * lp) / (0.012 * 0.012));
-          float k = piste * (0.11 * slope * fade + 0.025 * slope2 * fade2 + 0.07 * seamS);
+          float seamS = -lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02));
+          float k = piste * (0.24 * slope * fade + 0.06 * seamS);
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
+          // Furchen etwas dunkler (Schatten im Kordsamt), in der Ferne gemittelt
+          cordShade = 1.0 - piste * (0.07 * (1.0 - c) * fade + 0.025 * (1.0 - fade));
         }
-        ` : ''}`);
+        ` : ''}`)
+      .replace('#include <opaque_fragment>', `${corduroy ? 'outgoingLight *= cordShade;' : ''}
+        #include <opaque_fragment>`);
   };
   return mat;
 }

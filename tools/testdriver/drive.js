@@ -91,6 +91,25 @@ const SCENES = {
     seq: [[1.1, C()], [1.6, C({ jump: true })], [0.3, C({ jump: true, steer: 1 })], [2, C({ steer: 1 })]],
     shots: 'every:0.4:side',
   },
+  // Skispuren: Kurven fahren, dann von vorne-oben auf die Spur zurückschauen
+  tracks: {
+    start: { d: 290, speed: 11, lane: 8 },
+    seq: [[0.8, C()], [1.2, C({ steer: -1 })], [1.2, C({ steer: 1 })], [0.8, C()]],
+    shots: [[4.0, 'trail'], [4.0, 'trailclose'], [4.0, 'chase']],
+  },
+  // Pop auf der langen Mega-Rail (geladen): hoch und wieder auf dieselbe Rail
+  railpop: {
+    start: { d: 296, speed: 9, lane: -11 },
+    seq: [[1.9, C()], [0.5, C({ jump: true })], [2.4, C()]],
+    shots: [2.3, 2.5, 2.65, 2.8, 2.95, 3.1, 3.3, 3.5].map((t) => [t, 'side']),
+  },
+  // Pistenrillen (Skyline hat präparierte Piste): Blick nach vorne und nach unten
+  cord: {
+    line: 'skyline',
+    start: { d: 100, speed: 6, lane: 4 },
+    seq: [[0.6, C({ pitch: -1 })]],
+    shots: [[0.6, 'chase'], [0.6, 'trailclose'], [0.6, 'down']],
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },
@@ -103,7 +122,9 @@ const SCENES = {
   const S = SCENES[scene];
   if (!S) throw new Error(`unbekannte Szene ${scene}: ${Object.keys(SCENES).join(', ')}`);
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  const VW = +(process.env.VW || 640);
+  const VH = +(process.env.VH || 480);
+  const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.route('https://cdn.jsdelivr.net/**', (r) => {
@@ -118,6 +139,8 @@ const SCENES = {
   });
   await page.goto(URL);
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
+  // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste
+  if (S.line || process.env.LINE) await page.evaluate((id) => window.steezers.menu.selectLine(id, true), S.line || process.env.LINE);
   await page.evaluate(() => window.steezers.menu.startGame());
   await page.waitForFunction(() => window.steezers.menu.inGame && !window.steezers.menu.busy, null, { timeout: 180000 });
   // Hauptschleife anhalten: ab jetzt wird nur noch von Hand gerechnet und gerendert
@@ -175,8 +198,11 @@ const SCENES = {
           if (cam === 'side') { cam2.position.set(P.x - fwd.z * 5, P.y + 1.2, P.z + fwd.x * 5); cam2.lookAt(P.x, P.y + 0.9, P.z); }
           else if (cam === 'top') { cam2.position.set(P.x - fwd.x * 0.5, P.y + 4.5, P.z - fwd.z * 0.5); cam2.lookAt(P.x, P.y + 0.8, P.z); }
           else if (cam === 'back') { cam2.position.set(P.x - fwd.x * 3.6, P.y + 1.5, P.z - fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.9, P.z); }
+          else if (cam === 'trail') { cam2.position.set(P.x + fwd.x * 2, P.y + 5, P.z + fwd.z * 2); cam2.lookAt(P.x - fwd.x * 12, P.y, P.z - fwd.z * 12); }
+          else if (cam === 'trailclose') { cam2.position.set(P.x - fwd.x * 1.5, P.y + 1.6, P.z - fwd.z * 1.5); cam2.lookAt(P.x - fwd.x * 6, P.y, P.z - fwd.z * 6); }
+          else if (cam === 'down') { cam2.position.set(P.x - fwd.x * 0.5 + 0.8, P.y + 1.7, P.z - fwd.z * 0.5); cam2.lookAt(P.x + fwd.x * 2.5, P.y, P.z + fwd.z * 2.5); }
           else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
-          cam2.aspect = 640 / 480; cam2.updateProjectionMatrix();
+          cam2.aspect = innerWidth / innerHeight; cam2.updateProjectionMatrix();
           renderer.render(scene, cam2);
         }, s.cam);
         const f = `${String(s.i).padStart(2, '0')}_${s.cam}_t${s.t.toFixed(2)}.png`;
