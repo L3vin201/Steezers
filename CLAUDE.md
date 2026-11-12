@@ -27,8 +27,22 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
 
 ## Arbeitsablauf (Wunsch des Besitzers)
 
+- Zwei Stufen: **`dev` = Testversion**, **`main` = live für alle Spieler**.
+  Vercel baut `dev` unter einem festen Test-Link
+  (https://steezersdev-git-dev-l3vin201.vercel.app), `main` ist das echte Spiel.
 - Nach jeder fertigen Änderung: committen, pushen und **immer gleich einen
-  Pull Request auf `main` erstellen** (nicht erst nachfragen).
+  Pull Request auf `dev` erstellen** (nicht erst nachfragen). Nie direkt
+  auf `main`.
+- Live geht es nur mit einem **Release-PR `dev` → `main`**, und den gibt es
+  nur, wenn der Besitzer es sagt (nachdem er auf dem Test-Link getestet hat).
+  Zum Release gehört ein Eintrag in den News (Updates / Bug fixes in
+  `js/news.js`), Text vorher mit dem Besitzer abstimmen.
+- Achtung Datenbank: Test-Link und Live-Spiel nutzen **dieselbe**
+  Supabase-Datenbank. Änderungen an `supabase/schema.sql` wirken sofort auf
+  alle Spieler, sobald sie in Supabase ausgeführt werden. Darum nur Änderungen,
+  die auch mit dem alten Code funktionieren (nur Neues dazu, nichts
+  umbenennen/löschen), und vorher mit dem Besitzer absprechen. Fahrten auf dem
+  Test-Link zählen echt (XP, Bestwerte).
 - Gameplay-Änderungen mit dem Test-Fahrer prüfen
   (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
