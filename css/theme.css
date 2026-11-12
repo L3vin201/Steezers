@@ -1673,3 +1673,84 @@ body.has-menu-bg .screen--builder {
 .runcard__score, .runcard__grid div { border-color: var(--dg-line) !important; }
 .runcard__score .mono, .runcard__grid dt, .runcard__best span { color: rgba(255, 255, 255, .6); }
 .key--pad { background: var(--snow); }
+
+/* ==========================================================================
+   Umzug-Popup (alte Adresse → steezers.app), siehe js/domain.js
+   ========================================================================== */
+.moved {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(6, 9, 16, .62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: crewFade .25s ease both;
+}
+.moved__card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 26px 28px 20px;
+  border: 1px solid var(--dg-line, rgba(255, 255, 255, .12));
+  border-top: 4px solid var(--signal, #ff4f1f);
+  border-radius: 18px;
+  background: rgba(14, 18, 28, .94);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  color: #fff;
+  animation: crewPop .3s var(--ease-out, ease-out) both;
+}
+.moved__tag {
+  align-self: flex-start;
+  padding: 3px 9px 2px;
+  border-radius: 4px;
+  background: var(--signal, #ff4f1f);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.moved__title {
+  margin: 0;
+  font-family: var(--f-display, 'Anton', sans-serif);
+  font-weight: 400;
+  font-style: italic;
+  font-size: clamp(2.2rem, 6vw, 3rem);
+  line-height: .92;
+  text-transform: uppercase;
+}
+.moved__text { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, .82); }
+.moved__text b { color: #fff; }
+.moved__go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #ff6a33 0%, #ff4f1f 60%, #f0401a 100%);
+  box-shadow: 0 10px 26px rgba(255, 79, 31, .35);
+  color: #fff;
+  font-family: var(--f-display, 'Anton', sans-serif);
+  font-style: italic;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.moved__go:hover, .moved__go:focus-visible { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 79, 31, .55), 0 0 0 2px #fff; outline: none; }
+.moved__stay {
+  align-self: center;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, .55);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.moved__stay:hover, .moved__stay:focus-visible { color: #fff; outline: none; }
