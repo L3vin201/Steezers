@@ -24,3 +24,10 @@ Die Kicker kommen aus `assets/models/kicker.glb` (Modell des Besitzers) und
 sind so abgenommen. Die **Form** von Absprung und Hügel nie mehr ändern, ausser
 der Besitzer bestätigt es ausdrücklich. Ohne Rückfrage erlaubt sind nur
 Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
+
+## Arbeitsablauf (Wunsch des Besitzers)
+
+- Nach jeder fertigen Änderung: committen, pushen und **immer gleich einen
+  Pull Request auf `main` erstellen** (nicht erst nachfragen).
+- Gameplay-Änderungen mit dem Test-Fahrer prüfen
+  (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
