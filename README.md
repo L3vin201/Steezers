@@ -89,4 +89,5 @@ js/snow.js        Schneefall
 js/input.js       Tastatur + Gamepad, Tastenbelegung
 js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
+tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
 ```

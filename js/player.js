@@ -2042,10 +2042,10 @@ export function applyOutfit(rig, o) {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll'];
 
 export function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0, roll: 0, legDiff: 0, headRoll: 0 };
 }
 
 /**
@@ -2120,9 +2120,21 @@ const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer S
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
-  const bend = Math.min(legAngle, 1.35);
+  const bend0 = Math.min(legAngle, 1.35);
+  // Langes und kurzes Bein (Kurvenlage): legDiff = so viele Meter ist das
+  // linke Bein kürzer (das rechte entsprechend länger). Beide Ski bleiben so
+  // auf dem Schnee, wenn der Körper sich in die Kurve legt.
+  const legLen = rig.legLen || L_THIGH + L_SHIN;
+  const gb = Math.min(0.15 + p.crouch * 0.95, 1.35);
+  const drop0 = legLen * Math.cos(gb);
   for (const [key, side] of [['L', -1], ['R', 1]]) {
     const leg = rig.legs[key];
+    let bend = bend0;
+    const ld = p.legDiff || 0;
+    if (ld) {
+      const drop = THREE.MathUtils.clamp(drop0 + side * ld, legLen * Math.cos(1.45), legLen * 0.995);
+      bend = Math.min(Math.acos(drop / legLen) + (legAngle - gb), 1.5);
+    }
     leg.hip.rotation.x = bend + p.tuckLegs * 0.45 - p.legBack;
     leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
     leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
@@ -2153,8 +2165,10 @@ export function applyPose(rig, p) {
 
   // alle drei Achsen setzen: die Grab-IK kippt den Oberkörper auch seitlich,
   // das muss danach wieder auf 0 (sonst fährt man schief weiter)
-  rig.torso.rotation.set(-p.lean, p.twist, 0);
+  // roll: Oberkörper seitlich (Angulation – Hüfte innen, Schultern bleiben ruhiger)
+  rig.torso.rotation.set(-p.lean, p.twist, p.roll || 0);
   rig.head.rotation.x = p.lean * 0.6;
+  rig.head.rotation.z = p.headRoll || 0;
 
   // Dicke Jacke: hängt der Arm nach unten (oder schwingt nach hinten), muss er
   // weit genug abgespreizt sein, sonst steckt er im Körper. Nach vorne
@@ -2506,9 +2520,13 @@ export class Player {
     // man quer und verliert Tempo) – weite, saubere Carving-Bögen
     const gripTurn = (T.edgeGrip * 1.15) / Math.max(speed, 1);
     const turnRate = Math.min(Math.max(carveRate, pivot) + 0.25, Math.max(gripTurn, pivot + 0.25));
+    const heading0 = this.heading;
     this.heading -= steer * turnRate * dt;
     this._pisteAssist(dt, c);
+    // Drehrate der Ski (für den Körper: Schultern hängen nach, Kopf schaut voraus)
+    this._yawRate = damp(this._yawRate || 0, wrapAngle(this.heading - heading0) / dt, 10, dt);
     const fwd = this._directions(n);
+    const speed0 = speed;
     const right = this._right;
 
     // --- Hangabtrieb (nur der Anteil parallel zum Hang)
@@ -2600,7 +2618,12 @@ export class Player {
 
     // Kurvenlage (Optik): echte Querbeschleunigung v·ω
     const latAcc = vf * steer * turnRate;
-    this.lean = damp(this.lean, THREE.MathUtils.clamp(-latAcc / g, -0.7, 0.7), 8, dt);
+    // Kurvenlage als gedämpfte Feder (Körpergewicht): baut sich mit kurzer
+    // Verzögerung auf, schwingt beim Kurvenwechsel ganz leicht über
+    const leanGoal = THREE.MathUtils.clamp(-latAcc / g, -0.7, 0.7);
+    const LW = 11;
+    this._leanVel = (this._leanVel || 0) + ((leanGoal - this.lean) * LW * LW - 2 * 0.72 * LW * (this._leanVel || 0)) * dt;
+    this.lean += this._leanVel * dt;
     this.edge = damp(this.edge, -this.lean * 0.6, 10, dt);
 
     // --- Absprung aufladen
@@ -2620,6 +2643,12 @@ export class Player {
       return;
     }
     this.pos.y = h;
+    // Belastung: was beim Umlenken auf die neue Bodenebene in den Schnee
+    // gedrückt wird (Mulden, Kicker-Radius = mehr; Kuppen = Entlastung).
+    // Der Körper federt damit ein und aus.
+    const vn = this.vel.dot(this._n);
+    this._load = damp(this._load || 0, THREE.MathUtils.clamp(-vn / dt, -12, 40), 16, dt);
+    this._aLong = damp(this._aLong || 0, (this.vel.length() - speed0) / dt, 5, dt);
     // Auf die neue Bodenebene umlenken (Übergänge wie Kicker-Radius)
     const sp = this.vel.length();
     this.vel.addScaledVector(this._n, -this.vel.dot(this._n));
@@ -2697,6 +2726,12 @@ export class Player {
     this.airGrabs = {};
     this.skid = 0;
     if (Math.hypot(this.vel.x, this.vel.z) > 0.5) this.heading = Math.atan2(-this.vel.x, -this.vel.z);
+    // Neigung beim Absprung (Kicker-Kante: Spitzen zeigen nach oben); in der
+    // Luft gleicht sich der Körper weich an die Neigung der Landung an
+    // (Startwert = aktuelle Körperneigung: passt auch beim Absprung von der Rail)
+    (this._takeoffUp || (this._takeoffUp = new THREE.Vector3())).copy(this._smoothUp);
+    (this._airUp || (this._airUp = new THREE.Vector3())).copy(this._smoothUp);
+    this._load = 0;
     this.events.push({ type: 'takeoff', popped, d: this.d, switch: this.switch });
   }
 
@@ -2880,6 +2915,22 @@ export class Player {
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
 
+    // Körperneigung in der Luft: vom Absprung (Kanten-Neigung) weich zur
+    // Neigung des Geländes, wo man landen wird – kein Wegklappen an der Kante,
+    // kein Einschnappen bei der Landung
+    if (this._takeoffUp) {
+      const tl = this._timeToLand();
+      const lx = this.pos.x + this.vel.x * tl;
+      const ld = -(this.pos.z + this.vel.z * tl);
+      const e = 0.6;
+      const park = this.park;
+      const hx = (park.heightAt(lx + e, ld) - park.heightAt(lx - e, ld)) / (2 * e);
+      const hd = (park.heightAt(lx, ld + e) - park.heightAt(lx, ld - e)) / (2 * e);
+      const nL = this._tmp2.set(-hx, 1, hd).normalize();
+      const prog = THREE.MathUtils.smoothstep(this.airTime / Math.max(0.05, this.airTime + tl), 0.08, 0.8);
+      this._airUp.copy(this._takeoffUp).lerp(nL, prog).normalize();
+    }
+
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     if (this.pos.y <= h && this.vel.y <= 0.5) this._land(h, this._n);
   }
@@ -2943,6 +2994,12 @@ export class Player {
     this.flipVel = 0;
     this.grab = null;
     this.landSquash = Math.min(1, 0.3 + impact * 0.09);
+    // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
+    // weich wieder raus), Arme gehen kurz mit nach unten-vorne
+    const pv = this._poseVel || (this._poseVel = {});
+    pv.crouch = (pv.crouch || 0) + Math.min(7, 1.2 + impact * 0.45);
+    pv.lean = (pv.lean || 0) + Math.min(3, impact * 0.18);
+    this._load = 0;
     this.events.push({ type: 'land', ...info, switch: this.switch, sloppiness: Math.max(0, sloppiness), impact });
   }
 
@@ -3553,7 +3610,7 @@ export class Player {
     const onRail = this.state === 'rail';
     // Auf Rail/Box: senkrecht zur Gleitlinie stehen (Ski liegen auf der
     // geneigten Box/Rail auf, statt waagrecht hineinzuragen)
-    let upTarget = this.state === 'ground' ? this.normal : UP;
+    let upTarget = this.state === 'ground' ? this.normal : this.state === 'air' && this._airUp ? this._airUp : UP;
     if (onRail && this.rail) {
       const d = this.rail.dir;
       upTarget = this._railUp.copy(UP).addScaledVector(d, -d.y).normalize();
@@ -3664,6 +3721,38 @@ export class Player {
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
+      // --- Körper-Dynamik: der Körper reagiert auf die Kräfte, statt eine
+      // feste Pose zu halten
+      const leanL = this.lean * (this.switch ? -1 : 1);
+      // Angulation: Beine und Ski legen sich in die Kurve, Hüfte geht nach
+      // innen, Oberkörper und Kopf bleiben ruhiger (nicht wie ein Brett)
+      // halber Abstand der Füsse (Hüftbreite + Spreizung)
+      const footW = (this.rig.legs.R.hip.position.x - this.rig.legs.L.hip.position.x) / 2 + (this.rig.legLen || 0.88) * Math.sin(HIP_SPREAD);
+      target.legDiff = footW * Math.sin(leanL);
+      target.roll = -leanL * 0.42;
+      target.headRoll = -leanL * 0.38;
+      // Einfedern in Mulden/Kicker-Radius, Strecken über Kuppen
+      const load = THREE.MathUtils.clamp((this._load || 0) / TUNING.gravity, -0.6, 1.6);
+      target.crouch += load * (load > 0 ? 0.32 : 0.22);
+      target.lean += load * 0.08;
+      // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
+      target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
+      // Schultern hängen der Drehung der Ski nach (Ober-/Unterkörper getrennt),
+      // der Kopf schaut in die Kurve
+      const yr = (this._yawRate || 0) * (this.switch ? -1 : 1);
+      target.twist += THREE.MathUtils.clamp(-yr * 0.2, -0.38, 0.38);
+      // Schnee-Vibration bei Tempo (sehr leicht, unregelmässig)
+      const vib = Math.min(1, Math.max(0, this.speed - 4) / 14);
+      if (vib > 0) {
+        const tt = performance.now() / 1000;
+        target.crouch += (Math.sin(tt * 13.1) * 0.5 + Math.sin(tt * 21.7 + 1.3) * 0.3 + Math.sin(tt * 7.3 + 2.1) * 0.6) * 0.018 * vib;
+        target.lsx += Math.sin(tt * 9.1 + 0.4) * 0.03 * vib;
+        target.rsx += Math.sin(tt * 8.3 + 2.0) * 0.03 * vib;
+      }
+      // Arme balancieren mit: äusserer Arm geht in der Kurve weiter raus und hoch
+      const armK = THREE.MathUtils.clamp(leanL / 0.5, -1, 1);
+      target.rsz += Math.max(0, armK) * 0.15;
+      target.lsz -= Math.max(0, -armK) * 0.15;
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
         const t = performance.now() / 1000;
@@ -3782,6 +3871,8 @@ export class Player {
     this._grabIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
+    // Kopf schaut in die Kurve voraus
+    if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
     // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
     if (this.state === 'air' && !this.grab) lookBack += THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6);
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
