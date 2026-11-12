@@ -13,6 +13,7 @@ import { cleanSpec, toLine, loadMyParks, rememberSelected } from './parkbuilder.
 import { drawParkPreview, drawProfile, featureCounts } from './parkpreview.js';
 import { loadBest } from './tricks.js';
 import { auth } from './auth.js';
+import { parkPhoto } from './parkphoto.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
@@ -52,6 +53,7 @@ export class ParksView {
     }
     window.addEventListener('resize', () => { if (!this.el.hidden) this._drawPreviews(); });
   }
+
 
   $(sel) { return this.el.querySelector(sel); }
 
@@ -154,32 +156,45 @@ export class ParksView {
 
   _cardHtml(it, on, i) {
     const d = it.def;
-    const m = MOODS[d.mood] || MOODS.day;
-    const c = featureCounts(d);
     const best = loadBest(d.id);
+    // Schwierigkeit als Pistenfarbe
+    const lv = String(d.level || '').toLowerCase();
+    const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+    const m = MOODS[d.mood] || MOODS.day;
+    // Polaroid: leicht schief, abwechselnd Klebeband oder Pinnnadel
+    const tilt = [-2.6, 2.2, -1.4, 3, -3, 1.6][i % 6];
+    const hold = i % 3 === 1 ? '<span class="pol__pin" aria-hidden="true"></span>' : `<span class="pol__tape" style="--tr:${[-4, 5, -2][i % 3]}deg" aria-hidden="true"></span>`;
+    const ph = d.photo || this._photoOf(d.id);
+    const photo = ph
+      ? `<img class="pol__img" src="${esc(ph)}" alt="" loading="lazy" decoding="async">`
+      : `<canvas class="pol__img pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
     const btns = this.pick
-      ? (on ? '<span class="chip chip--small pk-sel mono">Current</span>' : `<button class="menu__item chip chip--small chip--ok" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
-      : `<button class="menu__item chip chip--small${on ? ' is-on' : ''}" data-action="pk-select" data-id="${esc(it.id)}">${on ? 'Selected' : 'Select'}</button>
-         <button class="menu__item chip chip--small chip--ok" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+      ? (on ? '<span class="pol__cur mono">Current</span>' : `<button class="menu__item pol__btn pol__btn--go" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
+      : `${on ? '<span class="pol__cur mono">Selected</span>' : `<button class="menu__item pol__btn" data-action="pk-select" data-id="${esc(it.id)}">Select</button>`}
+         <button class="menu__item pol__btn pol__btn--go" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+    const by = it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`;
     return `
-      <article class="cm-card pk-card${on ? ' is-on' : ''}" style="--a:${m.ui.a};--b:${m.ui.b};--i:${Math.min(i, 12)}">
-        <button class="menu__item pk-card__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
-          <canvas class="cm-card__prev pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>
-          <span class="pk-card__badge mono">${this._kind(it)}</span>
-          ${best ? `<span class="pk-card__best mono">Best ${num(best)}</span>` : ''}
+      <article class="pol${on ? ' is-on' : ''}${it.official ? '' : ' pol--small'}" style="--tilt:${tilt}deg;--i:${Math.min(i, 12)}">
+        ${hold}
+        <button class="menu__item pol__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
+          ${photo}
+          ${it.official ? `<span class="pol__num mono">Park ${esc(d.num)}</span>` : ''}
         </button>
-        <div class="cm-card__info">
-          <b class="cm-card__name">${esc(d.name)}</b>
-          <span class="cm-card__meta mono">${esc(d.style)} · ${esc(d.level || '')} · ${d.finish} m${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
-          <span class="cm-card__tags mono"><i>${esc(m.label)}</i>${c.kickers ? `<i>${plural(c.kickers, 'kicker')}</i>` : ''}${c.rails + c.tubes ? `<i>${plural(c.rails + c.tubes, 'rail')}</i>` : ''}${c.boxes ? `<i>${plural(c.boxes, 'box')}</i>`.replace('boxs', 'boxes') : ''}</span>
+        <div class="pol__cap">
+          <b class="pol__name">${esc(d.name)}</b>
+          ${best ? `<span class="pol__best">Best ${num(best)}</span>` : ''}
+          ${by}
+          <span class="pol__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m · ${esc(m.label)}${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
         </div>
-        <div class="cm-card__btns">
-          <button class="menu__item chip chip--small pk-trophy" data-action="pk-board" data-id="${esc(it.id)}" aria-label="Leaderboard" title="Leaderboard">${TROPHY}</button>
-          <span class="pk-card__gap"></span>
+        <div class="pol__btns">
+          <button class="menu__item pol__btn pol__trophy" data-action="pk-board" data-id="${esc(it.id)}" aria-label="Leaderboard" title="Leaderboard">${TROPHY}</button>
+          <span class="pol__gap"></span>
           ${btns}
         </div>
       </article>`;
   }
+
+  _photoOf(id) { return parkPhoto(id); }
 
   _drawPreviews() {
     for (const cv of this.el.querySelectorAll('#pk-grid canvas[data-id]')) {
@@ -207,45 +222,43 @@ export class ParksView {
     box.style.setProperty('--a', m.ui.a);
     box.style.setProperty('--b', m.ui.b);
     const btns = this.pick
-      ? (on ? '<span class="chip pk-sel mono">Current park</span>' : `<button class="menu__item card card--ride card--small pk-go" data-action="pk-pick" data-id="${esc(id)}"><span class="card__title">Pick</span><span class="card__meta mono">For the whole party</span></button>`)
-      : `<button class="menu__item card card--ride card--small pk-go" data-action="pk-ride" data-id="${esc(id)}"><span class="card__title">Ride</span><span class="card__meta mono">Drop in now</span></button>
-         <button class="menu__item chip" data-action="pk-select" data-id="${esc(id)}">${on ? 'Selected' : 'Select'}</button>`;
+      ? (on ? '<span class="pk-note__cur mono">Current park</span>' : `<button class="menu__item pk-go pk-note__ride" data-action="pk-pick" data-id="${esc(id)}">Pick</button>`)
+      : `<button class="menu__item pk-go pk-note__ride" data-action="pk-ride" data-id="${esc(id)}">Ride</button>
+         ${on ? '<span class="pk-note__cur mono">Selected</span>' : `<button class="menu__item pk-note__btn" data-action="pk-select" data-id="${esc(id)}">Select</button>`}`;
+    const lv = String(d.level || '').toLowerCase();
+    const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+    const photo = d.photo || this._photoOf(d.id);
+    const feats = [c.kickers && plural(c.kickers, 'kicker'), (c.rails + c.tubes) && plural(c.rails + c.tubes, 'rail'), c.boxes && plural(c.boxes, 'box').replace('boxs', 'boxes'), c.pipes && 'superpipe'].filter(Boolean).join(' · ');
     box.querySelector('.pk-pop__body').innerHTML = `
-      <header class="pk-pop__head">
-        <div>
-          <span class="pk-pop__kicker mono"><i>${this._kind(it)}</i>${esc(m.label)}</span>
-          <h3 class="pk-pop__title">${esc(d.name)}</h3>
+      <button class="menu__item pk-note__close" data-action="pk-close" aria-label="Close">✕</button>
+      <figure class="pol pk-big">
+        <span class="pol__tape" style="--tr:-3deg" aria-hidden="true"></span>
+        ${photo ? `<img class="pol__img" src="${esc(photo)}" alt="">` : '<canvas class="pol__img" id="pk-detail-map" aria-hidden="true"></canvas>'}
+        <figcaption class="pol__cap">
+          <b class="pol__name">${esc(d.name)}</b>
+          ${best ? `<span class="pol__best">Best ${num(best)}</span>` : ''}
+          ${it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`}
+        </figcaption>
+      </figure>
+      <section class="pk-note">
+        <span class="pk-note__pin" aria-hidden="true"></span>
+        <span class="pk-note__kind mono">${this._kind(it)} · ${esc(m.label)}</span>
+        ${d.desc ? `<p class="pk-note__desc">${esc(d.desc)}</p>` : ''}
+        <ul class="pk-note__facts mono">
+          <li><span>Level</span><b><i style="background:${dot}"></i>${esc(d.level || '—')}</b></li>
+          <li><span>Style</span><b>${esc(d.style)}</b></li>
+          <li><span>Length</span><b>${d.finish} m</b></li>
+          ${feats ? `<li><span>Features</span><b>${feats}</b></li>` : ''}
+        </ul>
+        <div class="pk-note__top">
+          <span class="pk-note__label">Top riders</span>
+          <button class="menu__item pk-note__btn pk-note__all" data-action="pk-board" data-id="${esc(id)}">All</button>
         </div>
-        <button class="menu__item chip chip--small" data-action="pk-close">Close</button>
-      </header>
-      <canvas class="pk-pop__map" id="pk-detail-map" aria-label="Park preview"></canvas>
-      <div class="pk-pop__cols">
-        <div class="pk-pop__about">
-          <p class="pk-pop__desc">${esc(d.desc || '')}</p>
-          <dl class="pk-pop__stats mono">
-            <div><dt>Style</dt><dd>${esc(d.style)}</dd></div>
-            <div><dt>Level</dt><dd>${esc(d.level || '—')}</dd></div>
-            <div><dt>Length</dt><dd>${d.finish} m</dd></div>
-            <div><dt>Your best</dt><dd>${best ? num(best) : '—'}</dd></div>
-          </dl>
-          <div class="pk-pop__feats mono">
-            <span><b>${c.kickers}</b> kickers</span><span><b>${c.rails + c.tubes}</b> rails</span><span><b>${c.boxes}</b> boxes</span>
-          </div>
-          <span class="pk-pop__label mono">Profile</span>
-          <canvas class="pk-pop__profile" id="pk-detail-profile" aria-label="Height profile"></canvas>
-        </div>
-        <div class="pk-pop__top">
-          <div class="pk-pop__toprow"><span class="pk-pop__label mono">Top riders</span><button class="menu__item chip chip--small pk-trophy" data-action="pk-board" data-id="${esc(id)}" title="Full leaderboard">${TROPHY}<span>All</span></button></div>
-          <ol class="pk-rank mono" id="pk-detail-top"><li class="pk-rank__empty">Loading …</li></ol>
-        </div>
-      </div>
-      <div class="pk-pop__btns">${btns}</div>`;
+        <ol class="pk-rank mono" id="pk-detail-top"><li class="pk-rank__empty">Loading …</li></ol>
+        <div class="pk-note__btns">${btns}</div>
+      </section>`;
     box.hidden = false;
-    // erst zeichnen, wenn das Popup Grösse hat
-    requestAnimationFrame(() => {
-      drawParkPreview(this.$('#pk-detail-map'), d, { labels: true, trees: 220, pad: 22 });
-      drawProfile(this.$('#pk-detail-profile'), d);
-    });
+    if (!photo) requestAnimationFrame(() => { const cv = this.$('#pk-detail-map'); if (cv) drawParkPreview(cv, d); });
     this._loadTop(d.id, this.$('#pk-detail-top'), 5);
     const first = box.querySelector('.pk-go, [data-action="pk-close"]');
     if (first) first.focus({ preventScroll: true });
@@ -323,7 +336,7 @@ export class ParksView {
     this.$('#pk-detail').hidden = true;
     this.$('#pk-board').hidden = true;
     if (had && !silent) {
-      const first = this.$('#pk-grid .pk-card.is-on .pk-card__open') || this.$('#pk-grid .pk-card__open');
+      const first = this.$('#pk-grid .pol.is-on .pol__open') || this.$('#pk-grid .pol__open');
       if (first) first.focus({ preventScroll: true });
     }
   }

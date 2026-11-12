@@ -12,6 +12,7 @@ import { registerStoredParks } from './parkbuilder.js';
 
 registerStoredParks();
 import { Snow } from './snow.js';
+import { hasParkPhoto, captureParkPhoto } from './parkphoto.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
@@ -800,6 +801,12 @@ async function boot() {
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
     if (!hidden3d) post.render(dt);
+    // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
+    // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
+    if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {
+      const def = lineById(LINE.id);
+      if (def && def.custom && !def.photo && !hasParkPhoto(LINE.id)) captureParkPhoto(LINE.id, renderer.domElement);
+    }
     if (exportStep) vexport.capture();
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
     updateTouch(mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy);

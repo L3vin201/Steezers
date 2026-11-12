@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261112x"></script>
+  <script src="js/domain.js?v=20261113c"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -94,13 +94,13 @@
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261112x">
-  <link rel="stylesheet" href="css/hud.css?v=20261112x">
-  <link rel="stylesheet" href="css/theme.css?v=20261112x">
+  <link rel="stylesheet" href="css/menu.css?v=20261113c">
+  <link rel="stylesheet" href="css/hud.css?v=20261113c">
+  <link rel="stylesheet" href="css/theme.css?v=20261113c">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -317,12 +317,10 @@
             </div>
           </div>
         </header>
-        <!-- Hinweis: offizielle Parks werden neu gebaut (nur im Tab "Parks") -->
-        <div class="pk-notice" id="pk-notice">
-          <span class="pk-notice__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/></svg></span>
-          <span class="pk-notice__text"><b>New official parks are being built</b><span>A forest run is out now. A village run, backcountry with cliff drops, a halfpipe and more are on the way.</span></span>
+        <!-- Holzwand, die Parks hängen als Polaroids daran -->
+        <div class="pk-wall" id="pk-wall">
+          <div class="cm__grid pk__grid" id="pk-grid"></div>
         </div>
-        <div class="cm__grid pk__grid" id="pk-grid"></div>
       </div>
       <!-- Detailansicht eines Parks -->
       <div class="pk-pop" id="pk-detail" role="dialog" aria-modal="true" aria-label="Park details" hidden>
@@ -774,6 +772,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261112x"></script>
+  <script type="module" src="js/main.js?v=20261113c"></script>
 </body>
 </html>
