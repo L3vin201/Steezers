@@ -51,7 +51,7 @@ So schaltest du Accounts ein:
 - Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **A/D** halten = frei drehen, **W/S** halten = Nose-/Tail-Press, **Leertaste** antippen = Sprung auf der Rail (man bleibt drauf), Hindernisse werden immer fertig gefahren: Leertaste halten = am Ende mit Pop abspringen (mit **A/D** in der Luft z. B. **270 Out**)
 - Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
 - **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
-- **R** Respawn, **Esc** Pause
+- **R** 2 s halten = Run neu starten (einen Respawn per Taste gibt es nicht), **Esc** Pause
 - Ziel: Durch den Zielbogen fahren, dann kommt die Zusammenfassung (Punkte, Aufschlüsselung, Topspeed, Airtime, bester Trick). **Ride again** = mit dem Lift hoch; auf dem Lift **Leertaste** oder **Skip lift** = überspringen, **C** wechselt die Kamera
 - Controller (Standard-Layout) wird unterstützt
 

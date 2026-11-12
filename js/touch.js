@@ -41,7 +41,7 @@ function build() {
     <div class="touch__stick" aria-hidden="true"><span class="touch__knob"></span></div>
     <div class="touch__top">
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="pause" aria-label="Pause">II</button>
-      <button class="touch__btn touch__btn--sys mono" type="button" data-hold="respawn" aria-label="Respawn (hold to restart)">↺</button>
+      <button class="touch__btn touch__btn--sys mono" type="button" data-hold="respawn" aria-label="Hold to restart the run">↺</button>
     </div>
     <div class="touch__ctx">
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="cam" data-show="ride">Camera</button>
@@ -81,7 +81,6 @@ function down(e) {
   held.set(e.pointerId, t);
   t.classList.add('is-down');
   if (t.dataset.tap) touch.edges.add(t.dataset.tap);
-  if (t.dataset.hold === 'respawn') touch.edges.add('respawn');
   if (t.dataset.hold === 'jump') touch.edges.add('skip');   // Pop überspringt auch die Liftfahrt
   refresh();
 }
