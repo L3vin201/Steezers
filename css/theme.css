@@ -2638,3 +2638,40 @@ canvas.pol__img { background: #e9edf3; }
   box-shadow: 0 18px 50px rgba(0, 0, 0, .35) !important;
 }
 .pol:focus-within:not(.is-on) { outline: none !important; }
+/* Logo-Figur neben dem Schriftzug */
+.screen--main .brand { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.brand__mark { width: clamp(58px, 6vw, 92px); height: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .35)); }
+.screen--main .brand .hand--season { flex-basis: 100%; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) { .brand__mark { width: 36px; } }
+
+/* Home: Level-Box über den Karten (Lila wie der Skipass) */
+.hub-level {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border: 2px solid rgba(4, 6, 10, .9);
+  border-radius: 14px;
+  background: #6a3fa3;
+  color: #fff;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .9);
+}
+.hub-level__lv { display: flex; align-items: baseline; gap: 6px; }
+.hub-level__lv small { font-family: var(--f-hand); font-size: 15px; color: var(--hand-yellow); }
+.hub-level__lv b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 2rem; line-height: 1; }
+.hub-level__info { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hub-level__xp { font-family: var(--f-text); font-size: 13px; color: rgba(255, 255, 255, .85); }
+.hub-level__bar { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+.hub-level__bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--hand-yellow); transition: width .6s var(--ease-out); }
+/* Karten auf Home ganz wenig kleiner */
+.screen--main .hub { transform: scale(.94); transform-origin: left bottom; }
+/* "new!" bei Park Builder lesbar (gelb) */
+.screen--main .hub__chips .chip .tag { color: var(--hand-yellow) !important; opacity: 1 !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .hub-level { padding: 5px 10px; gap: 10px; }
+  .hub-level__lv b { font-size: 1.3rem; }
+  .hub-level__lv small { font-size: 12px; }
+  .hub-level__xp { font-size: 11px; }
+  .hub-level__bar { height: 5px; }
+}

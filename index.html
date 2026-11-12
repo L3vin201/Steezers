@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261113x"></script>
+  <script src="js/domain.js?v=20261113z"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -33,6 +33,7 @@
     "name": "Steezers",
     "url": "https://steezers.app/",
     "image": "https://steezers.app/assets/og.jpg",
+    "logo": "https://steezers.app/assets/logo/logo-512.png",
     "description": "Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.",
     "genre": ["Sports", "Skiing", "Freestyle"],
     "gamePlatform": ["Web browser", "PC", "Mobile"],
@@ -42,7 +43,9 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23F2EFE8'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 
   <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
   <style>
@@ -54,6 +57,7 @@
       will-change: opacity;
     }
     /* Hintergrund: dasselbe Abendbild wie im Menü, abgedunkelt und leicht unscharf */
+    .boot__mark { display: block; width: clamp(70px, 9vw, 120px); height: auto; margin-bottom: 14px; }
     .boot__bg { position: absolute; inset: -12px; background: #0d1220 url('assets/bg/default/home.jpg') center / cover no-repeat;
       filter: blur(3px) saturate(1.05); transform: scale(1.03); animation: bootZoom 14s ease-out forwards; }
     @keyframes bootZoom { to { transform: scale(1.09); } }
@@ -98,9 +102,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261113x">
-  <link rel="stylesheet" href="css/hud.css?v=20261113x">
-  <link rel="stylesheet" href="css/theme.css?v=20261113x">
+  <link rel="stylesheet" href="css/menu.css?v=20261113z">
+  <link rel="stylesheet" href="css/hud.css?v=20261113z">
+  <link rel="stylesheet" href="css/theme.css?v=20261113z">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -119,7 +123,7 @@
     <div class="boot__shade"></div>
     <div class="boot__snow" aria-hidden="true"></div>
     <div class="boot__top"><span>Steezers · v0.5 beta</span><span>Season 26/27</span></div>
-    <h1 class="boot__logo">Steezers<small>Freestyle skiing in your browser</small></h1>
+    <h1 class="boot__logo"><img class="boot__mark" src="assets/logo/mark-white.png" alt="" width="200" height="200">Steezers<small>Freestyle skiing in your browser</small></h1>
     <div class="boot__bar">
       <div class="boot__row">
         <span class="boot__step"><b></b><span id="boot-step">Loading</span></span>
@@ -186,6 +190,7 @@
     <section class="screen screen--main" data-screen="main" aria-label="Main menu">
 
       <header class="brand">
+        <img class="brand__mark" src="assets/logo/mark-white.png" alt="" aria-hidden="true">
         <h1 class="brand__logo" aria-label="Steezers">
           <span class="brand__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
         </h1>
@@ -223,6 +228,14 @@
 
       <!-- Hub: Karten links unten. Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
       <nav class="menu hub" aria-label="Main menu">
+        <!-- Level: Stufe und Fortschritt (ohne Konto: Hinweis) -->
+        <div class="hub-level" id="hub-level">
+          <span class="hub-level__lv"><small>Level</small><b id="hub-level-num">1</b></span>
+          <span class="hub-level__info">
+            <span class="hub-level__xp" id="hub-level-xp">Sign in to level up</span>
+            <span class="hub-level__bar"><i id="hub-level-fill"></i></span>
+          </span>
+        </div>
         <button class="menu__item card card--park" data-action="parks" style="--i:0">
           <span class="card__scene" aria-hidden="true">
             <svg viewBox="0 0 400 140" preserveAspectRatio="xMidYMax slice">
@@ -774,6 +787,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261113x"></script>
+  <script type="module" src="js/main.js?v=20261113z"></script>
 </body>
 </html>
