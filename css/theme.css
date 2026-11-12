@@ -2629,3 +2629,12 @@ canvas.pol__img { background: #e9edf3; }
     #6a3fa3 !important;
 }
 .screen--main .ticket__big { position: relative; }
+/* Parks: keine Holzwand mehr – das dunkle Glas wie überall */
+.pk-wall {
+  background: rgba(14, 18, 28, .62) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--dg-line);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35) !important;
+}
+.pol:focus-within:not(.is-on) { outline: none !important; }
