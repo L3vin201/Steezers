@@ -45,6 +45,7 @@ fs.mkdirSync(out, { recursive: true });
     window.__grabCheck = () => {
       const p = window.steezers.game.player;
       const rig = p.rig;
+      rig.root.updateMatrixWorld(true);   // Modell-Punkte auf den aktuellen Stand (sonst erst beim Zeichnen)
       const V = p.pos.constructor;
       const wp = (o) => o.getWorldPosition(new V());
       const legs = {};

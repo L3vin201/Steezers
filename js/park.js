@@ -1385,6 +1385,33 @@ function kickerHillHalf(f) {
  * Kickerhöhe skaliert, steht auf der Piste. Der Hügel (kickerHill) ist eigener
  * Schnee mit weichen Flanken und gehört zum Gelände (Physik).
  */
+/**
+ * Weiche Normalen nur für die Physik (Attribut 'pn'): Flächennormalen an
+ * gleichen Punkten gemittelt. Der Fahrer fährt so über einen runden Radius
+ * statt über einzelne Dreiecke (kein Rattern), Form und Aussehen bleiben gleich.
+ */
+function physicsNormals(g) {
+  const P = g.attributes.position;
+  const key = (i) => `${Math.round(P.getX(i) * 200)},${Math.round(P.getY(i) * 200)},${Math.round(P.getZ(i) * 200)}`;
+  const acc = new Map();
+  const a = new THREE.Vector3(); const b = new THREE.Vector3(); const c = new THREE.Vector3(); const fn = new THREE.Vector3();
+  for (let i = 0; i < P.count; i += 3) {
+    a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2);
+    fn.subVectors(c, b).cross(a.clone().sub(b));   // Länge ~ Fläche: grosse Flächen zählen mehr
+    for (let k = 0; k < 3; k++) {
+      const kk = key(i + k);
+      const v = acc.get(kk) || acc.set(kk, new THREE.Vector3()).get(kk);
+      v.add(fn);
+    }
+  }
+  const out = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    const v = acc.get(key(i)).clone().normalize();
+    out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+  }
+  g.setAttribute('pn', new THREE.BufferAttribute(out, 3));
+}
+
 function kickerMound(f, mats, colliders) {
   const K = KICKER_MOUND;
   const sc = kickerRampScale(f);
@@ -1418,6 +1445,7 @@ function kickerMound(f, mats, colliders) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
+  physicsNormals(g);
   g.computeBoundingSphere();
   const ramp = new THREE.Mesh(g, mats.shaped);
   ramp.castShadow = true;
@@ -2600,7 +2628,35 @@ function rangeGeometry(side, opt, seed) {
   geo.setAttribute('aAlt', new THREE.BufferAttribute(alt, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  geo.userData.grid = { nd, nt };
   return geo;
+}
+
+/**
+ * Eine lange Bergkette in Abschnitte teilen (gleiche Punkte und Normalen,
+ * nur je ein Teil der Dreiecke): so zeichnet der Renderer nur, was die Kamera
+ * sieht – die Kette ist sonst immer ganz im Bild (auch hinter der Kamera).
+ */
+function rangeChunks(geo, rowsPer = 56) {
+  const { nd, nt } = geo.userData.grid;
+  const idxAll = geo.index.array;
+  const quadsPerRow = (nt - 1) * 6;
+  const pos = geo.attributes.position;
+  const out = [];
+  for (let i0 = 0; i0 < nd - 1; i0 += rowsPer) {
+    const i1 = Math.min(nd - 1, i0 + rowsPer);
+    const g = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(geo.attributes)) g.setAttribute(name, attr);
+    g.setIndex(new THREE.BufferAttribute(idxAll.slice(i0 * quadsPerRow, i1 * quadsPerRow), 1));
+    // Hülle nur aus den Punkten dieses Abschnitts (sonst wäre sie so gross wie die ganze Kette)
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (let i = i0; i <= i1; i++) for (let j = 0; j < nt; j++) box.expandByPoint(v.fromBufferAttribute(pos, i * nt + j));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    out.push(g);
+  }
+  return out;
 }
 
 /**
@@ -2881,9 +2937,9 @@ function buildMountains() {
     // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
     const mat = mountainMaterial({ rock: L.rock });
     for (const side of [-1, 1]) {
-      const m = new THREE.Mesh(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)), mat);
-      m.frustumCulled = false;
-      group.add(m);
+      for (const g of rangeChunks(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)))) {
+        group.add(new THREE.Mesh(g, mat));
+      }
     }
     // Nebelbänke tief zwischen den Bergen (weiche, breite Schleier)
     if (li === 0) {

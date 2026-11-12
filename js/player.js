@@ -103,6 +103,9 @@ export const TUNING = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
+// Hilfsvektoren für die weiche Boden-Normale (groundAt)
+const _gp = new THREE.Vector3(); const _ga = new THREE.Vector3(); const _gb = new THREE.Vector3(); const _gc = new THREE.Vector3();
+const _na = new THREE.Vector3(); const _nb = new THREE.Vector3(); const _nc = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
@@ -1983,11 +1986,24 @@ function attachModel(rig) {
 const _boneW = new THREE.Matrix4();
 const _parentInv = new THREE.Matrix4();
 
+/**
+ * Nur die Gelenk-Gruppen neu rechnen (Fahrer-Wurzel + alles unter pivot),
+ * nicht das ganze Modell mit allen Knochen – die setzt syncRig selbst.
+ * Viel schneller als rig.root.updateMatrixWorld(true).
+ */
+export function updateJoints(rig) {
+  rig.root.updateWorldMatrix(true, false);
+  rig.pivot.updateMatrixWorld(true);
+}
+
 /** Knochen des Modells auf die Gelenk-Gruppen setzen (nach jeder Pose aufrufen) */
 export function syncRig(rig) {
   const mdl = rig.model;
-  if (!mdl) return;
-  rig.root.updateMatrixWorld(true);
+  if (!mdl) { rig.root.updateMatrixWorld(true); return; }
+  updateJoints(rig);
+  // Eltern der obersten Knochen (Armatur, Modell-Wurzel) auf Stand bringen
+  if (!mdl.tops) mdl.tops = [...new Set(mdl.bones.map((b) => b.bone.parent).filter((o) => !o.isBone))];
+  for (const o of mdl.tops) o.updateWorldMatrix(true, false);
   for (const b of mdl.bones) {
     _boneW.multiplyMatrices(b.joint.matrixWorld, b.offset);
     _parentInv.copy(b.bone.parent.matrixWorld).invert();
@@ -2141,7 +2157,7 @@ const GRABS = {
   japan: {
     hand: 'L', ski: 'R', grip: { x: 0.045, z: -0.08 }, compact: 0.25,   // schon sehr eng: im Spin kaum enger
     body: { crouch: 0.42, lean: 0.55, twist: -0.25, roll: 0.1 },
-    L: { hip: 92, knee: 116, abd: 9, rot: 12 },
+    L: { hip: 92, knee: 116, abd: 12, rot: 16 },
     R: { hip: 128, knee: 150, abd: 22, rot: -24, pitch: -30 },
     tweak: { R: { pitch: -10, abd: 4 }, body: { twist: -0.08, lean: 0.04 } },
     free: [
@@ -2455,10 +2471,22 @@ export class Player {
     if (top > h) {
       this._ray.set(this._tmp.set(x, top, z), DOWN);
       this._ray.far = top - h + 0.05;
-      const hits = this._ray.intersectObjects(park.colliders, false);
-      if (hits.length && hits[0].point.y > h && hits[0].face) {
-        h = hits[0].point.y;
-        outNormal.copy(hits[0].face.normal);
+      const hits = this._ray.intersectObjects(park.colliders, false, this._hits || (this._hits = []));
+      const hit = hits[0];
+      hits.length = 0;
+      if (hit && hit.point.y > h && hit.face) {
+        h = hit.point.y;
+        const pn = hit.object.geometry.attributes.pn;
+        if (pn) {
+          // weiche Normale (Kicker-Radius rund statt Dreieck für Dreieck)
+          const f = hit.face;
+          const lp = hit.object.worldToLocal(_gp.copy(hit.point));
+          const g = hit.object.geometry.attributes.position;
+          THREE.Triangle.getInterpolation(lp, _ga.fromBufferAttribute(g, f.a), _gb.fromBufferAttribute(g, f.b), _gc.fromBufferAttribute(g, f.c),
+            _na.fromBufferAttribute(pn, f.a), _nb.fromBufferAttribute(pn, f.b), _nc.fromBufferAttribute(pn, f.c), outNormal);
+          outNormal.transformDirection(hit.object.matrixWorld);
+          if (outNormal.dot(f.normal) < 0.7) outNormal.copy(f.normal);   // Sicherheitsnetz
+        } else outNormal.copy(hit.face.normal);
         if (outNormal.y < 0.2) outNormal.copy(UP);
       }
     }
@@ -2490,6 +2518,14 @@ export class Player {
     this.jumpHeld = c.jump;
     this._prevSteer = c.steer;
     this._prevPitch = c.pitch;
+  }
+
+  /**
+   * Figur, Pose und Grab-IK – einmal pro Bild (nach allen Physik-Schritten),
+   * nicht pro Physik-Schritt: man sieht ohnehin nur ein Bild.
+   */
+  updateVisual(dt, c) {
+    if (this.state === 'lift') return;
     this._updateVisual(dt, c);
   }
 
@@ -4173,7 +4209,7 @@ export class Player {
     // Ski nie im Schnee: in engen Mulden (Auslauf unter dem Kicker) oder nach
     // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
     // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
-    rig.root.updateMatrixWorld(true);
+    updateJoints(rig);
     if (this.state === 'ground') {
       let need = 0;
       for (const S of ['L', 'R']) {
@@ -4189,10 +4225,9 @@ export class Player {
     } else this._skiLift = 0;
     if (this._skiLift > 0.001) {
       rig.root.position.y += this._skiLift;
-      rig.root.updateMatrixWorld(true);
+      updateJoints(rig);
     }
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
-    rig.root.updateMatrixWorld(true);
     keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);
   }
 
@@ -4334,9 +4369,13 @@ export class Player {
     };
     const target = this._ikT;
     const grip = this._ikG;
+    // IK verändert nur Oberkörper (mit Armen) und das gegriffene Bein: nur diese
+    // Teile neu rechnen (Becken und anderes Bein bleiben gleich)
+    updateJoints(rig);
     const err = (v) => {
       set(v);
-      rig.root.updateMatrixWorld(true);
+      rig.torso.updateMatrixWorld(true);
+      leg.hip.updateMatrixWorld(true);
       target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
       let e = grip.distanceToSquared(target) + clash();
@@ -4346,13 +4385,19 @@ export class Player {
     // Startwert (Lösung vom letzten Bild) in die aktuellen Grenzen holen
     const v = (this._ikSol || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
     let best = err(v);
-    let step = this._ikSol ? 0.1 : 0.4;
-    for (let it = 0; it < 45 && step > 0.003; it++) {
+    let step = this._ikSol ? 0.1 : 0.25;
+    // festes Rechenbudget pro Bild (kein Ruckler beim ersten Bild eines Grabs);
+    // was nicht fertig wird, rechnet das nächste Bild ab hier weiter
+    // Losgelassen (blendet aus): nicht mehr suchen, nur die letzte Lösung ausblenden
+    let evals = 0;
+    const BUDGET = want ? (this._ikSol ? 90 : 120) : 0;
+    for (let it = 0; it < 45 && step > 0.003 && evals < BUDGET; it++) {
       let improved = false;
       for (let i = 0; i < N; i++) {
         for (const sg of [1, -1]) {
           const old = v[i];
           v[i] = THREE.MathUtils.clamp(old + sg * step, LIM[i][0], LIM[i][1]);
+          evals++;
           const e = err(v);
           if (e < best) { best = e; improved = true; break; }
           v[i] = old;
@@ -4362,7 +4407,7 @@ export class Player {
     }
     this._ikSol = v.slice();
     set(v);
-    rig.root.updateMatrixWorld(true);
+    updateJoints(rig);
     target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
     this._ikErr = grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceTo(target);
     // weich einblenden

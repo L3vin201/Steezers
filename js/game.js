@@ -234,6 +234,8 @@ export class Game {
       player.update(h, c);
       if (i === 0 && c.respawn) c = { ...c, respawn: false }; // Respawn nur einmal pro Frame
     }
+    // Figur einmal pro Bild (nach der Physik)
+    player.updateVisual(dt, c);
     if (!player.finished) {
       this.runTime += dt;
       this.runTop = Math.max(this.runTop || 0, player.speed);
