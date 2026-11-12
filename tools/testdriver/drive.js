@@ -147,6 +147,18 @@ const SCENES = {
     seq: [[0.3, C()], [0.8, C({ slide: true, pitch: 1 })], [0.5, C({ slide: true, pitch: 1, steer: 1 })], [1.2, C()], [0.8, C({ slide: true, pitch: -1 })], [0.8, C()]],
     shots: [[1.0, 'sideclose'], [1.0, 'side'], [1.3, 'chase'], [1.5, 'chase'], [3.3, 'sideclose'], [3.3, 'side']],
   },
+  // Pop mitten auf der Kicker-Rampe (darf nicht durch den Kicker fallen / stürzen)
+  kickerpop: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[1.85, C()], [0.25, C({ jump: true })], [3, C()]],
+    shots: [2.0, 2.15, 2.3, 2.45, 2.6, 2.8, 3.0, 3.4].map((t) => [t, 'side']),
+  },
+  // Nose Butter die Kicker-Rampe hoch (darf nicht in den Kicker sinken)
+  kickerbutter: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[1.7, C()], [0.6, C({ slide: true, pitch: 1 })], [2.4, C()]],
+    shots: [1.9, 2.1, 2.3].map((t) => [t, 'sideclose']).concat([[2.1, 'side']]),
+  },
   // Cork: Kicker, A + S zusammen gehalten (Spin + Backflip)
   cork: {
     start: { d: 150, speed: 13, lane: 0 },
