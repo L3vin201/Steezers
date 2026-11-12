@@ -2050,10 +2050,22 @@ export function applyOutfit(rig, o) {
 }
 
 // Posen: Gelenkwinkel, zwischen denen weich geblendet wird
-const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll'];
+// Beine einzeln (für Grabs): legDirect blendet von der normalen Beinformel
+// (crouch/tuckLegs) auf direkte Winkel je Bein: hip = Hüfte beugen, knee =
+// Knie beugen (positiv), abd = abspreizen (+ = nach aussen), rot = Bein drehen
+// (+ = Knie nach aussen), yaw/roll/pitch = Lage des Ski (Spitze aussen, Kante, Spitze hoch)
+const LEG_KEYS = ['hip', 'knee', 'abd', 'rot', 'yaw', 'rollS', 'pitch'];
+const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll',
+  'legDirect', ...LEG_KEYS.map((k) => k + 'L'), ...LEG_KEYS.map((k) => k + 'R')];
+// So weit lässt sich ein Knie im Skischuh beugen (rad, ~132°); bei Grabs
+// (Füsse unter den Hintern gezogen) bis ~152° – die Arme sind kurz, der Ski
+// muss zur Hand kommen
+const KNEE_MAX = 2.3;
+const KNEE_MAX_GRAB = 2.65;
 
 export function basePose() {
-  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0, roll: 0, legDiff: 0, headRoll: 0 };
+  return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0, roll: 0, legDiff: 0, headRoll: 0,
+    legDirect: 0, hipL: 0.4, kneeL: 0.8, abdL: 0, rotL: 0, yawL: 0, rollSL: 0, pitchL: 0, hipR: 0.4, kneeR: 0.8, abdR: 0, rotR: 0, yawR: 0, rollSR: 0, pitchR: 0 };
 }
 
 /**
@@ -2081,43 +2093,112 @@ function polePose(t, target) {
   target.poleOff = pole;
 }
 
-// Grab-Posen (in der Luft). Rechts = +x. Schulter x>0 = Hand nach vorne.
-// Die greifende Hand setzt die IK an den Ski; hier zählen Körper, Beine und
-// der freie Arm (Stil-Geste). TWEAK kommt mit der Haltedauer dazu.
-const GRAB_POSES = {
-  // Stil wie bei echten Freeskiern: Oberkörper eher aufrecht, Knie zur Brust,
-  // der Ski kommt zur Hand; der freie Arm locker zur Seite/hinten, Stöcke
-  // zeigen nach hinten-unten (nicht nach oben)
-  // Mute: rechte Hand an die Aussenkante des linken Ski vor der Bindung, linker Arm seitlich raus
-  mute:   { poleOff: -1.5, tuckLegs: 1.5, lean: 0.08, twist: 0.3, skiPitch: 0.1, rsx: 0.9, rsz: -0.25, rel: 0.35, lsx: -0.15, lsz: -0.75, lel: 0.3 },
-  // Safety: rechte Hand an den rechten Ski unter dem Schuh, kompakt, linker Arm seitlich tief
-  safety: { poleOff: -1.5, tuckLegs: 1.55, lean: 0.1, twist: -0.12, rsx: 0.55, rsz: 0.2, rel: 0.35, lsx: -0.15, lsz: -0.7, lel: 0.3 },
-  // Japan: linke Hand an die Spitze des rechten Ski, Ski hinter den Körper gezogen, rechter Arm hoch-hinten
-  japan:  { poleOff: -1.4, tuckLegs: 1.25, lean: 0.38, twist: -0.35, legBack: 0.75, skiPitch: 0.25, lsx: 0.9, lsz: 0.25, lel: 0.3, rsx: -0.2, rsz: 1.25, rel: 0.35 },
-  // Tail: rechte Hand ans Ende des rechten Ski, Spitzen leicht nach unten, linker Arm nach vorne
-  tail:   { poleOff: -1.45, tuckLegs: 1.35, lean: 0.3, twist: 0.4, skiPitch: -0.28, legBack: -0.05, rsx: -0.4, rsz: 0.3, rel: 0.2, lsx: 0.95, lsz: -0.55, lel: 0.25 },
-  // Iron Cross: Spitzen gekreuzt, rechte Hand an die Kreuzung, linker Arm hinten raus
-  cross:  { poleOff: -1.5, tuckLegs: 1.35, lean: 0.12, cross: 1, skiPitch: 0.2, twist: 0.12, rsx: 1.0, rsz: -0.2, rel: 0.45, lsx: -0.3, lsz: -0.75, lel: 0.25 },
-};
-// Tweak: je länger gehalten, desto mehr (voll nach ~0.6 s)
-const GRAB_TWEAK = {
-  mute: { twist: 0.25, edge: 0.45, skiPitch: 0.12 },
-  safety: { skiPitch: 0.3, twist: -0.18, edge: -0.25 },
-  japan: { legBack: 0.3, twist: -0.2, edge: -0.4, skiPitch: 0.15 },
-  tail: { skiPitch: -0.12, twist: 0.2, edge: 0.2 },
-  cross: { cross: 0.25, skiPitch: 0.15 },
+// ==========================================================================
+// Grabs – nach echter Freeski-Technik, je Bein einzeln (Winkel in Grad).
+// Die Hand greift per IK an den Ski (hand, ski, grip: x = + aussen am Ski,
+// z = − Richtung Spitze). Beine: hip/knee beugen, abd = Knie nach aussen,
+// rot = Bein drehen (+ = Knie/Spitze nach aussen), yaw = Skispitze nach
+// aussen, rollS = Ski kippen (+ = Aussenkante hoch), pitch = Spitze hoch (−
+// = Spitze runter). Knie nie mehr als ~130° (Skischuh), damit kein Ski durch
+// die Beine geht. tweak kommt mit der Haltedauer dazu, free = Varianten für
+// den freien Arm (pro Sprung zufällig). Alles für die rechte Hand; im Spin
+// wird je nach Drehrichtung gespiegelt.
+// ==========================================================================
+const D2R = Math.PI / 180;
+const GRABS = {
+  // Mute: rechte Hand an die Aussenkante des linken Ski vor der Bindung. Knie
+  // bis fast zur Brust, Oberkörper dreht zur linken Seite, freier Arm raus.
+  mute: {
+    hand: 'R', ski: 'L', grip: { x: 0.045, z: -0.24 },
+    body: { crouch: 0.4, lean: 0.6, twist: 0.24, roll: -0.04 },
+    L: { hip: 128, knee: 148, abd: 0, rot: -2, pitch: 4 },
+    R: { hip: 116, knee: 140, abd: 6, rot: 10 },
+    tweak: { L: { rollS: 20, yaw: -6 }, R: { rot: 4 }, body: { twist: 0.12, roll: -0.04 } },
+    free: [
+      { lsx: -0.35, lsz: -1.2, lel: 0.25 },   // seitlich raus, leicht nach hinten
+      { lsx: 0.55, lsz: -1.35, lel: 0.45 },   // hoch und raus
+      { lsx: -0.8, lsz: -0.65, lel: 0.35 },   // tief nach hinten
+    ],
+  },
+  // Safety: rechte Hand an den rechten Ski aussen unter dem Schuh. Kompakt,
+  // Knie zusammen hoch, Spitzen leicht hoch, freier Arm locker zur Seite.
+  safety: {
+    hand: 'R', ski: 'R', grip: { x: 0.06, z: 0.03 },
+    body: { crouch: 0.42, lean: 0.55, twist: -0.12, roll: 0.06 },
+    L: { hip: 116, knee: 138, abd: 4, rot: 4 },
+    R: { hip: 126, knee: 148, abd: 8, rot: 6, pitch: 4 },
+    tweak: { R: { pitch: 12, rollS: 10 }, L: { pitch: 8 }, body: { lean: -0.04 } },
+    free: [
+      { lsx: 0.15, lsz: -1.05, lel: 0.4 },
+      { lsx: 0.75, lsz: -0.85, lel: 0.7 },
+      { lsx: -0.4, lsz: -1.15, lel: 0.25 },
+    ],
+  },
+  // Japan: ein Mute, der nach hinten getweakt wird – linke Hand an die
+  // Aussenkante des rechten Ski vor der Bindung, rechtes Knie nach innen zur
+  // Brust, der Fuss geht nach aussen, der Ski kommt seitlich neben dem Körper
+  // nach hinten (Spitze runter). Linkes Bein tiefer, rechter Arm hoch nach hinten.
+  japan: {
+    hand: 'L', ski: 'R', grip: { x: 0.045, z: -0.08 }, compact: 0.25,   // schon sehr eng: im Spin kaum enger
+    body: { crouch: 0.42, lean: 0.55, twist: -0.25, roll: 0.1 },
+    L: { hip: 92, knee: 116, abd: 9, rot: 12 },
+    R: { hip: 128, knee: 150, abd: 22, rot: -24, pitch: -30 },
+    tweak: { R: { pitch: -10, abd: 4 }, body: { twist: -0.08, lean: 0.04 } },
+    free: [
+      { rsx: -0.45, rsz: 1.0, rel: 0.35 },
+      { rsx: 0.2, rsz: 1.15, rel: 0.55 },
+      { rsx: -0.8, rsz: 0.7, rel: 0.4 },
+    ],
+  },
+  // Tail: rechte Hand ans Ende des rechten Ski hinter dem Körper. Knie
+  // gebeugt, Spitzen nach unten (Enden hoch), rechte Schulter dreht nach
+  // hinten, freier Arm nach vorne.
+  tail: {
+    hand: 'R', ski: 'R', grip: { x: 0.03, z: 0.64 },
+    body: { crouch: 0.4, lean: 0.18, twist: -0.42, roll: 0.08 },
+    L: { hip: 96, knee: 132, abd: 4, pitch: -20 },
+    R: { hip: 94, knee: 140, abd: 8, rot: 6, pitch: -24 },
+    tweak: { R: { pitch: -10, rot: 4 }, L: { pitch: -8 }, body: { twist: -0.1 } },
+    free: [
+      { lsx: 0.95, lsz: -0.5, lel: 0.25 },
+      { lsx: 1.25, lsz: -0.85, lel: 0.4 },
+      { lsx: 0.6, lsz: -1.1, lel: 0.2 },
+    ],
+  },
+  // Iron Cross: Knie auseinander, Spitzen vorne gekreuzt (linker Ski oben),
+  // rechte Hand an die Kreuzung, freier Arm nach hinten raus.
+  cross: {
+    hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.46 },
+    body: { crouch: 0.4, lean: 0.6, twist: 0.12 },
+    L: { hip: 128, knee: 146, abd: 6, rot: 20, yaw: -36, pitch: 20 },
+    R: { hip: 120, knee: 146, abd: 6, rot: 20, yaw: -36, pitch: 12 },
+    tweak: { L: { yaw: -4, pitch: 4 }, R: { yaw: -4 }, body: { lean: 0.04 } },
+    free: [
+      { lsx: -0.35, lsz: -1.2, lel: 0.25 },
+      { lsx: 0.4, lsz: -1.4, lel: 0.4 },
+      { lsx: -0.75, lsz: -0.8, lel: 0.3 },
+    ],
+  },
 };
 
-// Wo die Hand den Ski greift: Hand, Ski und Punkt auf dem Ski (x nach aussen
-// positiv, z: − = Spitze, + = Ende). Arm UND Bein werden per IK so bewegt,
-// dass die Hand genau dort sitzt (der Ski kommt zur Hand hoch).
-const GRAB_IK = {
-  mute: { hand: 'R', ski: 'L', x: 0.05, z: -0.32 },
-  safety: { hand: 'R', ski: 'R', x: 0.06, z: 0.04 },
-  japan: { hand: 'L', ski: 'R', x: -0.02, z: -0.4 },
-  tail: { hand: 'R', ski: 'R', x: 0.03, z: 0.6 },
-  cross: { hand: 'R', ski: 'L', x: 0.0, z: -0.58 },
-};
+/** Grab gespiegelt (linke statt rechte Hand): Beine, Arme und Drehungen tauschen */
+function mirrorGrab(G) {
+  const sw = (S) => (S === 'L' ? 'R' : 'L');
+  const arm = (o = {}) => {
+    const r = {};
+    if ('lsx' in o) r.rsx = o.lsx; if ('lsz' in o) r.rsz = -o.lsz; if ('lel' in o) r.rel = o.lel;
+    if ('rsx' in o) r.lsx = o.rsx; if ('rsz' in o) r.lsz = -o.rsz; if ('rel' in o) r.lel = o.rel;
+    return r;
+  };
+  const body = (b = {}) => ({ ...b, ...(b.twist != null ? { twist: -b.twist } : {}), ...(b.roll != null ? { roll: -b.roll } : {}) });
+  return {
+    hand: sw(G.hand), ski: sw(G.ski), grip: G.grip, compact: G.compact,
+    body: body(G.body), L: G.R, R: G.L,
+    tweak: { L: G.tweak.R, R: G.tweak.L, body: body(G.tweak.body) },
+    free: G.free.map(arm),
+  };
+}
+const GRABS_M = Object.fromEntries(Object.entries(GRABS).map(([k, g]) => [k, mirrorGrab(g)]));
 
 // Fahrhaltung (Freestyle): Oberkörper-Neigung, Schulter vor (x) / ab (z),
 // Ellbogen, Stöcke
@@ -2145,17 +2226,27 @@ export function applyPose(rig, p) {
       const drop = THREE.MathUtils.clamp(drop0 + side * ld, legLen * Math.cos(1.45), legLen * 0.995);
       bend = Math.min(Math.acos(drop / legLen) + (legAngle - gb), 1.5);
     }
-    leg.hip.rotation.x = bend + p.tuckLegs * 0.45 - p.legBack;
-    leg.knee.rotation.x = -bend * 2 - p.tuckLegs * 0.25;
-    leg.ankle.rotation.x = bend - p.tuckLegs * 0.2 + p.legBack;
+    let hipX = bend + p.tuckLegs * 0.45 - p.legBack;
+    // Knie nie weiter als im Skischuh möglich (sonst Schuh am Hintern, Ski im Oberschenkel)
+    let kneeX = Math.max(-KNEE_MAX, -bend * 2 - p.tuckLegs * 0.25);
+    const dl = p.legDirect || 0;
+    if (dl > 0) {
+      hipX = lerp(hipX, p['hip' + key], dl);
+      kneeX = lerp(kneeX, -Math.min(KNEE_MAX_GRAB, p['knee' + key]), dl);
+    }
+    leg.hip.rotation.x = hipX;
+    leg.knee.rotation.x = kneeX;
+    leg.ankle.rotation.x = -(hipX + kneeX);   // Ski bleibt parallel zum Becken (Neigung über ski.rotation.x)
     // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
     const spread = HIP_SPREAD + (p.stance || 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
-    leg.hip.rotation.z = side * spread;
-    leg.ankle.rotation.z = -side * spread;
+    const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
+    leg.hip.rotation.z = side * abd;
+    leg.hip.rotation.y = dl > 0 ? -side * p['rot' + key] * dl : 0;   // + = Knie nach aussen
+    leg.ankle.rotation.z = -side * abd;
     // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
     const cr = p.cross || 0;
     if (cr) {
@@ -2164,10 +2255,10 @@ export function applyPose(rig, p) {
       leg.ankle.rotation.x -= up;
     }
     if (!leg.ski.userData.free) {
-      leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr);
+      leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0);
       // Aufkanten in der Kurve; Spreizung ausgleichen, damit der Ski flach bleibt
-      leg.ski.rotation.z = p.edge + side * 0.12 * cr;
-      leg.ski.rotation.x = p.skiPitch; // − = Enden hoch (Tail Grab)
+      leg.ski.rotation.z = p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0);
+      leg.ski.rotation.x = p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0); // − = Enden hoch (Tail Grab)
     }
   }
   const groundBend = 0.15 + p.crouch * 0.95;
@@ -4022,11 +4113,7 @@ export class Player {
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 1.4, k); target.rsx = lerp(target.rsx, 1.4, k);
       }
-      if (this.grab) {
-        target = { ...target, ...GRAB_POSES[this.grab] };
-        const tw = THREE.MathUtils.smoothstep(this.grabTime, 0.12, 0.6);
-        for (const [k, v] of Object.entries(GRAB_TWEAK[this.grab] || {})) target[k] = (target[k] || 0) + v * tw;
-      }
+      if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
       const prep = this.grab ? 0 : THREE.MathUtils.smoothstep(-this.vel.y, 1.5, 5)
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
@@ -4036,7 +4123,16 @@ export class Player {
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? 13 : 12);
+    // Beine ohne Grab: die Einzelbein-Werte laufen mit der normalen Beinformel
+    // mit, damit ein Grab weich aus der aktuellen Haltung heraus beginnt
+    if (!target.legDirect) {
+      const bend = Math.min(0.15 + target.crouch * 0.95 + target.tuckLegs * 0.7, 1.35);
+      const hip = bend + target.tuckLegs * 0.45 - (target.legBack || 0);
+      const knee = Math.min(KNEE_MAX, bend * 2 + target.tuckLegs * 0.25);
+      target.hipL = target.hipR = hip;
+      target.kneeL = target.kneeR = knee;
+    }
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? 15 : 13) : 12);
     this._grabIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
@@ -4094,12 +4190,76 @@ export class Player {
    * der Ski zur Hand hoch, statt dass der Arm ins Leere greift. Warm
    * gestartet vom letzten Frame, weich ein- und ausgeblendet.
    */
+  /**
+   * Grab-Haltung: aus der Grab-Definition (GRABS), angepasst an die Lage –
+   * Greifen (Ski kommt zur Hand), Tweak wächst mit der Haltedauer und atmet
+   * leicht, im Spin/Flip kompakter, kurz vor der Landung zieht er sich
+   * zusammen. Freier Arm und Tweak-Stärke variieren pro Sprung; bei einem
+   * Spin nach rechts greift die linke Hand (gespiegelt).
+   */
+  _grabPose(target) {
+    const S = THREE.MathUtils.smoothstep;
+    if (this.grab !== this._grabKey) {
+      this._grabKey = this.grab;
+      this._grabMirror = this.spinVel < -1.5;
+      this._grabVar = Math.floor(Math.random() * 3);
+      this._grabTweakK = 0.8 + Math.random() * 0.45;
+    }
+    const G = (this._grabMirror ? GRABS_M : GRABS)[this.grab];
+    this._grabDef = G;
+    const t = this.grabTime;
+    const seed = this._airSeed || 0;
+    const spinK = S(Math.abs(this.spinVel), 1.5, 5);
+    const flipK = S(Math.abs(this.flipVel), 1, 3.5);
+    const compact = Math.max(spinK, flipK) * (G.compact ?? 1);
+    const landK = this.vel.y < 0 ? 1 - S(this._timeToLand(), 0.12, 0.45) : 0;
+    const tw = S(t, 0.12, 0.65) * (this._grabTweakK || 1) * (1 + 0.08 * Math.sin(t * 2.6 + seed)) * (1 - 0.5 * spinK) * (1 - landK);
+    const TB = G.tweak.body || {};
+    target.legDirect = 1;
+    target.tuckLegs = 0;
+    target.legBack = 0;
+    target.skiPitch = 0;
+    target.cross = 0;
+    target.legDiff = 0;
+    target.edge = 0;
+    for (const side of ['L', 'R']) {
+      const L0 = G[side];
+      const TW = G.tweak[side] || {};
+      const v = (k) => (L0[k] || 0) + (TW[k] || 0) * tw;
+      target['hip' + side] = (v('hip') + compact * 8 - landK * 18) * D2R;
+      target['knee' + side] = (v('knee') + compact * 6 - landK * 22) * D2R;
+      target['abd' + side] = v('abd') * (1 - landK * 0.6) * D2R;
+      target['rot' + side] = v('rot') * (1 - landK * 0.7) * D2R;
+      target['yaw' + side] = v('yaw') * (1 - landK * 0.8) * D2R;
+      target['rollS' + side] = v('rollS') * (1 - landK) * D2R;
+      target['pitch' + side] = v('pitch') * (1 - landK) * D2R;
+    }
+    target.crouch = G.body.crouch + compact * 0.08;
+    target.lean = G.body.lean + (TB.lean || 0) * tw + compact * 0.08 + wobble(t, seed + 41, 0.8) * 0.03;
+    // im Spin führt der Oberkörper weiter die Drehung an
+    target.twist = (G.body.twist || 0) + (TB.twist || 0) * tw + THREE.MathUtils.clamp(this.spinVel * 0.045, -0.3, 0.3);
+    target.roll = (G.body.roll || 0) + (TB.roll || 0) * tw + wobble(t, seed + 47, 0.7) * 0.025;
+    target.headRoll = -target.roll * 0.6;
+    target.poleOff = -1.45;
+    // greifender Arm: grob Richtung Ski (die IK setzt die Hand genau an)
+    if (G.hand === 'R') { target.rsx = 0.85; target.rsz = 0.05; target.rel = 0.55; } else { target.lsx = 0.85; target.lsz = -0.05; target.lel = 0.55; }
+    // freier Arm: Variante dieses Sprungs, im Spin/Flip enger am Körper,
+    // hält mit kleinen Ausgleichsbewegungen die Balance
+    const fa = G.free[(this._grabVar || 0) % G.free.length];
+    const tight = G.hand === 'R' ? { lsx: 0.55, lsz: -0.4, lel: 1.0 } : { rsx: 0.55, rsz: 0.4, rel: 1.0 };
+    for (const [k, val] of Object.entries(fa)) {
+      const base = lerp(val, tight[k] ?? val, compact * 0.75);
+      target[k] = base + wobble(t, seed + k.charCodeAt(1) * 3.1, 1.1) * 0.12 * (1 - compact);
+    }
+  }
+
   _grabIK(dt) {
-    const want = this.state === 'air' && this.grab ? this.grab : null;
-    if (want && want !== this._ikGrab) { this._ikGrab = want; this._ikSol = null; }
+    const want = this.state === 'air' && this.grab && this._grabDef ? this._grabDef : null;
+    if (want && want !== this._ikDef) { this._ikDef = want; this._ikSol = null; }
     this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 10 : 10, dt); // weich ein-/ausblenden (kein Ruck beim Greifen)
-    if (this._ikW < 0.01 || !this._ikGrab) return;
-    const G = GRAB_IK[this._ikGrab];
+    if (this._ikW < 0.01 || !this._ikDef) return;
+    const G0 = this._ikDef;
+    const G = { hand: G0.hand, ski: G0.ski, x: G0.grip.x, z: G0.grip.z };
     const rig = this.rig;
     const arm = rig.arms[G.hand];
     const leg = rig.legs[G.ski];
@@ -4109,9 +4269,45 @@ export class Player {
     const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x,
       leg.hip.rotation.x, leg.hip.rotation.z, leg.knee.rotation.x, rig.torso.rotation.x, rig.torso.rotation.y, rig.torso.rotation.z];
     const skiPitch0 = leg.hip.rotation.x + leg.knee.rotation.x + leg.ankle.rotation.x;
-    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5], [-0.6, 2.6], [-0.6, 0.6], [-2.7, 0], [-1.4, 0.3], [-0.9, 0.9], [-0.5, 0.5]];
+    // Grenzen: Schulter, Ellbogen, Hüfte (beugen, abspreizen), Knie (Skischuh!), Oberkörper
+    // Bein und Oberkörper nur in der Nähe der gestalteten Haltung (sonst
+    // verrenkt die IK das Bein, um die Hand hinzubringen)
+    const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.4],
+      [pose[3] - 0.3, pose[3] + 0.3], [pose[4] - 0.25, pose[4] + 0.25], [Math.max(-KNEE_MAX_GRAB, pose[5] - 0.3), Math.min(0, pose[5] + 0.3)],
+      [Math.max(-1.25, pose[6] - 0.75), pose[6] + 0.15], [pose[7] - 0.35, pose[7] + 0.35], [pose[8] - 0.25, pose[8] + 0.25]];
+    // Kein Ski durch ein Bein: Abstand Ski ↔ Bein-Achsen (Hose ~16 cm dick)
+    const legs = ['L', 'R'].map((S) => ({ S, l: rig.legs[S] }));
+    const J = { L: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
+    const SKI_Z = [-0.82, -0.62, -0.44, 0.46, 0.66, 0.84];
+    const _sp = this._ikSp || (this._ikSp = new THREE.Vector3());
+    const _ab = this._ikAb || (this._ikAb = new THREE.Vector3());
+    const segD = (pt, a, b) => {
+      _ab.subVectors(b, a);
+      const tt = THREE.MathUtils.clamp(_sp.subVectors(pt, a).dot(_ab) / Math.max(1e-6, _ab.lengthSq()), 0, 1);
+      return pt.distanceTo(_sp.copy(a).addScaledVector(_ab, tt));
+    };
+    const _pt = this._ikPt || (this._ikPt = new THREE.Vector3());
+    const clash = () => {
+      for (const { S, l } of legs) { l.hip.getWorldPosition(J[S][0]); l.knee.getWorldPosition(J[S][1]); l.ankle.getWorldPosition(J[S][2]); }
+      let c = 0;
+      for (const { S: SK, l: lk } of legs) {
+        if (lk.ski.userData.free) continue;
+        for (const z of SKI_Z) {
+          _pt.set(0, 0.02, z).applyMatrix4(lk.ski.matrixWorld);
+          for (const S of ['L', 'R']) {
+            const own = S === SK;
+            const dT = segD(_pt, J[S][0], J[S][1]) - 0.17;
+            const dS = own ? 1 : segD(_pt, J[S][1], J[S][2]) - 0.16;
+            const d = Math.min(dT, dS);
+            if (d < 0) c += d * d;
+          }
+        }
+      }
+      return c * 120;
+    };
     // Abweichung von der Pose kostet (Bein/Oberkörper nur so viel wie nötig)
-    const REG = [0.001, 0.001, 0.001, 0.006, 0.02, 0.006, 0.012, 0.012, 0.02];
+    // Oberkörper steif (sonst krümmt er sich zum Ski statt das Bein zu heben)
+    const REG = [0.001, 0.001, 0.001, 0.004, 0.02, 0.004, 0.012, 0.03, 0.05];
     const N = LIM.length;
     const set = (v) => {
       arm.shoulder.rotation.set(v[0], 0, v[1]);
@@ -4129,11 +4325,12 @@ export class Player {
       rig.root.updateMatrixWorld(true);
       target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
-      let e = grip.distanceToSquared(target);
+      let e = grip.distanceToSquared(target) + clash();
       for (let i = 0; i < N; i++) e += REG[i] * (v[i] - pose[i]) ** 2;
       return e;
     };
-    const v = (this._ikSol || pose).slice();
+    // Startwert (Lösung vom letzten Bild) in die aktuellen Grenzen holen
+    const v = (this._ikSol || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
     let best = err(v);
     let step = this._ikSol ? 0.1 : 0.4;
     for (let it = 0; it < 45 && step > 0.003; it++) {
