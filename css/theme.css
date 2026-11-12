@@ -378,7 +378,7 @@ body.has-menu-bg .screen--builder {
 .fr-row { background: rgba(255, 255, 255, .05); }
 
 /* Objekte bleiben hell (eigene Farben zurück) */
-.swatch, .pass, .ticket, .runcard {
+.swatch, .pass, .ticket {
   --ink: #111111;
   --snow: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
@@ -1654,3 +1654,22 @@ body.has-menu-bg .screen--builder {
 }
 .perks li + li { border-top: 1px solid var(--dg-line) !important; }
 .perks b { min-width: 0 !important; padding: 0 !important; font-size: 13px !important; }
+
+/* ==========================================================================
+   Pause-Karte wie die Ergebnis-Karte (dunkles Glas), Controller-Tasten wie
+   die Tastatur-Tasten (dunkel statt hellblau)
+   ========================================================================== */
+.runcard {
+  --ink: #f4f2ee;
+  --snow: #161b27;
+  --edge: var(--dg-line);
+  background: var(--dg-bg) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--dg-line) !important;
+  color: #fff;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35) !important;
+}
+.runcard__score, .runcard__grid div { border-color: var(--dg-line) !important; }
+.runcard__score .mono, .runcard__grid dt, .runcard__best span { color: rgba(255, 255, 255, .6); }
+.key--pad { background: var(--snow); }
