@@ -24,7 +24,19 @@ const SCORING = {
   spin: { 0: 0, 180: 100, 360: 250, 540: 450, 720: 700, 900: 1000, 1080: 1400 },
   frontflip: 600,
   backflip: 650,
-  flipSpinBonus: 1.25,       // Flip + Spin kombiniert (Rodeo, Misty ...)
+  flipSpinBonus: 1.25,       // Flip + Spin kombiniert (Backflip 180 …)
+  offAxisBonus: 1.4,         // echte schräge Achse: Cork, Rodeo, Misty (ab 360 Drehung)
+  // Butter (am Boden auf Spitze/Ende drehen) – hält die Combo am Leben
+  butterBase: 120,
+  butterSpinFactor: 0.8,     // Anteil der Spin-Punkte
+  butterPerSec: 60,          // gehaltene Zeit (Nose/Tail Press auf dem Schnee)
+  butterTimeMax: 2,
+  // Grabs: Wechsel und Double
+  grabSwitch: 180,           // jeder weitere Grab im selben Sprung (Mute to Japan)
+  grabDouble: 260,           // zwei Grabs gleichzeitig (mind. grabMinTime)
+  // Rails
+  lipslideFactor: 1.6,       // Lipslide (Enden zuerst über die Rail) statt Boardslide 1.4
+  pretzelFactor: 1.35,       // gegen die Drehrichtung von der Rail
   grabBase: 150,
   grabHoldMax: 350,          // zusätzlich bei voller Haltedauer
   grabHoldFull: 1.5,         // Sekunden bis volle Haltedauer
@@ -108,20 +120,40 @@ function saveBest(v) {
 // Trick-Namen
 // --------------------------------------------------------------------------
 
-/** Name eines Sprungs, z. B. "Switch 540 Mute" oder "Rodeo 540 Japan" */
-function airTrickName(spin, flips, grab, isSwitch) {
+/**
+ * Schräge Achse (Flip + mind. 360 Drehung): Cork (rückwärts, landet vorwärts:
+ * 360/720/1080), Rodeo (rückwärts, 540/900), Misty (vorwärts). Sonst null.
+ */
+export function offAxisName(spin, flips) {
+  const n = Math.abs(flips);
+  if (!n || spin < 360) return null;
+  const mult = n > 1 ? (n > 2 ? 'Triple ' : 'Double ') : '';
+  if (flips > 0) return `${mult}Misty ${spin}`;
+  return `${mult}${(spin / 180) % 2 === 0 ? 'Cork' : 'Rodeo'} ${spin}`;
+}
+
+/** Grab-Teil des Namens: "Mute", "Mute to Japan" (Wechsel), "Mute + Japan" (Double) */
+function grabName(grabs) {
+  if (!grabs.length) return '';
+  if (grabs.double) return grabs.double.map((g) => GRAB_NAMES[g]).join(' + ');
+  return grabs.map((g) => GRAB_NAMES[g]).join(' to ');
+}
+
+/** Name eines Sprungs, z. B. "Switch 540 Mute", "Cork 720 Mute to Japan" oder "Rodeo 540 Japan + Safety" */
+function airTrickName(spin, flips, grabs, isSwitch) {
   const parts = [];
   if (isSwitch) parts.push('Switch');
   const n = Math.abs(flips);
-  if (n > 0 && spin >= 540) {
-    // Klassische Freeski-Namen für Flip + viel Rotation
-    parts.push(`${n > 1 ? 'Double ' : ''}${flips < 0 ? 'Rodeo' : 'Misty'} ${spin}`);
+  const off = offAxisName(spin, flips);
+  if (off) {
+    parts.push(off);
   } else {
     if (n > 0) parts.push(`${n > 1 ? (n > 2 ? 'Triple ' : 'Double ') : ''}${flips < 0 ? 'Backflip' : 'Frontflip'}`);
     if (spin > 0) parts.push(String(spin));
   }
-  if (grab) parts.push(GRAB_NAMES[grab]);
-  if (!spin && !n && !grab) parts.push('Straight Air');
+  const g = grabName(grabs);
+  if (g) parts.push(g);
+  if (!spin && !n && !g) parts.push('Straight Air');
   return parts.join(' ');
 }
 
@@ -166,7 +198,7 @@ export class TrickSystem {
     if (!this.combo || this.finished) return;
     if (player.state === 'ground') {
       this.groundTime += dt;
-      if (controls.pitch < -0.3) this.brakeTime += dt;
+      if (controls.pitch < -0.3 && !player.butter) this.brakeTime += dt;   // Tail-Butter ist kein Bremsen
       if (this.brakeTime > SCORING.brakeEndsCombo) this._bank('Braked');
       else if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
     } else if (player.state === 'air' || player.state === 'rail') {
@@ -179,6 +211,9 @@ export class TrickSystem {
     switch (e.type) {
       case 'land':
         this._onLand(e);
+        break;
+      case 'butter':
+        this._onButter(e);
         break;
       case 'railOff':
         if (e.clean && e.time > 0.25) this._onRail(e);
@@ -210,17 +245,22 @@ export class TrickSystem {
     const spin = Math.max(0, e.spin);
     const flips = e.flips;
 
-    // Längster Grab zählt als Haupt-Grab, weitere Grabs geben einen Bonus
-    const grabs = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1]);
-    const mainGrab = grabs.length ? grabs[0][0] : null;
-    const holdTime = grabs.length ? grabs[0][1] : 0;
+    // Grabs in der Reihenfolge, in der sie kamen (nur lange genug gehaltene).
+    // Längster = Haupt-Grab; weitere = Grab-Wechsel; zwei gleichzeitig = Double
+    const held = e.grabs || {};
+    const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= S.grabMinTime);
+    const holdTime = grabs.reduce((m, g) => Math.max(m, held[g]), 0);
+    const dbl = Object.entries(e.doubles || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1])[0];
+    if (dbl) grabs.double = dbl[0].split('+').sort((a, b) => grabs.indexOf(a) - grabs.indexOf(b));
+    const mainGrab = grabs.length ? grabs[0] : null;
 
     let base = spinPoints(spin);
     base += Math.abs(flips) * (flips < 0 ? S.backflip : S.frontflip);
-    if (spin > 0 && flips !== 0) base *= S.flipSpinBonus;
+    if (spin > 0 && flips !== 0) base *= offAxisName(spin, flips) ? S.offAxisBonus : S.flipSpinBonus;
     if (mainGrab) {
       base += S.grabBase + Math.min(holdTime, S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-      base += (grabs.length - 1) * S.grabExtra;
+      base += (grabs.length - 1) * S.grabSwitch;
+      if (grabs.double) base += S.grabDouble;
     }
     if (base === 0) {
       // Kleine Hüpfer sind kein Trick (zählen aber auch nicht gegen die Combo)
@@ -230,11 +270,21 @@ export class TrickSystem {
     base += e.airTime * S.airtimePerSec;
 
     const quality = this._landingQuality(e.sloppiness, e.impact);
-    const name = airTrickName(spin, flips, mainGrab, e.wasSwitch);
+    const name = airTrickName(spin, flips, grabs, e.wasSwitch);
     this._addTrick(name, base * (e.wasSwitch ? S.switchFactor : 1), quality, {
       grabTime: holdTime,
       airTime: e.airTime,
     });
+  }
+
+  /** Butter am Boden: Drehung auf Spitze/Ende (oder länger gehaltener Press) */
+  _onButter(e) {
+    const S = SCORING;
+    const t = Math.min(e.time, S.butterTimeMax);
+    const base = S.butterBase + spinPoints(e.deg) * S.butterSpinFactor + t * S.butterPerSec;
+    const end = e.end > 0 ? 'Nose' : 'Tail';
+    const name = e.deg > 0 ? `${end} Butter ${e.deg}` : `${end} Press`;
+    this._addTrick(name, base, e.deg > 0 ? 'clean' : 'clean', { slideTime: null });
   }
 
   _landingQuality(sloppiness = 0, impact = 0) {
@@ -254,14 +304,14 @@ export class TrickSystem {
     const press = e.nose >= e.tail ? ['Nose Press', e.nose] : ['Tail Press', e.tail];
 
     let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
-    if (board) base *= S.boardslideFactor;
+    if (board) base *= e.lip ? S.lipslideFactor : S.boardslideFactor;
     if (sw) base *= S.switchFactor;
     base += e.turned * S.railTurn;
     if (press[1] > 0.35) base += Math.min(press[1], S.pressMax) * S.pressPerSec;
     if (e.spinIn >= 90) base += spinPoints(e.spinIn) * S.spinOnFactor;
 
     // Name: "270 On Boardslide Rail · Switch-up · Nose Press"
-    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? 'Boardslide' : '50-50'} ${KIND_NAMES[e.kind] || 'Rail'}`;
+    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? (e.lip ? 'Lipslide' : 'Boardslide') : '50-50'} ${KIND_NAMES[e.kind] || 'Rail'}`;
     if (e.part > 0) name += ' · Gap';
     if (e.turned === 1) name += ' · Swap';
     else if (e.turned === 2) name += ' · Switch-up';
@@ -281,8 +331,9 @@ export class TrickSystem {
     const grab = grabs.length ? grabs[0][0] : null;
     if (e.spin < 90 && !grab) return; // einfach runtergesprungen
     let base = spinPoints(e.spin) * S.spinOutFactor + e.airTime * S.airtimePerSec;
+    if (e.pretzel) base *= S.pretzelFactor;
     if (grab) base += S.grabBase + Math.min(grabs[0][1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-    const name = [e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? GRAB_NAMES[grab] : ''].filter(Boolean).join(' ');
+    const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? GRAB_NAMES[grab] : ''].filter(Boolean).join(' ');
     this._addTrick(name, base, this._landingQuality(e.sloppiness, e.impact), { airTime: e.airTime });
   }
 

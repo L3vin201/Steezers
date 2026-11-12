@@ -135,6 +135,36 @@ const SCENES = {
     seq: [[0.4, C()], [0.5, C({ jump: true, steer: -1 })], [0.2, C({ steer: -1 })], [1.6, C()]],
     shots: [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8].map((t) => [t, 'chase']),
   },
+  // Butter: Shift + D (Nose Butter) auf dem flachen Mittelteil, dann loslassen
+  butter: {
+    start: { d: 290, speed: 9, lane: 10 },
+    seq: [[0.4, C()], [1.0, C({ slide: true, steer: 1, pitch: 1 })], [0.8, C()], [0.9, C({ slide: true, steer: -1, pitch: -1 })], [1.2, C()]],
+    shots: [0.7, 1.0, 1.3, 1.6, 2.6, 2.9, 3.2, 3.6].map((t) => [t, 'chase']),
+  },
+  // Cork: Kicker, A + S zusammen gehalten (Spin + Backflip)
+  cork: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [1.25, C({ steer: -1, pitch: -1 })], [1.6, C()]],
+    shots: 'every:0.2:side',
+  },
+  // Cork auf dem Mega-Kicker (viel Flugzeit): A + S zusammen, dann los
+  corkmega: {
+    start: { d: 905, speed: 15, lane: 0 },
+    seq: [[3.35, C()], [0.3, C({ jump: true })], [0.1, C()], [1.6, C({ steer: -1, pitch: -1 })], [2.8, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Grab-Wechsel: Mute, dann Japan
+  grabswitch: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.45, C({ grab: 'mute' })], [0.45, C({ grab: 'japan' })], [1.4, C()]],
+    shots: [3.1, 3.4, 3.7, 4.0].map((t) => [t, 'front']),
+  },
+  // Double Grab: Mute + Japan gleichzeitig
+  doublegrab: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.85, C({ grab: 'mute', grab2: 'japan' })], [1.4, C()]],
+    shots: [3.2, 3.5, 3.8].map((t) => [t, 'front']).concat([3.5].map((t) => [t, 'back'])),
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },
@@ -265,6 +295,10 @@ const SCENES = {
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);
+  const tricks = await page.evaluate(() => window.steezers.game.tricks.tricks.map((t) => `${t.name} (${t.points}${t.quality ? ', ' + t.quality : ''})`));
+  console.log(`Tricks: ${tricks.join(' | ') || '—'}`);
+  const combo = await page.evaluate(() => { const c = window.steezers.game.tricks.combo; return c ? `${c.names.join(' + ')} (Topf ${c.pot})` : '—'; });
+  console.log(`Offene Combo: ${combo}`);
   if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
   await browser.close();
 })();
