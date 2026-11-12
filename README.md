@@ -57,9 +57,9 @@ So schaltest du Accounts ein:
 
 ## Level & XP
 
-Nur mit Account. Jeder Run gibt XP: 1 XP je 15 Style-Punkte (höchstens 3000), +100 im Ziel,
-+150 für einen neuen Bestwert; ein abgebrochener Run (R halten, Hauptmenü) gibt die halben Punkte-XP.
-50 Level, Level 2 nach etwa einem Run, Level 50 bei rund 300'000 XP (`js/xp.js`).
+Nur mit Account. Jeder Run gibt XP: 1 XP je 200 Style-Punkte (höchstens 1000), +50 im Ziel,
++75 für einen neuen Bestwert; ein abgebrochener Run (R halten, Hauptmenü) gibt die halben Punkte-XP.
+50 Level, Level 2 nach ein paar Runs, Level 50 bei rund 420'000 XP (`js/xp.js`).
 Die XP vergibt der Server (`award_run_xp` in `supabase/schema.sql`, mit Obergrenzen und
 höchstens einem Run alle 20 s); das Profil selbst kann `xp` nicht ändern.
 Nach dem Update **`supabase/schema.sql` einmal neu ausführen**, sonst werden keine XP gespeichert.
