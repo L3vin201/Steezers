@@ -1270,12 +1270,11 @@ function recolorMaterial(mat, mask) {
           float ov = length(q);
           vec3 c = skin;
           // Rundung: Wangen zur Seite dunkler, Kinn unten etwas Schatten
-          c *= 1.0 - 0.22 * smoothstep(0.35, 1.0, abs(q.x));
-          c *= 1.0 - 0.18 * smoothstep(0.2, 1.0, -q.y);
+          c *= 1.0 - 0.08 * smoothstep(0.5, 1.0, abs(q.x));
           // Nase: kleiner Schatten unter der Spitze, Glanzpunkt darüber
-          float nose = exp(-pow((p.x) / 0.009, 2.0) - pow((p.y - 1.418) / 0.006, 2.0));
+          float nose = exp(-pow((p.x) / 0.014, 2.0) - pow((p.y - 1.417) / 0.008, 2.0));
           float noseHi = exp(-pow((p.x) / 0.007, 2.0) - pow((p.y - 1.426) / 0.007, 2.0));
-          c *= 1.0 - 0.22 * nose * front;
+          c *= 1.0 - 0.08 * nose * front;
           c += skin * 0.12 * noseHi * front;
           // leicht gerötete Wangen (kalt)
           float cheek = exp(-pow((ax - 0.034) / 0.014, 2.0) - pow((p.y - 1.412) / 0.012, 2.0));
@@ -1286,8 +1285,9 @@ function recolorMaterial(mat, mask) {
           float lip = w * (1.0 - smoothstep(0.0025, 0.0055, abs(p.y - my)));
           c = mix(c, skin * vec3(0.5, 0.28, 0.27), lip * front);
           // aussen: dunkle Zone (Sturmhaube/Haare unter dem Helm), weicher Rand
-          vec3 dark = vec3(0.035, 0.032, 0.035);
-          float edge = smoothstep(0.9, 1.06, ov);
+          // gleiches Schwarz wie Helm und Kragen (sonst wirkt es wie ein Schatten), klarer Rand
+          vec3 dark = vec3(0.012, 0.012, 0.014);
+          float edge = smoothstep(0.96, 1.02, ov);
           c = mix(c, dark, edge);
           return c;
         }
