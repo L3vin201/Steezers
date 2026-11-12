@@ -8,37 +8,18 @@
 // nie selbständig etwas veröffentlichen.
 // ==========================================================================
 
+import { daysUntilDec1, adventLabel } from './advent.js';
+
 export const ANNOUNCEMENTS = [
   {
-    id: 'mobile-2026-11',
-    date: '2026-11-07',
-    tag: 'New',
-    title: 'Now on phones and tablets',
-    text: 'Steezers now runs on your phone and tablet. Turn your device sideways, steer with the thumb stick on the left and pop and grab with the buttons on the right. The home screen also got a new look: a small ski village that follows the time of day of your park, with the lights coming on at dusk.',
+    id: 'advent-2026',
+    kind: 'advent',
+    date: '2026-11-12',
+    tag: 'Coming soon',
+    title: 'Advent calendar',
+    text: 'From 1 December the village gets ready for Christmas. Open a new door every day until the 24th – log in daily so you don\'t miss one.',
     images: [
-      { src: 'assets/news/mobile-touch.jpg', alt: 'Touch controls on a phone: thumb stick and pop button with grabs' },
-      { src: 'assets/news/mobile-village.jpg', alt: 'The ski village on the home screen at night with lit windows' },
-    ],
-  },
-  {
-    id: 'graphics-2026-11',
-    date: '2026-11-02',
-    tag: 'Big update',
-    title: 'A new look on the mountain',
-    text: 'The parks got a full visual overhaul. A real blue sky with sun and high clouds, white snow with fresh corduroy, kickers shaped from snow, sprayed dye lines, and rails, boxes and tubes made of steel that catch the sun.',
-    images: [
-      { src: 'assets/news/graphics-park.jpg', alt: 'Grauhorn park under a blue sky with snowy peaks' },
-      { src: 'assets/news/graphics-kicker.jpg', alt: 'Close-up of a snow kicker with blue dye lines' },
-    ],
-  },
-  {
-    id: 'replay-2026-11',
-    date: '2026-11-01',
-    tag: 'New',
-    title: 'Replay mode',
-    text: 'Watch your run again from the pause menu or after the finish. Switch between follow, TV and orbit cameras, slow it down to 0.5× or 0.25× and hide the UI for clean clips.',
-    images: [
-      { src: 'assets/news/replay.jpg', alt: 'Replay of a run with the replay controls' },
+      { src: 'assets/news/advent.jpg', alt: 'The Steezers ski village at dusk with lit windows and falling snow' },
     ],
   },
 ];
@@ -174,8 +155,32 @@ const list = (cls, label, items) => (items && items.length ? `
     <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
   </div>` : '');
 
+// Adventskalender: Bild links, rechts Countdown und die 24 Türchen
+function advent(n) {
+  const d = daysUntilDec1();
+  const im = n.images[0];
+  const doors = Array.from({ length: 24 }, (_, i) => `<span class="nw-advent__door"><i>${i + 1}</i></span>`).join('');
+  return `
+    <article class="nw-advent">
+      <div class="nw-advent__media">
+        <img src="${esc(im.src)}" alt="${esc(im.alt)}" decoding="async">
+        <span class="nw-advent__ribbon mono">Opens 1 Dec</span>
+      </div>
+      <div class="nw-advent__body">
+        <span class="nw-post__meta mono"><b>${esc(n.tag)}</b>${esc(fmtDate(n.date))}</span>
+        <h3 class="nw-advent__title">${esc(n.title)}</h3>
+        <p class="nw-advent__text">${esc(n.text)}</p>
+        <div class="nw-advent__count">
+          <span class="mono">Doors open</span>
+          <b>${esc(d > 0 ? adventLabel(d) : 'now')}</b>
+        </div>
+        <div class="nw-advent__doors" aria-hidden="true">${doors}</div>
+      </div>
+    </article>`;
+}
+
 const VIEWS = {
-  announcements: () => ANNOUNCEMENTS.map((n) => `
+  announcements: () => ANNOUNCEMENTS.map((n) => (n.kind === 'advent' ? advent(n) : `
     <article class="nw-post">
       <div class="nw-post__media nw-post__media--${Math.min(n.images.length, 2)}">
         ${n.images.map((im) => `<img src="${esc(im.src)}" alt="${esc(im.alt)}" loading="lazy" decoding="async">`).join('')}
@@ -185,7 +190,7 @@ const VIEWS = {
         <h3 class="nw-post__title">${esc(n.title)}</h3>
         <p class="nw-post__text">${esc(n.text)}</p>
       </div>
-    </article>`).join(''),
+    </article>`)).join(''),
 
   updates: () => UPDATES.map((u, i) => `
     <article class="nw-notes${i === 0 ? ' is-latest' : ''}">
