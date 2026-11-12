@@ -37,6 +37,21 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-12-light',
+    date: '2026-11-12',
+    title: 'A new light on the mountain',
+    text: 'Clean white snow, soft blue shadows and real snowfall.',
+    new: [
+      'Snowfall rebuilt: every flake falls and drifts its own way, and they rush at you when you ride fast',
+    ],
+    changed: [
+      'New lighting: clean white snow and light blue shadows instead of pink and dark',
+      'Snow has a soft shine in the sun, rails shine silver',
+      'Sunset feels like evening again',
+      'Smoother on High graphics',
+    ],
+  },
+  {
     id: 'u-2026-11-12-domain',
     date: '2026-11-12',
     title: 'New home: steezers.app',
@@ -126,6 +141,7 @@ export const FIXES = [
   {
     date: '2026-11-12',
     items: [
+      'Fixed dark rectangles over the mountains on High graphics',
       'Skis no longer go into the kicker while charging a pop',
       'No more sinking into a kicker during a butter',
       'Popping on a kicker ramp no longer drops you through it',
