@@ -27,6 +27,19 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-12-domain',
+    date: '2026-11-12',
+    title: 'New home: steezers.app',
+    text: 'Steezers has its own address now. Bookmark steezers.app – the old link still works and takes you over.',
+    new: [
+      'New address: steezers.app – your outfit, settings and stats come with you',
+      'News page with announcements, updates and bug fixes',
+    ],
+    changed: [
+      'Friends, party and account pages in the same clean look as the rest',
+    ],
+  },
+  {
     id: 'u-2026-11-12',
     date: '2026-11-12',
     title: 'Ride feel & tricks',
