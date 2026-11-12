@@ -141,6 +141,12 @@ const SCENES = {
     seq: [[0.4, C()], [1.0, C({ slide: true, steer: 1, pitch: 1 })], [0.8, C()], [0.9, C({ slide: true, steer: -1, pitch: -1 })], [1.2, C()]],
     shots: [0.7, 1.0, 1.3, 1.6, 2.6, 2.9, 3.2, 3.6].map((t) => [t, 'chase']),
   },
+  // Butter nah von der Seite: Ski auf dem Schnee? Biegen sie sich?
+  butterside: {
+    start: { d: 290, speed: 8, lane: 10 },
+    seq: [[0.3, C()], [0.8, C({ slide: true, pitch: 1 })], [0.5, C({ slide: true, pitch: 1, steer: 1 })], [1.2, C()], [0.8, C({ slide: true, pitch: -1 })], [0.8, C()]],
+    shots: [[1.0, 'sideclose'], [1.0, 'side'], [1.3, 'chase'], [1.5, 'chase'], [3.3, 'sideclose'], [3.3, 'side']],
+  },
   // Cork: Kicker, A + S zusammen gehalten (Spin + Backflip)
   cork: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -256,6 +262,7 @@ const SCENES = {
           else if (cam === 'trail') { cam2.position.set(P.x + fwd.x * 2, P.y + 5, P.z + fwd.z * 2); cam2.lookAt(P.x - fwd.x * 12, P.y, P.z - fwd.z * 12); }
           else if (cam === 'trailclose') { cam2.position.set(P.x - fwd.x * 1.5, P.y + 1.6, P.z - fwd.z * 1.5); cam2.lookAt(P.x - fwd.x * 6, P.y, P.z - fwd.z * 6); }
           else if (cam === 'down') { cam2.position.set(P.x - fwd.x * 0.5 + 0.8, P.y + 1.7, P.z - fwd.z * 0.5); cam2.lookAt(P.x + fwd.x * 2.5, P.y, P.z + fwd.z * 2.5); }
+          else if (cam === 'sideclose') { cam2.position.set(P.x - fwd.z * 2.2, P.y + 0.35, P.z + fwd.x * 2.2); cam2.lookAt(P.x, P.y + 0.25, P.z); }
           else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
           cam2.aspect = innerWidth / innerHeight; cam2.updateProjectionMatrix();
           renderer.render(scene, cam2);
