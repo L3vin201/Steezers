@@ -1326,6 +1326,15 @@ export class Menu {
     stats.subscribe(() => this._renderAccount());
     // neues Outfit → Profilbild im Dock gleich mitziehen
     outfit.subscribe(() => { if (auth.signedIn) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids); });
+    // Locker-Karte auf Home in der Farbe der eigenen Jacke
+    const jacketTint = () => {
+      const card = this.root.querySelector('.card--locker');
+      const o = outfit.get();
+      const c = o && o.jacket && typeof o.jacket.color === 'number' ? o.jacket.color : 0x2a2f3a;
+      if (card) card.style.setProperty('--jacket', `#${c.toString(16).padStart(6, '0')}`);
+    };
+    outfit.subscribe(jacketTint);
+    jacketTint();
     this._renderAccount();
   }
 
