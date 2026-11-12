@@ -126,6 +126,16 @@ export class Avatar {
       if (ski.parent) ski.parent.remove(ski);
       rig.root.add(ski);
       if (rig.legs[S].skiBend) rig.legs[S].skiBend.value.x = rig.legs[S].skiBend.value.y = 0;
+      // Bindung ohne Schuh: schlanker (sie ist auf die Schuhbreite gebaut),
+      // die Metallplatte unter dem Schuh weg
+      for (const c of ski.children.slice(1)) {
+        if (!c.geometry) continue;
+        if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+        const bb = c.geometry.boundingBox;
+        if (bb.max.z - bb.min.z > 0.18) { c.visible = false; continue; }   // Platte
+        c.scale.x = 0.62;
+        c.scale.y = 0.75;
+      }
       return ski;
     });
     // rechter Stock in die linke Hand, direkt neben den linken
@@ -242,10 +252,17 @@ export class Avatar {
 
     // Ruhiges Atmen und leichtes Gewichtverlagern
     const p = this.pose;
-    // lockerer Freestyle-Stand: Knie leicht gebeugt, Gewicht wippt
-    p.lean = 0.02 + Math.sin(this.t * 1.6) * 0.02;
-    p.crouch = 0.16 + Math.sin(this.t * 0.8) * 0.025;
-    p.twist = Math.sin(this.t * 0.45) * 0.08;
+    if (this.carry) {
+      // aufrecht in den Skischuhen, nur leises Atmen
+      p.lean = Math.sin(this.t * 1.6) * 0.008;
+      p.crouch = 0.04 + Math.sin(this.t * 0.8) * 0.01;
+      p.twist = Math.sin(this.t * 0.45) * 0.03;
+    } else {
+      // lockerer Freestyle-Stand: Knie leicht gebeugt, Gewicht wippt
+      p.lean = 0.02 + Math.sin(this.t * 1.6) * 0.02;
+      p.crouch = 0.16 + Math.sin(this.t * 0.8) * 0.025;
+      p.twist = Math.sin(this.t * 0.45) * 0.08;
+    }
     applyPose(this.rig, p);
     this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
