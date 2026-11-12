@@ -153,6 +153,12 @@ const SCENES = {
     seq: [[1.85, C()], [0.25, C({ jump: true })], [3, C()]],
     shots: [2.0, 2.15, 2.3, 2.45, 2.6, 2.8, 3.0, 3.4].map((t) => [t, 'side']),
   },
+  // Pop auf der Kicker-Rampe laden (Ski dürfen nicht in den Boden gehen)
+  kickercharge: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[1.7, C()], [0.7, C({ jump: true })], [2, C()]],
+    shots: [1.9, 2.1, 2.3].map((t) => [t, 'sideclose']),
+  },
   // Nose Butter die Kicker-Rampe hoch (darf nicht in den Kicker sinken)
   kickerbutter: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -256,6 +262,30 @@ const SCENES = {
         const cd = camera.getWorldDirection(new camera.position.constructor());
         return { cx: +camera.position.x.toFixed(3), cy: +camera.position.y.toFixed(3), cz: +camera.position.z.toFixed(3), cdx: cd.x, cdy: cd.y, cdz: cd.z,
           spinVel: +p.spinVel.toFixed(2), state: p.state, ny: p.normal.y, nz: p.normal.z,
+          skiDepth: (() => {
+            let deep = 0;
+            const V = p.pos.constructor;
+            for (const S of ['L', 'R']) {
+              const ski = p.rig.legs[S].ski;
+              if (ski.userData.free) continue;
+              const mesh = ski.children[0];
+              const B = p.rig.legs[S].skiBend ? p.rig.legs[S].skiBend.value : null;
+              for (const z of [-0.8, -0.4, 0, 0.4, 0.8]) {
+                // Ski-Belag inkl. Biegung (wie im Shader)
+                let y = 0;
+                if (B) {
+                  const d = z - B.z;
+                  const uF = Math.min(1, Math.max(0, (-d - 0.12) / Math.max(0.2, B.w + B.z - 0.12)));
+                  const uB = Math.min(1, Math.max(0, (d - 0.12) / Math.max(0.2, B.w - B.z - 0.12)));
+                  y = B.x * uF * uF + B.y * uB * uB;
+                }
+                const w = mesh ? new V(0, y, z).applyMatrix4(mesh.matrixWorld) : new V(0, -0.02, z).applyMatrix4(ski.matrixWorld);
+                const g = p.groundAt(w.x, w.z, w.y + 0.5, new V());
+                deep = Math.max(deep, g - w.y);
+              }
+            }
+            return deep;
+          })(),
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
@@ -323,6 +353,13 @@ const SCENES = {
       if (j > worst && b.state === a.state) { worst = j; at = b.t; }
     }
     console.log(`Figur: grösster Sprung pro Bild ${(worst * 100).toFixed(1)} cm (bei t=${at})`);
+  }
+  {
+    const g = log.filter((r) => r.state === 'ground' || r.state === 'rail');
+    const worst = g.reduce((m, r) => (r.skiDepth > m.skiDepth ? r : m), { skiDepth: 0, t: 0 });
+    const a = log.filter((r) => r.state === 'air');
+    const worstA = a.reduce((m, r) => (r.skiDepth > m.skiDepth ? r : m), { skiDepth: 0, t: 0 });
+    console.log(`Ski im Boden: tiefstens ${(worst.skiDepth * 100).toFixed(1)} cm (bei t=${worst.t}), in der Luft ${(worstA.skiDepth * 100).toFixed(1)} cm (bei t=${worstA.t})`);
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);

@@ -2264,13 +2264,16 @@ function setAnkle(leg) {
 
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
-  const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
+  // Hocke nur so tief, wie das Knie im Skischuh mitmacht (Knie = 2 × Beugung):
+  // sonst sitzt die Hüfte tiefer als das Bein reicht und die Ski stecken im Boden
+  const crouchBend = Math.min(0.15 + p.crouch * 0.95, KNEE_MAX / 2);
+  const legAngle = crouchBend + p.tuckLegs * 0.7;
   const bend0 = Math.min(legAngle, 1.35);
   // Langes und kurzes Bein (Kurvenlage): legDiff = so viele Meter ist das
   // linke Bein kürzer (das rechte entsprechend länger). Beide Ski bleiben so
   // auf dem Schnee, wenn der Körper sich in die Kurve legt.
   const legLen = rig.legLen || L_THIGH + L_SHIN;
-  const gb = Math.min(0.15 + p.crouch * 0.95, 1.35);
+  const gb = crouchBend;
   const drop0 = legLen * Math.cos(gb);
   for (const [key, side] of [['L', -1], ['R', 1]]) {
     const leg = rig.legs[key];
@@ -2314,8 +2317,7 @@ export function applyPose(rig, p) {
     setAnkle(leg);
     if (!leg.ski.userData.free) leg.ski.rotation.set(0, 0, 0);
   }
-  const groundBend = 0.15 + p.crouch * 0.95;
-  rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + (rig.hipsExtra ?? ANKLE_H + 0.03);
+  rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(crouchBend) + (rig.hipsExtra ?? ANKLE_H + 0.03);
 
   // alle drei Achsen setzen: die Grab-IK kippt den Oberkörper auch seitlich,
   // das muss danach wieder auf 0 (sonst fährt man schief weiter)
@@ -3233,11 +3235,10 @@ export class Player {
       const tl = this._timeToLand();
       const lx = this.pos.x + this.vel.x * tl;
       const ld = -(this.pos.z + this.vel.z * tl);
-      const e = 0.6;
-      const park = this.park;
-      const hx = (park.heightAt(lx + e, ld) - park.heightAt(lx - e, ld)) / (2 * e);
-      const hd = (park.heightAt(lx, ld + e) - park.heightAt(lx, ld - e)) / (2 * e);
-      const nL = this._tmp2.set(-hx, 1, hd).normalize();
+      // Neigung dort, wo man landen wird – am echten Boden (auch Kicker-Rampen,
+      // Boxen), nicht nur am Gelände
+      const nL = this._tmp2;
+      this.groundAt(lx, -ld, this.pos.y, nL);
       const prog = THREE.MathUtils.smoothstep(this.airTime / Math.max(0.05, this.airTime + tl), 0.08, 0.8);
       this._airUp.copy(this._takeoffUp).lerp(nL, prog).normalize();
     }
@@ -4385,11 +4386,42 @@ export class Player {
     {
       const bendB = Math.abs(butterPitch) * (butterPitch > 0 ? 0.95 : 0.81) * 0.45;
       const land = this.state === 'ground' ? this.landSquash * 0.03 : 0;
+      if (this.state === 'ground' || this.state === 'air') updateJoints(rig);
       for (const S of ['L', 'R']) {
-        const sb = rig.legs[S].skiBend;
+        const leg = rig.legs[S];
+        const sb = leg.skiBend;
         if (!sb) continue;
-        sb.value.x = land + (butterPitch > 0 ? bendB : 0);
-        sb.value.y = land + (butterPitch < 0 ? bendB : 0);
+        // Ski schmiegt sich an den Boden: in Mulden und im Kicker-Radius liegt
+        // der Boden an Spitze/Ende höher als der gerade Ski – dort biegt er sich
+        // hoch (wie ein echter Ski), statt einzustechen
+        let fit = [0, 0];
+        // am Boden immer, in der Luft kurz vor dem Aufsetzen (Spitzen berühren zuerst)
+        const nearGround = this.state === 'air' && this.airTime > 0.08
+          && this.pos.y - this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._tmp2) < 0.5;
+        if ((this.state === 'ground' || nearGround) && !bt && !leg.ski.userData.free && leg.ski.children[0]) {
+          const m = leg.ski.children[0].matrixWorld;
+          const B = sb.value;
+          // je Seite an 3 Stellen messen (u = Anteil bis zum Ende); die Biegung
+          // wächst mit u², also braucht jede Stelle Biegung = Tiefe / u²
+          fit = [-1, 1].map((dir) => {
+            const len = (dir < 0 ? B.w + B.z : B.w - B.z) - 0.12;
+            let need = 0;
+            for (const u of [0.45, 0.75, 0.97]) {
+              const z = B.z + dir * (0.12 + u * len);
+              _skiPt.set(0, 0, z).applyMatrix4(m);
+              const g = this.groundAt(_skiPt.x, _skiPt.z, _skiPt.y + 0.3, this._tmp2);
+              need = Math.max(need, (g - _skiPt.y) / (u * u));
+            }
+            return THREE.MathUtils.clamp(need, 0, 0.14);
+          });
+        }
+        // sofort mehr biegen (nie in den Boden), langsam wieder gerade (kein Zittern)
+        const ease2 = (prev, want) => (prev == null || want > prev ? want : damp(prev, want, 20, dt));
+        const fx = ease2(sb.userData && sb.userData.fx, fit[0]);
+        const fy = ease2(sb.userData && sb.userData.fy, fit[1]);
+        sb.userData = { fx, fy };
+        sb.value.x = Math.max(land + fx, butterPitch > 0 ? bendB : 0);
+        sb.value.y = Math.max(land + fy, butterPitch < 0 ? bendB : 0);
       }
     }
     // Ski nie im Schnee: in engen Mulden (Auslauf unter dem Kicker) oder nach
