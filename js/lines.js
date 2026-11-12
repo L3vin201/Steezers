@@ -45,10 +45,10 @@ export const MOODS = {
     // Sonnenuntergang: Sonne knapp über dem Horizont vorne links, tiefes
     // Orange, Himmel oben schon violett-blau, erste Lichter gehen an
     sky: { top: 0x1a2a5c, mid: 0x6a679f, horizon: 0xf3965a, bottom: 0x4a4466, glow: 0xff8a45, stars: 0.2, moon: 0, clouds: 0.38 },
-    sun: { dir: [-62, 6, -66], color: 0xffac72, intensity: 2.1 },
-    hemi: { sky: 0x8090c4, ground: 0xa4949a, intensity: 0.95 },
+    sun: { dir: [-62, 6, -66], color: 0xff9e62, intensity: 2.3 },
+    hemi: { sky: 0x7a80b4, ground: 0x9a8086, intensity: 0.58 },
     fog: { color: 0xa98e98, near: 120, far: 640 },
-    exposure: 1.2,
+    exposure: 0.86,
     lamps: true,
     ui: { a: '#FF8A3D', b: '#7A5BC7', c: '#FFD2A1', ink: '#2A1A3A' },
   },
