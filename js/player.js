@@ -2208,6 +2208,19 @@ const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
+const _eSki = new THREE.Euler();
+const _eAnk = new THREE.Euler();
+/**
+ * Fussgelenk: Ausgleich, damit der Fuss parallel zum Becken bleibt (Hüfte
+ * und Knie zurückdrehen, Abspreizen ausgleichen), darauf die Lage von Schuh
+ * und Ski (leg.qSki).
+ */
+function setAnkle(leg) {
+  _eAnk.set(-(leg.hip.rotation.x + leg.knee.rotation.x), 0, -leg.hip.rotation.z);
+  leg.ankle.quaternion.setFromEuler(_eAnk);
+  if (leg.qSki) leg.ankle.quaternion.multiply(leg.qSki);
+}
+
 export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   const legAngle = 0.15 + p.crouch * 0.95 + p.tuckLegs * 0.7;
@@ -2236,7 +2249,6 @@ export function applyPose(rig, p) {
     }
     leg.hip.rotation.x = hipX;
     leg.knee.rotation.x = kneeX;
-    leg.ankle.rotation.x = -(hipX + kneeX);   // Ski bleibt parallel zum Becken (Neigung über ski.rotation.x)
     // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
@@ -2246,20 +2258,20 @@ export function applyPose(rig, p) {
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
     leg.hip.rotation.y = dl > 0 ? -side * p['rot' + key] * dl : 0;   // + = Knie nach aussen
-    leg.ankle.rotation.z = -side * abd;
     // Iron Cross: Spitzen nach innen über Kreuz, linker Ski etwas höher (liegt oben)
     const cr = p.cross || 0;
-    if (cr) {
-      const up = side < 0 ? 0.16 * cr : -0.04 * cr;
-      leg.hip.rotation.x += up;
-      leg.ankle.rotation.x -= up;
-    }
-    if (!leg.ski.userData.free) {
-      leg.ski.rotation.y = side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0);
-      // Aufkanten in der Kurve; Spreizung ausgleichen, damit der Ski flach bleibt
-      leg.ski.rotation.z = p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0);
-      leg.ski.rotation.x = p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0); // − = Enden hoch (Tail Grab)
-    }
+    if (cr) leg.hip.rotation.x += side < 0 ? 0.16 * cr : -0.04 * cr;
+    // Lage von Schuh + Ski (eine Einheit, wie in der Bindung): drehen,
+    // aufkanten, Spitze hoch/runter – sitzt im Fussgelenk, damit der Schuh
+    // (hängt am Fussgelenk) immer mitgeht
+    const qs = leg.qSki || (leg.qSki = new THREE.Quaternion());
+    qs.setFromEuler(_eSki.set(
+      p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0),                              // − = Enden hoch (Tail Grab)
+      side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0),     // + yaw = Spitze aussen
+      p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0),          // Aufkanten
+    ));
+    setAnkle(leg);
+    if (!leg.ski.userData.free) leg.ski.rotation.set(0, 0, 0);
   }
   const groundBend = 0.15 + p.crouch * 0.95;
   rig.hips.position.y = (rig.legLen || L_THIGH + L_SHIN) * Math.cos(Math.min(groundBend, 1.35)) + (rig.hipsExtra ?? ANKLE_H + 0.03);
@@ -3106,16 +3118,17 @@ export class Player {
       wasSwitch: this.switch,
     };
 
-    // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken voran) oder viel zu hart
-    if (!pitchOk || impact > T.hardImpact) {
+    // Sturz, wenn man nicht auf den Ski landet (Kopf/Rücken voran), viel zu
+    // hart aufkommt oder beim Aufsetzen noch den Ski in der Hand hält
+    if (!pitchOk || impact > T.hardImpact || this.grab) {
       this.normal.copy(n);
-      this._crash(!pitchOk ? 'flip' : 'aufprall', info);
+      this._crash(!pitchOk ? 'flip' : this.grab ? 'grab' : 'aufprall', info);
       return;
     }
 
     const offYaw = offYaw0;
     // Grab noch in der Hand: wackelig, aber kein Sturz mehr
-    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 7) / 8, this.grab ? 0.7 : 0);
+    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 7) / 8);
 
     // Körper schaut nach der Landung in "facing": rückwärts = Switch
     this.switch = switchOk;
@@ -4212,7 +4225,9 @@ export class Player {
     const spinK = S(Math.abs(this.spinVel), 1.5, 5);
     const flipK = S(Math.abs(this.flipVel), 1, 3.5);
     const compact = Math.max(spinK, flipK) * (G.compact ?? 1);
-    const landK = this.vel.y < 0 ? 1 - S(this._timeToLand(), 0.12, 0.45) : 0;
+    // kein automatisches Loslassen vor der Landung: wer den Grab hält, hält ihn
+    // (und stürzt, wenn er so aufsetzt)
+    const landK = 0;
     const tw = S(t, 0.12, 0.65) * (this._grabTweakK || 1) * (1 + 0.08 * Math.sin(t * 2.6 + seed)) * (1 - 0.5 * spinK) * (1 - landK);
     const TB = G.tweak.body || {};
     target.legDirect = 1;
@@ -4268,7 +4283,6 @@ export class Player {
     // Ausgangslage aus der Pose
     const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x,
       leg.hip.rotation.x, leg.hip.rotation.z, leg.knee.rotation.x, rig.torso.rotation.x, rig.torso.rotation.y, rig.torso.rotation.z];
-    const skiPitch0 = leg.hip.rotation.x + leg.knee.rotation.x + leg.ankle.rotation.x;
     // Grenzen: Schulter, Ellbogen, Hüfte (beugen, abspreizen), Knie (Skischuh!), Oberkörper
     // Bein und Oberkörper nur in der Nähe der gestalteten Haltung (sonst
     // verrenkt die IK das Bein, um die Hand hinzubringen)
@@ -4315,7 +4329,7 @@ export class Player {
       leg.hip.rotation.x = v[3];
       leg.hip.rotation.z = v[4];
       leg.knee.rotation.x = v[5];
-      leg.ankle.rotation.x = skiPitch0 - v[3] - v[5];   // Ski bleibt in seiner Lage
+      setAnkle(leg);   // Schuh + Ski behalten ihre Lage zum Becken
       rig.torso.rotation.set(v[6], v[7], v[8]);
     };
     const target = this._ikT;
