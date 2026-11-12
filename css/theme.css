@@ -2283,3 +2283,299 @@ canvas.pol__img { background: #e9edf3; }
   .pk-note__label { font-size: 16px; }
   .pk-note__ride { font-size: 1.1rem; padding: 8px 12px !important; }
 }
+
+/* ==========================================================================
+   Weniger "KI-Look": Nebentexte in einer ruhigen Schrift, normale
+   Schreibweise statt winziger GROSSBUCHSTABEN mit weiter Sperrung.
+   Kurze Etiketten (Tags, Nummern) bleiben in Grossbuchstaben.
+   ========================================================================== */
+:root { --f-text: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.screen .mono,
+.dock .mono,
+.crew-panel .mono,
+.screen [class*="__meta"],
+.screen [class*="__label"],
+.screen [class*="__eyebrow"] {
+  font-family: var(--f-text) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 400;
+}
+/* kurze Etiketten bleiben klein und gross geschrieben */
+.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge,
+.screen .crew-btn__on, .screen .crew-btn__req, .screen .prof__lv,
+.screen .nw-post__meta b, .screen .dock__soon, .screen .pk-card__badge {
+  font-family: var(--f-mono) !important;
+  text-transform: uppercase !important;
+  letter-spacing: .06em !important;
+}
+/* etwas grösser, damit es gut lesbar bleibt */
+.screen .card__meta, .screen .card__sub { font-size: 13px !important; }
+/* Park-Karte auf Home: Foto aus dem Park, unten abgedunkelt für die Schrift */
+.screen--main .card--park.has-photo {
+  background:
+    linear-gradient(180deg, rgba(10, 12, 20, .15) 0%, rgba(10, 12, 20, .25) 45%, rgba(10, 12, 20, .78) 100%),
+    var(--park-photo) center 40% / cover !important;
+}
+.screen--main .card--park.has-photo .card__scene { display: none; }
+.screen--main .card--park.has-photo .card__meta { color: rgba(255, 255, 255, .88); }
+/* Hauptknopf: kein Leuchten, nur ein normaler Schatten */
+.screen--main .card--ride { box-shadow: var(--lift) !important; background: #f2531f !important; }
+.screen--main .card--ride:hover, .screen--main .card--ride:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+/* Tastenhinweis im Knopf: schlicht, ohne Kasten */
+.screen--main .card--ride .keycap { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 0 0 6px !important; opacity: .7; font-family: var(--f-text) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
+/* "Soon" in der Leiste ohne Kasten */
+.dock__soon { border: 0 !important; background: none !important; padding: 0 !important; opacity: .55; }
+/* Fliesstext (Sätze) nie in Schreibmaschinen-Schrift */
+.screen p,
+.screen .nw-notes__text, .screen .nw-notes li, .screen .nw-fixes li, .screen .nw-post__text,
+.screen .nw-advent__text, .screen .nw-rel__text, .screen .acc__lead, .screen .perks li,
+.screen .crew-panel__gate-text, .screen .crew-row__text .mono, .screen .vs__foot,
+.screen .pk-note__desc, .screen .pk-rank li.pk-rank__empty, .screen .field__input, .screen .acc__msg {
+  font-family: var(--f-text) !important;
+  letter-spacing: 0 !important;
+}
+.screen .nw-notes li, .screen .nw-fixes li { font-size: 15px; }
+.screen .acc__lead { font-size: 14px; line-height: 1.5; }
+/* Nebentexte nie winzig */
+.screen .mono, .screen [class*="__meta"], .screen [class*="__label"], .dock .mono { font-size: 12px !important; }
+.screen .card__meta { font-size: 13px !important; }
+/* Einstellungen: Zeilen-Titel bleiben in der grossen Spiel-Schrift */
+.screen .row__label { font-family: var(--f-display) !important; text-transform: uppercase !important; font-size: clamp(1.2rem, min(1.9vw, 3.6vh), 1.9rem) !important; }
+.screen .row--minor .row__label { font-size: clamp(1rem, min(1.5vw, 3vh), 1.5rem) !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen .mono, .screen [class*="__meta"], .screen [class*="__label"], .dock .mono, .screen .card__meta { font-size: 11px !important; }
+  .screen .row__label { font-size: 1.1rem !important; }
+}
+.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge, .screen .crew-btn__on, .screen .crew-btn__req, .screen .nw-post__meta b { font-size: 10px !important; }
+
+/* ==========================================================================
+   Handschrift (Filzstift) als Markenzeichen: kleine Notizen, wie von Hand
+   draufgeschrieben – Untertitel, "New", Name, Bestwert, Seiten-Titel-Strich
+   ========================================================================== */
+:root { --f-hand: 'Permanent Marker', 'Comic Sans MS', cursive; }
+.hand { font-family: var(--f-hand); font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+/* Home: Untertitel der Karten in Filzstift */
+.screen--main .card--locker .card__meta,
+.screen--main .card--controls .card__meta,
+.screen--main .card--park .card__link {
+  font-family: var(--f-hand) !important;
+  font-size: 15px !important;
+  color: rgba(255, 255, 255, .85) !important;
+}
+/* "New" als hingekritzelte Notiz statt Kasten */
+.screen--main .card__badge,
+.screen--main .chip .tag {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-family: var(--f-hand) !important;
+  text-transform: lowercase !important;
+  letter-spacing: 0 !important;
+  font-size: 16px !important;
+  color: #ffb02e !important;
+  transform: rotate(-8deg);
+}
+.screen--main .card__badge::after, .screen--main .chip .tag::after { content: '!'; }
+.screen--main .chip .tag { font-size: 13px !important; margin-left: 4px; }
+/* Drop in: "send it!" schräg in die Ecke gekritzelt */
+.screen--main .card--ride { position: relative; overflow: visible; }
+.hand--send {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  font-size: 30px;
+  color: #fff;
+  transform: translateY(-50%) rotate(-9deg);
+  text-shadow: 0 2px 0 rgba(120, 30, 0, .35);
+  pointer-events: none;
+}
+/* Saison unter dem Logo: von Hand, orange, leicht schief */
+.screen--main .brand__meta { display: none; }
+.hand--season { display: block; margin: 2px 0 0 4px; font-size: 22px; color: #ffb02e; transform: rotate(-3deg); transform-origin: left; }
+/* Name unter dem Fahrer wie eine Unterschrift */
+.screen--main .avatar__name, .prof__plate .avatar__name { font-family: var(--f-hand) !important; font-size: 1.5rem !important; text-transform: none !important; letter-spacing: 0 !important; }
+/* Seiten-Titel: orange Filzstift-Strich darunter */
+.screen .acc__title, .screen .cm__title, .screen .crew__title, .screen .pt__title { position: relative; }
+.screen .acc__title::after {
+  content: '';
+  position: absolute;
+  left: 2%;
+  bottom: -13px;
+  width: min(92%, 260px);
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8 C 60 2, 120 10, 180 5 S 240 4, 257 6' fill='none' stroke='%23ff4f1f' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+  opacity: .95;
+  pointer-events: none;
+}
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .hand--send { font-size: 20px; right: 12px; }
+  .hand--season { font-size: 15px; }
+  .screen .acc__title::after { height: 8px; bottom: -8px; width: min(80%, 160px); }
+  .screen--main .card--locker .card__meta, .screen--main .card--controls .card__meta { font-size: 12px !important; }
+}
+
+/* ==========================================================================
+   Knöpfe: Hauptaktionen weiss mit dunkler Schrift statt Orange.
+   Orange bleibt nur als kleiner Akzent (Strich unter Titeln, Notizen).
+   Klar und flach: kein Verlauf, kein Leuchten, feste Kante.
+   ========================================================================== */
+:root { --btn: #f4f2ee; --btn-ink: #121418; }
+.ui .card--ride,
+.ui .screen--main .card--ride {
+  background: var(--btn) !important;
+  color: var(--btn-ink) !important;
+  border: 0 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important;
+}
+.ui .card--ride .card__title { color: var(--btn-ink) !important; text-shadow: none !important; }
+.ui .card--ride .card__meta, .ui .card--ride .card__meta * { color: rgba(18, 20, 24, .65) !important; }
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  background: #fff !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35), 0 0 0 3px rgba(255, 255, 255, .35) !important;
+  transform: translateY(-2px);
+}
+.ui .card--ride::before, .ui .card--ride::after { display: none !important; }
+.hand--send { color: var(--btn-ink) !important; text-shadow: none !important; opacity: .85; }
+.screen--main .card--ride .keycap { color: rgba(18, 20, 24, .5) !important; }
+
+/* kleine Hauptknöpfe (Accept, + Add, Ride auf Polaroids, Notiz) */
+.ui .chip--ok { background: var(--btn) !important; color: var(--btn-ink) !important; border-color: transparent !important; }
+.pol__btn--go, .pk-note__ride { background: var(--btn-ink) !important; border-color: var(--btn-ink) !important; color: #fff !important; box-shadow: none !important; }
+.pol__btn--go:hover, .pol__btn--go:focus-visible, .pk-note__ride:hover, .pk-note__ride:focus-visible { background: #2a2e36 !important; box-shadow: 0 0 0 3px rgba(18, 20, 24, .2) !important; }
+.pol.is-on { outline-color: #fff; }
+.pol__cur, .pk-note__cur { color: var(--btn-ink); }
+.pol.is-on .pol__num { background: var(--btn-ink); }
+
+/* Fokus/Auswahl: weiss statt orange */
+.ui .chip:focus { box-shadow: 0 0 0 2px #fff !important; }
+.crew-btn:hover, .crew-btn:focus-visible, .crew-btn[aria-expanded="true"] { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+.dock__tab::after { background: #fff !important; }
+.dock__tab.is-current::before { background: #fff !important; }
+.seg__btn.is-on, .pk__seg .seg__btn.is-on { background: #fff !important; color: #111 !important; box-shadow: none !important; }
+.seg__btn:focus { outline-color: #fff !important; }
+.screen--main .card--park:focus, .screen--main .card--locker:focus, .screen--main .card--controls:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+.prof__lv { background: #fff !important; color: #111 !important; }
+.screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { color: #fff !important; opacity: .9; }
+.screen--main .card--controls .card__cut { stroke: rgba(14, 17, 24, .9); }
+.dock__avatar:not(.has-portrait) { background: #fff !important; color: #111 !important; }
+/* Akzentfarbe Weiss (statt Orange): Notizen und Titel-Strich in weissem Filzstift */
+.hand--season { color: #fff !important; opacity: .92; }
+.screen--main .card__badge, .screen--main .chip .tag { color: #fff !important; }
+.screen .acc__title::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8 C 60 2, 120 10, 180 5 S 240 4, 257 6' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  opacity: .9;
+}
+/* Titel selbst weiss lassen, der Strich ist der Akzent */
+.perks b, .perks li.is-on b { color: #fff !important; }
+
+/* ==========================================================================
+   Knöpfe mit Wumms: fester, dunkler Schatten nach unten (wie ein dickes
+   Brett), beim Drücken sinkt der Knopf ein. Filzstift-Notizen gelb.
+   ========================================================================== */
+:root { --hand-yellow: #ffd84a; --solid: #07090d; }
+.ui .card--ride,
+.ui .screen--main .card--ride {
+  box-shadow: 0 7px 0 var(--solid), 0 16px 26px rgba(0, 0, 0, .45) !important;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s linear !important;
+}
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 9px 0 var(--solid), 0 20px 30px rgba(0, 0, 0, .5), 0 0 0 3px var(--hand-yellow) !important;
+}
+.ui .card--ride:active, .ui .screen--main .card--ride:active {
+  transform: translateY(6px) !important;
+  box-shadow: 0 1px 0 var(--solid), 0 6px 12px rgba(0, 0, 0, .4) !important;
+}
+/* Karten auf Home (Park, Locker, Controls) und kleine Knöpfe: gleicher fester Schatten */
+.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
+  box-shadow: 0 6px 0 rgba(4, 6, 10, .85), 0 14px 24px rgba(0, 0, 0, .35) !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+}
+.screen--main .card--park:hover, .screen--main .card--park:focus,
+.screen--main .card--locker:hover, .screen--main .card--locker:focus,
+.screen--main .card--controls:hover, .screen--main .card--controls:focus {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 0 rgba(4, 6, 10, .85), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
+}
+.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
+  transform: translateY(5px) !important;
+  box-shadow: 0 1px 0 rgba(4, 6, 10, .85), 0 5px 10px rgba(0, 0, 0, .3) !important;
+}
+.ui .screen .chip, .ui .screen--main .chip {
+  box-shadow: 0 4px 0 rgba(4, 6, 10, .85), 0 8px 14px rgba(0, 0, 0, .3) !important;
+  transition: transform .1s ease, box-shadow .1s ease !important;
+}
+.ui .screen .chip:hover, .ui .screen .chip:focus { transform: translateY(-1px) !important; box-shadow: 0 5px 0 rgba(4, 6, 10, .85), 0 10px 16px rgba(0, 0, 0, .35), 0 0 0 2px #fff !important; }
+.ui .screen .chip:active { transform: translateY(3px) !important; box-shadow: 0 1px 0 rgba(4, 6, 10, .85) !important; }
+/* Polaroid-Knöpfe auf Papier: kleiner fester Schatten */
+.pol__btn, .pk-note__btn { box-shadow: 0 3px 0 rgba(17, 17, 17, .25); }
+.pol__btn--go, .pk-note__ride { box-shadow: 0 4px 0 #000 !important; }
+.pol__btn:active, .pk-note__btn:active, .pol__btn--go:active, .pk-note__ride:active { transform: translateY(3px); box-shadow: 0 1px 0 #000 !important; }
+/* gelbe Filzstift-Notizen */
+.hand--season { color: var(--hand-yellow) !important; opacity: 1; }
+.screen--main .card__badge, .screen--main .chip .tag { color: var(--hand-yellow) !important; }
+.screen--main .card--park .card__link { color: var(--hand-yellow) !important; }
+/* fetter: schräger harter Schatten + dunkler Rand (Drop in & Haupt-Knöpfe) */
+.ui .card--ride, .ui .screen--main .card--ride {
+  border: 3px solid var(--solid) !important;
+  box-shadow: 6px 8px 0 var(--solid), 0 18px 30px rgba(0, 0, 0, .45) !important;
+}
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 8px 10px 0 var(--solid), 0 22px 34px rgba(0, 0, 0, .5) !important;
+  outline: 3px solid var(--hand-yellow); outline-offset: 4px;
+}
+.ui .card--ride:active, .ui .screen--main .card--ride:active {
+  transform: translate(5px, 7px) !important;
+  box-shadow: 1px 1px 0 var(--solid) !important;
+}
+.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
+  border: 2px solid rgba(4, 6, 10, .9) !important;
+  box-shadow: 5px 6px 0 rgba(4, 6, 10, .9), 0 14px 24px rgba(0, 0, 0, .35) !important;
+}
+.screen--main .card--park:hover, .screen--main .card--park:focus,
+.screen--main .card--locker:hover, .screen--main .card--locker:focus,
+.screen--main .card--controls:hover, .screen--main .card--controls:focus {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 7px 8px 0 rgba(4, 6, 10, .9), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
+}
+.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
+  transform: translate(4px, 5px) !important; box-shadow: 1px 1px 0 rgba(4, 6, 10, .9) !important;
+}
+.ui .screen .chip, .ui .screen--main .chip { border: 2px solid rgba(4, 6, 10, .9) !important; box-shadow: 3px 4px 0 rgba(4, 6, 10, .9) !important; }
+.ui .screen .chip:hover, .ui .screen .chip:focus { transform: translate(-1px, -1px) !important; box-shadow: 4px 5px 0 rgba(4, 6, 10, .9), 0 0 0 2px #fff !important; }
+.ui .screen .chip:active { transform: translate(3px, 4px) !important; box-shadow: 0 0 0 rgba(4, 6, 10, .9) !important; }
+
+/* ==========================================================================
+   Home: eigene Hintergründe für die Karten
+   ========================================================================== */
+/* Locker: Farbe deiner Jacke (abgedunkelt, Schrift bleibt lesbar), grosses T-Shirt als Wasserzeichen */
+.screen--main .card--locker {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M17 7l-9 6 4 9 4-2v21h16V20l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z' fill='none' stroke='white' stroke-opacity='.16' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right -18px top -6px / 120px 120px,
+    linear-gradient(160deg, color-mix(in srgb, var(--jacket, #2a2f3a) 62%, #0c0f16) 0%, color-mix(in srgb, var(--jacket, #2a2f3a) 30%, #0a0d13) 100%) !important;
+}
+/* Controls: dunkel, grosses angeschnittenes Gamepad als Umriss */
+.screen--main .card--controls {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'%3E%3Cpath d='M14 4h36c6 0 10 4 11 10l2 14c1 6-3 10-8 10-4 0-6-2-8-5l-2-3H19l-2 3c-2 3-4 5-8 5-5 0-9-4-8-10l2-14C4 8 8 4 14 4z' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.4'/%3E%3Cpath d='M15 16v8M11 20h8' stroke='white' stroke-opacity='.13' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='46' cy='17' r='2' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.2'/%3E%3Ccircle cx='51' cy='22' r='2' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat right -30px bottom -22px / 170px auto,
+    linear-gradient(160deg, #1a1f2b 0%, #0d1018 100%) !important;
+}
+/* Drop in: frisch präparierter Schnee (feine Rillen) mit einer Skispur */
+.ui .screen--main .card--ride {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 120' preserveAspectRatio='none'%3E%3Cpath d='M40 125 C 120 90, 170 70, 210 40 S 280 -2, 310 -6' fill='none' stroke='%23121418' stroke-opacity='.07' stroke-width='5'/%3E%3Cpath d='M58 128 C 136 94, 186 74, 226 44 S 296 2, 326 -2' fill='none' stroke='%23121418' stroke-opacity='.07' stroke-width='5'/%3E%3C/svg%3E") no-repeat right center / 70% 100%,
+    repeating-linear-gradient(90deg, rgba(18, 20, 24, .045) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #ffffff 0%, #ece9e2 100%) !important;
+}
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus { filter: brightness(1.03); }
+/* Symbole kleiner, damit sie den Titel nicht berühren */
+.screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { width: 30px; height: 30px; top: 12px; left: 14px; }
+/* Park-Auswahl nicht mehr auf Home (Drop in öffnet die Park-Wand) */
+.screen--main .card--park { display: none !important; }
