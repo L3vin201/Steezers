@@ -1,0 +1,146 @@
+// ==========================================================================
+// Test-Fahrer: fährt Szenen im echten Spiel (Headless-Chromium), ohne Grafik-
+// Schleife. Misst pro Physikschritt Zustand, Tempo und Pose und macht Bilder
+// aus mehreren Blickwinkeln (Verfolger, seitlich, von vorne).
+//
+//   node tools/testdriver/drive.js <szene> [ausgabeordner]
+//
+// Szenen stehen unten in SCENES. Braucht Playwright und three@0.160.0 lokal
+// (THREE_DIR=…/node_modules/three), weil das CDN nicht immer erreichbar ist.
+// Der Spielordner muss auf http://localhost:8080 laufen (python3 -m http.server 8080).
+// ==========================================================================
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const THREE_DIR = process.env.THREE_DIR;
+const URL = process.env.GAME_URL || 'http://localhost:8080/';
+const scene = process.argv[2] || 'carve';
+const out = path.resolve(process.argv[3] || `testdriver-out/${scene}`);
+fs.mkdirSync(out, { recursive: true });
+
+// Eingaben: steer -1..1 (rechts +), pitch -1..1 (W +), jump bool, grab
+const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: false, restartHold: false, lookX: 0, lookY: 0, ...o });
+
+// Eine Szene: Start (d, Tempo, Spur), dann Abschnitte mit Dauer und Eingabe.
+// shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
+const SCENES = {
+  // S-Kurven auf dem flacheren Mittelteil
+  carve: {
+    start: { d: 290, speed: 12, lane: 10 },
+    seq: [[0.6, C()], [1.4, C({ steer: -1 })], [1.4, C({ steer: 1 })], [1.0, C()]],
+    shots: [[0.5, 'front'], [1.2, 'front'], [1.8, 'front'], [2.6, 'front'], [3.4, 'front'], [1.8, 'chase'], [3.4, 'chase'], [1.8, 'side']],
+  },
+  // grosser Kicker mit Ollie an der Kante
+  kicker: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
+    shots: 'every:0.2:side',
+  },
+  // Kicker mit 360 (A halten) und Mute-Grab
+  spin: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true, steer: -1 })], [0.7, C({ steer: -1 })], [0.6, C({ grab: 'mute' })], [2, C()]],
+    shots: 'every:0.2:chase',
+  },
+  // lange Tube am Start (muss einrasten, kein Sturz)
+  tube: {
+    start: { d: 50, speed: 9, lane: 0 },
+    seq: [[7, C()]],
+    shots: 'every:0.5:side',
+  },
+  // fette Rails links, Transfer A → B
+  rails: {
+    start: { d: 345, speed: 9, lane: -11 },
+    seq: [[5, C()]],
+    shots: 'every:0.5:side',
+  },
+  // Pop auf der Piste
+  ollie: {
+    start: { d: 290, speed: 10, lane: 10 },
+    seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C()]],
+    shots: 'every:0.1:side',
+  },
+};
+
+(async () => {
+  const S = SCENES[scene];
+  if (!S) throw new Error(`unbekannte Szene ${scene}: ${Object.keys(SCENES).join(', ')}`);
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.route('https://cdn.jsdelivr.net/**', (r) => {
+    const u = r.request().url();
+    if (u.includes('supabase')) return r.fulfill({ contentType: 'application/javascript', body: 'export function createClient(){throw new Error("offline")}' });
+    const m = u.match(/three@0\.160\.0\/(.*)$/);
+    if (m && THREE_DIR && fs.existsSync(path.join(THREE_DIR, m[1]))) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(THREE_DIR, m[1])) });
+    return r.continue();
+  });
+  await page.addInitScript(() => {
+    try { localStorage.setItem('steezers.settings.v1', JSON.stringify({ quality: 'low', musicOn: false, master: 0 })); } catch (e) { /* egal */ }
+  });
+  await page.goto(URL);
+  await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
+  await page.evaluate(() => window.steezers.menu.startGame());
+  await page.waitForFunction(() => window.steezers.menu.inGame && !window.steezers.menu.busy, null, { timeout: 180000 });
+  // Hauptschleife anhalten: ab jetzt wird nur noch von Hand gerechnet und gerendert
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await page.waitForTimeout(500);
+
+  const shots = typeof S.shots === 'string'
+    ? (() => { const [, step, cam] = S.shots.split(':'); const total = S.seq.reduce((a, s) => a + s[0], 0); const l = []; for (let t = 0; t <= total + 1e-6; t += +step) l.push([+t.toFixed(3), cam]); return l; })()
+    : S.shots;
+
+  await page.evaluate((st) => {
+    const { game } = window.steezers;
+    game.phase = 'run';
+    game._fadeDir = 0; game.fade = 0;
+    game.player.reset(st.d, st.speed, st.lane);
+    game.chase.snap();
+  }, S.start);
+
+  const DT = 1 / 60;
+  const log = [];
+  let t = 0;
+  let si = 0;
+  const sorted = shots.map((s, i) => ({ t: s[0], cam: s[1], i })).sort((a, b) => a.t - b.t);
+  for (const [dur, c] of S.seq) {
+    const n = Math.round(dur / DT);
+    for (let k = 0; k < n; k++) {
+      const rows = await page.evaluate(([c, dt]) => {
+        const { game, camera } = window.steezers;
+        game.update(dt, camera, c);
+        const p = game.player;
+        const q = p._pose;
+        return { state: p.state, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+          lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
+      }, [c, DT]);
+      t += DT;
+      log.push({ t: +t.toFixed(3), ...rows });
+      while (si < sorted.length && sorted[si].t <= t + 1e-6) {
+        const s = sorted[si++];
+        await page.evaluate((cam) => {
+          const { game, camera, renderer, scene } = window.steezers;
+          const p = game.player;
+          const cam2 = camera.clone();
+          const P = p.pos.clone();
+          const fwd = { x: -Math.sin(p.heading), z: -Math.cos(p.heading) };
+          if (cam === 'side') { cam2.position.set(P.x - fwd.z * 5, P.y + 1.2, P.z + fwd.x * 5); cam2.lookAt(P.x, P.y + 0.9, P.z); }
+          else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
+          cam2.aspect = 640 / 480; cam2.updateProjectionMatrix();
+          renderer.render(scene, cam2);
+        }, s.cam);
+        const f = `${String(s.i).padStart(2, '0')}_${s.cam}_t${s.t.toFixed(2)}.png`;
+        await page.screenshot({ path: path.join(out, f), timeout: 120000 });
+      }
+    }
+  }
+  fs.writeFileSync(path.join(out, 'log.json'), JSON.stringify(log));
+  const states = log.map((r) => r.state).join(' ').replace(/(\w+)( \1)+/g, '$1…');
+  console.log(`Szene ${scene}: ${log.length} Schritte, Zustände: ${states}`);
+  console.log(`Rail-Zeit: ${(log.filter((r) => r.state === 'rail').length / 60).toFixed(2)} s`);
+  console.log(`Tempo ${log[0].v} → ${log[log.length - 1].v} m/s, Stürze: ${log.some((r) => r.state === 'crash') ? 'JA' : 'nein'}`);
+  if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
+  await browser.close();
+})();
