@@ -379,6 +379,7 @@ async function boot() {
     scene.fog.near = mood.fog.near;
     scene.fog.far = mood.fog.far;
     renderer.toneMappingExposure = mood.exposure;
+    try { snow.setMood(mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
     // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
     document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -782,7 +783,7 @@ async function boot() {
     canvas.style.visibility = hidden3d ? 'hidden' : '';
     if (!hidden3d) {
       park.update(dt, elapsed, camera.position);
-      snow.update(dt, camera.position, elapsed);
+      snow.update(dt, camera.position, elapsed, renderer);
     }
     sky.position.copy(camera.position);
 

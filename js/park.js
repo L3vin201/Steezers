@@ -527,7 +527,7 @@ export function snowBumpTexture() {
 export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.8,
+    roughness: 0.62,   // leichter Glanz in der Sonne (gepresster Schnee), nicht nass
     metalness: 0,
     vertexColors: true,
     bumpMap: bump,
@@ -574,8 +574,8 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           vec2 cell = floor(w.xz * 34.0);
           float h = snowHash(cell);
           float tw = snowHash(cell + floor(cameraPosition.xz * 0.7));
-          float sparkle = step(0.9965, h) * step(0.5, tw);
-          diffuseColor.rgb += sparkle * 0.55;
+          float sparkle = step(0.9955, h) * step(0.5, tw);
+          diffuseColor.rgb += sparkle * 0.6;
         }`)
       .replace('#include <normal_fragment_maps>', `${cord ? 'vec3 cordBase = normal;' : ''}
         #include <normal_fragment_maps>
