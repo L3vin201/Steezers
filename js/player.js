@@ -97,8 +97,12 @@ export const TUNING = {
   railPopCharge: 1.9,   // Pop auf der Rail: so viel mehr bei voll geladen (~1.2 m hoch)
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
   railHeldDelay: 0,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
-  butterSpin: 3.8,      // Butter: Drehen auf dem Schnee um Spitze/Ende (rad/s)
-  butterDrag: 1.1,      // Butter bremst etwas (m/s²)
+  butterSpin: 3.6,      // Butter: Drehen auf dem Schnee um Spitze/Ende (rad/s, max.)
+  butterAccel: 8,       // so schnell kommt die Drehung in Gang (rad/s²)
+  butterFade: 3.5,      // ohne A/D läuft sie so aus (Reibung am belasteten Ende)
+  butterDrag: 0.6,      // Butter bremst etwas (m/s²) …
+  butterSide: 2.6,      // … und quer zur Fahrt deutlich mehr (Ski rutschen quer)
+  butterPitch: 0.17,    // so weit kippt der Fahrer auf Spitze/Ende (rad, ~10°)
   butterMin: 1.2,       // ab diesem Tempo geht ein Butter
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
@@ -727,7 +731,6 @@ function fitSkis(rig) {
   const mid = (boot.toe + boot.heel) / 2;
   const sole = 0.01 + (rig.skiLift || 0);   // Sohle über dem Ursprung der Ski-Gruppe
   rig.skiTint = new THREE.Color(1, 1, 1);
-  const mat = skiMaterial(rig.skiTint);
   const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
   // Bindung nach der gemessenen Schuhgrösse: Platte unter der ganzen Sohle,
   // Vorderbacken und Fersenautomat fassen Spitze und Ferse (überlappen den Schuh)
@@ -750,8 +753,13 @@ function fitSkis(rig) {
       l.ski.add(o);
       return o;
     };
-    // Ski etwas breiter (Freeski), Schuhmitte über der Ski-Mitte
-    const ski = add(skiModel.geo, mat, 0, sole - SKI_PLATE - 0.012, mid);
+    // Ski etwas breiter (Freeski), Schuhmitte über der Ski-Mitte; jeder Ski
+    // mit eigenem Material, damit er sich für sich biegen kann
+    if (!skiModel.geo.boundingBox) skiModel.geo.computeBoundingBox();
+    const half = (skiModel.geo.boundingBox.max.z - skiModel.geo.boundingBox.min.z) / 2;
+    l.skiBend = l.skiBend || { value: new THREE.Vector4() };
+    l.skiBend.value.set(0, 0, -mid, half);   // Schuhmitte im Ski = −Versatz des Ski
+    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend), 0, sole - SKI_PLATE - 0.012, mid);
     ski.scale.x = SKI_WIDEN;
     // Platte: der Schuh steht auf ihr, nicht in der Luft
     add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
@@ -770,10 +778,24 @@ function fitSkis(rig) {
  * Ski-Material: einfarbig in der Locker-Farbe (keine Grafik, kein Text).
  * Oberseite in der Farbe, Kanten/Belag dunkel (Vertex-Farben aus loadSkiModel).
  */
-function skiMaterial(tint) {
+function skiMaterial(tint, bend = null) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 0.8 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.skiTint = { value: tint };
+    // Ski biegen sich (Butter, Landung): skiBend.x = Vorderteil, .y = Hinterteil
+    // (Meter am Ende, + = nach oben), .z = Schuhmitte im Ski, .w = halbe Länge.
+    // Ab 12 cm vor/hinter dem Schuh, quadratisch zum Ende hin – wie ein echter
+    // Ski unter Druck.
+    sh.uniforms.skiBend = bend || { value: new THREE.Vector4(0, 0, 0, 0.89) };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          float d = transformed.z - skiBend.z;
+          float uF = clamp((-d - 0.12) / max(0.2, skiBend.w + skiBend.z - 0.12), 0.0, 1.0);
+          float uB = clamp((d - 0.12) / max(0.2, skiBend.w - skiBend.z - 0.12), 0.0, 1.0);
+          transformed.y += skiBend.x * uF * uF + skiBend.y * uB * uB;
+        }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -2741,7 +2763,13 @@ export class Player {
     }
     const tuck = wantsGo && !this.poling;
 
-    if (this.butter) vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.butterDrag * dt);
+    if (this.butter) {
+      // Butter bremst: etwas über das belastete Ende, quer stehend deutlich mehr
+      const B = this.butter;
+      const side = Math.abs(Math.sin(B.yaw));
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), (T.butterDrag * B.press + T.butterSide * side) * dt);
+      this.skid = Math.max(this.skid, side * 0.75 * B.press);   // Schneespray und Rutschgeräusch
+    }
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
     const k = tuck ? T.tuckDrag : T.drag;
     const resist = (T.snowFriction * g * n.y + k * speed * speed) * dt;
@@ -2844,30 +2872,40 @@ export class Player {
     const T = TUNING;
     const want = c.slide && speed > T.butterMin && this.state === 'ground';
     if (want && !this.butter) {
-      this.butter = { yaw: 0, vel: 0, time: 0, end: c.pitch < -0.3 ? -1 : 1, max: 0 };
+      this.butter = { yaw: 0, vel: 0, time: 0, end: c.pitch < -0.3 ? -1 : 1, press: 0, max: 0 };
     }
     const B = this.butter;
     if (!B) return;
     B.time += dt;
     if (c.pitch > 0.3) B.end = 1; else if (c.pitch < -0.3) B.end = -1;
+    // Gewicht auf Spitze/Ende verlagern (baut sich auf, löst sich beim Loslassen)
+    B.press = approach(B.press, want ? 1 : 0, (want ? 5 : 4) * dt);
     if (want) {
-      B.vel = approach(B.vel, -(c.steer || 0) * T.butterSpin, 16 * dt);
+      // A/D: Drehung kommt mit Gefühl in Gang (nur mit Druck), ohne A/D läuft sie aus
+      const steer = c.steer || 0;
+      if (steer) B.vel = approach(B.vel, -steer * T.butterSpin, T.butterAccel * (0.3 + 0.7 * B.press) * dt);
+      else B.vel = approach(B.vel, 0, T.butterFade * dt);
     } else {
-      // losgelassen: in die nächste saubere Stellung gleiten (in Drehrichtung)
-      const dir = Math.sign(B.vel);
-      const k = B.yaw / Math.PI;
-      const goal = (Math.abs(B.vel) > 1 ? (dir > 0 ? Math.ceil(k - 0.25) : Math.floor(k + 0.25)) : Math.round(k)) * Math.PI;
-      B.vel = THREE.MathUtils.clamp((goal - B.yaw) * 7, -T.butterSpin, T.butterSpin);
-      if (Math.abs(goal - B.yaw) < 0.03) {
-        const turns = Math.round(goal / Math.PI);
+      // losgelassen: weich in die nächste saubere Stellung (in Drehrichtung)
+      // federn – gedämpfte Feder statt Einrasten
+      if (B.goal == null) {
+        const k = B.yaw / Math.PI;
+        const dir = Math.sign(B.vel);
+        B.goal = (Math.abs(B.vel) > 1.2 ? (dir > 0 ? Math.ceil(k - 0.2) : Math.floor(k + 0.2)) : Math.round(k)) * Math.PI;
+      }
+      const w = 8;
+      B.vel += (-(B.yaw - B.goal) * w * w - 2 * 0.9 * w * B.vel) * dt;
+      if (Math.abs(B.goal - B.yaw) < 0.03 && Math.abs(B.vel) < 0.5 && B.press < 0.05) {
+        const turns = Math.round(B.goal / Math.PI);
         if (turns % 2 !== 0) this.switch = !this.switch;   // 180, 540 … → jetzt switch
         const deg = Math.abs(turns) * 180;
         if (deg > 0 || B.time > 0.6) this.events.push({ type: 'butter', deg, end: B.end, time: B.time, switch: this.switch });
-        this.visYaw = wrapAngle(this.visYaw + (B.yaw - goal));
+        this.visYaw = wrapAngle(this.visYaw + (B.yaw - B.goal));
         this.butter = null;
         return;
       }
     }
+    if (want) B.goal = null;
     B.yaw += B.vel * dt;
     B.max = Math.max(B.max, Math.abs(B.yaw));
   }
@@ -3960,7 +3998,10 @@ export class Player {
     const q = rig.pivot.quaternion;
     q.copy(qAlign);
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
-    q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch)));
+    // Butter: ganzer Fahrer kippt auf Spitze (Enden hoch) bzw. Ende
+    const bt = this.state === 'ground' && this.butter ? this.butter : null;
+    const butterPitch = bt ? bt.end * bt.press * TUNING.butterPitch : 0;
+    q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
     if (this.state === 'ground') {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
@@ -3972,6 +4013,7 @@ export class Player {
       // Skiende kippen statt um die Hüfte – sonst bohrt sich der Ski in den Schnee
       const vp = Math.abs(this.visPitch);
       if (vp > 0.005) rig.pivot.position.addScaledVector(this._smoothUp, PIVOT_Y * (1 - Math.cos(vp)) + 0.88 * Math.sin(vp));
+
     }
     if (onRail) {
       // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
@@ -4105,9 +4147,10 @@ export class Player {
         const B = this.butter;
         const k = Math.min(1, B.time * 6);
         const e = B.end;
-        target.skiPitch = lerp(target.skiPitch || 0, e > 0 ? -0.2 : 0.22, k);   // − = Enden hoch (Nose Butter)
-        target.lean = lerp(target.lean, e > 0 ? 0.62 : -0.02, k);
-        target.crouch = lerp(target.crouch, e > 0 ? 0.5 : 0.62, k);
+        const pk = k * B.press;
+        // Nose: Oberkörper über die Spitzen, Knie vor; Tail: Gewicht nach hinten, tief
+        target.lean = lerp(target.lean, e > 0 ? 0.42 : 0.05, pk);
+        target.crouch = lerp(target.crouch, e > 0 ? 0.62 : 0.8, pk);
         target.lsz = lerp(target.lsz, -0.75, k); target.rsz = lerp(target.rsz, 0.75, k);
         target.lsx = lerp(target.lsx, 0.35, k); target.rsx = lerp(target.rsx, 0.35, k);
         // Oberkörper führt die Drehung an
@@ -4331,11 +4374,23 @@ export class Player {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
     }
+    // Ski biegen sich: beim Butter das belastete Ende (liegt flach auf dem
+    // Schnee, der Schuh ist oben), bei der Landung beide Enden (Mitte gedrückt)
+    {
+      const bendB = Math.abs(butterPitch) * (butterPitch > 0 ? 0.95 : 0.81) * 0.45;
+      const land = this.state === 'ground' ? this.landSquash * 0.03 : 0;
+      for (const S of ['L', 'R']) {
+        const sb = rig.legs[S].skiBend;
+        if (!sb) continue;
+        sb.value.x = land + (butterPitch > 0 ? bendB : 0);
+        sb.value.y = land + (butterPitch < 0 ? bendB : 0);
+      }
+    }
     // Ski nie im Schnee: in engen Mulden (Auslauf unter dem Kicker) oder nach
     // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
     // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
     updateJoints(rig);
-    if (this.state === 'ground') {
+    if (this.state === 'ground' && !(bt && bt.press > 0.05)) {   // Butter setzt die Höhe selbst
       let need = 0;
       for (const S of ['L', 'R']) {
         const ski = rig.legs[S].ski;
@@ -4352,6 +4407,33 @@ export class Player {
       rig.root.position.y += this._skiLift;
       updateJoints(rig);
     }
+    // Butter: genau so hoch, dass der gebogene Ski mit dem belasteten Ende auf
+    // dem Schnee liegt (Gelände an mehreren Punkten entlang des Ski abgefragt)
+    if (bt && bt.press > 0.05) {
+      let need = -Infinity;
+      for (const S of ['L', 'R']) {
+        const leg = rig.legs[S];
+        if (leg.ski.userData.free || !leg.skiBend) continue;
+        const B4 = leg.skiBend.value;
+        const ski0 = leg.ski.children[0];
+        for (const z of [-0.86, -0.72, -0.58, -0.44, -0.3, 0.3, 0.44, 0.58, 0.72, 0.84]) {
+          // Biegung wie im Shader (Geometrie-Koordinaten des Ski-Modells, Belag bei y = 0)
+          const zg = z;
+          const d = zg - B4.z;
+          const uF = THREE.MathUtils.clamp((-d - 0.12) / Math.max(0.2, B4.w + B4.z - 0.12), 0, 1);
+          const uB = THREE.MathUtils.clamp((d - 0.12) / Math.max(0.2, B4.w - B4.z - 0.12), 0, 1);
+          const y = B4.x * uF * uF + B4.y * uB * uB;
+          _skiPt.set(0, y, zg);
+          if (ski0) _skiPt.applyMatrix4(ski0.matrixWorld); else _skiPt.applyMatrix4(leg.ski.matrixWorld);
+          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y);
+        }
+      }
+      if (Number.isFinite(need)) {
+        this._butterLift = this._butterLift == null ? need : damp(this._butterLift, need, 30, dt);
+        rig.root.position.y += this._butterLift;
+        updateJoints(rig);
+      }
+    } else this._butterLift = null;
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
     keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);
   }
