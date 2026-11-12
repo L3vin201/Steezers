@@ -2193,3 +2193,93 @@ canvas.pol__img { background: #e9edf3; }
   .pol__num { font-size: 8px; padding: 2px 5px; }
   .pol__tape { width: 64px; height: 18px; top: -9px; }
 }
+
+/* ==========================================================================
+   Park-Details: grosses Polaroid + Notizzettel auf dem dunklen Hintergrund
+   ========================================================================== */
+#pk-detail .pk-pop__box--detail {
+  width: min(980px, calc(100vw - 2 * var(--gutter))) !important;
+  max-height: calc(100% - 24px);
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+#pk-detail .pk-pop__body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 34px;
+  padding: 20px 10px !important;
+  overflow: visible !important;
+}
+.pk-big { width: auto; --tilt: -2deg; }
+.pk-big .pol__name { font-size: 40px; }
+.pk-big .pol__best { font-size: 20px; top: 12px; }
+.pk-big:hover { transform: rotate(var(--tilt)); }
+.pk-note {
+  position: relative;
+  padding: 26px 26px 22px;
+  border-radius: 2px;
+  color: #26231d;
+  /* Notizpapier mit Linien */
+  background:
+    linear-gradient(90deg, transparent 38px, rgba(214, 52, 43, .35) 38px 39px, transparent 39px),
+    repeating-linear-gradient(180deg, #fbf8f0 0 25px, #dfe6f0 25px 26px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .3);
+  transform: rotate(1.4deg);
+}
+.pk-note__pin { position: absolute; top: -8px; left: 50%; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a6a, #d6342b 60%, #8e1d17); box-shadow: 0 3px 4px rgba(0, 0, 0, .45); }
+.pk-note__kind { display: block; padding-left: 22px; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8a8478; }
+.pk-note__desc { margin: 8px 0 12px; padding-left: 22px; font-size: 13px; line-height: 26px; color: #3a362f; }
+.pk-note__facts { margin: 0 0 12px; padding: 0 0 0 22px; list-style: none; }
+.pk-note__facts li { display: flex; justify-content: space-between; gap: 12px; height: 26px; align-items: center; font-size: 11px; }
+.pk-note__facts span { letter-spacing: .1em; text-transform: uppercase; color: #8a8478; }
+.pk-note__facts b { font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 16px; color: #1d1d1f; text-align: right; }
+.pk-note__facts i { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; vertical-align: 0; }
+.pk-note__top { display: flex; align-items: center; justify-content: space-between; padding-left: 22px; margin-top: 4px; }
+.pk-note__label { font-family: 'Permanent Marker', cursive; font-size: 20px; color: #1d1d1f; }
+.pk-note .pk-rank { padding-left: 22px; }
+.pk-note .pk-rank li { border-top: 0; height: 26px; padding: 0 2px; font-size: 12px; color: #26231d; }
+.pk-note .pk-rank li.pk-rank__empty { height: auto; line-height: 26px; padding: 0; color: #6b675f; opacity: 1; font-size: 11px; }
+.pk-note__btns { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-left: 22px; }
+.pk-note__ride {
+  flex: 1;
+  padding: 12px 18px !important;
+  border: 0;
+  border-radius: 999px;
+  background: var(--signal);
+  color: #fff;
+  font: italic 400 1.6rem/1 var(--f-display);
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(255, 79, 31, .35);
+}
+.pk-note__ride::before, .pk-note__btn::before, .pk-note__close::before { display: none !important; }
+.pk-note__ride:hover, .pk-note__ride:focus-visible { background: #e2401a; outline: none; box-shadow: 0 8px 20px rgba(255, 79, 31, .5), 0 0 0 3px rgba(255, 79, 31, .3); }
+.pk-note__btn {
+  padding: 7px 14px !important; border: 1px solid rgba(17, 17, 17, .25); border-radius: 999px; background: transparent;
+  color: #1d1d1f; font: 400 14px var(--f-display); text-transform: uppercase; cursor: pointer;
+}
+.pk-note__btn:hover, .pk-note__btn:focus-visible { background: #1d1d1f; color: #fff; outline: none; }
+.pk-note__all { padding: 4px 11px !important; font-size: 12px; }
+.pk-note__cur { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--signal); }
+.pk-note__close {
+  position: absolute; z-index: 4; top: 8px; right: 0; width: 38px; height: 38px; padding: 0 !important;
+  display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: rgba(14, 17, 24, .9); color: #fff; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
+}
+.pk-note__close:hover, .pk-note__close:focus-visible { background: #fff; color: #14171f; outline: none; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  #pk-detail .pk-pop__body { gap: 16px; padding: 8px 4px !important; }
+  .pk-big .pol__name { font-size: 22px; }
+  .pk-note { padding: 14px 14px 12px; }
+  .pk-note__desc { display: none; }
+  .pk-note__facts li, .pk-note .pk-rank li { height: 22px; }
+  .pk-note__label { font-size: 16px; }
+  .pk-note__ride { font-size: 1.1rem; padding: 8px 12px !important; }
+}
