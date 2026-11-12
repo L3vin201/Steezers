@@ -2416,3 +2416,58 @@ canvas.pol__img { background: #e9edf3; }
   .screen .acc__title::after { height: 8px; bottom: -8px; width: min(80%, 160px); }
   .screen--main .card--locker .card__meta, .screen--main .card--controls .card__meta { font-size: 12px !important; }
 }
+
+/* ==========================================================================
+   Knöpfe: Hauptaktionen weiss mit dunkler Schrift statt Orange.
+   Orange bleibt nur als kleiner Akzent (Strich unter Titeln, Notizen).
+   Klar und flach: kein Verlauf, kein Leuchten, feste Kante.
+   ========================================================================== */
+:root { --btn: #f4f2ee; --btn-ink: #121418; }
+.ui .card--ride,
+.ui .screen--main .card--ride {
+  background: var(--btn) !important;
+  color: var(--btn-ink) !important;
+  border: 0 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important;
+}
+.ui .card--ride .card__title { color: var(--btn-ink) !important; text-shadow: none !important; }
+.ui .card--ride .card__meta, .ui .card--ride .card__meta * { color: rgba(18, 20, 24, .65) !important; }
+.ui .card--ride:hover, .ui .card--ride:focus,
+.ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus {
+  background: #fff !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35), 0 0 0 3px rgba(255, 255, 255, .35) !important;
+  transform: translateY(-2px);
+}
+.ui .card--ride::before, .ui .card--ride::after { display: none !important; }
+.hand--send { color: var(--btn-ink) !important; text-shadow: none !important; opacity: .85; }
+.screen--main .card--ride .keycap { color: rgba(18, 20, 24, .5) !important; }
+
+/* kleine Hauptknöpfe (Accept, + Add, Ride auf Polaroids, Notiz) */
+.ui .chip--ok { background: var(--btn) !important; color: var(--btn-ink) !important; border-color: transparent !important; }
+.pol__btn--go, .pk-note__ride { background: var(--btn-ink) !important; border-color: var(--btn-ink) !important; color: #fff !important; box-shadow: none !important; }
+.pol__btn--go:hover, .pol__btn--go:focus-visible, .pk-note__ride:hover, .pk-note__ride:focus-visible { background: #2a2e36 !important; box-shadow: 0 0 0 3px rgba(18, 20, 24, .2) !important; }
+.pol.is-on { outline-color: #fff; }
+.pol__cur, .pk-note__cur { color: var(--btn-ink); }
+.pol.is-on .pol__num { background: var(--btn-ink); }
+
+/* Fokus/Auswahl: weiss statt orange */
+.ui .chip:focus { box-shadow: 0 0 0 2px #fff !important; }
+.crew-btn:hover, .crew-btn:focus-visible, .crew-btn[aria-expanded="true"] { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+.dock__tab::after { background: #fff !important; }
+.dock__tab.is-current::before { background: #fff !important; }
+.seg__btn.is-on, .pk__seg .seg__btn.is-on { background: #fff !important; color: #111 !important; box-shadow: none !important; }
+.seg__btn:focus { outline-color: #fff !important; }
+.screen--main .card--park:focus, .screen--main .card--locker:focus, .screen--main .card--controls:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+.prof__lv { background: #fff !important; color: #111 !important; }
+.screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { color: #fff !important; opacity: .9; }
+.screen--main .card--controls .card__cut { stroke: rgba(14, 17, 24, .9); }
+.dock__avatar:not(.has-portrait) { background: #fff !important; color: #111 !important; }
+/* Akzentfarbe Weiss (statt Orange): Notizen und Titel-Strich in weissem Filzstift */
+.hand--season { color: #fff !important; opacity: .92; }
+.screen--main .card__badge, .screen--main .chip .tag { color: #fff !important; }
+.screen .acc__title::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8 C 60 2, 120 10, 180 5 S 240 4, 257 6' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  opacity: .9;
+}
+/* Titel selbst weiss lassen, der Strich ist der Akzent */
+.perks b, .perks li.is-on b { color: #fff !important; }
