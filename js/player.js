@@ -63,8 +63,9 @@ export const TUNING = {
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
-  spinAssist: 1.8,      // Landehilfe Spin (nur Kicker): max. Nachdrehen kurz vor der Landung (rad/s)
-  spinAssistRange: THREE.MathUtils.degToRad(55),
+  spinAssist: 0.6,      // Landehilfe Spin: max. Nachdrehen kurz vor der Landung (rad/s) – sanft, kein Magnet
+  spinAssistRange: THREE.MathUtils.degToRad(30),
+  spinAlign: 24,        // Spin nach dem Loslassen: so weich läuft er auf die saubere Stellung aus (rad/s²)
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
@@ -90,13 +91,13 @@ export const TUNING = {
   boxFriction: 0.7,
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
-  railHopUp: 3.4,       // Sprung auf der Rail (m/s nach oben, ~0.6 m hoch), man bleibt auf der Rail
+  railHopUp: 3.0,       // Hüpfer auf der Rail (kurz angetippt, ~0.45 m), man bleibt auf der Rail
+  railPopCharge: 1.9,   // Pop auf der Rail: so viel mehr bei voll geladen (~1.2 m hoch)
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
   railHeldDelay: 0,  // schon gehaltenes A/D dreht nach so vielen Sekunden auf der Rail
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
   railSpinMax: 7.5,     // … steigt bis hierhin
   railHop: 1.2,
-  railSideHop: 3.2,     // seitlich weg beim Absprung mit A/D (m/s)
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -2780,9 +2781,9 @@ export class Player {
    * Drehtempo zum Ausrichten: weich auf das Ziel zu, aber mindestens so
    * schnell, dass die Stellung vor dem Aufsetzen erreicht ist.
    */
-  _alignVel(off, max) {
+  _alignVel(off, max, ease = 5) {
     const t = Math.max(0.12, this._timeToLand() - 0.12);
-    let want = off * 5;
+    let want = off * ease;
     const need = off / t;
     if (Math.abs(need) > Math.abs(want)) want = need;
     return THREE.MathUtils.clamp(want, -max, max);
@@ -2865,7 +2866,8 @@ export class Player {
       // Nie schneller werden als die Drehung schon ist: weich auslaufen bis
       // zur nächsten sauberen Stellung in Drehrichtung (kein Bremsen-und-wieder-
       // Beschleunigen, wenn man kurz loslässt)
-      const a = ALIGN_ACCEL;
+      // weicher als bei Flips: der Spin läuft mit Schwung aus statt einzurasten
+      const a = T.spinAlign;
       const dir = Math.sign(this.spinVel) || 0;
       const ahead = this.spin + dir * (this.spinVel * this.spinVel) / (2 * a);
       const goal = dir > 0 ? Math.ceil(ahead / Math.PI - 0.15) * Math.PI
@@ -2876,7 +2878,7 @@ export class Player {
       // die Flugzeit knapp wurde – das gab plötzlich rasend schnelle Spins).
       // Reicht es nicht ganz, landet man eben unterdreht und dreht am Boden gerade.
       const cap = Math.max(Math.abs(this.spinVel), 2.5);
-      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, cap), a * dt);
+      this.spinVel = approach(this.spinVel, this._alignVel(goal - this.spin, cap, 3.2), a * dt);
     } else {
       this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     }
@@ -2931,8 +2933,8 @@ export class Player {
           // auf Kickern stärker, sonst (Pop, Hügel, Rail-Absprung) etwas schwächer
           const range = this._kickAir ? T.spinAssistRange : T.spinAssistRange * 0.75;
           if (Math.abs(off) < range) {
+            // nur sanft nachschieben, Schwung nicht abwürgen (sonst wirkt es eingerastet)
             this.spin += THREE.MathUtils.clamp(off, -T.spinAssist * dt, T.spinAssist * dt);
-            this.spinVel *= Math.exp(-2 * dt);
           }
         }
       }
@@ -3411,6 +3413,8 @@ export class Player {
         this.railHopY = 0;
         this.railHopV = 0;
         this.landSquash = 0.35;
+        const pv = this._poseVel || (this._poseVel = {});
+        pv.crouch = (pv.crouch || 0) + 2.5;   // Aufsetzen abfedern
         this.events.push({ type: 'railHopLand', kind: r.kind });
       }
     }
@@ -3437,8 +3441,10 @@ export class Player {
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
     const released = this.jumpHeld && !c.jump && this.railTime > 0.05;
     // Loslassen ohne A/D und nicht voll aufgeladen: Sprung auf der Rail.
-    // Mit A/D (seitlich weg / 270 Out) oder voll aufgeladen: von der Rail springen.
-    const hopOnRail = released && c.steer === 0 && this.charge < 0.95;
+    // Hindernisse werden immer fertig gefahren: Leertaste auf der Rail ist
+    // immer ein Hüpfer (man bleibt drauf), runter geht es erst am Ende.
+    // Am Ende Leertaste gehalten (geladen) = Pop vom Ende, mit A/D z. B. 270 Out.
+    const hopOnRail = released;
 
     if (this.railS >= r.len && r.next) {
       // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
@@ -3447,24 +3453,23 @@ export class Player {
       this.railSpeed = Math.max(0.6, this.railSpeed * Math.max(0.85, r.dir.dot(r.next.dir)));
       this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
       this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
-    } else if (this.railS >= r.len) this._leaveRail(T.railHop, true);
-    else if (hopOnRail) {
+    } else if (this.railS >= r.len) {
+      const popped = c.jump && this.charge > 0.05;
+      this._leaveRail(T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+    } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
-        this.railHopV = T.railHopUp + T.popCharge * 0.35 * this.charge;
+        // Pop auf der Rail: je länger geladen, desto höher – man landet wieder auf derselben Rail
+        this.railHopV = T.railHopUp + T.railPopCharge * this.charge;
         this.railHopY = 0.001;
-        this.events.push({ type: 'railHop', kind: r.kind });
+        this._popExt = 0.4 + this.charge * 0.6;   // Beine explosiv strecken
+        this.events.push({ type: 'railHop', kind: r.kind, charge: this.charge });
       }
       this.charge = 0;
-    } else if (released) {
-      // Absprung: diese Rail bleibt bis zum nächsten Bodenkontakt gesperrt
-      // (sonst fällt man direkt wieder drauf). Mit A/D seitlich weg.
-      this._noRail = r;
-      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true, c.steer);
     }
     else if (this.railSpeed < 0.5) this._leaveRail(0.5, true);
   }
 
-  _leaveRail(hop, clean, side = 0) {
+  _leaveRail(hop, clean) {
     const T = TUNING;
     const r = this.rail;
     const info = this.railInfo;
@@ -3486,12 +3491,6 @@ export class Player {
     this.railHopV = 0;
     this._railSnap = 0;
     this._railSnapY = 0;
-    if (side) {
-      // quer zur Rail (rechts = +side)
-      const k = TUNING.railSideHop * Math.sign(side);
-      this.vel.x += -r.dir.z * k / Math.hypot(r.dir.x, r.dir.z);
-      this.vel.z += r.dir.x * k / Math.hypot(r.dir.x, r.dir.z);
-    }
     this.rail = null;
     this.railInfo = null;
     this.railOrient = 0;
@@ -3720,7 +3719,8 @@ export class Player {
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
-    this._popExt = this.state === 'air' ? damp(this._popExt || 0, 0, 7, dt) : 0;
+    const railHop = this.state === 'rail' && this.railHopY > 0;
+    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
     if (this.state === 'ground' && this.poling) {
       polePose(this.poleT, target);
@@ -3867,6 +3867,20 @@ export class Player {
       target.skiSplay = 0.04;
       // Aufsetzen abfedern
       target.crouch = Math.max(target.crouch, 0.5 + this.landSquash * 0.6);
+      // Pop auf der Rail: erst strecken, dann Knie anziehen, Arme gehen mit hoch
+      if (railHop) {
+        const hk = Math.min(1, this.railHopY / 0.5);
+        target.crouch = lerp(target.crouch, 0.38, hk);
+        target.tuckLegs = 0.6 * hk;
+        target.lsz -= 0.2 * hk; target.rsz += 0.2 * hk;
+        target.lsx += 0.2 * hk; target.rsx += 0.2 * hk;
+        const k = this._popExt || 0;
+        if (k > 0.01) {
+          target.crouch = lerp(target.crouch, 0.02, k);
+          target.tuckLegs = lerp(target.tuckLegs, 0, k);
+          target.lsx = lerp(target.lsx, 1.2, k); target.rsx = lerp(target.rsx, 1.2, k);
+        }
+      }
       // Balancieren: Arme arbeiten, Oberkörper und Knie korrigieren ständig ein wenig
       const rt = this.railTime;
       const sd = (this._airSeed || 0) + 3;

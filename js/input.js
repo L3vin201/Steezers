@@ -24,7 +24,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
-  { group: 'Rails & Boxes', action: 'Pop off: hold A/D (270 out) or charge fully', keys: ['A', 'D', '+', 'Space'], pad: ['LS ←→', '+', 'A'] },
+  { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
   { group: 'System', action: 'Respawn at last feature', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Restart the run (hold 3 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
