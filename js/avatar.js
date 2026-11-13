@@ -370,7 +370,7 @@ export class Avatar {
       gl = this._gl || (this._gl = new THREE.Vector3());
       gp = this._gp || (this._gp = new THREE.Vector3());
       gl.set(0, v.y + (P.ly || 0) * 0.5, 0);
-      gp.set(0, v.y + (P.dy || 0) * 0.6, (P.dist || 1.5) * 1.35);
+      gp.set(0, v.y + (P.dy || 0) * 0.6, (P.dist || 1.5) * 2.1);
     }
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * 7);
     this._camPos.lerp(gp, k);
