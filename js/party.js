@@ -29,7 +29,10 @@ const HOST_TIMEOUT = 10000;     // ms ohne Host (nach der Wackel-Zeit GRACE) →
 // Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.
 // Beim Fahren: alle 0.2 s eine Haltung aufnehmen, je 3 gebündelt senden
 // (1.7 Nachrichten/s statt 5). Die anderen spielen sie ~0.8 s verzögert flüssig ab.
-const SAMPLE_EVERY = 0.2;       // s zwischen zwei aufgenommenen Haltungen
+// Neu: alle 0.1 s eine Haltung, je 3 gebündelt (3.3 Nachrichten/s) – die
+// anderen spielen nur so viel verzögert ab, wie die Verbindung braucht
+// (remote.js misst das pro Fahrer, typisch 0.35–0.5 s statt fest 0.85 s).
+const SAMPLE_EVERY = 0.1;       // s zwischen zwei aufgenommenen Haltungen
 const BATCH = 3;                // Haltungen pro Nachricht
 const SEND_EVERY = SAMPLE_EVERY;
 const SEND_IDLE = 1;            // s zwischen Updates in Pause / Lift
@@ -414,8 +417,14 @@ class PartyService {
     const buf = prev && prev.buf && !prev.lift ? prev.buf : [];
     for (const fr of p.f) buf.push({ ...fr, ts: p.t + (fr.o || 0) });
     buf.sort((a, b) => a.ts - b.ts);
-    while (buf.length > 16) buf.shift();
-    this.riders.set(p.id, { id: p.id, park: p.park, ps: p.ps, buf, offset, at: now });
+    while (buf.length > 24) buf.shift();
+    // Wackeln der Verbindung messen: wie viel später als am schnellsten kam
+    // dieses Paket? Spitzen merken, nach ~2–3 s wieder vergessen (seltene Aussetzer überbrückt das Weiterrutschen)
+    const late = Math.max(0, offset - est);
+    const span = p.f.length > 1 ? -Math.min(...p.f.map((fr) => fr.o || 0)) : 0;
+    const jit = Math.max(late, prev && prev.jit ? prev.jit * 0.92 : late);
+    const sp = Math.max(span, prev && prev.span ? prev.span * 0.97 : span);
+    this.riders.set(p.id, { id: p.id, park: p.park, ps: p.ps, buf, offset, jit, span: sp, delay: prev ? prev.delay : undefined, at: now });
   }
 
   _onRun({ lineId, score, bestTrick }) {
