@@ -3238,3 +3238,32 @@ canvas.pol__img { background: #e9edf3; }
   .crewbar__hint { display: none; }
   .crewbar__list { max-height: 110px; }
 }
+
+/* Home rechts: Crew, Adventskalender und Skipass gleich breit, Kanten bündig */
+.screen--main .showcase__side { width: clamp(240px, 19vw, 320px); }
+.screen--main .showcase__side > .crewbar,
+.screen--main .showcase__side > .advent { width: auto; min-width: 0; margin: 0; }
+.screen--main .showcase__side > .ticket { width: 100%; }
+
+/* Crew-Board im Spiel (oben rechts): Stil wie die Dock-Leiste */
+#hud-party.pboard {
+  width: 230px;
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .35);
+  color: #fff;
+}
+#hud-party .pboard__head { margin-bottom: 4px; font-size: 9px; letter-spacing: .1em; color: rgba(255, 255, 255, .55); opacity: 1; }
+#hud-party .pboard__list li { grid-template-columns: 12px 24px minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+#hud-party .pboard__list li:first-child { border-top: 0; }
+#hud-party .pboard__rank { font-size: 10px; color: rgba(255, 255, 255, .45); opacity: 1; }
+#hud-party .pboard__list li.is-riding .pboard__rank { color: #39d27f; }
+#hud-party .pboard__av.fr-avatar { width: 24px; height: 24px; font-size: .8rem; }
+#hud-party .pboard__name { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: .95rem; line-height: 1; text-transform: uppercase; color: #fff; }
+#hud-party .pboard__name i { margin-left: 5px; padding: 0; background: none; color: rgba(255, 255, 255, .5); font-family: var(--f-mono, monospace); font-style: normal; font-size: 8px; letter-spacing: .08em; vertical-align: 2px; }
+#hud-party .pboard__list li.is-me .pboard__name { color: #fff; }
+#hud-party .pboard__list b { font-family: var(--f-display); font-size: 1.05rem; color: #fff; }
