@@ -2700,3 +2700,7 @@ canvas.pol__img { background: #e9edf3; }
 }
 @keyframes lvlShine { 0%, 55% { left: -40%; } 85%, 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .hub-level::after { animation: none; display: none; } }
+/* Skipass und Adventskalender: beim Drüberfahren leicht anheben und kippen */
+.screen--main .ticket, .advent { transition: transform .25s var(--ease-out), box-shadow .25s ease !important; }
+.screen--main .ticket:hover { transform: translate(-2px, -4px) rotate(-1.5deg) !important; box-shadow: 7px 9px 0 rgba(4, 6, 10, .85) !important; }
+.advent:hover { transform: translate(-2px, -3px) rotate(1.2deg) !important; box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; }

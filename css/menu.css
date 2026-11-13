@@ -3898,3 +3898,4 @@ button {
   .cm__grid, .pk__grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .panel--locker { top: calc(var(--st) + 22px); max-height: calc(100dvh - var(--st) - var(--info-h) - 30px); width: min(560px, 58vw); }
 }
+.swatch--pat-l3vin { background: linear-gradient(90deg, transparent 46%, #c8120f 46% 54%, transparent 54%), #f2f1ec !important; }
