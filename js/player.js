@@ -1501,7 +1501,7 @@ function recolorMaterial(mat, mask) {
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
-            disp.y -= (kP == 11.0 ? 0.022 : 0.012) * (1.0 - hem) * (1.0 - fJ) * fitP;
+            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * min(fitP, 1.0);
             transformed += disp;
             vPuff = fitJ > 0.0 ? clamp(amtJ * fJ / (0.02 * fitJ), 0.0, 1.0) : 0.0;
           }
@@ -1646,8 +1646,8 @@ function recolorMaterial(mat, mask) {
           // Kängurutasche: Rechteck vorne unten, Rand als dunkle Naht
           float front = smoothstep(0.02, 0.07, p.z);   // Brust zeigt im Modell nach +z
           float ax = abs(p.x);
-          float inPocket = step(ax, 0.12) * step(0.93, p.y) * step(p.y, 1.1) * front;
-          float edge = inPocket * (1.0 - step(ax, 0.11) * step(0.94, p.y) * step(p.y, 1.09));
+          float inPocket = step(ax, 0.12) * step(0.86, p.y) * step(p.y, 1.0) * front;
+          float edge = inPocket * (1.0 - step(ax, 0.11) * step(0.87, p.y) * step(p.y, 0.99));
           c = mix(c, c * 0.82, inPocket * 0.6);
           c = mix(c, vec3(0.04), edge * 0.8);
           // Kordeln am Hals
