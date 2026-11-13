@@ -317,6 +317,12 @@ export class TrickSystem {
     else if (e.turned === 2) name += ' · Switch-up';
     else if (e.turned > 2) name += ` · ${e.turned * 90} Swap`;
     if (press[1] > 0.35) name += ` · ${press[0]}`;
+    // Grab im Pop auf der Rail
+    const rg = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
+    if (rg) {
+      base += S.grabBase + Math.min(rg[1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
+      name += ` · ${GRAB_NAMES[rg[0]]}`;
+    }
 
     // Ganz durchgezogen = perfekt, kurz angetippt = wackelig
     const ratio = e.dist / e.len;
