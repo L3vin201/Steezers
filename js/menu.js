@@ -6,6 +6,7 @@
 // ==========================================================================
 
 import { renderNews, newsAction } from './news.js';
+import { renderShop, shopAction, shopBuy } from './shop.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
@@ -106,6 +107,11 @@ export class Menu {
       }
     }, true);
 
+    // Steez eines Runs vom Server: im Ergebnis-Screen zeigen
+    window.addEventListener('steezers:steez', (e) => {
+      this._steezLast = { ...e.detail, at: Date.now() };
+      if (this.current === 'results') this._steezShow(this._steezLast);
+    });
     // XP eines Runs vom Server: im Ergebnis-Screen zeigen (falls offen)
     window.addEventListener('steezers:xp', (e) => {
       this._xpLast = { ...e.detail, at: Date.now() };
@@ -277,6 +283,11 @@ export class Menu {
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       // Locker: offenes Teil schliessen, zurück zur Übersicht
       if (this.current === 'locker' && this._lkEdit) { audio.play('back'); this._lockerClose(); return; }
+      if (this.current === 'shop') {
+        const sz = this.root.querySelector('#sz-root');
+        const d = sz && sz.querySelector('.sz-detail');
+        if (d && !d.hidden) { audio.play('back'); shopAction('shop-close', null, sz); return; }
+      }
       if (this.stack.length > 1) this.back();
       else if (this.current === 'pause') this.resume();
       return;
@@ -468,6 +479,20 @@ export class Menu {
         this.openParks();
         break;
       case 'account':
+      case 'shop-cat':
+      case 'shop-item':
+      case 'shop-set':
+      case 'shop-close':
+        audio.play(action === 'shop-close' ? 'back' : action === 'shop-cat' ? 'tick' : 'confirm');
+        shopAction(action, el, this.root.querySelector('#sz-root'));
+        break;
+      case 'shop-signin':
+        this.openTab('account');
+        break;
+      case 'shop-buy':
+        shopBuy(this.root.querySelector('#sz-root'), this, audio);
+        break;
+      case 'shop':
       case 'news':
       case 'party':
       case 'settings':
@@ -771,6 +796,9 @@ export class Menu {
       fill.style.width = '0%';
       return;
     }
+    // Steez: kommt kurz nach den XP; ist es schon da, gleich zeigen
+    const sz = this._steezLast && Date.now() - this._steezLast.at < 8000 ? this._steezLast : null;
+    this._steezShow(sz);
     // Stand vor dem Run zeigen; die echten XP kommen vom Server ('steezers:xp')
     const xpNow = auth.profile ? auth.profile.xp || 0 : 0;
     const res = this._xpLast && Date.now() - this._xpLast.at < 8000 && this._xpLast.finished ? this._xpLast : null;
@@ -779,6 +807,27 @@ export class Menu {
     gain.textContent = res ? '' : 'Saving XP …';
     gain.classList.toggle('is-dim', !res);
     if (res) this._xpAnimate(res);
+  }
+
+  /** "+120 Steez" unter den XP (mit Aufschlüsselung: Run, Tagesbonus, Level) */
+  _steezShow(res) {
+    const box = this.root.querySelector('#res-steez');
+    if (!box) return;
+    if (!res || res.error || res.guest) { box.hidden = true; return; }
+    box.hidden = false;
+    const parts = [];
+    if (res.daily) parts.push(`+${res.daily} first run today`);
+    if (res.level) parts.push(`+${res.level} level up`);
+    if (!res.gained && res.reason === 'too_soon') parts.push('too soon after the last run');
+    this.root.querySelector('#res-steez-parts').textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
+    const n = this.root.querySelector('#res-steez-n');
+    const t0 = performance.now();
+    clearInterval(this._steezCount);
+    this._steezCount = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 900);
+      n.textContent = `+${Math.round((res.gained || 0) * (1 - Math.pow(1 - k, 3)))}`;
+      if (k >= 1) clearInterval(this._steezCount);
+    }, 30);
   }
 
   _xpSetBar(info, instant) {
@@ -931,8 +980,9 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' || name === 'shop' ? name : 'home';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'));
+    if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'party') this.partyView.refresh();
     if (name !== 'main' && this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();
@@ -1073,7 +1123,7 @@ export class Menu {
         this._focus(pin);
         return;
       }
-      const el = e.target.closest('.menu__item, .row, .dock__tab');
+      const el = e.target.closest('.menu__item, .row, .dock__tab, [data-action^="shop-"]');
       if (el) this._activate(el);
     });
   }

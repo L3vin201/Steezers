@@ -106,6 +106,7 @@ const PARTS = {
   boots: { at: 'feet', yaw: -0.75, dist: 0.8, dy: 0.32, ly: 0.1 },
   skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
   poles: { at: 'handR', yaw: -0.5, dist: 1.1, dy: 0.1, ly: -0.3 },
+  full: { at: 'hips', yaw: -0.45, dist: 3.4, dy: 0.25, ly: 0.12 },   // ganzer Fahrer (Shop: Featured-Set)
 };
 
 function partSetup() {
@@ -137,6 +138,62 @@ function partSetup() {
   return { renderer, scene, camera, rig };
 }
 
+// Shop: einzelne Teile ohne Körper. slots = Zonen der Fahrer-Maske, die
+// sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
+// mit gezeigt werden (Ski, Masken-Köpfe)
+const PIECES = {
+  jacketPrint: { slots: [1, 2], cut: [0.69, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
+  pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 1.75, dy: -0.25, ly: -0.42 },
+  headwear: { slots: [5, 9], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
+  goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },
+  skis: { slots: [99], at: 'feet', yaw: -1.25, dist: 2.3, dy: 1.6, ly: 0, extra: 'skis' },
+};
+const PIECE_W = 360;
+const PIECE_H = 300;
+
+function renderPiece(ids, key) {
+  const { renderer, camera, rig } = partStage;
+  const P = PIECES[key];
+  const o = resolveOutfit(ids);
+  const mask = o.headwear.type === 'cowhead' || o.headwear.type === 'sahurhead';
+  const only = rig.slotColors && rig.slotColors.only;
+  // nur das Teil: Körper-Zonen ausblenden, Rig-Teile ein-/ausblenden
+  const keep = [];
+  const hideObj = (obj, show) => { if (obj) { keep.push([obj, obj.visible]); obj.visible = show; } };
+  for (const S of ['L', 'R']) {
+    hideObj(rig.legs[S].ski, P.extra === 'skis');
+    hideObj(rig.arms[S].pole, false);
+  }
+  hideObj(rig.gaiter, false);
+  hideObj(rig.cowHead, key === 'headwear' && o.headwear.type === 'cowhead');
+  hideObj(rig.sahurHead, key === 'headwear' && o.headwear.type === 'sahurhead');
+  if (only) {
+    const sl = key === 'headwear' && mask ? [99] : P.slots;
+    only.value.set(sl[0] || 0, sl[1] || 0, sl[2] || 0, sl[3] || 0);
+    if (rig.slotColors.cut) rig.slotColors.cut.value.set(...(P.cut || [0, 0]));
+  }
+  const v = new THREE.Vector3();
+  if (P.at === 'feet') rig.root.getWorldPosition(v);
+  else rig[P.at].getWorldPosition(v);
+  const zoom = key === 'headwear' && mask ? 1.6 : 1;
+  const up = key === 'headwear' && mask ? 0.1 : 0;
+  renderer.setSize(PIECE_W, PIECE_H, false);
+  camera.aspect = PIECE_W / PIECE_H;
+  camera.updateProjectionMatrix();
+  camera.position.set(v.x + Math.sin(P.yaw) * P.dist * zoom, v.y + P.dy + up, v.z + Math.cos(P.yaw) * P.dist * zoom);
+  camera.lookAt(v.x, v.y + P.ly + up, v.z);
+  renderer.render(partStage.scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  // zurück auf den Normalzustand
+  for (const [obj, vis] of keep) obj.visible = vis;
+  if (only) only.value.set(0, 0, 0, 0);
+  if (rig.slotColors && rig.slotColors.cut) rig.slotColors.cut.value.set(0, 0);
+  renderer.setSize(PART_W, PART_H, false);
+  camera.aspect = PART_W / PART_H;
+  camera.updateProjectionMatrix();
+  return url;
+}
+
 function renderPart(ids, part) {
   // Grafikkontext verloren (Tab lange im Hintergrund, GPU-Reset): neu aufbauen
   if (partStage && partStage.renderer.getContext().isContextLost()) {
@@ -150,6 +207,7 @@ function renderPart(ids, part) {
   applyOutfit(rig, resolveOutfit(ids));
   syncRig(rig);
   rig.root.updateMatrixWorld(true);
+  if (part.startsWith('piece:')) return renderPiece(ids, part.slice(6));
   // Kuhkopf: Brille und Gesicht stecken darin – den Kopf von aussen zeigen
   const ht = resolveOutfit(ids).headwear.type;
   const cow = ht === 'cowhead' || ht === 'sahurhead';   // grosse Masken-Köpfe
@@ -171,7 +229,7 @@ function renderPart(ids, part) {
 
 /** Vorschaubild eines Teils im Outfit (Promise<dataURL|null>) */
 export function partPreview(ids = {}, part) {
-  if (!PARTS[part]) return Promise.resolve(null);
+  if (!PARTS[part] && !(part.startsWith('piece:') && PIECES[part.slice(6)])) return Promise.resolve(null);
   const key = `${part}:${keyOf(ids)}`;
   if (!partCache.has(key)) {
     if (partCache.size > 240) partCache.delete(partCache.keys().next().value);
