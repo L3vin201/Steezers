@@ -380,7 +380,7 @@ class AudioEngine {
     if (!this.ctx || !this.loopGains) return;
     const t = this.ctx.currentTime;
     this._liftRiding = on;
-    this.loopGains.liftHum.g.gain.setTargetAtTime(on ? 0.35 : 0, t, 0.6);
+    this.loopGains.liftHum.g.gain.setTargetAtTime(on ? 0.16 : 0, t, 0.6);
     if (on && towerPass) this._playBuf('liftTower', 0.5);
   }
 

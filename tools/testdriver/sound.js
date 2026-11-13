@@ -117,6 +117,7 @@ const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'rail
         // Fehler im Spiel dürfen den Mitschnitt nicht anhalten (sonst wartet er ewig)
         try { game.update(DT, camera, c); } catch (e) { err = err || String(e && e.stack || e); }
         states.push(game.player.state);
+        if (game.player.finished && !states.fin) { states.fin = true; states.push('ZIEL'); }
         i++;
         const next = i * DT;
         if (next < total - DT) ctx.suspend(next).then(tick).then(() => ctx.resume(), () => ctx.resume());

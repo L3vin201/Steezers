@@ -348,9 +348,13 @@ export class Game {
     // Die ganze Bahn läuft mit: der Spieler sitzt in einem der Sessel
     lift.setRide(u);
     // Ton: Kabel summt, an jeder Stütze rattern die Rollen
+    // (Stützen nur grob über die Strecke verteilt; nicht öfter als alle 3 s)
     const nPosts = (lift.debug && lift.debug.posts.length) || 8;
     const seg = Math.floor(u * (nPosts - 1) + 0.5);
-    audio.liftRide(true, this._liftSeg !== undefined && seg !== this._liftSeg);
+    this._liftClack = (this._liftClack || 0) - dt;
+    const pass = this._liftSeg !== undefined && seg !== this._liftSeg && this._liftClack <= 0;
+    if (pass) this._liftClack = 3;
+    audio.liftRide(true, pass);
     this._liftSeg = seg;
     const fr = lift.frameAt(u);
     const grip = (this._tmpGrip || (this._tmpGrip = new THREE.Vector3())).copy(fr.pos);
