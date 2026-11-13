@@ -2723,67 +2723,68 @@ canvas.pol__img { background: #e9edf3; }
 .screen .row:focus .row__num { opacity: 1; }
 
 /* ==========================================================================
-   Pause: Pop-up in der Mitte (länglich), Spiel bleibt abgedunkelt dahinter.
-   Die Run-Karte steht rechts daneben (das Pop-up bleibt genau in der Mitte).
+   Pause: Seitenleiste, die von links hereinfährt (volle Höhe). Das Spiel
+   bleibt rechts sichtbar, zur Leiste hin abgedunkelt. Die Run-Karte steht
+   oben rechts.
    ========================================================================== */
 .screen--pause:not([hidden]) {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-  padding: 16px;
-  background: rgba(6, 9, 16, .5) !important;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: linear-gradient(90deg, rgba(6, 9, 16, .55) 0%, rgba(6, 9, 16, .25) 45%, rgba(6, 9, 16, .08) 100%) !important;
 }
 .screen--pause::before, .screen--pause > .subtitle { display: none !important; }
 .screen--pause .panel--pause {
-  grid-column: 2;
-  grid-row: 1;
-  position: relative !important;
-  inset: auto !important;
-  width: min(360px, 100%) !important;
+  position: absolute !important;
+  inset: 0 auto 0 0 !important;
+  width: min(380px, 86vw) !important;
   max-height: none !important;
-  flex: 0 0 auto;
-  border-radius: 22px !important;
+  display: flex;
+  flex-direction: column;
+  border: 0 !important;
+  border-right: 1px solid var(--dg-line) !important;
+  border-radius: 0 22px 22px 0 !important;
+  box-shadow: 18px 0 60px rgba(0, 0, 0, .35) !important;
   overflow: hidden;
-  animation: pausePop .28s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
+  animation: pauseSlide .32s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
 }
 .screen--pause .panel--pause::before {
   content: 'Paused';
   display: block;
-  padding: 22px 26px 4px;
+  padding: max(28px, env(safe-area-inset-top)) 30px 10px calc(30px + env(safe-area-inset-left));
   font-family: var(--f-display);
-  font-size: 2.4rem;
+  font-size: 2.6rem;
   line-height: 1;
   font-style: italic;
   text-transform: uppercase;
   color: #fff;
 }
-.screen--pause .panel--pause .rows { padding: 8px 12px 14px; }
-.screen--pause .panel--pause .row { padding-top: 12px; padding-bottom: 12px; }
-.screen--pause .panel__foot { justify-content: center; }
-.screen--pause .runcard {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: start;
-  position: relative !important;
-  inset: auto !important;
-  width: min(280px, 100%) !important;
-  border-radius: 18px !important;
-  animation: pausePop .28s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both .06s;
+.screen--pause .panel--pause .rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 14px 14px calc(14px + env(safe-area-inset-left));
 }
-@keyframes pausePop { from { opacity: 0; transform: translateY(16px) scale(.96); } }
-/* wenig Höhe (Laptop, Handy quer): Run-Karte weg, Pop-up kompakter */
-@media (max-width: 1100px), (max-height: 520px) {
+.screen--pause .panel--pause .row { padding-top: 13px; padding-bottom: 13px; }
+.screen--pause .panel__foot { justify-content: flex-start; padding-left: calc(30px + env(safe-area-inset-left)); }
+.screen--pause .runcard {
+  position: absolute !important;
+  inset: auto !important;
+  top: max(24px, env(safe-area-inset-top)) !important;
+  right: max(24px, env(safe-area-inset-right)) !important;
+  width: min(280px, 30vw) !important;
+  border-radius: 18px !important;
+  animation: pauseFade .3s ease both .08s;
+}
+@keyframes pauseSlide { from { transform: translateX(-100%); } }
+@keyframes pauseFade { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 900px), (max-height: 520px) {
   .screen--pause .runcard { display: none !important; }
 }
 @media (max-height: 520px) {
-  .screen--pause .panel--pause::before { padding: 12px 18px 0; font-size: 1.6rem; }
-  .screen--pause .panel--pause .row { padding-top: 5px; padding-bottom: 5px; }
+  .screen--pause .panel--pause::before { padding-top: 14px; padding-bottom: 0; font-size: 1.7rem; }
+  .screen--pause .panel--pause .row { padding-top: 4px; padding-bottom: 4px; }
   .screen--pause .panel__foot { display: none; }
-  .screen--pause .panel--pause { max-height: calc(100% - 8px) !important; overflow-y: auto; }
 }
+
 /* restliche Strichlinien in Menüs: feine durchgehende Linien */
 .screen .key-edit.is-empty { border-style: solid !important; border-color: rgba(255, 255, 255, .08) !important; }
 .screen .map__stats, .screen .acc__stats { border-top: 1px solid var(--dg-line) !important; border-bottom: 1px solid var(--dg-line) !important; }
