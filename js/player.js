@@ -2337,8 +2337,8 @@ const GRABS = {
   tail: {
     hand: 'R', ski: 'R', grip: { x: 0.03, z: 0.64 },
     body: { crouch: 0.42, lean: 0.3, twist: -0.36, roll: 0.08 },
-    L: { hip: 116, knee: 140, abd: 4, pitch: -6 },
-    R: { hip: 112, knee: 144, abd: 8, rot: 6, pitch: -10 },
+    L: { hip: 108, knee: 138, abd: 4, pitch: -10 },
+    R: { hip: 102, knee: 142, abd: 8, rot: 6, pitch: -20 },
     tweak: { R: { pitch: -8, rot: 4 }, L: { pitch: -4 }, body: { twist: -0.08 } },
     free: [
       { lsx: 0.95, lsz: -0.5, lel: 0.25 },
