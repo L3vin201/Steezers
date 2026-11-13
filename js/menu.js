@@ -107,6 +107,17 @@ export class Menu {
       }
     }, true);
 
+    // Shop: im Set mit ← / → durch die Teile blättern
+    window.addEventListener('keydown', (e) => {
+      if (this.current !== 'shop' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      const sz = this.root.querySelector('#sz-root');
+      const step = sz && sz.querySelector('.sz-detail:not([hidden]) .sz-step:not([hidden])');
+      if (!step) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      audio.play('tick');
+      shopAction('shop-step', { dataset: { dir: e.key === 'ArrowLeft' ? '-1' : '1' } }, sz);
+    }, true);
     // Steez eines Runs vom Server: im Ergebnis-Screen zeigen
     window.addEventListener('steezers:steez', (e) => {
       this._steezLast = { ...e.detail, at: Date.now() };
