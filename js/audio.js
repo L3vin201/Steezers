@@ -4,7 +4,7 @@
 // deshalb wird der AudioContext beim ersten Klick/Tastendruck gestartet.
 // ==========================================================================
 
-import { renderSfx } from './sfx.js';
+import { sfxJobs } from './sfx.js';
 
 class AudioEngine {
   constructor() {
@@ -21,36 +21,82 @@ class AudioEngine {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
-
-      this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
-      this.sfx = this.ctx.createGain();
-      // Kompressor: Aufschläge haben Druck, ohne zu übersteuern
-      this.comp = this.ctx.createDynamicsCompressor();
-      this.comp.threshold.value = -16;
-      this.comp.ratio.value = 4;
-      this.comp.attack.value = 0.004;
-      this.comp.release.value = 0.18;
-      this.sfx.connect(this.comp).connect(this.master);
-      this.ambience = this.ctx.createGain();
-      this.ambience.gain.value = 0;
-      this.ambience.connect(this.master);
-
-      this.noise = this._makeNoise(2);
-      this._applyVolumes();
-      this._startWind();
-      this._buildRide();
-      // Spielsounds einmal berechnen (kurz nach dem Klick, damit nichts hängt)
+      this._setup(new AC());
+      // Spielsounds verteilt berechnen (kurz nach dem Klick, damit nichts hängt)
       setTimeout(() => this._renderSfx(), 30);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
 
+  /** Läuft Ton? (Im Test-Mitschnitt läuft ein OfflineAudioContext.) */
+  _live() {
+    return !!this.ctx && (this.ctx.state === 'running' || this.offline);
+  }
+
+  /**
+   * Für Tests (tools/testdriver/sound.js): alles in einen OfflineAudioContext
+   * rendern, Klänge sofort berechnet.
+   */
+  useOffline(ctx) {
+    this.offline = true;
+    this.ctx = null;
+    this.buffers = null;
+    this._setup(ctx);
+    const jobs = sfxJobs(ctx.sampleRate);
+    for (const j of jobs) j();
+    this._installSfx(jobs.result, ctx.sampleRate);
+  }
+
+  _setup(ctx) {
+    this.ctx = ctx;
+    this.master = this.ctx.createGain();
+    this.master.connect(this.ctx.destination);
+    this.sfx = this.ctx.createGain();
+    // Kompressor: Aufschläge haben Druck, ohne zu übersteuern
+    this.comp = this.ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -16;
+    this.comp.ratio.value = 4;
+    this.comp.attack.value = 0.004;
+    this.comp.release.value = 0.18;
+    // Unter ~35 Hz nur Dröhnen (frisst Lautstärke, auf Handy/Laptop unhörbar)
+    this.rumbleCut = this.ctx.createBiquadFilter();
+    this.rumbleCut.type = 'highpass';
+    this.rumbleCut.frequency.value = 35;
+    this.rumbleCut.Q.value = 0.6;
+    this.sfx.connect(this.rumbleCut).connect(this.comp).connect(this.master);
+    this.ambience = this.ctx.createGain();
+    this.ambience.gain.value = 0;
+    this.ambience.connect(this.master);
+    // Umgebung im Spiel (Publikum, Lift): eigener Weg, an der Lautstärke für Effekte
+    this.ambience2 = this.ctx.createGain();
+    this.ambience2.connect(this.sfx);
+
+    this.noise = this._makeNoise(2);
+    this._applyVolumes();
+    this._startWind();
+    this._buildRide();
+  }
+
+  /**
+   * Spielsounds verteilt berechnen: pro Schritt eine Variante, dazwischen
+   * bekommt der Browser Luft (kein Ruckeln beim ersten Klick).
+   */
   _renderSfx() {
-    if (this.buffers) return;
+    if (this.buffers || this._rendering) return;
+    this._rendering = true;
     const sr = this.ctx.sampleRate;
-    const { one, loops } = renderSfx(sr);
+    const jobs = sfxJobs(sr);
+    let k = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (k < jobs.length && performance.now() - t0 < 12) jobs[k++]();
+      if (k < jobs.length) { setTimeout(step, 0); return; }
+      this._installSfx(jobs.result, sr);
+    };
+    step();
+  }
+
+  _installSfx({ one, loops }, sr) {
     const toBuf = (arr) => {
       const b = this.ctx.createBuffer(1, arr.length, sr);
       b.getChannelData(0).set(arr);
@@ -58,7 +104,7 @@ class AudioEngine {
     };
     this.buffers = {};
     for (const [k, list] of Object.entries(one)) this.buffers[k] = list.map(toBuf);
-    // Dauerschleifen: Schnee unter den Ski und Grinden je Material
+    // Dauerschleifen: Schnee unter den Ski, Kanten, Grinden je Material, Umgebung
     this.loopGains = {};
     for (const [k, arr] of Object.entries(loops)) {
       const src = this.ctx.createBufferSource();
@@ -66,21 +112,35 @@ class AudioEngine {
       src.loop = true;
       const g = this.ctx.createGain();
       g.gain.value = 0;
-      let node = src;
+      // Jede Schleife bekommt einen Tiefpass: schneller = heller (mehr Reibung)
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 6000;
+      f.Q.value = 0.5;
+      let tail = src.connect(f);
       if (k === 'snow') {
-        this.snowFilter = this.ctx.createBiquadFilter();
-        this.snowFilter.type = 'lowpass';
-        this.snowFilter.frequency.value = 3000;
-        node = src.connect(this.snowFilter);
+        // Pistenrillen (Cord): die Ski laufen über Rillen im Abstand von
+        // ~2.5 cm – bei Tempo ein feines Brummen in der Lautstärke
+        const am = this.ctx.createGain();
+        am.gain.value = 1;
+        const osc = this.ctx.createOscillator();
+        osc.frequency.value = 200;
+        const depth = this.ctx.createGain();
+        depth.gain.value = 0;
+        osc.connect(depth).connect(am.gain);
+        osc.start();
+        tail = tail.connect(am);
+        this.cord = { osc, depth };
       }
-      node.connect(g).connect(this.sfx);
+      tail.connect(g).connect(k === 'crowd' || k === 'liftHum' ? this.ambience2 : this.sfx);
       src.start(0, Math.random() * 1.5);
-      this.loopGains[k] = { g, src };
+      this.loopGains[k] = { g, src, f };
     }
+    this.snowFilter = this.loopGains.snow.f;
   }
 
   /** Eine Variante eines berechneten Sounds abspielen (leicht verstimmt) */
-  _playBuf(name, gain = 1, rate = 1) {
+  _playBuf(name, gain = 1, rate = 1, panTo = null, exact = false, delay = 0) {
     const list = this.buffers && this.buffers[name];
     if (!list) return false;
     const src = this.ctx.createBufferSource();
@@ -90,19 +150,19 @@ class AudioEngine {
     if (list.length > 1 && i === this._last[name]) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
     this._last[name] = i;
     src.buffer = list[i];
-    src.playbackRate.value = rate * (0.92 + Math.random() * 0.16);
+    src.playbackRate.value = exact ? rate : rate * (0.92 + Math.random() * 0.16);
     // leicht andere Klangfarbe und Lautstärke bei jedem Mal
     const f = this.ctx.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.value = 5000 + Math.random() * 9000;
+    f.frequency.value = exact ? 18000 : 5000 + Math.random() * 9000;
     f.Q.value = 0.5;
     const g = this.ctx.createGain();
-    g.gain.value = gain * (0.85 + Math.random() * 0.25);
+    g.gain.value = gain * (exact ? 1 : 0.85 + Math.random() * 0.25);
     const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
     let node = src.connect(f).connect(g);
-    if (pan) { pan.pan.value = (Math.random() - 0.5) * 0.3; node = node.connect(pan); }
+    if (pan) { pan.pan.value = panTo ?? (Math.random() - 0.5) * 0.3; node = node.connect(pan); }
     node.connect(this.sfx);
-    src.start(this.ctx.currentTime + Math.random() * 0.008);
+    src.start(this.ctx.currentTime + delay + Math.random() * 0.008);
     return true;
   }
 
@@ -200,96 +260,128 @@ class AudioEngine {
     });
     this.spinPhase = 0;
     this._rideT = ctx.currentTime;
-    // alter Pfad (Fallback), bleibt stumm
-    this.rideWindFilter = ctx.createBiquadFilter();
-    this.rideWind = ctx.createGain();
-    this.rideWind.gain.value = 0;
-
-    // Ski auf Schnee: helles Zischen, stärker beim Carven/Rutschen
-    this.rideSkiFilter = ctx.createBiquadFilter();
-    this.rideSkiFilter.type = 'highpass';
-    this.rideSkiFilter.frequency.value = 2200;
-    this.rideSki = ctx.createGain();
-    this.rideSki.gain.value = 0;
-    loop().connect(this.rideSkiFilter).connect(this.rideSki).connect(this.sfx);
-
-    // Rail: metallisches Schleifen – Rauschen durch mehrere schmale Resonatoren
-    // (unharmonische Teiltöne eines Stahlrohrs), dazu ein rauhes Kratzen
-    this.grind = {};
-    const resonators = (freqs, q, gains) => {
-      const out = ctx.createGain();
-      out.gain.value = 0;
-      const src = loop();
-      freqs.forEach((f, i) => {
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = f;
-        bp.Q.value = q;
-        const g = ctx.createGain();
-        g.gain.value = gains[i];
-        src.connect(bp).connect(g).connect(out);
-      });
-      // unruhige Lautstärke (Rattern über Schweissnähte und Schnee)
-      const lfo = ctx.createOscillator();
-      lfo.type = 'sawtooth';
-      lfo.frequency.value = 13;
-      const depth = ctx.createGain();
-      depth.gain.value = 0.25;
-      const am = ctx.createGain();
-      am.gain.value = 0.75;
-      lfo.connect(depth).connect(am.gain);
-      lfo.start();
-      out.connect(am).connect(this.sfx);
-      return { out, lfo };
-    };
-    // Schmale Bandpässe lassen nur wenig vom Rauschen durch – daher kräftig verstärkt
-    this.grind.rail = resonators([1180, 2650, 4100, 6900], 10, [4.2, 2.2, 1.3, 0.6]);
-    this.grind.box = resonators([420, 780, 1500, 3200], 3, [3.2, 2.3, 1.3, 0.5]);
-    this.grind.tube = resonators([190, 380, 640, 1300], 6, [7.5, 4.2, 2.1, 0.8]);
+    this._prev = { grab: null, brake: 0, air: false };
   }
 
   /**
    * Pro Frame im Spiel aufrufen. state = null schaltet alles stumm (Pause, Menü).
-   * { speed (m/s), ground (bool), skid (0..1), rail ('rail'|'box'|null), air (bool) }
+   * {
+   *   speed (m/s), ground, air, rail ('rail'|'box'|'tube'|null),
+   *   skid (0..1, Ski quer), brake (0..1), edge (Aufkanten, -0.42..0.42),
+   *   deep (m neben der Piste, 0 = auf der Piste), butter (0..1 Druck),
+   *   grab (Name oder null), spin/flip (rad/s), crowd (0..1 Nähe Ziel),
+   *   lift (0..1 Nähe Liftlinie)
+   * }
    */
   ride(state) {
-    if (!this.ctx || !this.rideWind) return;
+    if (!this.ctx || !this.windCh) return;
     const t = this.ctx.currentTime;
-    const k = 0.06;
     const dt = Math.min(0.1, Math.max(0, t - this._rideT));
     this._rideT = t;
+    const L = this.loopGains;
     if (!state) {
       for (const W of this.windCh) { W.lowG.gain.setTargetAtTime(0, t, 0.15); W.highG.gain.setTargetAtTime(0, t, 0.15); }
-      this.rideSki.gain.setTargetAtTime(0, t, 0.1);
-      for (const g of Object.values(this.grind)) g.out.gain.setTargetAtTime(0, t, 0.08);
-      if (this.loopGains) for (const L of Object.values(this.loopGains)) L.g.gain.setTargetAtTime(0, t, 0.08);
+      if (L) for (const [k, X] of Object.entries(L)) if (k !== 'liftHum' || !this._liftRiding) X.g.gain.setTargetAtTime(0, t, 0.08);
+      this._prev.grab = null;
       return;
     }
     this._wind(state, dt, t);
-    const ski = state.ground ? Math.min(1, state.speed / 10) * (0.08 + state.skid * 0.45) : 0;
-    if (this.loopGains) {
-      // berechnete Schleifen statt Rauschfilter
-      this.rideSki.gain.setTargetAtTime(0, t, 0.04);
-      const snow = state.ground ? Math.min(1, state.speed / 12) * (0.28 + state.skid * 0.7) : 0;
-      this.loopGains.snow.g.gain.setTargetAtTime(snow, t, 0.05);
-      this.snowFilter.frequency.setTargetAtTime(1800 + state.skid * 3500 + Math.min(1, state.speed / 20) * 1500, t, k);
-      const amp = 0.45 + Math.min(1, state.speed / 12) * 0.4;
-      const rate = 0.85 + Math.min(1, state.speed / 14) * 0.3;
-      for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindBox'], ['tube', 'grindTube']]) {
-        const L = this.loopGains[name];
-        L.g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
-        L.src.playbackRate.setTargetAtTime(rate, t, 0.1);
-      }
-      for (const g of Object.values(this.grind)) g.out.gain.setTargetAtTime(0, t, 0.03);
-      return;
+    if (!L) return;
+
+    const v = state.speed;
+    const vN = Math.min(1, v / 14);                  // 0..1 bis ~50 km/h
+    const onSnow = state.ground ? 1 : 0;
+    const deep = onSnow * Math.min(1, (state.deep || 0) / 2.5);
+    const piste = onSnow * (1 - deep);
+    const skid = Math.min(1, Math.max(state.skid || 0, (state.brake || 0) * Math.min(1, v / 4)));
+    const carve = Math.min(1, Math.abs(state.edge || 0) / 0.3) * (1 - skid);
+    const butter = onSnow * (state.butter || 0);
+
+    // Gleiten: geradeaus ruhig, mit dem Tempo lauter und heller. Beim Carven
+    // und Rutschen übernimmt die Kante – das flache Gleiten tritt zurück.
+    const glide = piste * Math.pow(vN, 0.8) * (0.32 - carve * 0.14 - skid * 0.2);
+    L.snow.g.gain.setTargetAtTime(Math.max(0, glide), t, 0.05);
+    L.snow.f.frequency.setTargetAtTime(1400 + vN * 3600, t, 0.08);
+    L.snow.src.playbackRate.setTargetAtTime(0.85 + vN * 0.3, t, 0.15);
+    // Cord-Rillen: Brummen ~ Tempo / Rillenabstand, nur gerade auf der Piste
+    if (this.cord) {
+      this.cord.osc.frequency.setTargetAtTime(Math.min(600, Math.max(20, v / 0.025)), t, 0.05);
+      this.cord.depth.gain.setTargetAtTime(piste * 0.22 * (1 - carve) * (1 - skid) * Math.min(1, v / 4), t, 0.08);
     }
-    this.rideSki.gain.setTargetAtTime(ski, t, 0.04);
-    this.rideSkiFilter.frequency.setTargetAtTime(2400 - state.skid * 1400, t, k);
-    const amp = 0.35 + Math.min(1, state.speed / 12) * 0.3;
-    for (const [kind, g] of Object.entries(this.grind)) {
-      g.out.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
-      g.lfo.frequency.setTargetAtTime(6 + state.speed * 1.4, t, k);
+    // Carven: Kante schneidet, lauter je stärker die Kurve und je schneller
+    L.carve.g.gain.setTargetAtTime(piste * carve * Math.pow(vN, 0.9) * 0.8, t, 0.06);
+    L.carve.f.frequency.setTargetAtTime(2500 + vN * 5000, t, 0.08);
+    L.carve.src.playbackRate.setTargetAtTime(0.8 + vN * 0.4, t, 0.15);
+    // Rutschen/Bremsen: Ski quer – rau, lautester Fahrschnee-Klang
+    L.skid.g.gain.setTargetAtTime(onSnow * skid * Math.min(1, 0.25 + v / 9) * 0.75 * (1 - deep * 0.6), t, 0.035);
+    L.skid.f.frequency.setTargetAtTime(1800 + Math.min(1, v / 10) * 5000, t, 0.06);
+    // Tiefschnee: weich und dumpf, fast kein Zischen
+    L.deep.g.gain.setTargetAtTime(deep * Math.min(1, 0.2 + v / 8) * 0.6, t, 0.08);
+    L.deep.src.playbackRate.setTargetAtTime(0.8 + vN * 0.35, t, 0.2);
+    // Butter: Schaufel drückt in den Schnee
+    L.butter.g.gain.setTargetAtTime(butter * Math.min(1, 0.3 + v / 8) * 0.5, t, 0.05);
+    // Kleidung flattert: ab ~30 km/h, in der Luft deutlicher
+    const flut = Math.max(0, (v - 8) / 14);
+    L.flutter.g.gain.setTargetAtTime(Math.min(1, flut) * (state.air ? 0.32 : 0.14), t, 0.12);
+    L.flutter.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, flut) * 0.6, t, 0.2);
+    // Grinden je Material
+    const amp = 0.45 + Math.min(1, v / 12) * 0.4;
+    const rate = 0.85 + Math.min(1, v / 14) * 0.3;
+    for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindBox'], ['tube', 'grindTube']]) {
+      L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
+      L[name].src.playbackRate.setTargetAtTime(rate, t, 0.1);
     }
+    // Umgebung: Publikum im Zielbereich, Liftkabel in der Nähe
+    L.crowd.g.gain.setTargetAtTime((state.crowd || 0) * 0.32, t, 0.5);
+    if (!this._liftRiding) L.liftHum.g.gain.setTargetAtTime((state.lift || 0) * 0.18, t, 0.5);
+
+    // --- Einsätze, die aus dem Zustand entstehen ---
+    const P = this._prev;
+    // Griff an den Ski: kurzer Klaps, sobald ein Grab beginnt
+    if (state.air && state.grab && state.grab !== P.grab) this._playBuf('grab', 0.5);
+    P.grab = state.air ? state.grab : null;
+    // Abbremsen: die Kante greift, ein Schwall Schnee
+    const br = Math.max(state.brake || 0, skid);
+    if (onSnow && br > 0.55 && P.brake <= 0.55 && v > 5) this._playBuf('spray', 0.25 + Math.min(1, v / 14) * 0.4, 0.9 + Math.random() * 0.2);
+    P.brake = br;
+  }
+
+  /** Stockeinsatz (beim Anschieben): beide Spitzen fast gleichzeitig */
+  pole() {
+    if (!this._live()) return;
+    this._playBuf('pole', 0.38, 1, -0.35);
+    this._playBuf('pole', 0.32, 1.04, 0.35, false, 0.018 + Math.random() * 0.025);
+  }
+
+  /** Absprung vom Kicker: Ski lösen sich von der Kante */
+  takeoff(speed, popped) {
+    if (!this._live()) return;
+    const s = Math.min(1, speed / 16);
+    this._playBuf('lip', 0.25 + s * 0.45 + (popped ? 0.1 : 0), 1.05 - s * 0.1);
+  }
+
+  /** Sturz: Aufprall, danach klappern Ski und Stöcke */
+  crash() {
+    if (!this._live()) return;
+    if (!this._playBuf('crash', 0.9)) { this.play('crash'); return; }
+    this._playBuf('gear', 0.45, 1, null, false, 0.09 + Math.random() * 0.08);
+  }
+
+  /** Durchs Ziel: Signalhorn, das Publikum jubelt */
+  finishLine() {
+    if (!this._live()) return;
+    if (!this.buffers) { this.play('finish'); return; }
+    this._playBuf('horn', 0.5, 1, 0, true);
+    this._playBuf('cheer', 0.95, 1, 0, true, 0.12);
+  }
+
+  /** Im Sessellift: Kabel summt, an jeder Stütze rattern die Rollen */
+  liftRide(on, towerPass = false) {
+    if (!this.ctx || !this.loopGains) return;
+    const t = this.ctx.currentTime;
+    this._liftRiding = on;
+    this.loopGains.liftHum.g.gain.setTargetAtTime(on ? 0.16 : 0, t, 0.6);
+    if (on && towerPass) this._playBuf('liftTower', 0.5);
   }
 
   /** Fahrtwind pro Frame: Tempo, Böen (Zufallsbewegung je Ohr), Luft und Spins */
@@ -321,10 +413,12 @@ class AudioEngine {
    * Ski und knirschender Schnee aus vielen kleinen Körnern. Je härter, desto
    * lauter und tiefer.
    */
-  land(impact) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+  land(impact, deep = 0) {
+    if (!this._live()) return;
     const s = Math.min(1, impact / 12);
-    if (this._playBuf(s > 0.55 ? 'landHard' : 'landSoft', 0.45 + s * 0.55, 1.05 - s * 0.1)) return;
+    // im Tiefschnee: dumpfer und tiefer (Pulver schluckt die Höhen)
+    if (deep > 0.3) { if (this._playBuf('landSoft', 0.4 + s * 0.4, 0.78 - s * 0.08)) return; }
+    else if (this._playBuf(s > 0.55 ? 'landHard' : 'landSoft', 0.45 + s * 0.55, 1.05 - s * 0.1)) return;
     this._tone({ from: 95 - s * 25, to: 38, dur: 0.22 + s * 0.12, gain: 0.25 + s * 0.4 });
     this._noiseBurst({ dur: 0.16 + s * 0.12, gain: 0.25 + s * 0.35, type: 'lowpass', freq: 520, toFreq: 140, q: 0.7 });
     this._noiseBurst({ dur: 0.035, gain: 0.12 + s * 0.12, type: 'bandpass', freq: 2600, q: 1.5 }); // Ski klatschen
@@ -341,7 +435,7 @@ class AudioEngine {
 
   /** Aufsetzen auf Rail/Box/Tube: Klang je nach Material */
   hit(kind) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this._live()) return;
     if (this._playBuf(kind === 'rail' ? 'hitRail' : kind === 'tube' ? 'hitTube' : 'hitBox', 0.8)) return;
     if (kind === 'rail') {
       // Stahlrohr: unharmonische Teiltöne, klingen kurz nach
@@ -363,7 +457,7 @@ class AudioEngine {
 
   /** Absprung von der Rail: kurzes Abklacken, beim Stahl ein Nachklingen */
   railOff(kind) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this._live()) return;
     if (this.buffers) {
       this._playBuf('pop', 0.45);
       if (kind === 'rail') this._playBuf('hitRail', 0.18, 1.1);
@@ -378,7 +472,7 @@ class AudioEngine {
 
   /** Swap auf der Rail: Kratzen der Ski */
   swap(kind) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this._live()) return;
     if (this._playBuf(kind === 'rail' ? 'swapRail' : 'swapBox', 0.55, kind === 'tube' ? 0.7 : 1)) return;
     this._noiseBurst({ dur: 0.09, gain: 0.12, type: 'bandpass', freq: kind === 'rail' ? 3000 : 1200, toFreq: kind === 'rail' ? 1800 : 700, q: 3 });
   }
@@ -437,7 +531,7 @@ class AudioEngine {
   // --- UI-Sounds ---------------------------------------------------------
 
   play(name) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this._live()) return;
     switch (name) {
       case 'hover':
         // Trockenes "Tick" wie ein Drehkreuz am Lift

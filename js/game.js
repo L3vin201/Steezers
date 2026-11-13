@@ -242,15 +242,7 @@ export class Game {
     }
 
     // Fahrgeräusche folgen dem Fahrer
-    audio.ride({
-      speed: player.speed,
-      ground: player.state === 'ground',
-      skid: Math.max(player.skid, player.braking),
-      rail: player.state === 'rail' ? player.rail.kind : null,
-      air: player.state === 'air',
-      spin: player.state === 'air' ? player.spinVel : 0,
-      flip: player.state === 'air' ? player.flipVel : 0,
-    });
+    audio.ride(this._soundState(player, dt));
 
     stats.frame(dt, player);
     for (const e of player.events) {
@@ -276,7 +268,6 @@ export class Game {
       if (f.type === 'trick') audio.play('trick');
       else if (f.type === 'bank' && f.count > 1) audio.play('bank');
       else if (f.type === 'fail') audio.play('fail');
-      else if (f.type === 'finish') audio.play('finish');
     }
     this.tricks.feed.length = 0;
 
@@ -356,6 +347,15 @@ export class Game {
     const u = 0.04 + 0.93 * (k * k * (3 - 2 * k));
     // Die ganze Bahn läuft mit: der Spieler sitzt in einem der Sessel
     lift.setRide(u);
+    // Ton: Kabel summt, an jeder Stütze rattern die Rollen
+    // (Stützen nur grob über die Strecke verteilt; nicht öfter als alle 3 s)
+    const nPosts = (lift.debug && lift.debug.posts.length) || 8;
+    const seg = Math.floor(u * (nPosts - 1) + 0.5);
+    this._liftClack = (this._liftClack || 0) - dt;
+    const pass = this._liftSeg !== undefined && seg !== this._liftSeg && this._liftClack <= 0;
+    if (pass) this._liftClack = 3;
+    audio.liftRide(true, pass);
+    this._liftSeg = seg;
     const fr = lift.frameAt(u);
     const grip = (this._tmpGrip || (this._tmpGrip = new THREE.Vector3())).copy(fr.pos);
     this.liftChair.position.copy(grip);
@@ -419,6 +419,8 @@ export class Game {
       this.liftChair = null;
     }
     if (this.park.lift) this.park.lift.setRide(null);
+    this._liftSeg = undefined;
+    audio.liftRide(false);
     this.hud.hideLiftCard();
     this.hud.hideLiftSkip();
   }
@@ -433,6 +435,63 @@ export class Game {
     });
   }
 
+  /** Was gerade unter und um den Fahrer passiert – für die Fahrgeräusche */
+  _soundState(player, dt) {
+    const ground = player.state === 'ground';
+    const d = player.d;
+    // Tiefschnee: wie weit neben der Piste
+    const deep = Math.max(0, Math.abs(player.pos.x - this.park.centerX(d)) - this.park.halfAt(d));
+    // Stockeinsatz: der Schub beginnt bei poleT ≈ 0.4
+    const pt = player.poling ? player.poleT : 0;
+    if (ground && player.poling && this._poleT < 0.4 && pt >= 0.4) audio.pole();
+    this._poleT = pt;
+    // Umgebung: Publikum ab ~150 m vor dem Ziel, Liftkabel in der Nähe
+    const crowd = THREE.MathUtils.smoothstep(d, LINE.finish - 160, LINE.finish - 10);
+    this._liftNearT = (this._liftNearT || 0) - dt;
+    if (this._liftNearT <= 0) {
+      this._liftNearT = 0.3;
+      this._liftNear = this._liftDistance(player.pos.x, d);
+    }
+    const B = player.butter;
+    return {
+      speed: player.speed,
+      ground,
+      skid: player.skid,
+      brake: player.braking,
+      edge: player.edge,
+      deep,
+      butter: B ? Math.min(1, B.press || 0) : 0,
+      grab: player.state === 'air' ? player.grab : null,
+      rail: player.state === 'rail' ? player.rail.kind : null,
+      air: player.state === 'air',
+      spin: player.state === 'air' ? player.spinVel : 0,
+      flip: player.state === 'air' ? player.flipVel : 0,
+      crowd,
+      lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
+    };
+  }
+
+  _deepNow() {
+    const p = this.player;
+    return Math.max(0, Math.abs(p.pos.x - this.park.centerX(p.d)) - this.park.halfAt(p.d));
+  }
+
+  /** Abstand (m) zur Liftlinie (Seil zwischen den Stützen) */
+  _liftDistance(x, d) {
+    const posts = this.park.lift && this.park.lift.debug && this.park.lift.debug.posts;
+    if (!posts || posts.length < 2) return 1e9;
+    let best = 1e9;
+    for (let i = 0; i < posts.length - 1; i++) {
+      const a = posts[i].p;
+      const b = posts[i + 1].p;
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const t = Math.min(1, Math.max(0, ((x - a.x) * abx + (d - a.y) * aby) / (abx * abx + aby * aby || 1)));
+      best = Math.min(best, Math.hypot(a.x + abx * t - x, a.y + aby * t - d));
+    }
+    return best;
+  }
+
   _onEvent(e) {
     this.tricks.onEvent(e);
     switch (e.type) {
@@ -440,7 +499,7 @@ export class Game {
         this.hud.setCrashReason(CRASH_TEXT[e.reason] || 'Crash');
         this.spray.burst(this.player.pos, this.player.vel, 10);
         this.chase.shake(0.6);
-        audio.play('crash');
+        audio.crash();
         break;
       case 'crashHit':
         // Körper prallt beim Sturz auf: Schnee spritzt, kurzer Ruck
@@ -457,10 +516,22 @@ export class Game {
         // satte Landung: immer ein spürbarer Ruck, mehr bei hartem Aufkommen
         this.chase.shake(Math.min(0.6, 0.12 + (e.impact || 0) / 22));
         this.chase.dip(0.08 + (e.impact || 0) * 0.045);
-        audio.land(e.impact || 4);
+        audio.land(e.impact || 4, this._deepNow());
         break;
       case 'pop':
         audio.play('pop');
+        break;
+      case 'takeoff':
+        audio.takeoff(this.player.speed, e.popped);
+        break;
+      case 'railHop':
+        audio.play('pop');
+        break;
+      case 'railHopLand':
+        audio.hit(e.kind);
+        break;
+      case 'finish':
+        audio.finishLine();
         break;
       case 'railOn':
         audio.hit(e.kind);

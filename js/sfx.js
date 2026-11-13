@@ -137,6 +137,53 @@ function makeDSP(sr, seed) {
       }
       return x;
     },
+    /**
+     * Menschenmenge: jede Stimme ist eine Pulsfolge (Stimmbänder, f0 mit
+     * Zittern und Gleiten), gruppiert nach Vokal und durch dessen Formanten
+     * gefiltert. env(v, t) gibt die Lautstärke der Stimme v zur Zeit t.
+     */
+    voices(sec, count, env, { low = 110, high = 320, glide = 0 } = {}) {
+      const VOW = [   // Formanten (Hz) und Gewichte: a, ä/e, o, ei
+        [[800, 6, 1], [1250, 8, 0.6], [2600, 10, 0.25]],
+        [[550, 6, 1], [1800, 9, 0.6], [2600, 10, 0.3]],
+        [[500, 6, 1], [900, 7, 0.7], [2500, 10, 0.2]],
+        [[650, 6, 1], [1550, 9, 0.6], [2700, 10, 0.25]],
+      ];
+      const groups = VOW.map(() => D.buf(sec));
+      for (let v = 0; v < count; v++) {
+        const g = groups[v % groups.length];
+        const f0 = low * Math.pow(high / low, r());
+        const vib = 4 + r() * 3;
+        const vph = r() * 6;
+        const gl = (r() - 0.3) * glide;
+        let ph = r();
+        let inc = 0;
+        let e = 0;
+        for (let i = 0; i < g.length; i++) {
+          if ((i & 63) === 0) {                       // Hüllkurve/Tonhöhe alle 64 Samples
+            const t = i / sr;
+            e = env(v, t);
+            inc = f0 * (1 + 0.025 * Math.sin(t * vib + vph) + gl * t) / sr;
+          }
+          if (e <= 0.001) continue;
+          ph += inc;
+          if (ph >= 1) { ph -= 1 + (r() - 0.5) * 0.04; g[i] += e; }   // Stimmbandpuls mit Zittern
+        }
+      }
+      const outv = D.buf(sec);
+      VOW.forEach((formants, k) => {
+        const src = D.lp(groups[k], 3000);           // Pulse weich (Stimmlippen)
+        for (const [f, q, w] of formants) D.add(outv, D.bp(Float32Array.from(src), f, q), w);
+      });
+      // Atem: etwas Rauschen im Gemisch
+      D.norm(outv);
+      // Atem und Zischlaute: wenig Rauschen, das der Stimmen-Lautstärke folgt
+      const br = D.lp(D.hp(D.noiseEnv(sec, 0.001, 99), 500), 3500);
+      let ev = 0;
+      for (let i = 0; i < br.length; i++) { ev = Math.max(Math.abs(outv[i]), ev * 0.9995); br[i] *= ev; }
+      D.add(outv, D.norm(br), 0.12);
+      return outv;
+    },
     /** Schleife: Ende mit dem Anfang überblenden (nahtlos) */
     loopify(x, cross = 0.12) {
       const F = Math.round(cross * sr);
@@ -160,8 +207,23 @@ const PIPE = [1, 2.76, 5.4, 8.93, 13.34, 18.64];
  * Rückgabe: { name: [Float32Array, …] } (Varianten) und Schleifen.
  */
 export function renderSfx(sr) {
+  const jobs = sfxJobs(sr);
+  for (const j of jobs) j();
+  return jobs.result;
+}
+
+/**
+ * Dieselben Sounds als einzelne Arbeitsschritte (je eine Variante/Schleife),
+ * damit der Browser sie verteilt berechnen kann, ohne zu ruckeln.
+ * Nach allen Schritten liegt das Ergebnis in jobs.result.
+ */
+export function sfxJobs(sr) {
   const out = {};
-  const variants = (name, n, fn) => { out[name] = Array.from({ length: n }, (_, i) => fn(makeDSP(sr, name.length * 1000 + i * 77 + 1), i)); };
+  const jobs = [];
+  const variants = (name, n, fn) => {
+    out[name] = [];
+    for (let i = 0; i < n; i++) jobs.push(() => { out[name][i] = fn(makeDSP(sr, name.length * 1000 + i * 77 + 1), i); });
+  };
 
   // --- Landung: dumpfer Schlag in den Schnee + Knirschen + Ski-Klatschen ----
   for (const [name, hard] of [['landSoft', 0], ['landHard', 1]]) {
@@ -202,22 +264,23 @@ export function renderSfx(sr) {
     const len = 0.35;
     const f0 = 150 + D.r() * 40;
     const exc = D.noiseEnv(len, 0.0004, 0.004);
-    const ring = D.modal(exc, [[f0, 0.06, 1], [f0 * 1.63, 0.045, 0.7], [f0 * 2.47, 0.03, 0.5], [f0 * 3.9, 0.02, 0.35], [f0 * 6.1, 0.012, 0.25]]);
+    const ring = D.norm(D.modal(exc, [[f0, 0.06, 1], [f0 * 1.63, 0.045, 0.7], [f0 * 2.47, 0.03, 0.5], [f0 * 3.9, 0.02, 0.35], [f0 * 6.1, 0.012, 0.25]]));
     const x = D.buf(len);
     D.add(x, ring, 1);
-    D.add(x, D.bp(D.noiseEnv(0.06, 0.0003, 0.006), 1500, 0.8), 0.45); // Kunststoff-Klack
-    D.add(x, D.lp(D.noiseEnv(0.15, 0.001, 0.025), 250), 2.4);
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.06, 0.0003, 0.006), 1500, 0.8)), 0.35); // Kunststoff-Klack
+    D.add(x, D.norm(D.lp(D.noiseEnv(0.15, 0.001, 0.025), 250)), 0.6);
     return D.finish(x, 0.9, 0.04);
   });
   variants('hitTube', 4, (D) => {
     const len = 0.6;
     const f0 = 115 + D.r() * 25;
     const exc = D.noiseEnv(len, 0.0006, 0.005);
-    const ring = D.modal(exc, [[f0, 0.22, 1], [f0 * 2.01, 0.14, 0.55], [f0 * 3.02, 0.09, 0.35], [f0 * 4.1, 0.06, 0.2]]);
+    // hohles Rohr: Luftsäule + Wand, tief und rund
+    const ring = D.norm(D.modal(exc, [[f0, 0.22, 1], [f0 * 2.01, 0.14, 0.55], [f0 * 3.02, 0.09, 0.35], [f0 * 4.1, 0.06, 0.2]]));
     const x = D.buf(len);
     D.add(x, ring, 1);
-    D.add(x, D.lp(D.noiseEnv(0.18, 0.002, 0.03), 400), 1.6);
-    D.add(x, D.bp(D.noiseEnv(0.04, 0.0003, 0.005), 1100, 1), 0.25);
+    D.add(x, D.norm(D.lp(D.noiseEnv(0.18, 0.002, 0.03), 400)), 0.45);
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.04, 0.0003, 0.005), 1100, 1)), 0.12);
     return D.finish(x, 0.9, 0.06);
   });
 
@@ -234,8 +297,9 @@ export function renderSfx(sr) {
       let x;
       if (kind === 'rail') {
         const f0 = 420 + D.r() * 60;
-        x = D.norm(D.modal(exc, PIPE.slice(0, 5).map((m, i) => [f0 * m, 0.05 / (1 + i * 0.3), 1 / (1 + i * 0.3)])));
-        D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(len, 0.03, 0.06), 2500), 6000)), 0.12);
+        // Kante kreischt über den Stahl: höhere Moden stärker, dazu Schaben
+        x = D.norm(D.modal(exc, PIPE.slice(0, 5).map((m, i) => [f0 * m, 0.05 / (1 + i * 0.3), 0.4 + i * 0.35])));
+        D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(len, 0.03, 0.06), 2500), 7000)), 0.45);
       } else {
         x = D.bp(D.lp(exc.map((v) => v + (D.r() - 0.5) * 0.3), 3000), 900, 0.7);
       }
@@ -246,11 +310,12 @@ export function renderSfx(sr) {
   // --- Absprung (Pop): Ski klacken, kurzer Luftzug ---------------------------
   variants('pop', 5, (D) => {
     const x = D.buf(0.3);
-    const fp = 2300 + D.r() * 700;
-    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.005), fp, 1.4), 0.9);
-    D.add(x, D.bp(D.noiseEnv(0.05, 0.0003, 0.004), fp * (1.12 + D.r() * 0.15), 1.4), 0.6 + D.r() * 0.3, 0.018 + D.r() * 0.015);
-    D.add(x, D.lp(D.hp(D.noiseEnv(0.3, 0.04, 0.07), 500), 2500), 0.35); // Schnee stäubt
-    D.add(x, D.lp(D.noiseEnv(0.1, 0.001, 0.02), 200), 1.2);
+    // Skienden schnappen vom Schnee: gedämpfter Klack (Holzkern), nicht hell
+    const fp = 1150 + D.r() * 400;
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0003, 0.005), fp, 1.4)), 0.55);
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0003, 0.004), fp * (1.12 + D.r() * 0.15), 1.4)), 0.35 + D.r() * 0.2, 0.018 + D.r() * 0.015);
+    D.add(x, D.norm(D.lp(D.hp(D.noiseEnv(0.3, 0.04, 0.07), 500), 2500)), 0.18); // Schnee stäubt
+    D.add(x, D.norm(D.lp2(D.noiseEnv(0.1, 0.001, 0.02), 200)), 0.8);       // Beine drücken ab
     return D.finish(x, 0.7, 0.05);
   });
 
@@ -267,9 +332,140 @@ export function renderSfx(sr) {
     return D.finish(x, 0.95, 0.15);
   });
 
+  // --- Stockeinsatz: Alu-Spitze sticht in harten Schnee ---------------------
+  // kurzer, heller Stich (Metall), kleines Knirschen, kaum Körper
+  variants('pole', 5, (D) => {
+    const x = D.buf(0.22);
+    const f = 2900 + D.r() * 900;
+    D.add(x, D.norm(D.modal(D.noiseEnv(0.22, 0.0002, 0.0008), [[f, 0.012, 1], [f * 2.7, 0.008, 0.5]])), 0.15);
+    D.add(x, D.lp2(D.hp(D.crackles(0.22, 40, 0.05, 0.002, 0.8), 1500), 7000), 0.8);
+    D.add(x, D.lp(D.noiseEnv(0.08, 0.001, 0.012), 400), 0.6);
+    return D.finish(x, 0.6, 0.03);
+  });
+
+  // --- Kante greift beim Abbremsen: kurzer Schwall Schnee (Einsatz des Stopps)
+  variants('spray', 4, (D) => {
+    const len = 0.32;
+    const x = D.lp2(D.hp(D.noiseEnv(len, 0.04, 0.07), 600), 4200);
+    D.add(x, D.lp2(D.hp(D.crackles(len, 60, 0.18, 0.02, 0.7), 1200), 6000), 0.5);
+    return D.finish(x, 0.5, 0.06);
+  });
+
+  // --- Grab: Handschuh schlägt auf den Ski (dumpfer Klaps + Stoffrascheln) ---
+  variants('grab', 5, (D) => {
+    const x = D.buf(0.25);
+    // Handschuh auf Ski-Oberfläche: gedämpfter Kunststoff-Klaps
+    const f0 = 380 + D.r() * 140;
+    D.add(x, D.norm(D.modal(D.noiseEnv(0.25, 0.0004, 0.003), [[f0, 0.035, 1], [f0 * 1.9, 0.02, 0.5], [f0 * 3.3, 0.012, 0.3]])), 0.7);
+    D.add(x, D.lp(D.noiseEnv(0.1, 0.0005, 0.012), 900), 0.9);
+    // Jacke/Hose rascheln, wenn der Körper sich zusammenzieht
+    D.add(x, D.lp2(D.hp(D.noiseEnv(0.25, 0.02, 0.06, 0.01), 1500), 6000), 0.25);
+    return D.finish(x, 0.55, 0.04);
+  });
+
+  // --- Absprung von der Kicker-Kante: Ski lösen sich, Schnee stäubt weg -----
+  variants('lip', 4, (D) => {
+    const len = 0.55;
+    const x = D.buf(len);
+    // kurzes Abreissen am Kantenrand
+    D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(len, 0.002, 0.05), 400), 3000)), 0.5);
+    // Schneestaub fliegt weg (weiches Zischen, ausklingend)
+    D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(len, 0.03, 0.18, 0.02), 1500), 5000)), 0.12);
+    D.add(x, D.norm(D.lp2(D.hp(D.crackles(len, 140, 0.12, 0.0, 0.8), 900), 5000)), 0.25);
+    // dumpfer Druck aus den Beinen und die Ski entlasten
+    D.add(x, D.norm(D.lp2(D.noiseEnv(0.14, 0.002, 0.035), 180)), 0.9);
+    return D.finish(x, 0.75, 0.08);
+  });
+
+  // --- Ausrüstung beim Sturz: Ski klappern, Stöcke rasseln ------------------
+  variants('gear', 4, (D) => {
+    const len = 1.2;
+    const x = D.buf(len);
+    const knocks = 5 + Math.floor(D.r() * 4);
+    for (let k = 0; k < knocks; k++) {
+      const t = 0.05 + D.r() * 0.75;
+      const f0 = 260 + D.r() * 260;   // Ski (Holzkern/Kunststoff): hohler Klack
+      D.add(x, D.norm(D.modal(D.noiseEnv(0.25, 0.0003, 0.002), [[f0, 0.05, 1], [f0 * 2.3, 0.03, 0.6], [f0 * 4.1, 0.015, 0.3]])), 0.55 * (1 - t * 0.6), t);
+      if (D.r() < 0.5) {   // Alu-Stock klingt hell
+        const fp = 1700 + D.r() * 700;
+        D.add(x, D.norm(D.modal(D.noiseEnv(0.3, 0.0002, 0.0008), [[fp, 0.12, 1], [fp * 2.76, 0.06, 0.5]])), 0.22 * (1 - t * 0.6), t + 0.02);
+      }
+    }
+    return D.finish(x, 0.6, 0.15);
+  });
+
+  // --- Ziel: Publikum jubelt (viele Stimmen, Pfiffe, Klatschen) -------------
+  variants('cheer', 2, (D) => {
+    const len = 3.2;
+    const x = D.buf(len);
+    // Stimmen: ein "Jaaa!" aus vielen Kehlen – setzt versetzt ein, schwillt
+    // an, klingt ab; die Tonhöhe steigt beim Rufen leicht an
+    const on = [];
+    const dec = [];
+    for (let v = 0; v < 40; v++) { on.push(0.05 + D.r() * 0.5); dec.push(0.8 + D.r() * 1.4); }
+    const crowd = D.voices(len, 40, (v, t) => {
+      const u = t - on[v];
+      if (u < 0) return 0;
+      return Math.min(1, u / 0.12) * Math.exp(-u / dec[v]);
+    }, { low: 150, high: 420, glide: 0.25 });
+    D.add(x, D.norm(crowd), 1);
+    // Klatschen: viele kurze Impulse
+    for (let k = 0; k < 220; k++) {
+      const t = 0.1 + Math.pow(D.r(), 1.4) * 2.6;
+      D.add(x, D.bp(D.noiseEnv(0.03, 0.0003, 0.004), 1600 + D.r() * 1200, 1.2), 0.14 * Math.exp(-(t - 0.1) / 1.6), t);
+    }
+    // ein, zwei Pfiffe
+    for (let w = 0; w < 2; w++) {
+      const t0 = 0.3 + D.r() * 1.2;
+      const f = 2200 + D.r() * 600;
+      const n = Math.round(0.45 * sr);
+      const s0 = Math.round(t0 * sr);
+      let wph = 0;
+      for (let i = 0; i < n && s0 + i < x.length; i++) {
+        const tt = i / sr;
+        const u = i / n;
+        const ff = f * (0.88 + 0.12 * Math.min(1, u * 5) - 0.18 * Math.max(0, u - 0.75) * 4);
+        wph += ff / sr;
+        const env = Math.min(1, u * 12) * Math.min(1, (1 - u) * 6);
+        x[s0 + i] += (Math.sin(2 * Math.PI * wph) + (D.r() - 0.5) * 0.15) * env * 0.05;
+      }
+    }
+    return D.finish(D.lp(D.hp(x, 180), 6000), 0.85, 0.6);
+  });
+
+  // --- Zielhorn: kurzes Signalhorn ----------------------------------------
+  variants('horn', 1, (D) => {
+    const len = 0.9;
+    const x = D.buf(len);
+    for (const [f, g] of [[440, 1], [554, 0.8], [660, 0.6]]) {
+      for (let i = 0; i < x.length; i++) {
+        const t = i / sr;
+        const env = Math.min(1, t / 0.03) * (t > 0.7 ? Math.max(0, 1 - (t - 0.7) / 0.2) : 1);
+        let s = 0;
+        for (let h = 1; h <= 6; h++) s += Math.sin(2 * Math.PI * f * h * t) / h;   // sägezahnähnlich, wie Druckluft
+        x[i] += s * env * g * 0.15;
+      }
+    }
+    return D.finish(D.lp(x, 3000), 0.55, 0.05);
+  });
+
+  // --- Lift: Rollen an der Stütze (Kabel rattert über die Rollenbatterie) -----
+  variants('liftTower', 3, (D) => {
+    const len = 1.1;
+    const x = D.buf(len);
+    const rolls = 8 + Math.floor(D.r() * 3);
+    for (let k = 0; k < rolls; k++) {
+      const t = 0.05 + k * (0.075 + D.r() * 0.01);
+      const f0 = 180 + D.r() * 40;
+      D.add(x, D.norm(D.modal(D.noiseEnv(0.2, 0.0003, 0.002), [[f0, 0.06, 1], [f0 * 2.6, 0.03, 0.5], [f0 * 5.2, 0.015, 0.25]])), 0.5 * Math.sin(Math.PI * (k + 0.5) / rolls), t);
+    }
+    D.add(x, D.lp(D.noiseEnv(len, 0.1, 0.4), 220), 0.6);
+    return D.finish(x, 0.55, 0.15);
+  });
+
   // --- Schleifen ---------------------------------------------------------------
   const loops = {};
-  const loop = (name, sec, fn) => { loops[name] = fn(makeDSP(sr, name.length * 31 + 7), sec); };
+  const loop = (name, sec, fn) => { jobs.push(() => { loops[name] = fn(makeDSP(sr, name.length * 31 + 7), sec); }); };
 
   // Grinden auf Stahl: Haften und Rutschen (unregelmässige Impulse) regen die
   // Rohrmoden an; dazu helles Kratzen, leicht pulsierend
@@ -302,8 +498,8 @@ export function renderSfx(sr) {
   loop('grindTube', 2.2, (D, sec) => {
     const exc = D.buf(sec + 0.12);
     for (let i = 0; i < exc.length; i += 60 + Math.floor(D.r() * 260)) exc[i] = (D.r() - 0.5) * 1.5;
-    const x = D.modal(exc, [[120, 0.12, 1], [242, 0.08, 0.6], [365, 0.06, 0.35], [500, 0.04, 0.2]]);
-    D.add(x, D.lp(D.bp(D.noiseEnv(sec + 0.12, 0.001, 99), 900, 0.7), 2500), 0.15);
+    const x = D.norm(D.modal(exc, [[120, 0.12, 1], [242, 0.08, 0.6], [365, 0.06, 0.35], [500, 0.04, 0.2]]));
+    D.add(x, D.norm(D.lp(D.bp(D.noiseEnv(sec + 0.12, 0.001, 99), 900, 0.7), 2500)), 0.18);
     return D.finish(D.loopify(x), 0.65, 0);
   });
   // Ski auf Schnee: breites Rauschen mit feinem Knistern (Kristalle)
@@ -321,5 +517,102 @@ export function renderSfx(sr) {
     return D.finish(D.loopify(x), 0.6, 0);
   });
 
-  return { one: out, loops };
+  // Carven: die Kante schneidet – gerichtetes, dichtes Zischen mit feinem
+  // Rattern (Ski-Vibration ~ 60–120 Hz), heller als Gleiten
+  loop('carve', 2.0, (D, sec) => {
+    const n = D.noiseEnv(sec + 0.12, 0.001, 99);
+    const x = D.lp2(D.bp(n, 2100, 0.9), 7000);
+    const rumble = D.lp2(D.noiseEnv(sec + 0.12, 0.001, 99), 140);
+    D.add(x, rumble, 2.2);
+    const cr = D.buf(sec + 0.12);
+    for (let k = 0; k < (sec + 0.12) * 600; k++) {
+      const s0 = Math.floor(D.r() * cr.length);
+      const len = 4 + Math.floor(D.r() * 18);
+      const a = 0.4 + D.r();
+      for (let i = 0; i < len && s0 + i < cr.length; i++) cr[s0 + i] += (D.r() * 2 - 1) * a * (1 - i / len);
+    }
+    D.add(x, D.lp2(D.hp(cr, 2500), 9000), 0.25);
+    return D.finish(D.loopify(x), 0.6, 0);
+  });
+  // Rutschen/Bremsen: Kante kratzt quer, Eis- und Schneebrocken fliegen weg –
+  // breit, rau, mit unregelmässigem Rattern (Haften und Gleiten der Kante)
+  loop('skid', 2.0, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 180), 3800);
+    // Rattern 18–32 Hz: Lautstärke springt unregelmässig
+    let ph = 0;
+    for (let i = 0; i < x.length; i++) {
+      ph += 2 * Math.PI * (18 + 14 * (0.5 + 0.5 * Math.sin(i / sr * 1.7))) / sr;
+      x[i] *= 0.65 + 0.35 * Math.max(0, Math.sin(ph)) ** 2;
+    }
+    // Brocken: viele kräftige Körner
+    const ch = D.buf(L);
+    for (let k = 0; k < L * 1400; k++) {
+      const s0 = Math.floor(D.r() * ch.length);
+      const len = 10 + Math.floor(D.r() * 60);
+      const a = 0.3 + D.r() * 1.2;
+      for (let i = 0; i < len && s0 + i < ch.length; i++) ch[s0 + i] += (D.r() * 2 - 1) * a * (1 - i / len);
+    }
+    D.add(x, D.lp2(D.hp(ch, 700), 5000), 0.35);
+    D.add(x, D.lp2(D.noiseEnv(L, 0.001, 99), 220), 3.0);   // Körper
+    return D.finish(D.loopify(x), 0.7, 0);
+  });
+  // Tiefschnee neben der Piste: weich, dumpf, "whumpf"-artig wogend
+  loop('deep', 2.4, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.lp2(D.noiseEnv(L, 0.001, 99), 700);
+    for (let i = 0; i < x.length; i++) x[i] *= 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 1.25) ** 2;
+    D.add(x, D.lp2(D.hp(D.crackles(L, 300, L, 0, 0.4), 600), 2500), 0.12);
+    return D.finish(D.loopify(x), 0.6, 0);
+  });
+  // Butter: Schaufel/Ende presst Schnee – gedrücktes Quietschen und Schieben
+  loop('butter', 2.0, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 300), 3200);
+    // Quietschen kalter Schnee: kurze, tonal gefärbte Körner um 1–2 kHz
+    const sq = D.buf(L);
+    for (let i = 0; i < sq.length; i += 300 + Math.floor(D.r() * 900)) sq[i] = (D.r() - 0.5) * 2;
+    D.add(x, D.norm(D.modal(sq, [[1250, 0.012, 1], [1900, 0.009, 0.6], [2600, 0.006, 0.3]])), 0.35);
+    return D.finish(D.loopify(x), 0.55, 0);
+  });
+  // Jacke flattert im Fahrtwind (in der Luft und bei hohem Tempo)
+  loop('flutter', 2.0, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 120), 1100);
+    let ph = 0;
+    for (let i = 0; i < x.length; i++) {
+      const f = 9 + 5 * Math.sin(i / sr * 0.9) + 3 * Math.sin(i / sr * 2.3);
+      ph += 2 * Math.PI * f / sr;
+      x[i] *= 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(ph)), 6);
+    }
+    return D.finish(D.loopify(x), 0.6, 0);
+  });
+  // Publikum in der Ferne: Gemurmel mit gelegentlichem Aufjohlen
+  loop('crowd', 4.0, (D, sec) => {
+    const L = sec + 0.12;
+    // Leute reden durcheinander: Silben (an/aus), Sätze mit Pausen
+    const rate = [];
+    const off = [];
+    const talk = [];
+    for (let v = 0; v < 24; v++) { rate.push(3 + D.r() * 3); off.push(D.r() * 10); talk.push(1.5 + D.r() * 3); }
+    const x = D.voices(L, 24, (v, t) => {
+      const sentence = Math.sin((t + off[v]) * Math.PI / talk[v]) > -0.3 ? 1 : 0;
+      return sentence * Math.max(0, Math.sin((t + off[v]) * rate[v] * Math.PI)) ** 2;
+    }, { low: 100, high: 260 });
+    // Entfernung: Höhen weg, etwas Hall-Brei
+    return D.finish(D.loopify(D.lp2(D.hp(x, 180), 2600), 0.3), 0.6, 0);
+  });
+  // Sessellift: Kabel summt, Sitz knarzt leicht
+  loop('liftHum', 3.0, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.lp2(D.noiseEnv(L, 0.001, 99), 160);
+    for (let i = 0; i < x.length; i++) {
+      const t = i / sr;
+      x[i] += Math.sin(2 * Math.PI * 58 * t) * 0.15 + Math.sin(2 * Math.PI * 116 * t) * 0.05;
+    }
+    return D.finish(D.loopify(x), 0.5, 0);
+  });
+
+  jobs.result = { one: out, loops };
+  return jobs;
 }

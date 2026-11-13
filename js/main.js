@@ -888,7 +888,7 @@ async function boot() {
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings, camera, menu, party, renderer, scene, selectLine: (id) => selectLine(id) };
+  window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id) };
   setMenuLook(true);
 }
 
