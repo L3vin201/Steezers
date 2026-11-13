@@ -450,7 +450,7 @@ async function boot() {
   game.replay.exporter = vexport;
 
   // Party: die anderen Fahrer im Park + Live-Board im HUD
-  const remotes = new RemoteRiders(scene);
+  const remotes = new RemoteRiders(scene, renderer, camera);
   const board = new PartyBoard(document.getElementById('hud-party'), () => party.active && party.members.some((m) => m.id !== party.myId && m.park && m.park === party.myPark));
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)

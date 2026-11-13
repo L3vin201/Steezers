@@ -52,14 +52,18 @@ const _q0 = new THREE.Quaternion();
 
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
-// Abspiel-Verzögerung: Haltungen kommen gebündelt (alle ~0.6 s) – so ist immer
-// das nächste Bild schon da und die Bewegung bleibt flüssig
-const PLAY_DELAY = 850;
+// Abspiel-Verzögerung pro Fahrer: so viel, wie ein Paket umfasst plus das
+// gemessene Wackeln der Verbindung (dann ist das nächste Bild fast immer da).
+// Ändert sich weich (Abspieltempo ±15 %), damit nichts springt.
+const DELAY_MIN = 180;
+const DELAY_MAX = 900;
+const DELAY_PAD = 70;
+const EXTRAPOLATE = 250;  // ms: fehlt ein Paket, so lange weiterrutschen lassen
 const _v = new THREE.Vector3();
 
 /** Ein anderer Fahrer: Modell, Namensschild, geglättete Werte */
 class Remote {
-  constructor(scene, member) {
+  constructor(scene, member, renderer = null, camera = null) {
     this.id = member.id;
     this.outfitKey = '';
     this.rig = buildRider(resolveOutfit(member.outfit));
@@ -76,37 +80,67 @@ class Remote {
       }
       if (o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.5;
     });
+    // Pause = halbdurchsichtig: dafür eigene Kopien der Materialien, einmal
+    // vorkompiliert. Umschalten tauscht nur das Material (vorher wurde
+    // transparent umgestellt → Shader neu kompilieren → spürbares Ruckeln).
+    this.swaps = [];
+    const ghostOf = new Map();
+    const ghost = (m) => {
+      if (!ghostOf.has(m)) {
+        const g = m.clone();
+        g.onBeforeCompile = m.onBeforeCompile;
+        g.customProgramCacheKey = m.customProgramCacheKey;
+        g.transparent = true;
+        g.opacity = 0.32;
+        g.depthWrite = false;
+        ghostOf.set(m, g);
+      }
+      return ghostOf.get(m);
+    };
+    this.rig.root.traverse((o) => {
+      if (!o.material) return;
+      const norm = o.material;
+      const gh = Array.isArray(norm) ? norm.map(ghost) : ghost(norm);
+      this.swaps.push([o, norm, gh, !!o.castShadow]);
+    });
     this.joints = joints(this.rig);
     this.name = member.name;
     this.ghost = '';
     this.tag = nameTag(member.name);
     this.rig.root.add(this.tag);
-    scene.add(this.rig.root);
     this.scene = scene;
+    this.ready = false;
+    // Shader vorab im Hintergrund kompilieren (normal + durchsichtig), erst
+    // danach in die Szene – so ruckelt nichts, wenn jemand dazukommt/pausiert
+    const add = () => { if (!this.disposed) { scene.add(this.rig.root); this.ready = true; } };
+    if (renderer && camera && renderer.compileAsync) {
+      try {
+        this._swap(true);
+        const job = renderer.compileAsync(this.rig.root, camera, scene);
+        this._swap(false);
+        job.then(add, add);
+        setTimeout(add, 4000); // Sicherheitsnetz
+      } catch (err) { this._swap(false); add(); }
+    } else add();
     this.fresh = true;
     this.vel = new THREE.Vector3();
     this.lastAt = 0;
   }
 
+  /** Normale oder durchsichtige Materialien einsetzen (ohne Neu-Kompilieren) */
+  _swap(on) {
+    for (const [o, norm, gh, shadow] of this.swaps) {
+      o.material = on ? gh : norm;
+      if (o.isMesh) o.castShadow = on ? false : shadow;
+    }
+  }
+
   /** Pausiert: halbdurchsichtig, Schild mit "Paused" */
   setGhost(tag) {
-    const on = !!tag;
     if (this.ghost === tag) return;
     const was = !!this.ghost;
     this.ghost = tag;
-    if (was === on) { this.setName(this.name, tag); return; }
-    this.rig.root.traverse((o) => {
-      if (!o.material || o === this.tag) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (m.userData.op0 === undefined) m.userData.op0 = { t: m.transparent, o: m.opacity, d: m.depthWrite };
-        const z = m.userData.op0;
-        m.transparent = on || z.t;
-        m.opacity = on ? 0.32 : z.o;
-        m.depthWrite = on ? false : z.d;
-        m.needsUpdate = true;
-      }
-      if (o.isMesh) o.castShadow = !on;
-    });
+    if (was !== !!tag) this._swap(!!tag);
     this.setName(this.name, tag);
   }
 
@@ -128,7 +162,10 @@ class Remote {
     const rig = this.rig;
     const buf = d.buf;
     if (!buf || !buf.length) return;
-    const play = performance.now() + d.offset - PLAY_DELAY;
+    const want = Math.min(DELAY_MAX, Math.max(DELAY_MIN, (d.span || 200) + (d.jit || 0) + DELAY_PAD));
+    if (d.delay === undefined) d.delay = want;
+    else d.delay += Math.max(-dt * 150, Math.min(dt * 150, want - d.delay));
+    const play = performance.now() + d.offset - d.delay;
     let a = buf[0];
     let b = null;
     for (let i = 0; i < buf.length; i++) {
@@ -145,6 +182,18 @@ class Remote {
 
     const lerp3 = (out, A, B) => (B ? out.set(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k) : out.set(A[0], A[1], A[2]));
     lerp3(rig.root.position, src.p, to && to.p);
+    // Paket noch nicht da: mit dem letzten Tempo kurz weiterfahren statt stehen
+    if (!b && play > a.ts && buf.length > 1) {
+      const p0 = buf[buf.length - 2];
+      const span = a.ts - p0.ts;
+      const far = (a.p[0] - p0.p[0]) ** 2 + (a.p[1] - p0.p[1]) ** 2 + (a.p[2] - p0.p[2]) ** 2 > 64; // Respawn: nicht wegschleudern
+      if (span > 0 && span < 400 && !far) {
+        const e = Math.min(play - a.ts, EXTRAPOLATE) / span;
+        rig.root.position.x += (a.p[0] - p0.p[0]) * e;
+        rig.root.position.y += (a.p[1] - p0.p[1]) * e;
+        rig.root.position.z += (a.p[2] - p0.p[2]) * e;
+      }
+    }
     lerp3(rig.pivot.position, src.pv, to && to.pv);
     _q.set(src.q[0], src.q[1], src.q[2], src.q[3]).normalize();
     if (to) {
@@ -180,12 +229,12 @@ class Remote {
   }
 
   dispose() {
+    this.disposed = true;
     this.scene.remove(this.rig.root);
     disposeTag(this.tag);
-    this.rig.root.traverse((o) => {
-      if (!o.material) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
-    });
+    const all = new Set();
+    for (const [, norm, gh] of this.swaps) for (const m of [norm, gh].flat()) all.add(m);
+    for (const m of all) m.dispose();
   }
 }
 
@@ -229,8 +278,10 @@ function disposeTag(s) {
 // ==========================================================================
 
 export class RemoteRiders {
-  constructor(scene) {
+  constructor(scene, renderer = null, camera = null) {
     this.scene = scene;
+    this.renderer = renderer;
+    this.camera = camera;
     this.list = new Map();
   }
 
@@ -255,7 +306,7 @@ export class RemoteRiders {
         r = null;
       }
       if (!r) {
-        r = new Remote(this.scene, m);
+        r = new Remote(this.scene, m, this.renderer, this.camera);
         this.list.set(id, r);
       }
       r.setName(m.name);
