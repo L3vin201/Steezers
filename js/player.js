@@ -1224,7 +1224,7 @@ function woodTexture() {
   cv.width = 512;
   cv.height = 512;
   const g = cv.getContext('2d');
-  g.fillStyle = '#b3601f';
+  g.fillStyle = '#9a4a1d';
   g.fillRect(0, 0, 512, 512);
   let seed = 19;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -1234,7 +1234,7 @@ function woodTexture() {
     const wv = 4 + rnd() * 10;
     const ph = rnd() * 6.28;
     const dark = rnd() < 0.55;
-    g.strokeStyle = dark ? `rgba(92, 38, 10, ${0.12 + rnd() * 0.28})` : `rgba(232, 146, 74, ${0.1 + rnd() * 0.22})`;
+    g.strokeStyle = dark ? `rgba(70, 26, 8, ${0.14 + rnd() * 0.3})` : `rgba(214, 120, 58, ${0.1 + rnd() * 0.22})`;
     g.lineWidth = 1 + rnd() * (dark ? 3.5 : 6);
     for (const dx of [0, -512, 512]) {
       g.beginPath();
@@ -1299,12 +1299,13 @@ function buildSahurHead() {
   // Klotz: leicht ovaler Zylinder, oben gerade abgesägt (vorne = -z)
   const R = 0.2;
   const H = 0.5;
-  add(new THREE.CylinderGeometry(R, R * 1.02, H, 40, 1, true), wood, 0, 0, 0, 1.08, 1, 0.92);
-  add(new THREE.CircleGeometry(R, 40), end, 0, H / 2, 0, 1.08, 1, 0.92).rotation.x = -Math.PI / 2;
-  add(new THREE.CircleGeometry(R * 1.02, 40), wood, 0, -H / 2, 0, 1.08, 1, 0.92).rotation.x = Math.PI / 2;
+  const DZ = 1.18;   // Tiefe: Brille und Kinn stecken ganz drin
+  add(new THREE.CylinderGeometry(R, R * 1.02, H, 40, 1, true), wood, 0, 0, 0, 1.1, 1, DZ);
+  add(new THREE.CircleGeometry(R, 40), end, 0, H / 2, 0, 1.1, DZ, 1).rotation.x = -Math.PI / 2;
+  add(new THREE.CircleGeometry(R * 1.02, 40), wood, 0, -H / 2, 0, 1.1, DZ, 1).rotation.x = Math.PI / 2;
   // Abgesägte Kante oben leicht gerundet
-  add(new THREE.TorusGeometry(R * 0.99, 0.012, 8, 40), wood, 0, H / 2 - 0.006, 0, 1.08, 0.92, 1).rotation.x = Math.PI / 2;
-  const front = -R * 0.92;   // Vorderfläche (z)
+  add(new THREE.TorusGeometry(R * 0.99, 0.012, 8, 40), wood, 0, H / 2 - 0.006, 0, 1.1, DZ, 1).rotation.x = Math.PI / 2;
+  const front = -R * DZ;   // Vorderfläche (z)
   // Augen: gross und rund, Iris + Pupille schauen leicht nach vorne
   const eye = new THREE.SphereGeometry(0.058, 20, 16);
   const irisG = new THREE.SphereGeometry(0.034, 16, 12);
@@ -1326,7 +1327,7 @@ function buildSahurHead() {
   m1.rotation.z = Math.PI + Math.PI * 0.075;
   add(new THREE.TorusGeometry(0.07, 0.008, 6, 24, Math.PI * 0.8), dark, 0, -0.072, front - 0.003, 1.25, 0.55, 1).rotation.z = Math.PI + Math.PI * 0.1;
   // Mitte über dem Kopfgelenk (deckt Helm und Brille, Hals bleibt frei)
-  grp.position.set(0, 0.14, -0.015);
+  grp.position.set(0, 0.14, -0.035);
   return grp;
 }
 
@@ -1437,7 +1438,7 @@ function recolorMaterial(mat, mask) {
             float hem = smoothstep(0.1, 0.24, p.y);
             float folds = sin(p.y * 55.0 + p.x * 9.0) * 0.005 * smoothstep(0.5, 0.25, p.y) * hem;
             // Schnitt: 8 = L3vin201 (sehr baggy), 9 = Tung Tung Sahur (normal, nur leicht locker)
-            float fitP = abs(slotPat.y - 8.0) < 0.5 ? 1.0 : abs(slotPat.y - 9.0) < 0.5 ? 0.35 : 0.0;
+            float fitP = abs(slotPat.y - 8.0) < 0.5 ? 1.0 : abs(slotPat.y - 9.0) < 0.5 ? 0.25 : 0.0;
             float fitJ = abs(slotPat.x - 8.0) < 0.5 ? 1.0 : abs(slotPat.x - 9.0) < 0.5 ? 0.4 : 0.0;
             float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
@@ -1573,9 +1574,9 @@ function recolorMaterial(mat, mask) {
         // Holz wie ein geschnitzter Baseballschläger: Maserung läuft längs
         // (entlang Arm/Bein/Rumpf), leicht gewellt, dunkle Fasern, helle Stellen
         vec3 sahurWood(vec3 p) {
-          vec3 dark = vec3(0.22, 0.055, 0.012);
-          vec3 mid = vec3(0.48, 0.15, 0.035);
-          vec3 light = vec3(0.66, 0.26, 0.07);
+          vec3 dark = vec3(0.14, 0.032, 0.008);
+          vec3 mid = vec3(0.33, 0.085, 0.02);
+          vec3 light = vec3(0.5, 0.17, 0.045);
           float w = patNoise(p * vec3(3.0, 0.7, 3.0)) * 5.0 + patNoise(p * vec3(8.0, 1.6, 8.0)) * 1.4;
           float g = 0.5 + 0.5 * sin((p.x * 1.1 + p.z * 0.8) * 46.0 + w);
           vec3 c = mix(mid, light, smoothstep(0.45, 1.0, g) * 0.55);
