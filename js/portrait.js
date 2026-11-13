@@ -148,11 +148,11 @@ function partSetup() {
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
 // mit gezeigt werden (Ski, Masken-Köpfe)
 export const PIECES = {
-  jacketPrint: { slots: [1, 2], cut: [0.86, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
+  jacketPrint: { slots: [1, 2], cut: [0.86, 0], at: 'torso', yaw: -0.5, dist: 1.95, dy: 0.16, ly: 0.1 },
   pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 1.75, dy: -0.25, ly: -0.42 },
-  headwear: { slots: [5, 9], cut: [-1, 0], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
-  goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },
-  skis: { slots: [99], at: 'feet', yaw: -1.25, dist: 2.3, dy: 1.6, ly: 0, extra: 'skis' },
+  headwear: { slots: [5, 9, 6, 7], cut: [0, 1.49], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
+  goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.85, dy: 0.2, ly: 0.17 },
+  skis: { slots: [99], at: 'feet', yaw: -1.25, dist: 2.6, dy: 1.7, ly: 0, extra: 'skis' },
 };
 const PIECE_W = WEAK ? 264 : 360;
 const PIECE_H = WEAK ? 220 : 300;
@@ -171,6 +171,15 @@ function renderPiece(ids, key) {
     hideObj(rig.arms[S].pole, false);
   }
   hideObj(rig.gaiter, false);
+  // alle anderen kleinen Teile (Brillen-/Stockreste, Bindungsteile …) aus –
+  // nur der bemalte Fahrer und bei Ski die Ski bleiben (sonst Sprenkel in der Luft)
+  rig.root.traverse((m) => {
+    if (!m.isMesh || !m.visible) return;
+    const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
+    let onSki = false;
+    for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski) onSki = true;
+    if (!rider && !(onSki && P.extra === 'skis')) hideObj(m, false);
+  });
   hideObj(rig.cowHead, key === 'headwear' && o.headwear.type === 'cowhead');
   hideObj(rig.sahurHead, key === 'headwear' && o.headwear.type === 'sahurhead');
   if (only) {

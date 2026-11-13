@@ -218,9 +218,12 @@ function detailHtml() {
           <button class="sz-tab js-sz-view" data-action="shop-view" data-view="rider">On your rider</button>
         </nav>
         <div class="sz-step" hidden>
-          <button class="sz-step__btn" data-action="shop-step" data-dir="-1" aria-label="Previous item">‹</button>
-          <span class="sz-step__label mono js-sz-step"></span>
-          <button class="sz-step__btn" data-action="shop-step" data-dir="1" aria-label="Next item">›</button>
+          <button class="sz-step__btn sz-step__btn--prev" data-action="shop-step" data-dir="-1" aria-label="Previous item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button>
+          <button class="sz-step__btn sz-step__btn--next" data-action="shop-step" data-dir="1" aria-label="Next item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <div class="sz-step__info">
+            <span class="sz-step__label js-sz-step"></span>
+            <span class="sz-step__dots js-sz-dots"></span>
+          </div>
         </div>
         <span class="sz-detail__hint mono">Drag to turn</span>
       </div>
@@ -309,7 +312,8 @@ function sendView(root) {
   const shown = many ? [c.items[c.idx]] : c.items;
   if (many) {
     const [k, id] = split(shown[0]);
-    root.querySelector('.js-sz-step').textContent = `${opt(k, id)?.name || KIND[k]} · ${c.idx + 1}/${c.items.length}`;
+    root.querySelector('.js-sz-step').textContent = opt(k, id)?.name || KIND[k];
+    root.querySelector('.js-sz-dots').innerHTML = c.items.map((_, i) => `<i class="${i === c.idx ? 'is-on' : ''}"></i>`).join('');
   }
   window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: { ids, piece: c.view === 'item' ? pieceOf(shown) : null } }));
 }

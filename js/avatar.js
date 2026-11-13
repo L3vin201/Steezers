@@ -147,6 +147,64 @@ export class Avatar {
   setPiece(piece) {
     this.piece = piece || null;
     this._applyPiece();
+    this._needFit = !!this.piece;   // Mitte und Grösse beim nächsten Bild ausmessen
+  }
+
+  /**
+   * Teil genau in die Bildmitte und auf gleiche Grösse bringen: einmal klein
+   * in ein Hilfsbild rendern, die sichtbaren Pixel ausmessen und Kamera so
+   * setzen, dass das Teil mittig steht und etwa die halbe Höhe füllt. Funktioniert
+   * für jedes Teil und Set gleich (keine Werte von Hand pro Teil).
+   */
+  _fitPiece() {
+    this._needFit = false;
+    // zweimal ausmessen: erst weit (findet das Teil), dann nah (genau)
+    let fit = this._measure(0, 0.9, 6);
+    if (!fit) return;
+    fit = this._measure(fit.cx, fit.cy, fit.dist) || fit;
+    this._fit = { look: new THREE.Vector3(fit.cx, fit.cy, 0), pos: new THREE.Vector3(fit.cx, fit.cy + fit.dist * 0.12, fit.dist) };
+  }
+
+  /** Teil von (lx, ly, D) gerade von vorne klein rendern und ausmessen */
+  _measure(lx, ly, D) {
+    const S = 128;
+    const rt = this._fitRT || (this._fitRT = new THREE.WebGLRenderTarget(S, S));
+    const cam = this._fitCam || (this._fitCam = new THREE.PerspectiveCamera(30, 1, 0.05, 50));
+    cam.position.set(lx, ly, D);
+    cam.lookAt(lx, ly, 0);
+    cam.updateMatrixWorld();
+    const r = this.renderer;
+    const prevRT = r.getRenderTarget();
+    const prevClear = r.getClearColor(new THREE.Color());
+    const prevAlpha = r.getClearAlpha();
+    const bg = this.scene.background;
+    this.scene.background = null;
+    r.setRenderTarget(rt);
+    r.setClearColor(0x000000, 0);
+    r.clear();
+    r.render(this.scene, cam);
+    const px = new Uint8Array(S * S * 4);
+    r.readRenderTargetPixels(rt, 0, 0, S, S, px);
+    r.setRenderTarget(prevRT);
+    r.setClearColor(prevClear, prevAlpha);
+    this.scene.background = bg;
+    let x0 = S; let x1 = -1; let y0 = S; let y1 = -1;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      if (px[(y * S + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return null;
+    // Pixel → Welt (Ebene durch den Fahrer im Abstand D)
+    const half = D * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const cx = lx + ((x0 + x1 + 1) / 2 / S * 2 - 1) * half;
+    const cy = ly + ((y0 + y1 + 1) / 2 / S * 2 - 1) * half;   // readPixels: y von unten
+    const w = (x1 - x0 + 1) / S * 2 * half;
+    const h = (y1 - y0 + 1) / S * 2 * half;
+    const aspect = this.camera.aspect || 1;
+    const vfov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    // so weit weg, dass das Teil etwa die Hälfte der Höhe bzw. Breite füllt (Platz für die Pfeile)
+    const fill = h < 0.45 ? 0.38 : 0.5;   // kleine Teile (Helm, Brille) nicht riesig aufblasen
+    const dist = Math.max(h / (2 * vfov * fill), w / (2 * vfov * aspect * (fill + 0.02)), 0.6);
+    return { cx, cy, dist };
   }
 
   _applyPiece() {
@@ -168,6 +226,16 @@ export class Avatar {
       else if (P) rig.gaiter.visible = false;
     }
     if (this.floor) this.floor.visible = !P;
+    // nur der bemalte Fahrer (und bei Ski die Ski) – andere kleine Teile aus
+    rig.root.traverse((m) => {
+      if (!m.isMesh) return;
+      const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
+      let onSki = false;
+      for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski) onSki = true;
+      if (rider || onSki) return;
+      if (P && m.userData.vis0 === undefined) { m.userData.vis0 = m.visible; m.visible = false; }
+      else if (!P && m.userData.vis0 !== undefined) { m.visible = m.userData.vis0; m.userData.vis0 = undefined; }
+    });
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
     rig.root.traverse((m) => {
       if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
@@ -183,7 +251,7 @@ export class Avatar {
     if (key === this._riderKey) return;
     this._riderKey = key;
     this._buildRig(resolveOutfit(outfitIds || {}));
-    if (this.piece) this._applyPiece();
+    if (this.piece) { this._applyPiece(); this._needFit = true; }
   }
 
   /**
@@ -349,6 +417,7 @@ export class Avatar {
       keepPolesAbove(this.rig, 0.012);
     }
 
+    if (this.piece && this._needFit) this._fitPiece();
     this._frame(dt);
     this.renderer.render(this.scene, this.camera);
   }
@@ -363,14 +432,9 @@ export class Avatar {
     const P = this.piece;
     let gp = this._cam0.pos;
     let gl = this._cam0.look;
-    if (P && P.at) {
-      const v = this._tmpV || (this._tmpV = new THREE.Vector3());
-      if (P.at === 'feet') v.set(0, 0.05, 0);
-      else { this.rig[P.at].getWorldPosition(v); }
-      gl = this._gl || (this._gl = new THREE.Vector3());
-      gp = this._gp || (this._gp = new THREE.Vector3());
-      gl.set(0, v.y + (P.ly || 0) * 0.5, 0);
-      gp.set(0, v.y + (P.dy || 0) * 0.6, (P.dist || 1.5) * 1.35);
+    if (P && this._fit) {
+      gl = this._fit.look;
+      gp = this._fit.pos;
     }
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * 7);
     this._camPos.lerp(gp, k);
