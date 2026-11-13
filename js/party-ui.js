@@ -43,7 +43,6 @@ export class PartyView {
     } catch (err) {
       this.lineup = null;
     }
-    this.inviteWatch = new InviteWatcher(this);
     party.subscribe((what) => this._onParty(what));
     auth.subscribe(() => { if (!this.el.hidden) this.refresh(); });
     outfit.subscribe(() => this._renderLineup());
@@ -74,7 +73,6 @@ export class PartyView {
 
   async _loadOpen() {
     const r = await party.listOpen();
-    this.inviteWatch.take(r);
     if (r.error) this._msg(r.error, 'bad');
     // nur neu zeichnen, wenn sich die Liste geändert hat (Fokus/Klicks bleiben ruhig)
     const key = JSON.stringify([r.sessions.map((x) => [x.id, x.park, x.riders, x.access]), [...r.invites]]);
@@ -111,7 +109,7 @@ export class PartyView {
     if (what === 'ended') {
       // Session vorbei: aus dem Spiel raus, End-Board zeigen
       if (m.partyRide && (m.inGame || m.current === 'pause' || m.current === 'results')) m.exitGame();
-      else if (m.inGame || m.current === 'pause' || m.current === 'results') { /* Solo-Run: End-Board später im Party-Tab */ } else if (!this.visible && !party.ended.self) m.openTab('party');
+      // Crew: kein End-Board mehr, keine eigene Seite öffnen
     }
     if (this.visible) this.render();
   }
@@ -463,118 +461,4 @@ export class PartyView {
   }
 }
 
-// ==========================================================================
-// InviteWatcher – Einladungen bemerken, auch wenn der Party-Tab zu ist
-//   Zahl am Party-Tab, Popup im Menü (Join / Later), Banner im Solo-Run.
-//   Fragt alle 8 s nach (nur angemeldet und ohne eigene Session).
-// ==========================================================================
-
-const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
-
-class InviteWatcher {
-  constructor(view) {
-    this.view = view;
-    this.menu = view.menu;
-    this.el = document.getElementById('invite');
-    this.badge = document.getElementById('dock-party-n');
-    this.pending = [];                 // offene Einladungen (Sessions)
-    this.seen = new Set();             // schon als Popup gezeigt
-    this.current = null;
-    this.el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-inv]');
-      if (!b) return;
-      if (b.dataset.inv === 'join') this._join();
-      else this._hide();
-    });
-    // Enter / Esc, solange das Popup im Menü offen ist
-    window.addEventListener('keydown', (e) => {
-      if (this.el.hidden || this.el.classList.contains('is-game') || this.menu.inGame) return;
-      if (e.key === 'Escape' || e.key === 'Enter') {
-        if (!document.getElementById('confirm').hidden) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.key === 'Enter') this._join(); else this._hide();
-      }
-    }, true);
-    setInterval(() => this.poll(), POLL);
-    auth.subscribe(() => this.poll());
-    party.subscribe((what) => { if (what === 'joined') { this._hide(); this._badge(); } });
-    setTimeout(() => this.poll(), 1500);
-  }
-
-  async poll() {
-    if (document.hidden) return; // Tab im Hintergrund: nicht fragen
-    if (!auth.signedIn || party.session || this._busy) { this.pending = []; this._badge(); return; }
-    this._busy = true;
-    try { this.take(await party.listOpen()); } finally { this._busy = false; }
-  }
-
-  /** Ergebnis von listOpen auswerten (auch vom Party-Tab genutzt) */
-  take(r) {
-    if (!r || r.error) return;
-    this.pending = r.sessions.filter((s) => r.invites.has(s.id));
-    this._badge();
-    // aktuelles Popup: Party schon vorbei → weg
-    if (this.current && !this.current.many && !this.pending.some((s) => s.id === this.current.id)) this._hide();
-    const fresh = this.pending.filter((s) => !this.seen.has(s.id));
-    if (!fresh.length || party.session) return;
-    // mehrere neue auf einmal: ein Popup für alle statt eines nach dem anderen
-    if (fresh.length > 1 || (this.current && !this.el.hidden)) this._showMany(this.pending.filter((s) => !this.seen.has(s.id) || this.current === s));
-    else this._show(fresh[0]);
-  }
-
-  _badge() {
-    const n = party.session ? 0 : this.pending.length;
-    this.badge.hidden = n === 0;
-    this.badge.textContent = String(n);
-  }
-
-  _show(s) {
-    this.seen.add(s.id);
-    this.el.querySelector('[data-inv=join]').textContent = 'Join';
-    this.current = s;
-    const inGame = this.menu.inGame;
-    this.el.querySelector('#invite-av').textContent = (s.host_name || '?')[0];
-    this.el.querySelector('#invite-text').textContent = `${s.host_name || 'A friend'} invited you`;
-    this.el.querySelector('#invite-meta').textContent = inGame
-      ? `${lineById(s.park).name} · open the Party tab after your run`
-      : `${lineById(s.park).name} · ${Math.max(1, s.riders || 1)}/${PARTY_MAX} riders`;
-    this.el.classList.toggle('is-game', inGame);
-    this.el.hidden = false;
-    clearTimeout(this._timer);
-    // im Spiel nur kurz einblenden; im Menü bleibt es, bis man Join oder Later drückt
-    if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
-  }
-
-  _showMany(list) {
-    for (const s of list) this.seen.add(s.id);
-    if (!list.length) return;
-    const all = this.pending.length;
-    this.current = { many: true };
-    const inGame = this.menu.inGame;
-    const names = this.pending.map((s) => s.host_name || 'A friend');
-    this.el.querySelector('#invite-av').textContent = String(all);
-    this.el.querySelector('#invite-text').textContent = `${all} party invites`;
-    this.el.querySelector('#invite-meta').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}${inGame ? ' · open the Party tab after your run' : ''}`;
-    this.el.querySelector('[data-inv=join]').textContent = 'Show';
-    this.el.classList.toggle('is-game', inGame);
-    this.el.hidden = false;
-    clearTimeout(this._timer);
-    if (inGame) this._timer = setTimeout(() => this._hide(), 6000);
-  }
-
-  _hide() {
-    clearTimeout(this._timer);
-    this.el.hidden = true;
-    this.current = null;
-  }
-
-  async _join() {
-    const s = this.current;
-    this._hide();
-    if (!s || this.menu.inGame) return;
-    if (this.menu.current !== 'party') await this.menu.openTab('party');
-    if (s.many) return; // mehrere: Party-Seite mit allen Einladungen zeigen
-    this.view.action('pt-join', { dataset: { id: s.id }, row: s });
-  }
-}
+// Einladungen (Popup): siehe crew-ui.js

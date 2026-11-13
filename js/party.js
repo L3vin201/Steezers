@@ -1,5 +1,11 @@
 // ==========================================================================
-// party.js – Party-Session (Host + Freunde fahren im gleichen Park)
+// party.js – Crew (Freunde, die zusammen fahren)
+//
+// Neu (Crew statt Host-Party): Man lädt Freunde in seine Crew ein. Jeder
+// wählt seinen Park selbst über "Drop in" – wer im gleichen Park fährt, sieht
+// die anderen dort. Es gibt keinen Host mehr, der alles beendet: jeder kann
+// kommen und gehen. (Technisch weiter eine party_sessions-Zeile + Realtime-
+// Kanal; jedes Mitglied meldet seinen aktuellen Park in der Presence.)
 //
 // Die Session liegt in der Tabelle party_sessions. Alles Live läuft über
 // einen Realtime-Kanal "party:<id>":
@@ -7,8 +13,8 @@
 //   Broadcast pos  (Position + Pose, ~6/s), park (Host wechselt), end
 // Sicherheitsnetze: Kanal baut sich nach Fehlern neu auf, Mitglieder prüfen den
 // Status in der Datenbank, wer kurz weg ist, bleibt 12 s als "Reconnecting".
-// Ein Mitglied kann jederzeit in die Lobby und zurück. Verlässt der Host
-// die Session (oder ist > 15 s weg), ist sie für alle beendet.
+// Jeder kann jederzeit gehen. Die Crew endet erst, wenn ihr Ersteller sie
+// allein verlässt (oder ein alter Client sie beendet).
 // ==========================================================================
 
 import { auth } from './auth.js';
@@ -33,6 +39,7 @@ const STALE = 60000;            // ms: ohne Lebenszeichen vom Host gilt die Sess
 const GRACE = 12000;            // ms: kurz weg (Verbindung wackelt) → noch nicht aus der Lobby werfen
 const RETRACK = 30000;          // ms: eigene Anwesenheit regelmässig neu melden
 const SAVE_KEY = 'steezers.party.v1'; // aktuelle Session (nach dem Neuladen wieder beitreten)
+const INVITE_TTL = 6 * 3600e3; // ms: so lange gilt eine Crew-Einladung
 export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
@@ -45,7 +52,8 @@ class PartyService {
     this.riders = new Map();    // id → letzte Position/Pose
     this.best = 0;
     this.bestTrick = '';
-    this.state = 'lobby';       // eigener Status: lobby | riding
+    this.state = 'lobby';       // eigener Status: lobby | riding | paused
+    this.myPark = '';           // Park, in dem ich gerade fahre ('' = im Menü)
     this.ended = null;          // { board, reason } wenn die Session vorbei ist
     this.listeners = new Set();
     this._channel = null;
@@ -63,7 +71,7 @@ class PartyService {
   get active() { return !!this.session && !this.ended; }
   get isHost() { return !!(this.session && auth.user && this.session.host === auth.user.id); }
   get myId() { return auth.user ? auth.user.id : null; }
-  get parkId() { return this.session ? this.session.park : null; }
+  get parkId() { return this.myPark || null; }
 
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   _emit(what = 'change') { for (const fn of this.listeners) fn(what, this); }
@@ -80,9 +88,11 @@ class PartyService {
       c.from('party_sessions').select('*').eq('status', 'open'),
       c.from('party_invites').select('*').eq('invitee', auth.user.id),
     ]);
-    const invites = new Set((i.data || []).map((r) => r.session_id));
     const now = Date.now();
-    const sessions = (s.data || []).filter((r) => r.host !== auth.user.id && now - new Date(r.updated_at || r.created_at).getTime() < STALE);
+    // alte Einladungen (älter als INVITE_TTL) nicht mehr zeigen
+    const invites = new Set((i.data || []).filter((r) => !r.created_at || now - Date.parse(r.created_at) < INVITE_TTL).map((r) => r.session_id));
+    // Crews leben ohne Host-Herzschlag: Einladungen gelten, solange die Crew offen ist
+    const sessions = (s.data || []).filter((r) => r.host !== auth.user.id && (invites.has(r.id) || now - new Date(r.updated_at || r.created_at).getTime() < STALE));
     if (s.error) return { sessions: [], invites, error: /relation|does not exist|schema cache/i.test(s.error.message) ? 'Party is not set up yet (run supabase/schema.sql).' : s.error.message };
     return { sessions, invites };
   }
@@ -138,7 +148,7 @@ class PartyService {
     this._retrack = setInterval(() => this._track(), RETRACK);
     this._onVisible = () => { if (!document.hidden && this._channel) this._track(); };
     document.addEventListener('visibilitychange', this._onVisible);
-    this._watch = setInterval(() => this._checkHost(), 1000);
+    this._watch = 0;   // Crew: kein Ende, wenn der Ersteller geht
     // Sicherheitsnetz, falls eine Nachricht verloren geht: Status und Park aus der Datenbank
     if (!this.isHost) this._statusTimer = setInterval(() => this._pollStatus(), STATUS_POLL);
     if (this.isHost) {
@@ -211,9 +221,8 @@ class PartyService {
     try {
       const { data } = await auth.client.from('party_sessions').select('*').eq('id', saved.id);
       const row = data && data[0];
-      const mine = row && row.host === auth.user.id;
-      const fresh = row && Date.now() - new Date(row.updated_at || row.created_at).getTime() < STALE;
-      if (row && row.status === 'open' && (mine || fresh) && !this.session) await this._enter(row);
+      // Crew: offen = wieder beitreten (es gibt keinen Host, der sie am Leben hält)
+      if (row && row.status === 'open' && !this.session) await this._enter(row);
       else this._forget();
     } catch (err) {
       this._forget();
@@ -243,6 +252,7 @@ class PartyService {
       state: this.state,
       best: this.best,
       bestTrick: this.bestTrick,
+      park: this.state === 'lobby' ? '' : this.myPark,
       host: this.isHost,
       joined: this._joined,
     };
@@ -288,7 +298,7 @@ class PartyService {
     // Wer weg ist, verschwindet von der Piste
     for (const id of [...this.riders.keys()]) if (!list.some((m) => m.id === id)) this.riders.delete(id);
     // nur melden, wenn sich etwas geändert hat (sonst zeichnet die Lobby ständig neu)
-    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.best, m.bestTrick, m.host, !!m.away, m.outfit]));
+    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.park, m.best, m.bestTrick, m.host, !!m.away, m.outfit]));
     if (key === this._membersKey) return;
     this._membersKey = key;
     this._emit('members');
@@ -303,7 +313,6 @@ class PartyService {
       const row = data && data[0];
       if (!this.active || !this.session || this.session.id !== id) return;
       if (!row || row.status !== 'open') this._finish('ended');
-      else if (row.park !== this.session.park) this._onPark({ park: row.park, park_spec: row.park_spec });
     } catch (err) { /* nächster Versuch */ } finally {
       this._polling = false;
     }
@@ -327,7 +336,14 @@ class PartyService {
   // ------------------------------------------------------------------------
 
   /** lobby | riding | paused (Pause/Ergebnis: steht halbdurchsichtig im Park) */
-  setState(state) {
+  setState(state, park = null) {
+    if (park !== null && park !== this.myPark) {
+      this.myPark = park;
+      this.riders.clear();
+      this.best = 0;
+      this.bestTrick = '';
+      if (this.active && this.state !== 'lobby') { this._track(); this._emit('members'); }
+    }
     if (!this.active || this.state === state) return;
     this.state = state;
     if (state === 'lobby') this._sendPos(null);
@@ -340,7 +356,7 @@ class PartyService {
     if (!this.active || this.state === 'lobby' || !game) return;
     // Niemand sonst im Park? Dann nichts senden (spart Supabase-Nachrichten –
     // im Gratis-Plan gibt es nur 2 Mio. pro Monat)
-    if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away)) { this._sendT = SEND_EVERY; this._frames = []; return; }
+    if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away && m.park === this.myPark)) { this._sendT = SEND_EVERY; this._frames = []; return; }
     this._sendT += dt;
     const lift = game.phase === 'lift' || game.phase === 'toLift';
     const idle = lift || this.state === 'paused';
@@ -443,16 +459,25 @@ class PartyService {
     this._track();
   }
 
+  /** Freund in die Crew einladen (ohne Crew: zuerst eine Crew anlegen) */
   async invite(friendId) {
-    if (!this.isHost || !this.active) return { ok: false };
+    if (!auth.signedIn) return { ok: false, error: 'Sign in to ride with friends.' };
+    if (!this.active) {
+      const r = await this.create({ access: 'invite', park: this.myPark || 'timberline' });
+      if (!r.ok) return r;
+    }
     const { error } = await auth.client.from('party_invites').insert({ session_id: this.session.id, invitee: friendId });
-    return { ok: !error || /duplicate/i.test(error.message), error: error && error.message };
+    const ok = !error || /duplicate/i.test(error.message);
+    return { ok, error: ok ? null : /row-level|policy/i.test(error.message) ? 'Only the rider who started the crew can invite right now.' : error.message };
   }
 
-  /** Mitglied: Session verlassen. Host: Session für alle beenden. */
+  /** Crew verlassen. Die anderen fahren weiter; allein: Crew schliessen. */
   async leave() {
     if (!this.session) return;
-    if (this.isHost) {
+    const alone = !this.members.some((m) => m.id !== this.myId && !m.away);
+    // eigene Einladung löschen (sonst taucht die Crew wieder als Einladung auf)
+    if (!this.isHost) auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', auth.user.id).then(() => {}, () => {});
+    if (this.isHost && alone) {
       // erst die Datenbank (Mitglieder prüfen sie regelmässig), dann die Nachricht abwarten
       await auth.client.from('party_sessions').update({ status: 'ended' }).eq('id', this.session.id).then(() => {}, () => {});
       if (this._channel) {
@@ -472,12 +497,15 @@ class PartyService {
   /** Session vorbei: End-Board merken, Kanal schliessen */
   _finish(reason, self = false) {
     if (!this.session || this.ended) return;
-    const board = this.members.map((m) => ({ name: m.name, best: m.best, bestTrick: m.bestTrick, host: m.host }))
-      .sort((a, b) => b.best - a.best);
-    this.ended = { reason, board, self };
+    // Crew: kein End-Board mehr – einfach raus, alle fahren solo weiter
     this._forget();
     this._close();
+    this.session = null;
+    this.ended = null;
+    this.members = [];
+    this.riders.clear();
     this._emit('ended');
+    this._emit('left');
   }
 
   /** Nach dem End-Board: alles zurücksetzen */

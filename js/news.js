@@ -44,6 +44,18 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-13-crew',
+    date: '2026-11-13',
+    title: 'Crew instead of Party',
+    text: 'Riding with friends is now much simpler.',
+    new: [
+      'Invite friends in your friends list with "+ Crew"',
+      'On Home you see where your crew is riding right now',
+      'Everyone drops in on their own – pick the same park and you ride together',
+    ],
+    changed: ['The Party tab is gone – the crew replaces it'],
+  },
+  {
     id: 'u-2026-11-13-shop',
     date: '2026-11-13',
     title: 'Shop & Steez',

@@ -1,0 +1,208 @@
+// ==========================================================================
+// crew-ui.js – Crew auf Home (statt eigener Party-Seite)
+//
+// CrewBar: kleine Karte auf Home. Ohne Crew: Hinweis + "Invite friends"
+// (öffnet die Freundesliste, dort hat jeder Freund "+ Crew"). In einer Crew:
+// alle Mitglieder mit Skin-Avatar und wo sie gerade fahren, dazu Invite und
+// Leave. Gefahren wird ganz normal über "Drop in": wer den gleichen Park
+// wählt, ist zusammen auf der Piste.
+//
+// InviteWatcher: fragt regelmässig nach Einladungen und zeigt ein Popup
+// ("Join" tritt direkt der Crew bei; ist man schon in einer, wird gefragt).
+// ==========================================================================
+
+import { auth } from './auth.js';
+import { party, PARTY_MAX } from './party.js';
+import { lineById } from './lines.js';
+import { OUTFIT_OPTIONS } from './outfit.js';
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
+
+function jacketColor(o) {
+  const item = OUTFIT_OPTIONS.jacket.options.find((x) => x.id === (o && o.jacket));
+  const c = item && item.color;
+  return typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : null;
+}
+
+/** Parkname, auch für Community-Parks, die (noch) nicht geladen sind */
+function parkName(id) {
+  if (!id) return '';
+  try {
+    const l = lineById(id);
+    if (l && l.id === id) return l.name;
+  } catch (err) { /* unbekannt */ }
+  return 'Community park';
+}
+
+/** "Timberline" / "In menu" / "Reconnecting" */
+function where(m) {
+  if (m.away) return 'Reconnecting …';
+  if (!m.park || m.state === 'lobby') return 'In menu';
+  return `${m.state === 'paused' ? 'Paused · ' : ''}${parkName(m.park)}`;
+}
+
+export class CrewBar {
+  constructor(menu) {
+    this.menu = menu;
+    this.el = document.getElementById('crewbar');
+    this.watch = new InviteWatcher(menu);
+    party.subscribe(() => this.render());
+    auth.subscribe(() => this.render());
+    this.render();
+  }
+
+  render() {
+    const el = this.el;
+    if (!el) return;
+    if (!auth.signedIn) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    if (!party.active) {
+      el.classList.remove('is-live');
+      el.innerHTML = `
+        <div class="crewbar__head">
+          <span class="crewbar__title">Crew</span>
+          <span class="crewbar__count mono">Ride with friends</span>
+        </div>
+        <p class="crewbar__hint mono">Invite friends, then everyone drops in. Same park = same slope.</p>
+        <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-invite">+ Invite friends</button>`;
+      return;
+    }
+    const me = party.myId;
+    const list = [...party.members].sort((a, b) => (b.id === me) - (a.id === me) || a.name.localeCompare(b.name));
+    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit]));
+    if (key === this._key && el.classList.contains('is-live')) return;
+    this._key = key;
+    el.classList.add('is-live');
+    const here = party.myPark && party.state !== 'lobby' ? party.myPark : '';
+    el.innerHTML = `
+      <div class="crewbar__head">
+        <span class="crewbar__title">Crew</span>
+        <span class="crewbar__count mono">${list.length}/${PARTY_MAX}</span>
+        <button class="menu__item crewbar__leave mono" data-action="cr-leave">Leave</button>
+      </div>
+      <ul class="crewbar__list">${list.map((m) => {
+        const col = jacketColor(m.outfit);
+        const together = here && m.park === here && m.id !== me;
+        return `
+        <li class="crewbar__m${m.away ? ' is-away' : ''}${m.park && m.state !== 'lobby' ? ' is-riding' : ''}">
+          <span class="fr-avatar crewbar__av"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(m.outfit || {}))}">${esc((m.name || '?')[0])}</span>
+          <span class="crewbar__txt"><b>${esc(m.name)}${m.id === me ? ' <i class="mono">you</i>' : ''}</b><span class="mono">${esc(where(m))}${together ? ' · with you' : ''}</span></span>
+        </li>`;
+      }).join('')}</ul>
+      ${list.length < PARTY_MAX ? '<button class="menu__item chip chip--small crewbar__btn" data-action="cr-invite">+ Invite</button>' : ''}`;
+  }
+
+  async action(action) {
+    if (action === 'cr-invite') {
+      // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
+      const fv = this.menu.friendsView;
+      if (fv && !fv.isOpen) fv.open();
+      return true;
+    }
+    if (action === 'cr-leave') {
+      const ok = await this.menu.confirm('Leave the crew?', { ok: 'Leave', sub: 'The others keep riding. A friend can invite you again.' });
+      if (ok) { await party.leave(); this._key = ''; this.render(); }
+      return true;
+    }
+    return false;
+  }
+}
+
+// --------------------------------------------------------------------------
+// Einladungen bemerken (Popup unten), auch während man fährt
+// --------------------------------------------------------------------------
+
+class InviteWatcher {
+  constructor(menu) {
+    this.menu = menu;
+    this.el = document.getElementById('invite');
+    this.pending = [];         // offene Einladungen (Sessions)
+    this.seen = new Set();     // schon als Popup gezeigt
+    this.current = null;
+    if (!this.el) return;
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-inv]');
+      if (!b) return;
+      if (b.dataset.inv === 'join') this._join();
+      else this._hide();
+    });
+    // Enter / Esc, solange das Popup im Menü offen ist
+    window.addEventListener('keydown', (e) => {
+      if (this.el.hidden || this.el.classList.contains('is-game') || this.menu.inGame) return;
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        if (!document.getElementById('confirm').hidden) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.key === 'Enter') this._join(); else this._hide();
+      }
+    }, true);
+    setInterval(() => this.poll(), POLL);
+    auth.subscribe(() => this.poll());
+    party.subscribe((what) => { if (what === 'joined' && this.current && party.session && this.current.id === party.session.id) this._hide(); });
+    setTimeout(() => this.poll(), 1500);
+  }
+
+  async poll() {
+    if (document.hidden || this._busy) return; // Tab im Hintergrund: nicht fragen
+    if (!auth.signedIn) { this.pending = []; return; }
+    this._busy = true;
+    try { this.take(await party.listOpen()); } catch (err) { /* nächster Versuch */ } finally { this._busy = false; }
+  }
+
+  take(r) {
+    if (!r || r.error) return;
+    const mine = party.session ? party.session.id : null;
+    this.pending = r.sessions.filter((s) => r.invites.has(s.id) && s.id !== mine);
+    // aktuelles Popup: Crew gibt es nicht mehr → weg
+    if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
+    if (this.current && !this.el.hidden) return;
+    const next = this.pending.find((s) => !this.seen.has(s.id));
+    if (next) this._show(next);
+  }
+
+  _show(s) {
+    this.seen.add(s.id);
+    this.current = s;
+    const inGame = this.menu.inGame;
+    const host = s.host_name || 'A friend';
+    this.el.querySelector('.invite__eyebrow').textContent = 'Crew invite';
+    this.el.querySelector('#invite-av').textContent = host[0];
+    this.el.querySelector('#invite-text').textContent = `${host}'s crew wants you in`;
+    this.el.querySelector('#invite-meta').textContent = inGame
+      ? 'Join from the menu after your run'
+      : `${Math.max(1, s.riders || 1)}/${PARTY_MAX} riders · then drop in anywhere`;
+    this.el.querySelector('[data-inv=join]').textContent = 'Join';
+    this.el.classList.toggle('is-game', inGame);
+    this.el.hidden = false;
+    clearTimeout(this._timer);
+    // im Spiel nur kurz einblenden (später im Menü nochmal); im Menü bleibt es
+    if (inGame) {
+      this._timer = setTimeout(() => { this.seen.delete(s.id); this._hide(); }, 6000);
+    }
+  }
+
+  _hide() {
+    clearTimeout(this._timer);
+    this.el.hidden = true;
+    this.current = null;
+    // nächste offene Einladung gleich zeigen
+    if (!this.menu.inGame) setTimeout(() => { if (!this.current) this.take({ sessions: this.pending, invites: new Set(this.pending.map((s) => s.id)) }); }, 400);
+  }
+
+  async _join() {
+    const s = this.current;
+    if (!s || this.menu.inGame) return;
+    this.el.hidden = true;
+    clearTimeout(this._timer);
+    if (party.active) {
+      const ok = await this.menu.confirm('Switch crew?', { ok: 'Switch', sub: `You leave your current crew and join ${s.host_name || 'your friend'}'s.` });
+      if (!ok) { this._hide(); return; }
+      await party.leave();
+    }
+    const r = await party.join(s);
+    this.current = null;
+    if (!r.ok) this.menu.confirm('Could not join', { sub: r.error || 'Please try again.', ok: 'OK' });
+    else this.pending = this.pending.filter((x) => x.id !== s.id);
+  }
+}

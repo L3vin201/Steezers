@@ -296,13 +296,15 @@ export class PartyBoard {
     if (!el) return;
     if (!party.active || !this.isPartyRide()) { el.hidden = true; return; }
     el.hidden = false;
-    const list = [...party.members].sort((a, b) => (b.best - a.best) || a.name.localeCompare(b.name));
+    // nur die Crew-Mitglieder, die gerade im gleichen Park fahren
+    const list = [...party.members].filter((m) => m.id === party.myId || (m.park && m.park === party.myPark))
+      .sort((a, b) => (b.best - a.best) || a.name.localeCompare(b.name));
     el.innerHTML = `
-      <div class="pboard__head mono"><span>Party</span><span>Best run</span></div>
+      <div class="pboard__head mono"><span>Crew here</span><span>Best run</span></div>
       <ol class="pboard__list mono">${list.map((m, i) => `
         <li class="${m.id === party.myId ? 'is-me' : ''}${m.state === 'riding' ? ' is-riding' : ''}">
           <span class="pboard__rank">${i + 1}</span>
-          <span class="pboard__name">${esc(m.name)}${m.host ? ' <i>host</i>' : ''}</span>
+          <span class="pboard__name">${esc(m.name)}</span>
           <b>${m.best ? num(m.best) : '—'}</b>
         </li>`).join('')}</ol>`;
   }
