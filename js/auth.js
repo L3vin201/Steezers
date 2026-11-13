@@ -69,7 +69,10 @@ class Auth {
   }
 
   _emit() {
-    for (const fn of this.listeners) fn(this);
+    // ein fehlerhafter Zuhörer darf den Rest (z. B. einen Kauf) nicht abbrechen
+    for (const fn of this.listeners) {
+      try { fn(this); } catch (err) { console.warn('auth listener failed', err); }
+    }
   }
 
   /** Online-Status anderer Fahrer hat sich geändert (live) */
