@@ -2556,11 +2556,11 @@ canvas.pol__img { background: #e9edf3; }
 /* ==========================================================================
    Home: eigene Hintergründe für die Karten
    ========================================================================== */
-/* Locker: Farbe deiner Jacke (abgedunkelt, Schrift bleibt lesbar), grosses T-Shirt als Wasserzeichen */
+/* Locker: immer schwarz (unabhängig vom Outfit), grosses T-Shirt als Wasserzeichen */
 .screen--main .card--locker {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M17 7l-9 6 4 9 4-2v21h16V20l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z' fill='none' stroke='white' stroke-opacity='.16' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right -18px top -6px / 120px 120px,
-    linear-gradient(160deg, color-mix(in srgb, var(--jacket, #2a2f3a) 62%, #0c0f16) 0%, color-mix(in srgb, var(--jacket, #2a2f3a) 30%, #0a0d13) 100%) !important;
+    linear-gradient(160deg, #1a1f2b 0%, #0d1018 100%) !important;
 }
 /* Controls: dunkel, grosses angeschnittenes Gamepad als Umriss */
 .screen--main .card--controls {
