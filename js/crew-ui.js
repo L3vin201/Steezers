@@ -169,7 +169,9 @@ class InviteWatcher {
   take(r) {
     if (!r || r.error) return;
     const mine = party.session ? party.session.id : null;
+    const before = this.pending.map((s) => s.id).join();
     this.pending = r.sessions.filter((s) => r.invites.has(s.id) && s.id !== mine);
+    if (this.pending.map((s) => s.id).join() !== before) this._changed();
     // aktuelles Popup: Crew gibt es nicht mehr → weg
     if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
     if (this.current && !this.el.hidden) return;
@@ -211,14 +213,44 @@ class InviteWatcher {
     if (!s || this.menu.inGame) return;
     this.el.hidden = true;
     clearTimeout(this._timer);
+    const r = await this._enter(s);
+    this.current = null;
+    if (r.cancel) { this._hide(); return; }
+    if (!r.ok) this.menu.confirm('Could not join', { sub: r.error || 'Please try again.', ok: 'OK' });
+  }
+
+  /** Einer Crew beitreten (fragt, wenn man schon in einer ist) */
+  async _enter(s) {
     if (party.active) {
       const ok = await this.menu.confirm('Switch crew?', { ok: 'Switch', sub: `You leave your current crew and join ${s.host_name || 'your friend'}'s.` });
-      if (!ok) { this._hide(); return; }
+      if (!ok) return { ok: false, cancel: true };
       await party.leave();
     }
     const r = await party.join(s);
-    this.current = null;
-    if (!r.ok) this.menu.confirm('Could not join', { sub: r.error || 'Please try again.', ok: 'OK' });
-    else this.pending = this.pending.filter((x) => x.id !== s.id);
+    if (r.ok) { this.pending = this.pending.filter((x) => x.id !== s.id); this._changed(); }
+    return r;
+  }
+
+  /** aus der Freundesliste (Tab Invites) */
+  async joinRow(id) {
+    const s = this.pending.find((x) => x.id === id);
+    if (!s) return { ok: false, error: 'This crew is gone.' };
+    if (this.current && this.current.id === id) { this.el.hidden = true; this.current = null; }
+    return this._enter(s);
+  }
+
+  /** Einladung ablehnen: Zeile in der Datenbank löschen */
+  async decline(id) {
+    this.pending = this.pending.filter((x) => x.id !== id);
+    this.seen.add(id);
+    if (this.current && this.current.id === id) this._hide();
+    try { await auth.client.from('party_invites').delete().eq('session_id', id).eq('invitee', auth.user.id); } catch (err) { /* egal */ }
+    this._changed();
+  }
+
+  /** Freundesliste neu zeichnen (Tab Invites, Zahl am Knopf) */
+  _changed() {
+    const fv = this.menu.friendsView;
+    if (fv && fv._loaded !== undefined) fv._renderList();
   }
 }
