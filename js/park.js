@@ -488,31 +488,48 @@ export function heightAt(x, d) {
  * Grobe Wellen + feines Korn, damit die Oberfläche nicht wie Plastik wirkt.
  */
 export function snowBumpTexture() {
+  // Weiche, kachelbare Wertrauschen-Oktaven (vom Wind geformter Schnee) statt
+  // Pixel-Rauschen: das harte Einzelpixel-Korn gab im Licht dunkle Sprenkel
+  // ("schwarze Partikel"), vor allem neben der Piste und in der Sonne.
   const size = 512;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
   const r = rng(99);
-  // Grobe, weiche Flecken: kleines Zufallsbild hochskaliert
-  const small = document.createElement('canvas');
-  small.width = small.height = 32;
-  const sg = small.getContext('2d');
-  const img = sg.createImageData(32, 32);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 110 + r() * 40;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
+  const h = new Float32Array(size * size);
+  const octave = (cells, amp) => {
+    const grid = new Float32Array(cells * cells);
+    for (let i = 0; i < grid.length; i++) grid[i] = r() * 2 - 1;
+    const step = size / cells;
+    for (let y = 0; y < size; y++) {
+      const fy = y / step;
+      const y0 = Math.floor(fy) % cells;
+      const y1 = (y0 + 1) % cells;
+      let ty = fy - Math.floor(fy);
+      ty = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < size; x++) {
+        const fx = x / step;
+        const x0 = Math.floor(fx) % cells;
+        const x1 = (x0 + 1) % cells;
+        let tx = fx - Math.floor(fx);
+        tx = tx * tx * (3 - 2 * tx);
+        const a = grid[y0 * cells + x0] + (grid[y0 * cells + x1] - grid[y0 * cells + x0]) * tx;
+        const b = grid[y1 * cells + x0] + (grid[y1 * cells + x1] - grid[y1 * cells + x0]) * tx;
+        h[y * size + x] += (a + (b - a) * ty) * amp;
+      }
+    }
+  };
+  octave(8, 22);     // grobe, weiche Wellen
+  octave(32, 9);
+  octave(64, 5);
+  octave(128, 3);    // feines Korn, aber weich (kein Pixel-Rauschen)
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < h.length; i++) {
+    const v = Math.max(0, Math.min(255, 128 + h[i]));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
   }
-  sg.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = true;
-  g.drawImage(small, 0, 0, size, size);
-  // Feines Korn
-  const fine = g.getImageData(0, 0, size, size);
-  for (let i = 0; i < fine.data.length; i += 4) {
-    const n = (r() - 0.5) * 70;
-    fine.data[i] = fine.data[i + 1] = fine.data[i + 2] = Math.max(0, Math.min(255, fine.data[i] + n));
-  }
-  g.putImageData(fine, 0, 0);
+  g.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -531,7 +548,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
     metalness: 0,
     vertexColors: true,
     bumpMap: bump,
-    bumpScale: 1.6,
+    bumpScale: 0.9,
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
   mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
