@@ -186,7 +186,6 @@ export class ParksView {
           <span class="pol__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m · ${esc(m.label)}${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
         </div>
         <div class="pol__btns">
-          <button class="menu__item pol__btn pol__trophy" data-action="pk-board" data-id="${esc(it.id)}" aria-label="Leaderboard" title="Leaderboard">${TROPHY}</button>
           <span class="pol__gap"></span>
           ${btns}
         </div>
@@ -249,16 +248,10 @@ export class ParksView {
           <li><span>Length</span><b>${d.finish} m</b></li>
           ${feats ? `<li><span>Features</span><b>${feats}</b></li>` : ''}
         </ul>
-        <div class="pk-note__top">
-          <span class="pk-note__label">Top riders</span>
-          <button class="menu__item pk-note__btn pk-note__all" data-action="pk-board" data-id="${esc(id)}">All</button>
-        </div>
-        <ol class="pk-rank mono" id="pk-detail-top"><li class="pk-rank__empty">Loading …</li></ol>
         <div class="pk-note__btns">${btns}</div>
       </section>`;
     box.hidden = false;
     if (!photo) requestAnimationFrame(() => { const cv = this.$('#pk-detail-map'); if (cv) drawParkPreview(cv, d); });
-    this._loadTop(d.id, this.$('#pk-detail-top'), 5);
     const first = box.querySelector('.pk-go, [data-action="pk-close"]');
     if (first) first.focus({ preventScroll: true });
   }
