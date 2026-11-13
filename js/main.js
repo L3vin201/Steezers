@@ -283,14 +283,14 @@ async function boot() {
     touchState,
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
-      auth.track(menu.partyRide ? 'party_ride' : 'run_start');
+      auth.track(party.active ? 'party_ride' : 'run_start');
       if (lineId) selectLine(lineId);
       mode = 'game';
       setMenuLook(false);
       frameCamera();
       game.start();
-      // nur über "Ride" in der Party-Lobby fährt man mit den anderen; sonst solo
-      if (menu.partyRide) party.setState('riding');
+      // Crew: jeder fährt seinen Park – wer im gleichen Park ist, sieht die anderen
+      party.setState('riding', LINE.id);
       board.render();
       audio.setAmbience(0.05);
       // fertig geladen = alle Shader kompiliert und ein paar Bilder gezeichnet
@@ -304,7 +304,7 @@ async function boot() {
       mode = 'menu';
       game.paused = false;
       game.stop();
-      party.setState('lobby');
+      party.setState('lobby', '');
       setMenuLook(true);
       frameCamera();
       audio.setAmbience(0);   // im Menü/Lobby still: kein Rauschen, das wie Fahren klingt
@@ -451,7 +451,7 @@ async function boot() {
 
   // Party: die anderen Fahrer im Park + Live-Board im HUD
   const remotes = new RemoteRiders(scene);
-  const board = new PartyBoard(document.getElementById('hud-party'), () => menu.partyRide);
+  const board = new PartyBoard(document.getElementById('hud-party'), () => party.active && party.members.some((m) => m.id !== party.myId && m.park && m.park === party.myPark));
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
@@ -776,8 +776,8 @@ async function boot() {
       // Party: eigene Position senden (auch in der Pause, sonst verschwindet man), andere zeigen
       // Party-Run: senden und die anderen zeigen. Solo-Run (von der Startseite):
       // nichts senden, niemand anderes im Park, kein Live-Board
-      if (menu.partyRide) {
-        if (party.active && party.state !== 'lobby') party.setState(game.paused ? 'paused' : 'riding');
+      if (party.active) {
+        if (party.state !== 'lobby') party.setState(game.paused ? 'paused' : 'riding');
         party.tick(dt, game);
         remotes.update(dt);
       } else if (remotes.list.size) remotes.clear();
