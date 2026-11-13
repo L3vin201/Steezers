@@ -111,15 +111,15 @@ const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'rail
       for (const [dur, c] of S.seq) for (let k = 0; k < Math.round(dur / DT); k++) frames.push(c);
       const states = [];
       let i = 0;
+      let err = null;
       const tick = () => {
         const c = i < frames.length ? frames[i] : frames[frames.length - 1];
-        game.update(DT, camera, c);
-        const p = game.player;
-        states.push(p.state);
+        // Fehler im Spiel dürfen den Mitschnitt nicht anhalten (sonst wartet er ewig)
+        try { game.update(DT, camera, c); } catch (e) { err = err || String(e && e.stack || e); }
+        states.push(game.player.state);
         i++;
         const next = i * DT;
-        if (next < total - DT) ctx.suspend(next).then(tick).then(() => ctx.resume());
-        else game.update(0, camera, { ...c });
+        if (next < total - DT) ctx.suspend(next).then(tick).then(() => ctx.resume(), () => ctx.resume());
       };
       ctx.suspend(0).then(tick).then(() => ctx.resume());
       const buf = await ctx.startRendering();
@@ -146,11 +146,12 @@ const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'rail
       let bin = '';
       const u8 = new Uint8Array(ab);
       for (let k = 0; k < u8.length; k += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(k, k + 0x8000));
-      return { wav: btoa(bin), peak, clip, states: states.join(' ').replace(/(\w+)( \1)+/g, '$1…') };
+      return { err, wav: btoa(bin), peak, clip, states: states.join(' ').replace(/(\w+)( \1)+/g, '$1…') };
     }, [S, name]);
     const f = path.join(out, `${name}.wav`);
     fs.writeFileSync(f, Buffer.from(res.wav, 'base64'));
     files.push(f);
+    if (res.err) console.log(`${name}: Fehler im Spiel: ${res.err.split('\n').slice(0, 3).join(' | ')}`);
     console.log(`${name.padEnd(9)} Spitze ${(20 * Math.log10(res.peak || 1e-9)).toFixed(1)} dBFS${res.clip ? `, ${res.clip} Samples übersteuert` : ''} | ${res.states}`);
   }
   if (errs.length) console.log('Fehler im Spiel:', errs.slice(0, 5));
