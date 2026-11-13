@@ -789,6 +789,17 @@ async function boot() {
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
+      // Shop verlassen: Fahrer-Renderer freigeben (ältere Handys erlauben nur
+      // wenige 3D-Ansichten gleichzeitig, sonst bleiben Seiten leer)
+      if (shopAvatar && menu.current !== 'shop') {
+        const cv = shopAvatar.canvas;
+        shopAvatar.renderer.dispose();
+        shopAvatar.renderer.forceContextLoss();
+        // frische Leinwand: auf einer verlorenen lässt sich kein neuer Renderer bauen
+        if (cv && cv.isConnected) cv.replaceWith(cv.cloneNode(false));
+        shopAvatar = null;
+        shopTry = null;
+      }
       if (shopAvatar && shopTry && menu.current === 'shop') shopAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();

@@ -19,6 +19,12 @@ const SIZE = 192;
 const cache = new Map();   // Outfit-Schlüssel → Promise<dataURL>
 let stage = null;          // { renderer, scene, camera, rig }
 let queue = Promise.resolve();
+// Zwischen zwei Bildern dem Browser Luft lassen: jedes Bild ist ein eigener
+// kurzer Schritt statt einer langen Kette (sonst friert die Seite beim Öffnen
+// von Shop/Locker auf schwächeren Geräten sekundenlang ein)
+const breather = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 150 }) : setTimeout(r, 16)));
+// Schwächere Geräte: Einzelteile kleiner rendern (weniger Pixel lesen)
+const WEAK = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
 
 const keyOf = (ids = {}) => OUTFIT_KEYS.map((k) => ids[k] || '').join('|');
 
@@ -148,8 +154,8 @@ export const PIECES = {
   goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },
   skis: { slots: [99], at: 'feet', yaw: -1.25, dist: 2.3, dy: 1.6, ly: 0, extra: 'skis' },
 };
-const PIECE_W = 360;
-const PIECE_H = 300;
+const PIECE_W = WEAK ? 264 : 360;
+const PIECE_H = WEAK ? 220 : 300;
 
 function renderPiece(ids, key) {
   const { renderer, camera, rig } = partStage;
@@ -177,9 +183,9 @@ function renderPiece(ids, key) {
   else rig[P.at].getWorldPosition(v);
   const zoom = key === 'headwear' && mask ? 1.6 : 1;
   const up = key === 'headwear' && mask ? 0.1 : 0;
-  // Innenseiten zeigen (Kragen, Ärmel, Bund): Material beidseitig
-  const sided = [];
-  rig.root.traverse((m) => { if (m.isMesh && m.material && m.material.side !== THREE.DoubleSide) { sided.push([m.material, m.material.side]); m.material.side = THREE.DoubleSide; m.material.needsUpdate = true; } });
+  // Innenseiten zeigen (Kragen, Ärmel, Bund): Material beidseitig – bleibt so,
+  // solange Einzelteile gerendert werden (Umschalten zwingt die Shader neu)
+  setDoubleSided(partStage, true);
   renderer.setSize(PIECE_W, PIECE_H, false);
   camera.aspect = PIECE_W / PIECE_H;
   camera.updateProjectionMatrix();
@@ -189,13 +195,23 @@ function renderPiece(ids, key) {
   const url = renderer.domElement.toDataURL('image/png');
   // zurück auf den Normalzustand
   for (const [obj, vis] of keep) obj.visible = vis;
-  for (const [mat, side] of sided) { mat.side = side; mat.needsUpdate = true; }
   if (only) only.value.set(0, 0, 0, 0);
   if (rig.slotColors && rig.slotColors.cut) rig.slotColors.cut.value.set(0, 0);
   renderer.setSize(PART_W, PART_H, false);
   camera.aspect = PART_W / PART_H;
   camera.updateProjectionMatrix();
   return url;
+}
+
+function setDoubleSided(stage, on) {
+  if (!!stage.doubleSided === on) return;
+  stage.doubleSided = on;
+  stage.rig.root.traverse((m) => {
+    if (!m.isMesh || !m.material) return;
+    if (m.userData.side0 === undefined) m.userData.side0 = m.material.side;
+    const want = on ? THREE.DoubleSide : m.userData.side0;
+    if (m.material.side !== want) { m.material.side = want; m.material.needsUpdate = true; }
+  });
 }
 
 function renderPart(ids, part) {
@@ -212,6 +228,7 @@ function renderPart(ids, part) {
   syncRig(rig);
   rig.root.updateMatrixWorld(true);
   if (part.startsWith('piece:')) return renderPiece(ids, part.slice(6));
+  setDoubleSided(partStage, false);
   // Kuhkopf: Brille und Gesicht stecken darin – den Kopf von aussen zeigen
   const ht = resolveOutfit(ids).headwear.type;
   const cow = ht === 'cowhead' || ht === 'sahurhead';   // grosse Masken-Köpfe
@@ -244,7 +261,7 @@ export function partPreview(ids = {}, part) {
         return null;
       }
     });
-    queue = job.catch(() => {});
+    queue = job.catch(() => {}).then(breather);
     partCache.set(key, job);
     // fehlgeschlagen: nicht im Cache lassen, damit es beim nächsten Mal neu versucht wird
     job.then((url) => { if (!url) partCache.delete(key); });
@@ -260,7 +277,7 @@ export function portrait(ids = {}) {
     const job = queue.then(modelsReady).then(() => {
       try { return render(ids); } catch (err) { return null; }
     });
-    queue = job.catch(() => {});
+    queue = job.catch(() => {}).then(breather);
     cache.set(key, job);
   }
   return cache.get(key);
