@@ -490,7 +490,6 @@ export class Menu {
       case 'parks':
         this.openParks();
         break;
-      case 'account':
       case 'shop-cat':
       case 'shop-view':
       case 'shop-step':
@@ -511,6 +510,7 @@ export class Menu {
         audio.play('tick');
         boardsAction(action, el, this.root.querySelector('#lb-root'));
         break;
+      case 'account':
       case 'boards':
       case 'shop':
       case 'news':
