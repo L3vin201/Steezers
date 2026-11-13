@@ -63,9 +63,11 @@ const coin = '<span class="sz-coin" aria-hidden="true">S</span>';
 
 /** Sortiment laden (einmal), danach neu zeichnen */
 function ensureCatalog(root) {
-  if (catalog || loading) return;
+  // offline geladen: beim nächsten Öffnen nochmal versuchen (höchstens alle 5 s)
+  if (catalog && !catalog.live && Date.now() - catalog.at > 5000 && !loading) catalog.retry = true;
+  if ((catalog && !catalog.retry) || loading) return;
   loading = auth.ready.then(() => auth.loadShop()).then((data) => {
-    catalog = data && data.items.length ? { ...data, live: true } : { ...FALLBACK, live: false };
+    catalog = data && data.items.length ? { ...data, live: true, at: Date.now() } : { ...FALLBACK, live: false, at: Date.now() };
     loading = null;
     if (root.isConnected && !root.closest('[hidden]')) renderShop(root);
   });
