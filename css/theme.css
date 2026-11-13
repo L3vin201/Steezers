@@ -2781,3 +2781,10 @@ canvas.pol__img { background: #e9edf3; }
   .screen--pause .panel__foot { display: none; }
   .screen--pause .panel--pause { max-height: calc(100% - 8px) !important; overflow-y: auto; }
 }
+/* restliche Strichlinien in Menüs: feine durchgehende Linien */
+.screen .key-edit.is-empty { border-style: solid !important; border-color: rgba(255, 255, 255, .08) !important; }
+.screen .map__stats, .screen .acc__stats { border-top: 1px solid var(--dg-line) !important; border-bottom: 1px solid var(--dg-line) !important; }
+.screen .vs__foot, .screen .pass__grid, .screen .pb-row, .screen .cp-row { border-top: 1px solid var(--dg-line) !important; }
+.screen .result__xp { border-bottom: 1px solid var(--dg-line) !important; }
+.screen .pk-rank li { border-top: 1px solid var(--dg-line) !important; }
+.screen .pb-selected { border-style: solid !important; border-color: var(--dg-line) !important; }
