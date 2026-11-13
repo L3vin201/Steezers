@@ -55,8 +55,20 @@ export class CrewBar {
   render() {
     const el = this.el;
     if (!el) return;
-    if (!auth.signedIn) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
+    if (!auth.signedIn) {
+      // nicht angemeldet: Karte trotzdem zeigen, mit Weg zum Anmelden
+      this._key = '';
+      el.classList.remove('is-live');
+      el.innerHTML = `
+        <div class="crewbar__head">
+          <span class="crewbar__title">Crew</span>
+          <span class="crewbar__count mono">Ride with friends</span>
+        </div>
+        <p class="crewbar__hint mono">Sign in to add friends, build a crew and ride the same park together.</p>
+        <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-signin">Sign in</button>`;
+      return;
+    }
     if (!party.active) {
       el.classList.remove('is-live');
       el.innerHTML = `
@@ -98,6 +110,10 @@ export class CrewBar {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
       const fv = this.menu.friendsView;
       if (fv && !fv.isOpen) fv.open();
+      return true;
+    }
+    if (action === 'cr-signin') {
+      this.menu.openTab('account');
       return true;
     }
     if (action === 'cr-leave') {
