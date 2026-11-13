@@ -2724,14 +2724,13 @@ canvas.pol__img { background: #e9edf3; }
 
 /* ==========================================================================
    Pause: Pop-up in der Mitte (länglich), Spiel bleibt abgedunkelt dahinter.
-   Die Run-Karte hängt unten am Pop-up.
+   Die Run-Karte steht rechts daneben (das Pop-up bleibt genau in der Mitte).
    ========================================================================== */
 .screen--pause:not([hidden]) {
-  display: flex !important;
-  flex-direction: column;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  gap: 20px;
   padding: 16px;
   background: rgba(6, 9, 16, .5) !important;
   -webkit-backdrop-filter: blur(4px);
@@ -2739,6 +2738,8 @@ canvas.pol__img { background: #e9edf3; }
 }
 .screen--pause::before, .screen--pause > .subtitle { display: none !important; }
 .screen--pause .panel--pause {
+  grid-column: 2;
+  grid-row: 1;
   position: relative !important;
   inset: auto !important;
   width: min(360px, 100%) !important;
@@ -2763,16 +2764,18 @@ canvas.pol__img { background: #e9edf3; }
 .screen--pause .panel--pause .row { padding-top: 12px; padding-bottom: 12px; }
 .screen--pause .panel__foot { justify-content: center; }
 .screen--pause .runcard {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: start;
   position: relative !important;
   inset: auto !important;
-  width: min(360px, 100%) !important;
-  flex: 0 0 auto;
+  width: min(280px, 100%) !important;
   border-radius: 18px !important;
   animation: pausePop .28s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both .06s;
 }
 @keyframes pausePop { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 /* wenig Höhe (Laptop, Handy quer): Run-Karte weg, Pop-up kompakter */
-@media (max-height: 760px) {
+@media (max-width: 1100px), (max-height: 520px) {
   .screen--pause .runcard { display: none !important; }
 }
 @media (max-height: 520px) {
