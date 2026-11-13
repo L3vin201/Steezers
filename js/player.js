@@ -1464,7 +1464,10 @@ function recolorMaterial(mat, mask) {
         if (slotPat.x > 7.5 || slotPat.y > 7.5) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
-          bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
+          // Schuh-Oberkante (steckt in der Hose) geht mit der Hose mit – sonst
+          // spannen sich Dreiecke zwischen Saum und Schuh ("Fäden")
+          bool bootTop = vsid == 10 && position.y > 0.12;
+          bool other = vsid == 4 || (vsid == 10 && !bootTop) || (vsid >= 5 && vsid <= 11 && vsid != 10);
           if (!other) {
             vec3 p = position;
             float sx = p.x >= 0.0 ? 1.0 : -1.0;
@@ -1504,6 +1507,7 @@ function recolorMaterial(mat, mask) {
             disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * min(fitP, 1.0);
             transformed += disp;
             vPuff = fitJ > 0.0 ? clamp(amtJ * fJ / (0.02 * fitJ), 0.0, 1.0) : 0.0;
+            if (bootTop) vPuff = clamp(amtP * (1.0 - fJ) / 0.01, 0.0, 1.0);
           }
         }
         #endif`);
@@ -1799,6 +1803,11 @@ function recolorMaterial(mat, mask) {
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
+            // mitgezogene Schuh-Oberkante: in der Hosenfarbe (sieht aus wie der Saum)
+            else if (sid == 10 && vPuff > 0.04 && slotPat.y > 7.5) {
+              c = kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
+              s = 1.0;
+            }
             else if (sid == 3 && abs(slotPat.y - 8.0) < 0.5) c = l3vinPants(vBind);
             else if (sid == 3 && abs(slotPat.y - 11.0) < 0.5) c = parkRatPants(vBind);
             else if (sid == 3 && abs(slotPat.y - 12.0) < 0.5) c = nightGlow(vBind, false);
