@@ -207,6 +207,12 @@ const SCENES = {
     seq: [[0.4, C({ pitch: -1 })]],
     shots: [[0.4, 'down'], [0.4, 'trailclose'], [0.4, 'side'], [0.4, 'chase']],
   },
+  // Kamera: Anfahrt auf den Kicker, Sprung, Landung (Bilder aus der Spielkamera)
+  cam: {
+    start: { d: 120, speed: 12, lane: 0 },
+    seq: [[5.2, C()], [0.3, C({ jump: true })], [3, C()]],
+    shots: 'every:0.6:chase',
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },

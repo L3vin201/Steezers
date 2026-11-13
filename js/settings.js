@@ -13,6 +13,7 @@ const DEFAULTS = {
   musicOn: true,
   quality: 'mid',     // 'low' | 'mid' | 'high'
   camDistance: 0.5,   // 0..1 (wird im Spiel auf Meter umgerechnet)
+  camAngle: 0.5,      // 0..1 flach (Horizont, Tempo) … steil (Überblick)
   mouseSens: 0.5,     // 0..1 Umschauen mit gehaltener rechter Maustaste
   showFps: false,
 };
@@ -26,6 +27,7 @@ export const SETTINGS_SCHEMA = [
     options: [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']],
   },
   { key: 'camDistance', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
+  { key: 'camAngle', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
   { key: 'mouseSens', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
   { key: 'showFps', label: 'FPS counter', type: 'toggle' },
 ];
@@ -45,6 +47,16 @@ export function mouseRadPerPx(v) {
 /** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
 export function cameraDistanceMeters(v) {
   return 2.4 + v * 4;   // Standard (0.5) = 4.4 m: Fahrer gut sichtbar
+}
+
+/** Kamera-Winkel 0..1 → Höhe pro Meter Abstand (Neigung des Blicks auf den Fahrer) */
+export function cameraHeightPerMeter(v) {
+  return 0.1 + v * 0.42;   // Standard (0.5) ≈ 0.31: etwas höher als früher, mehr Überblick
+}
+
+/** Anzeige: Winkel, unter dem die Kamera auf den Fahrer schaut */
+export function cameraAngleDeg(v) {
+  return Math.atan(cameraHeightPerMeter(v)) * 180 / Math.PI;
 }
 
 function load() {
