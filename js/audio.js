@@ -219,7 +219,7 @@ class AudioEngine {
 
     src.start();
     lfo.start();
-    this.ambience.gain.setTargetAtTime(0.09, ctx.currentTime, 1.5);
+    this.ambience.gain.setTargetAtTime(0, ctx.currentTime, 1.5);
   }
 
   // --- Fahrgeräusche (laufen dauerhaft, Lautstärke folgt dem Fahrer) ------
@@ -344,13 +344,6 @@ class AudioEngine {
     const br = Math.max(state.brake || 0, skid);
     if (onSnow && br > 0.55 && P.brake <= 0.55 && v > 5) this._playBuf('spray', 0.25 + Math.min(1, v / 14) * 0.4, 0.9 + Math.random() * 0.2);
     P.brake = br;
-  }
-
-  /** Stockeinsatz (beim Anschieben): beide Spitzen fast gleichzeitig */
-  pole() {
-    if (!this._live()) return;
-    this._playBuf('pole', 0.38, 1, -0.35);
-    this._playBuf('pole', 0.32, 1.04, 0.35, false, 0.018 + Math.random() * 0.025);
   }
 
   /** Absprung vom Kicker: Ski lösen sich von der Kante */

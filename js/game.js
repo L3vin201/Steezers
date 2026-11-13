@@ -242,7 +242,8 @@ export class Game {
     }
 
     // Fahrgeräusche folgen dem Fahrer
-    audio.ride(this._soundState(player, dt));
+    // Fahrgeräusche nur, solange man wirklich fährt (nicht unter Ergebnis/Menü)
+    audio.ride(this.audible === false ? null : this._soundState(player, dt));
 
     stats.frame(dt, player);
     for (const e of player.events) {
@@ -441,10 +442,6 @@ export class Game {
     const d = player.d;
     // Tiefschnee: wie weit neben der Piste
     const deep = Math.max(0, Math.abs(player.pos.x - this.park.centerX(d)) - this.park.halfAt(d));
-    // Stockeinsatz: der Schub beginnt bei poleT ≈ 0.4
-    const pt = player.poling ? player.poleT : 0;
-    if (ground && player.poling && this._poleT < 0.4 && pt >= 0.4) audio.pole();
-    this._poleT = pt;
     // Umgebung: Publikum ab ~150 m vor dem Ziel, Liftkabel in der Nähe
     const crowd = THREE.MathUtils.smoothstep(d, LINE.finish - 160, LINE.finish - 10);
     this._liftNearT = (this._liftNearT || 0) - dt;

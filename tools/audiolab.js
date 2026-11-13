@@ -36,7 +36,7 @@ const EXPECT = {
   hitRail: [900, 5000], hitBox: [250, 1800], hitTube: [120, 900],
   swapRail: [1200, 6000], swapBox: [400, 3000],
   pop: [300, 3000], crash: [150, 1500],
-  pole: [1500, 6000], spray: [1200, 4500], grab: [200, 1800], lip: [300, 3500],
+  spray: [1200, 4500], grab: [200, 1800], lip: [300, 3500],
   gear: [250, 2500], cheer: [500, 2500], horn: [500, 2500], liftTower: [150, 1200],
   grindRail: [900, 5000], grindBox: [300, 1800], grindTube: [120, 900],
   snow: [1200, 4500], carve: [1500, 5500], skid: [1200, 4500], deep: [150, 900],

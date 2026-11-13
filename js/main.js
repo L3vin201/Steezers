@@ -307,7 +307,7 @@ async function boot() {
       party.setState('lobby');
       setMenuLook(true);
       frameCamera();
-      audio.setAmbience(0.09);
+      audio.setAmbience(0);   // im Menü/Lobby still: kein Rauschen, das wie Fahren klingt
     },
     onResume: () => {
       game.paused = false;
@@ -751,6 +751,7 @@ async function boot() {
             game.chase._byStick = stick;
             if (stick) game.chase.orbit(controls.lookX * dt * 2.6, controls.lookY * dt * 1.8);
           }
+          game.audible = menu.inGame;
           game.update(dt, camera, controls);
         }
       }
