@@ -294,17 +294,22 @@ export class PartyBoard {
   render() {
     const el = this.el;
     if (!el) return;
-    if (!party.active || !this.isPartyRide()) { el.hidden = true; return; }
+    if (!party.active || !this.isPartyRide()) { el.hidden = true; this._key = ''; return; }
     el.hidden = false;
     // nur die Crew-Mitglieder, die gerade im gleichen Park fahren
     const list = [...party.members].filter((m) => m.id === party.myId || (m.park && m.park === party.myPark))
       .sort((a, b) => (b.best - a.best) || a.name.localeCompare(b.name));
+    // nur neu zeichnen, wenn sich etwas geändert hat (Avatare flackern sonst)
+    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.best, m.state, m.outfit]));
+    if (key === this._key) return;
+    this._key = key;
     el.innerHTML = `
       <div class="pboard__head mono"><span>Crew here</span><span>Best run</span></div>
       <ol class="pboard__list mono">${list.map((m, i) => `
         <li class="${m.id === party.myId ? 'is-me' : ''}${m.state === 'riding' ? ' is-riding' : ''}">
           <span class="pboard__rank">${i + 1}</span>
-          <span class="pboard__name">${esc(m.name)}</span>
+          <span class="fr-avatar pboard__av" data-outfit="${esc(JSON.stringify(m.outfit || {}))}">${esc((m.name || '?')[0])}</span>
+          <span class="pboard__name">${esc(m.name)}${m.id === party.myId ? '<i>you</i>' : ''}</span>
           <b>${m.best ? num(m.best) : '—'}</b>
         </li>`).join('')}</ol>`;
   }
