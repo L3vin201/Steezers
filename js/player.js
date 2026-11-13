@@ -1466,7 +1466,7 @@ function recolorMaterial(mat, mask) {
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           // Schuh-Oberkante (steckt in der Hose) geht mit der Hose mit – sonst
           // spannen sich Dreiecke zwischen Saum und Schuh ("Fäden")
-          bool bootTop = vsid == 10 && position.y > 0.12;
+          bool bootTop = vsid == 10 && position.y > 0.08;
           bool other = vsid == 4 || (vsid == 10 && !bootTop) || (vsid >= 5 && vsid <= 11 && vsid != 10);
           if (!other) {
             vec3 p = position;
@@ -1503,6 +1503,8 @@ function recolorMaterial(mat, mask) {
             float amtJ = fitJ * (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist;
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
+            // Schuh: nach unten weich auslaufen (keine langgezogenen Spitzen)
+            if (bootTop) amtP *= smoothstep(0.08, 0.2, p.y);
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
             disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * min(fitP, 1.0);
             transformed += disp;
