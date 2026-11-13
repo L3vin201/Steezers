@@ -371,8 +371,8 @@ class AudioEngine {
   finishLine() {
     if (!this._live()) return;
     if (!this.buffers) { this.play('finish'); return; }
-    this._playBuf('horn', 0.35, 1, 0, true);
-    this._playBuf('cheer', 0.55, 1, 0, true, 0.12);
+    this._playBuf('horn', 0.5, 1, 0, true);
+    this._playBuf('cheer', 0.95, 1, 0, true, 0.12);
   }
 
   /** Im Sessellift: Kabel summt, an jeder Stütze rattern die Rollen */
