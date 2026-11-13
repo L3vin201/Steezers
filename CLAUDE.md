@@ -57,6 +57,18 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
+## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
+
+- Neue Seiten, Karten, Popups usw. **immer im Design, das es schon gibt** –
+  nichts Eigenes erfinden. Vorbild ist die untere Leiste (Dock): dunkles Glas
+  `rgba(14, 17, 24, .86)` mit `blur(14px)`, feiner Rand `rgba(255,255,255,.12)`,
+  Lichtkante oben, wenig abgerundete Ecken (ca. 6–8 px), weisse Schrift.
+- Bestehende Bausteine wiederverwenden: weisse Knöpfe mit dunklem Rand und
+  Versatz-Schatten, Titel in der Display-Schrift (kursiv, Grossbuchstaben),
+  Mono-Schrift für kleine Angaben, gelbe Filzstift-Notizen.
+- Keine bunten Verläufe und keine farbigen Kartenhintergründe (wirkt nach KI);
+  Farbe nur sparsam als Akzent (z. B. kleiner Chip).
+
 ## Neue Kleidung (Wunsch des Besitzers)
 
 - Neue Kleidungsstücke bekommen eine **eigene Form**, nicht die Grundform der

@@ -2804,8 +2804,9 @@ canvas.pol__img { background: #e9edf3; }
 .sz-wallet {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 14px 7px 7px;
-  background: #15171d; border: 2px solid #f4f2ee; border-radius: 6px;
-  box-shadow: 3px 3px 0 #f4f2ee;
+  background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff;
 }
 .sz-wallet b { font-size: 1.2rem; font-weight: 600; }
@@ -2826,7 +2827,7 @@ canvas.pol__img { background: #e9edf3; }
 .sz-block { margin-top: 22px; }
 .sz-sec { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; color: #fff; }
 .sz-sec h3 { margin: 0; font-family: var(--f-display); font-style: italic; text-transform: uppercase; font-size: 2rem; font-weight: 400; line-height: 1; text-shadow: 3px 3px 0 rgba(0, 0, 0, .35); }
-.sz-chip { display: inline-flex; gap: 6px; padding: 5px 10px; border-radius: 4px; background: #15171d; border: 1px solid var(--dg-line); font-size: 11px; color: rgba(255, 255, 255, .7); }
+.sz-chip { display: inline-flex; gap: 6px; padding: 5px 10px; border-radius: 4px; background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); font-size: 11px; color: rgba(255, 255, 255, .7); }
 .sz-chip b { color: var(--hand-yellow, #ffd84a); font-weight: 600; }
 
 /* Featured: grosses Banner */
@@ -2877,7 +2878,8 @@ canvas.pol__img { background: #e9edf3; }
 .sz-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #15171d; }
 .sz-btn--big { padding: 12px 34px; font-size: 1.35rem; }
 
-/* Karten: schwarz, Seltenheit als farbiger Streifen und Chip (kein farbiger Grund) */
+/* Karten im Stil der unteren Leiste (dunkles Glas, feiner Rand, Lichtkante
+   oben). Seltenheit nur als Chip – kein farbiger Grund, kein Streifen. */
 .sz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
 /* Schaufenster: Karten unterschiedlich gross (big 2×2, wide 2×1, tall 1×2) */
 .sz-bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 168px; grid-auto-flow: dense; gap: 14px; }
@@ -2888,9 +2890,10 @@ canvas.pol__img { background: #e9edf3; }
   --rar: #6b7383;
   position: relative; display: flex; flex-direction: column; overflow: hidden;
   padding: 0; text-align: left; font: inherit; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;
-  background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, .07), transparent 62%), #0d0f14;
-  box-shadow: inset 0 3px 0 var(--rar), 0 10px 26px rgba(0, 0, 0, .35);
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff;
   animation: szIn .35s var(--ease-out, ease) both calc(var(--i, 0) * 40ms);
   transition: transform .16s var(--ease-out, ease), border-color .16s, box-shadow .16s;
@@ -2903,7 +2906,7 @@ canvas.pol__img { background: #e9edf3; }
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .12), transparent);
   pointer-events: none;
 }
-.sz-card:hover, .sz-set:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, .3); box-shadow: inset 0 3px 0 var(--rar), 0 16px 34px rgba(0, 0, 0, .5); }
+.sz-card:hover, .sz-set:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, .28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 16px 36px rgba(0, 0, 0, .45); }
 .sz-card:hover::after, .sz-set:hover::after { animation: szShine .7s ease; }
 .sz-card:focus-visible, .sz-set:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .sz-card__img { position: relative; display: block; flex: 1; min-height: 0; }
