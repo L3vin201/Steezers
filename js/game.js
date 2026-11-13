@@ -300,7 +300,7 @@ export class Game {
 
     if (this.phase !== 'lift') {
       this.replay.record(dt);
-      this.chase.update(dt, camera, player, settings.get('camDistance'));
+      this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'));
       this.hud.update(player, this._nearRail(player), this.tricks);
     }
   }

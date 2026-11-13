@@ -2704,3 +2704,80 @@ canvas.pol__img { background: #e9edf3; }
 .screen--main .ticket, .advent { transition: transform .25s var(--ease-out), box-shadow .25s ease !important; }
 .screen--main .ticket:hover { transform: translate(-2px, -4px) rotate(-1.5deg) !important; box-shadow: 7px 9px 0 rgba(4, 6, 10, .85) !important; }
 .advent:hover { transform: translate(-2px, -3px) rotate(1.2deg) !important; box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; }
+
+/* ==========================================================================
+   Menüs clean (Settings, Controls, Pause, Ergebnis): keine gestrichelten
+   Linien mehr. Zeilen werden durch Abstand und die Fokus-Fläche getrennt,
+   wo eine Trennung nötig bleibt, ist sie eine feine durchgehende Linie.
+   ========================================================================== */
+.screen .row { border-bottom: 0 !important; margin: 1px 0; }
+.screen .row:hover:not(:focus) { background: rgba(255, 255, 255, .045); }
+.screen .rows--tail { border-top: 1px solid var(--dg-line) !important; }
+.screen .panel__foot { border-top: 1px solid var(--dg-line) !important; }
+.screen .board + .board { border-left: 1px solid var(--dg-line) !important; }
+.screen .bind { border-bottom: 0 !important; }
+.screen .result__head { border-bottom: 1px solid var(--dg-line) !important; }
+.screen .result__grid { border-top: 1px solid var(--dg-line) !important; border-bottom: 1px solid var(--dg-line) !important; }
+.screen .result__grid div + div { border-left: 1px solid var(--dg-line) !important; }
+.screen .row__num { opacity: .55; }
+.screen .row:focus .row__num { opacity: 1; }
+
+/* ==========================================================================
+   Pause: Pop-up in der Mitte (länglich), Spiel bleibt abgedunkelt dahinter.
+   Die Run-Karte hängt unten am Pop-up.
+   ========================================================================== */
+.screen--pause:not([hidden]) {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  background: rgba(6, 9, 16, .5) !important;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.screen--pause::before, .screen--pause > .subtitle { display: none !important; }
+.screen--pause .panel--pause {
+  position: relative !important;
+  inset: auto !important;
+  width: min(360px, 100%) !important;
+  max-height: none !important;
+  flex: 0 0 auto;
+  border-radius: 22px !important;
+  overflow: hidden;
+  animation: pausePop .28s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
+}
+.screen--pause .panel--pause::before {
+  content: 'Paused';
+  display: block;
+  padding: 22px 26px 4px;
+  font-family: var(--f-display);
+  font-size: 2.4rem;
+  line-height: 1;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fff;
+}
+.screen--pause .panel--pause .rows { padding: 8px 12px 14px; }
+.screen--pause .panel--pause .row { padding-top: 12px; padding-bottom: 12px; }
+.screen--pause .panel__foot { justify-content: center; }
+.screen--pause .runcard {
+  position: relative !important;
+  inset: auto !important;
+  width: min(360px, 100%) !important;
+  flex: 0 0 auto;
+  border-radius: 18px !important;
+  animation: pausePop .28s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both .06s;
+}
+@keyframes pausePop { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+/* wenig Höhe (Laptop, Handy quer): Run-Karte weg, Pop-up kompakter */
+@media (max-height: 760px) {
+  .screen--pause .runcard { display: none !important; }
+}
+@media (max-height: 520px) {
+  .screen--pause .panel--pause::before { padding: 12px 18px 0; font-size: 1.6rem; }
+  .screen--pause .panel--pause .row { padding-top: 5px; padding-bottom: 5px; }
+  .screen--pause .panel__foot { display: none; }
+  .screen--pause .panel--pause { max-height: calc(100% - 8px) !important; overflow-y: auto; }
+}

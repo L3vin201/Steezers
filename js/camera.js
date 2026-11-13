@@ -5,7 +5,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { cameraDistanceMeters } from './settings.js';
+import { cameraDistanceMeters, cameraHeightPerMeter } from './settings.js';
 import { LINE } from './park.js';
 
 // Einstellungen der Fahrt: [x, Höhe über Gelände, d] für Position und Blickziel.
@@ -97,8 +97,8 @@ export class MenuCamera {
 // bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
 // ==========================================================================
 
-const FOV_BASE = 54;
-const FOV_FAST = 9;      // zusätzliche Grad bei Höchsttempo
+const FOV_BASE = 57;     // etwas weiter: mehr Piste und Features im Bild
+const FOV_FAST = 11;     // zusätzliche Grad bei Höchsttempo (Tempogefühl)
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 const _UP = new THREE.Vector3(0, 1, 0);
@@ -149,7 +149,7 @@ export class ChaseCamera {
     this.orbitPitch = 0;
   }
 
-  update(dt, camera, player, distSetting) {
+  update(dt, camera, player, distSetting, angleSetting = 0.5) {
     const speed = player.speed;
     const air = player.state === 'air';
     this.airBlend = damp(this.airBlend, air ? 1 : 0, air ? 2.5 : 4, dt);
@@ -162,7 +162,7 @@ export class ChaseCamera {
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
     let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.03;
-    let height = 1.15 + dist * 0.27 + this.airBlend * 0.9;
+    let height = 1.15 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.9;
 
     // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {
@@ -189,8 +189,22 @@ export class ChaseCamera {
     const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
     if (this._desired.y < ground) this._desired.y = ground;
 
-    this._lookTarget.copy(player.pos).addScaledVector(this.dir, (2.5 + this.airBlend * 2) * (1 - orb));
-    this._lookTarget.y += (1.0 - this.airBlend * 0.9) * (1 - orb) + 0.9 * orb; // beim Umschauen: auf den Fahrer schauen
+    // Vorausschauen: je schneller, desto weiter nach vorne (man sieht das
+    // nächste Feature früher). Am Boden folgt der Blick dem Gelände voraus –
+    // bergab schaut die Kamera den Hang hinunter statt in den Himmel.
+    const ahead = (2.5 + Math.min(speed, 22) * 0.2 + this.airBlend * 2) * (1 - orb);
+    this._lookTarget.copy(player.pos).addScaledVector(this.dir, ahead);
+    let lookY = 1.0 - this.airBlend * 0.9;
+    if (player.state === 'ground' && ahead > 0.01) {
+      const gHere = this.park.heightAt(player.pos.x, -player.pos.z);
+      const gAhead = this.park.heightAt(this._lookTarget.x, -this._lookTarget.z);
+      // nur bergab mitgehen (Kuppen/Kicker vorne: Blick bleibt, wo er ist)
+      lookY += Math.min(0, gAhead - gHere - (this._lookTarget.y - player.pos.y)) * 0.55;
+    }
+    // flacher Winkel: Blick etwas höher (mehr Horizont), steil: mehr auf die Piste
+    lookY += (0.5 - angleSetting) * 0.5;
+    this._lookY = this._needsSnap ? lookY : damp(this._lookY ?? lookY, lookY, 4, dt);
+    this._lookTarget.y += this._lookY * (1 - orb) + 0.9 * orb; // beim Umschauen: auf den Fahrer schauen
 
     if (this._needsSnap) {
       this.pos.copy(this._desired);
