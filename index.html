@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261118g"></script>
+  <script src="js/domain.js?v=20261118h"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -102,9 +102,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261118g">
-  <link rel="stylesheet" href="css/hud.css?v=20261118g">
-  <link rel="stylesheet" href="css/theme.css?v=20261118g">
+  <link rel="stylesheet" href="css/menu.css?v=20261118h">
+  <link rel="stylesheet" href="css/hud.css?v=20261118h">
+  <link rel="stylesheet" href="css/theme.css?v=20261118h">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -294,6 +294,8 @@
           </div>
         </div>
         <div class="showcase__side">
+          <!-- Crew: Freunde, mit denen man gerade zusammen fährt (crew-ui.js) -->
+          <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
           <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
           <div class="advent" id="advent" hidden>
             <span class="advent__icon" aria-hidden="true">
@@ -301,8 +303,6 @@
             </span>
             <span class="advent__text"><b class="mono">Advent calendar</b><span id="advent-count">in — days</span></span>
           </div>
-        <!-- Crew: Freunde, mit denen man gerade zusammen fährt (crew-ui.js) -->
-          <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
         <aside class="ticket" aria-label="Version 0.5 beta, season 26/27">
             <div class="ticket__stub mono">Day pass</div>
             <div class="ticket__body">
@@ -800,6 +800,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261118g"></script>
+  <script type="module" src="js/main.js?v=20261118h"></script>
 </body>
 </html>
