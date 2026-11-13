@@ -71,8 +71,9 @@ const DAILY = [
   { key: 'headwear', id: 'helmet-signal' },
   { key: 'skis', id: 'lilac', size: 'wide' },
   { key: 'goggles', id: 'gold' },
-  { key: 'jacketPrint', id: 'fade', ids: { jacket: 'glacier' }, size: 'tall' },
+  { key: 'jacketPrint', id: 'fade', ids: { jacket: 'glacier' } },
   { key: 'pantsPrint', id: 'camo', ids: { pants: 'sand' } },
+  { key: 'goggles', id: 'smoke' },
 ];
 
 const DEMO_BALANCE = 1250;

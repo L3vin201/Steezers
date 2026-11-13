@@ -3005,6 +3005,8 @@ canvas.pol__img { background: #e9edf3; }
   .sz-detail__panel { padding: 14px 18px; gap: 6px; }
 }
 @media (max-height: 520px) {
+  .sz-set { grid-row: span 3; }
+  .sz-set__name { font-size: 1.8rem; }
   .sz-draft { display: none; }
   .sz-feat__note { display: none; }
   .sz-sec h3 { font-size: 1.4rem; }
