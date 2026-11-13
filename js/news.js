@@ -172,6 +172,12 @@ export const UPDATES = [
 
 export const FIXES = [
   {
+    date: '2026-11-13',
+    items: [
+      'Crew online: other riders show up with much less delay, and no more stutter when someone pauses or finishes',
+    ],
+  },
+  {
     date: '2026-11-12',
     items: [
       'Fixed dark rectangles over the mountains on High graphics',
