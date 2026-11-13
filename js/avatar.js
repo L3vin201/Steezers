@@ -168,6 +168,16 @@ export class Avatar {
       else if (P) rig.gaiter.visible = false;
     }
     if (this.floor) this.floor.visible = !P;
+    // nur der bemalte Fahrer (und bei Ski die Ski) – andere kleine Teile aus
+    rig.root.traverse((m) => {
+      if (!m.isMesh) return;
+      const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
+      let onSki = false;
+      for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski) onSki = true;
+      if (rider || onSki) return;
+      if (P && m.userData.vis0 === undefined) { m.userData.vis0 = m.visible; m.visible = false; }
+      else if (!P && m.userData.vis0 !== undefined) { m.visible = m.userData.vis0; m.userData.vis0 = undefined; }
+    });
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
     rig.root.traverse((m) => {
       if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
