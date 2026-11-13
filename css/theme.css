@@ -2740,7 +2740,7 @@ canvas.pol__img { background: #e9edf3; }
   flex-direction: column;
   border: 0 !important;
   border-right: 1px solid var(--dg-line) !important;
-  border-radius: 0 22px 22px 0 !important;
+  border-radius: 0 6px 6px 0 !important;
   box-shadow: 18px 0 60px rgba(0, 0, 0, .35) !important;
   overflow: hidden;
   animation: pauseSlide .32s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
@@ -2763,7 +2763,7 @@ canvas.pol__img { background: #e9edf3; }
   justify-content: center;
   padding: 8px 14px 14px calc(14px + env(safe-area-inset-left));
 }
-.screen--pause .panel--pause .row { padding-top: 13px; padding-bottom: 13px; }
+.screen--pause .panel--pause .row { padding-top: 13px; padding-bottom: 13px; border-radius: 5px; }
 .screen--pause .panel__foot { justify-content: flex-start; padding-left: calc(30px + env(safe-area-inset-left)); }
 .screen--pause .runcard {
   position: absolute !important;
@@ -2771,7 +2771,7 @@ canvas.pol__img { background: #e9edf3; }
   top: max(24px, env(safe-area-inset-top)) !important;
   right: max(24px, env(safe-area-inset-right)) !important;
   width: min(280px, 30vw) !important;
-  border-radius: 18px !important;
+  border-radius: 6px !important;
   animation: pauseFade .3s ease both .08s;
 }
 @keyframes pauseSlide { from { transform: translateX(-100%); } }
