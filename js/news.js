@@ -52,6 +52,7 @@ export const UPDATES = [
       'Invite friends in your friends list with "+ Crew"',
       'On Home you see where your crew is riding right now',
       'Everyone drops in on their own – pick the same park and you ride together',
+      'Friends window now has tabs: Friends, Requests, Invites',
     ],
     changed: ['The Party tab is gone – the crew replaces it'],
   },
@@ -175,6 +176,9 @@ export const FIXES = [
     date: '2026-11-13',
     items: [
       'Crew online: other riders show up with much less delay, and no more stutter when someone pauses or finishes',
+      'Smoother menus and faster Drop in on slower laptops',
+      'Fixed black flickering boxes while riding on some laptops',
+      'Crew invites and friend requests now arrive instantly',
     ],
   },
   {
