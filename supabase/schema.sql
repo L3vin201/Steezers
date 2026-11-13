@@ -592,3 +592,261 @@ end;
 $$;
 revoke all on function public.award_run_xp(integer, boolean, boolean) from public;
 grant execute on function public.award_run_xp(integer, boolean, boolean) to authenticated;
+
+-- ==========================================================================
+-- Shop & Steez (eigene Spiel-Währung, nur verdient – kein echtes Geld)
+-- Alles wird auf dem Server gerechnet und geprüft:
+--  - Kontostand und Buchungen liest nur der Spieler selbst, ändern geht nur
+--    über die Funktionen unten (keine Insert/Update-Policies).
+--  - Preise stehen in shop_items/shop_sets, nicht im Browser.
+--  - Gekaufte Teile landen in unlocks (wie Code-Items) und sind exklusiv
+--    (exclusive_items): guard_outfit lässt sie nur Besitzern.
+-- Formel = js/steez.js (STEEZ_RULES): Punkte / 1000 (max. 120), abgebrochen
+-- die Hälfte, +20 im Ziel, +50 erster Run des Tages (UTC), höchstens 800 pro
+-- Tag aus Runs; +100 je neues Level; Startguthaben 500.
+-- Nur Neues: alter Code merkt nichts davon.
+-- ==========================================================================
+create table if not exists public.shop_items (
+  item text primary key,             -- z. B. 'jacketPrint:parkrat'
+  price integer not null check (price > 0),
+  rarity text not null default 'common',
+  set_id text,                       -- gehört zu einem Set (Bundle)
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.shop_items enable row level security;
+drop policy if exists "shop items readable" on public.shop_items;
+create policy "shop items readable" on public.shop_items for select using (true);
+
+create table if not exists public.shop_sets (
+  id text primary key,               -- z. B. 'parkrat'
+  name text not null,
+  price integer not null check (price > 0),   -- Bundle-Preis (günstiger als einzeln)
+  active boolean not null default true
+);
+alter table public.shop_sets enable row level security;
+drop policy if exists "shop sets readable" on public.shop_sets;
+create policy "shop sets readable" on public.shop_sets for select using (true);
+
+create table if not exists public.steez_wallets (
+  user_id uuid primary key references auth.users on delete cascade,
+  balance integer not null default 0 check (balance >= 0),
+  last_level integer not null default 1,     -- bis hierhin gab es den Level-Bonus schon
+  last_run_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.steez_wallets enable row level security;
+drop policy if exists "own wallet" on public.steez_wallets;
+create policy "own wallet" on public.steez_wallets for select using (auth.uid() = user_id);
+
+create table if not exists public.steez_ledger (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  amount integer not null,           -- + verdient, − ausgegeben
+  reason text not null,              -- 'start' | 'run' | 'daily' | 'level' | 'buy:<item>' | 'set:<id>'
+  created_at timestamptz not null default now()
+);
+create index if not exists steez_ledger_user_time on public.steez_ledger (user_id, created_at);
+alter table public.steez_ledger enable row level security;
+drop policy if exists "own ledger" on public.steez_ledger;
+create policy "own ledger" on public.steez_ledger for select using (auth.uid() = user_id);
+
+-- Level aus XP (gleiche Formel wie js/xp.js)
+create or replace function public.level_of_xp(p_xp integer)
+returns integer language plpgsql immutable as $$
+declare
+  lvl integer := 1;
+  need integer;
+  acc bigint := 0;
+begin
+  while lvl < 50 loop
+    need := round((600 + 60 * power(lvl - 1, 1.5)) / 50.0) * 50;
+    exit when coalesce(p_xp, 0) < acc + need;
+    acc := acc + need;
+    lvl := lvl + 1;
+  end loop;
+  return lvl;
+end;
+$$;
+
+-- Konto holen (beim ersten Mal anlegen: 500 Steez Startguthaben, Level-Bonus
+-- erst ab dem jetzigen Level)
+create or replace function public._steez_wallet(p_uid uuid)
+returns public.steez_wallets language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+begin
+  select * into w from public.steez_wallets where user_id = p_uid for update;
+  if not found then
+    insert into public.steez_wallets (user_id, balance, last_level)
+      values (p_uid, 500, public.level_of_xp((select xp from public.profiles where id = p_uid)))
+      on conflict (user_id) do nothing;
+    insert into public.steez_ledger (user_id, amount, reason) values (p_uid, 500, 'start');
+    select * into w from public.steez_wallets where user_id = p_uid for update;
+  end if;
+  return w;
+end;
+$$;
+revoke all on function public._steez_wallet(uuid) from public;
+-- Supabase gibt neuen Funktionen automatisch Rechte für anon/authenticated:
+-- die Hilfsfunktion darf nur von den Shop-Funktionen benutzt werden
+revoke execute on function public._steez_wallet(uuid) from anon, authenticated;
+
+-- Kontostand und was man besitzt (für die Shop-Seite)
+create or replace function public.my_steez()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  w := public._steez_wallet(auth.uid());
+  return jsonb_build_object('balance', w.balance);
+end;
+$$;
+revoke all on function public.my_steez() from public;
+grant execute on function public.my_steez() to authenticated;
+
+-- Steez nach einem Run (nach award_run_xp aufrufen, damit ein Level-up zählt)
+create or replace function public.claim_run_steez(p_score integer, p_finished boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+  lvl integer;
+  run integer;
+  fin integer;
+  daily integer := 0;
+  lvlb integer;
+  today integer;
+  room integer;
+  total integer;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  w := public._steez_wallet(auth.uid());
+  -- ein Run dauert länger: so schnell hintereinander gibt es nichts
+  if w.last_run_at is not null and w.last_run_at > now() - interval '20 seconds' then
+    return jsonb_build_object('gained', 0, 'balance', w.balance, 'reason', 'too_soon');
+  end if;
+  run := least(120, greatest(0, coalesce(p_score, 0)) / 1000);
+  if not coalesce(p_finished, false) then
+    run := run / 2;
+  end if;
+  fin := case when coalesce(p_finished, false) then 20 else 0 end;
+  -- erster Run des Tages (UTC)
+  if not exists (select 1 from public.steez_ledger l where l.user_id = auth.uid() and l.reason = 'daily'
+                 and l.created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') then
+    daily := 50;
+  end if;
+  -- Tagesgrenze für Runs (inkl. Tagesbonus)
+  select coalesce(sum(amount), 0) into today from public.steez_ledger l
+    where l.user_id = auth.uid() and l.reason in ('run', 'daily')
+      and l.created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc';
+  room := greatest(0, 800 - today);
+  daily := least(daily, room);
+  run := least(run + fin, room - daily);
+  -- Level-up: 100 je neues Level (nicht begrenzt)
+  lvl := public.level_of_xp((select xp from public.profiles where id = auth.uid()));
+  lvlb := 100 * greatest(0, lvl - w.last_level);
+  total := run + daily + lvlb;
+  update public.steez_wallets
+    set balance = balance + total, last_level = greatest(last_level, lvl), last_run_at = now()
+    where user_id = auth.uid();
+  if run > 0 then insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), run, 'run'); end if;
+  if daily > 0 then insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), daily, 'daily'); end if;
+  if lvlb > 0 then insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), lvlb, 'level'); end if;
+  return jsonb_build_object('gained', total, 'balance', w.balance + total, 'run', run, 'daily', daily, 'level', lvlb);
+end;
+$$;
+revoke all on function public.claim_run_steez(integer, boolean) from public;
+grant execute on function public.claim_run_steez(integer, boolean) to authenticated;
+
+-- Ein Teil kaufen
+create or replace function public.buy_item(p_item text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+  it public.shop_items;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  select * into it from public.shop_items where item = p_item and active;
+  if not found then
+    raise exception 'not for sale';
+  end if;
+  if exists (select 1 from public.unlocks u where u.user_id = auth.uid() and u.item = p_item) then
+    raise exception 'already owned';
+  end if;
+  w := public._steez_wallet(auth.uid());
+  if w.balance < it.price then
+    raise exception 'not enough steez';
+  end if;
+  update public.steez_wallets set balance = balance - it.price where user_id = auth.uid();
+  insert into public.unlocks (user_id, item, code) values (auth.uid(), p_item, 'shop');
+  insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), -it.price, 'buy:' || p_item);
+  return jsonb_build_object('balance', w.balance - it.price, 'items', jsonb_build_array(p_item));
+end;
+$$;
+revoke all on function public.buy_item(text) from public;
+grant execute on function public.buy_item(text) to authenticated;
+
+-- Ein ganzes Set kaufen (Bundle). Hat man schon Teile davon, wird der Preis
+-- im Verhältnis kleiner (man zahlt nur die fehlenden Teile, mit Rabatt).
+create or replace function public.buy_set(p_set text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+  s public.shop_sets;
+  full_sum integer;
+  miss_sum integer;
+  cost integer;
+  missing text[];
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  select * into s from public.shop_sets where id = p_set and active;
+  if not found then
+    raise exception 'not for sale';
+  end if;
+  select coalesce(sum(price), 0) into full_sum from public.shop_items where set_id = p_set and active;
+  select coalesce(array_agg(item), '{}'), coalesce(sum(price), 0) into missing, miss_sum
+    from public.shop_items i where i.set_id = p_set and i.active
+      and not exists (select 1 from public.unlocks u where u.user_id = auth.uid() and u.item = i.item);
+  if cardinality(missing) = 0 then
+    raise exception 'already owned';
+  end if;
+  cost := ceil(s.price * miss_sum::numeric / greatest(1, full_sum));
+  w := public._steez_wallet(auth.uid());
+  if w.balance < cost then
+    raise exception 'not enough steez';
+  end if;
+  update public.steez_wallets set balance = balance - cost where user_id = auth.uid();
+  insert into public.unlocks (user_id, item, code) select auth.uid(), m, 'shop' from unnest(missing) as m
+    on conflict (user_id, item) do nothing;
+  insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), -cost, 'set:' || p_set);
+  return jsonb_build_object('balance', w.balance - cost, 'items', to_jsonb(missing));
+end;
+$$;
+revoke all on function public.buy_set(text) from public;
+grant execute on function public.buy_set(text) to authenticated;
+
+-- Start-Sortiment (Preise: Common 300, Rare 600, Epic 1000; Sets −20 %)
+insert into public.shop_sets (id, name, price) values
+  ('parkrat', 'Park Rat', 1760),
+  ('nightglow', 'Night Glow', 1600)
+on conflict (id) do update set name = excluded.name, price = excluded.price;
+insert into public.shop_items (item, price, rarity, set_id) values
+  ('jacketPrint:parkrat', 1000, 'epic', 'parkrat'),
+  ('pantsPrint:parkrat', 600, 'rare', 'parkrat'),
+  ('headwear:parkrat', 600, 'rare', 'parkrat'),
+  ('jacketPrint:nightglow', 1000, 'epic', 'nightglow'),
+  ('pantsPrint:nightglow', 1000, 'epic', 'nightglow'),
+  ('skis:flames', 600, 'rare', null),
+  ('skis:logo', 600, 'rare', null)
+on conflict (item) do update set price = excluded.price, rarity = excluded.rarity, set_id = excluded.set_id;
+-- Shop-Teile sind exklusiv: nur wer sie gekauft hat, darf sie tragen
+insert into public.exclusive_items (item) select item from public.shop_items on conflict do nothing;

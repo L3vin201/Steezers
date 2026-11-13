@@ -760,7 +760,9 @@ function fitSkis(rig) {
     const half = (skiModel.geo.boundingBox.max.z - skiModel.geo.boundingBox.min.z) / 2;
     l.skiBend = l.skiBend || { value: new THREE.Vector4() };
     l.skiBend.value.set(0, 0, -mid, half);   // Schuhmitte im Ski = −Versatz des Ski
-    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend, rig.skiWood), 0, sole - SKI_PLATE - 0.012, mid);
+    const bb = skiModel.geo.boundingBox;
+    rig.skiDims = rig.skiDims || { value: new THREE.Vector4(bb.min.x, bb.max.x, bb.min.z, bb.max.z) };
+    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend, rig.skiWood, rig.skiDims), 0, sole - SKI_PLATE - 0.012, mid);
     ski.scale.x = SKI_WIDEN;
     // Platte: der Schuh steht auf ihr, nicht in der Luft
     add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
@@ -779,7 +781,7 @@ function fitSkis(rig) {
  * Ski-Material: einfarbig in der Locker-Farbe (keine Grafik, kein Text).
  * Oberseite in der Farbe, Kanten/Belag dunkel (Vertex-Farben aus loadSkiModel).
  */
-function skiMaterial(tint, bend = null, wood = null) {
+function skiMaterial(tint, bend = null, wood = null, dims = null) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 0.8 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.skiTint = { value: tint };
@@ -788,7 +790,9 @@ function skiMaterial(tint, bend = null, wood = null) {
     // Ab 12 cm vor/hinter dem Schuh, quadratisch zum Ende hin – wie ein echter
     // Ski unter Druck.
     sh.uniforms.skiBend = bend || { value: new THREE.Vector4(0, 0, 0, 0.89) };
-    sh.uniforms.skiWood = wood || { value: 0 };
+    sh.uniforms.skiWood = wood || { value: 0 };   // Design: 0 einfarbig, 1 Holz, 2 Flammen, 3 Steezers-Schriftzug
+    sh.uniforms.skiDims = dims || { value: new THREE.Vector4(-0.05, 0.05, -0.89, 0.89) };
+    sh.uniforms.skiLogo = { value: steezersLogoTexture() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;\nvarying vec3 vSkiP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -803,6 +807,8 @@ function skiMaterial(tint, bend = null, wood = null) {
       .replace('#include <common>', `#include <common>
         uniform vec3 skiTint;
         uniform float skiWood;
+        uniform vec4 skiDims;
+        uniform sampler2D skiLogo;
         varying vec3 vSkiP;
         float skiHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float skiNoise(vec2 p) {
@@ -812,7 +818,24 @@ function skiMaterial(tint, bend = null, wood = null) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         // Vertex-Farbe Weiss = Oberseite (Locker-Farbe), Grau = Kante/Belag
         vec3 top = skiTint;
-        if (skiWood > 0.5) {
+        // Lage auf dem Ski: u = 0 Spitze … 1 Ende, v = −1 … 1 quer
+        float su = (vSkiP.z - skiDims.z) / max(0.001, skiDims.w - skiDims.z);
+        float sv = (vSkiP.x - (skiDims.x + skiDims.y) * 0.5) / max(0.001, (skiDims.y - skiDims.x) * 0.5);
+        if (skiWood > 2.5) {
+          // Steezers-Schriftzug längs vor der Bindung (liest sich von der Seite des Fahrers)
+          vec2 luv = vec2((su - 0.08) / 0.34, sv * 0.5 + 0.5);
+          float a = (luv.x > 0.0 && luv.x < 1.0) ? texture2D(skiLogo, vec2(luv.x, luv.y)).a : 0.0;
+          top = mix(top, vec3(0.92), a);
+          // dünne Linie entlang der Kante
+          top = mix(top, vec3(0.75, 0.02, 0.02), (1.0 - smoothstep(0.78, 0.84, abs(sv))) * smoothstep(0.7, 0.76, abs(sv)) * step(0.46, su));
+        } else if (skiWood > 1.5) {
+          // Flammen von der Spitze her: Zungen, die nach hinten auslaufen
+          float tongue = 0.34 + 0.07 * sin(sv * 9.0 + 1.3) + 0.04 * sin(sv * 23.0) + 0.03 * skiNoise(vec2(sv * 6.0, su * 20.0));
+          float f = 1.0 - smoothstep(tongue - 0.02, tongue + 0.005, su);
+          float inner = 1.0 - smoothstep(tongue * 0.62 - 0.02, tongue * 0.62 + 0.01, su);
+          vec3 fl = mix(vec3(0.85, 0.12, 0.0), vec3(1.0, 0.62, 0.05), inner);
+          top = mix(top, fl, f);
+        } else if (skiWood > 0.5) {
           // Holz: Maserung läuft der Länge nach, leicht gewellt, dunkle Fasern
           vec2 q = vec2(vSkiP.x * 60.0, vSkiP.z * 2.2);
           float w = skiNoise(q * vec2(0.35, 1.0)) * 3.0 + skiNoise(q * vec2(0.9, 3.0)) * 0.8;
@@ -1414,6 +1437,8 @@ function recolorMaterial(mat, mask) {
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
   cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
   cols.face = { value: 0 };                     // 1 = ohne Halstuch: Haut mit Mund zeigen
+  cols.only = { value: new THREE.Vector4(0, 0, 0, 0) };   // Shop: nur diese Zonen zeigen (0 = alle)
+  cols.cut = { value: new THREE.Vector2(0, 0) };          // Shop: Ärmel (x = Anteil Schulter→Hand) / Hose (y = Höhe) gerade abschneiden
   const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
@@ -1421,6 +1446,8 @@ function recolorMaterial(mat, mask) {
     sh.uniforms.slotRef = { value: (riderModel && riderModel.userData.cfg && riderModel.userData.cfg.slotRef) || SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
     sh.uniforms.slotFace = cols.face;
+    sh.uniforms.slotOnly = cols.only;
+    sh.uniforms.slotCut = cols.cut;
     sh.uniforms.slotLogo = { value: logo };
     sh.uniforms.slotBack = { value: backTextTexture() };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
@@ -1459,9 +1486,13 @@ function recolorMaterial(mat, mask) {
             float hem = smoothstep(0.1, 0.24, p.y);
             float folds = sin(p.y * 55.0 + p.x * 9.0) * 0.005 * smoothstep(0.5, 0.25, p.y) * hem;
             // Schnitt: 8 = L3vin201 (sehr baggy), 9 = Tung Tung Sahur (normal, nur leicht locker)
-            float fitP = abs(slotPat.y - 8.0) < 0.5 ? 1.0 : abs(slotPat.y - 9.0) < 0.5 ? 0.25 : 0.0;
-            float fitJ = abs(slotPat.x - 8.0) < 0.5 ? 1.0 : abs(slotPat.x - 9.0) < 0.5 ? 0.4 : 0.0;
-            float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
+            // 10 = Baggy (gratis, alle Farben), 11 = Park Rat (Oversize-Hoodie,
+            // sehr weite, tief hängende Hose), 12 = Night Glow (schmal, technisch)
+            float kJ = floor(slotPat.x + 0.5);
+            float kP = floor(slotPat.y + 0.5);
+            float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : 0.0;
+            float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
+            float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.42, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
             float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7;
             // zum Handgelenk hin auslaufen (sonst ziehen die Handschuh-Ränder Fransen)
@@ -1470,17 +1501,24 @@ function recolorMaterial(mat, mask) {
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
-            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * fitP;
+            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * min(fitP, 1.0);
             transformed += disp;
             vPuff = fitJ > 0.0 ? clamp(amtJ * fJ / (0.02 * fitJ), 0.0, 1.0) : 0.0;
+            // Saum: gedehnte Dreiecke, die noch etwas Schuh-Textur tragen, zeigen
+            // die Hosenfarbe (sonst weisse Zacken am Schuh)
+            if (p.y < 0.4) vPuff = clamp(amtP * (1.0 - fJ) / 0.01, 0.0, 1.0);
           }
         }
         #endif`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += slotGlowE;`)
       .replace('#include <common>', `#include <common>
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
+        uniform vec2 slotCut;
+        uniform vec4 slotOnly;
         uniform vec3 slotPat;
         uniform float slotFace;
         uniform sampler2D slotLogo;
@@ -1577,6 +1615,16 @@ function recolorMaterial(mat, mask) {
         // Ruhelage: Modell schaut nach +z, Helm etwa y 1.48–1.70
         vec3 helmetDesign(float kind, vec3 base, vec3 p) {
           if (kind < 0.5) return base;
+          if (kind > 1.5) {
+            // Park Rat: Helm im Beanie-Look – Strickrippen rundherum, umgeschlagener Rand
+            float ang = atan(p.x, p.z);
+            float rib = 0.5 + 0.5 * sin(ang * 38.0);
+            vec3 c = base * mix(0.78, 1.05, rib);
+            float cuff = 1.0 - smoothstep(1.53, 1.545, p.y);
+            c = mix(c, base * mix(0.7, 0.95, 0.5 + 0.5 * sin(p.y * 260.0)), cuff);
+            float k = patNoise(p * 120.0);
+            return c * (0.94 + k * 0.1);
+          }
           vec3 navy = vec3(0.010, 0.020, 0.075);
           vec3 silver = vec3(0.52, 0.55, 0.6);
           vec3 red = vec3(0.6, 0.015, 0.02);
@@ -1591,6 +1639,63 @@ function recolorMaterial(mat, mask) {
             c = mix(c, silver, step(0.014, d) * (1.0 - step(0.022, d)));
           }
           return c;
+        }
+        // Night Glow: leuchtende Streifen (werden unten als Leuchten addiert)
+        vec3 slotGlowE = vec3(0.0);
+        // Park Rat Hoodie: melierter Grauton, Kängurutasche vorne, weisse Kordeln
+        vec3 parkRatHoodie(vec3 p) {
+          float mel = patNoise(p * 90.0) * 0.6 + patNoise(p * 31.0) * 0.4;
+          vec3 c = mix(vec3(0.11, 0.11, 0.115), vec3(0.2, 0.2, 0.205), mel);
+          // Kängurutasche: Rechteck vorne unten, Rand als dunkle Naht
+          float front = smoothstep(0.02, 0.07, p.z);   // Brust zeigt im Modell nach +z
+          float ax = abs(p.x);
+          float inPocket = step(ax, 0.12) * step(0.86, p.y) * step(p.y, 1.0) * front;
+          float edge = inPocket * (1.0 - step(ax, 0.11) * step(0.87, p.y) * step(p.y, 0.99));
+          c = mix(c, c * 0.82, inPocket * 0.6);
+          c = mix(c, vec3(0.04), edge * 0.8);
+          // Kordeln am Hals
+          float cord = front * step(abs(ax - 0.035), 0.006) * step(1.3, p.y) * step(p.y, 1.42);
+          c = mix(c, vec3(0.85), cord);
+          return c;
+        }
+        // Park Rat Hose: ausgewaschenes Schwarz, abgewetzte Knie, Cargo-Tasche aussen
+        vec3 parkRatPants(vec3 p) {
+          float wash = patNoise(p * vec3(30.0, 8.0, 30.0)) * 0.6 + patNoise(p * 80.0) * 0.4;
+          vec3 c = mix(vec3(0.018, 0.019, 0.022), vec3(0.045, 0.046, 0.052), wash);
+          float knee = smoothstep(0.09, 0.0, abs(p.y - 0.5)) * smoothstep(0.02, 0.08, p.z);
+          c = mix(c, vec3(0.09, 0.09, 0.1), knee * 0.5 * wash);
+          float ax = abs(p.x);
+          float outer = step(0.16, ax);
+          float pocket = outer * step(0.58, p.y) * step(p.y, 0.74) * step(abs(p.z), 0.06);
+          float pedge = pocket * (1.0 - step(0.6, p.y) * step(p.y, 0.72) * step(abs(p.z), 0.05));
+          c = mix(c, vec3(0.006), pedge);
+          return c;
+        }
+        // Night Glow: fast schwarzes Navy, Neon-Streifen (Brust, Ärmel, Beine aussen)
+        vec3 nightGlow(vec3 p, bool jacket) {
+          vec3 c = vec3(0.008, 0.01, 0.022);
+          vec3 neon = vec3(0.0, 0.85, 0.75);
+          vec3 pink = vec3(0.9, 0.02, 0.45);
+          float ax = abs(p.x);
+          float g = 0.0;
+          vec3 col = neon;
+          if (jacket) {
+            // Brustband rundherum, leicht schräg
+            float band = abs(p.y - (1.24 + p.x * 0.12));
+            g = 1.0 - smoothstep(0.008, 0.014, band);
+            // Ärmelring
+            float sx = p.x >= 0.0 ? 1.0 : -1.0;
+            vec2 S = vec2(sx * 0.2, 1.36); vec2 ab = vec2(sx * 0.58, 0.74) - S;
+            float t = dot(p.xy - S, ab) / dot(ab, ab);
+            float ring = (1.0 - smoothstep(0.012, 0.022, abs(t - 0.55))) * step(0.2, ax);
+            if (ring > g) { g = ring; col = pink; }
+          } else {
+            // Streifen aussen am Bein, von der Hüfte bis zum Saum
+            float side = (1.0 - smoothstep(0.006, 0.012, abs(p.z))) * step(0.15, ax) * step(p.y, 0.95);
+            g = side;
+          }
+          slotGlowE = max(slotGlowE, col * g * 1.6);
+          return mix(c, col, g);
         }
         // Holz wie ein geschnitzter Baseballschläger: Maserung läuft längs
         // (entlang Arm/Bein/Rumpf), leicht gewellt, dunkle Fasern, helle Stellen
@@ -1613,8 +1718,10 @@ function recolorMaterial(mat, mask) {
           // 0: Two-tone – das Modell hat das Brustband selbst (Akzent-Zone)
           if (kind < 0.5) return base;
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
-          // 9: Tung Tung Sahur – Holz (Maserung längs, warme Brauntöne)
-          if (kind > 8.5) return sahurWood(p);
+          // 9: Tung Tung Sahur – Holz; 10: Baggy – Grundfarbe; 11/12 eigene Funktionen
+          float kk = floor(kind + 0.5);
+          if (kk == 9.0) return sahurWood(p);
+          if (kk == 10.0) return base;
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
             return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
@@ -1650,6 +1757,34 @@ function recolorMaterial(mat, mask) {
           int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
+          // Shop: einzelnes Teil ohne Körper (Rest weglassen)
+          bool cuffFix = false;   // Shop: Rand eines Einzelteils, in der Teilfarbe
+          if (slotOnly.x > 0.5) {
+            bool keep = sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w);
+            // Ärmel gerade abschneiden statt an der ausgefransten Grenze zum Handschuh
+            if (slotCut.x > 0.0) {
+              float sx = vBind.x >= 0.0 ? 1.0 : -1.0;
+              vec2 S = vec2(sx * 0.2, 1.36); vec2 ab = vec2(sx * 0.58, 0.74) - S;
+              float t = dot(vBind.xy - S, ab) / dot(ab, ab);
+              bool arm = abs(vBind.x) > 0.17 && vBind.y < 1.42;
+              // Handschuh-Stück bis zur Schnittkante wird Ärmel (gerader Bund statt Zacken)
+              if (arm && sid == 4 && t <= slotCut.x) { keep = true; sid = 1; cuffFix = true; }
+              if (arm && t > slotCut.x) keep = false;
+            }
+            // Hosenbein gerade abschneiden; Schuh-Stück bis dahin wird Hose
+            if (slotCut.y > 0.0) {
+              if (sid == 10 && vBind.y > slotCut.y) { keep = true; sid = 3; cuffFix = true; }
+              if (vBind.y < slotCut.y) keep = false;
+            }
+            // Helm allein: wo sonst das Brillenband liegt (Seiten, hinten), Helmfarbe –
+            // sonst klafft dort eine Lücke. Vorne (Brille) bleibt weg.
+            if (slotCut.x < -0.5 && (sid == 6 || sid == 7)) {
+              if (vBind.z < 0.04) { keep = true; sid = 5; cuffFix = true; }
+            }
+            if (!keep) discard;
+            // Innenseite (durch Kragen, Ärmel, Bund sichtbar) dunkler – wie Stoff von innen
+            if (!gl_FrontFacing) diffuseColor.rgb *= 0.4;
+          }
           // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
           if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
           else if (sid > 0 && sid < ${SLOTS.length}) {
@@ -1657,19 +1792,35 @@ function recolorMaterial(mat, mask) {
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
             float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            if (cuffFix) s = 1.0;
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
             // gedehnte Stellen zwischen Ärmel und Handschuh: Jackenweiss statt schwarzer Fäden
             // gedehnte Stellen am Handgelenk: in der Jackenfarbe des Sets
-            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) { c = abs(slotPat.x - 9.0) < 0.5 ? sahurWood(vBind) : vec3(0.93, 0.925, 0.91); s = 1.0; }
-            else if (abs(slotPat.x - 8.0) < 0.5 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
-            else if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
+            float kJf = floor(slotPat.x + 0.5);
+            float kPf = floor(slotPat.y + 0.5);
+            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) {
+              c = kJf == 9.0 ? sahurWood(vBind) : kJf == 10.0 ? slotCol[1] : kJf == 11.0 ? parkRatHoodie(vBind) : kJf == 12.0 ? vec3(0.008, 0.01, 0.022) : vec3(0.93, 0.925, 0.91);
+              s = 1.0;
+            }
+            else if (kJf == 8.0 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
+            else if (kJf == 11.0 && (sid == 1 || sid == 2)) c = parkRatHoodie(vBind);
+            else if (kJf == 12.0 && (sid == 1 || sid == 2)) c = nightGlow(vBind, true);
+            // Baggy behält die Akzent-Zone (zweifarbig wie "Two-tone")
+            else if (sid == 1 || (sid == 2 && slotPat.x > 0.5 && kJf != 10.0)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
+            // mitgezogene Schuh-Oberkante: in der Hosenfarbe (sieht aus wie der Saum)
+            else if (sid == 10 && vPuff > 0.01 && slotPat.y > 7.5) {
+              c = kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
+              s = 1.0;
+            }
             else if (sid == 3 && abs(slotPat.y - 8.0) < 0.5) c = l3vinPants(vBind);
+            else if (sid == 3 && abs(slotPat.y - 11.0) < 0.5) c = parkRatPants(vBind);
+            else if (sid == 3 && abs(slotPat.y - 12.0) < 0.5) c = nightGlow(vBind, false);
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
@@ -2350,7 +2501,7 @@ export function applyOutfit(rig, o) {
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
-  if (rig.skiWood) rig.skiWood.value = o.skis.wood ? 1 : 0;
+  if (rig.skiWood) rig.skiWood.value = o.skis.design || (o.skis.wood ? 1 : 0);
   M.skin.color.setHex(o.skin.color);
   // Stöcke abwählbar (Locker → Poles)
   const poles = !(o.poles && o.poles.none);

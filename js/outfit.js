@@ -86,6 +86,9 @@ export const OUTFIT_OPTIONS = {
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Jacket', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Jacket', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
+      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-twotone', color: 0xd9d4ca },
+      { id: 'parkrat', name: 'Park Rat Hoodie', kind: 11, type: 'pat-parkrat', color: 0x2b2b2e, exclusive: true },
+      { id: 'nightglow', name: 'Night Glow Jacket', kind: 12, type: 'pat-nightglow', color: 0x101524, exclusive: true },
     ],
   },
   pantsPrint: {
@@ -98,6 +101,9 @@ export const OUTFIT_OPTIONS = {
       { id: 'miuch', name: 'Miuch Pants', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Baggy Pants', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Pants', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
+      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-solid', color: 0xd9d4ca },
+      { id: 'parkrat', name: 'Park Rat Pants', kind: 11, type: 'pat-parkrat', color: 0x111214, exclusive: true },
+      { id: 'nightglow', name: 'Night Glow Pants', kind: 12, type: 'pat-nightglow', color: 0x101524, exclusive: true },
     ],
   },
   headwear: {
@@ -113,6 +119,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'miuch', name: 'Miuch Head', type: 'cowhead', color: 0xf2efe8, exclusive: true },
       { id: 'pro', name: 'Pro Team Helmet', type: 'helmet', color: 0x1c2b55, design: 1, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Head', type: 'sahurhead', color: 0x9a4a1d, exclusive: true },
+      { id: 'parkrat', name: 'Park Rat Beanie Helmet', type: 'helmet', color: 0xb8892a, design: 2, exclusive: true },
     ],
   },
   goggles: {
@@ -179,6 +186,8 @@ export const OUTFIT_OPTIONS = {
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
       { id: 'sahur', name: 'Tung Tung Sahur Skis', color: 0x9a4a1d, wood: true, type: 'pat-wood', exclusive: true },
+      { id: 'flames', name: 'Flames', color: 0x141518, design: 2, type: 'pat-flames', exclusive: true },
+      { id: 'logo', name: 'Steezers Logo', color: 0x141518, design: 3, type: 'pat-logo', exclusive: true },
     ],
   },
   // Stöcke: mitnehmen oder ohne fahren

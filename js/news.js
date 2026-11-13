@@ -15,6 +15,13 @@ export const RELEASE_AT = '2026-11-28T17:00:00Z';
 
 export const ANNOUNCEMENTS = [
   {
+    id: 'shop-open',
+    date: '2026-11-13',
+    tag: 'New',
+    title: 'The Shop is open',
+    text: 'Earn Steez with every run – for your style points, at the finish, for your first run of the day and for every level up – and spend them in the new Shop. Everyone starts with 500 Steez.',
+  },
+  {
     id: 'release-1-0',
     kind: 'release',
     tag: 'Official release',
@@ -36,6 +43,20 @@ export const ANNOUNCEMENTS = [
 
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
+  {
+    id: 'u-2026-11-13-shop',
+    date: '2026-11-13',
+    title: 'Shop & Steez',
+    text: 'A new currency, a new Shop and new gear.',
+    new: [
+      'Steez: earn them with every run and every level up, see them after each run',
+      'Shop with daily items – look at every piece in 3D, try it on your rider, buy it',
+      'First sets: Park Rat (oversize hoodie, low baggy pants, beanie helmet) and Night Glow (neon stripes that glow at night)',
+      'Skis: Flames and Steezers Logo',
+      'Free in the Locker: Baggy jacket and Baggy pants in every color',
+    ],
+    changed: [],
+  },
   {
     id: 'u-2026-11-12-light',
     date: '2026-11-12',
