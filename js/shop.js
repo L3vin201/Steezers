@@ -41,7 +41,7 @@ function rarityOf(key, o) {
 // Beispiel-Preise je Kategorie (Entwurf)
 const BASE_PRICE = { jacketPrint: 600, pantsPrint: 450, headwear: 400, skis: 500, goggles: 250 };
 
-// Beispiel: so sähe ein Featured-Set aus (Bundle günstiger als einzeln)
+// Beispiel: Limited-Set (Bundle günstiger als einzeln), grösste Karte oben
 const FEATURED = {
   name: 'Backcountry',
   sub: 'Set',
@@ -55,14 +55,24 @@ const FEATURED = {
   leavesInDays: 3,
 };
 
-// Beispiel-Tagesauswahl (wechselt später jeden Tag)
+// Limited: nur kurze Zeit erhältlich (oben im Shop). Das Set bekommt die
+// grösste Karte, die anderen sind kleiner – unterschiedlich gross wie ein Schaufenster
+const LIMITED = [
+  { key: 'skis', id: 'signal', size: 'tall', leaves: 2 },
+  { key: 'goggles', id: 'signal', size: 'wide', leaves: 5 },
+  { key: 'headwear', id: 'helmet-glacier', leaves: 5 },
+  { key: 'pantsPrint', id: 'check', ids: { pants: 'charcoal' }, leaves: 2 },
+];
+
+// Beispiel-Tagesauswahl (wechselt später jeden Tag), Grössen gemischt
 const DAILY = [
-  { key: 'jacketPrint', id: 'check', ids: { jacket: 'burgundy' } },
+  { key: 'jacketPrint', id: 'check', ids: { jacket: 'burgundy' }, size: 'big' },
   { key: 'pantsPrint', id: 'stripes', ids: { pants: 'navy' } },
   { key: 'headwear', id: 'helmet-signal' },
-  { key: 'skis', id: 'lilac' },
+  { key: 'skis', id: 'lilac', size: 'wide' },
   { key: 'goggles', id: 'gold' },
-  { key: 'jacketPrint', id: 'fade', ids: { jacket: 'glacier' } },
+  { key: 'jacketPrint', id: 'fade', ids: { jacket: 'glacier' }, size: 'tall' },
+  { key: 'pantsPrint', id: 'camo', ids: { pants: 'sand' } },
 ];
 
 const DEMO_BALANCE = 1250;
@@ -75,15 +85,15 @@ const priceOf = (key, o) => Math.round((BASE_PRICE[key] || 400) * RARITY[rarityO
 /** Steez-Zeichen: kleines "S" in einer gelben Marke */
 const coin = '<span class="sz-coin" aria-hidden="true">S</span>';
 
-function card({ key, id, ids = {} }, i = 0) {
+function card({ key, id, ids = {}, size = '', leaves = 0 }, i = 0) {
   const o = opt(key, id);
   if (!o) return '';
-  const r = rarityOf(key, o);
+  const r = leaves ? 'limited' : rarityOf(key, o);
   const all = { ...ids, [key]: id };
   return `
-    <button class="sz-card sz-card--${r}" style="--i:${i}" data-action="shop-item" data-part="${key}" data-id="${esc(id)}" data-ids='${esc(JSON.stringify(all))}'>
+    <button class="sz-card sz-card--${r}${size ? ` sz-card--${size}` : ''}" style="--i:${i}" data-action="shop-item" data-part="${key}" data-id="${esc(id)}" data-ids='${esc(JSON.stringify(all))}'>
       <span class="sz-card__img"><img alt="" draggable="false"></span>
-      <span class="sz-card__rar mono">${RARITY[r].name}</span>
+      <span class="sz-card__rar mono">${RARITY[r].name}</span>${leaves ? `<span class="sz-card__time mono">${leaves}d left</span>` : ''}
       <span class="sz-card__body">
         <span class="sz-card__kind mono">${KIND[key]}</span>
         <b class="sz-card__name">${esc(o.name)}</b>
@@ -103,12 +113,12 @@ function untilReset() {
 
 /** Bilder nach und nach laden: Karten = Teil allein, Featured = ganzer Fahrer */
 function fillImages(root) {
-  for (const el of root.querySelectorAll('[data-ids] img, .sz-feat img')) {
+  for (const el of root.querySelectorAll('[data-ids] img')) {
     if (el.src) continue;
     const host = el.closest('[data-ids]');
     let ids = {};
     try { ids = JSON.parse(host.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    const part = host.classList.contains('sz-feat') ? 'full' : `piece:${host.dataset.part}`;
+    const part = `piece:${host.dataset.part}`;
     partPreview(ids, part).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
   }
 }
@@ -133,24 +143,25 @@ export function renderShop(root) {
     </header>
     <div class="sz-scroll">
       <p class="sz-draft">Draft – items, prices and balance are examples</p>
-      <article class="sz-feat" style="--set:${f.color}" data-action="shop-set" data-ids='${esc(JSON.stringify(f.ids))}'>
-        <span class="sz-feat__mark" aria-hidden="true">${esc(f.name)}</span>
-        <div class="sz-feat__info">
-          <span class="sz-feat__tag mono">${esc(f.tag)}</span>
-          <h3 class="sz-feat__name">${esc(f.name)}<small>${esc(f.sub)}</small></h3>
-          <div class="sz-feat__pieces">${f.items.map(([k, id]) => `<span class="sz-feat__piece" data-part="${k}" data-ids='${esc(JSON.stringify({ ...f.ids, [k]: id }))}' title="${esc(opt(k, id)?.name || id)}"><img alt="" draggable="false"></span>`).join('')}</div>
-          <p class="sz-feat__note">${esc(f.note)}</p>
-          <div class="sz-feat__buy">
-            <span class="sz-feat__price mono">${coin}<b>${fmt(f.price)}</b><s>${fmt(f.was)}</s></span>
-            <span class="sz-btn">View set</span>
-          </div>
+      <section class="sz-block sz-block--first">
+        <header class="sz-sec"><h3>Limited</h3><span class="sz-chip sz-chip--hot mono">Only for a short time</span></header>
+        <div class="sz-bento">
+          <button class="sz-set" data-action="shop-set" style="--i:0">
+            <span class="sz-set__pieces">${f.items.map(([k, id], n) => `<span class="sz-set__piece sz-set__piece--${n}" data-part="${k}" data-ids='${esc(JSON.stringify({ ...f.ids, [k]: id }))}'><img alt="" draggable="false"></span>`).join('')}</span>
+            <span class="sz-card__rar mono sz-set__rar">Limited set</span>
+            <span class="sz-card__time mono">${f.leavesInDays}d left</span>
+            <span class="sz-set__body">
+              <b class="sz-set__name">${esc(f.name)}<small>${esc(f.sub)}</small></b>
+              <span class="sz-set__note">${esc(f.items.map(([k, id]) => opt(k, id)?.name || id).join(' · '))}</span>
+              <span class="sz-set__price mono">${coin}<b>${fmt(f.price)}</b><s>${fmt(f.was)}</s><em>Bundle −20 %</em></span>
+            </span>
+          </button>
+          ${LIMITED.map((c, n) => card(c, n + 1)).join('')}
         </div>
-        <div class="sz-feat__img"><img alt="" draggable="false"></div>
-        <span class="sz-feat__timer mono">Leaves in ${f.leavesInDays}d</span>
-      </article>
+      </section>
       <section class="sz-block">
         <header class="sz-sec"><h3>Daily</h3><span class="sz-chip mono">New in <b class="js-sz-reset">${untilReset()}</b></span></header>
-        <div class="sz-grid">${DAILY.map(card).join('')}</div>
+        <div class="sz-bento">${DAILY.map(card).join('')}</div>
       </section>
       <section class="sz-block">
         <header class="sz-sec">
