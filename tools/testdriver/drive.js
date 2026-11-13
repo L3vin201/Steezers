@@ -189,6 +189,24 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.85, C({ grab: 'mute', grab2: 'japan' })], [1.4, C()]],
     shots: [3.2, 3.5, 3.8].map((t) => [t, 'front']).concat([3.5].map((t) => [t, 'back'])),
   },
+  // Rail: Pop kurz vor dem Ende – muss sauber abspringen (kein zweites Einrasten)
+  railend: {
+    start: { d: 345, speed: 9, lane: -11 },
+    seq: [[1.1, C()], [0.5, C({ jump: true })], [Number(process.env.REL || 1.0), C({ jump: true })], [2.5, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Rail: Pop auf der Rail mit Mute-Grab
+  railgrab: {
+    start: { d: 296, speed: 9, lane: -11 },
+    seq: [[1.9, C()], [0.5, C({ jump: true })], [0.55, C({ grab: 'mute' })], [2, C()]],
+    shots: [2.55, 2.7, 2.85].map((t) => [t, 'side']).concat([[2.7, 'front'], [2.7, 'back']]),
+  },
+  // Schnee aus der Nähe: Piste, Pistenrand, Tiefschnee (LINE=… für andere Lines)
+  snow: {
+    start: { d: 290, speed: 5, lane: 10 },
+    seq: [[0.4, C({ pitch: -1 })]],
+    shots: [[0.4, 'down'], [0.4, 'trailclose'], [0.4, 'side'], [0.4, 'chase']],
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },

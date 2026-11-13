@@ -332,17 +332,6 @@ export function sfxJobs(sr) {
     return D.finish(x, 0.95, 0.15);
   });
 
-  // --- Stockeinsatz: Alu-Spitze sticht in harten Schnee ---------------------
-  // kurzer, heller Stich (Metall), kleines Knirschen, kaum Körper
-  variants('pole', 5, (D) => {
-    const x = D.buf(0.22);
-    const f = 2900 + D.r() * 900;
-    D.add(x, D.norm(D.modal(D.noiseEnv(0.22, 0.0002, 0.0008), [[f, 0.012, 1], [f * 2.7, 0.008, 0.5]])), 0.15);
-    D.add(x, D.lp2(D.hp(D.crackles(0.22, 40, 0.05, 0.002, 0.8), 1500), 7000), 0.8);
-    D.add(x, D.lp(D.noiseEnv(0.08, 0.001, 0.012), 400), 0.6);
-    return D.finish(x, 0.6, 0.03);
-  });
-
   // --- Kante greift beim Abbremsen: kurzer Schwall Schnee (Einsatz des Stopps)
   variants('spray', 4, (D) => {
     const len = 0.32;
