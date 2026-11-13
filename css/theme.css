@@ -2704,3 +2704,91 @@ canvas.pol__img { background: #e9edf3; }
 .screen--main .ticket, .advent { transition: transform .25s var(--ease-out), box-shadow .25s ease !important; }
 .screen--main .ticket:hover { transform: translate(-2px, -4px) rotate(-1.5deg) !important; box-shadow: 7px 9px 0 rgba(4, 6, 10, .85) !important; }
 .advent:hover { transform: translate(-2px, -3px) rotate(1.2deg) !important; box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; }
+
+/* ==========================================================================
+   Menüs clean (Settings, Controls, Pause, Ergebnis): keine gestrichelten
+   Linien mehr. Zeilen werden durch Abstand und die Fokus-Fläche getrennt,
+   wo eine Trennung nötig bleibt, ist sie eine feine durchgehende Linie.
+   ========================================================================== */
+.screen .row { border-bottom: 0 !important; margin: 1px 0; }
+.screen .row:hover:not(:focus) { background: rgba(255, 255, 255, .045); }
+.screen .rows--tail { border-top: 1px solid var(--dg-line) !important; }
+.screen .panel__foot { border-top: 1px solid var(--dg-line) !important; }
+.screen .board + .board { border-left: 1px solid var(--dg-line) !important; }
+.screen .bind { border-bottom: 0 !important; }
+.screen .result__head { border-bottom: 1px solid var(--dg-line) !important; }
+.screen .result__grid { border-top: 1px solid var(--dg-line) !important; border-bottom: 1px solid var(--dg-line) !important; }
+.screen .result__grid div + div { border-left: 1px solid var(--dg-line) !important; }
+.screen .row__num { opacity: .55; }
+.screen .row:focus .row__num { opacity: 1; }
+
+/* ==========================================================================
+   Pause: Seitenleiste, die von links hereinfährt (volle Höhe). Das Spiel
+   bleibt rechts sichtbar, zur Leiste hin abgedunkelt. Die Run-Karte steht
+   oben rechts.
+   ========================================================================== */
+.screen--pause:not([hidden]) {
+  background: linear-gradient(90deg, rgba(6, 9, 16, .55) 0%, rgba(6, 9, 16, .25) 45%, rgba(6, 9, 16, .08) 100%) !important;
+}
+.screen--pause::before, .screen--pause > .subtitle { display: none !important; }
+.screen--pause .panel--pause {
+  position: absolute !important;
+  inset: 0 auto 0 0 !important;
+  width: min(380px, 86vw) !important;
+  max-height: none !important;
+  display: flex;
+  flex-direction: column;
+  border: 0 !important;
+  border-right: 1px solid var(--dg-line) !important;
+  border-radius: 0 6px 6px 0 !important;
+  box-shadow: 18px 0 60px rgba(0, 0, 0, .35) !important;
+  overflow: hidden;
+  animation: pauseSlide .32s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
+}
+.screen--pause .panel--pause::before {
+  content: 'Paused';
+  display: block;
+  padding: max(28px, env(safe-area-inset-top)) 30px 10px calc(30px + env(safe-area-inset-left));
+  font-family: var(--f-display);
+  font-size: 2.6rem;
+  line-height: 1;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fff;
+}
+.screen--pause .panel--pause .rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 14px 14px calc(14px + env(safe-area-inset-left));
+}
+.screen--pause .panel--pause .row { padding-top: 13px; padding-bottom: 13px; border-radius: 5px; }
+.screen--pause .panel__foot { justify-content: flex-start; padding-left: calc(30px + env(safe-area-inset-left)); }
+.screen--pause .runcard {
+  position: absolute !important;
+  inset: auto !important;
+  top: max(24px, env(safe-area-inset-top)) !important;
+  right: max(24px, env(safe-area-inset-right)) !important;
+  width: min(280px, 30vw) !important;
+  border-radius: 6px !important;
+  animation: pauseFade .3s ease both .08s;
+}
+@keyframes pauseSlide { from { transform: translateX(-100%); } }
+@keyframes pauseFade { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 900px), (max-height: 520px) {
+  .screen--pause .runcard { display: none !important; }
+}
+@media (max-height: 520px) {
+  .screen--pause .panel--pause::before { padding-top: 14px; padding-bottom: 0; font-size: 1.7rem; }
+  .screen--pause .panel--pause .row { padding-top: 4px; padding-bottom: 4px; }
+  .screen--pause .panel__foot { display: none; }
+}
+
+/* restliche Strichlinien in Menüs: feine durchgehende Linien */
+.screen .key-edit.is-empty { border-style: solid !important; border-color: rgba(255, 255, 255, .08) !important; }
+.screen .map__stats, .screen .acc__stats { border-top: 1px solid var(--dg-line) !important; border-bottom: 1px solid var(--dg-line) !important; }
+.screen .vs__foot, .screen .pass__grid, .screen .pb-row, .screen .cp-row { border-top: 1px solid var(--dg-line) !important; }
+.screen .result__xp { border-bottom: 1px solid var(--dg-line) !important; }
+.screen .pk-rank li { border-top: 1px solid var(--dg-line) !important; }
+.screen .pb-selected { border-style: solid !important; border-color: var(--dg-line) !important; }
