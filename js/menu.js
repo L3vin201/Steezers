@@ -20,6 +20,7 @@ import { BuilderView } from './builder-ui.js';
 import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { PartyView } from './party-ui.js';
+import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party } from './party.js';
@@ -98,6 +99,7 @@ export class Menu {
     this.builderView = new BuilderView(this.screens.builder, this);
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
+    this.crewBar = new CrewBar(this);
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
@@ -371,6 +373,13 @@ export class Menu {
     if (action && action.startsWith('pb-')) {
       audio.play('tick');
       this.builderView.action(action, el);
+      return;
+    }
+
+    // Crew-Karte auf Home
+    if (action && action.startsWith('cr-')) {
+      audio.play('tick');
+      this.crewBar.action(action, el);
       return;
     }
 
@@ -654,8 +663,9 @@ export class Menu {
    */
   async startGame(withParty = false) {
     if (this.busy) return;
-    this.partyRide = withParty && party.active;
-    const lineId = this.partyRide ? party.parkId : this.lineId;
+    // Crew: jeder wählt seinen Park selbst (kein Party-Park mehr)
+    this.partyRide = false;
+    const lineId = this.lineId;
     this.rideLineId = lineId;
     for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = lineById(lineId).name;
     this.lastMainFocus = document.activeElement;
@@ -967,12 +977,7 @@ export class Menu {
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
       this.updateRecord();
-      if (party.session && this.partyRide) {
-        // Party: zurück in die Lobby
-        party.setState('lobby');
-        this.stack = ['main', 'party'];
-        this._show('party');
-      } else if (this.returnTo === 'builder') {
+      if (this.returnTo === 'builder') {
         // nach der Testfahrt direkt zurück in den Builder
         this.returnTo = null;
         this.stack = ['main', 'builder'];

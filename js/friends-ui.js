@@ -14,6 +14,7 @@ import { LINES } from './lines.js';
 import { OUTFIT_OPTIONS, outfit } from './outfit.js';
 import { setPortrait, clearPortrait } from './portrait.js';
 import { levelInfo } from './xp.js';
+import { party } from './party.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
@@ -73,6 +74,8 @@ export class FriendsView {
     this._searchTimer = 0;
     this._searchSeq = 0;
     this._loaded = false;
+    this._invited = new Set(); // in dieser Crew schon eingeladen
+    party.subscribe((what) => { if (what === 'members' || what === 'joined' || what === 'left' || what === 'ended') this._renderList(); });
 
     const q = this.$('#fr-query');
     q.addEventListener('input', () => {
@@ -171,15 +174,23 @@ export class FriendsView {
       </div>`).join('')}` : '';
 
     const order = (p) => (auth.isOnline(p.id) ? 1e15 : 0) + (auth.lastSeen(p) || 0);
+    // Crew: wer schon drin ist, bekommt "In crew" statt Einladen
+    const inCrew = new Set(party.active ? party.members.map((m) => m.id) : []);
+    if (!party.active) this._invited.clear();
     this.$('#fr-list').innerHTML = friends.length
-      ? `<span class="crew-panel__label mono">Your crew</span>${[...friends].sort((a, b) => order(b) - order(a)).map((p) => {
+      ? `<span class="crew-panel__label mono">Your friends</span>${[...friends].sort((a, b) => order(b) - order(a)).map((p) => {
         const isOn = auth.isOnline(p.id);
         return `
-        <button class="menu__item crew-row${isOn ? ' is-on' : ''}" data-action="fr-view" data-id="${esc(p.id)}">
-          ${avatar(p, isOn)}
-          <span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">${esc(seen(p))}</span></span>
-          <span class="crew-row__lv mono">LV ${level(p)}</span>
-        </button>`;
+        <div class="crew-line">
+          <button class="menu__item crew-row${isOn ? ' is-on' : ''}" data-action="fr-view" data-id="${esc(p.id)}">
+            ${avatar(p, isOn)}
+            <span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">${esc(seen(p))}</span></span>
+            <span class="crew-row__lv mono">LV ${level(p)}</span>
+          </button>
+          ${inCrew.has(p.id)
+            ? '<span class="chip chip--small crew-line__in mono">In crew</span>'
+            : `<button class="menu__item chip chip--small crew-line__inv${this._invited.has(p.id) ? ' is-sent' : ''}" data-action="fr-crew" data-id="${esc(p.id)}" aria-label="Invite ${esc(p.username)} to your crew">${this._invited.has(p.id) ? 'Invited' : '+ Crew'}</button>`}
+        </div>`;
       }).join('')}`
       : `<div class="crew-panel__empty mono">No friends yet. Type a rider name above to send your first request.</div>`;
 
@@ -336,6 +347,18 @@ export class FriendsView {
           await this.menu.back();
         }
         await this.refresh();
+        return true;
+      }
+      case 'fr-crew': {
+        // Freund in die Crew einladen (ohne Crew wird eine angelegt)
+        if (!id || this._invited.has(id)) return true;
+        const f = this.state.friends.find((x) => x.id === id);
+        el.disabled = true;
+        const r = await party.invite(id);
+        el.disabled = false;
+        if (r.ok) this._invited.add(id);
+        this._msg(r.ok ? `${f ? f.username : 'Your friend'} is invited. Drop in anywhere – same park, same slope.` : r.error || 'Could not invite.', r.ok ? 'ok' : 'bad');
+        this._renderList();
         return true;
       }
       case 'fr-view': {

@@ -243,6 +243,12 @@ create policy "host invites friends" on public.party_invites for insert with che
   public.party_hosted_by(session_id, auth.uid())
   and public.are_friends(auth.uid(), invitee)
 );
+-- Crew: jedes Mitglied (wer selbst eingeladen ist) darf eigene Freunde dazuholen
+drop policy if exists "crew members invite friends" on public.party_invites;
+create policy "crew members invite friends" on public.party_invites for insert with check (
+  public.party_invited(session_id, auth.uid())
+  and public.are_friends(auth.uid(), invitee)
+);
 drop policy if exists "remove invite" on public.party_invites;
 create policy "remove invite" on public.party_invites for delete using (
   auth.uid() = invitee
