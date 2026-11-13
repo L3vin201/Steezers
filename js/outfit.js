@@ -178,6 +178,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'ink', name: 'Graphite', color: 0x2b2b2b },
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
+      { id: 'sahur', name: 'Tung Tung Sahur Skis', color: 0x9a4a1d, wood: true, type: 'pat-wood', exclusive: true },
     ],
   },
   // Stöcke: mitnehmen oder ohne fahren

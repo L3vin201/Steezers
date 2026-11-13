@@ -426,7 +426,7 @@ on conflict do nothing;
 
 -- Tung-Tung-Sahur-Set (Limited: Holz-Jacke, Holz-Hose, Holzkopf)
 insert into public.exclusive_items (item) values
-  ('jacketPrint:sahur'), ('pantsPrint:sahur'), ('headwear:sahur')
+  ('jacketPrint:sahur'), ('pantsPrint:sahur'), ('headwear:sahur'), ('skis:sahur')
 on conflict do nothing;
 
 -- Codes NICHT hier ins Repo schreiben (sonst kann sie jeder lesen), sondern

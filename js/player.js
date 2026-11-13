@@ -731,6 +731,7 @@ function fitSkis(rig) {
   const mid = (boot.toe + boot.heel) / 2;
   const sole = 0.01 + (rig.skiLift || 0);   // Sohle über dem Ursprung der Ski-Gruppe
   rig.skiTint = new THREE.Color(1, 1, 1);
+  rig.skiWood = rig.skiWood || { value: 0 };   // Holz-Ski (Tung-Tung-Sahur-Set)
   const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
   // Bindung nach der gemessenen Schuhgrösse: Platte unter der ganzen Sohle,
   // Vorderbacken und Fersenautomat fassen Spitze und Ferse (überlappen den Schuh)
@@ -759,7 +760,7 @@ function fitSkis(rig) {
     const half = (skiModel.geo.boundingBox.max.z - skiModel.geo.boundingBox.min.z) / 2;
     l.skiBend = l.skiBend || { value: new THREE.Vector4() };
     l.skiBend.value.set(0, 0, -mid, half);   // Schuhmitte im Ski = −Versatz des Ski
-    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend), 0, sole - SKI_PLATE - 0.012, mid);
+    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend, rig.skiWood), 0, sole - SKI_PLATE - 0.012, mid);
     ski.scale.x = SKI_WIDEN;
     // Platte: der Schuh steht auf ihr, nicht in der Luft
     add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
@@ -778,7 +779,7 @@ function fitSkis(rig) {
  * Ski-Material: einfarbig in der Locker-Farbe (keine Grafik, kein Text).
  * Oberseite in der Farbe, Kanten/Belag dunkel (Vertex-Farben aus loadSkiModel).
  */
-function skiMaterial(tint, bend = null) {
+function skiMaterial(tint, bend = null, wood = null) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 0.8 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.skiTint = { value: tint };
@@ -787,20 +788,40 @@ function skiMaterial(tint, bend = null) {
     // Ab 12 cm vor/hinter dem Schuh, quadratisch zum Ende hin – wie ein echter
     // Ski unter Druck.
     sh.uniforms.skiBend = bend || { value: new THREE.Vector4(0, 0, 0, 0.89) };
+    sh.uniforms.skiWood = wood || { value: 0 };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;\nvarying vec3 vSkiP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           float d = transformed.z - skiBend.z;
           float uF = clamp((-d - 0.12) / max(0.2, skiBend.w + skiBend.z - 0.12), 0.0, 1.0);
           float uB = clamp((d - 0.12) / max(0.2, skiBend.w - skiBend.z - 0.12), 0.0, 1.0);
           transformed.y += skiBend.x * uF * uF + skiBend.y * uB * uB;
+          vSkiP = position;
         }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
+      .replace('#include <common>', `#include <common>
+        uniform vec3 skiTint;
+        uniform float skiWood;
+        varying vec3 vSkiP;
+        float skiHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float skiNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(skiHash(i), skiHash(i + vec2(1.0, 0.0)), f.x), mix(skiHash(i + vec2(0.0, 1.0)), skiHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         // Vertex-Farbe Weiss = Oberseite (Locker-Farbe), Grau = Kante/Belag
-        diffuseColor.rgb = mix(vec3(0.03), skiTint, diffuseColor.r);`);
+        vec3 top = skiTint;
+        if (skiWood > 0.5) {
+          // Holz: Maserung läuft der Länge nach, leicht gewellt, dunkle Fasern
+          vec2 q = vec2(vSkiP.x * 60.0, vSkiP.z * 2.2);
+          float w = skiNoise(q * vec2(0.35, 1.0)) * 3.0 + skiNoise(q * vec2(0.9, 3.0)) * 0.8;
+          float g = 0.5 + 0.5 * sin(vSkiP.x * 230.0 + w * 2.6);
+          top = mix(vec3(0.33, 0.085, 0.02), vec3(0.5, 0.17, 0.045), smoothstep(0.4, 1.0, g) * 0.6);
+          top = mix(top, vec3(0.14, 0.032, 0.008), smoothstep(0.85, 0.98, 1.0 - g) * 0.5);
+          top = mix(top, vec3(0.14, 0.032, 0.008), smoothstep(0.7, 0.85, skiNoise(vec2(vSkiP.x * 400.0, vSkiP.z * 9.0))) * 0.25);
+        }
+        diffuseColor.rgb = mix(vec3(0.03), top, diffuseColor.r);`);
   };
   mat.customProgramCacheKey = () => 'ski-tint';
   return mat;
@@ -1284,7 +1305,7 @@ function buildSahurHead() {
   const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55 });
   const end = new THREE.MeshStandardMaterial({ map: woodEndTexture(), roughness: 0.7 });
   const white = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, roughness: 0.3 });
-  const iris = new THREE.MeshStandardMaterial({ color: 0x5a3214, roughness: 0.35 });
+  const iris = new THREE.MeshStandardMaterial({ color: 0xc0141c, roughness: 0.3, emissive: 0x3a0306 });   // rote Augen
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c120c, roughness: 0.45 });
   const brow = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
   const lip = new THREE.MeshStandardMaterial({ color: 0x8a3a22, roughness: 0.5 });
@@ -2329,6 +2350,7 @@ export function applyOutfit(rig, o) {
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
+  if (rig.skiWood) rig.skiWood.value = o.skis.wood ? 1 : 0;
   M.skin.color.setHex(o.skin.color);
   // Stöcke abwählbar (Locker → Poles)
   const poles = !(o.poles && o.poles.none);
