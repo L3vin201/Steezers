@@ -294,10 +294,10 @@ function advent(n) {
 
 const VIEWS = {
   announcements: () => ANNOUNCEMENTS.map((n) => (n.kind === 'release' ? release(n) : n.kind === 'advent' ? advent(n) : `
-    <article class="nw-post">
-      <div class="nw-post__media nw-post__media--${Math.min(n.images.length, 2)}">
+    <article class="nw-post${n.images && n.images.length ? '' : ' nw-post--text'}">
+      ${n.images && n.images.length ? `<div class="nw-post__media nw-post__media--${Math.min(n.images.length, 2)}">
         ${n.images.map((im) => `<img src="${esc(im.src)}" alt="${esc(im.alt)}" loading="lazy" decoding="async">`).join('')}
-      </div>
+      </div>` : ''}
       <div class="nw-post__body">
         <span class="nw-post__meta mono"><b>${esc(n.tag)}</b>${esc(fmtDate(n.date))}</span>
         <h3 class="nw-post__title">${esc(n.title)}</h3>
