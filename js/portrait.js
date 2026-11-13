@@ -142,7 +142,7 @@ function partSetup() {
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
 // mit gezeigt werden (Ski, Masken-Köpfe)
 const PIECES = {
-  jacketPrint: { slots: [1, 2], cut: [0.69, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
+  jacketPrint: { slots: [1, 2], cut: [0.86, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
   pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 1.75, dy: -0.25, ly: -0.42 },
   headwear: { slots: [5, 9], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
   goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },
@@ -177,6 +177,9 @@ function renderPiece(ids, key) {
   else rig[P.at].getWorldPosition(v);
   const zoom = key === 'headwear' && mask ? 1.6 : 1;
   const up = key === 'headwear' && mask ? 0.1 : 0;
+  // Innenseiten zeigen (Kragen, Ärmel, Bund): Material beidseitig
+  const sided = [];
+  rig.root.traverse((m) => { if (m.isMesh && m.material && m.material.side !== THREE.DoubleSide) { sided.push([m.material, m.material.side]); m.material.side = THREE.DoubleSide; m.material.needsUpdate = true; } });
   renderer.setSize(PIECE_W, PIECE_H, false);
   camera.aspect = PIECE_W / PIECE_H;
   camera.updateProjectionMatrix();
@@ -186,6 +189,7 @@ function renderPiece(ids, key) {
   const url = renderer.domElement.toDataURL('image/png');
   // zurück auf den Normalzustand
   for (const [obj, vis] of keep) obj.visible = vis;
+  for (const [mat, side] of sided) { mat.side = side; mat.needsUpdate = true; }
   if (only) only.value.set(0, 0, 0, 0);
   if (rig.slotColors && rig.slotColors.cut) rig.slotColors.cut.value.set(0, 0);
   renderer.setSize(PART_W, PART_H, false);

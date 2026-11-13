@@ -1758,6 +1758,7 @@ function recolorMaterial(mat, mask) {
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
+          bool cuffFix = false;   // Shop: Rand eines Einzelteils, in der Teilfarbe
           if (slotOnly.x > 0.5) {
             bool keep = sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w);
             // Ärmel gerade abschneiden statt an der ausgefransten Grenze zum Handschuh
@@ -1766,14 +1767,18 @@ function recolorMaterial(mat, mask) {
               vec2 S = vec2(sx * 0.2, 1.36); vec2 ab = vec2(sx * 0.58, 0.74) - S;
               float t = dot(vBind.xy - S, ab) / dot(ab, ab);
               bool arm = abs(vBind.x) > 0.17 && vBind.y < 1.42;
+              // Handschuh-Stück bis zur Schnittkante wird Ärmel (gerader Bund statt Zacken)
+              if (arm && sid == 4 && t <= slotCut.x) { keep = true; sid = 1; cuffFix = true; }
               if (arm && t > slotCut.x) keep = false;
             }
-            // Hosenbein gerade abschneiden (über dem Schuh)
+            // Hosenbein gerade abschneiden; Schuh-Stück bis dahin wird Hose
             if (slotCut.y > 0.0) {
-              if (sid == 10 && vBind.y > slotCut.y) keep = true;
+              if (sid == 10 && vBind.y > slotCut.y) { keep = true; sid = 3; cuffFix = true; }
               if (vBind.y < slotCut.y) keep = false;
             }
             if (!keep) discard;
+            // Innenseite (durch Kragen, Ärmel, Bund sichtbar) dunkler – wie Stoff von innen
+            if (!gl_FrontFacing) diffuseColor.rgb *= 0.4;
           }
           // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
           if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
@@ -1782,6 +1787,7 @@ function recolorMaterial(mat, mask) {
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
             float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            if (cuffFix) s = 1.0;
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
