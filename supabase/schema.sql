@@ -419,6 +419,11 @@ on conflict do nothing;
 -- Pro-Team-Helm
 insert into public.exclusive_items (item) values ('headwear:pro') on conflict do nothing;
 
+-- L3vin201-Set (Jacke + Baggy-Hose, ganz weiss mit roten Details)
+insert into public.exclusive_items (item) values
+  ('jacketPrint:l3vin'), ('pantsPrint:l3vin')
+on conflict do nothing;
+
 -- Codes NICHT hier ins Repo schreiben (sonst kann sie jeder lesen), sondern
 -- direkt im Supabase SQL Editor anlegen, z. B.:
 --   insert into public.item_codes (code, items, max_uses, note) values

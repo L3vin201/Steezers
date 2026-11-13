@@ -84,6 +84,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
+      { id: 'l3vin', name: 'L3vin201 Jacket', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
     ],
   },
   pantsPrint: {
@@ -94,6 +95,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Pants', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
+      { id: 'l3vin', name: 'L3vin201 Baggy Pants', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
     ],
   },
   headwear: {

@@ -56,3 +56,14 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
   (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
+
+## Neue Kleidung (Wunsch des Besitzers)
+
+- Neue Kleidungsstücke bekommen eine **eigene Form**, nicht die Grundform der
+  Basis-Kleider (z. B. Baggy-Hose, Oversize-Jacke). Umsetzung im Vertex-Shader
+  des Fahrers (`player.js`, Muster-Nummer = `kind` in `outfit.js`).
+- Die Verschiebung nur aus der Lage berechnen (Rumpf-, Arm-, Beinachse), **nie
+  aus der Normale**: an Nähten liegen Punkte doppelt, sonst reisst das Modell auf.
+- Immer **clean**: keine Löcher, keine Fäden an Handgelenk/Saum, Übergang
+  Jacke ↔ Hose weich. Prüfen mit Bildern von vorne, schräg und hinten.
+

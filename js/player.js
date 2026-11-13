@@ -1230,6 +1230,44 @@ function steezersLogoTexture() {
   return _logoTex;
 }
 
+// Rückendruck der eigenen Jacke (L3vin201-Set): Filzstift-Schrift
+let _backTex = null;
+function backTextTexture() {
+  if (_backTex) return _backTex;
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = 256;
+  const draw = () => {
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.save();
+    g.translate(512, 132);
+    g.rotate(-0.06);
+    g.font = '400 170px "Permanent Marker", "Marker Felt", cursive';
+    g.fillText('L3vin201', 0, 0, 980);
+    g.restore();
+    // Unterstrich wie mit dem Marker gezogen
+    g.lineWidth = 14;
+    g.lineCap = 'round';
+    g.strokeStyle = '#fff';
+    g.beginPath();
+    g.moveTo(170, 222);
+    g.bezierCurveTo(380, 200, 640, 214, 860, 196);
+    g.stroke();
+  };
+  draw();
+  _backTex = new THREE.CanvasTexture(cv);
+  _backTex.flipY = true;
+  _backTex.anisotropy = 4;
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('170px "Permanent Marker"').then(() => { draw(); _backTex.needsUpdate = true; }).catch(() => {});
+  }
+  return _backTex;
+}
+
 function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
@@ -1243,11 +1281,57 @@ function recolorMaterial(mat, mask) {
     sh.uniforms.slotPat = { value: cols.pattern };
     sh.uniforms.slotFace = cols.face;
     sh.uniforms.slotLogo = { value: logo };
+    sh.uniforms.slotBack = { value: backTextTexture() };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vBind = position;
+        vPuff = 0.0;
+        #ifdef USE_MAP
+        // L3vin201-Set (Muster 8): eigene Schnitte statt der Grundform –
+        // Hose weit und baggy (unten am weitesten, fällt über die Schuhe,
+        // Falten über dem Schuh), Jacke puffiger und lockerer
+        if (slotPat.x > 7.5 || slotPat.y > 7.5) {
+          int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          // Schuhe, Handschuhe, Kopf bleiben wie sie sind
+          bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
+          if (!other) {
+            vec3 p = position;
+            float sx = p.x >= 0.0 ? 1.0 : -1.0;
+            // Richtung nach aussen nur aus der Lage (nie aus der Normale): zwei
+            // Punkte an einer Naht liegen aufeinander und bekommen genau dieselbe
+            // Verschiebung – so reisst nichts auf
+            // Rumpf: von der Körperachse weg
+            vec2 rt = p.xz; float dT = length(rt);
+            // Arm: vom Schulter-Hand-Strich weg (Arme hängen in Ruhe schräg)
+            vec2 S = vec2(sx * 0.2, 1.36); vec2 H = vec2(sx * 0.58, 0.74);
+            vec2 ab = H - S; float t = clamp(dot(p.xy - S, ab) / dot(ab, ab), 0.0, 1.0);
+            vec3 cA = vec3(S + ab * t, 0.0); vec3 rA = p - cA; float dA = length(rA);
+            float wArm = smoothstep(0.02, -0.05, dA - dT) * step(0.0, t) * smoothstep(0.86, 1.0, p.y + abs(p.x) * 0.6);
+            vec3 dirJ = normalize(mix(vec3(rt.x, 0.0, rt.y) / max(dT, 0.001), rA / max(dA, 0.001), wArm) + vec3(0.0, 0.0001, 0.0));
+            // Bein: von der Beinachse weg, innen wenig
+            vec2 rl = vec2(p.x - sx * 0.095, p.z); vec2 dl = rl / max(length(rl), 0.001);
+            float inner = max(0.0, -dl.x * sx);
+            float leg = smoothstep(0.95, 0.55, p.y);
+            float hem = smoothstep(0.1, 0.24, p.y);
+            float folds = sin(p.y * 55.0 + p.x * 9.0) * 0.005 * smoothstep(0.5, 0.25, p.y) * hem;
+            float amtP = slotPat.y > 7.5 ? ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner) : 0.0;
+            // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
+            float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7;
+            // zum Handgelenk hin auslaufen (sonst ziehen die Handschuh-Ränder Fransen)
+            float wrist = 1.0;
+            float amtJ = slotPat.x > 7.5 ? (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist : 0.0;
+            // weicher Übergang Hose ↔ Jacke am Bund
+            float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
+            vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
+            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * step(7.5, slotPat.y);
+            transformed += disp;
+            vPuff = slotPat.x > 7.5 ? clamp(amtJ * fJ / 0.02, 0.0, 1.0) : 0.0;
+          }
+        }
+        #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D slotMask;
@@ -1256,6 +1340,50 @@ function recolorMaterial(mat, mask) {
         uniform vec3 slotPat;
         uniform float slotFace;
         uniform sampler2D slotLogo;
+        uniform sampler2D slotBack;
+        varying float vPuff;
+        // Rückendruck L3vin201 (gross, mitte Rücken)
+        float backMask(vec3 p) {
+          if (p.z > -0.02) return 0.0;
+          vec2 uv = vec2(0.5 - p.x / 0.34, (p.y - 1.11) / 0.105);
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+          return texture2D(slotBack, uv).a;
+        }
+        // L3vin201-Set: ganz weiss, rote Details (Reissverschluss, Kordeln,
+        // Logo auf der Brust, Rückendruck), Taschen leicht abgesetzt
+        vec3 l3vinJacket(vec3 p) {
+          vec3 white = vec3(0.93, 0.925, 0.91);
+          vec3 red = vec3(0.78, 0.07, 0.06);
+          vec3 c = white;
+          float front = step(0.02, p.z);
+          // grosse Taschen vorne (feine Nähte)
+          float px = abs(p.x);
+          float pocket = front * step(0.05, px) * step(px, 0.16) * step(0.93, p.y) * step(p.y, 1.06);
+          float seam = pocket * (1.0 - step(0.004, abs(p.y - 1.06))) + front * step(0.93, p.y) * step(p.y, 1.06) * (1.0 - step(0.004, abs(px - 0.05)));
+          c *= 1.0 - 0.12 * seam - 0.03 * pocket;
+          // roter Reissverschluss mittig
+          c = mix(c, red, front * (1.0 - step(0.0045, px)) * step(0.9, p.y) * step(p.y, 1.47));
+          // rote Kordeln am Kragen
+          float cord = front * (1.0 - step(0.004, abs(px - 0.035))) * step(1.39, p.y) * step(p.y, 1.46);
+          c = mix(c, red, cord);
+          // Logo links auf der Brust: rotes Dreieck (Berg)
+          vec2 q = vec2(p.x - 0.075, p.y - 1.27);
+          float tri = front * step(-0.018, q.y) * step(q.y, 0.016) * step(abs(q.x), (0.016 - q.y) * 0.62);
+          c = mix(c, red, tri);
+          // Rücken: L3vin201 in Rot
+          c = mix(c, red, backMask(p));
+          return c;
+        }
+        vec3 l3vinPants(vec3 p) {
+          vec3 white = vec3(0.92, 0.915, 0.9);
+          vec3 red = vec3(0.78, 0.07, 0.06);
+          vec3 c = white;
+          // feine Seitennaht und rotes Fähnchen am linken Oberschenkel
+          c *= 1.0 - 0.08 * (1.0 - step(0.004, abs(abs(p.x) - 0.15)));
+          vec2 t = vec2(p.x + 0.13, p.y - 0.72);
+          c = mix(c, red, step(abs(t.x), 0.012) * step(abs(t.y), 0.022) * step(0.0, p.z));
+          return c;
+        }
         // Gesicht ohne Halstuch: Haut, darauf ein ruhiger Mund und ein Hauch
         // Schatten unter Nase und Kinn (Ruhelage: Modell schaut nach +z)
         vec3 faceSkin(vec3 skin, vec3 hood, vec3 p) {
@@ -1372,11 +1500,15 @@ function recolorMaterial(mat, mask) {
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
-            if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
+            // gedehnte Stellen zwischen Ärmel und Handschuh: Jackenweiss statt schwarzer Fäden
+            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) { c = vec3(0.93, 0.925, 0.91); s = 1.0; }
+            else if (slotPat.x > 7.5 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
+            else if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
+            else if (sid == 3 && slotPat.y > 7.5) c = l3vinPants(vBind);
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
