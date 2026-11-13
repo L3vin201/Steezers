@@ -10,6 +10,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
+import { settings } from './settings.js';
+
+// Leichter Modus für Menü-Fahrer (schwache Geräte oder Grafik "Low"): ohne
+// Schatten, normale Auflösung, 30 Bilder pro Sekunde – die Menüs bleiben flüssig
+const WEAK_DEVICE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+const lightMode = () => WEAK_DEVICE || settings.get('quality') === 'low';
+const maxRatio = () => (lightMode() ? 1 : 1.5);
+/** true = dieses Bild auslassen (30 statt 60 Bilder/s im leichten Modus) */
+function skipFrame(self, dt) {
+  if (!lightMode()) { self._acc = 0; return false; }
+  self._acc = (self._acc || 0) + dt;
+  if (self._acc < 1 / 30) return true;
+  return false;
+}
 
 
 /**
@@ -61,7 +75,7 @@ export class Avatar {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lightMode();
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
@@ -288,7 +302,7 @@ export class Avatar {
     const h = this.canvas.clientHeight || 1;
     this._w = this.canvas.clientWidth;
     this._h = this.canvas.clientHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -297,6 +311,9 @@ export class Avatar {
   /** Pro Frame aufrufen, solange der Home-Screen sichtbar ist */
   render(dt) {
     if (!this.canvas.clientWidth) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     // Canvas war evtl. versteckt (Locker) → Grösse bei Bedarf nachziehen
     if (this.canvas.clientWidth !== this._w || this.canvas.clientHeight !== this._h) this.resize();
     this.t += dt;
@@ -419,10 +436,13 @@ export class KeyArt {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     if (w !== this._w || h !== this._h) {
       this._w = w;
       this._h = h;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -454,7 +474,7 @@ export class Lineup {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lightMode();
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -575,10 +595,13 @@ export class Lineup {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     if (w !== this._w || h !== this._h) {
       this._w = w;
       this._h = h;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
