@@ -3033,3 +3033,15 @@ canvas.pol__img { background: #e9edf3; }
 /* Shop-Detail: bis zur unteren Leiste (kein freier Rand) */
 .sz-detail:not([hidden]) { position: fixed; inset: 0 0 var(--dock-h, 56px) 0; z-index: 30; }
 
+/* Steez-Symbol (eigenes Bild des Besitzers): ersetzt die gelbe S-Münze überall */
+.sz-coin {
+  background: url("../assets/ui/steez-96.png") center / contain no-repeat !important;
+  border: 0 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+}
+.sz-card__price .sz-coin, .result__steez .sz-coin { width: .95rem !important; height: .95rem !important; }
+.sz-feat__price .sz-coin, .sz-set__price .sz-coin { width: 1.3rem !important; height: 1.3rem !important; }
+.sz-detail__price .sz-coin, .sz-wallet .sz-coin { width: 1.5rem !important; height: 1.5rem !important; }

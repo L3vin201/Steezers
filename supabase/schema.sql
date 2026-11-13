@@ -688,6 +688,9 @@ begin
 end;
 $$;
 revoke all on function public._steez_wallet(uuid) from public;
+-- Supabase gibt neuen Funktionen automatisch Rechte für anon/authenticated:
+-- die Hilfsfunktion darf nur von den Shop-Funktionen benutzt werden
+revoke execute on function public._steez_wallet(uuid) from anon, authenticated;
 
 -- Kontostand und was man besitzt (für die Shop-Seite)
 create or replace function public.my_steez()
