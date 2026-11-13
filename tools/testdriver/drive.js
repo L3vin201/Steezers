@@ -201,6 +201,12 @@ const SCENES = {
     seq: [[1.9, C()], [0.5, C({ jump: true })], [0.55, C({ grab: 'mute' })], [2, C()]],
     shots: [2.55, 2.7, 2.85].map((t) => [t, 'side']).concat([[2.7, 'front'], [2.7, 'back']]),
   },
+  // Schnee aus der Nähe: Piste, Pistenrand, Tiefschnee (LINE=… für andere Lines)
+  snow: {
+    start: { d: 290, speed: 5, lane: 10 },
+    seq: [[0.4, C({ pitch: -1 })]],
+    shots: [[0.4, 'down'], [0.4, 'trailclose'], [0.4, 'side'], [0.4, 'chase']],
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },
