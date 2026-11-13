@@ -477,10 +477,11 @@ async function boot() {
       if (!shopAvatar || shopAvatar.canvas !== cv) {
         // Shop wurde neu gezeichnet: alten Renderer freigeben (keine WebGL-Kontexte sammeln)
         if (shopAvatar) { shopAvatar.renderer.dispose(); shopAvatar.renderer.forceContextLoss(); }
-        shopAvatar = new Avatar(cv, { dist: 4.6, outfitIds: shopTry });
+        shopAvatar = new Avatar(cv, { dist: 4.6, outfitIds: shopTry.ids || shopTry });
         shopAvatar.setMood(MOODS[LINE.mood]);
       }
-      shopAvatar.setRider(shopTry);
+      shopAvatar.setRider(shopTry.ids || shopTry);
+      shopAvatar.setPiece(shopTry.piece || null);
       shopAvatar.resize();
     });
     keyArt.setMood(MOODS[LINE.mood]);

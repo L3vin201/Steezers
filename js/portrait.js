@@ -141,7 +141,7 @@ function partSetup() {
 // Shop: einzelne Teile ohne Körper. slots = Zonen der Fahrer-Maske, die
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
 // mit gezeigt werden (Ski, Masken-Köpfe)
-const PIECES = {
+export const PIECES = {
   jacketPrint: { slots: [1, 2], cut: [0.86, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
   pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 1.75, dy: -0.25, ly: -0.42 },
   headwear: { slots: [5, 9], cut: [-1, 0], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },

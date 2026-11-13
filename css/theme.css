@@ -3045,3 +3045,6 @@ canvas.pol__img { background: #e9edf3; }
 .sz-card__price .sz-coin, .result__steez .sz-coin { width: .95rem !important; height: .95rem !important; }
 .sz-feat__price .sz-coin, .sz-set__price .sz-coin { width: 1.3rem !important; height: 1.3rem !important; }
 .sz-detail__price .sz-coin, .sz-wallet .sz-coin { width: 1.5rem !important; height: 1.5rem !important; }
+/* Shop-Detail: Umschalter Teil allein ↔ am Fahrer */
+.sz-view { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+
