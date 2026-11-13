@@ -55,8 +55,20 @@ export class CrewBar {
   render() {
     const el = this.el;
     if (!el) return;
-    if (!auth.signedIn) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
+    if (!auth.signedIn) {
+      // nicht angemeldet: Karte trotzdem zeigen, mit Weg zum Anmelden
+      this._key = '';
+      el.classList.remove('is-live');
+      el.innerHTML = `
+        <div class="crewbar__head">
+          <span class="crewbar__title">Crew</span>
+          <span class="crewbar__count mono">Ride with friends</span>
+        </div>
+        <p class="crewbar__hint mono">Sign in to add friends, build a crew and ride the same park together.</p>
+        <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-signin">Sign in</button>`;
+      return;
+    }
     if (!party.active) {
       el.classList.remove('is-live');
       el.innerHTML = `
@@ -100,6 +112,10 @@ export class CrewBar {
       if (fv && !fv.isOpen) fv.open();
       return true;
     }
+    if (action === 'cr-signin') {
+      this.menu.openTab('account');
+      return true;
+    }
     if (action === 'cr-leave') {
       const ok = await this.menu.confirm('Leave the crew?', { ok: 'Leave', sub: 'The others keep riding. A friend can invite you again.' });
       if (ok) { await party.leave(); this._key = ''; this.render(); }
@@ -139,21 +155,27 @@ class InviteWatcher {
     }, true);
     setInterval(() => this.poll(), POLL);
     auth.subscribe(() => this.poll());
+    // Einladung live gemeldet: sofort nachfragen
+    auth.onPing((kind) => { if (kind === 'invite') this.poll(); });
     party.subscribe((what) => { if (what === 'joined' && this.current && party.session && this.current.id === party.session.id) this._hide(); });
     setTimeout(() => this.poll(), 1500);
   }
 
   async poll() {
-    if (document.hidden || this._busy) return; // Tab im Hintergrund: nicht fragen
+    if (document.hidden) return; // Tab im Hintergrund: nicht fragen
+    if (this._busy) { this._again = true; return; } // läuft schon: danach gleich nochmal
     if (!auth.signedIn) { this.pending = []; return; }
     this._busy = true;
     try { this.take(await party.listOpen()); } catch (err) { /* nächster Versuch */ } finally { this._busy = false; }
+    if (this._again) { this._again = false; this.poll(); }
   }
 
   take(r) {
     if (!r || r.error) return;
     const mine = party.session ? party.session.id : null;
+    const before = this.pending.map((s) => s.id).join();
     this.pending = r.sessions.filter((s) => r.invites.has(s.id) && s.id !== mine);
+    if (this.pending.map((s) => s.id).join() !== before) this._changed();
     // aktuelles Popup: Crew gibt es nicht mehr → weg
     if (this.current && !this.pending.some((s) => s.id === this.current.id)) this._hide();
     if (this.current && !this.el.hidden) return;
@@ -195,14 +217,44 @@ class InviteWatcher {
     if (!s || this.menu.inGame) return;
     this.el.hidden = true;
     clearTimeout(this._timer);
+    const r = await this._enter(s);
+    this.current = null;
+    if (r.cancel) { this._hide(); return; }
+    if (!r.ok) this.menu.confirm('Could not join', { sub: r.error || 'Please try again.', ok: 'OK' });
+  }
+
+  /** Einer Crew beitreten (fragt, wenn man schon in einer ist) */
+  async _enter(s) {
     if (party.active) {
       const ok = await this.menu.confirm('Switch crew?', { ok: 'Switch', sub: `You leave your current crew and join ${s.host_name || 'your friend'}'s.` });
-      if (!ok) { this._hide(); return; }
+      if (!ok) return { ok: false, cancel: true };
       await party.leave();
     }
     const r = await party.join(s);
-    this.current = null;
-    if (!r.ok) this.menu.confirm('Could not join', { sub: r.error || 'Please try again.', ok: 'OK' });
-    else this.pending = this.pending.filter((x) => x.id !== s.id);
+    if (r.ok) { this.pending = this.pending.filter((x) => x.id !== s.id); this._changed(); }
+    return r;
+  }
+
+  /** aus der Freundesliste (Tab Invites) */
+  async joinRow(id) {
+    const s = this.pending.find((x) => x.id === id);
+    if (!s) return { ok: false, error: 'This crew is gone.' };
+    if (this.current && this.current.id === id) { this.el.hidden = true; this.current = null; }
+    return this._enter(s);
+  }
+
+  /** Einladung ablehnen: Zeile in der Datenbank löschen */
+  async decline(id) {
+    this.pending = this.pending.filter((x) => x.id !== id);
+    this.seen.add(id);
+    if (this.current && this.current.id === id) this._hide();
+    try { await auth.client.from('party_invites').delete().eq('session_id', id).eq('invitee', auth.user.id); } catch (err) { /* egal */ }
+    this._changed();
+  }
+
+  /** Freundesliste neu zeichnen (Tab Invites, Zahl am Knopf) */
+  _changed() {
+    const fv = this.menu.friendsView;
+    if (fv && fv._loaded !== undefined) fv._renderList();
   }
 }

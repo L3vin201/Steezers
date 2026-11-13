@@ -75,6 +75,7 @@ export class FriendsView {
     this._searchSeq = 0;
     this._loaded = false;
     this._invited = new Set(); // in dieser Crew schon eingeladen
+    this.tab = 'friends';      // friends | requests | invites
     party.subscribe((what) => { if (what === 'members' || what === 'joined' || what === 'left' || what === 'ended') this._renderList(); });
 
     const q = this.$('#fr-query');
@@ -85,6 +86,7 @@ export class FriendsView {
     auth.subscribe(() => this.refresh());
     // Online-Status live; "vor x min" jede halbe Minute neu
     auth.onPresence(() => this._renderList());
+    auth.onPing((kind) => { if (kind === 'friend') this.refresh(); });
     setInterval(() => { if (this.isOpen) this._renderList(); }, 30000);
     // Anfragen und Online-Zahl für den Knopf: regelmässig nachladen
     setInterval(() => { if (auth.signedIn && !document.hidden && this.menu.current === 'main') this.refresh(); }, 60000);
@@ -194,10 +196,40 @@ export class FriendsView {
       }).join('')}`
       : `<div class="crew-panel__empty mono">No friends yet. Type a rider name above to send your first request.</div>`;
 
+    // Crew-Einladungen (vom InviteWatcher in crew-ui.js)
+    const watch = this.menu.crewBar && this.menu.crewBar.watch;
+    const invites = watch ? watch.pending : [];
+    this.$('#fr-invites').innerHTML = invites.length
+      ? `<span class="crew-panel__label mono">Crew invites</span>${invites.map((s) => `
+        <div class="crew-row crew-row--req">
+          <span class="crew-av"><span class="fr-avatar">${esc((s.host_name || '?')[0])}</span></span>
+          <span class="crew-row__text"><b>${esc(s.host_name || 'A friend')}</b><span class="mono">Crew · ${Math.max(1, s.riders || 1)}/8 riders</span></span>
+          <span class="crew-row__btns">${btn('fr-inv-join', s.id, 'Join', true)}${btn('fr-inv-no', s.id, '✕')}</span>
+        </div>`).join('')}`
+      : '<div class="crew-panel__empty mono">No crew invites right now. When a friend invites you, it shows up here.</div>';
+
+    // Tabs: Zahlen und welcher Bereich sichtbar ist
+    const nReq = this.$('#fr-n-req');
+    nReq.hidden = !incoming.length;
+    nReq.textContent = incoming.length;
+    const nInv = this.$('#fr-n-inv');
+    nInv.hidden = !invites.length;
+    nInv.textContent = invites.length;
+    req.hidden = !(incoming.length + invites.length);
+    req.textContent = incoming.length + invites.length;
+    const t = this.tab;
+    for (const b of this.$('#crew-panel').querySelectorAll('[data-action="fr-tab"]')) b.classList.toggle('is-on', b.dataset.key === t);
+    this.$('#fr-search').hidden = t !== 'friends';
+    this.$('#fr-list').hidden = t !== 'friends';
+    this.$('#fr-reqs').hidden = t !== 'requests';
+    this.$('#fr-pending').hidden = t !== 'requests';
+    this.$('#fr-invites').hidden = t !== 'invites';
+
     this.$('#fr-pending').innerHTML = outgoing.length
       ? `<span class="crew-panel__label mono">Waiting for an answer</span>${outgoing.map((p) => `
         <div class="crew-row crew-row--pend">${avatar(p)}<span class="crew-row__text"><b>${esc(p.username)}</b><span class="mono">Request sent</span></span>${btn('fr-remove', p.id, 'Cancel')}</div>`).join('')}`
       : '';
+    if (!incoming.length && !outgoing.length) this.$('#fr-reqs').innerHTML = '<div class="crew-panel__empty mono">No friend requests right now.</div>';
   }
 
   async _search(query) {
@@ -347,6 +379,25 @@ export class FriendsView {
           await this.menu.back();
         }
         await this.refresh();
+        return true;
+      }
+      case 'fr-tab':
+        this.tab = el.dataset.key || 'friends';
+        this._msg('');
+        this._renderList();
+        return true;
+      case 'fr-inv-join':
+      case 'fr-inv-no': {
+        const watch = this.menu.crewBar && this.menu.crewBar.watch;
+        if (!watch) return true;
+        if (action === 'fr-inv-join') {
+          const r = await watch.joinRow(id);
+          if (r && r.ok) { this._msg('You are in the crew. Drop in anywhere – same park, same slope.', 'ok'); this.tab = 'friends'; }
+          else if (r && r.error) this._msg(r.error, 'bad');
+        } else {
+          await watch.decline(id);
+        }
+        this._renderList();
         return true;
       }
       case 'fr-crew': {
