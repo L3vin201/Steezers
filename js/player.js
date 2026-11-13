@@ -1415,6 +1415,7 @@ function recolorMaterial(mat, mask) {
   cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
   cols.face = { value: 0 };                     // 1 = ohne Halstuch: Haut mit Mund zeigen
   cols.only = { value: new THREE.Vector4(0, 0, 0, 0) };   // Shop: nur diese Zonen zeigen (0 = alle)
+  cols.cut = { value: new THREE.Vector2(0, 0) };          // Shop: Ärmel (x = Anteil Schulter→Hand) / Hose (y = Höhe) gerade abschneiden
   const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
@@ -1423,6 +1424,7 @@ function recolorMaterial(mat, mask) {
     sh.uniforms.slotPat = { value: cols.pattern };
     sh.uniforms.slotFace = cols.face;
     sh.uniforms.slotOnly = cols.only;
+    sh.uniforms.slotCut = cols.cut;
     sh.uniforms.slotLogo = { value: logo };
     sh.uniforms.slotBack = { value: backTextTexture() };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
@@ -1483,6 +1485,7 @@ function recolorMaterial(mat, mask) {
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
+        uniform vec2 slotCut;
         uniform vec4 slotOnly;
         uniform vec3 slotPat;
         uniform float slotFace;
@@ -1654,7 +1657,24 @@ function recolorMaterial(mat, mask) {
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
-          if (slotOnly.x > 0.5 && sid != int(slotOnly.x) && sid != int(slotOnly.y) && sid != int(slotOnly.z) && sid != int(slotOnly.w)) discard;
+          if (slotOnly.x > 0.5) {
+            bool keep = sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w);
+            // Ärmel gerade abschneiden statt an der ausgefransten Grenze zum Handschuh
+            if (slotCut.x > 0.0) {
+              float sx = vBind.x >= 0.0 ? 1.0 : -1.0;
+              vec2 S = vec2(sx * 0.2, 1.36); vec2 ab = vec2(sx * 0.58, 0.74) - S;
+              float t = dot(vBind.xy - S, ab) / dot(ab, ab);
+              bool arm = abs(vBind.x) > 0.17 && vBind.y < 1.42;
+              if (arm && sid == 4) keep = true;
+              if (arm && t > slotCut.x) keep = false;
+            }
+            // Hosenbein gerade abschneiden (über dem Schuh)
+            if (slotCut.y > 0.0) {
+              if (sid == 10 && vBind.y > slotCut.y) keep = true;
+              if (vBind.y < slotCut.y) keep = false;
+            }
+            if (!keep) discard;
+          }
           // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
           if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
           else if (sid > 0 && sid < ${SLOTS.length}) {

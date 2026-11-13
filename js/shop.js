@@ -81,7 +81,7 @@ function card({ key, id, ids = {} }, i = 0) {
   const r = rarityOf(key, o);
   const all = { ...ids, [key]: id };
   return `
-    <button class="sz-card sz-card--${r}" style="--i:${i}" data-action="shop-item" data-key="${key}" data-id="${esc(id)}" data-ids='${esc(JSON.stringify(all))}'>
+    <button class="sz-card sz-card--${r}" style="--i:${i}" data-action="shop-item" data-part="${key}" data-id="${esc(id)}" data-ids='${esc(JSON.stringify(all))}'>
       <span class="sz-card__img"><img alt="" draggable="false"></span>
       <span class="sz-card__rar mono">${RARITY[r].name}</span>
       <span class="sz-card__body">
@@ -108,7 +108,7 @@ function fillImages(root) {
     const host = el.closest('[data-ids]');
     let ids = {};
     try { ids = JSON.parse(host.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    const part = host.classList.contains('sz-feat') ? 'full' : `piece:${host.dataset.key}`;
+    const part = host.classList.contains('sz-feat') ? 'full' : `piece:${host.dataset.part}`;
     partPreview(ids, part).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
   }
 }
@@ -138,7 +138,7 @@ export function renderShop(root) {
         <div class="sz-feat__info">
           <span class="sz-feat__tag mono">${esc(f.tag)}</span>
           <h3 class="sz-feat__name">${esc(f.name)}<small>${esc(f.sub)}</small></h3>
-          <div class="sz-feat__pieces">${f.items.map(([k, id]) => `<span class="sz-feat__piece" data-key="${k}" data-ids='${esc(JSON.stringify({ ...f.ids, [k]: id }))}' title="${esc(opt(k, id)?.name || id)}"><img alt="" draggable="false"></span>`).join('')}</div>
+          <div class="sz-feat__pieces">${f.items.map(([k, id]) => `<span class="sz-feat__piece" data-part="${k}" data-ids='${esc(JSON.stringify({ ...f.ids, [k]: id }))}' title="${esc(opt(k, id)?.name || id)}"><img alt="" draggable="false"></span>`).join('')}</div>
           <p class="sz-feat__note">${esc(f.note)}</p>
           <div class="sz-feat__buy">
             <span class="sz-feat__price mono">${coin}<b>${fmt(f.price)}</b><s>${fmt(f.was)}</s></span>
@@ -211,7 +211,7 @@ export function shopAction(action, el, root) {
     return true;
   }
   if (action === 'shop-item') {
-    const key = el.dataset.key;
+    const key = el.dataset.part;
     const o = opt(key, el.dataset.id);
     let ids = {};
     try { ids = JSON.parse(el.dataset.ids || '{}'); } catch (e) { /* egal */ }

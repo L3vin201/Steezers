@@ -142,10 +142,10 @@ function partSetup() {
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
 // mit gezeigt werden (Ski, Masken-Köpfe)
 const PIECES = {
-  jacketPrint: { slots: [1, 2], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
-  pantsPrint: { slots: [3], at: 'hips', yaw: -0.45, dist: 2.1, dy: -0.25, ly: -0.42 },
-  headwear: { slots: [5, 9], at: 'head', yaw: -0.65, dist: 0.85, dy: 0.12, ly: 0.07 },
-  goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.6, dy: 0.06, ly: 0.07 },
+  jacketPrint: { slots: [1, 2], cut: [0.8, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
+  pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 2.1, dy: -0.25, ly: -0.42 },
+  headwear: { slots: [5, 9], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
+  goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },
   skis: { slots: [99], at: 'feet', yaw: -1.25, dist: 2.3, dy: 1.6, ly: 0, extra: 'skis' },
 };
 const PIECE_W = 360;
@@ -170,6 +170,7 @@ function renderPiece(ids, key) {
   if (only) {
     const sl = key === 'headwear' && mask ? [99] : P.slots;
     only.value.set(sl[0] || 0, sl[1] || 0, sl[2] || 0, sl[3] || 0);
+    if (rig.slotColors.cut) rig.slotColors.cut.value.set(...(P.cut || [0, 0]));
   }
   const v = new THREE.Vector3();
   if (P.at === 'feet') rig.root.getWorldPosition(v);
@@ -186,6 +187,7 @@ function renderPiece(ids, key) {
   // zurück auf den Normalzustand
   for (const [obj, vis] of keep) obj.visible = vis;
   if (only) only.value.set(0, 0, 0, 0);
+  if (rig.slotColors && rig.slotColors.cut) rig.slotColors.cut.value.set(0, 0);
   renderer.setSize(PART_W, PART_H, false);
   camera.aspect = PART_W / PART_H;
   camera.updateProjectionMatrix();
