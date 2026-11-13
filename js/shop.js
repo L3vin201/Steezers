@@ -217,6 +217,11 @@ function detailHtml() {
           <button class="sz-tab js-sz-view" data-action="shop-view" data-view="item">Item</button>
           <button class="sz-tab js-sz-view" data-action="shop-view" data-view="rider">On your rider</button>
         </nav>
+        <div class="sz-step" hidden>
+          <button class="sz-step__btn" data-action="shop-step" data-dir="-1" aria-label="Previous item">‹</button>
+          <span class="sz-step__label mono js-sz-step"></span>
+          <button class="sz-step__btn" data-action="shop-step" data-dir="1" aria-label="Next item">›</button>
+        </div>
         <span class="sz-detail__hint mono">Drag to turn</span>
       </div>
       <aside class="sz-detail__panel">
@@ -296,7 +301,17 @@ function sendView(root) {
   for (const b of root.querySelectorAll('.js-sz-view')) b.classList.toggle('is-on', b.dataset.view === c.view);
   const ids = { ...outfit.ids };
   for (const it of c.items) { const [k, id] = split(it); ids[k] = id; }
-  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: { ids, piece: c.view === 'item' ? pieceOf(c.items) : null } }));
+  // Set als Teil-Ansicht: jedes Teil einzeln, mit Pfeilen durchblättern
+  const many = c.view === 'item' && c.items.length > 1;
+  const step = root.querySelector('.sz-step');
+  if (step) step.hidden = !many;
+  c.idx = ((c.idx || 0) % c.items.length + c.items.length) % c.items.length;
+  const shown = many ? [c.items[c.idx]] : c.items;
+  if (many) {
+    const [k, id] = split(shown[0]);
+    root.querySelector('.js-sz-step').textContent = `${opt(k, id)?.name || KIND[k]} · ${c.idx + 1}/${c.items.length}`;
+  }
+  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: { ids, piece: c.view === 'item' ? pieceOf(shown) : null } }));
 }
 
 /** Klicks im Shop. Rückgabe true = erledigt */
@@ -328,6 +343,10 @@ export function shopAction(action, el, root) {
       kind: 'set', id: set.id, name: `${set.name} Set`, sub: p.items.map((i) => KIND[split(i.item)[0]]).join(' · '), rarity: 'epic',
       price: p.price, note: SET_NOTE[set.id] || '', items: p.items.map((i) => i.item),
     });
+    return true;
+  }
+  if (action === 'shop-step') {
+    if (current) { current.idx = (current.idx || 0) + Number(el.dataset.dir || 1); sendView(root); }
     return true;
   }
   if (action === 'shop-view') {

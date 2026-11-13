@@ -481,6 +481,7 @@ export class Menu {
       case 'account':
       case 'shop-cat':
       case 'shop-view':
+      case 'shop-step':
       case 'shop-item':
       case 'shop-set':
       case 'shop-close':
