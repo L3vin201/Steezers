@@ -6,6 +6,7 @@
 // ==========================================================================
 
 import { renderNews, newsAction } from './news.js';
+import { renderShop, shopAction } from './shop.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
@@ -468,6 +469,15 @@ export class Menu {
         this.openParks();
         break;
       case 'account':
+      case 'shop-cat':
+        audio.play('tick');
+        shopAction(action, el, this.root.querySelector('#sz-root'));
+        break;
+      case 'shop-buy':
+        // Entwurf: Kaufen kommt mit Steez aus der Datenbank
+        this._deny(el);
+        break;
+      case 'shop':
       case 'news':
       case 'party':
       case 'settings':
@@ -931,8 +941,9 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' || name === 'shop' ? name : 'home';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'));
+    if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'party') this.partyView.refresh();
     if (name !== 'main' && this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();

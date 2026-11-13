@@ -106,6 +106,7 @@ const PARTS = {
   boots: { at: 'feet', yaw: -0.75, dist: 0.8, dy: 0.32, ly: 0.1 },
   skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
   poles: { at: 'handR', yaw: -0.5, dist: 1.1, dy: 0.1, ly: -0.3 },
+  full: { at: 'hips', yaw: -0.45, dist: 3.4, dy: 0.25, ly: 0.12 },   // ganzer Fahrer (Shop: Featured-Set)
 };
 
 function partSetup() {

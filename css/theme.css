@@ -2792,3 +2792,114 @@ canvas.pol__img { background: #e9edf3; }
 .screen .result__xp { border-bottom: 1px solid var(--dg-line) !important; }
 .screen .pk-rank li { border-top: 1px solid var(--dg-line) !important; }
 .screen .pb-selected { border-style: solid !important; border-color: var(--dg-line) !important; }
+
+/* ==========================================================================
+   Shop (Entwurf): clean Grid aus dunklen Glas-Karten. Oben Featured-Set
+   (gross, ganzer Fahrer) neben der Tagesauswahl, darunter der Katalog.
+   Währung: Steez (gelbe Marke mit S).
+   ========================================================================== */
+.sz { gap: 10px !important; }
+.sz-head { align-items: center !important; }
+.sz-wallet {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px 8px 8px;
+  background: var(--dg-bg); border: 1px solid var(--dg-line); border-radius: 8px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  color: #fff;
+}
+.sz-wallet b { font-size: 1.15rem; font-weight: 600; }
+.sz-wallet span:last-child { font-size: 11px; color: rgba(255, 255, 255, .6); text-transform: uppercase; letter-spacing: .08em; }
+.sz-coin {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.5em; height: 1.5em; border-radius: 50%;
+  background: var(--hand-yellow, #ffd84a); color: #15171d;
+  font-family: var(--f-display); font-style: italic; font-size: 13px; line-height: 1;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .22);
+}
+.sz-draft {
+  margin: -4px 0 0; align-self: flex-start;
+  font-family: var(--f-hand, 'Permanent Marker', cursive); font-size: 14px; color: var(--hand-yellow, #ffd84a);
+  transform: rotate(-1.2deg);
+}
+.sz-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-width: thin; }
+.sz-top { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.55fr); gap: 14px; margin-bottom: 18px; }
+.sz-sec { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: #fff; }
+.sz-sec h3 { margin: 0; font-family: var(--f-display); font-style: italic; text-transform: uppercase; font-size: 1.5rem; font-weight: 400; }
+.sz-sec > span { font-size: 11px; color: rgba(255, 255, 255, .65); }
+.sz-sec > span b { color: #fff; font-weight: 600; }
+
+/* Featured-Set */
+.sz-feat {
+  display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 420px;
+  background: var(--dg-bg); border: 1px solid var(--dg-line); border-radius: 8px; overflow: hidden;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  color: #fff;
+}
+.sz-feat__img { position: relative; background: radial-gradient(ellipse at 50% 85%, rgba(255, 255, 255, .12), transparent 60%); }
+.sz-feat__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .3s; }
+.sz-feat__body { padding: 14px 16px 16px; border-top: 1px solid var(--dg-line); display: flex; flex-direction: column; gap: 6px; }
+.sz-feat__tag { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--hand-yellow, #ffd84a); }
+.sz-feat__name { margin: 0; font-family: var(--f-display); font-style: italic; text-transform: uppercase; font-size: 2rem; font-weight: 400; line-height: 1; }
+.sz-feat__list { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 10px; }
+.sz-feat__list li { padding: 3px 7px; border: 1px solid var(--dg-line); border-radius: 4px; color: rgba(255, 255, 255, .8); }
+.sz-feat__note { margin: 0; font-size: 12px; color: rgba(255, 255, 255, .6); }
+.sz-feat__buy { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.sz-feat__price { display: inline-flex; align-items: center; gap: 7px; font-size: 1.2rem; }
+.sz-feat__price s { font-size: .8rem; color: rgba(255, 255, 255, .45); }
+.sz-btn {
+  padding: 9px 18px; border: 2px solid #15171d; border-radius: 6px;
+  background: var(--btn, #f4f2ee); color: #15171d;
+  font-family: var(--f-display); font-style: italic; text-transform: uppercase; font-size: 1rem;
+  box-shadow: 3px 3px 0 #15171d; cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+}
+.sz-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #15171d; }
+.sz-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #15171d; }
+
+/* Karten */
+.sz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sz-grid--daily { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sz-card {
+  position: relative; display: flex; flex-direction: column;
+  background: var(--dg-bg); border: 1px solid var(--dg-line); border-radius: 8px; overflow: hidden;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  color: #fff; cursor: pointer;
+  transition: transform .18s var(--ease-out, ease), border-color .18s, background .18s;
+}
+.sz-card:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, .35); background: rgba(22, 27, 39, .85); }
+.sz-card__img { position: relative; aspect-ratio: 1 / 1; background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, .1), transparent 62%); }
+.sz-card__img img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; opacity: 0; transition: opacity .3s; }
+.sz-card__img img.is-in, .sz-feat__img img.is-in { opacity: 1; }
+.sz-card__flag {
+  position: absolute; top: 8px; left: 8px; z-index: 1;
+  padding: 2px 6px; border-radius: 4px; background: var(--bad, #ff5a4e); color: #fff;
+  font-size: 9px; text-transform: uppercase; letter-spacing: .08em;
+}
+.sz-card__body { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: 1px solid var(--dg-line); }
+.sz-card__kind { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: rgba(255, 255, 255, .5); }
+.sz-card__name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sz-card__price { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; }
+.sz-card__price .sz-coin { font-size: 10px; }
+
+/* Kategorien */
+.sz-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sz-tab {
+  padding: 6px 12px; border: 1px solid var(--dg-line); border-radius: 6px;
+  background: transparent; color: rgba(255, 255, 255, .75);
+  font-family: var(--f-mono, 'IBM Plex Mono', monospace); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer;
+}
+.sz-tab:hover { color: #fff; border-color: rgba(255, 255, 255, .35); }
+.sz-tab.is-on { background: #f4f2ee; border-color: #f4f2ee; color: #15171d; }
+.sz-cat { padding-bottom: 18px; }
+
+@media (max-width: 900px) {
+  .sz-top { grid-template-columns: 1fr; }
+  .sz-feat { min-height: 0; grid-template-rows: 220px auto; }
+  .sz-grid--daily { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sz-sec { flex-wrap: wrap; }
+}
+@media (max-height: 520px) {
+  .sz-feat { grid-template-rows: 180px auto; }
+  .sz-draft { display: none; }
+}
