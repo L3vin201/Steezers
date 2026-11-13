@@ -424,6 +424,11 @@ insert into public.exclusive_items (item) values
   ('jacketPrint:l3vin'), ('pantsPrint:l3vin')
 on conflict do nothing;
 
+-- Tung-Tung-Sahur-Set (Limited: Holz-Jacke, Holz-Hose, Holzkopf)
+insert into public.exclusive_items (item) values
+  ('jacketPrint:sahur'), ('pantsPrint:sahur'), ('headwear:sahur')
+on conflict do nothing;
+
 -- Codes NICHT hier ins Repo schreiben (sonst kann sie jeder lesen), sondern
 -- direkt im Supabase SQL Editor anlegen, z. B.:
 --   insert into public.item_codes (code, items, max_uses, note) values
