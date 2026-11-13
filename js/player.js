@@ -1464,10 +1464,7 @@ function recolorMaterial(mat, mask) {
         if (slotPat.x > 7.5 || slotPat.y > 7.5) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
-          // Schuh-Oberkante (steckt in der Hose) geht mit der Hose mit – sonst
-          // spannen sich Dreiecke zwischen Saum und Schuh ("Fäden")
-          bool bootTop = vsid == 10 && position.y > 0.08;
-          bool other = vsid == 4 || (vsid == 10 && !bootTop) || (vsid >= 5 && vsid <= 11 && vsid != 10);
+          bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
           if (!other) {
             vec3 p = position;
             float sx = p.x >= 0.0 ? 1.0 : -1.0;
@@ -1503,13 +1500,13 @@ function recolorMaterial(mat, mask) {
             float amtJ = fitJ * (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist;
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
-            // Schuh: nach unten weich auslaufen (keine langgezogenen Spitzen)
-            if (bootTop) amtP *= smoothstep(0.08, 0.2, p.y);
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
             disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * min(fitP, 1.0);
             transformed += disp;
             vPuff = fitJ > 0.0 ? clamp(amtJ * fJ / (0.02 * fitJ), 0.0, 1.0) : 0.0;
-            if (bootTop) vPuff = clamp(amtP * (1.0 - fJ) / 0.01, 0.0, 1.0);
+            // Saum: gedehnte Dreiecke, die noch etwas Schuh-Textur tragen, zeigen
+            // die Hosenfarbe (sonst weisse Zacken am Schuh)
+            if (p.y < 0.4) vPuff = clamp(amtP * (1.0 - fJ) / 0.01, 0.0, 1.0);
           }
         }
         #endif`);
