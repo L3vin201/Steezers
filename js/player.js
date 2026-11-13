@@ -1490,7 +1490,7 @@ function recolorMaterial(mat, mask) {
             // sehr weite, tief hängende Hose), 12 = Night Glow (schmal, technisch)
             float kJ = floor(slotPat.x + 0.5);
             float kP = floor(slotPat.y + 0.5);
-            float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.3 : kP == 12.0 ? 0.25 : 0.0;
+            float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : 0.0;
             float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
             float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
@@ -1644,7 +1644,7 @@ function recolorMaterial(mat, mask) {
           float mel = patNoise(p * 90.0) * 0.6 + patNoise(p * 31.0) * 0.4;
           vec3 c = mix(vec3(0.11, 0.11, 0.115), vec3(0.2, 0.2, 0.205), mel);
           // Kängurutasche: Rechteck vorne unten, Rand als dunkle Naht
-          float front = smoothstep(-0.02, -0.07, p.z);
+          float front = smoothstep(0.02, 0.07, p.z);   // Brust zeigt im Modell nach +z
           float ax = abs(p.x);
           float inPocket = step(ax, 0.12) * step(0.93, p.y) * step(p.y, 1.1) * front;
           float edge = inPocket * (1.0 - step(ax, 0.11) * step(0.94, p.y) * step(p.y, 1.09));
@@ -1659,7 +1659,7 @@ function recolorMaterial(mat, mask) {
         vec3 parkRatPants(vec3 p) {
           float wash = patNoise(p * vec3(30.0, 8.0, 30.0)) * 0.6 + patNoise(p * 80.0) * 0.4;
           vec3 c = mix(vec3(0.018, 0.019, 0.022), vec3(0.045, 0.046, 0.052), wash);
-          float knee = smoothstep(0.09, 0.0, abs(p.y - 0.5)) * smoothstep(-0.02, -0.08, p.z);
+          float knee = smoothstep(0.09, 0.0, abs(p.y - 0.5)) * smoothstep(0.02, 0.08, p.z);
           c = mix(c, vec3(0.09, 0.09, 0.1), knee * 0.5 * wash);
           float ax = abs(p.x);
           float outer = step(0.16, ax);
