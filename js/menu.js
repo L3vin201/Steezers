@@ -1092,7 +1092,7 @@ export class Menu {
         this._focus(pin);
         return;
       }
-      const el = e.target.closest('.menu__item, .row, .dock__tab');
+      const el = e.target.closest('.menu__item, .row, .dock__tab, [data-action^="shop-"]');
       if (el) this._activate(el);
     });
   }

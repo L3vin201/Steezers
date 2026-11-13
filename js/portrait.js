@@ -142,7 +142,7 @@ function partSetup() {
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
 // mit gezeigt werden (Ski, Masken-Köpfe)
 const PIECES = {
-  jacketPrint: { slots: [1, 2], cut: [0.8, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
+  jacketPrint: { slots: [1, 2], cut: [0.74, 0], at: 'torso', yaw: -0.5, dist: 1.75, dy: 0.1, ly: 0.02 },
   pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 2.1, dy: -0.25, ly: -0.42 },
   headwear: { slots: [5, 9], at: 'head', yaw: -0.65, dist: 0.95, dy: 0.32, ly: 0.2 },
   goggles: { slots: [6, 7], at: 'head', yaw: -0.4, dist: 0.62, dy: 0.2, ly: 0.17 },

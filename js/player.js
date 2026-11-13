@@ -1665,7 +1665,6 @@ function recolorMaterial(mat, mask) {
               vec2 S = vec2(sx * 0.2, 1.36); vec2 ab = vec2(sx * 0.58, 0.74) - S;
               float t = dot(vBind.xy - S, ab) / dot(ab, ab);
               bool arm = abs(vBind.x) > 0.17 && vBind.y < 1.42;
-              if (arm && sid == 4) keep = true;
               if (arm && t > slotCut.x) keep = false;
             }
             // Hosenbein gerade abschneiden (über dem Schuh)
