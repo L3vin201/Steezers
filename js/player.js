@@ -1414,6 +1414,7 @@ function recolorMaterial(mat, mask) {
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
   cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
   cols.face = { value: 0 };                     // 1 = ohne Halstuch: Haut mit Mund zeigen
+  cols.only = { value: new THREE.Vector4(0, 0, 0, 0) };   // Shop: nur diese Zonen zeigen (0 = alle)
   const logo = steezersLogoTexture();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.slotMask = { value: mask };
@@ -1421,6 +1422,7 @@ function recolorMaterial(mat, mask) {
     sh.uniforms.slotRef = { value: (riderModel && riderModel.userData.cfg && riderModel.userData.cfg.slotRef) || SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
     sh.uniforms.slotFace = cols.face;
+    sh.uniforms.slotOnly = cols.only;
     sh.uniforms.slotLogo = { value: logo };
     sh.uniforms.slotBack = { value: backTextTexture() };
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
@@ -1481,6 +1483,7 @@ function recolorMaterial(mat, mask) {
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
+        uniform vec4 slotOnly;
         uniform vec3 slotPat;
         uniform float slotFace;
         uniform sampler2D slotLogo;
@@ -1650,6 +1653,8 @@ function recolorMaterial(mat, mask) {
           int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
+          // Shop: einzelnes Teil ohne Körper (Rest weglassen)
+          if (slotOnly.x > 0.5 && sid != int(slotOnly.x) && sid != int(slotOnly.y) && sid != int(slotOnly.z) && sid != int(slotOnly.w)) discard;
           // 9: Vertiefung hinten am Helm – Helmfarbe, nur leicht abgedunkelt
           if (sid == 9) diffuseColor.rgb = slotCol[5] * 0.82;
           else if (sid > 0 && sid < ${SLOTS.length}) {

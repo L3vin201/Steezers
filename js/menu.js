@@ -278,6 +278,11 @@ export class Menu {
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       // Locker: offenes Teil schliessen, zurück zur Übersicht
       if (this.current === 'locker' && this._lkEdit) { audio.play('back'); this._lockerClose(); return; }
+      if (this.current === 'shop') {
+        const sz = this.root.querySelector('#sz-root');
+        const d = sz && sz.querySelector('.sz-detail');
+        if (d && !d.hidden) { audio.play('back'); shopAction('shop-close', null, sz); return; }
+      }
       if (this.stack.length > 1) this.back();
       else if (this.current === 'pause') this.resume();
       return;
@@ -470,7 +475,10 @@ export class Menu {
         break;
       case 'account':
       case 'shop-cat':
-        audio.play('tick');
+      case 'shop-item':
+      case 'shop-set':
+      case 'shop-close':
+        audio.play(action === 'shop-close' ? 'back' : action === 'shop-cat' ? 'tick' : 'confirm');
         shopAction(action, el, this.root.querySelector('#sz-root'));
         break;
       case 'shop-buy':

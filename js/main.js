@@ -457,6 +457,8 @@ async function boot() {
   let avatar = null;
   let lockerAvatar = null;
   let profAvatar = null;
+  let shopAvatar = null;
+  let shopTry = null;
   let keyArt = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true });
@@ -466,6 +468,21 @@ async function boot() {
     menu.friendsView.avatar = profAvatar;
     profAvatar.setMood(MOODS[LINE.mood]);
     keyArt = new KeyArt(document.getElementById('loader-rider'));
+    // Shop: Teil am eigenen Fahrer (Canvas wird beim Öffnen des Shops gebaut)
+    window.addEventListener('steezers:shop-try', (e) => {
+      shopTry = e.detail;
+      if (!shopTry) return;
+      const cv = document.getElementById('sz-avatar');
+      if (!cv) return;
+      if (!shopAvatar || shopAvatar.canvas !== cv) {
+        // Shop wurde neu gezeichnet: alten Renderer freigeben (keine WebGL-Kontexte sammeln)
+        if (shopAvatar) { shopAvatar.renderer.dispose(); shopAvatar.renderer.forceContextLoss(); }
+        shopAvatar = new Avatar(cv, { dist: 4.6, outfitIds: shopTry });
+        shopAvatar.setMood(MOODS[LINE.mood]);
+      }
+      shopAvatar.setRider(shopTry);
+      shopAvatar.resize();
+    });
     keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
     lockerAvatar.setMood(MOODS[LINE.mood]);
@@ -771,6 +788,7 @@ async function boot() {
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
+      if (shopAvatar && shopTry && menu.current === 'shop') shopAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
       focus = menuVillage ? menuVillage.focus : menuCam.focus;
