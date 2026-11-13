@@ -284,7 +284,7 @@ async function boot() {
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
       auth.track(party.active ? 'party_ride' : 'run_start');
-      if (lineId) selectLine(lineId);
+      if (lineId) selectLine(lineId, true);
       mode = 'game';
       setMenuLook(false);
       frameCamera();
@@ -534,13 +534,17 @@ async function boot() {
     camera.quaternion.copy(quat);
   };
 
-  selectLine = (id) => {
+  selectLine = (id, now = false) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
     for (const r of [keyArt, avatar, lockerAvatar, profAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
     if (def === shownDef) return;
+    // Im Menü steht das Dorf vor dem Park: den Park erst beim Losfahren bauen
+    // (hinter dem Ladebildschirm). Vorher wurde er bei jedem Seitenwechsel
+    // gebaut und vorgewärmt – das liess schwache Laptops sekundenlang hängen.
+    if (menuVillage && mode === 'menu' && !now) return;
     shownDef = def;
     park.load(def);
     menuCam.rebuild(park);
@@ -696,6 +700,12 @@ async function boot() {
     const k = mouseRadPerPx(settings.get('mouseSens'));
     game.chase.orbit(e.movementX * k, e.movementY * k);
   });
+
+  // Grafik "Low": keine Glas-Weichzeichner im Menü (kosten auf schwachen
+  // Grafikchips viel und flackerten dort teils schwarz)
+  const syncQualityClass = () => document.documentElement.classList.toggle('q-low', settings.get('quality') === 'low');
+  settings.subscribe(syncQualityClass);
+  syncQualityClass();
 
   // --- Grafik automatisch (nur einmal, beim ersten Run) --------------------
   // Läuft das Spiel zu langsam, eine Stufe runter. Nie, wenn die Grafik schon
@@ -919,7 +929,7 @@ async function boot() {
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id) };
+  window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
   setMenuLook(true);
 }
 

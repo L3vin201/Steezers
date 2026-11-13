@@ -155,15 +155,19 @@ class InviteWatcher {
     }, true);
     setInterval(() => this.poll(), POLL);
     auth.subscribe(() => this.poll());
+    // Einladung live gemeldet: sofort nachfragen
+    auth.onPing((kind) => { if (kind === 'invite') this.poll(); });
     party.subscribe((what) => { if (what === 'joined' && this.current && party.session && this.current.id === party.session.id) this._hide(); });
     setTimeout(() => this.poll(), 1500);
   }
 
   async poll() {
-    if (document.hidden || this._busy) return; // Tab im Hintergrund: nicht fragen
+    if (document.hidden) return; // Tab im Hintergrund: nicht fragen
+    if (this._busy) { this._again = true; return; } // läuft schon: danach gleich nochmal
     if (!auth.signedIn) { this.pending = []; return; }
     this._busy = true;
     try { this.take(await party.listOpen()); } catch (err) { /* nächster Versuch */ } finally { this._busy = false; }
+    if (this._again) { this._again = false; this.poll(); }
   }
 
   take(r) {

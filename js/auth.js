@@ -47,6 +47,7 @@ class Auth {
     this.online = new Set();
     this._leftAt = new Map();
     this._presenceFns = new Set();
+    this._pingFns = new Set();
     this._presence = null;
     this._seenTimer = 0;
     this.steez = null;            // Kontostand (Steez), null = unbekannt/Gast
@@ -81,6 +82,18 @@ class Auth {
     return () => this._presenceFns.delete(fn);
   }
 
+  /** Hinweis an einen Fahrer senden (nur wenn er online ist, sonst egal) */
+  ping(to, kind) {
+    if (!this._presence || !to) return;
+    try { this._presence.send({ type: 'broadcast', event: 'ping', payload: { to, kind } }); } catch (err) { /* */ }
+  }
+
+  /** Hinweise an mich: fn(kind, payload) */
+  onPing(fn) {
+    this._pingFns.add(fn);
+    return () => this._pingFns.delete(fn);
+  }
+
   /** Ist dieser Fahrer gerade online? */
   isOnline(id) { return this.online.has(id); }
 
@@ -105,6 +118,12 @@ class Auth {
       for (const fn of this._presenceFns) fn(this);
     };
     ch.on('presence', { event: 'sync' }, sync);
+    // kurze Hinweise an einen bestimmten Fahrer (z. B. "neue Crew-Einladung"):
+    // der Empfänger fragt dann sofort nach, statt auf die nächste Runde zu warten
+    ch.on('broadcast', { event: 'ping' }, ({ payload }) => {
+      if (this._presence !== ch || !payload || payload.to !== me) return;
+      for (const fn of this._pingFns) { try { fn(payload.kind, payload); } catch (err) { /* */ } }
+    });
     ch.subscribe((status) => {
       if (status === 'SUBSCRIBED' && this._presence === ch) ch.track({ at: Date.now() });
     });
@@ -454,12 +473,14 @@ class Auth {
     const back = await this.client.from('friendships').select('*').eq('requester', id).eq('addressee', me);
     if (back.data && back.data.length) return this.acceptFriend(id);
     const { error } = await this.client.from('friendships').insert({ requester: me, addressee: id });
+    if (!error) this.ping(id, 'friend');
     return error ? { ok: false, error: friendly(error) } : { ok: true };
   }
 
   async acceptFriend(id) {
     const { error } = await this.client.from('friendships').update({ status: 'accepted' })
       .eq('requester', id).eq('addressee', this.user.id);
+    if (!error) this.ping(id, 'friend');
     return error ? { ok: false, error: friendly(error) } : { ok: true, accepted: true };
   }
 

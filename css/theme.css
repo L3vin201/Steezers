@@ -3276,3 +3276,19 @@ canvas.pol__img { background: #e9edf3; }
 .crew-tabs .seg__btn.is-on .crew-tabs__n { background: #14171f; color: #fff; }
 .crew-tabs__n[hidden] { display: none; }
 #fr-search[hidden], #fr-list[hidden], #fr-reqs[hidden], #fr-pending[hidden], #fr-invites[hidden] { display: none !important; }
+
+/* ==========================================================================
+   Leistung / Flackern: kein Glas-Weichzeichner direkt über dem 3D-Bild im
+   Spiel. Das Bild dahinter ändert sich jedes Bild → der Browser muss jedes
+   Mal neu weichzeichnen (teuer), und auf manchen Laptop-Grafikchips flackert
+   das als schwarze Rechtecke. Dafür etwas dichtere Hintergründe.
+   ========================================================================== */
+.hud, .hud *, .touch__btn, .liftskip__btn, #hud-party.pboard, .hud__restart {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.hud { --hud-glass: rgba(12, 16, 26, .72); }
+#hud-party.pboard { background: rgba(14, 17, 24, .9); }
+.liftskip__btn { background: rgba(12, 16, 26, .78); }
+/* Grafik "Low": auch im Menü ohne Weichzeichner (Panels bleiben dunkles Glas-Look) */
+html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
