@@ -89,7 +89,9 @@ function fillImages(root) {
     if (!img || img.src) continue;
     let ids = {};
     try { ids = JSON.parse(el.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    const part = el.classList.contains('sz-feat') ? 'full' : el.dataset.key;
+    // Shop zeigt Jacke/Hose von vorne, Helme über die Helm-Ansicht
+    const VIEW = { jacketPrint: 'jacket', pantsPrint: 'pants', headwear: 'helmet' };
+    const part = el.classList.contains('sz-feat') ? 'full' : VIEW[el.dataset.key] || el.dataset.key;
     partPreview(ids, part).then((url) => { if (url) { img.src = url; img.classList.add('is-in'); } });
   }
 }
