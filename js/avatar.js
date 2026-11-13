@@ -10,6 +10,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
+import { settings } from './settings.js';
+
+// Leichter Modus für Menü-Fahrer (schwache Geräte oder Grafik "Low"): ohne
+// Schatten, normale Auflösung, 30 Bilder pro Sekunde – die Menüs bleiben flüssig
+const WEAK_DEVICE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+const lightMode = () => WEAK_DEVICE || settings.get('quality') === 'low';
+const maxRatio = () => (lightMode() ? 1 : 1.5);
+/** true = dieses Bild auslassen (30 statt 60 Bilder/s im leichten Modus) */
+function skipFrame(self, dt) {
+  if (!lightMode()) { self._acc = 0; return false; }
+  self._acc = (self._acc || 0) + dt;
+  if (self._acc < 1 / 30) return true;
+  return false;
+}
 
 
 /**
@@ -61,7 +75,7 @@ export class Avatar {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lightMode();
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
@@ -72,7 +86,8 @@ export class Avatar {
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 1.15 * dist / 5.2, dist);
     // Blick etwas höher: Fahrer steht unten im Bild (Ski nahe am unteren Rand)
-    this.camera.lookAt(0, dist < 5.2 ? 0.96 : 0.98, 0);
+    this._look0 = dist < 5.2 ? 0.96 : 0.98;
+    this.camera.lookAt(0, this._look0, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
     this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.15);   // weiches Fülllicht: hell, wenig harte Schatten
@@ -94,7 +109,8 @@ export class Avatar {
     this.scene.add(rim);
 
     // Kein Sockel mehr: nur ein weicher Schatten auf dem (unsichtbaren) Boden
-    this.scene.add(softFloor(dist < 5.2 ? 0.75 : 1.1));
+    this.floor = softFloor(dist < 5.2 ? 0.75 : 1.1);
+    this.scene.add(this.floor);
 
     // Fahrer
     this._buildRig(outfitIds ? resolveOutfit(outfitIds) : outfit.get());
@@ -123,12 +139,51 @@ export class Avatar {
     if (this.carry) this._setupCarry();
   }
 
+  /**
+   * Shop: nur ein Teil zeigen (ohne Körper), drehbar – oder null für den
+   * ganzen Fahrer. piece = { slots, cut, at, dist, dy, ly, extra } wie
+   * PIECES in portrait.js; slots über mehrere Teile = ganzes Set.
+   */
+  setPiece(piece) {
+    this.piece = piece || null;
+    this._applyPiece();
+  }
+
+  _applyPiece() {
+    const rig = this.rig;
+    const P = this.piece;
+    const C = rig.slotColors;
+    if (C && C.only) {
+      const sl = P ? P.slots : [];
+      C.only.value.set(sl[0] || 0, sl[1] || 0, sl[2] || 0, sl[3] || 0);
+      C.cut.value.set(...(P && P.cut ? P.cut : [0, 0]));
+    }
+    for (const S of ['L', 'R']) {
+      rig.legs[S].ski.visible = !P || P.extra === 'skis';
+      rig.arms[S].pole.visible = !P && !rig.noPoles;
+    }
+    if (rig.gaiter) {
+      if (P && rig._gaiterOn === undefined) rig._gaiterOn = rig.gaiter.visible;
+      if (!P && rig._gaiterOn !== undefined) { rig.gaiter.visible = rig._gaiterOn; rig._gaiterOn = undefined; }
+      else if (P) rig.gaiter.visible = false;
+    }
+    if (this.floor) this.floor.visible = !P;
+    // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
+    rig.root.traverse((m) => {
+      if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
+      const want = P ? THREE.DoubleSide : (m.userData.side0 ?? m.material.side);
+      if (m.userData.side0 === undefined) m.userData.side0 = m.material.side;
+      if (m.material.side !== want) { m.material.side = want; m.material.needsUpdate = true; }
+    });
+  }
+
   /** Anderen Fahrer zeigen (Outfit-IDs eines Freundes) */
   setRider(outfitIds) {
     const key = JSON.stringify(outfitIds || {});
     if (key === this._riderKey) return;
     this._riderKey = key;
     this._buildRig(resolveOutfit(outfitIds || {}));
+    if (this.piece) this._applyPiece();
   }
 
   /**
@@ -247,7 +302,7 @@ export class Avatar {
     const h = this.canvas.clientHeight || 1;
     this._w = this.canvas.clientWidth;
     this._h = this.canvas.clientHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -256,6 +311,9 @@ export class Avatar {
   /** Pro Frame aufrufen, solange der Home-Screen sichtbar ist */
   render(dt) {
     if (!this.canvas.clientWidth) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     // Canvas war evtl. versteckt (Locker) → Grösse bei Bedarf nachziehen
     if (this.canvas.clientWidth !== this._w || this.canvas.clientHeight !== this._h) this.resize();
     this.t += dt;
@@ -291,7 +349,34 @@ export class Avatar {
       keepPolesAbove(this.rig, 0.012);
     }
 
+    this._frame(dt);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Kamera: ganzer Fahrer oder nah ans gezeigte Teil (weich überblenden) */
+  _frame(dt) {
+    if (!this._cam0) {
+      this._cam0 = { pos: this.camera.position.clone(), look: new THREE.Vector3(0, this._look0 || 0.98, 0) };
+      this._camPos = this._cam0.pos.clone();
+      this._camLook = this._cam0.look.clone();
+    }
+    const P = this.piece;
+    let gp = this._cam0.pos;
+    let gl = this._cam0.look;
+    if (P && P.at) {
+      const v = this._tmpV || (this._tmpV = new THREE.Vector3());
+      if (P.at === 'feet') v.set(0, 0.05, 0);
+      else { this.rig[P.at].getWorldPosition(v); }
+      gl = this._gl || (this._gl = new THREE.Vector3());
+      gp = this._gp || (this._gp = new THREE.Vector3());
+      gl.set(0, v.y + (P.ly || 0) * 0.5, 0);
+      gp.set(0, v.y + (P.dy || 0) * 0.6, (P.dist || 1.5) * 1.35);
+    }
+    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 7);
+    this._camPos.lerp(gp, k);
+    this._camLook.lerp(gl, k);
+    this.camera.position.copy(this._camPos);
+    this.camera.lookAt(this._camLook);
   }
 }
 
@@ -351,10 +436,13 @@ export class KeyArt {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     if (w !== this._w || h !== this._h) {
       this._w = w;
       this._h = h;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -386,7 +474,7 @@ export class Lineup {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lightMode();
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -507,10 +595,13 @@ export class Lineup {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
     if (w !== this._w || h !== this._h) {
       this._w = w;
       this._h = h;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRatio()));
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();

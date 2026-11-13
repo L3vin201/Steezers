@@ -3045,3 +3045,11 @@ canvas.pol__img { background: #e9edf3; }
 .sz-card__price .sz-coin, .result__steez .sz-coin { width: .95rem !important; height: .95rem !important; }
 .sz-feat__price .sz-coin, .sz-set__price .sz-coin { width: 1.3rem !important; height: 1.3rem !important; }
 .sz-detail__price .sz-coin, .sz-wallet .sz-coin { width: 1.5rem !important; height: 1.5rem !important; }
+/* Shop-Detail: Umschalter Teil allein ↔ am Fahrer */
+.sz-view { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+/* Shop-Detail: bei Sets durch die Teile blättern */
+.sz-step:not([hidden]) { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 4px; background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.sz-step__btn { width: 34px; height: 34px; border: 2px solid #15171d; border-radius: 6px; background: #f4f2ee; color: #15171d; font: 400 1.4rem/1 var(--f-display); cursor: pointer; box-shadow: 2px 2px 0 #15171d; }
+.sz-step__btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #15171d; }
+.sz-step__label { min-width: 170px; text-align: center; font-size: 11px; color: #fff; text-transform: uppercase; letter-spacing: .06em; }
+

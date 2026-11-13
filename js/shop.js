@@ -14,7 +14,7 @@
 // ==========================================================================
 
 import { OUTFIT_OPTIONS, outfit } from './outfit.js';
-import { partPreview } from './portrait.js';
+import { partPreview, PIECES } from './portrait.js';
 import { auth } from './auth.js';
 
 const CATS = [
@@ -211,7 +211,19 @@ export function renderShop(root) {
 function detailHtml() {
   return `
     <div class="sz-detail" hidden>
-      <div class="sz-detail__stage"><canvas id="sz-avatar" aria-label="Preview on your rider"></canvas><span class="sz-detail__hint mono">Drag to turn</span></div>
+      <div class="sz-detail__stage">
+        <canvas id="sz-avatar" aria-label="Preview"></canvas>
+        <nav class="sz-view" aria-label="View">
+          <button class="sz-tab js-sz-view" data-action="shop-view" data-view="item">Item</button>
+          <button class="sz-tab js-sz-view" data-action="shop-view" data-view="rider">On your rider</button>
+        </nav>
+        <div class="sz-step" hidden>
+          <button class="sz-step__btn" data-action="shop-step" data-dir="-1" aria-label="Previous item">‹</button>
+          <span class="sz-step__label mono js-sz-step"></span>
+          <button class="sz-step__btn" data-action="shop-step" data-dir="1" aria-label="Next item">›</button>
+        </div>
+        <span class="sz-detail__hint mono">Drag to turn</span>
+      </div>
       <aside class="sz-detail__panel">
         <button class="sz-detail__back mono" data-action="shop-close">← Back</button>
         <span class="sz-detail__rar mono js-sz-rar"></span>
@@ -267,10 +279,39 @@ function openDetail(root, c) {
   const d = root.querySelector('.sz-detail');
   d.hidden = false;
   fillDetail(root);
-  // eigener Fahrer, nur die gezeigten Teile getauscht
+  c.view = c.view || 'rider';
+  sendView(root);
+}
+
+/** Teil-Ansicht für den Fahrer im Detail: ein Teil (nah) oder ein Set (ganz) */
+function pieceOf(items) {
+  const keys = items.map((it) => split(it)[0]).filter((k) => PIECES[k]);
+  if (keys.length === 1) return PIECES[keys[0]];
+  const slots = [];
+  for (const k of keys) for (const sl of PIECES[k].slots) if (sl !== 99 && !slots.includes(sl) && slots.length < 4) slots.push(sl);
+  const cutX = keys.includes('jacketPrint') ? PIECES.jacketPrint.cut[0] : 0;
+  const cutY = keys.includes('pantsPrint') ? PIECES.pantsPrint.cut[1] : 0;
+  return { slots: slots.length ? slots : [99], cut: [cutX, cutY], extra: keys.includes('skis') ? 'skis' : null };
+}
+
+/** Fahrer im Detail: eigener Look mit den gezeigten Teilen, als Teil allein oder am Fahrer */
+function sendView(root) {
+  const c = current;
+  if (!c) return;
+  for (const b of root.querySelectorAll('.js-sz-view')) b.classList.toggle('is-on', b.dataset.view === c.view);
   const ids = { ...outfit.ids };
   for (const it of c.items) { const [k, id] = split(it); ids[k] = id; }
-  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: ids }));
+  // Set als Teil-Ansicht: jedes Teil einzeln, mit Pfeilen durchblättern
+  const many = c.view === 'item' && c.items.length > 1;
+  const step = root.querySelector('.sz-step');
+  if (step) step.hidden = !many;
+  c.idx = ((c.idx || 0) % c.items.length + c.items.length) % c.items.length;
+  const shown = many ? [c.items[c.idx]] : c.items;
+  if (many) {
+    const [k, id] = split(shown[0]);
+    root.querySelector('.js-sz-step').textContent = `${opt(k, id)?.name || KIND[k]} · ${c.idx + 1}/${c.items.length}`;
+  }
+  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: { ids, piece: c.view === 'item' ? pieceOf(shown) : null } }));
 }
 
 /** Klicks im Shop. Rückgabe true = erledigt */
@@ -302,6 +343,14 @@ export function shopAction(action, el, root) {
       kind: 'set', id: set.id, name: `${set.name} Set`, sub: p.items.map((i) => KIND[split(i.item)[0]]).join(' · '), rarity: 'epic',
       price: p.price, note: SET_NOTE[set.id] || '', items: p.items.map((i) => i.item),
     });
+    return true;
+  }
+  if (action === 'shop-step') {
+    if (current) { current.idx = (current.idx || 0) + Number(el.dataset.dir || 1); sendView(root); }
+    return true;
+  }
+  if (action === 'shop-view') {
+    if (current) { current.view = el.dataset.view; sendView(root); }
     return true;
   }
   if (action === 'shop-close') {
