@@ -2336,10 +2336,10 @@ const GRABS = {
   // hinten, freier Arm nach vorne.
   tail: {
     hand: 'R', ski: 'R', grip: { x: 0.03, z: 0.64 },
-    body: { crouch: 0.4, lean: 0.18, twist: -0.42, roll: 0.08 },
-    L: { hip: 96, knee: 132, abd: 4, pitch: -20 },
-    R: { hip: 94, knee: 140, abd: 8, rot: 6, pitch: -24 },
-    tweak: { R: { pitch: -10, rot: 4 }, L: { pitch: -8 }, body: { twist: -0.1 } },
+    body: { crouch: 0.42, lean: 0.3, twist: -0.36, roll: 0.08 },
+    L: { hip: 116, knee: 140, abd: 4, pitch: -6 },
+    R: { hip: 112, knee: 144, abd: 8, rot: 6, pitch: -10 },
+    tweak: { R: { pitch: -8, rot: 4 }, L: { pitch: -4 }, body: { twist: -0.08 } },
     free: [
       { lsx: 0.95, lsz: -0.5, lel: 0.25 },
       { lsx: 1.25, lsz: -0.85, lel: 0.4 },
@@ -2351,8 +2351,8 @@ const GRABS = {
   cross: {
     hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.46 },
     body: { crouch: 0.4, lean: 0.6, twist: 0.12 },
-    L: { hip: 128, knee: 146, abd: 6, rot: 20, yaw: -36, pitch: 20 },
-    R: { hip: 120, knee: 146, abd: 6, rot: 20, yaw: -36, pitch: 12 },
+    L: { hip: 128, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 18 },
+    R: { hip: 122, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 10 },
     tweak: { L: { yaw: -4, pitch: 4 }, R: { yaw: -4 }, body: { lean: 0.04 } },
     free: [
       { lsx: -0.35, lsz: -1.2, lel: 0.25 },
@@ -4498,6 +4498,7 @@ export class Player {
     this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? 15 : 13) : 12);
     this._grabIK(dt);
     this._armIK(dt);
+    this._tidyPoles(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
     // Kopf schaut in die Kurve voraus
@@ -4878,6 +4879,46 @@ export class Player {
     const w = ease(this._ik2W);
     set(pose.map((p0, i) => lerp(p0, v[i], w)));
     arm.pole.rotation.x = -0.6 - arm.shoulder.rotation.x * 0.5 + this._pose.poleOff;
+    syncRig(rig);
+  }
+
+  /**
+   * Stöcke in der Luft ordnen: bei Grabs, Flips und schnellen Spins zeigen
+   * sie nicht mehr dorthin, wo die Hand gerade hinzeigt (quer in den
+   * Himmel), sondern laufen sauber nach hinten unten mit – wie bei echten
+   * Fahrern, die die Stöcke beim Trick "mitschleppen". Die greifende Hand
+   * hält ihren Stock flach nach hinten, parallel zum Ski.
+   */
+  _tidyPoles(dt) {
+    const air = this.state === 'air';
+    const want = air && (this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5) ? 1 : 0;
+    this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 9 : 7, dt);
+    const w = ease(this._poleTidyW);
+    if (w < 0.01) return;
+    const rig = this.rig;
+    const _q = this._ptQ || (this._ptQ = new THREE.Quaternion());
+    const _q2 = this._ptQ2 || (this._ptQ2 = new THREE.Quaternion());
+    const _d = this._ptD || (this._ptD = new THREE.Vector3());
+    const DOWN = this._ptDown || (this._ptDown = new THREE.Vector3(0, -1, 0));
+    rig.root.updateMatrixWorld(true);
+    rig.root.getWorldQuaternion(_q2);
+    const grabHands = new Set();
+    if (this.grab && this._grabDef) grabHands.add(this._grabDef.hand);
+    if (this.grab2 && this._grabDef2) grabHands.add(this._grabDef2.hand);
+    for (const S of ['L', 'R']) {
+      const arm = rig.arms[S];
+      const side = S === 'R' ? 1 : -1;
+      // Richtung im Körper: +z = nach hinten (Skienden), -y = unten, x = aussen
+      if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
+      else _d.set(side * 0.38, -0.62, 0.78);
+      _d.normalize().applyQuaternion(_q2);
+      // Welt-Lage des Stocks: seine Achse (-y) zeigt nach _d …
+      _q.setFromUnitVectors(DOWN, _d);
+      // … in die Lage relativ zur Hand umrechnen
+      arm.hand.getWorldQuaternion(this._ptQ3 || (this._ptQ3 = new THREE.Quaternion()));
+      _q.premultiply(this._ptQ3.invert());
+      arm.pole.quaternion.slerp(_q, w);
+    }
     syncRig(rig);
   }
 
