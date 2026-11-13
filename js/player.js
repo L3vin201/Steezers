@@ -1502,10 +1502,15 @@ function recolorMaterial(mat, mask) {
             float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
             float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.42, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
-            float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7;
+            // nur am Kragen weniger – die Schultern selbst bleiben rund und voll
+            // (sonst fällt die Kontur vom Kragen schräg zum Oberarm ab)
+            float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7 * (1.0 - smoothstep(0.09, 0.17, abs(p.x)));
             // zum Handgelenk hin auslaufen (sonst ziehen die Handschuh-Ränder Fransen)
             float wrist = 1.0;
-            float amtJ = fitJ * (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist;
+            // Ärmel: an der Schulter schmal (Schulter bleibt wie gebaut), zum
+            // Ellbogen hin voll – sonst wird Schulter + Oberarm eine schräge Rampe
+            float sleeve = mix(1.0, mix(0.3, 1.0, smoothstep(0.08, 0.5, t)), wArm);
+            float amtJ = fitJ * (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist * sleeve;
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
