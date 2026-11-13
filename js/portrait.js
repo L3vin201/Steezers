@@ -151,7 +151,8 @@ function renderPart(ids, part) {
   syncRig(rig);
   rig.root.updateMatrixWorld(true);
   // Kuhkopf: Brille und Gesicht stecken darin – den Kopf von aussen zeigen
-  const cow = resolveOutfit(ids).headwear.type === 'cowhead';
+  const ht = resolveOutfit(ids).headwear.type;
+  const cow = ht === 'cowhead' || ht === 'sahurhead';   // grosse Masken-Köpfe
   const f = PARTS[cow && (part === 'goggles' || part === 'skin') ? 'helmet' : part];
   const v = new THREE.Vector3();
   if (f.at === 'feet') rig.root.getWorldPosition(v);

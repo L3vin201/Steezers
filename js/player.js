@@ -731,6 +731,7 @@ function fitSkis(rig) {
   const mid = (boot.toe + boot.heel) / 2;
   const sole = 0.01 + (rig.skiLift || 0);   // Sohle über dem Ursprung der Ski-Gruppe
   rig.skiTint = new THREE.Color(1, 1, 1);
+  rig.skiWood = rig.skiWood || { value: 0 };   // Holz-Ski (Tung-Tung-Sahur-Set)
   const rb = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
   // Bindung nach der gemessenen Schuhgrösse: Platte unter der ganzen Sohle,
   // Vorderbacken und Fersenautomat fassen Spitze und Ferse (überlappen den Schuh)
@@ -759,7 +760,7 @@ function fitSkis(rig) {
     const half = (skiModel.geo.boundingBox.max.z - skiModel.geo.boundingBox.min.z) / 2;
     l.skiBend = l.skiBend || { value: new THREE.Vector4() };
     l.skiBend.value.set(0, 0, -mid, half);   // Schuhmitte im Ski = −Versatz des Ski
-    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend), 0, sole - SKI_PLATE - 0.012, mid);
+    const ski = add(skiModel.geo, skiMaterial(rig.skiTint, l.skiBend, rig.skiWood), 0, sole - SKI_PLATE - 0.012, mid);
     ski.scale.x = SKI_WIDEN;
     // Platte: der Schuh steht auf ihr, nicht in der Luft
     add(geos.plate, BIND_MATS.metal, 0, sole - 0.007, mid);
@@ -778,7 +779,7 @@ function fitSkis(rig) {
  * Ski-Material: einfarbig in der Locker-Farbe (keine Grafik, kein Text).
  * Oberseite in der Farbe, Kanten/Belag dunkel (Vertex-Farben aus loadSkiModel).
  */
-function skiMaterial(tint, bend = null) {
+function skiMaterial(tint, bend = null, wood = null) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 0.8 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.skiTint = { value: tint };
@@ -787,20 +788,40 @@ function skiMaterial(tint, bend = null) {
     // Ab 12 cm vor/hinter dem Schuh, quadratisch zum Ende hin – wie ein echter
     // Ski unter Druck.
     sh.uniforms.skiBend = bend || { value: new THREE.Vector4(0, 0, 0, 0.89) };
+    sh.uniforms.skiWood = wood || { value: 0 };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 skiBend;\nvarying vec3 vSkiP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           float d = transformed.z - skiBend.z;
           float uF = clamp((-d - 0.12) / max(0.2, skiBend.w + skiBend.z - 0.12), 0.0, 1.0);
           float uB = clamp((d - 0.12) / max(0.2, skiBend.w - skiBend.z - 0.12), 0.0, 1.0);
           transformed.y += skiBend.x * uF * uF + skiBend.y * uB * uB;
+          vSkiP = position;
         }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 skiTint;')
+      .replace('#include <common>', `#include <common>
+        uniform vec3 skiTint;
+        uniform float skiWood;
+        varying vec3 vSkiP;
+        float skiHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float skiNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(skiHash(i), skiHash(i + vec2(1.0, 0.0)), f.x), mix(skiHash(i + vec2(0.0, 1.0)), skiHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         // Vertex-Farbe Weiss = Oberseite (Locker-Farbe), Grau = Kante/Belag
-        diffuseColor.rgb = mix(vec3(0.03), skiTint, diffuseColor.r);`);
+        vec3 top = skiTint;
+        if (skiWood > 0.5) {
+          // Holz: Maserung läuft der Länge nach, leicht gewellt, dunkle Fasern
+          vec2 q = vec2(vSkiP.x * 60.0, vSkiP.z * 2.2);
+          float w = skiNoise(q * vec2(0.35, 1.0)) * 3.0 + skiNoise(q * vec2(0.9, 3.0)) * 0.8;
+          float g = 0.5 + 0.5 * sin(vSkiP.x * 230.0 + w * 2.6);
+          top = mix(vec3(0.33, 0.085, 0.02), vec3(0.5, 0.17, 0.045), smoothstep(0.4, 1.0, g) * 0.6);
+          top = mix(top, vec3(0.14, 0.032, 0.008), smoothstep(0.85, 0.98, 1.0 - g) * 0.5);
+          top = mix(top, vec3(0.14, 0.032, 0.008), smoothstep(0.7, 0.85, skiNoise(vec2(vSkiP.x * 400.0, vSkiP.z * 9.0))) * 0.25);
+        }
+        diffuseColor.rgb = mix(vec3(0.03), top, diffuseColor.r);`);
   };
   mat.customProgramCacheKey = () => 'ski-tint';
   return mat;
@@ -1211,6 +1232,126 @@ function buildCowHead() {
   return grp;
 }
 
+// --------------------------------------------------------------------------
+// Tung-Tung-Sahur-Kopf: der ganze Kopf ist ein Holzklotz (wie ein Stück vom
+// Baseballschläger) mit grossen Augen, dicken Brauen, Nase und breitem Grinsen.
+// Deckt Helm, Brille und Gesicht ab (Maske wie beim Miuch-Kopf).
+// --------------------------------------------------------------------------
+let _woodTex = null;
+let _endTex = null;
+function woodTexture() {
+  if (_woodTex) return _woodTex;
+  const cv = document.createElement('canvas');
+  cv.width = 512;
+  cv.height = 512;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#9a4a1d';
+  g.fillRect(0, 0, 512, 512);
+  let seed = 19;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // Maserung: senkrechte, leicht gewellte Fasern (Textur läuft rundherum = kachelbar in x)
+  for (let i = 0; i < 70; i++) {
+    const x0 = rnd() * 512;
+    const wv = 4 + rnd() * 10;
+    const ph = rnd() * 6.28;
+    const dark = rnd() < 0.55;
+    g.strokeStyle = dark ? `rgba(70, 26, 8, ${0.14 + rnd() * 0.3})` : `rgba(214, 120, 58, ${0.1 + rnd() * 0.22})`;
+    g.lineWidth = 1 + rnd() * (dark ? 3.5 : 6);
+    for (const dx of [0, -512, 512]) {
+      g.beginPath();
+      for (let y = 0; y <= 512; y += 8) {
+        const x = x0 + dx + Math.sin(y / 512 * Math.PI * 2 + ph) * wv;
+        g[y ? 'lineTo' : 'moveTo'](x, y);
+      }
+      g.stroke();
+    }
+  }
+  // weiche Glanzstelle vorne (wie im Bild: Holz glänzt leicht)
+  const hl = g.createLinearGradient(0, 0, 512, 0);
+  hl.addColorStop(0.32, 'rgba(255, 190, 120, 0)');
+  hl.addColorStop(0.5, 'rgba(255, 190, 120, 0.18)');
+  hl.addColorStop(0.68, 'rgba(255, 190, 120, 0)');
+  g.fillStyle = hl;
+  g.fillRect(0, 0, 512, 512);
+  _woodTex = new THREE.CanvasTexture(cv);
+  _woodTex.colorSpace = THREE.SRGBColorSpace;
+  _woodTex.wrapS = THREE.RepeatWrapping;
+  _woodTex.anisotropy = 4;
+  return _woodTex;
+}
+function woodEndTexture() {
+  if (_endTex) return _endTex;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#d99a52';
+  g.fillRect(0, 0, 256, 256);
+  // Jahresringe auf der Schnittfläche oben
+  for (let r = 6; r < 140; r += 7 + (r % 3)) {
+    g.strokeStyle = `rgba(140, 70, 25, ${0.18 + (r % 5) * 0.04})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.ellipse(128 + Math.sin(r) * 3, 128, r, r * 0.96, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  _endTex = new THREE.CanvasTexture(cv);
+  _endTex.colorSpace = THREE.SRGBColorSpace;
+  return _endTex;
+}
+
+function buildSahurHead() {
+  const grp = new THREE.Group();
+  grp.name = 'sahurHead';
+  const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55 });
+  const end = new THREE.MeshStandardMaterial({ map: woodEndTexture(), roughness: 0.7 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, roughness: 0.3 });
+  const iris = new THREE.MeshStandardMaterial({ color: 0xc0141c, roughness: 0.3, emissive: 0x3a0306 });   // rote Augen
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c120c, roughness: 0.45 });
+  const brow = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
+  const lip = new THREE.MeshStandardMaterial({ color: 0x8a3a22, roughness: 0.5 });
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    grp.add(m);
+    return m;
+  };
+  // Klotz: leicht ovaler Zylinder, oben gerade abgesägt (vorne = -z)
+  const R = 0.2;
+  const H = 0.5;
+  const DZ = 1.18;   // Tiefe: Brille und Kinn stecken ganz drin
+  add(new THREE.CylinderGeometry(R, R * 1.02, H, 40, 1, true), wood, 0, 0, 0, 1.1, 1, DZ);
+  add(new THREE.CircleGeometry(R, 40), end, 0, H / 2, 0, 1.1, DZ, 1).rotation.x = -Math.PI / 2;
+  add(new THREE.CircleGeometry(R * 1.02, 40), wood, 0, -H / 2, 0, 1.1, DZ, 1).rotation.x = Math.PI / 2;
+  // Abgesägte Kante oben leicht gerundet
+  add(new THREE.TorusGeometry(R * 0.99, 0.012, 8, 40), wood, 0, H / 2 - 0.006, 0, 1.1, DZ, 1).rotation.x = Math.PI / 2;
+  const front = -R * DZ;   // Vorderfläche (z)
+  // Augen: gross und rund, Iris + Pupille schauen leicht nach vorne
+  const eye = new THREE.SphereGeometry(0.058, 20, 16);
+  const irisG = new THREE.SphereGeometry(0.034, 16, 12);
+  const pupil = new THREE.SphereGeometry(0.018, 12, 10);
+  for (const sx of [-1, 1]) {
+    const ex = sx * 0.085;
+    add(eye, white, ex, 0.07, front + 0.012, 1, 1, 0.7);
+    add(irisG, iris, ex, 0.068, front - 0.026, 1, 1, 0.45);
+    add(pupil, dark, ex, 0.068, front - 0.039, 1, 1, 0.4);
+    // dicke Brauen, aussen etwas tiefer
+    const b = add(new RoundedBoxGeometry(0.11, 0.032, 0.03, 3, 0.012), brow, ex, 0.148, front + 0.002);
+    b.rotation.z = sx * -0.12;
+  }
+  // Nase: rundlich, aus Holz
+  add(new THREE.SphereGeometry(0.04, 16, 12), wood, 0, 0.0, front - 0.02, 0.9, 1.15, 0.9);
+  // Grinsen: breiter, leicht offener Mund mit Lippen
+  const smile = new THREE.TorusGeometry(0.075, 0.013, 8, 24, Math.PI * 0.85);
+  const m1 = add(smile, lip, 0, -0.07, front - 0.006, 1.3, 0.75, 1);
+  m1.rotation.z = Math.PI + Math.PI * 0.075;
+  add(new THREE.TorusGeometry(0.07, 0.008, 6, 24, Math.PI * 0.8), dark, 0, -0.072, front - 0.003, 1.25, 0.55, 1).rotation.z = Math.PI + Math.PI * 0.1;
+  // Mitte über dem Kopfgelenk (deckt Helm und Brille, Hals bleibt frei)
+  grp.position.set(0, 0.14, -0.035);
+  return grp;
+}
+
 let _logoTex = null;
 /** Schriftzug "STEEZERS" als Textur (Alpha), einmal gezeichnet */
 function steezersLogoTexture() {
@@ -1317,18 +1458,21 @@ function recolorMaterial(mat, mask) {
             float leg = smoothstep(0.95, 0.55, p.y);
             float hem = smoothstep(0.1, 0.24, p.y);
             float folds = sin(p.y * 55.0 + p.x * 9.0) * 0.005 * smoothstep(0.5, 0.25, p.y) * hem;
-            float amtP = slotPat.y > 7.5 ? ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner) : 0.0;
+            // Schnitt: 8 = L3vin201 (sehr baggy), 9 = Tung Tung Sahur (normal, nur leicht locker)
+            float fitP = abs(slotPat.y - 8.0) < 0.5 ? 1.0 : abs(slotPat.y - 9.0) < 0.5 ? 0.25 : 0.0;
+            float fitJ = abs(slotPat.x - 8.0) < 0.5 ? 1.0 : abs(slotPat.x - 9.0) < 0.5 ? 0.4 : 0.0;
+            float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
             float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7;
             // zum Handgelenk hin auslaufen (sonst ziehen die Handschuh-Ränder Fransen)
             float wrist = 1.0;
-            float amtJ = slotPat.x > 7.5 ? (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist : 0.0;
+            float amtJ = fitJ * (0.05 + 0.008 * sin(p.y * 30.0)) * neck * wrist;
             // weicher Übergang Hose ↔ Jacke am Bund
             float fJ = smoothstep(0.86, 0.97, p.y) + wArm * (1.0 - smoothstep(0.86, 0.97, p.y));
             vec3 disp = dirJ * amtJ * fJ + vec3(dl.x, 0.0, dl.y) * amtP * (1.0 - fJ);
-            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * step(7.5, slotPat.y);
+            disp.y -= 0.012 * (1.0 - hem) * (1.0 - fJ) * fitP;
             transformed += disp;
-            vPuff = slotPat.x > 7.5 ? clamp(amtJ * fJ / 0.02, 0.0, 1.0) : 0.0;
+            vPuff = fitJ > 0.0 ? clamp(amtJ * fJ / (0.02 * fitJ), 0.0, 1.0) : 0.0;
           }
         }
         #endif`);
@@ -1448,6 +1592,20 @@ function recolorMaterial(mat, mask) {
           }
           return c;
         }
+        // Holz wie ein geschnitzter Baseballschläger: Maserung läuft längs
+        // (entlang Arm/Bein/Rumpf), leicht gewellt, dunkle Fasern, helle Stellen
+        vec3 sahurWood(vec3 p) {
+          vec3 dark = vec3(0.14, 0.032, 0.008);
+          vec3 mid = vec3(0.33, 0.085, 0.02);
+          vec3 light = vec3(0.5, 0.17, 0.045);
+          float w = patNoise(p * vec3(3.0, 0.7, 3.0)) * 5.0 + patNoise(p * vec3(8.0, 1.6, 8.0)) * 1.4;
+          float g = 0.5 + 0.5 * sin((p.x * 1.1 + p.z * 0.8) * 46.0 + w);
+          vec3 c = mix(mid, light, smoothstep(0.45, 1.0, g) * 0.55);
+          c = mix(c, dark, smoothstep(0.82, 0.98, 1.0 - g) * 0.55);
+          float fib = patNoise(p * vec3(34.0, 3.0, 34.0));
+          c = mix(c, dark, smoothstep(0.66, 0.8, fib) * 0.35);
+          return c;
+        }
         // Grundfarbe base, Zweitfarbe alt; kind: 1 Camo, 2 Streifen, 3 Karo,
         // 4 Verlauf, 5 einfarbig, 6 einfarbig mit Steezers-Schriftzug
         vec3 applyPattern(float kind, vec3 base, vec3 alt, vec3 p) {
@@ -1455,6 +1613,8 @@ function recolorMaterial(mat, mask) {
           // 0: Two-tone – das Modell hat das Brustband selbst (Akzent-Zone)
           if (kind < 0.5) return base;
           // 7: Kuh (Miuch) – nur Schwarz und Weiss, grosse Flecken
+          // 9: Tung Tung Sahur – Holz (Maserung längs, warme Brauntöne)
+          if (kind > 8.5) return sahurWood(p);
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
             return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
@@ -1501,14 +1661,15 @@ function recolorMaterial(mat, mask) {
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
             // gedehnte Stellen zwischen Ärmel und Handschuh: Jackenweiss statt schwarzer Fäden
-            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) { c = vec3(0.93, 0.925, 0.91); s = 1.0; }
-            else if (slotPat.x > 7.5 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
+            // gedehnte Stellen am Handgelenk: in der Jackenfarbe des Sets
+            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) { c = abs(slotPat.x - 9.0) < 0.5 ? sahurWood(vBind) : vec3(0.93, 0.925, 0.91); s = 1.0; }
+            else if (abs(slotPat.x - 8.0) < 0.5 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
             else if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
-            else if (sid == 3 && slotPat.y > 7.5) c = l3vinPants(vBind);
+            else if (sid == 3 && abs(slotPat.y - 8.0) < 0.5) c = l3vinPants(vBind);
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
@@ -2189,6 +2350,7 @@ export function applyOutfit(rig, o) {
   M.goggleFrame.color.setHex(o.goggles.frame);
   M.ski.color.setHex(o.skis.color);
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
+  if (rig.skiWood) rig.skiWood.value = o.skis.wood ? 1 : 0;
   M.skin.color.setHex(o.skin.color);
   // Stöcke abwählbar (Locker → Poles)
   const poles = !(o.poles && o.poles.none);
@@ -2206,6 +2368,13 @@ export function applyOutfit(rig, o) {
     rig.head.add(rig.cowHead);
   }
   if (rig.cowHead) rig.cowHead.visible = cow;
+  // Tung Tung Sahur: Holzkopf als ganze Maske
+  const sahur = o.headwear.type === 'sahurhead';
+  if (sahur && !rig.sahurHead && rig.head) {
+    rig.sahurHead = buildSahurHead();
+    rig.head.add(rig.sahurHead);
+  }
+  if (rig.sahurHead) rig.sahurHead.visible = sahur;
   const helmet = o.headwear.type !== 'beanie';
   rig.helmet.visible = helmet;
   rig.beanie.visible = !helmet;
