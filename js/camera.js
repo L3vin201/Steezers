@@ -192,9 +192,10 @@ export class ChaseCamera {
     // Vorausschauen: je schneller, desto weiter nach vorne (man sieht das
     // nächste Feature früher). Am Boden folgt der Blick dem Gelände voraus –
     // bergab schaut die Kamera den Hang hinunter statt in den Himmel.
-    const ahead = (2.5 + Math.min(speed, 22) * 0.2 + this.airBlend * 2) * (1 - orb);
+    const ahead = (3.5 + Math.min(speed, 22) * 0.3 + this.airBlend * 2) * (1 - orb);
     this._lookTarget.copy(player.pos).addScaledVector(this.dir, ahead);
-    let lookY = 1.0 - this.airBlend * 0.9;
+    // Fahrer im unteren Bilddrittel: mehr Piste vor ihm im Bild
+    let lookY = 1.25 - this.airBlend * 1.0;
     if (player.state === 'ground' && ahead > 0.01) {
       const gHere = this.park.heightAt(player.pos.x, -player.pos.z);
       const gAhead = this.park.heightAt(this._lookTarget.x, -this._lookTarget.z);
