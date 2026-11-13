@@ -85,6 +85,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Jacket', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
+      { id: 'sahur', name: 'Tung Tung Sahur Jacket', kind: 9, type: 'pat-wood', color: 0xb3601f, exclusive: true },
     ],
   },
   pantsPrint: {
@@ -96,6 +97,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Pants', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Baggy Pants', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
+      { id: 'sahur', name: 'Tung Tung Sahur Pants', kind: 9, type: 'pat-wood', color: 0xb3601f, exclusive: true },
     ],
   },
   headwear: {
@@ -110,6 +112,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'helmet-signal', name: 'Helmet Signal', type: 'helmet', color: CLOTH.signal },
       { id: 'miuch', name: 'Miuch Head', type: 'cowhead', color: 0xf2efe8, exclusive: true },
       { id: 'pro', name: 'Pro Team Helmet', type: 'helmet', color: 0x1c2b55, design: 1, exclusive: true },
+      { id: 'sahur', name: 'Tung Tung Sahur Head', type: 'sahurhead', color: 0xb3601f, exclusive: true },
     ],
   },
   goggles: {
