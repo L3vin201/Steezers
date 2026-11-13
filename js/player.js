@@ -1492,7 +1492,7 @@ function recolorMaterial(mat, mask) {
             float kP = floor(slotPat.y + 0.5);
             float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : 0.0;
             float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
-            float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.6, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
+            float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.42, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
             float neck = 1.0 - smoothstep(1.36, 1.5, p.y) * 0.7;
             // zum Handgelenk hin auslaufen (sonst ziehen die Handschuh-Ränder Fransen)
@@ -1803,7 +1803,7 @@ function recolorMaterial(mat, mask) {
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
             // mitgezogene Schuh-Oberkante: in der Hosenfarbe (sieht aus wie der Saum)
-            else if (sid == 10 && vPuff > 0.04 && slotPat.y > 7.5) {
+            else if (sid == 10 && vPuff > 0.01 && slotPat.y > 7.5) {
               c = kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
               s = 1.0;
             }
