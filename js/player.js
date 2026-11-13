@@ -1453,7 +1453,7 @@ function recolorMaterial(mat, mask) {
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBind = position;
         vPuff = 0.0;
@@ -1465,6 +1465,14 @@ function recolorMaterial(mat, mask) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
+          // Shop, Jacke allein: Handschuh bis zur Schnittkante wird Ärmel und
+          // weitet sich mit (sonst ragt am Bündchen ein schmaler Rest heraus)
+          if (vsid == 4 && slotOnly.x > 0.5 && slotCut.x > 0.0) {
+            float gx = position.x >= 0.0 ? 1.0 : -1.0;
+            vec2 gS = vec2(gx * 0.2, 1.36); vec2 gab = vec2(gx * 0.58, 0.74) - gS;
+            float gt = dot(position.xy - gS, gab) / dot(gab, gab);
+            if (gt <= slotCut.x) other = false;
+          }
           if (!other) {
             vec3 p = position;
             float sx = p.x >= 0.0 ? 1.0 : -1.0;
@@ -1760,7 +1768,16 @@ function recolorMaterial(mat, mask) {
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
           bool cuffFix = false;   // Shop: Rand eines Einzelteils, in der Teilfarbe
           if (slotOnly.x > 0.5) {
-            bool keep = sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w);
+            // Maske hier ungefiltert lesen: gefiltert entstehen an Zonengrenzen
+            // Zwischenwerte (z. B. 5→0 ergibt kurz 1 = Jacke) → Sprenkel in der Luft
+            ivec2 msz = textureSize(slotMask, 0);
+            int sidN = int(texelFetch(slotMask, clamp(ivec2(fract(vMapUv) * vec2(msz)), ivec2(0), msz - 1), 0).r * 255.0 + 0.5);
+            if (sidN == 12) sidN = 2;
+            if (sidN != sid) sid = sidN;
+            // leere Einträge (0) zählen nicht – sonst bleiben unbemalte Stellen (Zone 0) als Sprenkel
+            bool keep = sid > 0 && (sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w));
+            // falsch bemalte Einzelpunkte am Kopf (Maske) gehören nicht zur Jacke
+            if ((sid == 1 || sid == 2) && vBind.y > 1.58 && abs(vBind.x) < 0.16) keep = false;
             // Ärmel gerade abschneiden statt an der ausgefransten Grenze zum Handschuh
             if (slotCut.x > 0.0) {
               float sx = vBind.x >= 0.0 ? 1.0 : -1.0;
@@ -1774,7 +1791,7 @@ function recolorMaterial(mat, mask) {
             // Hosenbein gerade abschneiden; Schuh-Stück bis dahin wird Hose
             if (slotCut.y > 0.0) {
               if (sid == 10 && vBind.y > slotCut.y) { keep = true; sid = 3; cuffFix = true; }
-              if (vBind.y < slotCut.y) keep = false;
+              if (vBind.y < slotCut.y && sid != 6 && sid != 7) keep = false;   // Brille (Helm-Ansicht) nicht abschneiden
             }
             // Helm allein: wo sonst das Brillenband liegt (Seiten, hinten), Helmfarbe –
             // sonst klafft dort eine Lücke. Vorne (Brille) bleibt weg.
