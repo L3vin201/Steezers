@@ -1776,6 +1776,11 @@ function recolorMaterial(mat, mask) {
               if (sid == 10 && vBind.y > slotCut.y) { keep = true; sid = 3; cuffFix = true; }
               if (vBind.y < slotCut.y) keep = false;
             }
+            // Helm allein: wo sonst das Brillenband liegt (Seiten, hinten), Helmfarbe –
+            // sonst klafft dort eine Lücke. Vorne (Brille) bleibt weg.
+            if (slotCut.x < -0.5 && (sid == 6 || sid == 7)) {
+              if (vBind.z < 0.04) { keep = true; sid = 5; cuffFix = true; }
+            }
             if (!keep) discard;
             // Innenseite (durch Kragen, Ärmel, Bund sichtbar) dunkler – wie Stoff von innen
             if (!gl_FrontFacing) diffuseColor.rgb *= 0.4;
