@@ -197,9 +197,9 @@ const SCENES = {
   },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
-    start: { d: 345, speed: 9, lane: -11 },
-    seq: [[1.1, C()], [0.45, C({ jump: true })], [0.45, C({ grab: 'mute' })], [3, C()]],
-    shots: [1.7, 1.8, 1.9, 2.0].map((t) => [t, 'side']).concat([[1.85, 'front']]),
+    start: { d: 296, speed: 9, lane: -11 },
+    seq: [[1.9, C()], [0.5, C({ jump: true })], [0.55, C({ grab: 'mute' })], [2, C()]],
+    shots: [2.55, 2.7, 2.85].map((t) => [t, 'side']).concat([[2.7, 'front'], [2.7, 'back']]),
   },
   // Pop auf der Piste
   ollie: {
