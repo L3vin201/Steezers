@@ -3663,7 +3663,7 @@ export class Player {
     const last = this._lastRail;
     for (const r of this.park.rails) {
       // gerade verlassenes Stück kurz sperren, das nächste (Gap) sofort frei
-      if (this._railCooldown > 0 && last && r.feature === last.feature && r.part === last.part) continue;
+      if (this._railCooldown > 0 && last && ((r.feature === last.feature && r.part === last.part) || (this._lastChain && this._lastChain.has(r)))) continue;
       if (this._noRail && r.feature === this._noRail.feature && r.part === this._noRail.part) continue;
       const ap = this._tmp.subVectors(this.pos, r.a);
       const s = ap.dot(r.dir);
@@ -3755,6 +3755,7 @@ export class Player {
         board: 0,                   // Sekunden quer (Boardslide)
         lip,                        // quer aufgesprungen mit den Enden zuerst (Lipslide)
         fifty: 0,                   // Sekunden längs (50-50)
+        grabs: {},                  // Grabs in den Pops auf der Rail (Sekunden)
       };
       this.railPress = 0;           // -1 Tail … 1 Nose (für die Darstellung)
       this.heading = Math.atan2(-r.dir.x, -r.dir.z);
@@ -3862,6 +3863,17 @@ export class Player {
         this.events.push({ type: 'railHopLand', kind: r.kind });
       }
     }
+    // Grab im Pop auf der Rail (Taste gehalten, solange man in der Luft ist)
+    if (this.railHopY > 0 && c.grab) {
+      if (this.grab !== c.grab) this.grabTime = 0;
+      this.grab = c.grab;
+      this.grabTime += dt;
+      this.grab2 = c.grab2 && c.grab2 !== c.grab ? c.grab2 : null;
+      info.grabs[c.grab] = (info.grabs[c.grab] || 0) + dt;
+    } else {
+      this.grab = null;
+      this.grab2 = null;
+    }
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
     if (this.railOff) {
       const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
@@ -3888,7 +3900,18 @@ export class Player {
     // Hindernisse werden immer fertig gefahren: Leertaste auf der Rail ist
     // immer ein Hüpfer (man bleibt drauf), runter geht es erst am Ende.
     // Am Ende Leertaste gehalten (geladen) = Pop vom Ende, mit A/D z. B. 270 Out.
-    const hopOnRail = released;
+    let hopOnRail = released;
+    // Kurz vor dem Ende (der Hüpfer würde erst hinter dem Ende landen):
+    // richtig abspringen statt aufs Ende zurückfallen und gleich wieder
+    // weggeworfen werden (das ruckelte: runter, wieder hoch)
+    let popOff = false;
+    if (released && !(this.railHopY > 0)) {
+      let rest = r.len - this.railS;
+      for (let n = r.next; n; n = n.next) rest += n.len;
+      const hopV = T.railHopUp + T.railPopCharge * this.charge;
+      const hopT = (2 * hopV) / T.gravity;
+      if (rest / Math.max(0.5, this.railSpeed) < hopT + 0.12) { popOff = true; hopOnRail = false; }
+    }
 
     if (this.railS >= r.len && r.next) {
       // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
@@ -3897,9 +3920,12 @@ export class Player {
       this.railSpeed = Math.max(0.6, this.railSpeed * Math.max(0.85, r.dir.dot(r.next.dir)));
       this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
       this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
+    } else if (popOff) {
+      this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true);
     } else if (this.railS >= r.len) {
       const popped = c.jump && this.charge > 0.05;
-      this._leaveRail(T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+      // mitten im Hüpfer übers Ende: Schwung einfach mitnehmen (kein Extra-Stoss)
+      this._leaveRail(this.railHopY > 0 ? 0 : T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
     } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
         // Pop auf der Rail: je länger geladen, desto höher – man landet wieder auf derselben Rail
@@ -3941,8 +3967,14 @@ export class Player {
     this.railTarget = 0;
     this.railPress = 0;
     this.charge = 0;
-    this._railCooldown = 0.5;
+    // dieselbe Rail gesperrt, bis man über ihr Ende hinaus ist (früher Absprung:
+    // nicht im Fallen nochmal auf dasselbe Stück einrasten)
+    let rest = Math.max(0, r.len - this.railS);
+    const chain = new Set([r]);
+    for (let n = r.next; n; n = n.next) { rest += n.len; chain.add(n); }
+    this._railCooldown = Math.max(0.5, rest / Math.max(0.5, this.railSpeed) + 0.2);
     this._lastRail = r;
+    this._lastChain = chain;
     this._takeoff(true);
     // In der Luft geht es von der Rail-Stellung aus weiter: aus dem Boardslide
     // dreht man ohne Eingabe 90° zurück nach vorne (90 Out), mit A/D z. B. 270 Out
@@ -4364,6 +4396,8 @@ export class Player {
       target.headRoll = -target.roll * 0.5;
       target.lean += wobble(rt, sd + 9.7, 0.8) * 0.06 * bal;
       target.crouch += wobble(rt, sd + 12.3, 1.6) * 0.04 * bal;
+      // Grab im Pop auf der Rail: gleiche Haltung wie in der Luft
+      if (railHop && this.grab) this._grabPose(target);
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
       // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
@@ -4715,7 +4749,8 @@ export class Player {
   }
 
   _grabIK(dt) {
-    const want = this.state === 'air' && this.grab && this._grabDef ? this._grabDef : null;
+    const up = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
+    const want = up && this.grab && this._grabDef ? this._grabDef : null;
     if (want && want !== this._ikDef) { this._ikDef = want; this._ikSol = null; }
     this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 10 : 10, dt); // weich ein-/ausblenden (kein Ruck beim Greifen)
     if (this._ikW < 0.01 || !this._ikDef) return;
@@ -4834,7 +4869,8 @@ export class Player {
    * (Schulter, Ellbogen); Beine und Oberkörper hat die erste IK schon gesetzt.
    */
   _armIK(dt) {
-    const want = this.state === 'air' && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
+    const up2 = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
+    const want = up2 && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
     if (want && want !== this._ik2Def) { this._ik2Def = want; this._ik2Sol = null; }
     this._ik2W = damp(this._ik2W || 0, want ? 1 : 0, 10, dt);
     if (this._ik2W < 0.01 || !this._ik2Def) return;
@@ -4890,7 +4926,7 @@ export class Player {
    * hält ihren Stock flach nach hinten, parallel zum Ski.
    */
   _tidyPoles(dt) {
-    const air = this.state === 'air';
+    const air = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     const want = air && (this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5) ? 1 : 0;
     this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 9 : 7, dt);
     const w = ease(this._poleTidyW);

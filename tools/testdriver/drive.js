@@ -189,6 +189,18 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.85, C({ grab: 'mute', grab2: 'japan' })], [1.4, C()]],
     shots: [3.2, 3.5, 3.8].map((t) => [t, 'front']).concat([3.5].map((t) => [t, 'back'])),
   },
+  // Rail: Pop kurz vor dem Ende – muss sauber abspringen (kein zweites Einrasten)
+  railend: {
+    start: { d: 345, speed: 9, lane: -11 },
+    seq: [[1.1, C()], [0.5, C({ jump: true })], [Number(process.env.REL || 1.0), C({ jump: true })], [2.5, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Rail: Pop auf der Rail mit Mute-Grab
+  railgrab: {
+    start: { d: 345, speed: 9, lane: -11 },
+    seq: [[1.1, C()], [0.45, C({ jump: true })], [0.45, C({ grab: 'mute' })], [3, C()]],
+    shots: [1.7, 1.8, 1.9, 2.0].map((t) => [t, 'side']).concat([[1.85, 'front']]),
+  },
   // Pop auf der Piste
   ollie: {
     start: { d: 290, speed: 10, lane: 10 },
