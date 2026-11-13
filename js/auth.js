@@ -49,6 +49,7 @@ class Auth {
     this._presenceFns = new Set();
     this._presence = null;
     this._seenTimer = 0;
+    this.steez = null;            // Kontostand (Steez), null = unbekannt/Gast
     // Run zu Ende → XP vom Server holen (nur mit Account; Gäste bekommen die Info)
     window.addEventListener('steezers:runEnd', (e) => this._awardRunXp(e.detail));
     this.ready = this._init();
@@ -203,6 +204,7 @@ class Auth {
     if (!user) {
       this._stopPresence();
       outfit.setOwned([]);   // Gäste haben keine exklusiven Teile
+      this.steez = null;
       this.status = 'guest';
       this._emit();
       return;
@@ -222,6 +224,77 @@ class Auth {
     this.status = 'in';
     this._emit();
     this._startPresence();
+    this.loadSteez();
+  }
+
+  // ------------------------------------------------------------------------
+  // Shop & Steez (alles auf dem Server gerechnet, siehe supabase/schema.sql)
+  // ------------------------------------------------------------------------
+
+  /** Kontostand holen (legt beim ersten Mal das Konto mit Startguthaben an) */
+  async loadSteez() {
+    if (!this.signedIn) return null;
+    try {
+      const { data, error } = await this.client.rpc('my_steez');
+      if (error || !data) throw error || new Error('no data');
+      this.steez = data.balance;
+      this._emit();
+    } catch (err) {
+      console.warn('Steez not loaded', err);
+    }
+    return this.steez;
+  }
+
+  /** Sortiment mit Preisen vom Server: { items: [{item, price, rarity, set_id}], sets: [{id, name, price}] } */
+  async loadShop() {
+    if (!this.client) return null;
+    try {
+      const [a, b] = await Promise.all([
+        this.client.from('shop_items').select('item, price, rarity, set_id').eq('active', true),
+        this.client.from('shop_sets').select('id, name, price').eq('active', true),
+      ]);
+      if (a.error || b.error) throw a.error || b.error;
+      return { items: a.data || [], sets: b.data || [] };
+    } catch (err) {
+      console.warn('Shop not loaded', err);
+      return null;
+    }
+  }
+
+  /**
+   * Kaufen: Teil (kind 'item', id = 'skis:flames') oder Set (kind 'set',
+   * id = 'parkrat'). Ergebnis { ok, items } oder { ok: false, reason }
+   * (reason: 'guest' | 'steez' | 'owned' | 'sale' | 'error')
+   */
+  async buy(kind, id) {
+    if (!this.signedIn) return { ok: false, reason: 'guest' };
+    const fn = kind === 'set' ? 'buy_set' : 'buy_item';
+    const arg = kind === 'set' ? { p_set: id } : { p_item: id };
+    const { data, error } = await this.client.rpc(fn, arg);
+    if (error || !data) {
+      const msg = String((error && error.message) || '');
+      return { ok: false, reason: /enough/i.test(msg) ? 'steez' : /owned/i.test(msg) ? 'owned' : /sale/i.test(msg) ? 'sale' : 'error' };
+    }
+    const items = data.items || [];
+    outfit.setOwned([...outfit.owned, ...items]);
+    this.steez = data.balance;
+    this._emit();
+    return { ok: true, items };
+  }
+
+  /** Steez für einen Run (nach den XP, damit ein Level-up mitzählt) */
+  async _claimRunSteez({ score, finished }) {
+    const send = (detail) => window.dispatchEvent(new CustomEvent('steezers:steez', { detail: { finished, ...detail } }));
+    try {
+      const { data, error } = await this.client.rpc('claim_run_steez', { p_score: Math.max(0, Math.round(score)), p_finished: !!finished });
+      if (error || !data) throw error || new Error('no data');
+      this.steez = data.balance;
+      this._emit();
+      send({ gained: data.gained, balance: data.balance, run: data.run || 0, daily: data.daily || 0, level: data.level || 0, reason: data.reason || null });
+    } catch (err) {
+      console.warn('Steez not saved', err);
+      send({ error: true, gained: 0 });
+    }
   }
 
   /**
@@ -475,6 +548,7 @@ class Auth {
       console.warn('XP not saved', err);
       send({ error: true, before, after: before, gained: 0 });
     }
+    this._claimRunSteez({ score, finished });
   }
 
   async _update(patch) {

@@ -3014,3 +3014,18 @@ canvas.pol__img { background: #e9edf3; }
   .sz-feat__note { display: none; }
   .sz-sec h3 { font-size: 1.4rem; }
 }
+/* Ergebnis: verdiente Steez */
+.result__steez { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #fff; }
+.result__steez b { font-size: 14px; color: var(--hand-yellow, #ffd84a); }
+.result__steez em { font-style: normal; color: rgba(255, 255, 255, .55); }
+.result__steez .sz-coin { font-size: 10px; }
+/* Shop: gekaufte Teile, Gast-Knopf, Hinweise */
+.sz-card__own { margin-top: 5px; font-size: 12px; font-weight: 600; color: #7ee2a8; }
+.sz-card.is-owned .sz-card__img img, .sz-set.is-owned .sz-set__piece img { opacity: .55; }
+.sz-wallet--guest { cursor: pointer; font: inherit; }
+.sz-wallet--guest span:last-child { text-transform: none; letter-spacing: 0; font-size: 12px; color: #fff; }
+.sz-loading { color: rgba(255, 255, 255, .6); font-size: 12px; }
+.sz-earn { margin: 26px 0 6px; font-size: 11px; color: rgba(255, 255, 255, .55); max-width: 70ch; }
+.sz-btn.is-off { opacity: .45; }
+.sz-detail__price[hidden] { display: none; }
+

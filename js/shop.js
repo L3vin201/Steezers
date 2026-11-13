@@ -1,109 +1,96 @@
 // ==========================================================================
-// shop.js – Shop (ENTWURF)
+// shop.js – Shop
 //
-// Aufbau: oben das Featured-Set als grosses Banner, darunter die
-// Tagesauswahl mit Countdown bis zum Wechsel (00:00 UTC), dann der ganze
-// Katalog nach Kategorien. Die Karten zeigen das Teil allein in 3D (ohne
-// Körper); ein Klick öffnet die Ansicht am eigenen Fahrer – dort wird
-// gekauft. Bezahlt wird mit Steez (eigene Spiel-Währung, nur verdient: Runs,
-// Level-ups). Kontostand und Käufe kommen später aus Supabase (auf dem
-// Server geprüft) – hier sind Items, Preise und Kontostand noch Beispiele.
+// Bezahlt wird mit Steez (eigene Spiel-Währung, nur verdient: Runs,
+// Level-ups, Startguthaben). Kontostand, Preise und Käufe kommen aus
+// Supabase und werden dort geprüft (supabase/schema.sql: my_steez, buy_item,
+// buy_set). Gekaufte Teile landen in den Freischaltungen und im Locker.
+//
+// Aufbau: Sets (grosse Karten) – Daily (alle Teile, Reihenfolge wechselt
+// jeden Tag um 00:00 UTC) – alle Teile nach Kategorien. Die Karten zeigen
+// das Teil allein in 3D (ohne Körper); ein Klick zeigt es am eigenen Fahrer,
+// dort wird gekauft (oder angezogen, wenn man es schon hat).
+// Was es heute gratis im Locker gibt, bleibt gratis und ist nicht im Shop.
 // ==========================================================================
 
 import { OUTFIT_OPTIONS, outfit } from './outfit.js';
 import { partPreview } from './portrait.js';
+import { auth } from './auth.js';
 
-// Kategorien im Katalog: Schlüssel im Outfit → Anzeige
 const CATS = [
   ['all', 'All'],
   ['jacketPrint', 'Jackets'],
   ['pantsPrint', 'Pants'],
   ['headwear', 'Helmets'],
   ['skis', 'Skis'],
-  ['goggles', 'Goggles'],
 ];
 const KIND = { jacketPrint: 'Jacket', pantsPrint: 'Pants', headwear: 'Helmet', skis: 'Skis', goggles: 'Goggles' };
+const RARITY = { common: 'Common', rare: 'Rare', epic: 'Epic', limited: 'Limited' };
 
-// Seltenheit: bestimmt Farbe der Karte und (später) den Preis
-const RARITY = {
-  common: { name: 'Common', mult: 1 },
-  rare: { name: 'Rare', mult: 1.5 },
-  epic: { name: 'Epic', mult: 2.2 },
-  limited: { name: 'Limited', mult: 3 },
+// Sortiment, falls der Server nicht erreichbar ist (gleich wie in schema.sql).
+// Kaufen geht dann nicht, aber man sieht, was es gibt.
+const FALLBACK = {
+  items: [
+    { item: 'jacketPrint:parkrat', price: 1000, rarity: 'epic', set_id: 'parkrat' },
+    { item: 'pantsPrint:parkrat', price: 600, rarity: 'rare', set_id: 'parkrat' },
+    { item: 'headwear:parkrat', price: 600, rarity: 'rare', set_id: 'parkrat' },
+    { item: 'jacketPrint:nightglow', price: 1000, rarity: 'epic', set_id: 'nightglow' },
+    { item: 'pantsPrint:nightglow', price: 1000, rarity: 'epic', set_id: 'nightglow' },
+    { item: 'skis:flames', price: 600, rarity: 'rare', set_id: null },
+    { item: 'skis:logo', price: 600, rarity: 'rare', set_id: null },
+  ],
+  sets: [
+    { id: 'parkrat', name: 'Park Rat', price: 1760 },
+    { id: 'nightglow', name: 'Night Glow', price: 1600 },
+  ],
 };
-function rarityOf(key, o) {
-  if (o.exclusive) return 'limited';
-  if (['camo', 'check', 'stripes'].includes(o.id)) return 'rare';
-  if (['fade', 'logo', 'gold', 'signal'].includes(o.id)) return 'epic';
-  return 'common';
-}
-
-// Beispiel-Preise je Kategorie (Entwurf)
-const BASE_PRICE = { jacketPrint: 600, pantsPrint: 450, headwear: 400, skis: 500, goggles: 250 };
-
-// Beispiel: Limited-Set (Bundle günstiger als einzeln), grösste Karte oben
-const FEATURED = {
-  name: 'Backcountry',
-  sub: 'Set',
-  tag: 'Featured set',
-  note: 'Bundle – 20 % cheaper than buying single items',
-  color: '#24543b',
-  ids: { jacket: 'pine', pants: 'stone', jacketPrint: 'camo', pantsPrint: 'camo', headwear: 'helmet-sage', skis: 'sage', goggles: 'gold' },
-  items: [['jacketPrint', 'camo'], ['pantsPrint', 'camo'], ['headwear', 'helmet-sage'], ['skis', 'sage']],
-  price: 2080,
-  was: 2600,
-  leavesInDays: 3,
+// Kurzer Text je Set (nur Anzeige)
+const SET_NOTE = {
+  parkrat: 'Oversize hoodie, low baggy pants, knit beanie helmet',
+  nightglow: 'Dark tech fit with neon stripes that glow at night',
 };
 
-// Limited: nur kurze Zeit erhältlich (oben im Shop). Das Set bekommt die
-// grösste Karte, die anderen sind kleiner – unterschiedlich gross wie ein Schaufenster
-const LIMITED = [
-  { key: 'skis', id: 'signal', size: 'tall', leaves: 2 },
-  { key: 'goggles', id: 'signal', size: 'wide', leaves: 5 },
-  { key: 'headwear', id: 'helmet-glacier', leaves: 5 },
-  { key: 'pantsPrint', id: 'check', ids: { pants: 'charcoal' }, leaves: 2 },
-];
-
-// Beispiel-Tagesauswahl (wechselt später jeden Tag), Grössen gemischt
-const DAILY = [
-  { key: 'jacketPrint', id: 'check', ids: { jacket: 'burgundy' }, size: 'big' },
-  { key: 'pantsPrint', id: 'stripes', ids: { pants: 'navy' } },
-  { key: 'headwear', id: 'helmet-signal' },
-  { key: 'skis', id: 'lilac', size: 'wide' },
-  { key: 'goggles', id: 'gold' },
-  { key: 'jacketPrint', id: 'fade', ids: { jacket: 'glacier' } },
-  { key: 'pantsPrint', id: 'camo', ids: { pants: 'sand' } },
-  { key: 'goggles', id: 'smoke' },
-];
-
-const DEMO_BALANCE = 1250;
+let catalog = null;        // { items, sets, live }
+let loading = null;
+let timer = 0;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => n.toLocaleString('en-US').replace(/,/g, ' ');
-const opt = (key, id) => OUTFIT_OPTIONS[key].options.find((o) => o.id === id);
-const priceOf = (key, o) => Math.round((BASE_PRICE[key] || 400) * RARITY[rarityOf(key, o)].mult / 50) * 50;
-
-/** Steez-Zeichen: kleines "S" in einer gelben Marke */
+const fmt = (n) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ');
+const split = (item) => { const i = item.indexOf(':'); return [item.slice(0, i), item.slice(i + 1)]; };
+const opt = (key, id) => (OUTFIT_OPTIONS[key] ? OUTFIT_OPTIONS[key].options.find((o) => o.id === id) : null);
+const owns = (item) => outfit.owned.has(item);
 const coin = '<span class="sz-coin" aria-hidden="true">S</span>';
 
-function card({ key, id, ids = {}, size = '', leaves = 0 }, i = 0) {
-  const o = opt(key, id);
-  if (!o) return '';
-  const r = leaves ? 'limited' : rarityOf(key, o);
-  const all = { ...ids, [key]: id };
-  return `
-    <button class="sz-card sz-card--${r}${size ? ` sz-card--${size}` : ''}" style="--i:${i}" data-action="shop-item" data-part="${key}" data-id="${esc(id)}" data-ids='${esc(JSON.stringify(all))}'>
-      <span class="sz-card__img"><img alt="" draggable="false"></span>
-      <span class="sz-card__rar mono">${RARITY[r].name}</span>${leaves ? `<span class="sz-card__time mono">${leaves}d left</span>` : ''}
-      <span class="sz-card__body">
-        <span class="sz-card__kind mono">${KIND[key]}</span>
-        <b class="sz-card__name">${esc(o.name)}</b>
-        <span class="sz-card__price mono">${coin}${fmt(priceOf(key, o))}</span>
-      </span>
-    </button>`;
+/** Sortiment laden (einmal), danach neu zeichnen */
+function ensureCatalog(root) {
+  if (catalog || loading) return;
+  loading = auth.ready.then(() => auth.loadShop()).then((data) => {
+    catalog = data && data.items.length ? { ...data, live: true } : { ...FALLBACK, live: false };
+    loading = null;
+    if (root.isConnected && !root.closest('[hidden]')) renderShop(root);
+  });
 }
 
-/** Zeit bis zum nächsten Wechsel der Tagesauswahl (00:00 UTC) */
+/** Preis eines Sets für mich: fehlende Teile anteilig (wie buy_set auf dem Server) */
+function setPrice(set) {
+  const items = catalog.items.filter((i) => i.set_id === set.id);
+  const full = items.reduce((a, i) => a + i.price, 0);
+  const miss = items.filter((i) => !owns(i.item));
+  const missSum = miss.reduce((a, i) => a + i.price, 0);
+  return { items, missing: miss, price: Math.ceil(set.price * missSum / Math.max(1, full)), was: missSum };
+}
+
+/** Reihenfolge der Tagesauswahl: für alle gleich, wechselt jeden Tag (UTC) */
+function dailyOrder(list) {
+  const day = new Date().toISOString().slice(0, 10);
+  let h = 2166136261;
+  for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const r = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
 function untilReset() {
   const now = new Date();
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
@@ -112,81 +99,103 @@ function untilReset() {
   return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
 }
 
-/** Bilder nach und nach laden: Karten = Teil allein, Featured = ganzer Fahrer */
+function card(row, i = 0, size = '') {
+  const [key, id] = split(row.item);
+  const o = opt(key, id);
+  if (!o) return '';
+  const own = owns(row.item);
+  return `
+    <button class="sz-card sz-card--${row.rarity}${size ? ` sz-card--${size}` : ''}${own ? ' is-owned' : ''}" style="--i:${i}" data-action="shop-item" data-item="${esc(row.item)}" data-part="${key}" data-ids='${esc(JSON.stringify({ [key]: id }))}'>
+      <span class="sz-card__img"><img alt="" draggable="false"></span>
+      <span class="sz-card__rar mono">${RARITY[row.rarity] || row.rarity}</span>
+      <span class="sz-card__body">
+        <span class="sz-card__kind mono">${KIND[key] || ''}</span>
+        <b class="sz-card__name">${esc(o.name)}</b>
+        ${own ? '<span class="sz-card__own mono">✓ Owned</span>' : `<span class="sz-card__price mono">${coin}${fmt(row.price)}</span>`}
+      </span>
+    </button>`;
+}
+
+function setCard(set, i) {
+  const p = setPrice(set);
+  const done = !p.missing.length;
+  const pieces = p.items.map((it, n) => {
+    const [k, id] = split(it.item);
+    return `<span class="sz-set__piece sz-set__piece--${n}" data-part="${k}" data-ids='${esc(JSON.stringify({ [k]: id }))}'><img alt="" draggable="false"></span>`;
+  }).join('');
+  const names = p.items.map((it) => { const [k, id] = split(it.item); return opt(k, id)?.name || it.item; }).join(' · ');
+  return `
+    <button class="sz-set${done ? ' is-owned' : ''}" data-action="shop-set" data-set="${esc(set.id)}" style="--i:${i}">
+      <span class="sz-set__pieces">${pieces}</span>
+      <span class="sz-card__rar mono sz-set__rar">Set · ${p.items.length} items</span>
+      <span class="sz-set__body">
+        <b class="sz-set__name">${esc(set.name)}<small>Set</small></b>
+        <span class="sz-set__note">${esc(SET_NOTE[set.id] || names)}</span>
+        ${done ? '<span class="sz-card__own mono">✓ Owned</span>'
+          : `<span class="sz-set__price mono">${coin}<b>${fmt(p.price)}</b>${p.was > p.price ? `<s>${fmt(p.was)}</s><em>Bundle −${Math.round((1 - p.price / p.was) * 100)} %</em>` : ''}</span>`}
+      </span>
+    </button>`;
+}
+
 function fillImages(root) {
   for (const el of root.querySelectorAll('[data-ids] img')) {
     if (el.src) continue;
     const host = el.closest('[data-ids]');
     let ids = {};
     try { ids = JSON.parse(host.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    const part = `piece:${host.dataset.part}`;
-    partPreview(ids, part).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
+    partPreview(ids, `piece:${host.dataset.part}`).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
   }
 }
 
-let timer = 0;
+function walletHtml() {
+  if (!auth.signedIn) {
+    return `<button class="sz-wallet sz-wallet--guest" data-action="shop-signin" title="Sign in to earn Steez">${coin}<span class="mono">Sign in to earn Steez</span></button>`;
+  }
+  return `<div class="sz-wallet" title="Steez – earned by riding and leveling up">${coin}<b class="mono js-sz-bal">${auth.steez == null ? '…' : fmt(auth.steez)}</b><span class="mono">Steez</span></div>`;
+}
 
 export function renderShop(root) {
-  const f = FEATURED;
-  const catalog = CATS.slice(1).flatMap(([key]) => OUTFIT_OPTIONS[key].options
-    .filter((o) => !o.exclusive && !o.none)
-    .map((o) => ({ key, id: o.id })));
+  ensureCatalog(root);
+  subscribeOnce(root);
   const cat = root.dataset.cat || 'all';
+  const detailOpen = root.querySelector('.sz-detail:not([hidden])');
+  if (!catalog) {
+    root.innerHTML = `<header class="cm__head sz-head"><div><span class="acc__eyebrow mono">Spend your Steez</span><h2 class="acc__title cm__title">Shop</h2></div>${walletHtml()}</header><p class="sz-loading mono">Loading the shop …</p>`;
+    return;
+  }
+  // offenes Detail behalten (z. B. nach einem Kauf nur Karten neu zeichnen)
+  const keepDetail = detailOpen ? detailOpen.outerHTML : null;
+  const items = catalog.items.filter((i) => opt(...split(i.item)));
+  const daily = dailyOrder(items);
+  const SIZES = ['big', 'wide', '', '', 'wide', '', ''];
   root.innerHTML = `
     <header class="cm__head sz-head">
       <div>
         <span class="acc__eyebrow mono">Spend your Steez</span>
         <h2 class="acc__title cm__title">Shop</h2>
       </div>
-      <div class="sz-wallet" title="Steez – earned by riding and leveling up">
-        ${coin}<b class="mono">${fmt(DEMO_BALANCE)}</b><span class="mono">Steez</span>
-      </div>
+      ${walletHtml()}
     </header>
     <div class="sz-scroll">
-      <p class="sz-draft">Draft – items, prices and balance are examples</p>
+      ${catalog.live ? '' : '<p class="sz-draft">Shop is offline right now – you can look, but not buy</p>'}
       <section class="sz-block sz-block--first">
-        <header class="sz-sec"><h3>Limited</h3><span class="sz-chip sz-chip--hot mono">Only for a short time</span></header>
-        <div class="sz-bento">
-          <button class="sz-set" data-action="shop-set" style="--i:0">
-            <span class="sz-set__pieces">${f.items.map(([k, id], n) => `<span class="sz-set__piece sz-set__piece--${n}" data-part="${k}" data-ids='${esc(JSON.stringify({ ...f.ids, [k]: id }))}'><img alt="" draggable="false"></span>`).join('')}</span>
-            <span class="sz-card__rar mono sz-set__rar">Limited set</span>
-            <span class="sz-card__time mono">${f.leavesInDays}d left</span>
-            <span class="sz-set__body">
-              <b class="sz-set__name">${esc(f.name)}<small>${esc(f.sub)}</small></b>
-              <span class="sz-set__note">${esc(f.items.map(([k, id]) => opt(k, id)?.name || id).join(' · '))}</span>
-              <span class="sz-set__price mono">${coin}<b>${fmt(f.price)}</b><s>${fmt(f.was)}</s><em>Bundle −20 %</em></span>
-            </span>
-          </button>
-          ${LIMITED.map((c, n) => card(c, n + 1)).join('')}
-        </div>
+        <header class="sz-sec"><h3>Sets</h3><span class="sz-chip mono">Cheaper as a bundle</span></header>
+        <div class="sz-bento">${catalog.sets.map((s, i) => setCard(s, i)).join('')}</div>
       </section>
       <section class="sz-block">
         <header class="sz-sec"><h3>Daily</h3><span class="sz-chip mono">New in <b class="js-sz-reset">${untilReset()}</b></span></header>
-        <div class="sz-bento">${DAILY.map(card).join('')}</div>
+        <div class="sz-bento">${daily.map((r, i) => card(r, i, SIZES[i] || '')).join('')}</div>
       </section>
       <section class="sz-block">
         <header class="sz-sec">
           <h3>All items</h3>
           <nav class="sz-tabs">${CATS.map(([k, n]) => `<button class="sz-tab${k === cat ? ' is-on' : ''}" data-action="shop-cat" data-cat="${k}">${n}</button>`).join('')}</nav>
         </header>
-        <div class="sz-grid">${catalog.filter((c) => cat === 'all' || c.key === cat).map(card).join('')}</div>
+        <div class="sz-grid">${items.filter((r) => cat === 'all' || split(r.item)[0] === cat).map((r, i) => card(r, i)).join('')}</div>
       </section>
+      <p class="sz-earn mono">Earn Steez with every run: up to 120 for your style points, +20 at the finish, +50 for your first run of the day, +100 for every level up.</p>
     </div>
-    <div class="sz-detail" hidden>
-      <div class="sz-detail__stage"><canvas id="sz-avatar" aria-label="Preview on your rider"></canvas><span class="sz-detail__hint mono">Drag to turn</span></div>
-      <aside class="sz-detail__panel">
-        <button class="sz-detail__back mono" data-action="shop-close">← Back</button>
-        <span class="sz-detail__rar mono js-sz-rar"></span>
-        <span class="sz-detail__kind mono js-sz-kind"></span>
-        <h3 class="sz-detail__name js-sz-name"></h3>
-        <p class="sz-detail__note js-sz-note"></p>
-        <div class="sz-detail__buy">
-          <span class="sz-detail__price mono">${coin}<b class="js-sz-price"></b></span>
-          <button class="sz-btn sz-btn--big" data-action="shop-buy">Buy</button>
-        </div>
-        <p class="sz-detail__after mono js-sz-after"></p>
-      </aside>
-    </div>`;
+    ${keepDetail || detailHtml()}`;
   fillImages(root);
   clearInterval(timer);
   timer = setInterval(() => {
@@ -196,20 +205,69 @@ export function renderShop(root) {
   }, 1000);
 }
 
-/** Detail öffnen: Teil am eigenen Fahrer, mit Preis und Kaufen */
-function openDetail(root, { name, kind, rarity, note, price, ids }) {
+function detailHtml() {
+  return `
+    <div class="sz-detail" hidden>
+      <div class="sz-detail__stage"><canvas id="sz-avatar" aria-label="Preview on your rider"></canvas><span class="sz-detail__hint mono">Drag to turn</span></div>
+      <aside class="sz-detail__panel">
+        <button class="sz-detail__back mono" data-action="shop-close">← Back</button>
+        <span class="sz-detail__rar mono js-sz-rar"></span>
+        <span class="sz-detail__kind mono js-sz-kind"></span>
+        <h3 class="sz-detail__name js-sz-name"></h3>
+        <p class="sz-detail__note js-sz-note"></p>
+        <div class="sz-detail__buy">
+          <span class="sz-detail__price mono js-sz-pricebox">${coin}<b class="js-sz-price"></b></span>
+          <button class="sz-btn sz-btn--big js-sz-buy" data-action="shop-buy">Buy</button>
+        </div>
+        <p class="sz-detail__after mono js-sz-after"></p>
+      </aside>
+    </div>`;
+}
+
+/** Was im Detail gerade offen ist: { kind: 'item'|'set', id, name, price, items } */
+let current = null;
+
+function fillDetail(root) {
   const d = root.querySelector('.sz-detail');
-  d.dataset.rarity = rarity;
-  d.querySelector('.js-sz-rar').textContent = RARITY[rarity] ? RARITY[rarity].name : rarity;
-  d.querySelector('.js-sz-kind').textContent = kind;
-  d.querySelector('.js-sz-name').textContent = name;
-  d.querySelector('.js-sz-note').textContent = note;
-  d.querySelector('.js-sz-price').textContent = fmt(price);
-  const after = DEMO_BALANCE - price;
-  d.querySelector('.js-sz-after').textContent = after >= 0 ? `After buying: ${fmt(after)} Steez` : `You need ${fmt(-after)} more Steez – keep riding`;
+  if (!d || !current) return;
+  const c = current;
+  const ownedAll = c.items.every(owns);
+  d.dataset.rarity = c.rarity;
+  d.querySelector('.js-sz-rar').textContent = c.kind === 'set' ? `Set · ${c.items.length} items` : RARITY[c.rarity] || c.rarity;
+  d.querySelector('.js-sz-kind').textContent = c.sub;
+  d.querySelector('.js-sz-name').textContent = c.name;
+  d.querySelector('.js-sz-note').textContent = ownedAll ? 'You own this – it is in your Locker.' : c.note;
+  const btn = d.querySelector('.js-sz-buy');
+  const box = d.querySelector('.js-sz-pricebox');
+  box.hidden = ownedAll;
+  d.querySelector('.js-sz-price').textContent = fmt(c.price);
+  const after = d.querySelector('.js-sz-after');
+  if (ownedAll) {
+    btn.textContent = 'Wear';
+    btn.dataset.mode = 'wear';
+    after.textContent = '';
+  } else if (!auth.signedIn) {
+    btn.textContent = 'Sign in';
+    btn.dataset.mode = 'signin';
+    after.textContent = 'Steez are saved with your account';
+  } else {
+    btn.textContent = 'Buy';
+    btn.dataset.mode = 'buy';
+    const bal = auth.steez;
+    after.textContent = bal == null ? '' : bal >= c.price ? `After buying: ${fmt(bal - c.price)} Steez` : `You need ${fmt(c.price - bal)} more Steez – keep riding`;
+    btn.classList.toggle('is-off', bal != null && bal < c.price);
+  }
+}
+
+function openDetail(root, c) {
+  current = c;
+  const d = root.querySelector('.sz-detail');
   d.hidden = false;
-  // eigener Fahrer, nur das gezeigte Teil getauscht
-  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: { ...outfit.ids, ...ids } }));
+  fillDetail(root);
+  // eigener Fahrer, nur die gezeigten Teile getauscht
+  const ids = { ...outfit.ids };
+  for (const it of c.items) { const [k, id] = split(it); ids[k] = id; }
+  window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: ids }));
 }
 
 /** Klicks im Shop. Rückgabe true = erledigt */
@@ -223,32 +281,89 @@ export function shopAction(action, el, root) {
     return true;
   }
   if (action === 'shop-item') {
-    const key = el.dataset.part;
-    const o = opt(key, el.dataset.id);
-    let ids = {};
-    try { ids = JSON.parse(el.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    // nur Farbe/Muster des Teils übernehmen, sonst bleibt der eigene Look
-    const own = { [key]: o.id };
-    if (key === 'jacketPrint' && ids.jacket) own.jacket = ids.jacket;
-    if (key === 'pantsPrint' && ids.pants) own.pants = ids.pants;
-    const r = rarityOf(key, o);
-    openDetail(root, { name: o.name, kind: KIND[key], rarity: r, note: 'Shown on your rider – the rest of your outfit stays as it is.', price: priceOf(key, o), ids: own });
+    const row = catalog && catalog.items.find((r) => r.item === el.dataset.item);
+    if (!row) return true;
+    const [key, id] = split(row.item);
+    const o = opt(key, id);
+    openDetail(root, {
+      kind: 'item', id: row.item, name: o.name, sub: KIND[key] || '', rarity: row.rarity, price: row.price,
+      note: 'Shown on your rider – the rest of your outfit stays as it is.', items: [row.item],
+    });
     return true;
   }
   if (action === 'shop-set') {
-    const f = FEATURED;
-    openDetail(root, { name: `${f.name} ${f.sub}`, kind: f.items.map(([k]) => KIND[k]).join(' · '), rarity: 'epic', note: f.note, price: f.price, ids: f.ids });
+    const set = catalog && catalog.sets.find((s) => s.id === el.dataset.set);
+    if (!set) return true;
+    const p = setPrice(set);
+    openDetail(root, {
+      kind: 'set', id: set.id, name: `${set.name} Set`, sub: p.items.map((i) => KIND[split(i.item)[0]]).join(' · '), rarity: 'epic',
+      price: p.price, note: SET_NOTE[set.id] || '', items: p.items.map((i) => i.item),
+    });
     return true;
   }
   if (action === 'shop-close') {
-    root.querySelector('.sz-detail').hidden = true;
+    const d = root.querySelector('.sz-detail');
+    if (d) d.hidden = true;
+    current = null;
     window.dispatchEvent(new CustomEvent('steezers:shop-try', { detail: null }));
     return true;
   }
   return false;
 }
 
-/** Ist gerade ein Teil am Fahrer offen? (dann zeichnet main.js den Fahrer) */
+/**
+ * Kaufen-Knopf im Detail. menu: für Bestätigung, Konto-Seite und Töne.
+ * Rückgabe: Promise (erledigt, wenn fertig)
+ */
+export async function shopBuy(root, menu, audio) {
+  if (!current) return;
+  const c = current;
+  const btn = root.querySelector('.js-sz-buy');
+  const mode = btn ? btn.dataset.mode : 'buy';
+  const after = root.querySelector('.js-sz-after');
+  if (mode === 'wear') {
+    for (const it of c.items) { const [k, id] = split(it); outfit.set(k, id); }
+    audio.play('confirm');
+    after.textContent = 'You are wearing it now';
+    return;
+  }
+  if (mode === 'signin') { menu.openTab('account'); return; }
+  if (!catalog || !catalog.live) { audio.play('deny'); after.textContent = 'Shop is offline right now – try again later'; return; }
+  if (auth.steez != null && auth.steez < c.price) { audio.play('deny'); fillDetail(root); return; }
+  const yes = await menu.confirm(`Buy ${c.name}?`, { sub: `${fmt(c.price)} Steez`, ok: 'Buy' });
+  if (!yes) return;
+  btn.disabled = true;
+  after.textContent = 'Buying …';
+  const res = await auth.buy(c.kind, c.id);
+  btn.disabled = false;
+  if (res.ok) {
+    audio.play('finish');
+    renderShop(root);   // Karten zeigen "Owned", Detail bleibt offen
+    fillDetail(root);
+    const a = root.querySelector('.js-sz-after');
+    if (a) a.textContent = 'Bought! It is in your Locker now.';
+  } else {
+    audio.play('deny');
+    after.textContent = res.reason === 'steez' ? 'Not enough Steez' : res.reason === 'owned' ? 'You already own this' : res.reason === 'guest' ? 'Sign in to buy' : 'Could not buy right now – try again';
+    if (res.reason === 'owned') auth.loadSteez();
+  }
+}
+
+/** Kontostand/Besitz geändert: Shop neu zeichnen (wenn sichtbar) */
+let subscribed = false;
+function subscribeOnce(root) {
+  if (subscribed) return;
+  subscribed = true;
+  auth.subscribe(() => {
+    if (!root.isConnected || root.closest('[hidden]')) return;
+    const bal = root.querySelector('.js-sz-bal');
+    if (bal && auth.steez != null) bal.textContent = fmt(auth.steez);
+    else if (!root.querySelector('.sz-detail:not([hidden])')) renderShop(root);
+    if (current) fillDetail(root);
+  });
+}
+
+/** Ist gerade ein Teil am Fahrer offen? */
 export function shopDetailOpen(root) {
   const d = root && root.querySelector('.sz-detail');
   return !!(d && !d.hidden);
