@@ -477,6 +477,8 @@ class PartyService {
     }
     const { error } = await auth.client.from('party_invites').insert({ session_id: this.session.id, invitee: friendId });
     const ok = !error || /duplicate/i.test(error.message);
+    // Freund sofort benachrichtigen (sonst merkt er es erst bei der nächsten Abfrage)
+    if (ok) auth.ping(friendId, 'invite');
     return { ok, error: ok ? null : /row-level|policy/i.test(error.message) ? 'Only the rider who started the crew can invite right now.' : error.message };
   }
 

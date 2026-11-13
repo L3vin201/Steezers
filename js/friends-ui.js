@@ -86,6 +86,7 @@ export class FriendsView {
     auth.subscribe(() => this.refresh());
     // Online-Status live; "vor x min" jede halbe Minute neu
     auth.onPresence(() => this._renderList());
+    auth.onPing((kind) => { if (kind === 'friend') this.refresh(); });
     setInterval(() => { if (this.isOpen) this._renderList(); }, 30000);
     // Anfragen und Online-Zahl für den Knopf: regelmässig nachladen
     setInterval(() => { if (auth.signedIn && !document.hidden && this.menu.current === 'main') this.refresh(); }, 60000);

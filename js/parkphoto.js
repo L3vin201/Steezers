@@ -9,8 +9,14 @@
 const KEY = 'steezers.parkphoto.v1';
 const MAX = 24;
 
+// einmal lesen und im Speicher halten (vorher bei jeder Park-Karte den ganzen
+// Foto-Speicher neu eingelesen – bei vielen Fotos ein spürbarer Hänger)
+let _all = null;
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+  if (!_all) {
+    try { _all = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { _all = {}; }
+  }
+  return _all;
 }
 
 /** Foto eines Parks (data-URL) oder null */

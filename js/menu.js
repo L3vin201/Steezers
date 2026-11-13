@@ -676,6 +676,10 @@ export class Menu {
       this.loaderEl.hidden = false;
     });
     this.busy = true;
+    // Ladebildschirm zuerst wirklich zeichnen lassen, erst dann die schwere
+    // Arbeit (Park bauen, Shader) – sonst bleibt auf schwachen Geräten das
+    // alte Bild sekundenlang stehen, bevor der Ladebildschirm erscheint
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0))));
     // Spiel schon hinter dem Ladebildschirm starten, damit alles bereit ist
     this.inGame = true;
     this.root.classList.add('is-playing');
