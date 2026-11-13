@@ -3028,4 +3028,6 @@ canvas.pol__img { background: #e9edf3; }
 .sz-earn { margin: 26px 0 6px; font-size: 11px; color: rgba(255, 255, 255, .55); max-width: 70ch; }
 .sz-btn.is-off { opacity: .45; }
 .sz-detail__price[hidden] { display: none; }
+/* Shop: Hauptteil füllt die Seite (Detail liegt darüber) */
+.sz-main { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 

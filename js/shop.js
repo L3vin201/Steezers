@@ -160,17 +160,19 @@ export function renderShop(root) {
   ensureCatalog(root);
   subscribeOnce(root);
   const cat = root.dataset.cat || 'all';
-  const detailOpen = root.querySelector('.sz-detail:not([hidden])');
   if (!catalog) {
     root.innerHTML = `<header class="cm__head sz-head"><div><span class="acc__eyebrow mono">Spend your Steez</span><h2 class="acc__title cm__title">Shop</h2></div>${walletHtml()}</header><p class="sz-loading mono">Loading the shop …</p>`;
     return;
   }
-  // offenes Detail behalten (z. B. nach einem Kauf nur Karten neu zeichnen)
-  const keepDetail = detailOpen ? detailOpen.outerHTML : null;
   const items = catalog.items.filter((i) => opt(...split(i.item)));
   const daily = dailyOrder(items);
   const SIZES = ['big', 'wide', '', '', 'wide', '', ''];
-  root.innerHTML = `
+  // Detail (mit dem 3D-Fahrer) bleibt stehen, nur der Rest wird neu gezeichnet
+  if (!root.querySelector(':scope > .sz-main') || !root.querySelector(':scope > .sz-detail')) {
+    root.innerHTML = `<div class="sz-main"></div>${detailHtml()}`;
+  }
+  const main = root.querySelector(':scope > .sz-main');
+  main.innerHTML = `
     <header class="cm__head sz-head">
       <div>
         <span class="acc__eyebrow mono">Spend your Steez</span>
@@ -196,8 +198,7 @@ export function renderShop(root) {
         <div class="sz-grid">${items.filter((r) => cat === 'all' || split(r.item)[0] === cat).map((r, i) => card(r, i)).join('')}</div>
       </section>
       <p class="sz-earn mono">Earn Steez with every run: up to 120 for your style points, +20 at the finish, +50 for your first run of the day, +100 for every level up.</p>
-    </div>
-    ${keepDetail || detailHtml()}`;
+    </div>`;
   fillImages(root);
   clearInterval(timer);
   timer = setInterval(() => {
