@@ -35,9 +35,8 @@ export const TUNING = {
   gravity: 9.81,
   // Widerstände
   snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
-  tuckOverspeed: 1.3,   // in der Hocke vor Kickern höchstens so viel schneller als ideal
-  drag: 0.0043,         // Luftwiderstand aufrecht (k in a = k·v²)
-  tuckDrag: 0.0028,     // in der Hocke
+  drag: 0.0058,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (natürlich, kein Anbremsen)
+  tuckDrag: 0.0038,     // in der Hocke
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
@@ -47,7 +46,6 @@ export const TUNING = {
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
   airBrakeT: 0.35,      // … nur in den ersten so vielen Sekunden nach dem Absprung
-  speedCheck: 1.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.) – sanfter (Flow)
   // Stöcke
   poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
   pushMaxSpeed: 7.5,    // darüber bringen Stockschübe nichts mehr
@@ -3332,20 +3330,12 @@ export class Player {
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
-    // --- Speed-Check vor Kickern: wer nicht in der Hocke ist, wird sanft auf
-    // das ideale Tempo gebracht (wie ein kurzes Anbremsen). Mit W: volles Risiko.
+    // Kein Speed-Check mehr vor Kickern/Rails (Wunsch des Besitzers: kein
+    // künstliches Bremsen). Das Tempo kommt nur aus Gefälle, Reibung und
+    // Luftwiderstand; wer zu schnell ist, landet dank der Luftbremse trotzdem
+    // in der Landung. Nur die Big-Air-Schanze hat noch ein Höchsttempo.
     if (vf > 0) {
-      const f = this._nextKicker();
-      if (f) {
-        // In der Hocke: mehr Tempo erlaubt (mehr Airtime), aber nie so viel,
-        // dass man über die ganze Landung ins Flache fliegt
-        const ideal = f.speed * (tuck ? T.tuckOverspeed : 1.04);
-        // je weiter drüber, desto kräftiger (bis 2× speedCheck), unauffällig ohne Querstellen
-        const over = vf - ideal;
-        if (over > 0) vf -= Math.min(over, T.speedCheck * Math.min(2, 1 + over / 3) * dt);
-      }
-      // Schanzen-Anlauf: auch in der Hocke nie schneller als die Landung verträgt
-      const g = f || this._kickerRamp();
+      const g = this._kickerRamp() || this._nextKicker();
       if (g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
     }
 
