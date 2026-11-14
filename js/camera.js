@@ -102,7 +102,7 @@ const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl sta
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 const _UP = new THREE.Vector3(0, 1, 0);
-const SIDE = -0.4;       // Kamera so weit links neben der Mitte (m): Fahrer leicht rechts, freie Sicht nach vorne
+const SIDE = -0.4;       // Kamera so weit links neben der Mitte (m): Fahrer leicht rechts, freie Sicht nach vorne (immer gleich)
 
 export class ChaseCamera {
   constructor(park) {
@@ -162,9 +162,9 @@ export class ChaseCamera {
     if (this._needsSnap) this.dir.copy(v);
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
-    // Abstand fix (wächst nicht mit dem Tempo), in der Luft nur leicht heraus
-    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.12);
-    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.25;
+    // Abstand fix (wächst nicht mit dem Tempo), in der Luft etwas weiter weg
+    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.3);
+    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.3;
 
     // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {
@@ -185,72 +185,57 @@ export class ChaseCamera {
       dist *= 1 - orb + Math.cos(pitch) * orb;
     }
 
-    // Seitlich versetzt nur beim normalen Fahren; auf der Rail, in der Luft,
-    // beim Sturz und beim Umschauen weich zurück in die Mitte
-    const sideGoal = player.state === 'ground' ? SIDE * (1 - orb) : 0;
-    this.side = this._needsSnap ? sideGoal : damp(this.side ?? sideGoal, sideGoal, 2.5, dt);
-    const sideX = -this.dir.z * this.side;   // SIDE > 0: rechts der Fahrtrichtung, < 0: links
-    const sideZ = this.dir.x * this.side;
-
-    this._desired.copy(player.pos).addScaledVector(camDir, -dist);
-    this._desired.x += sideX;
-    this._desired.z += sideZ;
-    this._desired.y += height;
-    // Nie unter den Schnee
-    const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
-    if (this._desired.y < ground) this._desired.y = ground;
-
-    // Vorausschauen: je schneller, desto weiter nach vorne (man sieht das
-    // nächste Feature früher). Am Boden folgt der Blick dem Gelände voraus –
-    // bergab schaut die Kamera den Hang hinunter statt in den Himmel.
-    const ahead = (3.5 + Math.min(speed, 22) * 0.3 + this.airBlend * 2) * (1 - orb);
-    this._lookTarget.copy(player.pos).addScaledVector(this.dir, ahead);
-    this._lookTarget.x += sideX;   // parallel geradeaus schauen, nicht zum Fahrer hin
-    this._lookTarget.z += sideZ;
-    // Fahrer im unteren Bilddrittel: mehr Piste vor ihm im Bild
-    let lookY = 1.3 - this.airBlend * 0.5;   // Fahrer etwa in der Bildmitte (auch in der Luft)
-    if (player.state === 'ground' && ahead > 0.01) {
-      const gHere = this.park.heightAt(player.pos.x, -player.pos.z);
-      const gAhead = this.park.heightAt(this._lookTarget.x, -this._lookTarget.z);
-      // nur bergab mitgehen (Kuppen/Kicker vorne: Blick bleibt, wo er ist)
-      lookY += Math.min(0, gAhead - gHere - (this._lookTarget.y - player.pos.y)) * 0.55;
+    // Anker = Fahrer, aber ohne Holpern: die Höhe läuft mit seinem Tempo
+    // mit (kein Rückstand bergab, im Flug exakt) und wird nur sanft
+    // nachgezogen – Unebenheiten und Landestösse schlucken sich weg.
+    if (this._needsSnap || this._refY === undefined) this._refY = player.pos.y;
+    else {
+      if (player.state !== 'crash') this._refY += THREE.MathUtils.clamp(player.vel.y, -30, 30) * dt;
+      this._refY = damp(this._refY, player.pos.y, air ? 3 : 6, dt);
     }
-    // in der Luft: Blick folgt der Flugbahn (beim Fallen nach unten), Fahrer bleibt mittig
-    if (this.airBlend > 0.01 && ahead > 0.01) {
+
+    // Neigung der ganzen Kamera (Gefälle bzw. Flugbahn), geglättet. Kamera und
+    // Blickpunkt drehen zusammen um den Fahrer → er bleibt an derselben
+    // Stelle im Bild, man schaut aber den Hang hinunter.
+    let tilt = 0;
+    if (player.state === 'air') {
       const hv = Math.max(4, Math.hypot(player.vel.x, player.vel.z));
-      lookY += THREE.MathUtils.clamp(player.vel.y / hv, -0.8, 0.3) * ahead * 0.6 * this.airBlend;
-    }
-    // flacher Winkel: Blick etwas höher (mehr Horizont), steil: mehr auf die Piste
-    lookY += (0.5 - angleSetting) * 0.5;
-    this._lookY = this._needsSnap ? lookY : damp(this._lookY ?? lookY, lookY, 4, dt);
-    this._lookTarget.y += this._lookY * (1 - orb) + 0.9 * orb; // beim Umschauen: auf den Fahrer schauen
-
-    // Die Bewegung des Fahrers fährt die Kamera 1:1 mit (horizontal immer,
-    // vertikal am Boden). Nachgezogen wird nur die Lage um den Fahrer –
-    // sonst bleibt die Kamera bei Tempo zurück (Rückstand = Tempo / Rate).
-    if (!this._prevP) this._prevP = new THREE.Vector3().copy(player.pos);
-    if (!this._needsSnap && player.state !== 'crash') {
-      const ride = 1 - this.airBlend * 0.15;   // in der Luft nur wenig Spielraum (Fahrer bleibt mittig)
-      this.pos.x += player.pos.x - this._prevP.x;
-      this.pos.z += player.pos.z - this._prevP.z;
-      this.pos.y += (player.pos.y - this._prevP.y) * ride;
-    }
-    this._prevP.copy(player.pos);
-
-    if (this._needsSnap) {
-      this.pos.copy(this._desired);
-      this.look.copy(this._lookTarget);
-      this._needsSnap = false;
+      tilt = Math.atan(player.vel.y / hv) * 0.45;
     } else {
-      // Horizontal straff, vertikal weicher (Landungen federn)
-      const k = 1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 6 : 7));
-      this.pos.x += (this._desired.x - this.pos.x) * k;
-      this.pos.z += (this._desired.z - this.pos.z) * k;
-      this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 2.5 : 5)));
-      // Gelände: weich ausweichen (Ziel liegt schon darüber), hart erst knapp über dem Schnee
-      if (this.pos.y < ground - 0.3) this.pos.y = ground - 0.3;
-      this.look.lerp(this._lookTarget, 1 - Math.exp(-dt * 10));
+      const ax = player.pos.x + this.dir.x * 4, az = player.pos.z + this.dir.z * 4;
+      const bx = player.pos.x - this.dir.x * 2, bz = player.pos.z - this.dir.z * 2;
+      tilt = Math.atan((this.park.heightAt(ax, -az) - this.park.heightAt(bx, -bz)) / 6) * 0.7;
     }
+    tilt = THREE.MathUtils.clamp(tilt, -0.45, 0.2) * (1 - orb);
+    this.tilt = this._needsSnap ? tilt : damp(this.tilt ?? tilt, tilt, 2.2, dt);
+    const cT = Math.cos(this.tilt), sT = Math.sin(this.tilt);
+
+    // Seitlicher Versatz: immer gleich (Fahrer bleibt an seiner Stelle im Bild)
+    const side = SIDE * (1 - orb);
+    const sideX = -this.dir.z * side;   // SIDE > 0: rechts der Fahrtrichtung, < 0: links
+    const sideZ = this.dir.x * side;
+
+    // Kamera: hinter und über dem Fahrer, mit der Neigung gedreht
+    const back = -dist * cT - height * sT;   // entlang der Fahrtrichtung (negativ = hinten)
+    const up = -dist * sT + height * cT;
+    this._desired.set(player.pos.x + camDir.x * back + sideX, this._refY + up, player.pos.z + camDir.z * back + sideZ);
+    // Nie unter den Schnee (weich ausweichen)
+    const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
+    this._lift = damp(this._lift || 0, Math.max(0, ground - this._desired.y), 8, dt);
+    this._desired.y += this._lift;
+
+    // Blickpunkt: fest vor dem Fahrer (gleiche Neigung) → Fahrer etwa mittig
+    const ahead = 6 * (1 - orb);
+    const lookY = 0.45 + (0.5 - angleSetting) * 0.5;
+    const lf = ahead * cT - lookY * sT;
+    const lu = ahead * sT + lookY * cT;
+    this._lookTarget.set(player.pos.x + this.dir.x * lf + sideX, this._refY + lu * (1 - orb) + 0.9 * orb, player.pos.z + this.dir.z * lf + sideZ);
+
+    // Kamera sitzt direkt auf dem Ziel (alles oben ist schon geglättet)
+    this.pos.copy(this._desired);
+    this.look.copy(this._lookTarget);
+    if (this.pos.y < ground - 0.3) this.pos.y = ground - 0.3;
+    this._needsSnap = false;
 
     // Feder für den Landungs-Dip (gedämpfte Schwingung zurück auf 0)
     this.dipVel += (-this.dipY * 60 - this.dipVel * 11) * dt;
@@ -260,7 +245,7 @@ export class ChaseCamera {
     camera.position.y += this.dipY;
     camera.lookAt(this.look);
     // Kurvenlage: Kamera legt sich leicht mit in die Kurve (wie eine Drohne)
-    const rollGoal = player.state === 'ground' && !this.orbiting ? THREE.MathUtils.clamp(player.lean || 0, -0.7, 0.7) * 0.11 : 0;
+    const rollGoal = player.state === 'ground' && !this.orbiting ? THREE.MathUtils.clamp(player.lean || 0, -0.7, 0.7) * 0.05 : 0;
     this.roll = damp(this.roll || 0, rollGoal, 3, dt);
     if (Math.abs(this.roll) > 1e-4) camera.rotateZ(this.roll);
     this._t = (this._t || 0) + dt;
@@ -269,22 +254,14 @@ export class ChaseCamera {
       const a = this.shakeAmt * this.shakeAmt;
       const t = this._t;
       const n = (f, p) => Math.sin(t * f + p) * 0.6 + Math.sin(t * f * 1.73 + p * 2.1) * 0.4;
-      camera.position.x += n(31, 0.3) * a * 0.22;
-      camera.position.y += n(37, 1.7) * a * 0.22;
-      camera.rotateZ(n(29, 2.9) * a * 0.028);
+      camera.position.x += n(31, 0.3) * a * 0.12;
+      camera.position.y += n(37, 1.7) * a * 0.12;
+      camera.rotateZ(n(29, 2.9) * a * 0.015);
       this.shakeAmt *= Math.exp(-dt * 7);
     }
 
     // FOV steigt mit dem Tempo (früher einsetzend: Tempogefühl ohne mehr Abstand)
     const fast = THREE.MathUtils.clamp((speed - 6) / 16, 0, 1);
-    // feines Rütteln vom Schnee bei Tempo (nur am Boden)
-    this._rumble = damp(this._rumble || 0, player.state === 'ground' ? fast : 0, 4, dt);
-    if (this._rumble > 0.01) {
-      const t = this._t;
-      const r = this._rumble * this._rumble * 0.018;
-      camera.position.y += (Math.sin(t * 47) * 0.6 + Math.sin(t * 83 + 1.3) * 0.4) * r;
-      camera.position.x += Math.sin(t * 59 + 0.7) * r * 0.6;
-    }
     this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST, 3, dt);
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;
