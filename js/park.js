@@ -2262,7 +2262,7 @@ function buildTrees(mats, max, lift) {
   const style = LINE.sides;
   const forest = style === 'forest';
   const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = forest ? 1.2 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand
+  const near = forest ? 2.8 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
   const okAt = (x, d, island = false) => {
