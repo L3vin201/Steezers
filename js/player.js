@@ -4684,9 +4684,11 @@ export class Player {
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
-      if (this.switch && !tuck) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2, ch * 1.05, this.landSquash);
-        target.lean = 0.08 + ch * 0.45;
+      // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
+      // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
+      if (this.switch) {
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
@@ -4827,12 +4829,13 @@ export class Player {
         // Pop laden: ein Ski kippt nach hinten (Spitze hoch), der andere nach
         // vorne, die Füsse verschieben sich gegeneinander – wie beim Abdrücken
         const ch = ease(this.charge);
+        // (dezent: zu viel wirkt unruhig – Wunsch des Besitzers)
         if (ch > 0) {
-          target.skiPL += ch * 0.17;
-          target.skiPR -= ch * 0.12;
-          target.footL += ch * 0.12;
-          target.footR -= ch * 0.09;
-          target.skiRL += ch * 0.04; target.skiRR -= ch * 0.04;
+          target.skiPL += ch * 0.07;
+          target.skiPR -= ch * 0.05;
+          target.footL += ch * 0.05;
+          target.footR -= ch * 0.035;
+          target.skiRL += ch * 0.015; target.skiRR -= ch * 0.015;
         }
         // Drehen auf der Rail (Swap / frei): ein Ski läuft voraus, der andere
         // hängt nach – Füsse scheren, Spitzen heben sich leicht, Kanten kippen mit
