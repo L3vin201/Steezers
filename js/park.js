@@ -612,20 +612,22 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float lane = floor(pu / 4.8);
           float laneV = fract(sin(lane * 91.7) * 4375.85);
           float u = pu + along * (laneV - 0.5) * 0.004 + sin(along * 0.05 + lane * 1.7) * 0.012;
-          float ph = (u / 0.042 + laneV) * 6.2832;
-          float fade = 1.0 - smoothstep(0.9, 2.6, fwidth(ph));
-          // Profil: runde Kämme, schmale Furchen → Neigung quer zur Piste
+          // Rillen ~8 cm breit (gut lesbar, auch weiter vorne noch sichtbar)
+          float ph = (u / 0.08 + laneV) * 6.2832;
+          float fade = 1.0 - smoothstep(1.2, 3.2, fwidth(ph));
+          // Profil: breite runde Kämme, schmale tiefe Furchen (V-förmig)
           float c = 0.5 + 0.5 * cos(ph);
           float slope = -0.55 * pow(max(c, 0.03), -0.45) * 0.5 * sin(ph);
           // Naht zwischen zwei Bahnen: flacher, weicher Wulst (beidseitig)
           // (Nähte nur auf der Piste; auf Kickern wäre das eine Linie mitten im Absprung)
           float lp = fract(pu / 4.8 + 0.5) - 0.5;
           float seamS = ${corduroy ? '-lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02))' : '0.0'};
-          float k = piste * (0.46 * slope * fade + 0.06 * seamS);
+          float k = piste * (0.62 * slope * fade + 0.06 * seamS);
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
-          // Furchen etwas dunkler (Schatten im Kordsamt), in der Ferne gemittelt
-          cordShade = 1.0 - piste * (0.2 * (1.0 - c) * fade + 0.05 * (1.0 - fade));
+          // Furchen deutlich dunkler (Schatten im Kordsamt), in der Ferne gemittelt
+          float furrow = (1.0 - c) * (1.0 - c);
+          cordShade = 1.0 - piste * (0.34 * furrow * fade + 0.07 * (1.0 - fade));
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
