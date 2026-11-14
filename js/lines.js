@@ -352,14 +352,16 @@ export const LINES = [
         profile: [[0, 2.7 + 1.0], [0.15, 2.7 + 1.4], [0.3, 2.7 + 1.68], [0.5, 2.7 + 1.8], [0.7, 2.7 + 1.68], [0.85, 2.7 + 1.4], [1, 2.7 + 1.0]] }),
       // --- 6: drei Kicker-Paare (links kleiner, rechts grösser)
       kicker('k1', '17', 'Kicker M', 'M', 720, -8.5),
-      kicker('k2', '18', 'Kicker L', 'L', 720, 8.5),
-      kicker('k3', '19', 'Kicker L', 'L', 860, -8.5),
-      kicker('k4', '20', 'Kicker XL', 'XL', 860, 8.5),
-      kicker('k5', '21', 'Kicker L', 'L', 1000, -8.5),
-      kicker('k6', '22', 'Kicker XL', 'XL', 1000, 8.5),
+      // dicke Rail ab der Mitte der Landung (darauf landen), folgt der Landung
+      rail('lr1', '18', 'Landing Rail', 738, 18, -8.5, { ...MEGA_FAT, height: 0.5, noStep: true, followGround: true }),
+      kicker('k2', '19', 'Kicker L', 'L', 720, 8.5),
+      kicker('k3', '20', 'Kicker L', 'L', 860, -8.5),
+      kicker('k4', '21', 'Kicker XL', 'XL', 860, 8.5),
+      kicker('k5', '22', 'Kicker L', 'L', 1000, -8.5),
+      kicker('k6', '23', 'Kicker XL', 'XL', 1000, 8.5),
       // --- 7: zum Schluss ein mittlerer Kicker, auf der Landung liegt eine lange Tube (darauf landen)
-      kicker('k7', '23', 'Tube Drop Kicker', 'M', 1085, 0),
-      tube('t2', '24', 'Landing Tube', 1093, 26, 0, { radius: 0.45, height: 0.55, noStep: true, followGround: true }),
+      kicker('k7', '24', 'Tube Drop Kicker', 'M', 1085, 0),
+      tube('t2', '25', 'Landing Tube', 1093, 26, 0, { radius: 0.45, height: 0.55, noStep: true, followGround: true }),
     ],
   },
 ];
