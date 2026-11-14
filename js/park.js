@@ -1741,7 +1741,7 @@ function buildStairs(f, mats) {
  */
 function jibPieces(f) {
   // Jibs auf Erhöhungen (padH) stehen höher auf ihren Stützen (padLift, Wunsch des Besitzers)
-  const lift = f.padH ? (f.padLift ?? 0.4) : 0;
+  const lift = f.padH ? (f.padLift ?? 0.75) : 0;
   const prof = (f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]]).map(([t, h]) => [t, h + lift]);
   const hAt = (t) => {
     for (let i = 1; i < prof.length; i++) {
@@ -1898,7 +1898,7 @@ function padBase(f, d) {
 function stepShape(f, h) {
   const L = f.launch;
   // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.4) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
 }
 /** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
 function stepTop(f, S, d0s, t) {
