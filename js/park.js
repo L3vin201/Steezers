@@ -318,6 +318,25 @@ function kickerBuild(f, d) {
  */
 const DECK_RAMP = 7;
 const PAD_WALL = 0.3;   // gekantete Erhöhung (sharp): Wände horizontal pro m Höhe – steil, kein weicher Auslauf
+/** Kicker in der Auffahrt einer Erhöhung (deck.kick): sitzt kickAt m vor der
+ * Oberkante, kickW breit, kickLen lang; Kante lipUp über der Auffahrt */
+const padKickW = (f) => f.kickW || 2.5;
+const padKickL = (f) => f.kickLen || 4.5;
+export const padKickLip = (f) => f.start - (f.kickAt ?? 4);
+function padKick(f, u, d) {
+  if (!f.kick) return 0;
+  const lipUp = f.lipUp || 0.6;
+  const w = padKickW(f) / 2;
+  const side = 1 - smooth(w - 0.05, w + 0.2, Math.abs(u - f.x));   // fast senkrechte Seiten
+  if (side <= 0) return 0;
+  const L = padKickL(f);
+  const lip = padKickLip(f);
+  let k = 0;
+  if (d < lip) k = lipUp * Math.pow(Math.max(0, (d - (lip - L)) / L), 1.8);
+  else k = lipUp * Math.max(0, 1 - (d - lip) / 0.7);   // kurze Stufe hinter der Kante
+  return k * side;
+}
+
 /** Länge der Kante hinten (m); backLand: schräge Landung statt Wand */
 const deckBack = (f) => (f.backLand ? f.height / 0.5 : f.height * (f.sharp ? PAD_WALL : 1.2));
 function deckTop(f, u, d) {
@@ -326,10 +345,12 @@ function deckTop(f, u, d) {
   if (d < d0 - 0.5 || d > d1 + deckBack(f) + 0.5) return -Infinity;
   let t;
   // kick: Auffahrt = Absprung (unten flach, an der Kante steil wie ein Kicker)
-  // Die Kante liegt lipUp über der Fläche dahinter (wie Kicker-Tisch): so hebt man ab
-  const lip = f.height + (f.lipUp || 0);
-  if (d < f.start) t = f.kick ? lip * Math.pow(Math.max(0, (d - d0) / (f.start - d0)), f.kick) : f.height * smooth(d0, f.start, d);
-  else if (d <= d1) t = f.height + (f.lipUp || 0) * Math.max(0, 1 - (d - f.start) / 0.6);   // kurze, steile Stufe hinter der Kante
+  // Auffahrt über die ganze Breite normal befahrbar; mit kick sitzt oben in der
+  // Mitte ein kleiner, schmaler Kicker (Breite kickW, Länge kickLen), dessen
+  // Kante lipUp über der Fläche dahinter liegt – auf die Jibs braucht es Pop
+  const kick = padKick(f, u, d);
+  if (d < f.start) t = f.height * smooth(d0, f.start, d) + kick;
+  else if (d <= d1) t = f.height + kick;
 
   else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
   const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
@@ -477,6 +498,13 @@ export function heightAt(x, d) {
     const dist = Math.hypot(u - is.x, d - is.d);
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
   }
+  if (a > 0 && LINE.hall) {
+    // Skihalle: neben der Piste flacher Boden bis zur Wand (keine Hügel), weit
+    // draussen (ausserhalb der Halle) wieder Gelände
+    const out = smooth(30, 60, a);
+    if (out < 1) h += 0.15 * smooth(0, 1.5, a) * (1 - out);
+    if (out <= 0) return h;
+  }
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -487,7 +515,8 @@ export function heightAt(x, d) {
       Math.sin(d * 0.043 - x * 0.027 + 1.3) * 0.45 +
       Math.sin(x * 0.091 + d * 0.067) * 0.18
     );
-    h += berm + rise + hills + k * S.hill * 0.5;
+    const hw = LINE.hall ? smooth(30, 60, a) : 1;   // Halle: Gelände erst ausserhalb
+    h += (berm + rise + hills + k * S.hill * 0.5) * hw;
   }
   return h;
 }
@@ -1598,7 +1627,20 @@ function buildDeck(f, mats) {
   group.add(deck);
   // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
   // (über der Schneefläche der Erhöhung, die selbst 4 cm über dem Gelände liegt – sonst verschwindet die Linie aus der Nähe)
-  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick) + 0.07);
+  if (f.kick) {
+    // der kleine Kicker: eigene Fläche (scharf gekantet) und blaue Linie
+    const L = padKickL(f);
+    const k0 = padKickLip(f) - L;
+    const km = new THREE.Mesh(rampGeometry({
+      dStart: k0, length: L + 0.7, width: padKickW(f), x: (d) => centerX(d) + f.x, segs: 14,
+      profileFn: (t) => Math.max(0, deckTop(f, f.x, k0 + t * (L + 0.7))) + 0.05,
+      colorFn: () => FEATURE_SNOW, sideSlope: PAD_WALL * 0.4, sharp: true,
+    }), mats.shaped);
+    km.castShadow = true;
+    km.receiveShadow = true;
+    group.add(km);
+    rampDye(group, f, mats, k0, L, padKickW(f), (t) => Math.max(0, deckTop(f, f.x, k0 + t * L)) + 0.07);
+  }
   if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
