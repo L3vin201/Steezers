@@ -11,7 +11,7 @@ const DEFAULTS = {
   sfx: 0.8,           // 0..1
   music: 0.6,         // 0..1 (Soundtrack)
   musicOn: true,
-  quality: 'mid',     // 'low' | 'mid' | 'high'
+  quality: 'low',     // 'low' = Performance (Standard) | 'mid' = Balanced | 'high' = Quality
   camDistance: 0.5,   // 0..1 (wird im Spiel auf Meter umgerechnet)
   camAngle: 0.5,      // 0..1 flach (Horizont, Tempo) … steil (Überblick)
   mouseSens: 0.5,     // 0..1 Umschauen mit gehaltener rechter Maustaste
@@ -24,7 +24,7 @@ export const SETTINGS_SCHEMA = [
   { key: 'sfx', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   {
     key: 'quality', label: 'Graphics', type: 'choice',
-    options: [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']],
+    options: [['low', 'Performance'], ['mid', 'Balanced'], ['high', 'Quality']],
   },
   { key: 'camDistance', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
   { key: 'camAngle', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
