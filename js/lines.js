@@ -205,7 +205,8 @@ export const LINES = [
       kicker('k3', '11', 'Kicker L', 'L', 410, 12.5),
       kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
       // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
-      rail('r10', '13', 'Up Rail Drop', 565, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
+      // weiter links (8.5 statt 12.5): sonst springt man fast neben die Piste
+      rail('r10', '13', 'Up Rail Drop', 565, 22, 8.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
       // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
       // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
       kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
