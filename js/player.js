@@ -1829,8 +1829,8 @@ function recolorMaterial(mat, mask) {
             else if (kJf == 8.0 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
             else if (kJf == 11.0 && (sid == 1 || sid == 2)) c = parkRatHoodie(vBind);
             else if (kJf == 12.0 && (sid == 1 || sid == 2)) c = nightGlow(vBind, true);
-            // Baggy behält die Akzent-Zone (zweifarbig wie "Two-tone")
-            else if (sid == 1 || (sid == 2 && slotPat.x > 0.5 && kJf != 10.0)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
+            // Baggy ist einfarbig: die Akzent-Zone bekommt die Jackenfarbe (applyPattern(10) = Grundfarbe)
+            else if (sid == 1 || (sid == 2 && slotPat.x > 0.5)) c = applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind);
             // Hose: Muster nur aus Tönen der Hosenfarbe (nicht von der Jacke abhängig)
             else if (sid == 5) c = helmetDesign(slotPat.z, c, vBind);
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert

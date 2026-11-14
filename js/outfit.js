@@ -77,7 +77,7 @@ export const OUTFIT_OPTIONS = {
     label: 'Jacket style',
     options: [
       { id: 'solid', name: 'Two-tone', kind: 0, type: 'pat-twotone', color: 0xd9d4ca },
-      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-twotone', color: 0xd9d4ca },
+      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'mono', name: 'One color', kind: 5, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'logo', name: 'Steezers', kind: 6, type: 'pat-logo', color: 0xd9d4ca },
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },

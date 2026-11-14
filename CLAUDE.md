@@ -101,6 +101,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
+- **Hotfixes:** keinen eigenen Zweig pro Hotfix anlegen (Wunsch des Besitzers) – den
+  Arbeitszweig auf `origin/main` bringen und von dort den PR auf `main` machen.
 - **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
   `origin/main` in den Arbeitszweig mergen (sonst fehlt der Hotfix auf `dev`).
 - **Prüfen:** JS-Dateien mit `node --check` als `.mjs` prüfen (als `.js` übersieht
