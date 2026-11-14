@@ -37,6 +37,8 @@ export const TUNING = {
   snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
   drag: 0.0058,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (natürlich, kein Anbremsen)
   tuckDrag: 0.0038,     // in der Hocke
+  speedCheck: 0.7,      // leichtes Anbremsen vor Kickern/Rails (m/s² max.), viel schwächer als früher
+  tuckOverspeed: 1.3,   // in der Hocke vor Kickern so viel schneller als ideal erlaubt
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
@@ -3330,12 +3332,17 @@ export class Player {
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
-    // Kein Speed-Check mehr vor Kickern/Rails (Wunsch des Besitzers: kein
-    // künstliches Bremsen). Das Tempo kommt nur aus Gefälle, Reibung und
-    // Luftwiderstand; wer zu schnell ist, landet dank der Luftbremse trotzdem
-    // in der Landung. Nur die Big-Air-Schanze hat noch ein Höchsttempo.
+    // --- Speed-Check vor Kickern/Rails: nur noch leicht (Wunsch des Besitzers);
+    // wer trotzdem zu schnell ist, landet dank der Luftbremse in der Landung
     if (vf > 0) {
-      const g = this._kickerRamp() || this._nextKicker();
+      const f = this._nextKicker();
+      if (f) {
+        const ideal = f.speed * (tuck ? T.tuckOverspeed : 1.04);
+        const over = vf - ideal;
+        if (over > 0) vf -= Math.min(over, T.speedCheck * Math.min(2, 1 + over / 3) * dt);
+      }
+      // Big-Air-Schanze: Höchsttempo (sonst reicht die Landung nicht)
+      const g = this._kickerRamp() || f;
       if (g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
     }
 
