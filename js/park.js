@@ -237,6 +237,7 @@ export function setLine(def) {
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
     corduroy: def.corduroy !== false,
+    ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
@@ -544,7 +545,7 @@ export function snowBumpTexture() {
 export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.62,   // leichter Glanz in der Sonne (gepresster Schnee), nicht nass
+    roughness: corduroy || shaped ? 0.5 : 0.62,   // gepresster Schnee glänzt in der Sonne, nicht nass
     metalness: 0,
     vertexColors: true,
     bumpMap: bump,
@@ -591,8 +592,8 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           vec2 cell = floor(w.xz * 34.0);
           float h = snowHash(cell);
           float tw = snowHash(cell + floor(cameraPosition.xz * 0.7));
-          float sparkle = step(0.9955, h) * step(0.5, tw);
-          diffuseColor.rgb += sparkle * 0.6;
+          float sparkle = step(0.9965, h) * step(0.5, tw);
+          diffuseColor.rgb += sparkle * 0.3;
         }`)
       .replace('#include <normal_fragment_maps>', `${cord ? 'vec3 cordBase = normal;' : ''}
         #include <normal_fragment_maps>
@@ -611,8 +612,8 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float lane = floor(pu / 4.8);
           float laneV = fract(sin(lane * 91.7) * 4375.85);
           float u = pu + along * (laneV - 0.5) * 0.004 + sin(along * 0.05 + lane * 1.7) * 0.012;
-          float ph = (u / 0.028 + laneV) * 6.2832;
-          float fade = 1.0 - smoothstep(0.7, 1.9, fwidth(ph));
+          float ph = (u / 0.042 + laneV) * 6.2832;
+          float fade = 1.0 - smoothstep(0.9, 2.6, fwidth(ph));
           // Profil: runde Kämme, schmale Furchen → Neigung quer zur Piste
           float c = 0.5 + 0.5 * cos(ph);
           float slope = -0.55 * pow(max(c, 0.03), -0.45) * 0.5 * sin(ph);
@@ -620,14 +621,42 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           // (Nähte nur auf der Piste; auf Kickern wäre das eine Linie mitten im Absprung)
           float lp = fract(pu / 4.8 + 0.5) - 0.5;
           float seamS = ${corduroy ? '-lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02))' : '0.0'};
-          float k = piste * (0.24 * slope * fade + 0.06 * seamS);
+          float k = piste * (0.46 * slope * fade + 0.06 * seamS);
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
           // Furchen etwas dunkler (Schatten im Kordsamt), in der Ferne gemittelt
-          cordShade = 1.0 - piste * (0.11 * (1.0 - c) * fade + 0.035 * (1.0 - fade));
+          cordShade = 1.0 - piste * (0.2 * (1.0 - c) * fade + 0.05 * (1.0 - fade));
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
+        #if NUM_DIR_LIGHTS > 0
+        {
+          // Glitzern in der Sonne: jeder Kristall (~4 cm) hat eine zufällige
+          // Lage; er blitzt auf, wenn er die Sonne genau zur Kamera spiegelt.
+          // Nur wo die Sonne hinscheint (direktes Licht inkl. Schatten).
+          vec3 Hs = normalize(directionalLights[0].direction + normalize(vViewPosition));
+          vec3 lit = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.05));
+          float sunLit = clamp(dot(lit, vec3(0.333)) * 0.6, 0.0, 1.0);
+          float glint = 0.0;
+          // zwei Grössen: feine Kristalle nah, gröbere für die mittlere Distanz
+          for (int L = 0; L < 2; L++) {
+            float sc = L == 0 ? 24.0 : 7.0;
+            vec2 gp = vSnowWorld.xz * sc + float(L) * 13.7;
+            vec2 gc = floor(gp);
+            float gh = snowHash(gc + 17.3);
+            vec3 rn = normalize(vec3(snowHash(gc + 3.1) - 0.5, 0.28, snowHash(gc + 7.7) - 0.5));
+            vec3 fn = normalize((viewMatrix * vec4(rn, 0.0)).xyz);
+            float g = pow(max(dot(fn, Hs), 0.0), 140.0);
+            // nur solange ein Kristall grösser als ~1 Pixel ist (sonst flimmert es)
+            float fw = max(fwidth(gp.x), fwidth(gp.y));
+            float near = L == 0 ? 1.0 - smoothstep(0.45, 1.1, fw) : smoothstep(0.08, 0.2, fw) * (1.0 - smoothstep(0.5, 1.2, fw));
+            vec2 cf = fract(gp) - 0.5 + (vec2(snowHash(gc + 1.3), snowHash(gc + 5.9)) - 0.5) * 0.4;
+            float dotM = 1.0 - smoothstep(L == 0 ? 0.22 : 0.06, L == 0 ? 0.38 : 0.13, length(cf));
+            glint += g * step(L == 0 ? 0.55 : 0.4, gh) * dotM * near * (L == 0 ? 14.0 : 10.0);
+          }
+          outgoingLight += directionalLights[0].color * glint * sunLit;
+        }
+        #endif
         #include <opaque_fragment>`);
   };
   return mat;
@@ -949,15 +978,15 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   return {
-    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // Waldweg (corduroy: false) ohne Rillen
+    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
-    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.corduroy !== false })),   // Waldweg: auch auf Features keine Rillen
+    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false })),   // featureRidges: false = Kicker ohne Rillen
     // Kicker-Hügel: liegt fast genau auf dem Gelände (Physik), gewinnt aber
     // den Tiefentest dank Polygon-Offset (kein Flimmern, Spuren bleiben sichtbar)
     hill: (() => {
-      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.corduroy !== false }));
+      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false }));
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -1;

@@ -155,7 +155,7 @@ export const LINES = [
     slope: 0.2,
     curve: [[30, 620, 0.6], [8, 260, 2.2]],
     sides: 'forest',
-    corduroy: false,   // Waldweg: keine Pistenrillen
+    featureRidges: false,   // Rillen auf der Piste, aber nicht auf Kickern/Hügeln (Wunsch des Besitzers)
     lift: -1,
     finish: 1375,
     end: 1465,
