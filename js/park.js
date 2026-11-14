@@ -15,6 +15,7 @@ import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
+import { buildHall } from './hall.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -237,6 +238,8 @@ export function setLine(def) {
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
+    street: def.street || null, contest: def.contest || null, festival: def.festival || null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
     corduroy: def.corduroy !== false,
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -1633,6 +1636,58 @@ function buildDeck(f, mats) {
   return { group, colliders: [] };
 }
 
+/**
+ * Holztreppe neben einer Treppen-Rail (f.stairs): Stufen folgen dem Handlauf
+ * (gut 0.9 m darunter), oben bündig mit der Erhöhung. Seite: zur Pistenmitte hin.
+ */
+let STAIR_MATS = null;
+function buildStairs(f, mats) {
+  if (!STAIR_MATS) {
+    STAIR_MATS = {
+      wood: mats.logWood,
+      snow: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.85 }),
+    };
+  }
+  const prof = f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]];
+  const hAt = (t) => {
+    for (let i = 1; i < prof.length; i++) {
+      if (t <= prof[i][0] || i === prof.length - 1) {
+        const [t0, h0] = prof[i - 1];
+        const [t1, h1] = prof[i];
+        return h0 + (h1 - h0) * clamp((t - t0) / Math.max(1e-6, t1 - t0), 0, 1);
+      }
+    }
+    return f.height;
+  };
+  const side = f.x > 0 ? -1 : 1;                 // Treppe auf der Seite zur Pistenmitte
+  const off = side * 1.35;
+  const W = 2.1;
+  const STEP = 0.42;
+  const wood = [];
+  const snow = [];
+  for (let s = 0; s < f.length; s += STEP) {
+    const d = f.start + s + STEP / 2;
+    const top = Math.max(0.04, hAt((s + STEP / 2) / f.length) - 0.92);
+    const base = baseHeight(d);
+    const x = centerX(d) + f.x + off;
+    const h = top + 0.3;
+    const g = new THREE.BoxGeometry(W, h, STEP);
+    g.translate(x, base + top - h / 2, -d);
+    wood.push(g);
+    const t = new THREE.BoxGeometry(W - 0.06, 0.05, STEP - 0.04);
+    t.translate(x, base + top + 0.02, -d);
+    snow.push(t);
+  }
+  const group = new THREE.Mesh(mergeGeometries(wood), STAIR_MATS.wood);
+  group.castShadow = true;
+  group.receiveShadow = true;
+  const cap = new THREE.Mesh(mergeGeometries(snow), STAIR_MATS.snow);
+  cap.receiveShadow = true;
+  group.add(cap);
+  group.userData.feature = f;
+  return group;
+}
+
 // --------------------------------------------------------------------------
 // Jibs: Rails, Boxen, Tubes – mit Knicks (profile) und Lücken (parts/gap)
 // --------------------------------------------------------------------------
@@ -2278,8 +2333,9 @@ function buildTrees(mats, max, lift) {
   const tint = new THREE.Color();
   const style = LINE.sides;
   const forest = style === 'forest';
-  const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = forest ? 2.8 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
+  // LINE.treeDensity / treeNear: mehr Baumgruppen bzw. näher an der Piste (z. B. Festival-Run)
+  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1));
+  const near = LINE.treeNear ?? (forest ? 2.8 : style === 'trees' ? 6 : 14);             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
   const okAt = (x, d, island = false) => {
@@ -3172,6 +3228,7 @@ export function buildPark(scene, quality) {
   let root = null;
   let trees = null;
   let lift = null;
+  let hall = null;
   let q = quality;
   const park = {};
 
@@ -3207,6 +3264,12 @@ export function buildPark(scene, quality) {
       root.add(built.group);
       colliders.push(...built.colliders);
       if (built.rails) rails.push(...built.rails);
+      // Treppen-Rail: Holztreppe neben dem Handlauf (man kann sie auch hinunterfahren)
+      if (f.stairs) {
+        const st = buildStairs(f, mats);
+        root.add(st);
+        colliders.push(st);
+      }
     }
 
 
@@ -3216,6 +3279,9 @@ export function buildPark(scene, quality) {
 
     village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
     root.add(village.group);
+    // Skihalle um die Piste (LINE.hall)
+    hall = LINE.hall ? buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (hall) root.add(hall.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
@@ -3257,7 +3323,7 @@ export function buildPark(scene, quality) {
 
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => (village ? village.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
   Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

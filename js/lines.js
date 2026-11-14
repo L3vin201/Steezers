@@ -66,6 +66,23 @@ export const MOODS = {
   },
 };
 
+// Skihalle: Tageslicht fällt durch das Glasdach (hoch, weich), helles Innenlicht,
+// leichter Hallendunst statt Bergnebel. Nicht aufzählbar (nur für die Halle).
+Object.defineProperty(MOODS, 'hall', {
+  enumerable: false,
+  value: {
+    label: 'Hall',
+    // Abenddämmerung draussen (durchs Glasdach), drinnen gedämpft und warm
+    sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
+    sun: { dir: [-55, 16, 35], color: 0xffa868, intensity: 1.25 },
+    hemi: { sky: 0x5c6582, ground: 0x2e2f37, intensity: 0.8 },
+    fog: { color: 0x3c3a46, near: 110, far: 520 },
+    exposure: 1.1,
+    noSnow: true,
+    ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
+  },
+});
+
 // Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
 // Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
@@ -266,6 +283,76 @@ export const LINES = [
       kicker('m1', '13', 'Mega Kicker', 'MEGA', 720),
       kicker('m2', '14', 'Mega Kicker', 'MEGA', 830),
       kicker('g1', '15', 'Giant Big Air', 'GIANT', 990),
+    ],
+  },
+  {
+    // Slopestyle-Contest an einem Snow-Festival (Plan des Besitzers): Drop-in,
+    // Jibs in drei Spuren, Treppen-Rail, Terrassen-Tube, Rainbow, Gap über
+    // den Festival-Weg, Steilkurve, drei Kicker-Paare (links kleiner, rechts
+    // grösser). Daneben Bühne, Truss-Tore, Zelte, Food-Trucks, Riesenrad.
+    id: 'glasshouse',
+    photo: 'assets/parks/glasshouse.jpg',
+    num: '03',
+    name: 'Glasshouse',
+    mood: 'hall',
+    style: 'Indoor park',
+    level: 'Medium',
+    alt: 1850,
+    desc: 'Rail park in a giant ski hall at dusk: a mega rail, rainbows, kinks, a C-rail, a stair rail and a terrace tube, a gap transfer, a mega rainbow on a big platform – then three pairs of kickers with rails on the side.',
+    width: 24,
+    slope: 0.2,
+    curve: [[16, 820, 0.4]],
+    sides: 'open',
+    treeDensity: 0,     // in der Halle keine Bäume
+    lift: 1,
+    liftType: 'tbar',   // Schlepplift (passt unter das Hallendach)
+    finish: 1180,
+    end: 1270,
+    // steiler Drop-in, im Dorf flacher (Jibs), Kicker-Sektion wieder steiler
+    steeps: [[6, 44, 0.42, 6], [190, 520, 0.15, 14], [600, 640, 0.32, 8], [660, 1100, 0.24, 14]],
+    // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
+    wide: [[90, 230, 18, 12], [585, 640, 14, 10], [660, 1090, 19, 14]],
+    // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
+    // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
+    hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
+    features: [
+      // --- 1: Jib-Garten, drei Spuren: Mega Rail auf Erhöhung, Down-Flat-Down, Rainbow
+      deck('e1', 118, 22, -11, { height: 2.2, width: 4.4, sharp: true, noFence: true, ramp: 12, kick: 3, lipUp: 0.3, backLand: true }),
+      rail('r1', '01', 'Mega Rail', 122.5, 18, -11, { ...MEGA_FAT, padH: 2.2, noStep: true, profile: [[0, 2.2 + 1.1], [1, 2.2 + 0.9]] }),
+      rail('r2', '02', 'Down Flat Down', 130, 16, 0, { ...FAT, profile: DOWN_FLAT_DOWN }),
+      rail('r3', '03', 'Rainbow', 126, 15, 11, { ...FAT, profile: ROUND }),
+      // --- 2: Treppen-Rail (Erhöhung mit Absprung, Handlauf neben einer Holztreppe) und C-Rail
+      deck('e2', 262, 3, -5, { height: 1.8, width: 4.4, sharp: true, noFence: true, ramp: 10, kick: 2.6, lipUp: 0.25, backLand: true }),
+      rail('r4', '04', 'Stair Rail', 266.5, 14, -5, { ...FAT, padH: 1.8, noStep: true, stairs: true,
+        profile: [[0, 1.8 + 0.9], [0.22, 1.8 + 0.75], [1, 0.75]] }),
+      rail('r5', '05', 'C-Rail', 250, 18, 6, { ...FAT, height: 0.6, bend: 2.2, noStep: true }),   // tief, ohne Rampe: man erwischt sie vom Boden, solange sie noch gerade läuft
+      // --- 3: Terrassen-Tube, Kinked Rail, Down Rail von der Erhöhung, Mega Kink
+      deck('e3', 330, 7, 5.5, { height: 1.9, width: 4.6, sharp: true, ramp: 10 }),
+      tube('t1', '06', 'Terrace Tube', 330.5, 20, 5.5, { radius: 0.4, onDeck: true, noStep: true,
+        profile: [[0, 1.9 + 0.12], [0.12, 1.9 + 0.42], [0.33, 1.9 + 0.42], [1, 0.62]] }),
+      rail('r6', '07', 'Kinked Rail', 352, 18, -6, { ...FAT, profile: KINK_DOWN }),
+      deck('e4', 404, 4, -5, { height: 1.6, width: 4.2, sharp: true, noFence: true, ramp: 9, backLand: true }),
+      deckRail('r7', '08', 'Down Rail', 405, 17, -5, 1.6, { ...FAT }),
+      rail('r8', '09', 'Mega Kink', 398, 21, 5.5, { ...MEGA_FAT, profile: KINK_DOWN }),
+      // Gap-Transfer: von A (höher) über die Lücke auf B (tiefer)
+      rail('r9', '10', 'Gap Transfer A', 462, 11, 0, { ...FAT, height: 1.1 }),
+      rail('r10', '11', 'Gap Transfer B', 476.5, 13, 0, { ...FAT, height: 0.75, noStep: true }),
+      // --- Steilkurve
+      bank('bk1', 545, 50, 'auto', 3),
+      // --- 4: grosse Erhöhung (3 m, Auffahrt = Absprung) mit Mega Rainbow
+      deck('e5', 600, 30, 0, { height: 3, width: 4.8, sharp: true, noFence: true, ramp: 15, kick: 3, lipUp: 0.3, backLand: true }),
+      rail('r11', '12', 'Mega Rainbow', 604.5, 24, 0, { ...MEGA_FAT, padH: 3, noStep: true,
+        profile: [[0, 3 + 1.0], [0.15, 3 + 1.4], [0.3, 3 + 1.68], [0.5, 3 + 1.8], [0.7, 3 + 1.68], [0.85, 3 + 1.4], [1, 3 + 1.0]] }),
+      // --- 5: drei Kicker-Paare (links kleiner, rechts grösser), dazwischen Rails am Rand
+      kicker('k1', '13', 'Kicker M', 'M', 720, -8.5),
+      kicker('k2', '14', 'Kicker L', 'L', 720, 8.5),
+      rail('r12', '15', 'Long Rail', 778, 20, -14, { ...FAT, height: 0.9 }),
+      kicker('k3', '16', 'Kicker L', 'L', 860, -8.5),
+      kicker('k4', '17', 'Kicker XL', 'XL', 860, 8.5),
+      rail('r13', '18', 'A-Frame', 920, 16, 14, { ...FAT, profile: A_FRAME }),
+      kicker('k5', '19', 'Kicker L', 'L', 1000, -8.5),
+      kicker('k6', '20', 'Kicker XL', 'XL', 1000, 8.5),
+      rail('r14', '21', 'Down Rail', 1058, 16, -14, { ...FAT, height: 1.1, drop: 0.5 }),
     ],
   },
 ];
