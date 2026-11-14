@@ -4829,12 +4829,13 @@ export class Player {
         // Pop laden: ein Ski kippt nach hinten (Spitze hoch), der andere nach
         // vorne, die Füsse verschieben sich gegeneinander – wie beim Abdrücken
         const ch = ease(this.charge);
+        // (dezent: zu viel wirkt unruhig – Wunsch des Besitzers)
         if (ch > 0) {
-          target.skiPL += ch * 0.17;
-          target.skiPR -= ch * 0.12;
-          target.footL += ch * 0.12;
-          target.footR -= ch * 0.09;
-          target.skiRL += ch * 0.04; target.skiRR -= ch * 0.04;
+          target.skiPL += ch * 0.07;
+          target.skiPR -= ch * 0.05;
+          target.footL += ch * 0.05;
+          target.footR -= ch * 0.035;
+          target.skiRL += ch * 0.015; target.skiRR -= ch * 0.015;
         }
         // Drehen auf der Rail (Swap / frei): ein Ski läuft voraus, der andere
         // hängt nach – Füsse scheren, Spitzen heben sich leicht, Kanten kippen mit
@@ -5549,10 +5550,10 @@ export class Player {
     // in der Luft kommen sie wieder zusammen
     if (this._popSpread > 0.01) {
       const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
-      target.stance = (target.stance || 0) + 0.03 * k;
-      target.skiYL = (target.skiYL || 0) + 0.03 * k;
-      target.skiYR = (target.skiYR || 0) + 0.03 * k;
-      this._popSpread *= Math.exp(-dt * 3.2);
+      target.stance = (target.stance || 0) + 0.09 * k;
+      target.skiYL = (target.skiYL || 0) + 0.1 * k;
+      target.skiYR = (target.skiYR || 0) + 0.1 * k;
+      this._popSpread *= Math.exp(-dt * 2.6);
     } else this._popSpread = 0;
     const p = this._pose;
     const v = this._poseVel || (this._poseVel = {});
