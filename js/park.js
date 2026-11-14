@@ -235,11 +235,11 @@ function computeProfile() {
  * gleichen Spur Platz bleibt. Transfers (B direkt hinter A) bleiben, Jibs auf
  * Erhöhungen oder auf Landungen auch.
  */
-const JIB_STRETCH = 1.25;
+const JIB_STRETCH = 1.25;   // nur gerade Jibs
 function stretchJibs() {
   const F = LINE.features;
   for (const f of F) {
-    if (!['rail', 'tube', 'box'].includes(f.type) || f.padH || f.onDeck || f.followGround || f.log || f.stairs || f.bend) continue;
+    if (!['rail', 'tube', 'box'].includes(f.type) || f.padH || f.onDeck || f.followGround || f.log || f.stairs || f.bend || f.profile) continue;   // Knick/Bogen bleiben wie gebaut
     const end = f.start + f.length;
     let limit = Infinity;
     for (const g of F) {
@@ -1444,7 +1444,7 @@ function buildKicker(f, mats) {
  */
 const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
-const KICKER_TABLE_K = 1.3;   // Tisch länger (mehr Tempo, gleicher Hügel)
+const KICKER_TABLE_K = 1.0;   // Tischlänge (Flugweite bleibt dank Luftbremse gleich, siehe player.js)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
@@ -1478,18 +1478,17 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo. Mit dem höheren
-  // Tempo (Flow) fliegt man ~30 % weiter: Tisch entsprechend länger, die
-  // Landung selbst bleibt gleich (Wunsch des Besitzers: nicht höher bauen)
+  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (die Luftbremse
+  // im Fahrer sorgt dafür, dass man trotz mehr Tempo nicht weiter fliegt)
   const dT = f.lip + Math.max(kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K);
   if (d <= dT) return yT;
   // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
   // Piste darunter, sonst käme sie nie unten an
   const k = d - dT;
   // Knuckle: langer, runder Übergang Tisch → Landung (grössere Kicker = längere Rundung)
-  const kn = f.knuckle || Math.max(KNUCKLE, 2 + f.height * 1.4);
+  const kn = f.knuckle || Math.max(KNUCKLE, 1.5 + f.height * 0.9);
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
-  const land = Math.max(0.44, s + 0.26);   // deutlich steiler als die Piste: kurze Landung
+  const land = Math.max(0.52, s + 0.34);   // deutlich steiler als die Piste: kurze Landung
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
@@ -1498,7 +1497,7 @@ function kickerHill(f, d) {
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
   const rampHalf = K.rampHalf * kickerRampScale(f) * KICKER_RAMP_WIDE;   // Absprung, wie gebaut
-  return rampHalf * 1.5 + 0.8;
+  return rampHalf * 1.5 + 1.8;   // etwas breiter (Wunsch des Besitzers), Wände bleiben steil
 }
 
 /**

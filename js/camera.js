@@ -151,7 +151,7 @@ export class ChaseCamera {
   }
 
   update(dt, camera, player, distSetting, angleSetting = 0.5) {
-    const speed = player.speed;
+    const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
     this.airBlend = damp(this.airBlend, air ? 1 : 0, air ? 2.5 : 4, dt);
 
