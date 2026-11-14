@@ -4684,9 +4684,11 @@ export class Player {
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
-      if (this.switch && !tuck) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2, ch * 1.05, this.landSquash);
-        target.lean = 0.08 + ch * 0.45;
+      // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
+      // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
+      if (this.switch) {
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
@@ -5547,10 +5549,10 @@ export class Player {
     // in der Luft kommen sie wieder zusammen
     if (this._popSpread > 0.01) {
       const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
-      target.stance = (target.stance || 0) + 0.09 * k;
-      target.skiYL = (target.skiYL || 0) + 0.1 * k;
-      target.skiYR = (target.skiYR || 0) + 0.1 * k;
-      this._popSpread *= Math.exp(-dt * 2.6);
+      target.stance = (target.stance || 0) + 0.03 * k;
+      target.skiYL = (target.skiYL || 0) + 0.03 * k;
+      target.skiYR = (target.skiYR || 0) + 0.03 * k;
+      this._popSpread *= Math.exp(-dt * 3.2);
     } else this._popSpread = 0;
     const p = this._pose;
     const v = this._poseVel || (this._poseVel = {});
