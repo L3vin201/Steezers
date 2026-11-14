@@ -5141,19 +5141,19 @@ export class Player {
         if ((this.state === 'ground' || nearGround) && !bt && !leg.ski.userData.free && leg.ski.children[0]) {
           const m = leg.ski.children[0].matrixWorld;
           const B = sb.value;
-          // je Seite an 3 Stellen messen (u = Anteil bis zum Ende); die Biegung
-          // wächst mit u², also braucht jede Stelle Biegung = Tiefe / u²
-          fit = [-1, 1].map((dir) => {
-            const len = (dir < 0 ? B.w + B.z : B.w - B.z) - 0.12;
-            let need = 0;
-            for (const u of [0.45, 0.75, 0.97]) {
-              const z = B.z + dir * (0.12 + u * len);
-              _skiPt.set(0, 0, z).applyMatrix4(m);
-              const g = this.groundAt(_skiPt.x, _skiPt.z, _skiPt.y + 0.3, this._tmp2);
-              need = Math.max(need, (g - _skiPt.y) / (u * u));
-            }
-            return THREE.MathUtils.clamp(need, 0, 0.14);
-          });
+          // nur echte Mulden biegen den Ski (Kicker-Radius, Senke): Boden unter
+          // Spitze, Schuh und Ende messen – liegt der Boden unter dem Schuh
+          // tiefer als die Gerade zwischen Spitze und Ende, ist es eine Mulde.
+          // Ein schräger oder gekanteter Ski auf geradem Hang bleibt gerade.
+          const gAt = (z) => {
+            _skiPt.set(0, 0, z).applyMatrix4(m);
+            return this.groundAt(_skiPt.x, _skiPt.z, _skiPt.y + 0.3, this._tmp2);
+          };
+          const lf = B.w + B.z, lb = B.w - B.z;   // Schuh bis Spitze / bis Ende
+          const gF = gAt(B.z - lf * 0.97), gB = gAt(B.z + lb * 0.97), g0 = gAt(B.z);
+          const chord = gB + (gF - gB) * lb / Math.max(0.1, lf + lb);
+          const dip = THREE.MathUtils.clamp(chord - g0, 0, 0.14);
+          fit = [dip, dip];
         }
         // sofort mehr biegen (nie in den Boden), langsam wieder gerade (kein Zittern)
         const ease2 = (prev, want) => (prev == null || want > prev ? want : damp(prev, want, 20, dt));
