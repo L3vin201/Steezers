@@ -34,9 +34,9 @@ import { outfit } from './outfit.js';
 export const TUNING = {
   gravity: 9.81,
   // Widerstände
-  snowFriction: 0.045,  // Gleitreibung Ski auf Schnee (μ)
+  snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
   tuckOverspeed: 1.25,  // in der Hocke vor Kickern höchstens so viel schneller als ideal
-  drag: 0.0048,         // Luftwiderstand aufrecht (k in a = k·v²)
+  drag: 0.0043,         // Luftwiderstand aufrecht (k in a = k·v²)
   tuckDrag: 0.0028,     // in der Hocke
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
@@ -47,8 +47,8 @@ export const TUNING = {
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   speedCheck: 2.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
   // Stöcke
-  poleThrust: 4.2,      // Schub während des Durchziehens (m/s²)
-  pushMaxSpeed: 6,      // darüber bringen Stockschübe nichts mehr
+  poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
+  pushMaxSpeed: 7.5,    // darüber bringen Stockschübe nichts mehr
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)

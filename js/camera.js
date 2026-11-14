@@ -97,8 +97,8 @@ export class MenuCamera {
 // bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
 // ==========================================================================
 
-const FOV_BASE = 57;     // etwas weiter: mehr Piste und Features im Bild
-const FOV_FAST = 11;     // zusätzliche Grad bei Höchsttempo (Tempogefühl)
+const FOV_BASE = 60;     // etwas weiter: mehr Piste und Features im Bild (Kamera ist näher)
+const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl statt mehr Abstand)
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 const _UP = new THREE.Vector3(0, 1, 0);
@@ -161,8 +161,9 @@ export class ChaseCamera {
     if (this._needsSnap) this.dir.copy(v);
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
-    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.2) + Math.min(speed, 25) * 0.03;
-    let height = 1.15 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.9;
+    // Abstand fix (wächst nicht mit dem Tempo), in der Luft nur leicht heraus
+    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.12);
+    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.6;
 
     // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {
@@ -195,7 +196,7 @@ export class ChaseCamera {
     const ahead = (3.5 + Math.min(speed, 22) * 0.3 + this.airBlend * 2) * (1 - orb);
     this._lookTarget.copy(player.pos).addScaledVector(this.dir, ahead);
     // Fahrer im unteren Bilddrittel: mehr Piste vor ihm im Bild
-    let lookY = 1.25 - this.airBlend * 1.0;
+    let lookY = 1.9 - this.airBlend * 0.9;
     if (player.state === 'ground' && ahead > 0.01) {
       const gHere = this.park.heightAt(player.pos.x, -player.pos.z);
       const gAhead = this.park.heightAt(this._lookTarget.x, -this._lookTarget.z);
@@ -207,13 +208,25 @@ export class ChaseCamera {
     this._lookY = this._needsSnap ? lookY : damp(this._lookY ?? lookY, lookY, 4, dt);
     this._lookTarget.y += this._lookY * (1 - orb) + 0.9 * orb; // beim Umschauen: auf den Fahrer schauen
 
+    // Die Bewegung des Fahrers fährt die Kamera 1:1 mit (horizontal immer,
+    // vertikal am Boden). Nachgezogen wird nur die Lage um den Fahrer –
+    // sonst bleibt die Kamera bei Tempo zurück (Rückstand = Tempo / Rate).
+    if (!this._prevP) this._prevP = new THREE.Vector3().copy(player.pos);
+    if (!this._needsSnap && player.state !== 'crash') {
+      const ride = 1 - this.airBlend * 0.3;    // in der Luft etwas Spielraum (Sprung wirkt hoch)
+      this.pos.x += player.pos.x - this._prevP.x;
+      this.pos.z += player.pos.z - this._prevP.z;
+      this.pos.y += (player.pos.y - this._prevP.y) * ride;
+    }
+    this._prevP.copy(player.pos);
+
     if (this._needsSnap) {
       this.pos.copy(this._desired);
       this.look.copy(this._lookTarget);
       this._needsSnap = false;
     } else {
       // Horizontal straff, vertikal weicher (Landungen federn)
-      const k = 1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 8 : 9));
+      const k = 1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 6 : 7));
       this.pos.x += (this._desired.x - this.pos.x) * k;
       this.pos.z += (this._desired.z - this.pos.z) * k;
       this.pos.y += (this._desired.y - this.pos.y) * (1 - Math.exp(-dt * (this.orbiting ? 18 : air ? 2.5 : 5)));
@@ -245,8 +258,16 @@ export class ChaseCamera {
       this.shakeAmt *= Math.exp(-dt * 7);
     }
 
-    // FOV steigt mit dem Tempo
-    const fast = THREE.MathUtils.clamp((speed - 8) / 18, 0, 1);
+    // FOV steigt mit dem Tempo (früher einsetzend: Tempogefühl ohne mehr Abstand)
+    const fast = THREE.MathUtils.clamp((speed - 6) / 16, 0, 1);
+    // feines Rütteln vom Schnee bei Tempo (nur am Boden)
+    this._rumble = damp(this._rumble || 0, player.state === 'ground' ? fast : 0, 4, dt);
+    if (this._rumble > 0.01) {
+      const t = this._t;
+      const r = this._rumble * this._rumble * 0.018;
+      camera.position.y += (Math.sin(t * 47) * 0.6 + Math.sin(t * 83 + 1.3) * 0.4) * r;
+      camera.position.x += Math.sin(t * 59 + 0.7) * r * 0.6;
+    }
     this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST, 3, dt);
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;
