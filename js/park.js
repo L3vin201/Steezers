@@ -422,7 +422,8 @@ function featureHeight(x, d, base) {
       continue;
     }
     if (f.type !== 'kicker') continue;
-    const ax = Math.abs(x - f.x);
+    if (f.noHill && KICKER_MOUND) continue;   // steht auf dem Hügel eines Nachbar-Kickers
+    const ax = Math.abs(x - (f.hillX ?? f.x));
     if (KICKER_MOUND) {
       // Kicker mit Modell: Hügel (Tisch waagrecht + Landung) gehört zum Gelände
       const c = kickerHill(f, d);
@@ -433,7 +434,7 @@ function featureHeight(x, d, base) {
       // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
       // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
       const inset = TERRAIN_VIS ? 0.8 : 0;
-      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
+      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
@@ -1650,6 +1651,8 @@ function kickerMound(f, mats, colliders) {
     }
   }
   // --- Hügel: Tisch waagrecht, Landung bis aufs Gelände (gleiche Form wie die Physik)
+  // (noHill: steht auf dem gemeinsamen Hügel des Nachbarn, siehe hillX/hillWiden)
+  if (f.noHill) return group;
   const d0 = f.lip - kickerRampLen(f);
   let dE = f.lip + 5;
   while (dE < f.lip + 200 && kickerHill(f, dE) !== -Infinity) dE += 0.5;
@@ -1657,8 +1660,8 @@ function kickerMound(f, mats, colliders) {
   const hill = new THREE.Mesh(rampGeometry({
     dStart: d0,
     length: L,
-    width: kickerHillHalf(f) * 2,
-    x: (d) => centerX(d) + f.x,
+    width: (kickerHillHalf(f) + (f.hillWiden || 0)) * 2,
+    x: (d) => centerX(d) + (f.hillX ?? f.x),
     segs: Math.max(24, Math.ceil(L * 1.4)),
     profileFn: (t) => {
       const d = d0 + t * L;
@@ -1708,6 +1711,27 @@ function buildLaneSigns(signs) {
     group.add(panel);
   }
   return group;
+}
+
+/**
+ * Metallkugel (Hindernis, Wunsch des Besitzers): fest wie ein Kicker – man
+ * kann darüber springen, darauf landen oder sie berühren, aber nicht einrasten
+ * (keine Rail). Liegt etwas eingesunken auf dem Schnee.
+ */
+function buildBall(f) {
+  const group = new THREE.Group();
+  const r = f.radius || 1;
+  const x = centerX(f.d) + (f.x || 0);
+  const y = heightAt(x, f.d) + r - (f.sink ?? 0.25);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.22, metalness: 0.85, envMapIntensity: 1.2 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), mat);
+  ball.position.set(x, y, -f.d);
+  ball.castShadow = true;
+  ball.receiveShadow = true;
+  ball.userData.feature = f;
+  ball.updateMatrixWorld(true);
+  group.add(ball);
+  return { group, colliders: [ball] };
 }
 
 /** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
@@ -3433,6 +3457,7 @@ export function buildPark(scene, quality) {
       if (f.type === 'kicker') built = buildKicker(f, mats);
       else if (f.type === 'deck') built = buildDeck(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
+      else if (f.type === 'ball') built = buildBall(f);
       else built = buildRail(f, mats);
       root.add(built.group);
       colliders.push(...built.colliders);

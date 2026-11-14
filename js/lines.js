@@ -147,7 +147,7 @@ export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
 export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
 // Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
-const PAD_D = 762;   // genug Abstand zur Landung des XXL-Kickers
+const PAD_D = 772;   // genug Abstand zur Landung des XXL-Kickers (weiter nach vorne, Wunsch des Besitzers)
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
 const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };   // normale Auffahrt; jeder Jib hat seinen eigenen Step oben auf der Erhöhung
 export const WIDE = { width: 1.4 };
@@ -223,12 +223,16 @@ export const LINES = [
       deck('p3', PAD_D, 34, 8.5, PAD),
       rail('r12', '17', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
         profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
-      // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
-      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
-      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7),
-      kicker('k9', '20', 'Mega Kicker', 'MEGA', 960),
-      kicker('k10', '21', 'Mega Kicker', 'MEGA', 1100),
-      kicker('k11', '22', 'Mega Kicker', 'MEGA', 1240),
+      // --- 4: zwei Kicker auf EINEM Hügel (Plan des Besitzers), dazwischen eine
+      // Tube, die nach oben geht, dahinter eine grosse Metallkugel zum
+      // Drüberspringen (fest, kein Einrasten); dann drei riesige Kicker
+      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7, { hillX: 0, hillWiden: 7 }),
+      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7, { noHill: true }),
+      tube('t3', '20', 'Up Tube', 836, 14, 0, { radius: 0.36, profile: [[0, 0.55], [1, 1.95]] }),
+      { id: 'b1', type: 'ball', num: '21', name: 'Metal Ball', d: 858, start: 857, length: 2, x: 0, radius: 0.85, sink: 0.35 },
+      kicker('k9', '22', 'Mega Kicker', 'MEGA', 960),
+      kicker('k10', '23', 'Mega Kicker', 'MEGA', 1100),
+      kicker('k11', '24', 'Mega Kicker', 'MEGA', 1240),
     ],
   },
   {
