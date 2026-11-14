@@ -1594,7 +1594,8 @@ function buildDeck(f, mats) {
   deck.receiveShadow = true;
   group.add(deck);
   // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
-  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick));
+  // (über der Schneefläche der Erhöhung, die selbst 4 cm über dem Gelände liegt – sonst verschwindet die Linie aus der Nähe)
+  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick) + 0.07);
   if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
