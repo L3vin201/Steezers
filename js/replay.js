@@ -290,17 +290,25 @@ export class Replay {
       const goal = _v;
       if (this.cam === 'follow') {
         // etwas weiter weg als im Spiel; alle paar Sekunden ein anderer Winkel
+        // Winkelwechsel als ruhiger Kameraschwenk (kein Schnitt): ~4 s, sanft
+        // anfahren und sanft abbremsen, dann eine Weile halten
+        const SWEEP = 4.2;
+        const HOLD = 3.5;
         this._sideT = (this._sideT || 0) + dt * Math.max(0.35, rate);
-        if (this._sideGoal == null || this._sideT > 5.5) {
-          this._sideT = 0;
+        if (this._sideGoal == null || this._sideT > SWEEP + HOLD) {
           const angles = [0, 0.55, -0.55, 0.3, -0.3, 0.8, -0.8];
           let a = angles[Math.floor(Math.random() * angles.length)];
           if (a === this._sideGoal) a = -a || 0.55;
+          this._sideFrom = this._side ?? a;
+          this._hFrom = this._camH ?? 1.9;
           this._sideGoal = a;
           this._heightGoal = 1.5 + Math.random() * 0.9;
+          this._sideT = this._side == null ? SWEEP : 0;
         }
-        this._side = this._side == null ? this._sideGoal : this._side + (this._sideGoal - this._side) * (1 - Math.exp(-dt * 0.9));
-        this._camH = this._camH == null ? this._heightGoal : this._camH + (this._heightGoal - this._camH) * (1 - Math.exp(-dt * 0.9));
+        const u = Math.min(1, this._sideT / SWEEP);
+        const e = u * u * u * (u * (u * 6 - 15) + 10);   // smootherstep: kein Ruck am Anfang und Ende
+        this._side = this._sideFrom + (this._sideGoal - this._sideFrom) * e;
+        this._camH = this._hFrom + (this._heightGoal - this._hFrom) * e;
         const c = Math.cos(this._side), sn = Math.sin(this._side);
         // Fahrtrichtung um die Hochachse drehen (Seitenwinkel)
         const bx = -(this._dir.x * c - this._dir.z * sn);
