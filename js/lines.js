@@ -131,7 +131,7 @@ export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 1.9 };   // rich
 // Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
 const PAD_D = 752;
 const PAD_H = 3.0;
-const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };
+const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, kick: 3.0, lipUp: 0.6, backLand: true };
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -191,18 +191,19 @@ export const LINES = [
       // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
       // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
       kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
-      // links: Tube auf der Erhöhung: flach, Knick mit Lücke, dann runter (bleibt über der Erhöhung)
+      // Die Auffahrt jeder Erhöhung ist der Absprung (kein extra Kicker), die Jibs beginnen kurz hinter der Kante
+      // links: Tube: flach, Knick mit Lücke, dann runter (bleibt über der Erhöhung)
       deck('p1', PAD_D, 34, -8.5, PAD),
-      tube('t2', '15', 'Kink Gap Tube', PAD_D + 8, 24, -8.5, { radius: 0.42, parts: 2, gap: 2.5, padH: PAD_H, ...LAUNCH(1.0),
-        profile: [[0, PAD_H + 1.35], [0.448, PAD_H + 1.35], [0.552, PAD_H + 1.05], [1, PAD_H + 0.6]] }),
+      tube('t2', '15', 'Kink Gap Tube', PAD_D + 3, 28.5, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.25], [0.448, PAD_H + 1.25], [0.552, PAD_H + 0.95], [1, PAD_H + 0.55]] }),
       // Mitte: Regenbogen-Rail, ganz auf der Erhöhung
-      deck('p2', PAD_D, 30, 0, PAD),
-      rail('r11', '16', 'Rainbow Rail', PAD_D + 8, 20, 0, { ...MEGA_FAT, padH: PAD_H, ...LAUNCH(0.95),
-        profile: [[0, PAD_H + 1.05], [0.15, PAD_H + 1.4], [0.3, PAD_H + 1.65], [0.5, PAD_H + 1.75], [0.7, PAD_H + 1.65], [0.85, PAD_H + 1.4], [1, PAD_H + 1.05]] }),
+      deck('p2', PAD_D, 31, 0, PAD),
+      rail('r11', '16', 'Rainbow Rail', PAD_D + 3, 25.5, 0, { ...MEGA_FAT, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.0], [0.15, PAD_H + 1.45], [0.3, PAD_H + 1.78], [0.5, PAD_H + 1.92], [0.7, PAD_H + 1.78], [0.85, PAD_H + 1.45], [1, PAD_H + 1.0]] }),
       // rechts: Rail mit Lücke, das zweite Stück liegt tiefer (beide auf der Erhöhung)
       deck('p3', PAD_D, 34, 8.5, PAD),
-      rail('r12', '17', 'Gap Rail', PAD_D + 8, 24, 8.5, { ...MEGA_FAT, parts: 2, gap: 3, padH: PAD_H, ...LAUNCH(1.05),
-        profile: [[0, PAD_H + 1.45], [0.44, PAD_H + 1.45], [0.56, PAD_H + 0.8], [1, PAD_H + 0.8]] }),
+      rail('r12', '17', 'Gap Rail', PAD_D + 3, 28.5, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
       // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
       kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
       kicker('k8', '19', 'Drop Kicker', 'M', 850, 7),

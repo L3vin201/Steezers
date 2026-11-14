@@ -322,8 +322,12 @@ function deckTop(f, u, d) {
   const d1 = f.start + f.length;
   if (d < d0 - 0.5 || d > d1 + deckBack(f) + 0.5) return -Infinity;
   let t;
-  if (d < f.start) t = f.height * smooth(d0, f.start, d);
-  else if (d <= d1) t = f.height;
+  // kick: Auffahrt = Absprung (unten flach, an der Kante steil wie ein Kicker)
+  // Die Kante liegt lipUp über der Fläche dahinter (wie Kicker-Tisch): so hebt man ab
+  const lip = f.height + (f.lipUp || 0);
+  if (d < f.start) t = f.kick ? lip * Math.pow(Math.max(0, (d - d0) / (f.start - d0)), f.kick) : f.height * smooth(d0, f.start, d);
+  else if (d <= d1) t = f.height + (f.lipUp || 0) * Math.max(0, 1 - (d - f.start) / 0.6);   // kurze, steile Stufe hinter der Kante
+
   else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
   const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
   return t - side / (f.sharp ? PAD_WALL : MOUND_SLOPE);
@@ -1589,6 +1593,8 @@ function buildDeck(f, mats) {
   deck.castShadow = true;
   deck.receiveShadow = true;
   group.add(deck);
+  // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
+  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick));
   if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
