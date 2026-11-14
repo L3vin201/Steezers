@@ -40,7 +40,7 @@ export function buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   // warmem Licht – keine bunten Farben (Wunsch des Besitzers)
   const D = THREE.DoubleSide;
   const M = {
-    wall: new THREE.MeshStandardMaterial({ color: 0xa4a7ab, roughness: 0.9, side: D }),      // Sichtbeton
+    wall: new THREE.MeshStandardMaterial({ color: 0x8d9094, roughness: 0.9, side: D }),      // Sichtbeton
     panel: new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.8, side: D }),     // dunkle Wandfläche
     steel: new THREE.MeshStandardMaterial({ color: 0x2c3136, roughness: 0.45, metalness: 0.6 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.6, metalness: 0.3 }),
