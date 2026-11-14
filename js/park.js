@@ -1791,6 +1791,17 @@ function jibPieces(f) {
       ts = out;
       if (!split) break;
     }
+    if (f.followGround) {
+      // liegt auf gebautem Schnee (z. B. Tube auf einer Kicker-Landung): dicht
+      // abtasten und die Höhe der Oberfläche darunter dazurechnen
+      const n = Math.max(2, Math.ceil(((t1 - t0) * f.length) / 0.8));
+      ts = Array.from({ length: n + 1 }, (_, i) => t0 + (t1 - t0) * (i / n));
+      pieces.push(ts.map((t) => {
+        const d = f.start + t * f.length;
+        return { d, h: hAt(t) + Math.max(0, heightAt(jibX(f, d), d) - baseHeight(d)) };
+      }));
+      continue;
+    }
     pieces.push(ts.map((t) => ({ d: f.start + t * f.length, h: hAt(t) })));
   }
   return pieces;

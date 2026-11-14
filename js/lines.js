@@ -311,10 +311,10 @@ export const LINES = [
     // sanfter, langer Drop-in (keine Kuppe), Jib-Sektionen zügig (nicht zum Einschlafen), Kicker wie gehabt
     steeps: [[6, 70, 0.3, 30], [190, 520, 0.2, 14], [600, 640, 0.32, 8], [660, 1100, 0.24, 14]],
     // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
-    wide: [[90, 230, 18, 12], [585, 640, 14, 10], [660, 1090, 19, 14]],
+    wide: [[90, 230, 18, 12], [585, 640, 14, 10], [660, 1140, 19, 14]],
     // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
-    hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
+    hall: { from: -70, to: 1300, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- 0: Warm-up gleich nach dem Start (vorher kam ~100 m nichts)
       rail('w1', '01', 'Warm-up Rail', 46, 14, -6, { ...FAT }),
@@ -357,6 +357,9 @@ export const LINES = [
       kicker('k4', '20', 'Kicker XL', 'XL', 860, 8.5),
       kicker('k5', '21', 'Kicker L', 'L', 1000, -8.5),
       kicker('k6', '22', 'Kicker XL', 'XL', 1000, 8.5),
+      // --- 7: zum Schluss ein mittlerer Kicker, auf der Landung liegt eine lange Tube (darauf landen)
+      kicker('k7', '23', 'Tube Drop Kicker', 'M', 1085, 0),
+      tube('t2', '24', 'Landing Tube', 1093, 26, 0, { radius: 0.45, height: 0.55, noStep: true, followGround: true }),
     ],
   },
 ];
