@@ -168,6 +168,7 @@ export class TrickSystem {
 
   reset() {
     this.total = 0;
+    this.noScore = false;    // Admin-Teleport: Run zählt nicht
     this.tricks = [];        // alle Tricks + Stürze des Runs (für den Ergebnis-Screen)
     this.counts = new Map(); // wie oft welcher Trick schon kam
     this.combo = null;       // { pot, count, names[] }
@@ -401,7 +402,7 @@ export class TrickSystem {
   _finish() {
     this._bank('Finish');
     this.finished = true;
-    const newBest = this.total > this.best;
+    const newBest = !this.noScore && this.total > this.best;   // Admin-Teleport: zählt nicht
     if (newBest) {
       this.best = this.total;
       saveBest(this.total);

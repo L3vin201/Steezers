@@ -187,6 +187,23 @@ export class Game {
     this._finishTimer = 0;
   }
 
+  /**
+   * Admin: an eine Stelle der Map teleportieren (d, Tempo, seitlich zur
+   * Pistenmitte). Der Run zählt danach nicht mehr (kein Bestwert, keine XP).
+   */
+  teleport(d, speed = 8, lane = 0) {
+    this._endLift();
+    this.phase = 'run';
+    this._finishTimer = 0;
+    this.player.reset(d, speed, lane);
+    this.player.events.length = 0;
+    this.tricks.reset();
+    this.tricks.noScore = true;
+    this._xpSent = true;   // keine XP für diesen Run
+    this.tracks.clear();
+    this.chase.snap();
+  }
+
   /** Blende rein, Aktion ausführen, Blende raus */
   _fadeThen(action) {
     if (this._fadeDir > 0) return;
@@ -272,10 +289,10 @@ export class Game {
     // Nach dem Ziel: Zielbereich. In die Talstation fahren oder E = Lift
     if (player.finished && this.phase === 'run') {
       this.phase = 'base';
-      stats.finishRun(LINE.id, this.tricks.total);
+      if (!this.tricks.noScore) stats.finishRun(LINE.id, this.tricks.total);
       // Für Party: Run im Ziel melden (bester Run der Session)
       const bt = this.tricks.bestTrick;
-      window.dispatchEvent(new CustomEvent('steezers:run', { detail: { lineId: LINE.id, score: this.tricks.total, bestTrick: bt ? bt.name : '' } }));
+      if (!this.tricks.noScore) window.dispatchEvent(new CustomEvent('steezers:run', { detail: { lineId: LINE.id, score: this.tricks.total, bestTrick: bt ? bt.name : '' } }));
     }
     if (this.phase === 'base' && !player.finished) {
       // Nach dem Ziel gestürzt und zurückgesetzt: wieder normale Fahrt
