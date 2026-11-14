@@ -228,8 +228,8 @@ export const LINES = [
       // Drüberspringen (fest, kein Einrasten); dann drei riesige Kicker
       kicker('k7', '18', 'Drop Kicker', 'M', 850, -7, { hillX: 0, hillWiden: 7 }),
       kicker('k8', '19', 'Drop Kicker', 'M', 850, 7, { noHill: true }),
-      tube('t3', '20', 'Up Tube', 836, 14, 0, { radius: 0.36, profile: [[0, 0.55], [1, 1.95]] }),
-      { id: 'b1', type: 'ball', num: '21', name: 'Metal Ball', d: 858, start: 857, length: 2, x: 0, radius: 0.85, sink: 0.35 },
+      tube('t3', '20', 'Up Tube', 836, 14, 0, { radius: 0.36, profile: [[0, 0.6], [1, 3.4]] }),   // steil nach oben (Wunsch des Besitzers)
+      { id: 'b1', type: 'ball', num: '21', name: 'Metal Ball', d: 860, start: 858, length: 4, x: 0, radius: 1.9, sink: 0.5 },   // gross (Wunsch des Besitzers)
       kicker('k9', '22', 'Mega Kicker', 'MEGA', 960),
       kicker('k10', '23', 'Mega Kicker', 'MEGA', 1100),
       kicker('k11', '24', 'Mega Kicker', 'MEGA', 1240),
