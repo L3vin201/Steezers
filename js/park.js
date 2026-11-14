@@ -314,16 +314,23 @@ function kickerBuild(f, d) {
  * hinten steile Kante. Höhe über dem Hang an (u, d), sonst -Infinity.
  */
 const DECK_RAMP = 7;
+const PAD_WALL = 0.3;   // gekantete Erhöhung (sharp): Wände horizontal pro m Höhe – steil, kein weicher Auslauf
+/** Länge der Kante hinten (m); backLand: schräge Landung statt Wand */
+const deckBack = (f) => (f.backLand ? f.height / 0.5 : f.height * (f.sharp ? PAD_WALL : 1.2));
 function deckTop(f, u, d) {
-  const d0 = f.start - DECK_RAMP;
+  const d0 = f.start - (f.ramp || DECK_RAMP);
   const d1 = f.start + f.length;
-  if (d < d0 - 0.5 || d > d1 + f.height * 1.2 + 0.5) return -Infinity;
+  if (d < d0 - 0.5 || d > d1 + deckBack(f) + 0.5) return -Infinity;
   let t;
-  if (d < f.start) t = f.height * smooth(d0, f.start, d);
-  else if (d <= d1) t = f.height;
-  else t = f.height - (d - d1) / 1.2;          // steile Kante hinten
+  // kick: Auffahrt = Absprung (unten flach, an der Kante steil wie ein Kicker)
+  // Die Kante liegt lipUp über der Fläche dahinter (wie Kicker-Tisch): so hebt man ab
+  const lip = f.height + (f.lipUp || 0);
+  if (d < f.start) t = f.kick ? lip * Math.pow(Math.max(0, (d - d0) / (f.start - d0)), f.kick) : f.height * smooth(d0, f.start, d);
+  else if (d <= d1) t = f.height + (f.lipUp || 0) * Math.max(0, 1 - (d - f.start) / 0.6);   // kurze, steile Stufe hinter der Kante
+
+  else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
   const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
-  return t - side / MOUND_SLOPE;
+  return t - side / (f.sharp ? PAD_WALL : MOUND_SLOPE);
 }
 
 /**
@@ -1568,8 +1575,8 @@ function buildLaneSigns(signs) {
 /** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
 function buildDeck(f, mats) {
   const group = new THREE.Group();
-  const d0 = f.start - DECK_RAMP;
-  const d1 = f.start + f.length + f.height * 1.2;
+  const d0 = f.start - (f.ramp || DECK_RAMP);
+  const d1 = f.start + f.length + deckBack(f);
   const L = d1 - d0;
   const deck = new THREE.Mesh(rampGeometry({
     dStart: d0,
@@ -1579,11 +1586,16 @@ function buildDeck(f, mats) {
     segs: Math.max(16, Math.ceil(L * 1.5)),
     profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
     colorFn: () => FEATURE_SNOW,
-    sideSlope: MOUND_SLOPE,
+    // sharp: gekantete Erhöhung (steile Wände, scharfe Kante oben)
+    sideSlope: f.sharp ? PAD_WALL : MOUND_SLOPE,
+    sharp: !!f.sharp,
   }), mats.shaped);
   deck.castShadow = true;
   deck.receiveShadow = true;
   group.add(deck);
+  // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
+  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick));
+  if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
   const post = (x, y, z, h) => { const g = new THREE.CylinderGeometry(0.035, 0.035, h, 6); g.translate(x, y + h / 2, z); parts.push(g); };
@@ -1779,9 +1791,13 @@ function jibRamp(f, mats, d0, h, width) {
  * f.launch = { h, len, gap }: eigener kleiner Kicker, der auf eine hohe Rail
  * führt (Kicker-to-Rail); sonst ein flacher Hügel knapp unter Railhöhe.
  */
+/** Boden unter einem Jib: Hang, auf einer Erhöhung (padH) entsprechend höher */
+function padBase(f, d) {
+  return baseHeight(d) + (f.padH || 0);
+}
 function stepShape(f, h) {
   const L = f.launch;
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4, h: h - 0.12, pow: 1.4 };
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4, h: h - 0.12 - (f.padH || 0), pow: 1.4 };
 }
 function jibStep(f, mats, d0, h) {
   const S = stepShape(f, h);
@@ -1791,7 +1807,7 @@ function jibStep(f, mats, d0, h) {
     width: f.launch ? 3.2 : 2.4,
     x: (d) => centerX(d) + f.x,
     segs: f.launch ? 14 : 8,
-    profileFn: (t) => S.h * Math.pow(t, S.pow),
+    profileFn: (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow),   // auf einer Erhöhung: Kicker steht oben drauf
     colorFn: () => FEATURE_SNOW,
     sideSlope: SIDE_SLOPE,
   }), mats.shaped);
@@ -1975,7 +1991,7 @@ function buildRail(f, mats) {
         const pc = baseHeight(d) + prof(t) - r;
         const leg = new THREE.Mesh(parts.leg, mats.railStand);
         leg.position.set(cx, pc, -d);
-        leg.scale.set(r, pc - (baseHeight(d) - 0.2), r);
+        leg.scale.set(r, pc - (padBase(f, d) - 0.2), r);
         leg.rotation.y = Math.atan2(1, dx);
         leg.castShadow = true;
         leg.receiveShadow = true;
@@ -1985,11 +2001,11 @@ function buildRail(f, mats) {
       if (!tube) {
         // Park-Rail: Ständer mit Kufen, quer zur Fahrtrichtung ausgerichtet
         const yaw = Math.atan2(-(jibX(f, d + 0.5) - jibX(f, d - 0.5)), 1);
-        group.add(railStand(mats, cx, baseHeight(d), baseHeight(d) + prof(t) - r * 2, d, yaw, r));
+        group.add(railStand(mats, cx, padBase(f, d), baseHeight(d) + prof(t) - r * 2, d, yaw, r));
         continue;
       }
       const top = new THREE.Vector3(cx, baseHeight(d) + prof(t) - r * (tube ? 1.6 : 1.8), -d);
-      const ground = baseHeight(d) - 0.25;
+      const ground = padBase(f, d) - 0.25;
       const spread = tube ? 0.35 : 0.45;
       for (const sx of [-1, 1]) {
         const footP = new THREE.Vector3(cx + sx * spread, ground, -d);
@@ -2002,7 +2018,7 @@ function buildRail(f, mats) {
         group.add(leg);
       }
       const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.3), mats.ink);
-      foot.position.set(cx, baseHeight(d) + 0.02, -d);
+      foot.position.set(cx, padBase(f, d) + 0.02, -d);
       group.add(foot);
     }
     if (k === 0 && !f.onDeck && !f.log && !f.noStep) {
@@ -2010,7 +2026,7 @@ function buildRail(f, mats) {
       group.add(step);
       colliders.push(step);
       const S = stepShape(f, piece[0].h);
-      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => S.h * Math.pow(t, S.pow));
+      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow));
     }
     // seitlicher Fangbereich: die Füsse müssen wirklich über der Rail sein
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.72 : 0.6, 0, k));
