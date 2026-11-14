@@ -44,6 +44,17 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-14-jib-line',
+    date: '2026-11-14',
+    title: 'New jib line in Timberline',
+    text: 'The Mega Box is gone – three big jibs take its place.',
+    new: [
+      'Three high, shaped platforms with a jib on each: a kinked gap tube, a rainbow rail and a gap rail',
+      'The ramp up is the takeoff – send it straight onto the jib',
+      'Ride through the gaps between the platforms if you want to skip them',
+    ],
+  },
+  {
     id: 'u-2026-11-14-forest-kickers',
     date: '2026-11-14',
     title: 'Timberline forest and new kickers',
