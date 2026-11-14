@@ -1898,7 +1898,7 @@ function padBase(f, d) {
 function stepShape(f, h) {
   const L = f.launch;
   // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
 }
 /** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
 function stepTop(f, S, d0s, t) {
