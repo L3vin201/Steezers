@@ -18,7 +18,7 @@ import { centerX, halfAt, heightAt } from './park.js';
 import { audio } from './audio.js';
 
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
-const MAX_SEC = 60;
+const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten (danach nichts mehr überschreiben)
 const MAX_FRAMES = RATE * MAX_SEC;
 const EXTRA = 5;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s)
 const SPEEDS = [1, 0.5, 0.25];
@@ -92,6 +92,7 @@ export class Replay {
     // abgespielt wird darum nach dieser Zeit und nicht nach der Bildnummer
     this._simT = (this._simT || 0) + dt;
     if (this.count > 0 && this._simT - this._lastT < 1 / RATE - 1e-4) return;
+    if (this.count >= MAX_FRAMES) return;   // voll: der Anfang bleibt erhalten (kein Ringpuffer mehr)
     this._lastT = this._simT;
     const o = this.head * this.stride;
     const b = this.buf;
