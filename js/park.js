@@ -272,6 +272,7 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
+const KICKER_HILL_SLOPE = 0.35; // Kicker-Hügel: steile, kantige Seitenwände (Wunsch des Besitzers), kein langer Auslauf
 const kickerApron = () => 0.1; // Tisch so breit wie die Rampe (neben der Rampe nichts)
 const KICKER_FLANK = 0.12; // Wände des Absprungs und des Tisches: fast senkrecht, kantig (horizontal pro m)
 
@@ -368,7 +369,7 @@ function featureHeight(x, d, base) {
       if (c === -Infinity) continue;
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
-      const out = Math.max(hr * MOUND_SLOPE, 0.06);
+      const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
       const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax - kickerHillHalf(f)) / out) * (hr + 0.1);
       if (side > h) h = side;
       continue;
@@ -1420,11 +1421,11 @@ function kickerHill(f, d) {
   return y > baseHeight(d) ? y : -Infinity;
 }
 
-/** halbe Breite des Hügels: deutlich breiter als der Absprung (der steht ganz darauf) */
+/** halbe Breite des Hügels: nur etwas breiter als der Absprung (der steht ganz darauf) */
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
-  const sc = f.height / (K.lipY - K.y0);
-  return K.rampHalf * sc * 1.5;
+  const rampHalf = K.rampHalf * kickerRampScale(f) * KICKER_RAMP_WIDE;   // Absprung, wie gebaut
+  return rampHalf * 1.5 + 0.8;
 }
 
 /**
@@ -1519,7 +1520,7 @@ function kickerMound(f, mats, colliders) {
       return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.01;
     },
     colorFn: () => FEATURE_SNOW,
-    sideSlope: MOUND_SLOPE,
+    sideSlope: KICKER_HILL_SLOPE,
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
   }), mats.hill);
   hill.castShadow = true;
