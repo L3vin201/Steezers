@@ -61,6 +61,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Test-Link zählen echt (XP, Bestwerte).
 - Gameplay-Änderungen mit dem Test-Fahrer prüfen
   (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
+  **Ausnahme (Wunsch des Besitzers, Kosten):** bei Änderungen an Maps keine
+  Test-Fahrten – nur `node --check`, der Besitzer testet selbst auf dem Test-Link.
+  Bei allem anderen (Fahrer, Physik, Animationen …) normal prüfen.
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
