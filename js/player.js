@@ -4680,6 +4680,11 @@ export class Player {
         target.rsx = RIDE_POSE.sx - 0.07 + Math.max(0, -l) * 0.25;  target.rsz = RIDE_POSE.sz + Math.max(0, l) * 0.25;
         target.twist += l * 0.12;
       }
+      // Landung: Skispitzen werden kurz in den Schnee gedrückt (links/rechts leicht verschieden)
+      if (sq > 0.03) {
+        target.skiPL -= sq * 0.1; target.skiPR -= sq * 0.07;
+        target.footL += sq * 0.04; target.footR -= sq * 0.03;
+      }
       // Landung abfedern: Oberkörper geht mit nach vorne, Hände vor den Körper
       if (sq > 0.05 && !tuck) {
         target.lean += sq * 0.35;
@@ -4973,6 +4978,34 @@ export class Player {
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 1.4, k); target.rsx = lerp(target.rsx, 1.4, k);
+      }
+      // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
+      {
+        const t = this.airTime;
+        const sd = (this._airSeed || 0) + 41;
+        const k = Math.min(1, t * 3);
+        // Steigen: gestreckt, Arme gehen mit hoch; Fallen: Körper öffnet sich
+        const rise = THREE.MathUtils.clamp(this.vel.y / 5, -1, 1);
+        target.crouch -= Math.max(0, rise) * 0.1 * k;
+        target.lsx += Math.max(0, rise) * 0.18 * k; target.rsx += Math.max(0, rise) * 0.18 * k;
+        target.lsz -= Math.max(0, -rise) * 0.12 * k; target.rsz += Math.max(0, -rise) * 0.12 * k;
+        // Ski arbeiten einzeln: Spitzen, Füsse vor/zurück, leichtes Spreizen
+        target.skiPL += (wobble(t, sd, 1.4) * 0.09 + rise * 0.06) * k;
+        target.skiPR += (wobble(t, sd + 4.7, 1.4) * 0.09 + rise * 0.06) * k;
+        const sc = wobble(t, sd + 9.1, 1.0) * 0.07 * k;
+        target.footL += sc; target.footR -= sc;
+        target.skiYL += (0.03 + wobble(t, sd + 12.6, 1.2) * 0.05) * k;
+        target.skiYR += (0.03 + wobble(t, sd + 15.2, 1.2) * 0.05) * k;
+        target.skiRL += wobble(t, sd + 18.8, 1.3) * 0.05 * k;
+        target.skiRR += wobble(t, sd + 21.4, 1.3) * 0.05 * k;
+        // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
+        const sv = THREE.MathUtils.clamp(this.spinVel, -8, 8);
+        const lag = THREE.MathUtils.clamp(-sv * 0.018, -0.14, 0.14);
+        target.skiYL -= lag; target.skiYR += lag;
+        target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.022, -0.14, 0.14);
+        target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.008, -0.05, 0.05);
+        target.headRoll = (target.headRoll || 0) + THREE.MathUtils.clamp(-sv * 0.015, -0.1, 0.1);
+        target.tuckLegs += Math.min(1, Math.abs(sv) / 6) * 0.08;
       }
       if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
