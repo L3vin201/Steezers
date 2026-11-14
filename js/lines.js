@@ -205,7 +205,8 @@ export const LINES = [
       kicker('k3', '11', 'Kicker L', 'L', 410, 12.5),
       kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
       // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
-      rail('r10', '13', 'Up Rail Drop', 565, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
+      // weiter links (8.5 statt 12.5): sonst springt man fast neben die Piste
+      rail('r10', '13', 'Up Rail Drop', 565, 22, 8.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
       // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
       // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
       kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
@@ -369,13 +370,15 @@ export const LINES = [
 
 // Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
 // sichtbar, im Live-Spiel noch versteckt
+// (auf der Park-Karte trotzdem zu sehen, aber gesperrt: "Coming soon")
+export const LOCKED_LINES = [];
 {
   const host = typeof location !== 'undefined' ? location.hostname : '';
   // Test-Link = jede Vercel-Vorschau (z. B. steezers-174jeq3a8-l3vin201.vercel.app),
   // aber nicht steezers.app und nicht die alte Live-Adresse steezersdev.vercel.app
   const test = !host || host === 'localhost' || host === '127.0.0.1'
     || (host.endsWith('.vercel.app') && host !== 'steezersdev.vercel.app');
-  if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LINES.splice(i, 1);
+  if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LOCKED_LINES.unshift(...LINES.splice(i, 1));
 }
 
 // Eigene Parks (Park Builder, Community): zur Laufzeit registriert
