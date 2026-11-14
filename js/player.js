@@ -2578,8 +2578,11 @@ export function applyOutfit(rig, o) {
 // Knie beugen (positiv), abd = abspreizen (+ = nach aussen), rot = Bein drehen
 // (+ = Knie nach aussen), yaw/roll/pitch = Lage des Ski (Spitze aussen, Kante, Spitze hoch)
 const LEG_KEYS = ['hip', 'knee', 'abd', 'rot', 'yaw', 'rollS', 'pitch'];
+// Jeder Ski einzeln (zusätzlich, ohne Grab): skiP = Spitze hoch (+) / runter,
+// skiR = Kante, skiY = Spitze aussen, foot = Fuss vor (+) / zurück (Schere)
+const SKI_KEYS = ['skiP', 'skiR', 'skiY', 'foot'];
 const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll',
-  'legDirect', ...LEG_KEYS.map((k) => k + 'L'), ...LEG_KEYS.map((k) => k + 'R')];
+  'legDirect', ...LEG_KEYS.map((k) => k + 'L'), ...LEG_KEYS.map((k) => k + 'R'), ...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
 // So weit lässt sich ein Knie im Skischuh beugen (rad, ~132°); bei Grabs
 // (Füsse unter den Hintern gezogen) bis ~152° – die Arme sind kurz, der Ski
 // muss zur Hand kommen
@@ -2588,7 +2591,8 @@ const KNEE_MAX_GRAB = 2.65;
 
 export function basePose() {
   return { crouch: 0.25, tuckLegs: 0, lean: 0.2, twist: 0, lsx: 0.35, lsz: -0.25, lel: 0.5, rsx: 0.35, rsz: 0.25, rel: 0.5, legBack: 0, skiSplay: 0, poleOff: 0, edge: 0, skiPitch: 0, cross: 0, stance: 0, roll: 0, legDiff: 0, headRoll: 0,
-    legDirect: 0, hipL: 0.4, kneeL: 0.8, abdL: 0, rotL: 0, yawL: 0, rollSL: 0, pitchL: 0, hipR: 0.4, kneeR: 0.8, abdR: 0, rotR: 0, yawR: 0, rollSR: 0, pitchR: 0 };
+    legDirect: 0, hipL: 0.4, kneeL: 0.8, abdL: 0, rotL: 0, yawL: 0, rollSL: 0, pitchL: 0, hipR: 0.4, kneeR: 0.8, abdR: 0, rotR: 0, yawR: 0, rollSR: 0, pitchR: 0,
+    skiPL: 0, skiRL: 0, skiYL: 0, footL: 0, skiPR: 0, skiRR: 0, skiYR: 0, footR: 0 };
 }
 
 /**
@@ -2773,6 +2777,10 @@ export function applyPose(rig, p) {
       hipX = lerp(hipX, p['hip' + key], dl);
       kneeX = lerp(kneeX, -Math.min(KNEE_MAX_GRAB, p['knee' + key]), dl);
     }
+    // Fuss vor/zurück (Schere): Oberschenkel vor, Knie gleich viel auf – der
+    // Unterschenkel behält seine Neigung, der Fuss rutscht nach vorne
+    const ft = p['foot' + key] || 0;
+    if (ft) { hipX += ft; kneeX = Math.min(0, kneeX + ft * 0.6); }
     leg.hip.rotation.x = hipX;
     leg.knee.rotation.x = kneeX;
     // Beine leicht gespreizt: die weite Hose klebt sonst zusammen
@@ -2792,9 +2800,9 @@ export function applyPose(rig, p) {
     // (hängt am Fussgelenk) immer mitgeht
     const qs = leg.qSki || (leg.qSki = new THREE.Quaternion());
     qs.setFromEuler(_eSki.set(
-      p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0),                              // − = Enden hoch (Tail Grab)
-      side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0),     // + yaw = Spitze aussen
-      p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0),          // Aufkanten
+      p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0) + (p['skiP' + key] || 0),     // − = Enden hoch (Tail Grab)
+      side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0) + side * (p['skiY' + key] || 0),   // + yaw = Spitze aussen
+      p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0) + (p['skiR' + key] || 0),              // Aufkanten
     ));
     setAnkle(leg);
     if (!leg.ski.userData.free) leg.ski.rotation.set(0, 0, 0);
@@ -4137,6 +4145,9 @@ export class Player {
       const pv = this._poseVel || (this._poseVel = {});
       pv.crouch = (pv.crouch || 0) + Math.min(5, 1.5 + Math.max(0, -this.vel.y) * 0.4);
       this._landWob = 0;
+      // Aufsetzen auf der Rail: Stärke für das Nachfedern der Ski (je schneller man fällt, desto mehr)
+      this._railLand = wasAir ? THREE.MathUtils.clamp(0.45 + Math.max(0, -this.vel.y) * 0.12, 0.45, 1) : 0.3;
+      this._railLandSide = Math.random() < 0.5 ? -1 : 1;
       this.events.push({ type: 'railOn', kind: r.kind, orient, spinIn });
       return true;
     }
@@ -4286,6 +4297,15 @@ export class Player {
       this.railSpeed = Math.max(0.6, this.railSpeed * Math.max(0.85, r.dir.dot(r.next.dir)));
       this.heading = Math.atan2(-r.next.dir.x, -r.next.dir.z);
       this.pos.copy(r.next.a).addScaledVector(r.next.dir, this.railS);
+      // gleiche Versätze wie oben (Box-Spur, Einrasten, Hüpfer) – sonst sitzt der
+      // Fahrer am Knick für ein Bild unten auf der Rail (Zucken mitten im Hüpfer)
+      const rn = r.next;
+      if (this.railOff) {
+        const nl = Math.hypot(rn.dir.x, rn.dir.z) || 1;
+        this.pos.x += (-rn.dir.z / nl) * this.railOff;
+        this.pos.z += (rn.dir.x / nl) * this.railOff;
+      }
+      this.pos.y += (this._railSnapY || 0) + (this.railHopY || 0);
     } else if (popOff) {
       this._leaveRail(T.railHop + T.popBase + T.popCharge * this.charge, true);
     } else if (this.railS >= r.len) {
@@ -4762,6 +4782,49 @@ export class Player {
       target.headRoll = -target.roll * 0.5;
       target.lean += wobble(rt, sd + 9.7, 0.8) * 0.06 * bal;
       target.crouch += wobble(rt, sd + 12.3, 1.6) * 0.04 * bal;
+      // --- Ski arbeiten einzeln (nicht starr parallel wie ein Brett)
+      {
+        const tube = this.rail && this.rail.kind === 'tube';
+        const sideL = this._railLandSide || 1;
+        // Aufsetzen: Spitzen tauchen ab und federn nach, links und rechts leicht versetzt
+        const land = (this._railLand || 0) * Math.exp(-rt * 5.5);
+        const osc = (ph) => Math.cos(rt * 15 + ph);
+        target.skiPL -= land * 0.13 * osc(0);
+        target.skiPR -= land * 0.13 * osc(0.9);
+        target.footL += land * 0.05 * sideL * osc(0.4);
+        target.footR -= land * 0.05 * sideL * osc(0.4);
+        target.skiRL += land * 0.07 * sideL * osc(1.3);
+        target.skiRR += land * 0.07 * sideL * osc(1.8);
+        // Balancieren: jeder Ski bewegt sich ein wenig selbst – Spitze, Kante,
+        // Fuss vor/zurück; auf der runden Tube kippen die Kanten mehr
+        const bk = bal;
+        const edgeW = tube ? 0.09 : 0.05;
+        const e0 = wobble(rt, sd + 21.1, 1.3) * edgeW;
+        target.skiRL += (e0 + wobble(rt, sd + 23.7, 2.1) * edgeW * 0.35) * bk;
+        target.skiRR += (e0 + wobble(rt, sd + 26.3, 2.1) * edgeW * 0.35) * bk;
+        target.skiPL += wobble(rt, sd + 29.9, 1.5) * 0.045 * bk;
+        target.skiPR += wobble(rt, sd + 31.4, 1.5) * 0.045 * bk;
+        const sc = wobble(rt, sd + 34.2, 0.9) * 0.045 * bk;
+        target.footL += sc; target.footR -= sc;
+        target.skiYL += wobble(rt, sd + 37.5, 1.1) * 0.025 * bk;
+        target.skiYR += wobble(rt, sd + 39.8, 1.1) * 0.025 * bk;
+        // Pop laden: ein Ski kippt nach hinten (Spitze hoch), der andere nach
+        // vorne, die Füsse verschieben sich gegeneinander – wie beim Abdrücken
+        const ch = ease(this.charge);
+        if (ch > 0) {
+          target.skiPL += ch * 0.17;
+          target.skiPR -= ch * 0.12;
+          target.footL += ch * 0.12;
+          target.footR -= ch * 0.09;
+          target.skiRL += ch * 0.04; target.skiRR -= ch * 0.04;
+        }
+        // Press: der vordere/hintere Ski geht etwas mehr mit als der andere
+        const pr = this.railPress || 0;
+        target.skiPL -= pr * 0.05;
+        target.skiPR -= pr * 0.02;
+        target.footL += pr * 0.04;
+        target.footR -= pr * 0.02;
+      }
       // Grab im Pop auf der Rail: gleiche Haltung wie in der Luft
       if (railHop && this.grab) this._grabPose(target);
     } else {
@@ -4963,6 +5026,14 @@ export class Player {
         sb.userData = { fx, fy };
         sb.value.x = Math.max(land + fx, butterPitch > 0 ? bendB : 0);
         sb.value.y = Math.max(land + fy, butterPitch < 0 ? bendB : 0);
+        if (this.state === 'rail') {
+          // Aufsetzen auf der Rail: die Ski liegen in der Mitte auf, Spitzen und
+          // Enden schwingen nach unten nach; ein Press biegt das belastete Ende
+          const rl = (this._railLand || 0) * Math.exp(-this.railTime * 5.5) * Math.max(0, Math.cos(this.railTime * 15 + (S === 'L' ? 0 : 0.9)));
+          const pr = this.railPress || 0;
+          sb.value.x = -0.06 * rl - Math.max(0, pr) * 0.035;
+          sb.value.y = -0.05 * rl - Math.max(0, -pr) * 0.035;
+        }
       }
     }
     // Ski nie im Schnee: in engen Mulden (Auslauf unter dem Kicker) oder nach
