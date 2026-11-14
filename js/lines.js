@@ -269,10 +269,10 @@ export const LINES = [
     ],
   },
   {
-    // Slopestyle durchs Dorf (Plan des Besitzers): Drop-in oben, Jibs am
-    // Dorfrand (drei Spuren), dann mitten durchs Dorf (Treppen-Rail,
-    // Terrassen-Tube, Gap über die Dorfstrasse), Steilkurve raus, drei
-    // Kicker-Paare (links kleiner, rechts grösser), Ziel-Arena unten.
+    // Slopestyle-Contest an einem Snow-Festival (Plan des Besitzers): Drop-in,
+    // Jibs in drei Spuren, Treppen-Rail, Terrassen-Tube, Rainbow, Gap über
+    // den Festival-Weg, Steilkurve, drei Kicker-Paare (links kleiner, rechts
+    // grösser). Daneben Bühne, Truss-Tore, Zelte, Food-Trucks, Riesenrad.
     id: 'edelweiss',
     photo: 'assets/parks/edelweiss.jpg',
     num: '03',
@@ -281,11 +281,13 @@ export const LINES = [
     style: 'Slopestyle',
     level: 'Medium',
     alt: 1850,
-    desc: 'Slopestyle through a ski village on a bluebird day: drop in, pick a jib at the edge of the village, ride a stair rail, a terrace tube and a gap over the village road, carve the bank out of town and finish with three pairs of kickers.',
+    desc: 'Slopestyle at a snow festival on a bluebird day: drop in, pick your jib, ride a stair rail, a terrace tube and a gap over the festival path, carve the bank past the main stage and finish with three pairs of kickers.',
     width: 22,
     slope: 0.2,
     curve: [[16, 820, 0.4]],
     sides: 'trees',
+    treeDensity: 2.2,   // dichtere Baumgruppen, näher an der Piste: nichts wirkt leer
+    treeNear: 4,
     lift: 1,
     finish: 1180,
     end: 1270,
@@ -294,10 +296,18 @@ export const LINES = [
     // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
     wide: [[95, 210, 16, 12], [660, 1090, 18.5, 14]],
     // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
-    // (das ganze Dorf entlang der Strecke, auch bei den Kickern – Wunsch des Besitzers)
-    street: { from: 120, to: 1115, step: 18, lights: [205, 300, 395, 505, 640, 790, 930, 1070], roads: [478] },
-    // Contest-Stimmung bei den Kickern: Absperrung, Fahnen, Zuschauer mit Zelten
-    contest: { from: 650, to: 1150, crowds: [760, 900, 1040] },
+    // Snow-Festival neben der Piste (Wunsch des Besitzers: Piste bleibt Piste, aber nichts wirkt leer)
+    festival: {
+      arches: [92, 255, 445, 640, 1120],          // Truss-Tore über der Piste
+      stage: 340,                                  // Hauptbühne (Seite ohne Lift) mit Publikum
+      speakers: [175, 300, 560, 780, 920, 1060],   // Lautsprechertürme am Rand
+      camps: [[150, -1], [215, 1], [385, 1], [520, -1], [610, 1], [700, -1], [790, 1], [835, -1], [930, 1], [975, -1], [1080, 1]],   // Zelte + Food-Truck
+      booths: [745, 1010],                         // kleine DJ-Bühnen bei den Kickern
+      paths: [478],                                // Festival-Weg quer über die Piste (Gap)
+      wheel: 880,                                  // Riesenrad im Hintergrund
+    },
+    // Absperrung, Fahnen und Zuschauer an den Kickern
+    contest: { from: 95, to: 1150, crowds: [760, 900, 1040] },
     features: [
       // --- 1: Dorfrand, drei Spuren: Down Rail von der Erhöhung, flache Box, A-Frame
       deck('e1', 128, 4, -9.5, { height: 1.5, width: 4, sharp: true, noFence: true, ramp: 8 }),

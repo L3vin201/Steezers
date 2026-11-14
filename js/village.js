@@ -902,6 +902,216 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
   }
   if (LINE.contest) buildContest();
 
+  // --- Snow-Festival neben der Piste (LINE.festival) ----------------------------
+  // Die Piste bleibt Piste (Absperrung, Rillen); daneben: Truss-Tore über der
+  // Piste, Bühne mit Publikum, Lautsprechertürme, Zelte und Food-Trucks,
+  // Festival-Weg quer über die Piste, Riesenrad im Hintergrund.
+  function buildFestival() {
+    const F = LINE.festival;
+    const UPv = new THREE.Vector3(0, 1, 0);
+    const jackets = ['red', 'blue', 'yellow', 'orange', 'green', 'accent', 'white'];
+    // Balken zwischen zwei Weltpunkten (für Truss, Masten, Speichen)
+    const beam = (mat, a, b, t = 0.06) => {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const len = dir.length();
+      if (len < 1e-3) return;
+      const g = new THREE.BoxGeometry(t, t, len);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize())));
+      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      g.deleteAttribute('uv');
+      parts[mat].push(g.toNonIndexed());
+    };
+    // Truss (Alu-Gitterträger): vier Gurte, Sprossen und Diagonalen
+    const truss = (a, b, w = 0.42) => {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const len = dir.length();
+      dir.normalize();
+      const s1 = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3().crossVectors(dir, UPv).normalize();
+      const s2 = new THREE.Vector3().crossVectors(s1, dir).normalize();
+      const c = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([p, q]) => s1.clone().multiplyScalar(p * w / 2).addScaledVector(s2, q * w / 2));
+      for (const o of c) beam('steel', a.clone().add(o), b.clone().add(o), 0.05);
+      const n = Math.max(1, Math.round(len / 0.9));
+      for (let i = 0; i <= n; i++) {
+        const p = a.clone().addScaledVector(dir, (len * i) / n);
+        for (let k = 0; k < 4; k++) beam('steel', p.clone().add(c[k]), p.clone().add(c[(k + 1) % 4]), 0.03);
+        if (i < n) {
+          const q = a.clone().addScaledVector(dir, (len * (i + 1)) / n);
+          for (let k = 0; k < 4; k++) beam('steel', p.clone().add(c[k]), q.clone().add(c[(k + 1) % 4]), 0.025);
+        }
+      }
+    };
+    const P = (d, u, h) => { const x = at(d, u); return new THREE.Vector3(x, heightAt(x, d) + h, -d); };
+    const person = (x, y, z) => {
+      const hgt = 0.85 + r() * 0.2;
+      const W = obj(0, 0, 0, 0);
+      put(W, jackets[Math.floor(r() * jackets.length)], new THREE.CapsuleGeometry(0.22, 0.5 * hgt, 3, 8), x, y + 0.55 * hgt + 0.2, z);
+      put(W, 'plaster', new THREE.SphereGeometry(0.15, 8, 6), x, y + 1.25 * hgt + 0.2, z);
+      put(W, jackets[Math.floor(r() * jackets.length)], new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), x, y + 1.3 * hgt + 0.2, z);
+      if (r() < 0.35) put(W, jackets[Math.floor(r() * jackets.length)], new THREE.CapsuleGeometry(0.06, 0.45, 2, 6), x + (r() < 0.5 ? -0.22 : 0.22), y + 1.45 * hgt + 0.2, z);
+    };
+    const crowd = (d0, d1, u0, u1, n) => {
+      for (let i = 0; i < n; i++) {
+        const d = d0 + r() * (d1 - d0);
+        const u = u0 + r() * (u1 - u0);
+        const x = at(d, u);
+        person(x, heightAt(x, d), -d);
+      }
+    };
+    const lift1 = LINE.lift >= 0 ? 1 : -1;
+    const free = -lift1;                              // Seite ohne Lift: dort steht das Grosse
+
+    // 1) Truss-Tore über der Piste: Türme, Querträger, Banner, Scheinwerfer
+    for (const d of F.arches || []) {
+      const e = edge(d) + 1.6;
+      const H = 8.5;
+      const aL = P(d, -e, -0.3), aR = P(d, e, -0.3);
+      const top = Math.max(aL.y, aR.y) + H;
+      const tL = new THREE.Vector3(aL.x, top, aL.z), tR = new THREE.Vector3(aR.x, top, aR.z);
+      truss(aL, tL);
+      truss(aR, tR);
+      truss(tL, tR);
+      for (const t of [aL, aR]) box(obj(0, 0, 0, 0), 'dark', 1.2, 0.3, 1.2, t.x, t.y + 0.45, t.z);   // Ballast-Füsse
+      // Banner unter dem Querträger
+      const mid = tL.clone().lerp(tR, 0.5);
+      const bw = tL.distanceTo(tR) * 0.62;
+      const yaw = Math.atan2(tR.x - tL.x, tR.z - tL.z) - Math.PI / 2;
+      const bf = obj(mid.x, 0, mid.z, yaw);
+      box(bf, 'accent', bw, 1.3, 0.08, 0, top - 1.1, 0);
+      box(bf, 'white', bw * 0.9, 0.18, 0.1, 0, top - 1.1, 0);
+      // Scheinwerfer hängen am Träger
+      for (let i = 0; i < 6; i++) {
+        const p = tL.clone().lerp(tR, 0.1 + i * 0.16);
+        box(obj(0, 0, 0, 0), 'dark', 0.35, 0.45, 0.35, p.x, p.y - 0.5, p.z);
+      }
+    }
+
+    // 2) Hauptbühne neben der Piste (Seite ohne Lift), Publikum davor
+    if (F.stage) {
+      const d = F.stage;
+      const u = free * (edge(d) + 15);
+      const x = at(d, u);
+      const yaw = faceCenter(x, d);
+      const s = site(x, d, 20, 12, yaw);
+      const f = obj(x, 0, -d, yaw);
+      const y = s.y;
+      box(f, 'dark', 20, Math.max(1.4, y - s.lo + 1.4), 12, 0, y - (y - s.lo) / 2 + 0.7, 0);    // Podest
+      box(f, 'woodDark', 19.6, 0.1, 11.6, 0, y + 1.42, 0);                                          // Bühnenboden
+      box(f, 'dark', 20, 8, 0.4, 0, y + 1.4 + 4, -5.8);                                             // Rückwand
+      box(f, 'accent', 12, 4.2, 0.12, 0, y + 1.4 + 4.6, -5.55);                                     // LED-Wand
+      box(f, 'white', 10, 0.5, 0.14, 0, y + 1.4 + 7.2, -5.5);
+      // Dach: Truss-Rahmen auf vier Türmen
+      const corners = [[-10, -6], [10, -6], [10, 6], [-10, 6]].map(([lx, lz]) => new THREE.Vector3(lx, 0, lz).applyMatrix4(f));
+      const H = y + 11;
+      for (const c of corners) truss(new THREE.Vector3(c.x, y + 1.4, c.z), new THREE.Vector3(c.x, H, c.z));
+      for (let i = 0; i < 4; i++) truss(new THREE.Vector3(corners[i].x, H, corners[i].z), new THREE.Vector3(corners[(i + 1) % 4].x, H, corners[(i + 1) % 4].z));
+      box(f, 'white', 21, 0.25, 13, 0, H + 0.6, 0, 0.06, 0, 0);
+      box(f, 'snow', 20.6, 0.15, 12.6, 0, H + 0.78, 0, 0.06, 0, 0);
+      // Boxen-Türme links und rechts der Bühne, DJ-Pult
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k < 4; k++) box(f, 'dark', 1.6, 1.3, 1.4, sx * 11.6, y + 0.65 + k * 1.32, 3);
+        box(f, 'steel', 0.08, 0.08, 1.45, sx * 11.6, y + 5.9, 3);
+      }
+      box(f, 'dark', 3.2, 1.1, 1.2, 0, y + 1.95, 2);
+      box(f, 'red', 3.3, 0.12, 1.3, 0, y + 2.55, 2);
+      // Lichtstrahler am Dach
+      for (let i = 0; i < 8; i++) box(f, 'dark', 0.4, 0.5, 0.4, -8.75 + i * 2.5, H - 0.6, 5.6);
+      // Publikum zwischen Bühne und Piste
+      crowd(d - 9, d + 9, free * (edge(d) + 3), free * (edge(d) + 8.5), 70);
+    }
+
+    // 2b) Kleine DJ-Bühnen (Truss-Dach, Pult, Boxen) mit Publikum
+    for (const d of F.booths || []) {
+      const x = at(d, free * (edge(d) + 9));
+      const yaw = faceCenter(x, d);
+      const s2 = site(x, d, 9, 6, yaw);
+      const f = obj(x, 0, -d, yaw);
+      const y = s2.y;
+      box(f, 'dark', 9, Math.max(1, y - s2.lo + 1), 6, 0, y - (y - s2.lo) / 2 + 0.5, 0);
+      box(f, 'woodDark', 8.8, 0.08, 5.8, 0, y + 1.02, 0);
+      box(f, 'accent', 7, 2.6, 0.12, 0, y + 1 + 2.4, -2.8);
+      const cs = [[-4.3, -2.8], [4.3, -2.8], [4.3, 2.8], [-4.3, 2.8]].map(([lx, lz]) => new THREE.Vector3(lx, 0, lz).applyMatrix4(f));
+      const H = y + 6.5;
+      for (const c of cs) truss(new THREE.Vector3(c.x, y + 1, c.z), new THREE.Vector3(c.x, H, c.z), 0.32);
+      for (let i = 0; i < 4; i++) truss(new THREE.Vector3(cs[i].x, H, cs[i].z), new THREE.Vector3(cs[(i + 1) % 4].x, H, cs[(i + 1) % 4].z), 0.32);
+      box(f, 'dark', 2.6, 1.0, 1, 0, y + 1.5, 0.8);
+      for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) box(f, 'dark', 1.2, 1.1, 1, sx * 5.3, y + 0.55 + k * 1.12, 1.6);
+      for (let i = 0; i < 4; i++) box(f, 'dark', 0.35, 0.45, 0.35, -3 + i * 2, H - 0.5, 2.8);
+      crowd(d - 6, d + 6, free * (edge(d) + 2.5), free * (edge(d) + 5.5), 30);
+    }
+
+    // 3) Lautsprechertürme am Pistenrand (Truss mit Boxen oben)
+    for (const d of F.speakers || []) {
+      for (const sd of [-1, 1]) {
+        const a = P(d + (sd > 0 ? 9 : 0), sd * (edge(d) + 2.6), -0.3);
+        const top = a.clone(); top.y += 6.5;
+        truss(a, top, 0.36);
+        const sf = obj(a.x, 0, a.z, faceCenter(a.x, d));
+        box(sf, 'dark', 1.1, 1.6, 0.9, 0, top.y + 0.2, 0.2);
+        box(sf, 'dark', 1.0, 1.2, 0.85, 0, top.y - 1.3, 0.25, -0.2, 0, 0);
+        box(sf, 'dark', 1.4, 0.3, 1.4, 0, a.y + 0.45, 0);
+      }
+    }
+
+    // 4) Zelte und Food-Trucks in Gruppen neben der Piste
+    for (const [d, sd] of F.camps || []) {
+      for (let i = 0; i < 3; i++) {
+        const dd = d + i * 7 + (r() - 0.5) * 2;
+        const xt = at(dd, sd * (edge(dd) + 7 + r() * 3));
+        if (lift && lift.near && lift.near(xt, dd, 5)) continue;   // nicht in die Liftschneise
+        const yt = heightAt(xt, dd);
+        const tf = obj(xt, 0, -dd, faceCenter(xt, dd) + (r() - 0.5) * 0.3);
+        if (i === 1) {
+          // Food-Truck mit Klappe und Theke
+          box(tf, ['yellow', 'red', 'blue'][Math.floor(r() * 3)], 5.5, 2.6, 2.4, 0, yt + 1.6, 0);
+          box(tf, 'window', 2.6, 0.9, 0.06, 0.4, yt + 2.0, 1.22);
+          box(tf, 'white', 3, 0.08, 1.0, 0.4, yt + 2.75, 1.6, -0.3, 0, 0);
+          for (const sx of [-1.8, 1.8]) for (const sz of [-1.2, 1.2]) put(tf, 'dark', new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10), sx, yt + 0.4, sz, Math.PI / 2, 0, 0);
+          table(tf, -1, yt, 4, null);
+          table(tf, 2.5, yt, 4.5, null);
+        } else {
+          // Pop-up-Zelt mit Tisch
+          for (const [lx, lz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) box(tf, 'steel', 0.06, 2.3, 0.06, lx, yt + 1.15, lz);
+          const m = ['red', 'accent', 'orange', 'green'][Math.floor(r() * 4)];
+          put(tf, m, new THREE.ConeGeometry(2.3, 0.9, 4), 0, yt + 2.75, 0, 0, Math.PI / 4, 0);
+          box(tf, m, 3.05, 0.32, 0.04, 0, yt + 2.15, 1.52);
+          table(tf, 0, yt, 0, null);
+        }
+      }
+      crowd(d - 2, d + 16, sd * (edge(d) + 3), sd * (edge(d) + 11), 14);
+    }
+
+    // 5) Festival-Weg quer über die Piste, Besucher warten an beiden Seiten
+    for (const d of F.paths || []) {
+      const ext = edge(d) + 16;
+      const W = obj(0, 0, 0, 0);
+      for (let u = -ext; u <= ext; u += 3) {
+        const x = at(d, u);
+        box(W, 'track', 3.05, 0.06, 4.2, x, heightAt(x, d) + 0.03, -d);
+      }
+      for (const sd of [-1, 1]) crowd(d - 3, d + 3, sd * (edge(d) + 2.5), sd * (edge(d) + 14), 26);
+    }
+
+    // 6) Riesenrad im Hintergrund
+    if (F.wheel) {
+      const d = F.wheel;
+      const x = at(d, free * (edge(d) + 30));
+      const y = heightAt(x, d);
+      const R = 14;
+      const c = new THREE.Vector3(x, y + R + 3, -d);
+      const f = obj(x, 0, -d, faceCenter(x, d) + Math.PI / 2);
+      put(f, 'white', new THREE.TorusGeometry(R, 0.22, 6, 48), 0, c.y, 0.7);
+      put(f, 'white', new THREE.TorusGeometry(R, 0.22, 6, 48), 0, c.y, -0.7);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        for (const z of [0.7, -0.7]) beam('steel', new THREE.Vector3(0, c.y, z).applyMatrix4(f), new THREE.Vector3(Math.cos(a) * R, c.y + Math.sin(a) * R, z).applyMatrix4(f), 0.12);
+        const gp = new THREE.Vector3(Math.cos(a) * R, c.y + Math.sin(a) * R - 1.3, 0).applyMatrix4(f);
+        box(obj(gp.x, 0, gp.z, faceCenter(x, d)), jackets[i % jackets.length], 1.4, 1.3, 1.4, 0, gp.y, 0);
+      }
+      for (const z of [2.6, -2.6]) for (const sx of [-1, 1]) beam('steel', new THREE.Vector3(sx * 6, y, z).applyMatrix4(f), new THREE.Vector3(0, c.y, z * 0.3).applyMatrix4(f), 0.3);
+    }
+  }
+  if (LINE.festival) buildFestival();
+
   // --- Zusammenführen ---------------------------------------------------------
   for (const [k, list] of Object.entries(parts)) {
     if (!list.length) continue;

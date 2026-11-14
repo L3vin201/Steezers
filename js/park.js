@@ -237,7 +237,8 @@ export function setLine(def) {
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
-    street: def.street || null, contest: def.contest || null,
+    street: def.street || null, contest: def.contest || null, festival: def.festival || null,
+    treeDensity: def.treeDensity || 1, treeNear: def.treeNear ?? null,
     corduroy: def.corduroy !== false,
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -2331,8 +2332,9 @@ function buildTrees(mats, max, lift) {
   const tint = new THREE.Color();
   const style = LINE.sides;
   const forest = style === 'forest';
-  const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = forest ? 2.8 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
+  // LINE.treeDensity / treeNear: mehr Baumgruppen bzw. näher an der Piste (z. B. Festival-Run)
+  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1));
+  const near = LINE.treeNear ?? (forest ? 2.8 : style === 'trees' ? 6 : 14);             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
   const okAt = (x, d, island = false) => {
