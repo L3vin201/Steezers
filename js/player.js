@@ -3287,7 +3287,10 @@ export class Player {
     }
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
     const k = tuck ? T.tuckDrag : T.drag;
-    const resist = (T.snowFriction * g * n.y + k * speed * speed) * dt;
+    // langsam: etwas weniger Reibung (zügiger anfahren), ab ~12 m/s wie gehabt –
+    // Endtempo und Kicker-Anfahrt bleiben gleich
+    const fric = T.snowFriction * (0.8 + 0.2 * Math.min(1, speed / 12));
+    const resist = (fric * g * n.y + k * speed * speed) * dt;
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
     // --- Bremsen: Ski quer stellen
