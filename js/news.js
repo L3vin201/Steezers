@@ -44,6 +44,18 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-14-rails',
+    date: '2026-11-14',
+    title: 'Better rails and tubes',
+    text: 'Jibbing looks and feels a lot more real.',
+    changed: [
+      'Your skis now move on their own on rails and tubes – they flex when you land, work for balance and shift when you load a pop or spin',
+      'Smoother lock-on when you land on a rail',
+      'Skis spread a little when you pop',
+      'Riding switch stays upright, even when you go for speed',
+    ],
+  },
+  {
     id: 'u-2026-11-14-jib-line',
     date: '2026-11-14',
     title: 'New jib line in Timberline',
@@ -213,6 +225,12 @@ export const UPDATES = [
 ];
 
 export const FIXES = [
+  {
+    date: '2026-11-14',
+    items: [
+      'Fixed a jitter when hopping over a kink on a rail',
+    ],
+  },
   {
     date: '2026-11-13',
     items: [
