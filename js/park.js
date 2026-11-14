@@ -1930,7 +1930,9 @@ function jibStep(f, mats, d0, h) {
     segs: f.launch ? 14 : 8,
     profileFn: (t) => stepTop(f, S, d0 - S.gap - S.len, t),   // auf einer Erhöhung: wächst aus der Auffahrt
     colorFn: () => FEATURE_SNOW,
-    sideSlope: SIDE_SLOPE,
+    // auf Erhöhungen: steile, gekantete Seiten (nicht so breit, Wunsch des Besitzers)
+    sideSlope: f.padH ? 0.2 : SIDE_SLOPE,
+    sharp: !!f.padH,
   }), mats.shaped);
   step.castShadow = true;
   step.receiveShadow = true;
