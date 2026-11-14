@@ -40,14 +40,14 @@ export function buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   // warmem Licht – keine bunten Farben (Wunsch des Besitzers)
   const D = THREE.DoubleSide;
   const M = {
-    wall: new THREE.MeshStandardMaterial({ color: 0x8d9094, roughness: 0.9, side: D }),      // Sichtbeton
+    wall: new THREE.MeshStandardMaterial({ color: 0xa4a7ab, roughness: 0.9, side: D }),      // Sichtbeton
     panel: new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.8, side: D }),     // dunkle Wandfläche
     steel: new THREE.MeshStandardMaterial({ color: 0x2c3136, roughness: 0.45, metalness: 0.6 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.6, metalness: 0.3 }),
     floor: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.8, side: D }),
     shop: new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.15, metalness: 0.5, emissive: 0xffbf7a, emissiveIntensity: 0.55, side: D }),
     shopDim: new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.15, metalness: 0.6, emissive: 0xffc890, emissiveIntensity: 0.22, side: D }),
-    light: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd6a0).multiplyScalar(2.4) }),
+    light: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2bc).multiplyScalar(3.2) }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.14, side: D, depthWrite: false }),
     rail: new THREE.MeshStandardMaterial({ color: 0xb7c8d4, roughness: 0.05, transparent: true, opacity: 0.3, side: D, depthWrite: false }),
     wood: new THREE.MeshStandardMaterial({ color: 0x6f4c34, roughness: 0.75, side: D }),
@@ -262,9 +262,9 @@ export function buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   for (let d = from; d <= to; d += BAY) {
     for (let i = 0; i < ARC; i++) beam('steel', arcPt(d, i), arcPt(d, i + 1), 0.5, 0.8);
     // Lichtband am Bogen
-    for (let i = 2; i < ARC - 1; i += 2) {
+    for (let i = 1; i < ARC; i++) {
       const p = arcPt(d, i);
-      boxAt('light', 1.6, 0.12, 0.5, p.x, p.y - 0.55, p.z);
+      boxAt('light', 2.6, 0.14, 0.7, p.x, p.y - 0.6, p.z);
     }
     if (d + BAY > to) break;
     for (let i = 0; i <= ARC; i++) beam('steel', arcPt(d, i), arcPt(d + BAY, i), 0.18, 0.18);
