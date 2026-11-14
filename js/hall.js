@@ -47,7 +47,7 @@ export function buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     floor: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.8, side: D }),
     shop: new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.15, metalness: 0.5, emissive: 0xffbf7a, emissiveIntensity: 0.55, side: D }),
     shopDim: new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.15, metalness: 0.6, emissive: 0xffc890, emissiveIntensity: 0.22, side: D }),
-    light: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2bc).multiplyScalar(3.2) }),
+    light: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2bc).multiplyScalar(2.6) }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.14, side: D, depthWrite: false }),
     rail: new THREE.MeshStandardMaterial({ color: 0xb7c8d4, roughness: 0.05, transparent: true, opacity: 0.3, side: D, depthWrite: false }),
     wood: new THREE.MeshStandardMaterial({ color: 0x6f4c34, roughness: 0.75, side: D }),

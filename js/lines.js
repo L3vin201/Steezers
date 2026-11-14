@@ -74,10 +74,10 @@ Object.defineProperty(MOODS, 'hall', {
     label: 'Hall',
     // Abenddämmerung draussen (durchs Glasdach), drinnen hell beleuchtet und warm
     sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
-    sun: { dir: [-25, 50, 30], color: 0xffd2a8, intensity: 2.0 },      // Hallenbeleuchtung von oben (wirft Schatten)
-    hemi: { sky: 0xd8dceb, ground: 0x8d8a94, intensity: 1.55 },        // helles Streulicht von Wänden und Decke
+    sun: { dir: [-25, 50, 30], color: 0xffd2a8, intensity: 1.6 },      // Hallenbeleuchtung von oben (wirft Schatten)
+    hemi: { sky: 0xc9cede, ground: 0x7a7782, intensity: 1.15 },        // helles Streulicht von Wänden und Decke
     fog: { color: 0x6a6670, near: 160, far: 700 },
-    exposure: 1.35,
+    exposure: 1.18,
     noSnow: true,
     ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
   },
@@ -148,7 +148,7 @@ export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 1.9 };   // rich
 // Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
 const PAD_D = 762;   // genug Abstand zur Landung des XXL-Kickers
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
-const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, kick: true, kickW: 2.5, kickLen: 4.5, kickAt: 4, lipUp: 0.6, backLand: true };   // Kicker in der Auffahrt (Mitte), daneben normal auffahren
+const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };   // normale Auffahrt; jeder Jib hat seinen eigenen Step oben auf der Erhöhung
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -208,18 +208,18 @@ export const LINES = [
       // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
       // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
       kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
-      // In der Auffahrt jeder Erhöhung sitzt ein Kicker (Mitte), die Jibs beginnen 4.5 m hinter der Oberkante
+      // Jeder Jib hat seinen eigenen Step-Absprung oben auf der Erhöhung (wie bei der Doppel-Rail in Glasshouse)
       // links: Tube: flach, Knick mit Lücke, dann runter (bleibt über der Erhöhung)
       deck('p1', PAD_D, 34, -8.5, PAD),
-      tube('t2', '15', 'Kink Gap Tube', PAD_D + 4.5, 27, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H, noStep: true,
+      tube('t2', '15', 'Kink Gap Tube', PAD_D + 4.5, 27, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H,
         profile: [[0, PAD_H + 1.25], [0.448, PAD_H + 1.25], [0.552, PAD_H + 0.95], [1, PAD_H + 0.55]] }),
       // Mitte: Regenbogen-Rail, ganz auf der Erhöhung
       deck('p2', PAD_D, 31, 0, PAD),
-      rail('r11', '16', 'Rainbow Rail', PAD_D + 4.5, 24, 0, { ...MEGA_FAT, padH: PAD_H, noStep: true,
+      rail('r11', '16', 'Rainbow Rail', PAD_D + 4.5, 24, 0, { ...MEGA_FAT, padH: PAD_H,
         profile: [[0, PAD_H + 1.0], [0.15, PAD_H + 1.45], [0.3, PAD_H + 1.78], [0.5, PAD_H + 1.92], [0.7, PAD_H + 1.78], [0.85, PAD_H + 1.45], [1, PAD_H + 1.0]] }),
       // rechts: Rail mit Lücke, das zweite Stück liegt tiefer (beide auf der Erhöhung)
       deck('p3', PAD_D, 34, 8.5, PAD),
-      rail('r12', '17', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H, noStep: true,
+      rail('r12', '17', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
         profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
       // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
       kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
@@ -316,16 +316,16 @@ export const LINES = [
     hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- 1: Jib-Garten, drei Spuren: lange Mega Rail auf Erhöhung, Down-Flat-Down, Rainbow
-      deck('e1', 118, 30, -11, { height: 2.0, width: 4.4, sharp: true, noFence: true, ramp: 12, kick: true, kickAt: 3.5, lipUp: 0.6, backLand: true }),
-      rail('r1', '01', 'Mega Rail', 122.5, 26, -11, { ...MEGA_FAT, padH: 2.0, noStep: true, profile: [[0, 2.0 + 1.1], [1, 2.0 + 0.85]] }),
+      deck('e1', 118, 30, -11, { height: 2.0, width: 4.4, sharp: true, noFence: true, ramp: 12, backLand: true }),
+      rail('r1', '01', 'Mega Rail', 122.5, 26, -11, { ...MEGA_FAT, padH: 2.0, profile: [[0, 2.0 + 1.1], [1, 2.0 + 0.85]] }),
       rail('r2', '02', 'Down Flat Down', 128, 22, 0, { ...FAT, profile: DOWN_FLAT_DOWN }),
       rail('r3', '03', 'Rainbow', 126, 16, 11, { ...FAT, profile: ROUND }),
       // Gap-Transfer: von A (höher) über die Lücke auf B (tiefer)
       rail('r9', '04', 'Gap Transfer A', 196, 13, 0, { ...FAT, height: 1.1 }),
       rail('r10', '05', 'Gap Transfer B', 212.5, 15, 0, { ...FAT, height: 0.75, noStep: true }),
       // --- 2: Treppen-Rail (Erhöhung mit Absprung, Handlauf neben einer Holztreppe) und lange C-Rail
-      deck('e2', 262, 3, -5, { height: 1.6, width: 4.4, sharp: true, noFence: true, ramp: 10, kick: true, kickAt: 3, kickLen: 4, lipUp: 0.5, backLand: true }),
-      rail('r4', '06', 'Stair Rail', 266.5, 16, -5, { ...FAT, padH: 1.6, noStep: true, stairs: true,
+      deck('e2', 262, 3, -5, { height: 1.6, width: 4.4, sharp: true, noFence: true, ramp: 10, backLand: true }),
+      rail('r4', '06', 'Stair Rail', 266.5, 16, -5, { ...FAT, padH: 1.6, stairs: true,
         profile: [[0, 1.6 + 0.9], [0.2, 1.6 + 0.75], [1, 0.75]] }),
       rail('r5', '07', 'C-Rail', 248, 22, 6, { ...FAT, height: 0.6, bend: 2.4, noStep: true }),   // tief, ohne Rampe: man erwischt sie vom Boden, solange sie noch gerade läuft
       // --- 3: Terrassen-Tube, Kinked Rail, Down Rail von der Erhöhung, lange Mega Kink
@@ -343,8 +343,8 @@ export const LINES = [
       // --- Steilkurve
       bank('bk1', 545, 50, 'auto', 3),
       // --- 5: grosse Erhöhung mit Kicker in der Auffahrt und Mega Rainbow
-      deck('e5', 600, 30, 0, { height: 2.7, width: 4.8, sharp: true, noFence: true, ramp: 15, kick: true, kickAt: 4, lipUp: 0.6, backLand: true }),
-      rail('r11', '14', 'Mega Rainbow', 604.5, 24, 0, { ...MEGA_FAT, padH: 2.7, noStep: true,
+      deck('e5', 600, 30, 0, { height: 2.7, width: 4.8, sharp: true, noFence: true, ramp: 15, backLand: true }),
+      rail('r11', '14', 'Mega Rainbow', 604.5, 24, 0, { ...MEGA_FAT, padH: 2.7,
         profile: [[0, 2.7 + 1.0], [0.15, 2.7 + 1.4], [0.3, 2.7 + 1.68], [0.5, 2.7 + 1.8], [0.7, 2.7 + 1.68], [0.85, 2.7 + 1.4], [1, 2.7 + 1.0]] }),
       // --- 6: drei Kicker-Paare (links kleiner, rechts grösser)
       kicker('k1', '15', 'Kicker M', 'M', 720, -8.5),
