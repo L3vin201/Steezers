@@ -74,10 +74,10 @@ Object.defineProperty(MOODS, 'hall', {
     label: 'Hall',
     // Abenddämmerung draussen (durchs Glasdach), drinnen hell beleuchtet und warm
     sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
-    sun: { dir: [-25, 50, 30], color: 0xffd2a8, intensity: 1.6 },      // Hallenbeleuchtung von oben (wirft Schatten)
-    hemi: { sky: 0xc9cede, ground: 0x7a7782, intensity: 1.15 },        // helles Streulicht von Wänden und Decke
+    sun: { dir: [-25, 50, 30], color: 0xffd2a8, intensity: 1.35 },      // Hallenbeleuchtung von oben (wirft Schatten)
+    hemi: { sky: 0xc9cede, ground: 0x7a7782, intensity: 0.95 },        // helles Streulicht von Wänden und Decke
     fog: { color: 0x6a6670, near: 160, far: 700 },
-    exposure: 1.18,
+    exposure: 1.05,
     noSnow: true,
     ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
   },

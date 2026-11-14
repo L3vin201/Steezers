@@ -1895,7 +1895,17 @@ function padBase(f, d) {
 }
 function stepShape(f, h) {
   const L = f.launch;
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4, h: h - 0.12 - (f.padH || 0), pow: 1.4 };
+  // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4) : 0), h: h - 0.12 - (f.padH || 0), pow: 1.4 };
+}
+/** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
+function stepTop(f, S, d0s, t) {
+  if (!f.padH) return S.h * Math.pow(t, S.pow);
+  const d = d0s + t * S.len;
+  const x = centerX(d) + f.x;
+  const surf = Math.max(0, heightAt(x, d) - baseHeight(d));
+  const lip = f.padH + S.h;
+  return surf + (lip - surf) * Math.pow(t, S.pow);
 }
 function jibStep(f, mats, d0, h) {
   const S = stepShape(f, h);
@@ -1905,7 +1915,7 @@ function jibStep(f, mats, d0, h) {
     width: f.launch ? 3.2 : 2.4,
     x: (d) => centerX(d) + f.x,
     segs: f.launch ? 14 : 8,
-    profileFn: (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow),   // auf einer Erhöhung: Kicker steht oben drauf
+    profileFn: (t) => stepTop(f, S, d0 - S.gap - S.len, t),   // auf einer Erhöhung: wächst aus der Auffahrt
     colorFn: () => FEATURE_SNOW,
     sideSlope: SIDE_SLOPE,
   }), mats.shaped);
@@ -2124,7 +2134,7 @@ function buildRail(f, mats) {
       group.add(step);
       colliders.push(step);
       const S = stepShape(f, piece[0].h);
-      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow));
+      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => stepTop(f, S, d0 - S.gap - S.len, t));
     }
     // seitlicher Fangbereich: die Füsse müssen wirklich über der Rail sein
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.72 : 0.6, 0, k));
