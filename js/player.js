@@ -4909,7 +4909,7 @@ export class Player {
         target.rsz += (0.18 + Math.abs(wobble(t, sd + 5.9, 0.8)) * 0.4 * big) * k;
         target.lel += wobble(t, sd + 11.2, 1.3) * 0.25 * k;
         target.rel += wobble(t, sd + 13.7, 1.3) * 0.25 * k;
-        target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 1.1) * 0.07 * k;
+        target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 1.1) * 0.025 * k;
         target.tuckLegs += wobble(t, sd + 19.9, 0.9) * 0.12 * k;
         target.roll = (target.roll || 0) + wobble(t, sd + 23.3, 0.9) * 0.1 * k;
         target.lean += wobble(t, sd + 29.1, 0.7) * 0.1 * k;
@@ -5007,9 +5007,13 @@ export class Player {
         const lag = THREE.MathUtils.clamp(-sv * 0.018, -0.14, 0.14);
         target.skiYL -= lag; target.skiYR += lag;
         target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.012, -0.08, 0.08);
-        target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.008, -0.05, 0.05);
+        target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.003, -0.02, 0.02);
         target.headRoll = (target.headRoll || 0) + THREE.MathUtils.clamp(-sv * 0.015, -0.1, 0.1);
         target.tuckLegs += Math.min(1, Math.abs(sv) / 6) * 0.04;
+        // Langes/kurzes Bein in der Luft nur ganz leicht: mit fast gestreckten
+        // Knien (aufrecht) wirkt schon wenig sehr stark – sonst zuckt ein Bein hoch
+        const gbAir = 0.15 + Math.max(0, target.crouch) * 0.95;
+        target.legDiff *= THREE.MathUtils.clamp(Math.sin(gbAir) / 0.55, 0.25, 1);
       }
       if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
