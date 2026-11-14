@@ -314,16 +314,19 @@ function kickerBuild(f, d) {
  * hinten steile Kante. Höhe über dem Hang an (u, d), sonst -Infinity.
  */
 const DECK_RAMP = 7;
+const PAD_WALL = 0.3;   // gekantete Erhöhung (sharp): Wände horizontal pro m Höhe – steil, kein weicher Auslauf
+/** Länge der Kante hinten (m) */
+const deckBack = (f) => f.height * (f.sharp ? PAD_WALL : 1.2);
 function deckTop(f, u, d) {
   const d0 = f.start - DECK_RAMP;
   const d1 = f.start + f.length;
-  if (d < d0 - 0.5 || d > d1 + f.height * 1.2 + 0.5) return -Infinity;
+  if (d < d0 - 0.5 || d > d1 + deckBack(f) + 0.5) return -Infinity;
   let t;
   if (d < f.start) t = f.height * smooth(d0, f.start, d);
   else if (d <= d1) t = f.height;
-  else t = f.height - (d - d1) / 1.2;          // steile Kante hinten
+  else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
   const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
-  return t - side / MOUND_SLOPE;
+  return t - side / (f.sharp ? PAD_WALL : MOUND_SLOPE);
 }
 
 /**
@@ -1569,7 +1572,7 @@ function buildLaneSigns(signs) {
 function buildDeck(f, mats) {
   const group = new THREE.Group();
   const d0 = f.start - DECK_RAMP;
-  const d1 = f.start + f.length + f.height * 1.2;
+  const d1 = f.start + f.length + deckBack(f);
   const L = d1 - d0;
   const deck = new THREE.Mesh(rampGeometry({
     dStart: d0,
@@ -1579,11 +1582,14 @@ function buildDeck(f, mats) {
     segs: Math.max(16, Math.ceil(L * 1.5)),
     profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
     colorFn: () => FEATURE_SNOW,
-    sideSlope: MOUND_SLOPE,
+    // sharp: gekantete Erhöhung (steile Wände, scharfe Kante oben)
+    sideSlope: f.sharp ? PAD_WALL : MOUND_SLOPE,
+    sharp: !!f.sharp,
   }), mats.shaped);
   deck.castShadow = true;
   deck.receiveShadow = true;
   group.add(deck);
+  if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
   const post = (x, y, z, h) => { const g = new THREE.CylinderGeometry(0.035, 0.035, h, 6); g.translate(x, y + h / 2, z); parts.push(g); };
