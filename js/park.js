@@ -14,6 +14,7 @@ import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
+import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -1408,15 +1409,16 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~5 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
-  const dT = f.lip + Math.max(kickerGap(f), 7.5 + f.height * 1.5);
+  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
+  // – länger als früher, dafür ist die Landung kürzer und steiler (Wunsch des Besitzers)
+  const dT = f.lip + Math.max(kickerGap(f), 8.5 + f.height * 1.5);
   if (d <= dT) return yT;
   // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
   // Piste darunter, sonst käme sie nie unten an
   const k = d - dT;
   const kn = f.knuckle || KNUCKLE;
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
-  const land = Math.max(0.3, s + 0.14);   // flach: nur wenig steiler als die Piste, dafür lang
+  const land = Math.max(0.44, s + 0.26);   // deutlich steiler als die Piste: kurze Landung
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
@@ -2242,7 +2244,10 @@ function buildTrees(mats, max, lift) {
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
-  const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
+  // Wald (Timberline): kahle Laubbäume statt Tannen (Wunsch des Besitzers)
+  const decid = LINE.sides === 'forest';
+  const VARS = decid ? DECID_VARIANTS : TREE_VARIANTS;
+  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : TREE_VARIANTS.map((v) => treeGeometry(v));
   const geo = geos[0];
   const variant = new Uint8Array(max);
   const tier = new Float32Array(max);   // Reihenfolge bei weniger Bäumen (Qualität): kleiner = wichtiger
@@ -2380,7 +2385,7 @@ function buildTrees(mats, max, lift) {
   const lows = [];
   // Ferne Bäume: einfache Tannenform (zwei Kegel, ~28 Dreiecke statt ~236),
   // ohne Schatten – im Dunst nicht zu unterscheiden, spart den Grossteil
-  const lowGeos = geos.map((g0) => {
+  const lowGeos = decid ? DECID_VARIANTS.map((v) => decidLowGeometry(v)) : geos.map((g0) => {
     g0.computeBoundingBox();
     const bb = g0.boundingBox;
     const H = bb.max.y - Math.max(0, bb.min.y);
@@ -2401,7 +2406,7 @@ function buildTrees(mats, max, lift) {
   ];
   for (const list of bins.values()) {
     const vi = variant[list[0]];
-    const tm = treeMaterials()[TREE_VARIANTS[vi].snow];
+    const tm = (decid ? decidMaterials() : treeMaterials())[VARS[vi].snow];
     const part = new THREE.InstancedMesh(geos[vi], tm.mat, list.length);
     part.customDepthMaterial = tm.depth;
     part.userData.noAO = true; // Ast-Karten: Umgebungsverdeckung würde sie als volle Flächen sehen
@@ -2418,7 +2423,7 @@ function buildTrees(mats, max, lift) {
     group.add(part);
     parts.push(part);
     // gleiche Bäume als einfache Form für die Ferne
-    const low = new THREE.InstancedMesh(lowGeos[vi], lowMats[TREE_VARIANTS[vi].snow], list.length);
+    const low = new THREE.InstancedMesh(lowGeos[vi], decid ? tm.mat : lowMats[VARS[vi].snow], list.length);
     low.instanceMatrix = part.instanceMatrix;
     low.instanceColor = part.instanceColor;
     low.boundingSphere = part.boundingSphere;
