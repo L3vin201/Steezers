@@ -4148,6 +4148,8 @@ export class Player {
       // Aufsetzen auf der Rail: Stärke für das Nachfedern der Ski (je schneller man fällt, desto mehr)
       this._railLand = wasAir ? THREE.MathUtils.clamp(0.45 + Math.max(0, -this.vel.y) * 0.12, 0.45, 1) : 0.3;
       this._railLandSide = Math.random() < 0.5 ? -1 : 1;
+      this._railPrevOrient = null;
+      this._railRotVel = 0;
       this.events.push({ type: 'railOn', kind: r.kind, orient, spinIn });
       return true;
     }
@@ -4251,15 +4253,23 @@ export class Player {
       this.grab = null;
       this.grab2 = null;
     }
+    // Drehtempo auf der Rail (für die Ski: einer läuft voraus, einer hängt nach)
+    {
+      const ro = this.railOrient;
+      const w = this._railPrevOrient == null ? 0 : wrapAngle(ro - this._railPrevOrient) / Math.max(dt, 1e-4);
+      this._railPrevOrient = ro;
+      this._railRotVel = damp(this._railRotVel || 0, w, 9, dt);
+    }
     this.pos.copy(r.a).addScaledVector(r.dir, this.railS);
     if (this.railOff) {
       const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
       this.pos.x += (-r.dir.z / nl) * this.railOff;
       this.pos.z += (r.dir.x / nl) * this.railOff;
     }
-    // Einrasten weich: seitlicher und (von knapp unten) senkrechter Rest klingt schnell ab
+    // Einrasten weich: seitlicher und (von knapp unten) senkrechter Rest gleitet
+    // in ~0.3 s auf die Linie (nicht sofort hinspringen)
     if (this._railSnap || this._railSnapY) {
-      const k = Math.exp(-16 * dt);
+      const k = Math.exp(-8 * dt);
       this._railSnap = Math.abs(this._railSnap * k) < 0.004 ? 0 : this._railSnap * k;
       this._railSnapY = Math.abs(this._railSnapY * k) < 0.004 ? 0 : this._railSnapY * k;
       const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
@@ -4818,6 +4828,16 @@ export class Player {
           target.footR -= ch * 0.09;
           target.skiRL += ch * 0.04; target.skiRR -= ch * 0.04;
         }
+        // Drehen auf der Rail (Swap / frei): ein Ski läuft voraus, der andere
+        // hängt nach – Füsse scheren, Spitzen heben sich leicht, Kanten kippen mit
+        const rv = THREE.MathUtils.clamp(this._railRotVel || 0, -12, 12);
+        target.skiYL += rv * 0.022;
+        target.skiYR -= rv * 0.012;
+        target.footL += rv * 0.012;
+        target.footR -= rv * 0.012;
+        target.skiPL += Math.abs(rv) * 0.008;
+        target.skiPR -= Math.abs(rv) * 0.005;
+        target.skiRL += rv * 0.006; target.skiRR += rv * 0.006;
         // Press: der vordere/hintere Ski geht etwas mehr mit als der andere
         const pr = this.railPress || 0;
         target.skiPL -= pr * 0.05;
