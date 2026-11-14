@@ -14,6 +14,7 @@ import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
+import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -272,6 +273,7 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Tisch und Landung sind deutlich breiter als der Kicker, mit schrägen
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
+const KICKER_HILL_SLOPE = 0.35; // Kicker-Hügel: steile, kantige Seitenwände (Wunsch des Besitzers), kein langer Auslauf
 const kickerApron = () => 0.1; // Tisch so breit wie die Rampe (neben der Rampe nichts)
 const KICKER_FLANK = 0.12; // Wände des Absprungs und des Tisches: fast senkrecht, kantig (horizontal pro m)
 
@@ -368,7 +370,7 @@ function featureHeight(x, d, base) {
       if (c === -Infinity) continue;
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
-      const out = Math.max(hr * MOUND_SLOPE, 0.06);
+      const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
       const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax - kickerHillHalf(f)) / out) * (hr + 0.1);
       if (side > h) h = side;
       continue;
@@ -1407,24 +1409,25 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~5 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
-  const dT = f.lip + Math.max(kickerGap(f), 7.5 + f.height * 1.5);
+  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
+  // – länger als früher, dafür ist die Landung kürzer und steiler (Wunsch des Besitzers)
+  const dT = f.lip + Math.max(kickerGap(f), 8.5 + f.height * 1.5);
   if (d <= dT) return yT;
   // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
   // Piste darunter, sonst käme sie nie unten an
   const k = d - dT;
   const kn = f.knuckle || KNUCKLE;
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
-  const land = Math.max(0.3, s + 0.14);   // flach: nur wenig steiler als die Piste, dafür lang
+  const land = Math.max(0.44, s + 0.26);   // deutlich steiler als die Piste: kurze Landung
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
 
-/** halbe Breite des Hügels: deutlich breiter als der Absprung (der steht ganz darauf) */
+/** halbe Breite des Hügels: nur etwas breiter als der Absprung (der steht ganz darauf) */
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
-  const sc = f.height / (K.lipY - K.y0);
-  return K.rampHalf * sc * 1.5;
+  const rampHalf = K.rampHalf * kickerRampScale(f) * KICKER_RAMP_WIDE;   // Absprung, wie gebaut
+  return rampHalf * 1.5 + 0.8;
 }
 
 /**
@@ -1519,7 +1522,7 @@ function kickerMound(f, mats, colliders) {
       return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.01;
     },
     colorFn: () => FEATURE_SNOW,
-    sideSlope: MOUND_SLOPE,
+    sideSlope: KICKER_HILL_SLOPE,
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
   }), mats.hill);
   hill.castShadow = true;
@@ -2241,7 +2244,10 @@ function buildTrees(mats, max, lift) {
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
-  const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
+  // Wald (Timberline): kahle Laubbäume statt Tannen (Wunsch des Besitzers)
+  const decid = LINE.sides === 'forest';
+  const VARS = decid ? DECID_VARIANTS : TREE_VARIANTS;
+  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : TREE_VARIANTS.map((v) => treeGeometry(v));
   const geo = geos[0];
   const variant = new Uint8Array(max);
   const tier = new Float32Array(max);   // Reihenfolge bei weniger Bäumen (Qualität): kleiner = wichtiger
@@ -2256,7 +2262,7 @@ function buildTrees(mats, max, lift) {
   const style = LINE.sides;
   const forest = style === 'forest';
   const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = forest ? 1.2 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand
+  const near = forest ? 2.8 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
   const okAt = (x, d, island = false) => {
@@ -2301,20 +2307,35 @@ function buildTrees(mats, max, lift) {
       plant(cx + Math.cos(a) * rr, is.d + Math.sin(a) * rr, 0.75 + r() * 0.5, true, 0);
     }
   }
-  // Wald: Tannen dicht an beiden Wegrändern (alle paar Meter, unregelmässig)
+  // Wald: Bäume an beiden Wegrändern – unregelmässig wie gewachsen: Gruppen,
+  // Lücken, Buchten nach hinten und ab und zu ein junger Baum weiter vorne
   if (forest) {
-    for (let d = 10; d < LINE.finish + 30; d += 2.6 + r() * 3) {
+    const nBig = noise2(77);
+    const nSmall = noise2(78);
+    const nEdge = noise2(79);
+    const edgeDens = (side, d) => nEdge(side * 7.3, d / 26);          // 0..1 entlang des Randes
+    const bay = (side, d) => smooth(0.25, 0.75, nEdge(side * 3.1 + 40, d / 17)) * 7;   // Bucht nach hinten (m)
+    for (let d = 10; d < LINE.finish + 30; d += 1.8 + r() * 4.2) {
       for (const side of [-1, 1]) {
-        if (r() < 0.18) continue;
-        plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7, false, 0);
-        if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8, false, 1);
+        const dens = edgeDens(side, d);
+        if (r() > 0.15 + dens * 0.9) continue;                         // Lücken, wo es dünn ist
+        const back = bay(side, d);
+        const big = 0.6 + r() * 0.9;
+        plant(centerX(d) + side * (halfAt(d) + near + back + r() * 3), d + (r() - 0.5) * 3, big, false, 0);
+        // Gruppe: wo es dicht ist, stehen 1–2 Bäume eng daneben
+        if (dens > 0.55 && r() < 0.7) {
+          for (let k = 0; k < 1 + Math.floor(r() * 2); k++) {
+            plant(centerX(d) + side * (halfAt(d) + near + back + 1 + r() * 3.5), d + (r() - 0.5) * 4.5, 0.5 + r() * 0.6, false, 0);
+          }
+        }
+        // einzelner junger Baum etwas weiter vorne (klein: Krone ragt nicht über die Piste)
+        if (r() < 0.07) plant(centerX(d) + side * (halfAt(d) + near - 1.3), d + (r() - 0.5) * 2, 0.45 + r() * 0.2, false, 0);
+        if (r() < 0.5) plant(centerX(d) + side * (halfAt(d) + near + back + 4 + r() * 9), d + (r() - 0.5) * 3, 0.7 + r() * 0.9, false, 1);
       }
     }
     // Wald dahinter wie gewachsen: dichte Waldstücke und Lichtungen (Rauschen),
-    // nahe am Rand fast geschlossen. Auf einem Raster mit Zufallsversatz, damit
+    // nahe am Rand meist geschlossen. Auf einem Raster mit Zufallsversatz, damit
     // die Bäume nie zu eng und nie gleichmässig verstreut stehen.
-    const nBig = noise2(77);
-    const nSmall = noise2(78);
     const STEP = 4.2;
     for (let d = 10; d < LINE.finish + 30; d += STEP) {
       for (const side of [-1, 1]) {
@@ -2323,8 +2344,8 @@ function buildTrees(mats, max, lift) {
           const dd = d + (r() - 0.5) * STEP * 0.9;
           const x = centerX(dd) + side * (edge + o + (r() - 0.5) * STEP * 0.9);
           const dens = nBig(x / 38, dd / 38) * 0.7 + nSmall(x / 11, dd / 11) * 0.3;
-          // Rand (erste ~18 m) fast immer Wald, weiter draussen Waldstücke mit Lichtungen
-          const want = o < 18 ? 0.85 : smooth(0.4, 0.62, dens);
+          // Rand (erste ~18 m) meist Wald (dünner, wo auch der Rand Lücken hat), weiter draussen Waldstücke mit Lichtungen
+          const want = o < 18 ? 0.5 + edgeDens(side, dd) * 0.45 : smooth(0.4, 0.62, dens);
           if (r() > want) continue;
           // im dichten Wald grosse, alte Bäume; am Rand der Waldstücke junge, kleine
           const age = o < 18 ? 0.8 + r() * 0.5 : 0.55 + smooth(0.4, 0.75, dens) * 0.7 + r() * 0.35;
@@ -2379,7 +2400,7 @@ function buildTrees(mats, max, lift) {
   const lows = [];
   // Ferne Bäume: einfache Tannenform (zwei Kegel, ~28 Dreiecke statt ~236),
   // ohne Schatten – im Dunst nicht zu unterscheiden, spart den Grossteil
-  const lowGeos = geos.map((g0) => {
+  const lowGeos = decid ? DECID_VARIANTS.map((v) => decidLowGeometry(v)) : geos.map((g0) => {
     g0.computeBoundingBox();
     const bb = g0.boundingBox;
     const H = bb.max.y - Math.max(0, bb.min.y);
@@ -2400,7 +2421,7 @@ function buildTrees(mats, max, lift) {
   ];
   for (const list of bins.values()) {
     const vi = variant[list[0]];
-    const tm = treeMaterials()[TREE_VARIANTS[vi].snow];
+    const tm = (decid ? decidMaterials() : treeMaterials())[VARS[vi].snow];
     const part = new THREE.InstancedMesh(geos[vi], tm.mat, list.length);
     part.customDepthMaterial = tm.depth;
     part.userData.noAO = true; // Ast-Karten: Umgebungsverdeckung würde sie als volle Flächen sehen
@@ -2417,7 +2438,7 @@ function buildTrees(mats, max, lift) {
     group.add(part);
     parts.push(part);
     // gleiche Bäume als einfache Form für die Ferne
-    const low = new THREE.InstancedMesh(lowGeos[vi], lowMats[TREE_VARIANTS[vi].snow], list.length);
+    const low = new THREE.InstancedMesh(lowGeos[vi], decid ? tm.mat : lowMats[VARS[vi].snow], list.length);
     low.instanceMatrix = part.instanceMatrix;
     low.instanceColor = part.instanceColor;
     low.boundingSphere = part.boundingSphere;
