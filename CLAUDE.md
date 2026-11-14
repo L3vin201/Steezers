@@ -79,3 +79,26 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
 - Immer **clean**: keine Löcher, keine Fäden an Handgelenk/Saum, Übergang
   Jacke ↔ Hose weich. Prüfen mit Bildern von vorne, schräg und hinten.
 
+
+## Stand & Erfahrungen (für neue Sitzungen)
+
+- **Crew statt Party:** Freunde lädt man in der Freundesliste mit „+ Crew" ein,
+  jeder fährt über Drop in seinen Park selbst, gleicher Park = zusammen.
+  Logik in `js/party.js` (Tabelle `party_sessions`/`party_invites`, Realtime-Kanal
+  `party:<id>`), Home-Karte + Einladungs-Popup in `js/crew-ui.js`, Freunde-Popup
+  mit Tabs Friends/Requests/Invites in `js/friends-ui.js`. Der alte Party-Tab ist
+  weg (`party-ui.js` nur noch Rest). Live-Hinweise (Einladung, Anfrage) laufen
+  über den `online`-Kanal: `auth.ping(to, kind)` / `auth.onPing(fn)`.
+- **Online-Fahrer** (`js/remote.js`): Pause = Material-Tausch gegen vorkompilierte
+  durchsichtige Kopien – nie `transparent` umschalten (Shader neu → Ruckeln).
+- **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
+  (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
+  Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
+- **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
+  `origin/main` in den Arbeitszweig mergen (sonst fehlt der Hotfix auf `dev`).
+- **Prüfen:** JS-Dateien mit `node --check` als `.mjs` prüfen (als `.js` übersieht
+  es Fehler). Browser-Tests mit Playwright und Testdaten (Supabase gemockt), nie
+  echte Datenbank-Schreibzugriffe. Bilder dem Besitzer schicken.
+- **Item-Codes** (z. B. Freischalt-Codes) nie ins Repo schreiben, nur im Chat geben.
+- Force-Push geht nicht (wird blockiert): nur normale Pushes, Zweig bei Bedarf
+  neu von `origin/dev` bzw. `origin/main` aufsetzen.
