@@ -408,6 +408,7 @@ function bankHeight(f, u, d) {
   return f.height * w * k * k;
 }
 
+let TERRAIN_VIS = false;   // true nur beim Bauen des sichtbaren Geländes
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
@@ -429,7 +430,10 @@ function featureHeight(x, d, base) {
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
       const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
-      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax - kickerHillHalf(f)) / out) * (hr + 0.1);
+      // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
+      // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
+      const inset = TERRAIN_VIS ? 0.8 : 0;
+      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
@@ -1127,7 +1131,9 @@ function buildTerrain(mats) {
     const d = -pos.getZ(i);
     const x = centerX(d) + u;
     pos.setX(i, x);
+    TERRAIN_VIS = true;
     pos.setY(i, heightAt(x, d));
+    TERRAIN_VIS = false;
     uv.setXY(i, x / 3, d / 3); // Kachelung in Weltmetern
 
     // Piste: frisch präpariert, fast weiss. Hänge: leicht ins Eisblaue,
@@ -1444,7 +1450,9 @@ function buildKicker(f, mats) {
  */
 const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
-const KICKER_TABLE_K = 1.0;   // Tischlänge (Flugweite bleibt dank Luftbremse gleich, siehe player.js)
+const KICKER_TABLE_K = 1.3;   // Tischlänge (Faktor): länger = man landet weiter oben in der Landung
+const TABLE_ROUND = 0.4;      // hinterer Anteil des Tisches, der sich rund zur Landung neigt
+const TABLE_EDGE = 0.07;      // Neigung am Tischende (dort beginnt der Knuckle)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
@@ -1478,18 +1486,26 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (die Luftbremse
-  // im Fahrer sorgt dafür, dass man trotz mehr Tempo nicht weiter fliegt)
+  // ---- TISCH ----
+  // endet ein Stück vor der Landestelle mit normalem Tempo; die Luftbremse im
+  // Fahrer hilft nur, wenn man sonst über die Landung hinaus fliegen würde
   const dT = f.lip + Math.max(kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K);
-  if (d <= dT) return yT;
-  // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
-  // Piste darunter, sonst käme sie nie unten an
+  // hinterer Teil des Tisches leicht rund (Wölbung), damit er ohne Knick in
+  // die Landung übergeht: flach bis r0, dann sanft bis zur Neigung TABLE_EDGE
+  const r0 = f.lip + (dT - f.lip) * (1 - TABLE_ROUND);
+  const rl = Math.max(0.1, dT - r0);
+  if (d <= r0) return yT;
+  if (d <= dT) return yT - TABLE_EDGE * (d - r0) ** 2 / (2 * rl);
+  const yE = yT - TABLE_EDGE * rl / 2;   // Höhe am Tischende
+  // ---- LANDUNG ----
+  // Knuckle: runder Übergang von der Tischneigung zur Landeneigung, dann
+  // gerade bis aufs Gelände – immer steiler als die Piste darunter
   const k = d - dT;
-  // Knuckle: langer, runder Übergang Tisch → Landung (grössere Kicker = längere Rundung)
   const kn = f.knuckle || Math.max(KNUCKLE, 1.5 + f.height * 0.9);
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
   const land = Math.max(0.52, s + 0.34);   // deutlich steiler als die Piste: kurze Landung
-  const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
+  const ds = land - TABLE_EDGE;
+  const y = yE - TABLE_EDGE * k - ds * (Math.min(k, kn) ** 2) / (2 * kn) - ds * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
 
