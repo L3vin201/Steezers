@@ -36,8 +36,8 @@ export const TUNING = {
   // Widerstände
   snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
   tuckOverspeed: 1.3,   // in der Hocke vor Kickern höchstens so viel schneller als ideal
-  drag: 0.0033,         // Luftwiderstand aufrecht (k in a = k·v²) – kleiner: mehr Endtempo (Flow)
-  tuckDrag: 0.0022,     // in der Hocke
+  drag: 0.0036,         // Luftwiderstand aufrecht (k in a = k·v²) – kleiner: mehr Endtempo (Flow)
+  tuckDrag: 0.0024,     // in der Hocke
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
