@@ -22,7 +22,7 @@ const LAYOUTS = {
   bigair: { base: 'stands', top: 'tower' },
   timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
   skyline: { base: 'stands', top: 'tower' },     // Big-Air-Park: Tribüne im Ziel, Startturm mit Startbogen
-  edelweiss: { base: 'stands', top: 'hut' },     // Slopestyle durchs Dorf: Tribüne im Ziel (Contest), Hütte am Start
+  edelweiss: { base: null, top: null },          // Skihalle: alles steht in der Halle (hall.js)
 };
 
 function rng(seed) {
@@ -364,8 +364,8 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
   const L = layout || LAYOUTS[LINE.id] || LAYOUTS[BY_MOOD[LINE.mood]] || LAYOUTS.grauhorn;
 
   // ===== Unten (Zielbereich) ================================================
-  if (L.base === 'square') {
-    // Dorfstrasse: wird weiter unten gebaut (braucht die Chalet-Bausteine)
+  if (L.base === 'square' || !L.base) {
+    // Dorfstrasse: wird weiter unten gebaut (braucht die Chalet-Bausteine); ohne base: nichts (Skihalle)
   } else if (L.base === 'chalets') {
     // Bergrestaurant mit grosser Sonnenterrasse, dahinter kleine Chalets
     const d0 = finish + 40;

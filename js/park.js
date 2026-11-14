@@ -15,6 +15,7 @@ import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
+import { buildHall } from './hall.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -238,7 +239,7 @@ export function setLine(def) {
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
-    treeDensity: def.treeDensity || 1, treeNear: def.treeNear ?? null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
     corduroy: def.corduroy !== false,
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -3227,6 +3228,7 @@ export function buildPark(scene, quality) {
   let root = null;
   let trees = null;
   let lift = null;
+  let hall = null;
   let q = quality;
   const park = {};
 
@@ -3277,6 +3279,9 @@ export function buildPark(scene, quality) {
 
     village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
     root.add(village.group);
+    // Skihalle um die Piste (LINE.hall)
+    hall = LINE.hall ? buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (hall) root.add(hall.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
@@ -3318,7 +3323,7 @@ export function buildPark(scene, quality) {
 
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => (village ? village.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
   Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

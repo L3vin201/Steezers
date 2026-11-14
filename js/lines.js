@@ -66,6 +66,21 @@ export const MOODS = {
   },
 };
 
+// Skihalle: Tageslicht fällt durch das Glasdach (hoch, weich), helles Innenlicht,
+// leichter Hallendunst statt Bergnebel. Nicht aufzählbar (nur für die Halle).
+Object.defineProperty(MOODS, 'hall', {
+  enumerable: false,
+  value: {
+    label: 'Hall',
+    sky: { top: 0x2f6fc2, mid: 0x6fa4dd, horizon: 0xd6e4ef, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.2 },
+    sun: { dir: [-18, 60, 22], color: 0xfff8ee, intensity: 2.4 },
+    hemi: { sky: 0xdfe9f4, ground: 0xe6e8ea, intensity: 1.25 },
+    fog: { color: 0xdfe6ec, near: 140, far: 620 },
+    exposure: 1.0,
+    ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
+  },
+});
+
 // Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
 // Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
@@ -277,7 +292,7 @@ export const LINES = [
     photo: 'assets/parks/edelweiss.jpg',
     num: '03',
     name: 'Edelweiss',
-    mood: 'day',
+    mood: 'hall',
     style: 'Slopestyle',
     level: 'Medium',
     alt: 1850,
@@ -285,10 +300,10 @@ export const LINES = [
     width: 22,
     slope: 0.2,
     curve: [[16, 820, 0.4]],
-    sides: 'trees',
-    treeDensity: 2.2,   // dichtere Baumgruppen, näher an der Piste: nichts wirkt leer
-    treeNear: 4,
+    sides: 'open',
+    treeDensity: 0,     // in der Halle keine Bäume
     lift: 1,
+    liftType: 'tbar',   // Schlepplift (passt unter das Hallendach)
     finish: 1180,
     end: 1270,
     // steiler Drop-in, im Dorf flacher (Jibs), Kicker-Sektion wieder steiler
@@ -296,18 +311,8 @@ export const LINES = [
     // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
     wide: [[95, 210, 16, 12], [660, 1090, 18.5, 14]],
     // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
-    // Snow-Festival neben der Piste (Wunsch des Besitzers: Piste bleibt Piste, aber nichts wirkt leer)
-    festival: {
-      arches: [92, 255, 445, 640, 1120],          // Truss-Tore über der Piste
-      stage: 340,                                  // Hauptbühne (Seite ohne Lift) mit Publikum
-      speakers: [175, 300, 560, 780, 920, 1060],   // Lautsprechertürme am Rand
-      camps: [[150, -1], [215, 1], [385, 1], [520, -1], [610, 1], [700, -1], [790, 1], [835, -1], [930, 1], [975, -1], [1080, 1]],   // Zelte + Food-Truck
-      booths: [745, 1010],                         // kleine DJ-Bühnen bei den Kickern
-      paths: [478],                                // Festival-Weg quer über die Piste (Gap)
-      wheel: 880,                                  // Riesenrad im Hintergrund
-    },
-    // Absperrung, Fahnen und Zuschauer an den Kickern
-    contest: { from: 95, to: 1150, crowds: [760, 900, 1040] },
+    // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
+    hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12 },
     features: [
       // --- 1: Dorfrand, drei Spuren: Down Rail von der Erhöhung, flache Box, A-Frame
       deck('e1', 128, 4, -9.5, { height: 1.5, width: 4, sharp: true, noFence: true, ramp: 8 }),
