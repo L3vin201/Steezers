@@ -3313,19 +3313,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .pkm__stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; will-change: transform; }
 .pkm__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
 .pkm__spots { position: absolute; inset: 0; }
-/* Zoom-Knöpfe rechts unten */
-.pkm__zoom {
-  position: absolute; right: 22px; bottom: 22px; display: flex; flex-direction: column; overflow: hidden;
-  background: rgba(14, 17, 24, .86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
-}
-.ui .pkm__zbtn {
-  width: 38px; height: 36px; padding: 0 !important; border: 0; background: transparent; color: #fff;
-  font: 400 20px/1 var(--f-mono); cursor: pointer;
-}
-.ui .pkm__zbtn::before { display: none !important; }
-.ui .pkm__zbtn + .pkm__zbtn { border-top: 1px solid rgba(255, 255, 255, .12); }
-.ui .pkm__zbtn:hover, .ui .pkm__zbtn:focus-visible { background: rgba(255, 255, 255, .12); outline: none; }
 
 .pkm__head {
   position: absolute; top: 18px; left: 22px; right: 22px;
@@ -3429,8 +3416,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .pkm-spot__name { font-size: 16px; }
   .ui .pkm-spot__box { padding: 6px 9px 6px !important; gap: 2px; }
   .pkm-spot__lock { margin-top: 1px; padding: 2px 6px 2px 5px; font-size: 8.5px; }
-  .pkm__zoom { right: 10px; bottom: 10px; }
-  .ui .pkm__zbtn { width: 32px; height: 30px; font-size: 17px; }
   .pkm-panel { left: 10px; bottom: 10px; width: min(330px, calc(100% - 20px)); padding: 10px 12px 12px; }
   .pkm-panel__name { font-size: 22px; margin: 2px 0 4px; }
   .pkm-panel__desc { display: none; }
@@ -3448,7 +3433,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .pkl { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pkl__grid {
   flex: 1; min-height: 0; overflow-y: auto;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-content: start; gap: 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 16px;
   padding: 6px 6px 30px;
   scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent;
 }
