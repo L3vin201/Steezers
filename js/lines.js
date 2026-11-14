@@ -72,12 +72,12 @@ Object.defineProperty(MOODS, 'hall', {
   enumerable: false,
   value: {
     label: 'Hall',
-    // Abenddämmerung draussen (durchs Glasdach), drinnen gedämpft und warm
+    // Abenddämmerung draussen (durchs Glasdach), drinnen hell beleuchtet und warm
     sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
-    sun: { dir: [-55, 16, 35], color: 0xffa868, intensity: 1.25 },
-    hemi: { sky: 0x5c6582, ground: 0x2e2f37, intensity: 0.8 },
-    fog: { color: 0x3c3a46, near: 110, far: 520 },
-    exposure: 1.1,
+    sun: { dir: [-25, 50, 30], color: 0xffd2a8, intensity: 2.0 },      // Hallenbeleuchtung von oben (wirft Schatten)
+    hemi: { sky: 0xd8dceb, ground: 0x8d8a94, intensity: 1.55 },        // helles Streulicht von Wänden und Decke
+    fog: { color: 0x6a6670, near: 160, far: 700 },
+    exposure: 1.35,
     noSnow: true,
     ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
   },
@@ -300,16 +300,15 @@ export const LINES = [
     alt: 1850,
     desc: 'Rail park in a giant ski hall at dusk: a mega rail, rainbows, kinks, a C-rail, a stair rail and a terrace tube, a gap transfer, twin rails on a long platform, a mega rainbow on a big platform – then three pairs of kickers.',
     width: 24,
-    slope: 0.2,
+    slope: 0.23,
     curve: [[16, 820, 0.4]],
     sides: 'open',
     treeDensity: 0,     // in der Halle keine Bäume
-    lift: 1,
-    liftType: 'tbar',   // Schlepplift (passt unter das Hallendach)
+    lift: 1,            // Sessellift (Schlepplift war fehlerhaft)
     finish: 1180,
     end: 1270,
-    // steiler Drop-in, im Dorf flacher (Jibs), Kicker-Sektion wieder steiler
-    steeps: [[6, 44, 0.42, 6], [190, 520, 0.15, 14], [600, 640, 0.32, 8], [660, 1100, 0.24, 14]],
+    // sanfter, langer Drop-in (keine Kuppe), Jib-Sektionen zügig (nicht zum Einschlafen), Kicker wie gehabt
+    steeps: [[6, 70, 0.3, 30], [190, 520, 0.2, 14], [600, 640, 0.32, 8], [660, 1100, 0.24, 14]],
     // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
     wide: [[90, 230, 18, 12], [585, 640, 14, 10], [660, 1090, 19, 14]],
     // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
