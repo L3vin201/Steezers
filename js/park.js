@@ -229,6 +229,32 @@ function computeProfile() {
   PROFILE_OFFSET = sampleProfile(0);
 }
 
+/**
+ * Mehr Tempo = weniger Zeit auf der Rail: Rails, Tubes und Boxen werden länger
+ * (bis JIB_STRETCH), aber nur so weit, dass vor dem nächsten Feature in der
+ * gleichen Spur Platz bleibt. Transfers (B direkt hinter A) bleiben, Jibs auf
+ * Erhöhungen oder auf Landungen auch.
+ */
+const JIB_STRETCH = 1.25;
+function stretchJibs() {
+  const F = LINE.features;
+  for (const f of F) {
+    if (!['rail', 'tube', 'box'].includes(f.type) || f.padH || f.onDeck || f.followGround || f.log || f.stairs || f.bend) continue;
+    const end = f.start + f.length;
+    let limit = Infinity;
+    for (const g of F) {
+      if (g === f || g.type === 'bank') continue;
+      if (Math.abs((g.x || 0) - (f.x || 0)) > (g.width || 3) / 2 + (f.width || 1) / 2 + 1.5) continue;
+      const gs = g.type === 'kicker' ? g.lip - (g.length || 6) - 6
+        : g.type === 'deck' ? g.start - (g.ramp || 7)
+        : g.start - (g.launch ? g.launch.len + g.launch.gap : g.noStep || g.onDeck || g.padH ? 0 : 6);
+      if (gs >= end - 0.1 && gs < limit) limit = gs;
+    }
+    const newEnd = Math.min(f.start + f.length * JIB_STRETCH, limit - 4);
+    if (newEnd > end + 0.5) f.length = newEnd - f.start;
+  }
+}
+
 /** Line wechseln: Features übernehmen, Höhenprofil neu rechnen */
 export function setLine(def) {
   Object.assign(LINE, {
@@ -243,6 +269,7 @@ export function setLine(def) {
     corduroy: def.corduroy !== false,
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
+  stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeProfile();
   computeCenter();
@@ -646,7 +673,10 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           // an der Naht ein flacher Wulst. Gepresster Schnee ist glatt: das
           // grobe Korn wird auf der Piste stark zurückgenommen.
           // Piste: Lage quer zur Pistenmitte; gebauter Schnee: Weltposition quer zur Fahrt
-          float piste = ${corduroy ? 'vPiste' : '1.0'};
+          vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+          // gebauter Schnee: Rillen nur oben (Absprung, Tisch, Landung), an den
+          // Seitenwänden sauberer glatter Schnee (Wunsch des Besitzers)
+          float piste = ${corduroy ? 'vPiste' : '1.0 - smoothstep(0.2, 0.42, abs(dot(cordBase, side)))'};
           float pu = ${corduroy ? 'vPisteU' : 'vSnowWorld.x'};
           normal = normalize(mix(normal, cordBase, piste * 0.7));
           float along = -vSnowWorld.z;
@@ -664,7 +694,6 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float lp = fract(pu / 4.8 + 0.5) - 0.5;
           float seamS = ${corduroy ? '-lp / 0.02 * exp(-(lp * lp) / (0.02 * 0.02))' : '0.0'};
           float k = piste * (0.62 * slope * fade + 0.06 * seamS);
-          vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           normal = normalize(normal - side * k);
           // Furchen deutlich dunkler (Schatten im Kordsamt), in der Ferne gemittelt
           float furrow = (1.0 - c) * (1.0 - c);
@@ -1415,6 +1444,7 @@ function buildKicker(f, mats) {
  */
 const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
+const KICKER_TABLE_K = 1.3;   // Tisch länger (mehr Tempo, gleicher Hügel)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
@@ -1448,14 +1478,16 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (gemessen: Flug ≈ 12.5 + 1.5·Höhe)
-  // – länger als früher, dafür ist die Landung kürzer und steiler (Wunsch des Besitzers)
-  const dT = f.lip + Math.max(kickerGap(f), 8.5 + f.height * 1.5);
+  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo. Mit dem höheren
+  // Tempo (Flow) fliegt man ~30 % weiter: Tisch entsprechend länger, die
+  // Landung selbst bleibt gleich (Wunsch des Besitzers: nicht höher bauen)
+  const dT = f.lip + Math.max(kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K);
   if (d <= dT) return yT;
   // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
   // Piste darunter, sonst käme sie nie unten an
   const k = d - dT;
-  const kn = f.knuckle || KNUCKLE;
+  // Knuckle: langer, runder Übergang Tisch → Landung (grössere Kicker = längere Rundung)
+  const kn = f.knuckle || Math.max(KNUCKLE, 2 + f.height * 1.4);
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
   const land = Math.max(0.44, s + 0.26);   // deutlich steiler als die Piste: kurze Landung
   const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);

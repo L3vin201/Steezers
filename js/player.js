@@ -35,9 +35,9 @@ export const TUNING = {
   gravity: 9.81,
   // Widerstände
   snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
-  tuckOverspeed: 1.25,  // in der Hocke vor Kickern höchstens so viel schneller als ideal
-  drag: 0.0043,         // Luftwiderstand aufrecht (k in a = k·v²)
-  tuckDrag: 0.0028,     // in der Hocke
+  tuckOverspeed: 1.3,   // in der Hocke vor Kickern höchstens so viel schneller als ideal
+  drag: 0.0033,         // Luftwiderstand aufrecht (k in a = k·v²) – kleiner: mehr Endtempo (Flow)
+  tuckDrag: 0.0022,     // in der Hocke
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
@@ -45,7 +45,7 @@ export const TUNING = {
   carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
-  speedCheck: 2.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.)
+  speedCheck: 1.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.) – sanfter (Flow)
   // Stöcke
   poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
   pushMaxSpeed: 7.5,    // darüber bringen Stockschübe nichts mehr
@@ -89,8 +89,8 @@ export const TUNING = {
   pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
   crashTime: 2.1,
   // Rails & Boxen
-  railFriction: 0.35,   // Bremsen auf der Rail (m/s²)
-  boxFriction: 0.7,
+  railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
+  boxFriction: 0.45,
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railHopUp: 3.0,       // Hüpfer auf der Rail (kurz angetippt, ~0.45 m), man bleibt auf der Rail
@@ -3152,10 +3152,10 @@ export class Player {
         ref = f;
       } else if (f.launch) {
         start = f.start - f.launch.gap - f.launch.len;
-        ref = f._speedRef || (f._speedRef = { speed: 9.5 + f.launch.h * 0.6 });
+        ref = f._speedRef || (f._speedRef = { speed: 11.5 + f.launch.h * 0.6 });
       } else if (f.type === 'rail' || f.type === 'box' || f.type === 'tube') {
         start = f.start - 4;
-        ref = f._speedRef || (f._speedRef = { speed: f.type === 'box' ? 10 : 9.5, jib: true });
+        ref = f._speedRef || (f._speedRef = { speed: f.type === 'box' ? 12 : 11.5, jib: true });
       } else continue;
       if (d > start - 60 && d < start - 1 && start < bestStart) {
         best = ref;
@@ -4884,7 +4884,10 @@ export class Player {
         target.lsx = lerp(target.lsx, 0.45, spinK);  target.rsx = lerp(target.rsx, 0.45, spinK);
         target.lel = lerp(0.6, 1.0, spinK);          target.rel = lerp(0.6, 1.0, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
-        target.tuckLegs = Math.max(target.tuckLegs, 0.75 * spinK);
+        target.tuckLegs = Math.max(target.tuckLegs, 0.5 * spinK);
+        // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
+        target.crouch = lerp(target.crouch, 0.24, spinK);
+        target.lean = lerp(target.lean, 0.14, spinK);
       }
       // Gerader Sprung ohne Trick: locker statt starr – Hüfte und Schultern
       // drehen leicht gegeneinander (Shifty), Arme schweben mit
@@ -4944,10 +4947,11 @@ export class Player {
         const spot = THREE.MathUtils.smoothstep(t, 0.75, 0.98);   // Landung sehen
         const open = flipK * (1 - spinK * 0.6);
         const sway = Math.sin(t * TAU * 1.5 + 0.6) * 0.1;
-        target.crouch = lerp(target.crouch, 0.22 + arch * 0.3 + spot * 0.15, flipK);
+        // aufrecht bleiben (Wunsch des Besitzers): nur leicht durchbiegen
+        target.crouch = lerp(target.crouch, 0.18 + arch * 0.12 + spot * 0.12, flipK);
         target.tuckLegs = lerp(target.tuckLegs, 0.15 * (1 - arch) + spot * 0.35, flipK);
-        target.lean = lerp(target.lean, 0.1 - arch * 1.0 + spot * 0.35, flipK);
-        target.legBack = lerp(target.legBack || 0, 0.1 + arch * 0.85 - spot * 0.4, flipK);
+        target.lean = lerp(target.lean, 0.12 - arch * 0.45 + spot * 0.2, flipK);
+        target.legBack = lerp(target.legBack || 0, 0.05 + arch * 0.45 - spot * 0.25, flipK);
         target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.25, flipK);
         target.lsx = lerp(target.lsx, 0.5 - arch * 1.6 + spot * 0.5 + sway, open);
         target.rsx = lerp(target.rsx, 0.45 - arch * 0.5 + spot * 0.2 - sway, open);
@@ -4956,13 +4960,13 @@ export class Player {
         target.lel = lerp(target.lel, 0.55 - arch * 0.35, open);
         target.rel = lerp(target.rel, 0.7, open);
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
-        // Cork (Flip mit seitlicher Drehung): zusammenziehen statt Layout –
-        // Knie zur Brust, Oberkörper rund, Arme eng um die Knie
+        // Cork (Flip mit seitlicher Drehung): kompakt, aber aufrecht –
+        // Knie etwas angezogen, Oberkörper gerade, Arme eng
         const cork = flipK * Math.min(1, Math.abs(this.spinVel) / 3);
         if (cork > 0) {
-          target.crouch = lerp(target.crouch, 0.6, cork);
-          target.tuckLegs = lerp(target.tuckLegs, 1.0, cork);
-          target.lean = lerp(target.lean, 0.45, cork);
+          target.crouch = lerp(target.crouch, 0.3, cork);
+          target.tuckLegs = lerp(target.tuckLegs, 0.6, cork);
+          target.lean = lerp(target.lean, 0.18, cork);
           target.legBack = lerp(target.legBack, 0, cork);
           target.skiPitch = lerp(target.skiPitch, 0, cork);
           target.lsx = lerp(target.lsx, 0.75, cork); target.rsx = lerp(target.rsx, 0.7, cork);
@@ -5002,10 +5006,10 @@ export class Player {
         const sv = THREE.MathUtils.clamp(this.spinVel, -8, 8);
         const lag = THREE.MathUtils.clamp(-sv * 0.018, -0.14, 0.14);
         target.skiYL -= lag; target.skiYR += lag;
-        target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.022, -0.14, 0.14);
+        target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.012, -0.08, 0.08);
         target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.008, -0.05, 0.05);
         target.headRoll = (target.headRoll || 0) + THREE.MathUtils.clamp(-sv * 0.015, -0.1, 0.1);
-        target.tuckLegs += Math.min(1, Math.abs(sv) / 6) * 0.08;
+        target.tuckLegs += Math.min(1, Math.abs(sv) / 6) * 0.04;
       }
       if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
