@@ -3171,7 +3171,7 @@ export class Player {
       if (f.type !== 'deck' || !f.kick || !(d0 < f.start && d1 >= f.start)) continue;
       const park = this.park;
       const u = this.pos.x - park.centerX(f.start);
-      if (Math.abs(u - f.x) > f.width / 2) continue;
+      if (Math.abs(u - f.x) > (f.kickW || 1.8) / 2) continue;   // nur der kleine Kicker in der Mitte
       // Neigung der Rampe kurz vor der Kante (Weltkoordinaten)
       const x = this.pos.x;
       const slope = (park.heightAt(x, f.start - 0.05) - park.heightAt(x, f.start - 0.45)) / 0.4;
