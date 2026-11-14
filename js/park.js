@@ -408,6 +408,7 @@ function bankHeight(f, u, d) {
   return f.height * w * k * k;
 }
 
+let TERRAIN_VIS = false;   // true nur beim Bauen des sichtbaren Geländes
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
@@ -429,7 +430,10 @@ function featureHeight(x, d, base) {
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
       const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
-      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax - kickerHillHalf(f)) / out) * (hr + 0.1);
+      // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
+      // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
+      const inset = TERRAIN_VIS ? 0.8 : 0;
+      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
@@ -676,7 +680,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           // gebauter Schnee: Rillen nur oben (Absprung, Tisch, Landung), an den
           // Seitenwänden sauberer glatter Schnee (Wunsch des Besitzers)
-          float piste = ${corduroy ? 'vPiste' : '1.0 - smoothstep(0.2, 0.42, abs(dot(cordBase, side)))'};
+          float piste = ${corduroy ? 'vPiste' : '(1.0 - smoothstep(0.2, 0.42, abs(dot(cordBase, side)))) * smoothstep(0.35, 0.55, dot(cordBase, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))'};
           float pu = ${corduroy ? 'vPisteU' : 'vSnowWorld.x'};
           normal = normalize(mix(normal, cordBase, piste * 0.7));
           float along = -vSnowWorld.z;
@@ -1127,7 +1131,9 @@ function buildTerrain(mats) {
     const d = -pos.getZ(i);
     const x = centerX(d) + u;
     pos.setX(i, x);
+    TERRAIN_VIS = true;
     pos.setY(i, heightAt(x, d));
+    TERRAIN_VIS = false;
     uv.setXY(i, x / 3, d / 3); // Kachelung in Weltmetern
 
     // Piste: frisch präpariert, fast weiss. Hänge: leicht ins Eisblaue,
@@ -1444,7 +1450,9 @@ function buildKicker(f, mats) {
  */
 const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
-const KICKER_TABLE_K = 1.0;   // Tischlänge (Flugweite bleibt dank Luftbremse gleich, siehe player.js)
+const KICKER_TABLE_K = 1.3;   // Tischlänge (Faktor): länger = man landet weiter oben in der Landung
+const TABLE_ROUND = 0.4;      // hinterer Anteil des Tisches, der sich rund zur Landung neigt
+const TABLE_EDGE = 0.07;      // Neigung am Tischende (dort beginnt der Knuckle)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
@@ -1478,18 +1486,26 @@ function kickerHill(f, d) {
     const b = baseHeight(d);
     return b + (yT - b) * Math.pow(t, 1.8);
   }
-  // Tisch endet ~4 m vor der Landestelle mit normalem Tempo (die Luftbremse
-  // im Fahrer sorgt dafür, dass man trotz mehr Tempo nicht weiter fliegt)
+  // ---- TISCH ----
+  // endet ein Stück vor der Landestelle mit normalem Tempo; die Luftbremse im
+  // Fahrer hilft nur, wenn man sonst über die Landung hinaus fliegen würde
   const dT = f.lip + Math.max(kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K);
-  if (d <= dT) return yT;
-  // Landung: Knuckle (weich), dann bis aufs Gelände – immer steiler als die
-  // Piste darunter, sonst käme sie nie unten an
+  // hinterer Teil des Tisches leicht rund (Wölbung), damit er ohne Knick in
+  // die Landung übergeht: flach bis r0, dann sanft bis zur Neigung TABLE_EDGE
+  const r0 = f.lip + (dT - f.lip) * (1 - TABLE_ROUND);
+  const rl = Math.max(0.1, dT - r0);
+  if (d <= r0) return yT;
+  if (d <= dT) return yT - TABLE_EDGE * (d - r0) ** 2 / (2 * rl);
+  const yE = yT - TABLE_EDGE * rl / 2;   // Höhe am Tischende
+  // ---- LANDUNG ----
+  // Knuckle: runder Übergang von der Tischneigung zur Landeneigung, dann
+  // gerade bis aufs Gelände – immer steiler als die Piste darunter
   const k = d - dT;
-  // Knuckle: langer, runder Übergang Tisch → Landung (grössere Kicker = längere Rundung)
   const kn = f.knuckle || Math.max(KNUCKLE, 1.5 + f.height * 0.9);
   const s = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
   const land = Math.max(0.52, s + 0.34);   // deutlich steiler als die Piste: kurze Landung
-  const y = yT - land * (Math.min(k, kn) ** 2) / (2 * kn) - land * Math.max(0, k - kn);
+  const ds = land - TABLE_EDGE;
+  const y = yE - TABLE_EDGE * k - ds * (Math.min(k, kn) ** 2) / (2 * kn) - ds * Math.max(0, k - kn);
   return y > baseHeight(d) ? y : -Infinity;
 }
 
@@ -1584,6 +1600,55 @@ function kickerMound(f, mats, colliders) {
   ramp.userData.feature = f;
   group.add(ramp);
   colliders.push(ramp);
+  // --- Rückseite des Absprungs (Wunsch des Besitzers): senkrechte, gefüllte
+  // Schneewand von der Kante hinunter auf den Tisch (statt einer offenen Platte).
+  // Oberkante folgt genau der Kante des Modells, die Form des Absprungs bleibt.
+  {
+    const top = new Map();   // x (gerundet) → höchster Punkt an der Kante
+    for (let i = 0; i < pos.length; i += 3) {
+      if (Math.abs(-pos[i + 2] - f.lip) > 0.02) continue;
+      const kx = Math.round(pos[i] * 200) / 200;
+      if (!top.has(kx) || top.get(kx) < pos[i + 1]) top.set(kx, pos[i + 1]);
+    }
+    // obere Hülle: tiefe Punkte des Modells an der Kante (Unterseite) weglassen
+    const xs = [];
+    for (const x of [...top.keys()].sort((a, b) => a - b)) {
+      while (xs.length >= 2) {
+        const x1 = xs[xs.length - 2], x2 = xs[xs.length - 1];
+        const cr = (x2 - x1) * (top.get(x) - top.get(x1)) - (top.get(x2) - top.get(x1)) * (x - x1);
+        if (cr >= 0) xs.pop(); else break;
+      }
+      xs.push(x);
+    }
+    if (xs.length >= 2) {
+      const yB = kickerHillY(f, f.lip) - 0.05;   // knapp in den Tisch hinein
+      const z = -(f.lip + 0.005);
+      const wp = [];
+      for (let i = 0; i < xs.length - 1; i++) {
+        const xa = xs[i], xb = xs[i + 1], ya = top.get(xa), yb = top.get(xb);
+        // beidseitig (die Kante des Modells verläuft nicht überall gleich herum)
+        wp.push(xa, yB, z, xb, yb, z, xb, yB, z, xa, yB, z, xa, ya, z, xb, yb, z);
+        wp.push(xa, yB, z, xb, yB, z, xb, yb, z, xa, yB, z, xb, yb, z, xa, ya, z);
+      }
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
+      const wn = wp.length / 3;
+      const wuv = new Float32Array(wn * 2);
+      const wc = new Float32Array(wn * 3);
+      for (let i = 0; i < wn; i++) {
+        wuv[i * 2] = wp[i * 3] / 3; wuv[i * 2 + 1] = wp[i * 3 + 1] / 3;
+        wc[i * 3] = FEATURE_SNOW.r; wc[i * 3 + 1] = FEATURE_SNOW.g; wc[i * 3 + 2] = FEATURE_SNOW.b;
+      }
+      wg.setAttribute('uv', new THREE.BufferAttribute(wuv, 2));
+      wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+      wg.computeVertexNormals();
+      const back = new THREE.Mesh(wg, mats.shaped);
+      back.castShadow = true;
+      back.receiveShadow = true;
+      back.userData.feature = f;
+      group.add(back);
+    }
+  }
   // --- Hügel: Tisch waagrecht, Landung bis aufs Gelände (gleiche Form wie die Physik)
   const d0 = f.lip - kickerRampLen(f);
   let dE = f.lip + 5;
