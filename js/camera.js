@@ -164,7 +164,7 @@ export class ChaseCamera {
 
     // Abstand fix (wächst nicht mit dem Tempo), in der Luft nur leicht heraus
     let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.12);
-    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.6;
+    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.25;
 
     // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {
@@ -208,12 +208,17 @@ export class ChaseCamera {
     this._lookTarget.x += sideX;   // parallel geradeaus schauen, nicht zum Fahrer hin
     this._lookTarget.z += sideZ;
     // Fahrer im unteren Bilddrittel: mehr Piste vor ihm im Bild
-    let lookY = 1.9 - this.airBlend * 0.9;
+    let lookY = 1.3 - this.airBlend * 0.5;   // Fahrer etwa in der Bildmitte (auch in der Luft)
     if (player.state === 'ground' && ahead > 0.01) {
       const gHere = this.park.heightAt(player.pos.x, -player.pos.z);
       const gAhead = this.park.heightAt(this._lookTarget.x, -this._lookTarget.z);
       // nur bergab mitgehen (Kuppen/Kicker vorne: Blick bleibt, wo er ist)
       lookY += Math.min(0, gAhead - gHere - (this._lookTarget.y - player.pos.y)) * 0.55;
+    }
+    // in der Luft: Blick folgt der Flugbahn (beim Fallen nach unten), Fahrer bleibt mittig
+    if (this.airBlend > 0.01 && ahead > 0.01) {
+      const hv = Math.max(4, Math.hypot(player.vel.x, player.vel.z));
+      lookY += THREE.MathUtils.clamp(player.vel.y / hv, -0.8, 0.3) * ahead * 0.6 * this.airBlend;
     }
     // flacher Winkel: Blick etwas höher (mehr Horizont), steil: mehr auf die Piste
     lookY += (0.5 - angleSetting) * 0.5;
@@ -225,7 +230,7 @@ export class ChaseCamera {
     // sonst bleibt die Kamera bei Tempo zurück (Rückstand = Tempo / Rate).
     if (!this._prevP) this._prevP = new THREE.Vector3().copy(player.pos);
     if (!this._needsSnap && player.state !== 'crash') {
-      const ride = 1 - this.airBlend * 0.3;    // in der Luft etwas Spielraum (Sprung wirkt hoch)
+      const ride = 1 - this.airBlend * 0.15;   // in der Luft nur wenig Spielraum (Fahrer bleibt mittig)
       this.pos.x += player.pos.x - this._prevP.x;
       this.pos.z += player.pos.z - this._prevP.z;
       this.pos.y += (player.pos.y - this._prevP.y) * ride;
