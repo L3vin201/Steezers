@@ -226,7 +226,7 @@ export class SnowSpray {
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
     // feiner Schneestaub an den Skienden: eigene, kleine und zarte Partikel
-    this.tail = fine ? new SnowSpray(scene, 500, { size: 0.085, opacity: 0.8, fine: false }) : null;
+    this.tail = fine ? new SnowSpray(scene, 900, { size: 0.13, opacity: 0.9, fine: false }) : null;
   }
 
   /** count Partikel bei pos, Grundrichtung dir (m/s), Streuung spread */
@@ -254,8 +254,9 @@ export class SnowSpray {
     // gebauten Features (dort liegt der Fahrer über dem Gelände)
     const onSnow = !player.park || player.pos.y - player.park.heightAt(player.pos.x, -player.pos.z) < 0.08;
     if (this.tail && onSnow) {
-      const tk = Math.min(1, Math.max(0, (sp - 4) / 14));
-      this._tailAcc = (this._tailAcc || 0) + tk * 90 * dt;
+      const tk = Math.min(1, Math.max(0, (sp - 4) / 12));
+      // stehend kein Staub, ab ~3 m/s leicht, mit dem Tempo kräftiger
+      this._tailAcc = sp < 3 ? 0 : (this._tailAcc || 0) + (0.25 + tk) * 150 * dt;
       if (this._tailAcc >= 1) {
         const n = Math.floor(this._tailAcc);
         this._tailAcc -= n;
