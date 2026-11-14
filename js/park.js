@@ -318,19 +318,22 @@ function kickerBuild(f, d) {
  */
 const DECK_RAMP = 7;
 const PAD_WALL = 0.3;   // gekantete Erhöhung (sharp): Wände horizontal pro m Höhe – steil, kein weicher Auslauf
-/** Kleiner Kicker auf einer Erhöhung (deck.kick): Höhe über der Auffahrt an (u, d) */
-const padKickW = (f) => f.kickW || 1.8;
-const padKickL = (f) => f.kickLen || 3;
+/** Kicker in der Auffahrt einer Erhöhung (deck.kick): sitzt kickAt m vor der
+ * Oberkante, kickW breit, kickLen lang; Kante lipUp über der Auffahrt */
+const padKickW = (f) => f.kickW || 2.5;
+const padKickL = (f) => f.kickLen || 4.5;
+export const padKickLip = (f) => f.start - (f.kickAt ?? 4);
 function padKick(f, u, d) {
   if (!f.kick) return 0;
-  const lipUp = f.lipUp || 0.3;
+  const lipUp = f.lipUp || 0.6;
   const w = padKickW(f) / 2;
   const side = 1 - smooth(w - 0.05, w + 0.2, Math.abs(u - f.x));   // fast senkrechte Seiten
   if (side <= 0) return 0;
   const L = padKickL(f);
+  const lip = padKickLip(f);
   let k = 0;
-  if (d < f.start) k = lipUp * Math.pow(Math.max(0, (d - (f.start - L)) / L), 1.8);
-  else k = lipUp * Math.max(0, 1 - (d - f.start) / 0.5);   // kurze Stufe hinter der Kante
+  if (d < lip) k = lipUp * Math.pow(Math.max(0, (d - (lip - L)) / L), 1.8);
+  else k = lipUp * Math.max(0, 1 - (d - lip) / 0.7);   // kurze Stufe hinter der Kante
   return k * side;
 }
 
@@ -1627,10 +1630,10 @@ function buildDeck(f, mats) {
   if (f.kick) {
     // der kleine Kicker: eigene Fläche (scharf gekantet) und blaue Linie
     const L = padKickL(f);
-    const k0 = f.start - L;
+    const k0 = padKickLip(f) - L;
     const km = new THREE.Mesh(rampGeometry({
-      dStart: k0, length: L + 0.5, width: padKickW(f), x: (d) => centerX(d) + f.x, segs: 12,
-      profileFn: (t) => Math.max(0, deckTop(f, f.x, k0 + t * (L + 0.5))) + 0.05,
+      dStart: k0, length: L + 0.7, width: padKickW(f), x: (d) => centerX(d) + f.x, segs: 14,
+      profileFn: (t) => Math.max(0, deckTop(f, f.x, k0 + t * (L + 0.7))) + 0.05,
       colorFn: () => FEATURE_SNOW, sideSlope: PAD_WALL * 0.4, sharp: true,
     }), mats.shaped);
     km.castShadow = true;
