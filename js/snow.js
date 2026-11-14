@@ -187,6 +187,7 @@ export class Snow {
 
   /** Farbe und Helligkeit aus der Stimmung (Sonne + Himmelslicht) */
   setMood(mood) {
+    this.points.visible = !mood.noSnow;   // z. B. in der Skihalle kein Schneefall
     const c = this.uniforms.uColor.value;
     const sun = new THREE.Color(mood.sun.color).multiplyScalar(mood.sun.intensity * 0.22);
     const sky = new THREE.Color(mood.hemi.sky).multiplyScalar(mood.hemi.intensity * 0.6);

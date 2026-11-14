@@ -72,12 +72,14 @@ Object.defineProperty(MOODS, 'hall', {
   enumerable: false,
   value: {
     label: 'Hall',
-    sky: { top: 0x2f6fc2, mid: 0x6fa4dd, horizon: 0xd6e4ef, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.2 },
-    sun: { dir: [-18, 60, 22], color: 0xfff8ee, intensity: 2.4 },
-    hemi: { sky: 0xdfe9f4, ground: 0xe6e8ea, intensity: 1.25 },
-    fog: { color: 0xdfe6ec, near: 140, far: 620 },
-    exposure: 1.0,
-    ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
+    // Abenddämmerung draussen (durchs Glasdach), drinnen gedämpft und warm
+    sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
+    sun: { dir: [-55, 16, 35], color: 0xffa868, intensity: 1.25 },
+    hemi: { sky: 0x5c6582, ground: 0x2e2f37, intensity: 0.8 },
+    fog: { color: 0x3c3a46, near: 110, far: 520 },
+    exposure: 1.1,
+    noSnow: true,
+    ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
   },
 });
 
@@ -312,7 +314,7 @@ export const LINES = [
     wide: [[95, 210, 16, 12], [660, 1090, 18.5, 14]],
     // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
-    hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12 },
+    hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- 1: Dorfrand, drei Spuren: Down Rail von der Erhöhung, flache Box, A-Frame
       deck('e1', 128, 4, -9.5, { height: 1.5, width: 4, sharp: true, noFence: true, ramp: 8 }),
