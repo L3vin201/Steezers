@@ -100,8 +100,8 @@ export const TUNING = {
   butterSpin: 3.6,      // Butter: Drehen auf dem Schnee um Spitze/Ende (rad/s, max.)
   butterAccel: 8,       // so schnell kommt die Drehung in Gang (rad/s²)
   butterFade: 3.5,      // ohne A/D läuft sie so aus (Reibung am belasteten Ende)
-  butterDrag: 0.6,      // Butter bremst etwas (m/s²) …
-  butterSide: 2.6,      // … und quer zur Fahrt deutlich mehr (Ski rutschen quer)
+  butterDrag: 0.3,      // Butter bremst etwas (m/s²) … (Hotfix: verlor zu viel Tempo)
+  butterSide: 1.3,      // … und quer zur Fahrt mehr (Ski rutschen quer)
   butterPitch: 0.17,    // so weit kippt der Fahrer auf Spitze/Ende (rad, ~10°)
   butterMin: 1.2,       // ab diesem Tempo geht ein Butter
   railSpinMin: 4.2,     // freies Drehen auf der Rail (rad/s) beim Halten …
