@@ -1493,6 +1493,16 @@ function kickerHill(f, d) {
   return y > baseHeight(d) ? y : -Infinity;
 }
 
+/** Ende der Landung (Distanz), wo der Hügel aufs Gelände trifft */
+export function kickerLandEnd(f) {
+  if (f._landEnd == null) {
+    let dE = f.lip + 5;
+    while (dE < f.lip + 200 && kickerHill(f, dE) !== -Infinity) dE += 0.5;
+    f._landEnd = dE;
+  }
+  return f._landEnd;
+}
+
 /** halbe Breite des Hügels: nur etwas breiter als der Absprung (der steht ganz darauf) */
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
