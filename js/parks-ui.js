@@ -8,7 +8,8 @@
 // Auswahl-Modus (z. B. Party): statt Select/Ride gibt es "Pick".
 // ==========================================================================
 
-import { LINES, MOODS, lineById } from './lines.js';
+import { LINES, LOCKED_LINES, MOODS, lineById } from './lines.js';
+import { PARK_MAP } from './parkmap.js';
 import { cleanSpec, toLine, loadMyParks, rememberSelected } from './parkbuilder.js';
 import { drawParkPreview, drawProfile, featureCounts } from './parkpreview.js';
 import { loadBest } from './tricks.js';
@@ -33,6 +34,7 @@ export class ParksView {
     this.el = screen;
     this.menu = menu;
     this.tab = 'parks';
+    this.view = 'map';      // 'map' = Pistenkarte (Drop in), 'list' = Karten mit Reitern
     this.query = '';
     this.rows = null;       // Community-Zeilen (null = lädt)
     this.error = '';
@@ -62,17 +64,104 @@ export class ParksView {
     this.pick = pick;
     const cur = lineById(pick && pick.current ? pick.current : this.menu.lineId);
     this.tab = tab || (!cur.custom ? 'parks' : cur.author ? 'community' : 'mine');
+    // Drop in zeigt die Pistenkarte; Party-Auswahl und Community/eigene Parks die Liste
+    this.view = pick || this.tab !== 'parks' ? 'list' : 'map';
+    this.mapSel = null;
     this.query = '';
     this.$('#pk-query').value = '';
     this.closePopup(true);
   }
 
   refresh() {
+    this._showView();
+    if (this.view === 'map') { this.renderMap(); return; }
     this.$('#pk-title').textContent = this.pick ? this.pick.title : 'Parks';
     this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Official · community · yours';
     const note = this.$('#pk-notice');
     if (note) note.hidden = this.tab !== 'parks';
     this.load();
+  }
+
+  _showView() {
+    const map = this.view === 'map';
+    this.el.classList.toggle('is-map', map);
+    this.$('#pk-map').hidden = !map;
+    this.$('.cm.pk').hidden = map;
+    const mb = this.$('.pk__map-btn');
+    if (mb) mb.hidden = !!this.pick;
+  }
+
+  // ------------------------------------------------------------------------
+  // Pistenkarte
+  // ------------------------------------------------------------------------
+
+  /** Kästchen der offiziellen Parks auf der Karte (gesperrte mit Schloss) */
+  renderMap() {
+    this.items.clear();
+    for (const l of LINES) this.items.set(l.id, { id: l.id, def: l, official: true });
+    const cur = this.currentId;
+    const all = [...LINES.map((d) => ({ d, locked: false })), ...LOCKED_LINES.map((d) => ({ d, locked: true }))];
+    const html = [];
+    for (const { d, locked } of all) {
+      const p = PARK_MAP.spots[d.id];
+      if (!p) continue;
+      const best = locked ? 0 : loadBest(d.id);
+      const lv = String(d.level || '').toLowerCase();
+      const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+      const box = `
+          <span class="pkm-spot__num mono">Park ${esc(d.num)}</span>
+          <b class="pkm-spot__name">${esc(d.name)}</b>
+          <span class="pkm-spot__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m</span>
+          ${locked ? `<span class="pkm-spot__lock mono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z" fill="currentColor"/></svg>Coming soon</span>`
+    : best ? `<span class="pkm-spot__best mono">Best ${num(best)}</span>` : ''}`;
+      html.push(`
+      <div class="pkm-spot${p.below ? ' is-below' : ''}${locked ? ' is-locked' : ''}${!locked && d.id === (this.mapSel || cur) ? ' is-on' : ''}" style="left:${p.x}%;top:${p.y}%">
+        <div class="pkm-spot__card">
+          <button class="menu__item pkm-spot__box" data-action="${locked ? 'locked' : 'pk-mapsel'}" data-id="${esc(d.id)}" aria-label="${esc(d.name)}${locked ? ' (coming soon)' : ''}">${box}</button>
+        </div>
+        <span class="pkm-spot__dot" aria-hidden="true"></span>
+      </div>`);
+    }
+    this.$('#pk-map-spots').innerHTML = html.join('');
+    this._renderMapPanel();
+    // schmaler Bildschirm: Karte seitlich verschiebbar, gewählter Park in der Mitte
+    requestAnimationFrame(() => {
+      const sc = this.$('#pk-map-scroll');
+      if (!sc || sc.scrollWidth <= sc.clientWidth + 2) return;
+      const p = PARK_MAP.spots[cur] || { x: 50 };
+      sc.scrollLeft = Math.max(0, sc.scrollWidth * p.x / 100 - sc.clientWidth / 2);
+    });
+  }
+
+  /** Fenster unten links: gewählter Park mit Ride (erst nach Klick auf einen Park) */
+  _renderMapPanel() {
+    const box = this.$('#pk-map-panel');
+    const it = this.mapSel && this.items.get(this.mapSel);
+    if (!it) { box.hidden = true; box.innerHTML = ''; return; }
+    const d = it.def;
+    const m = MOODS[d.mood] || MOODS.day;
+    const c = featureCounts(d);
+    const best = loadBest(d.id);
+    const lv = String(d.level || '').toLowerCase();
+    const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+    const feats = [c.kickers && plural(c.kickers, 'kicker'), (c.rails + c.tubes) && plural(c.rails + c.tubes, 'rail'), c.boxes && plural(c.boxes, 'box').replace('boxs', 'boxes')].filter(Boolean).join(' · ');
+    box.innerHTML = `
+      <button class="menu__item pkm-panel__close" data-action="pk-mapclose" aria-label="Close">✕</button>
+      <span class="pkm-panel__kind mono">Park ${esc(d.num)} · ${esc(m.label)}</span>
+      <h3 class="pkm-panel__name">${esc(d.name)}</h3>
+      ${d.desc ? `<p class="pkm-panel__desc">${esc(d.desc)}</p>` : ''}
+      <ul class="pkm-panel__facts mono">
+        <li><i style="background:${dot}"></i>${esc(d.level || '—')}</li>
+        <li>${esc(d.style)}</li>
+        <li>${d.finish} m</li>
+        ${feats ? `<li>${feats}</li>` : ''}
+        ${best ? `<li class="pkm-panel__best">Best ${num(best)}</li>` : ''}
+      </ul>
+      <div class="pkm-panel__btns">
+        <button class="menu__item chip pkm-panel__ride" data-action="pk-ride" data-id="${esc(d.id)}">Ride</button>
+        <button class="menu__item chip chip--small pkm-panel__board" data-action="pk-board" data-id="${esc(d.id)}">Leaderboard</button>
+      </div>`;
+    box.hidden = false;
   }
 
   get popupOpen() { return !!(this.detail || this.board); }
@@ -328,7 +417,9 @@ export class ParksView {
     this.$('#pk-detail').hidden = true;
     this.$('#pk-board').hidden = true;
     if (had && !silent) {
-      const first = this.$('#pk-grid .pol.is-on .pol__open') || this.$('#pk-grid .pol__open');
+      const first = this.view === 'map'
+        ? this.$('.pkm-spot.is-on .pkm-spot__box') || this.$('.pkm-spot__box')
+        : this.$('#pk-grid .pol.is-on .pol__open') || this.$('#pk-grid .pol__open');
       if (first) first.focus({ preventScroll: true });
     }
   }
@@ -348,6 +439,34 @@ export class ParksView {
   action(action, el) {
     const id = el.dataset.id;
     switch (action) {
+      case 'pk-mapsel':
+        this.mapSel = id;
+        this.menu.selectLine(id, true);
+        this.renderMap();
+        { const b = this.$('.pkm-panel__ride'); if (b) b.focus({ preventScroll: true }); }
+        break;
+      case 'pk-mapclose': {
+        const was = this.mapSel;
+        this.mapSel = null;
+        this._renderMapPanel();
+        const b = this.$(`.pkm-spot__box[data-id="${was}"]`) || this.$('.pkm-spot__box');
+        if (b) b.focus({ preventScroll: true });
+        break;
+      }
+      case 'pk-list':
+        this.view = 'list';
+        this.tab = this.tab === 'parks' ? 'community' : this.tab;
+        this.refresh();
+        { const b = this.$('[data-action="pk-tab"].is-on'); if (b) b.focus({ preventScroll: true }); }
+        break;
+      case 'pk-map':
+        this.view = 'map';
+        this.tab = 'parks';
+        this.query = '';
+        this.$('#pk-query').value = '';
+        this.refresh();
+        { const b = this.$('.pkm-spot.is-on .pkm-spot__box') || this.$('.pkm-spot__box'); if (b) b.focus({ preventScroll: true }); }
+        break;
       case 'pk-tab':
         if (this.tab === el.dataset.key) return;
         this.tab = el.dataset.key;

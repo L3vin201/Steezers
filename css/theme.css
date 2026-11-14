@@ -3292,3 +3292,141 @@ canvas.pol__img { background: #e9edf3; }
 .liftskip__btn { background: rgba(12, 16, 26, .78); }
 /* Grafik "Low": auch im Menü ohne Weichzeichner (Panels bleiben dunkles Glas-Look) */
 html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ==========================================================================
+   Pistenkarte (Drop in): gemaltes Bild über die ganze Fläche, Parks als
+   Kästchen im Dock-Stil (dunkles Glas), Spitze zeigt auf den Park
+   ========================================================================== */
+.screen--parks.is-map { overflow: hidden; }
+.screen--parks.is-map::before { display: none; }
+.pkm { position: absolute; inset: 0; }
+.pkm[hidden] { display: none; }
+.screen--parks .cm.pk[hidden] { display: none !important; }
+.pkm__scroll {
+  position: absolute; inset: 0;
+  overflow-x: auto; overflow-y: hidden;
+  container-type: size;
+  scrollbar-width: none;
+}
+.pkm__scroll::-webkit-scrollbar { display: none; }
+/* Bild füllt die Fläche (wie cover), die Kästchen bleiben genau auf den Parks */
+.pkm__stage {
+  position: relative;
+  width: max(100cqw, 100cqh * 1.7768);
+  height: max(100cqh, 100cqw / 1.7768);
+  top: calc((100cqh - max(100cqh, 100cqw / 1.7768)) / 2);
+}
+.pkm__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.pkm__spots { position: absolute; inset: 0; }
+
+.pkm__head {
+  position: absolute; top: 18px; left: 22px; right: 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  pointer-events: none;
+}
+.pkm__head > * { pointer-events: auto; }
+.pkm__title {
+  margin: 0; padding: 6px 14px 5px;
+  font: italic 400 26px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; color: #fff;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+/* ein Park: Punkt auf dem Park, Kästchen darüber */
+.pkm-spot { position: absolute; width: 0; height: 0; }
+.pkm-spot__dot {
+  position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 2px 6px rgba(0, 0, 0, .35);
+}
+.pkm-spot.is-on .pkm-spot__dot { animation: pkm-ping 1.8s ease-out infinite; }
+@keyframes pkm-ping {
+  0% { box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 0 0 2px rgba(255, 255, 255, .7); }
+  100% { box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 0 0 16px rgba(255, 255, 255, 0); }
+}
+.pkm-spot__card {
+  position: absolute; left: 0; bottom: 18px; transform: translateX(-50%);
+  display: flex; align-items: flex-end; gap: 8px; white-space: nowrap;
+}
+/* feiner Strich vom Kästchen zum Punkt */
+.pkm-spot__card::after {
+  content: ''; position: absolute; left: 50%; bottom: -12px; width: 2px; height: 12px; margin-left: -1px;
+  background: rgba(255, 255, 255, .85);
+}
+.ui .pkm-spot__box {
+  display: grid; justify-items: start; gap: 3px;
+  padding: 9px 13px 10px !important; text-align: left; color: #fff; cursor: pointer;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 24px rgba(0, 0, 0, .3);
+  transition: transform .2s var(--ease-out), border-color .2s linear;
+}
+.ui .pkm-spot__box::before { display: none !important; }
+.ui .pkm-spot__box:hover, .ui .pkm-spot__box:focus-visible { transform: translateY(-2px); border-color: rgba(255, 255, 255, .45); outline: none; }
+.pkm-spot.is-on .pkm-spot__box { border-color: rgba(255, 255, 255, .7); }
+.pkm-spot__num { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.pkm-spot__name { font: italic 400 24px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; }
+.pkm-spot__meta { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; color: rgba(255, 255, 255, .72); }
+.pkm-spot__meta i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.pkm-spot__best { font-size: 10.5px; color: rgba(255, 255, 255, .9); }
+/* gesperrt: Schloss-Chip, etwas zurückgenommen */
+.pkm-spot.is-locked .pkm-spot__box { cursor: not-allowed; }
+.pkm-spot.is-locked .pkm-spot__name { color: rgba(255, 255, 255, .7); }
+.pkm-spot__lock {
+  display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 3px 8px 3px 6px;
+  border-radius: 999px; background: rgba(255, 255, 255, .12);
+  font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #f3c969;
+}
+.pkm-spot__lock svg { width: 11px; height: 11px; }
+/* Fenster unten links: gewählter Park */
+.pkm-panel {
+  position: absolute; left: 22px; bottom: 22px; width: min(380px, calc(100% - 44px));
+  padding: 14px 16px 16px; color: #fff;
+  background: rgba(14, 17, 24, .86);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 16px 34px rgba(0, 0, 0, .35);
+  animation: pkm-in .22s var(--ease-out);
+}
+.pkm-panel[hidden] { display: none; }
+@keyframes pkm-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.ui .pkm-panel__close {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0 !important;
+  border: 0; border-radius: 6px; background: transparent; color: rgba(255, 255, 255, .7); font-size: 14px; cursor: pointer;
+}
+.ui .pkm-panel__close::before { display: none !important; }
+.ui .pkm-panel__close:hover, .ui .pkm-panel__close:focus-visible { background: rgba(255, 255, 255, .12); color: #fff; outline: none; }
+.pkm-panel__kind { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.pkm-panel__name { margin: 4px 0 6px; font: italic 400 30px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; }
+.pkm-panel__desc { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .8); }
+.pkm-panel__facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 11px; color: rgba(255, 255, 255, .72); }
+.pkm-panel__facts li { display: inline-flex; align-items: center; gap: 6px; }
+.pkm-panel__facts i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.pkm-panel__best { color: #fff; }
+.pkm-panel__btns { display: flex; align-items: center; gap: 10px; }
+.ui .pkm-panel .chip { color: #16181c; }
+.ui .pkm-panel__ride { padding: 8px 26px !important; font-size: 18px; }
+/* Park weit oben: Kästchen unter dem Punkt (sonst ragt es oben hinaus) */
+.pkm-spot.is-below .pkm-spot__card { bottom: auto; top: 18px; align-items: flex-start; }
+.pkm-spot.is-below .pkm-spot__card::after { bottom: auto; top: -12px; }
+
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .pkm__head { top: 10px; left: 12px; right: 12px; }
+  .pkm__title { font-size: 20px; }
+  /* klein: nur Name (+ Schloss), Details beim Antippen */
+  .pkm-spot__num, .pkm-spot__meta, .pkm-spot__best { display: none; }
+  .pkm-spot__name { font-size: 16px; }
+  .ui .pkm-spot__box { padding: 6px 9px 6px !important; gap: 2px; }
+  .pkm-spot__lock { margin-top: 1px; padding: 2px 6px 2px 5px; font-size: 8.5px; }
+  .pkm-panel { left: 10px; bottom: 10px; width: min(330px, calc(100% - 20px)); padding: 10px 12px 12px; }
+  .pkm-panel__name { font-size: 22px; margin: 2px 0 4px; }
+  .pkm-panel__desc { display: none; }
+  .pkm-panel__facts { margin-bottom: 9px; font-size: 10px; }
+  .ui .pkm-panel__ride { padding: 5px 18px !important; font-size: 15px; }
+  .pkm-spot__card { bottom: 14px; }
+  .pkm-spot.is-below .pkm-spot__card { top: 14px; }
+  .pkm-spot__card::after { bottom: -9px; height: 9px; }
+  .pkm-spot.is-below .pkm-spot__card::after { top: -9px; }
+}

@@ -370,13 +370,15 @@ export const LINES = [
 
 // Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
 // sichtbar, im Live-Spiel noch versteckt
+// (auf der Park-Karte trotzdem zu sehen, aber gesperrt: "Coming soon")
+export const LOCKED_LINES = [];
 {
   const host = typeof location !== 'undefined' ? location.hostname : '';
   // Test-Link = jede Vercel-Vorschau (z. B. steezers-174jeq3a8-l3vin201.vercel.app),
   // aber nicht steezers.app und nicht die alte Live-Adresse steezersdev.vercel.app
   const test = !host || host === 'localhost' || host === '127.0.0.1'
     || (host.endsWith('.vercel.app') && host !== 'steezersdev.vercel.app');
-  if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LINES.splice(i, 1);
+  if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LOCKED_LINES.unshift(...LINES.splice(i, 1));
 }
 
 // Eigene Parks (Park Builder, Community): zur Laufzeit registriert
