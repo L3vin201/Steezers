@@ -268,6 +268,68 @@ export const LINES = [
       kicker('g1', '15', 'Giant Big Air', 'GIANT', 990),
     ],
   },
+  {
+    // Slopestyle durchs Dorf (Plan des Besitzers): Drop-in oben, Jibs am
+    // Dorfrand (drei Spuren), dann mitten durchs Dorf (Treppen-Rail,
+    // Terrassen-Tube, Gap über die Dorfstrasse), Steilkurve raus, drei
+    // Kicker-Paare (links kleiner, rechts grösser), Ziel-Arena unten.
+    id: 'edelweiss',
+    photo: 'assets/parks/edelweiss.jpg',
+    num: '03',
+    name: 'Edelweiss',
+    mood: 'day',
+    style: 'Slopestyle',
+    level: 'Medium',
+    alt: 1850,
+    desc: 'Slopestyle through a ski village on a bluebird day: drop in, pick a jib at the edge of the village, ride a stair rail, a terrace tube and a gap over the village road, carve the bank out of town and finish with three pairs of kickers.',
+    width: 22,
+    slope: 0.2,
+    curve: [[16, 820, 0.4]],
+    sides: 'trees',
+    lift: 1,
+    finish: 1180,
+    end: 1270,
+    // steiler Drop-in, im Dorf flacher (Jibs), Kicker-Sektion wieder steiler
+    steeps: [[6, 44, 0.42, 6], [190, 520, 0.15, 14], [600, 640, 0.32, 8], [660, 1100, 0.24, 14]],
+    // Platz für drei Jib-Spuren am Dorfrand und die Kicker-Paare
+    wide: [[95, 210, 16, 12], [660, 1090, 18.5, 14]],
+    // Häuser, Laternen und Lichterketten entlang der Strecke, Strasse quer über die Piste
+    // (das ganze Dorf entlang der Strecke, auch bei den Kickern – Wunsch des Besitzers)
+    street: { from: 120, to: 1115, step: 18, lights: [205, 300, 395, 505, 640, 790, 930, 1070], roads: [478] },
+    // Contest-Stimmung bei den Kickern: Absperrung, Fahnen, Zuschauer mit Zelten
+    contest: { from: 650, to: 1150, crowds: [760, 900, 1040] },
+    features: [
+      // --- 1: Dorfrand, drei Spuren: Down Rail von der Erhöhung, flache Box, A-Frame
+      deck('e1', 128, 4, -9.5, { height: 1.5, width: 4, sharp: true, noFence: true, ramp: 8 }),
+      deckRail('r1', '01', 'Down Rail', 129, 17, -9.5, 1.5, { ...FAT }),
+      box('b1', '02', 'Flat Box', 140, 13, 0, { width: 0.8 }),
+      rail('r2', '03', 'A-Frame Rail', 136, 15, 9.5, { ...FAT, profile: A_FRAME }),
+      // --- 2: mitten im Dorf
+      // Treppen-Rail: Erhöhung mit Absprung, Handlauf führt neben einer Holztreppe hinunter
+      deck('e2', 262, 3, -5, { height: 1.8, width: 4.4, sharp: true, noFence: true, ramp: 10, kick: 2.6, lipUp: 0.25 }),
+      rail('r3', '04', 'Stair Rail', 266.5, 14, -5, { ...FAT, padH: 1.8, noStep: true, stairs: true,
+        profile: [[0, 1.8 + 0.9], [0.22, 1.8 + 0.75], [1, 0.75]] }),
+      // Terrasse mit Geländer, Tube läuft von der Terrasse hinunter
+      deck('e3', 330, 7, 5.5, { height: 1.9, width: 4.6, sharp: true, ramp: 10 }),
+      tube('t1', '05', 'Terrace Tube', 330.5, 20, 5.5, { radius: 0.4, onDeck: true, noStep: true,
+        profile: [[0, 1.9 + 0.12], [0.12, 1.9 + 0.42], [0.33, 1.9 + 0.42], [1, 0.62]] }),
+      // Rainbow vor dem Dorfbrunnen
+      rail('r4', '06', 'Rainbow', 400, 14, -4, { ...FAT, profile: ROUND }),
+      box('b2', '07', 'Down Box', 404, 12, 5, { width: 0.9, height: 0.8, drop: 0.45 }),
+      // Gap über die Dorfstrasse: von A (höher) über die Strasse auf B (tiefer)
+      rail('r5', '08', 'Road Gap A', 462, 11, 0, { ...FAT, height: 1.1 }),
+      rail('r6', '09', 'Road Gap B', 476.5, 13, 0, { ...FAT, height: 0.75, noStep: true }),
+      // --- Steilkurve aus dem Dorf
+      bank('bk1', 545, 50, 'auto', 3),
+      // --- 3: drei Kicker-Paare, links kleiner, rechts grösser
+      kicker('k1', '10', 'Kicker M', 'M', 720, -8.5),
+      kicker('k2', '11', 'Kicker L', 'L', 720, 8.5),
+      kicker('k3', '12', 'Kicker L', 'L', 860, -8.5),
+      kicker('k4', '13', 'Kicker XL', 'XL', 860, 8.5),
+      kicker('k5', '14', 'Kicker L', 'L', 1000, -8.5),
+      kicker('k6', '15', 'Kicker XL', 'XL', 1000, 8.5),
+    ],
+  },
 ];
 
 // Eigene Parks (Park Builder, Community): zur Laufzeit registriert

@@ -22,6 +22,7 @@ const LAYOUTS = {
   bigair: { base: 'stands', top: 'tower' },
   timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
   skyline: { base: 'stands', top: 'tower' },     // Big-Air-Park: Tribüne im Ziel, Startturm mit Startbogen
+  edelweiss: { base: 'stands', top: 'hut' },     // Slopestyle durchs Dorf: Tribüne im Ziel (Contest), Hütte am Start
 };
 
 function rng(seed) {
@@ -755,6 +756,151 @@ export function buildVillage({ heightAt, centerX, halfAt, LINE, lift, layout = n
   }
 
   if (L.base === 'square') buildSquare();
+
+  // --- Dorf entlang der Strecke (LINE.street) -----------------------------------
+  // Häuser mit der Front zur Piste, Laternen am Pistenrand, Lichterketten
+  // quer über die Piste, Dorfstrasse quer über die Piste, Details am Rand.
+  function buildStreet() {
+    const S = LINE.street;
+    const W = obj(0, 0, 0, 0);
+    const step = S.step || 18;
+    let n = 0;
+    for (let d = S.from; d < S.to; d += step) {
+      for (const sd of [-1, 1]) {
+        const dd = d + (sd > 0 ? step / 2 : 0) + (r() - 0.5) * 4;
+        // Lücken: an der Strasse und ab und zu ein Platz ohne Haus
+        if ((S.roads || []).some((rd) => Math.abs(rd - dd) < 10) || r() < 0.12) continue;
+        const w = 9 + r() * 4;
+        const dep = 9 + r() * 3;
+        let off = edge(dd) + 4 + dep / 2 + r() * 2.5;
+        // Liftschneise: Haus hinter den Lift stellen statt weglassen
+        if (lift && lift.near) {
+          let tries = 0;
+          while (tries < 4 && lift.near(at(dd, sd * off), dd, Math.max(w, dep) / 2 + 4)) { off += 8; tries++; }
+          if (tries >= 4) continue;
+        }
+        const x = at(dd, sd * off);
+        const yaw = faceCenter(x, dd) + (r() - 0.5) * 0.08;
+        if (n % 3 === 2) chalet(x, dd, yaw, w, dep, 3.6, { balcony: true, storeys: 2 });
+        else alpine(x, dd, yaw, w, dep, 2 + Math.floor(r() * 2), { shop: r() < 0.45, shutter: n % 2 ? 'shutterRed' : 'shutterGreen' });
+        n++;
+      }
+    }
+    // Laternen am Pistenrand
+    for (let d = S.from; d < S.to; d += 15) {
+      for (const sd of [-1, 1]) {
+        const dd = d + (sd > 0 ? 7 : 0);
+        const x = at(dd, sd * (edge(dd) + 1.8));
+        const y = heightAt(x, dd);
+        const z = -dd;
+        put(W, 'dark', new THREE.CylinderGeometry(0.07, 0.1, 4.2, 6), x, y + 2.1, z);
+        box(W, 'dark', 0.9, 0.08, 0.08, x - sd * 0.4, y + 4.15, z);
+        box(W, 'dark', 0.42, 0.42, 0.42, x - sd * 0.8, y + 3.9, z);
+        put(W, lit ? 'bulb' : 'white', new THREE.SphereGeometry(0.16, 8, 6), x - sd * 0.8, y + 3.85, z);
+        glows.push({ p: new THREE.Vector3(x - sd * 0.8, y + 3.85, z), s: 3.4 });
+      }
+    }
+    // Lichterketten quer über die Piste
+    for (const d of S.lights || []) {
+      const xa = at(d, -edge(d) - 2.5);
+      const xb = at(d, edge(d) + 2.5);
+      const y = Math.max(heightAt(xa, d), heightAt(xb, d)) + 7.5;
+      for (const xx of [xa, xb]) put(W, 'woodDark', new THREE.CylinderGeometry(0.12, 0.14, y - heightAt(xx, d) + 0.4, 6), xx, heightAt(xx, d) + (y - heightAt(xx, d)) / 2, -d);
+      stringLights(W, new THREE.Vector3(xa, y, -d), new THREE.Vector3(xb, y, -d - 1), 26);
+    }
+    // Dorfstrasse quer über die Piste: festgefahrene Fahrbahn mit Spuren
+    for (const d of S.roads || []) {
+      const ext = edge(d) + 14;
+      for (let u = -ext; u <= ext; u += 3) {
+        const x = at(d, u);
+        const y = heightAt(x, d);
+        box(W, 'track', 3.05, 0.06, 6.5, x, y + 0.03, -d);
+        for (const tz of [-1.5, 1.5]) box(W, 'rut', 3.05, 0.02, 0.35, x, y + 0.065, -d + tz);
+      }
+    }
+    // Details am Pistenrand: Skiständer, Bänke, Schneemobil
+    for (let d = S.from + 9; d < S.to; d += 41) {
+      const sd = r() < 0.5 ? -1 : 1;
+      const x = at(d, sd * (edge(d) + 3));
+      const y = heightAt(x, d);
+      if (r() < 0.5) skiRack(W, x, y, -d);
+      else bench(W, x, y, -d, sd > 0 ? -Math.PI / 2 : Math.PI / 2);
+    }
+    const ds = (S.from + S.to) / 2;
+    const xs = at(ds, (edge(ds) + 3.5));
+    snowmobile(W, xs, heightAt(xs, ds), -ds, 0.4, 'red');
+  }
+  if (LINE.street) buildStreet();
+
+  // --- Contest-Stimmung entlang der Strecke (LINE.contest) ----------------------
+  // Absperrung am Pistenrand (mit Lücken), hohe Fahnen, Zuschauergruppen mit Zelt
+  function buildContest() {
+    const C = LINE.contest;
+    const W = obj(0, 0, 0, 0);
+    const jackets = ['red', 'blue', 'yellow', 'orange', 'green', 'accent', 'white'];
+    // Absperrung: Pfosten alle 3 m, Banden dazwischen; ab und zu eine Lücke
+    for (const sd of [-1, 1]) {
+      let gap = 0;
+      for (let d = C.from; d < C.to; d += 3) {
+        if (gap > 0) { gap--; continue; }
+        if (r() < 0.04) { gap = 2 + Math.floor(r() * 3); continue; }
+        const xa = at(d, sd * (edge(d) + 1.4));
+        const xb = at(d + 3, sd * (edge(d + 3) + 1.4));
+        const ya = heightAt(xa, d);
+        const yb = heightAt(xb, d + 3);
+        put(W, 'dark', new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), xa, ya + 0.6, -d);
+        const dir = new THREE.Vector3(xb - xa, yb - ya, -3);
+        const len = dir.length();
+        const g = new THREE.BoxGeometry(0.04, 0.75, len);
+        // lange Seite (z) von Pfosten zu Pfosten, Brett bleibt senkrecht
+        g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize())));
+        g.translate((xa + xb) / 2, (ya + yb) / 2 + 0.62, -(d + 1.5));
+        g.deleteAttribute('uv');
+        parts[Math.floor(d / 3) % 4 === 0 ? 'white' : 'blue'].push(g.toNonIndexed());   // wie put(): ohne Index, sonst passt das Zusammenführen nicht
+      }
+    }
+    // Fahnen: hoher, schmaler Stoff an einem gebogenen Mast
+    let k = 0;
+    for (let d = C.from + 6; d < C.to; d += 23) {
+      for (const sd of [-1, 1]) {
+        const dd = d + (sd > 0 ? 11 : 0);
+        const x = at(dd, sd * (edge(dd) + 2.6));
+        const y = heightAt(x, dd);
+        put(W, 'dark', new THREE.CylinderGeometry(0.035, 0.05, 4.6, 6), x, y + 2.3, -dd);
+        box(W, ['red', 'yellow', 'accent', 'blue'][k++ % 4], 0.03, 2.8, 0.75, x, y + 3.0, -dd + 0.4);
+      }
+    }
+    // Zuschauer und Zelt neben den Landungen
+    for (const dc of C.crowds || []) {
+      for (const sd of [-1, 1]) {
+        const n = 9 + Math.floor(r() * 7);
+        for (let i = 0; i < n; i++) {
+          const dd = dc + (r() - 0.5) * 14;
+          const u = edge(dd) + 2.2 + r() * 3.5;
+          const x = at(dd, sd * u);
+          const y = heightAt(x, dd);
+          const hgt = 0.85 + r() * 0.2;
+          put(W, jackets[Math.floor(r() * jackets.length)], new THREE.CapsuleGeometry(0.22, 0.5 * hgt, 3, 8), x, y + 0.55 * hgt + 0.2, -dd);
+          put(W, 'plaster', new THREE.SphereGeometry(0.15, 8, 6), x, y + 1.25 * hgt + 0.2, -dd);
+          put(W, jackets[Math.floor(r() * jackets.length)], new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), x, y + 1.3 * hgt + 0.2, -dd);  // Mütze
+          if (r() < 0.3) {   // Arm hoch (jubelt)
+            const g = new THREE.CapsuleGeometry(0.06, 0.45, 2, 6);
+            put(W, jackets[Math.floor(r() * jackets.length)], g, x + (r() < 0.5 ? -0.22 : 0.22), y + 1.45 * hgt + 0.2, -dd);
+          }
+        }
+        // Pop-up-Zelt hinter der Gruppe
+        const dt = dc + (sd > 0 ? 6 : -6);
+        const xt = at(dt, sd * (edge(dt) + 8));
+        const yt = heightAt(xt, dt);
+        const tf = obj(xt, 0, -dt, faceCenter(xt, dt));
+        for (const [lx, lz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) box(tf, 'steel', 0.06, 2.2, 0.06, lx, yt + 1.1, lz);
+        put(tf, sd > 0 ? 'red' : 'accent', new THREE.ConeGeometry(2.2, 0.9, 4), 0, yt + 2.6, 0, 0, Math.PI / 4, 0);
+        box(tf, sd > 0 ? 'red' : 'accent', 2.9, 0.3, 0.04, 0, yt + 2.05, 1.45);
+        table(tf, 0, yt, 0, null);
+      }
+    }
+  }
+  if (LINE.contest) buildContest();
 
   // --- Zusammenführen ---------------------------------------------------------
   for (const [k, list] of Object.entries(parts)) {
