@@ -110,12 +110,12 @@ export function canonicalMood(key) {
  */
 export const K = {
   XS: { height: 0.9, length: 3.5, width: 6, landing: 24, speed: 9 },
-  S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 10 },
-  M: { height: 2.1, length: 6.5, width: 9, landing: 44, speed: 12 },
-  L: { height: 3.2, length: 9, width: 11, landing: 52, speed: 13 },
-  XL: { height: 3.8, length: 10, width: 12, landing: 60, speed: 14 },
-  XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 15 },
-  MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 16 },
+  S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 11.5 },
+  M: { height: 2.1, length: 6.5, width: 9, landing: 44, speed: 13.8 },
+  L: { height: 3.2, length: 9, width: 11, landing: 52, speed: 15 },
+  XL: { height: 3.8, length: 10, width: 12, landing: 60, speed: 16 },
+  XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 17 },
+  MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
 };
 export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
@@ -145,7 +145,7 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
-export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 1.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
+export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
 // Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
 const PAD_D = 762;   // genug Abstand zur Landung des XXL-Kickers
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
