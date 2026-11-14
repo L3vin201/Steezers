@@ -2581,6 +2581,8 @@ const LEG_KEYS = ['hip', 'knee', 'abd', 'rot', 'yaw', 'rollS', 'pitch'];
 // Jeder Ski einzeln (zusätzlich, ohne Grab): skiP = Spitze hoch (+) / runter,
 // skiR = Kante, skiY = Spitze aussen, foot = Fuss vor (+) / zurück (Schere)
 const SKI_KEYS = ['skiP', 'skiR', 'skiY', 'foot'];
+const SKI_POSE_KEYS = [...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
+const SKI_MOVE = 1.6;   // Stärke der Einzelbewegungen der Ski auf Rails/Tubes
 const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll',
   'legDirect', ...LEG_KEYS.map((k) => k + 'L'), ...LEG_KEYS.map((k) => k + 'R'), ...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
 // So weit lässt sich ein Knie im Skischuh beugen (rad, ~132°); bei Grabs
@@ -3458,6 +3460,7 @@ export class Player {
   }
 
   _pop(n) {
+    this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
     const T = TUNING;
     const strength = T.popBase + T.popCharge * this.charge;
     this._tmp.copy(n).lerp(UP, 0.4).normalize();
@@ -4328,6 +4331,7 @@ export class Player {
         this.railHopV = T.railHopUp + T.railPopCharge * this.charge;
         this.railHopY = 0.001;
         this._popExt = 0.4 + this.charge * 0.6;   // Beine explosiv strecken
+        this._popSpread = 1;
         this.events.push({ type: 'railHop', kind: r.kind, charge: this.charge });
       }
       this.charge = 0;
@@ -4337,6 +4341,7 @@ export class Player {
 
   _leaveRail(hop, clean) {
     const T = TUNING;
+    if (hop > T.railHop + 0.1) this._popSpread = 1;   // Pop vom Ende: Ski gehen kurz auseinander
     const r = this.rail;
     const info = this.railInfo;
     this.events.push({
@@ -4793,6 +4798,7 @@ export class Player {
       target.lean += wobble(rt, sd + 9.7, 0.8) * 0.06 * bal;
       target.crouch += wobble(rt, sd + 12.3, 1.6) * 0.04 * bal;
       // --- Ski arbeiten einzeln (nicht starr parallel wie ein Brett)
+      const skiBase = SKI_POSE_KEYS.map((k) => target[k] || 0);
       {
         const tube = this.rail && this.rail.kind === 'tube';
         const sideL = this._railLandSide || 1;
@@ -4845,6 +4851,8 @@ export class Player {
         target.footL += pr * 0.04;
         target.footR -= pr * 0.02;
       }
+      // alles etwas deutlicher, damit man es im Spiel gut sieht (Wunsch des Besitzers)
+      SKI_POSE_KEYS.forEach((k, i) => { target[k] = skiBase[i] + (target[k] - skiBase[i]) * SKI_MOVE; });
       // Grab im Pop auf der Rail: gleiche Haltung wie in der Luft
       if (railHop && this.grab) this._grabPose(target);
     } else {
@@ -5535,6 +5543,15 @@ export class Player {
    * federn minimal nach (Arme schwingen mit, Landungen federn ab).
    */
   _blendPose(target, dt, rate) {
+    // Pop: die Ski gehen kurz auseinander (breiterer Stand, Spitzen leicht aussen),
+    // in der Luft kommen sie wieder zusammen
+    if (this._popSpread > 0.01) {
+      const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
+      target.stance = (target.stance || 0) + 0.09 * k;
+      target.skiYL = (target.skiYL || 0) + 0.1 * k;
+      target.skiYR = (target.skiYR || 0) + 0.1 * k;
+      this._popSpread *= Math.exp(-dt * 2.6);
+    } else this._popSpread = 0;
     const p = this._pose;
     const v = this._poseVel || (this._poseVel = {});
     const w = rate * 0.95;          // Eigenfrequenz
