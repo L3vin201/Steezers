@@ -61,6 +61,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Test-Link zählen echt (XP, Bestwerte).
 - Gameplay-Änderungen mit dem Test-Fahrer prüfen
   (`node tools/testdriver/drive.js <szene>`, Szenen stehen in der Datei).
+  **Ausnahme (Wunsch des Besitzers, Kosten):** bei Änderungen an Maps keine
+  Test-Fahrten – nur `node --check`, der Besitzer testet selbst auf dem Test-Link.
+  Bei allem anderen (Fahrer, Physik, Animationen …) normal prüfen.
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
@@ -101,6 +104,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
+- **Hotfixes:** keinen eigenen Zweig pro Hotfix anlegen (Wunsch des Besitzers) – den
+  Arbeitszweig auf `origin/main` bringen und von dort den PR auf `main` machen.
 - **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
   `origin/main` in den Arbeitszweig mergen (sonst fehlt der Hotfix auf `dev`).
 - **Prüfen:** JS-Dateien mit `node --check` als `.mjs` prüfen (als `.js` übersieht
