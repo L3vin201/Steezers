@@ -44,6 +44,17 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-14-graphics-timberline',
+    date: '2026-11-14',
+    title: 'New graphics settings and Timberline tweaks',
+    text: 'Smoother on every device, and better platforms in Timberline.',
+    changed: [
+      'Graphics settings are now Performance, Balanced and Quality – Performance is the new default',
+      'Timberline: the jib platforms are a bit lower and every rail has its own takeoff',
+      'Timberline: the rails and tubes on the platforms sit higher – you need a real pop to get on',
+    ],
+  },
+  {
     id: 'u-2026-11-14-rails',
     date: '2026-11-14',
     title: 'Better rails and tubes',

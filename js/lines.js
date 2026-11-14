@@ -292,6 +292,7 @@ export const LINES = [
     // den Festival-Weg, Steilkurve, drei Kicker-Paare (links kleiner, rechts
     // grösser). Daneben Bühne, Truss-Tore, Zelte, Food-Trucks, Riesenrad.
     id: 'glasshouse',
+    testOnly: true,   // erst morgen live: nur auf dem Test-Link und lokal sichtbar (Schalter dann entfernen)
     photo: 'assets/parks/glasshouse.jpg',
     num: '03',
     name: 'Glasshouse',
@@ -365,6 +366,15 @@ export const LINES = [
     ],
   },
 ];
+
+// Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
+// sichtbar, im Live-Spiel noch versteckt
+{
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  // Test-Link = Vercel-Vorschau eines Zweigs (…-git-dev-…), nicht steezers.app und nicht die alte Adresse
+  const test = !host || host === 'localhost' || host === '127.0.0.1' || host.includes('-git-');
+  if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LINES.splice(i, 1);
+}
 
 // Eigene Parks (Park Builder, Community): zur Laufzeit registriert
 const CUSTOM = new Map();
