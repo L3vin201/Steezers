@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261122k"></script>
+  <script src="js/domain.js?v=20261122l"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -102,9 +102,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261122k">
-  <link rel="stylesheet" href="css/hud.css?v=20261122k">
-  <link rel="stylesheet" href="css/theme.css?v=20261122k">
+  <link rel="stylesheet" href="css/menu.css?v=20261122l">
+  <link rel="stylesheet" href="css/hud.css?v=20261122l">
+  <link rel="stylesheet" href="css/theme.css?v=20261122l">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -336,38 +336,42 @@
         <!-- gewählter Park: Fenster unten links mit Ride -->
         <section class="pkm-panel" id="pk-map-panel" aria-label="Selected park" hidden></section>
         <header class="pkm__head">
-          <h2 class="pkm__title">Parks</h2>
+          <h2 class="pkm__title" id="pk-map-title">Parks</h2>
           <button class="menu__item chip pkm__more" data-action="pk-list">Community &amp; my parks</button>
         </header>
+        <!-- Zoom (Mausrad, zwei Finger oder diese Knöpfe) -->
+        <div class="pkm__zoom" aria-label="Zoom">
+          <button class="menu__item pkm__zbtn" data-action="pk-zoom" data-key="in" aria-label="Zoom in">+</button>
+          <button class="menu__item pkm__zbtn" data-action="pk-zoom" data-key="out" aria-label="Zoom out">−</button>
+        </div>
       </div>
       <div class="cm pk">
         <header class="cm__head">
           <div>
-            <span class="acc__eyebrow mono" id="pk-eyebrow">Official · community · yours</span>
-            <h2 class="acc__title cm__title" id="pk-title">Parks</h2>
+            <span class="acc__eyebrow mono" id="pk-eyebrow">Built by riders</span>
+            <h2 class="acc__title cm__title" id="pk-title">Community</h2>
           </div>
           <div class="cm__tools">
             <input class="cm__search field__input" id="pk-query" type="search" placeholder="Search park" autocomplete="off" spellcheck="false" aria-label="Search">
             <button class="menu__item chip chip--small pk__map-btn" data-action="pk-map">Map</button>
             <div class="seg pk__seg" role="tablist" aria-label="Park source">
-              <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="parks" role="tab">Parks</button>
-              <button class="menu__item seg__btn" data-action="pk-tab" data-key="community" role="tab">Community</button>
+              <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="community" role="tab">Community</button>
               <button class="menu__item seg__btn" data-action="pk-tab" data-key="mine" role="tab">My parks</button>
             </div>
           </div>
         </header>
-        <!-- Holzwand, die Parks hängen als Polaroids daran -->
-        <div class="pk-wall" id="pk-wall">
-          <div class="cm__grid pk__grid" id="pk-grid"></div>
+        <!-- Community / eigene Parks: schlichte Karten im Dock-Stil -->
+        <div class="pkl" id="pk-wall">
+          <div class="pkl__grid" id="pk-grid"></div>
         </div>
       </div>
       <!-- Detailansicht eines Parks -->
       <div class="pk-pop" id="pk-detail" role="dialog" aria-modal="true" aria-label="Park details" hidden>
-        <div class="pk-pop__box pk-pop__box--detail"><div class="pk-pop__body"></div></div>
+        <div class="pk-pop__box pk-pop__box--detail pkd"><div class="pk-pop__body"></div></div>
       </div>
       <!-- Rangliste -->
       <div class="pk-pop pk-pop--board" id="pk-board" role="dialog" aria-modal="true" aria-label="Leaderboard" hidden>
-        <div class="pk-pop__box pk-pop__box--board"><div class="pk-pop__body"></div></div>
+        <div class="pk-pop__box pk-pop__box--board pkd"><div class="pk-pop__body"></div></div>
       </div>
     </section>
 
@@ -822,6 +826,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261122k"></script>
+  <script type="module" src="js/main.js?v=20261122l"></script>
 </body>
 </html>
