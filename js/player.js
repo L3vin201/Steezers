@@ -3168,15 +3168,16 @@ export class Player {
   /** Kante einer Absprung-Erhöhung überfahren? Dann abheben (true) */
   _padLip(d0, d1, released) {
     for (const f of LINE.features) {
-      if (f.type !== 'deck' || !f.kick || !(d0 < f.start && d1 >= f.start)) continue;
+      const lipD = f.start - (f.kickAt ?? 4);   // Kante des Kickers in der Auffahrt (wie park.js padKickLip)
+      if (f.type !== 'deck' || !f.kick || !(d0 < lipD && d1 >= lipD)) continue;
       const park = this.park;
-      const u = this.pos.x - park.centerX(f.start);
-      if (Math.abs(u - f.x) > f.width / 2) continue;
+      const u = this.pos.x - park.centerX(lipD);
+      if (Math.abs(u - f.x) > (f.kickW || 2.5) / 2) continue;   // nur der Kicker in der Mitte
       // Neigung der Rampe kurz vor der Kante (Weltkoordinaten)
       const x = this.pos.x;
-      const slope = (park.heightAt(x, f.start - 0.05) - park.heightAt(x, f.start - 0.45)) / 0.4;
+      const slope = (park.heightAt(x, lipD - 0.05) - park.heightAt(x, lipD - 0.45)) / 0.4;
       const hv = Math.hypot(this.vel.x, this.vel.z);
-      this.pos.y = park.heightAt(x, f.start - 0.05);
+      this.pos.y = park.heightAt(x, lipD - 0.05);
       this.vel.y = hv * slope;
       if (released) this._pop(this.normal);
       this._takeoff(this.popped && released);

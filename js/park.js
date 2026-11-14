@@ -15,6 +15,7 @@ import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
+import { buildHall } from './hall.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -237,6 +238,8 @@ export function setLine(def) {
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
+    street: def.street || null, contest: def.contest || null, festival: def.festival || null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
     corduroy: def.corduroy !== false,
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -315,6 +318,25 @@ function kickerBuild(f, d) {
  */
 const DECK_RAMP = 7;
 const PAD_WALL = 0.3;   // gekantete Erhöhung (sharp): Wände horizontal pro m Höhe – steil, kein weicher Auslauf
+/** Kicker in der Auffahrt einer Erhöhung (deck.kick): sitzt kickAt m vor der
+ * Oberkante, kickW breit, kickLen lang; Kante lipUp über der Auffahrt */
+const padKickW = (f) => f.kickW || 2.5;
+const padKickL = (f) => f.kickLen || 4.5;
+export const padKickLip = (f) => f.start - (f.kickAt ?? 4);
+function padKick(f, u, d) {
+  if (!f.kick) return 0;
+  const lipUp = f.lipUp || 0.6;
+  const w = padKickW(f) / 2;
+  const side = 1 - smooth(w - 0.05, w + 0.2, Math.abs(u - f.x));   // fast senkrechte Seiten
+  if (side <= 0) return 0;
+  const L = padKickL(f);
+  const lip = padKickLip(f);
+  let k = 0;
+  if (d < lip) k = lipUp * Math.pow(Math.max(0, (d - (lip - L)) / L), 1.8);
+  else k = lipUp * Math.max(0, 1 - (d - lip) / 0.7);   // kurze Stufe hinter der Kante
+  return k * side;
+}
+
 /** Länge der Kante hinten (m); backLand: schräge Landung statt Wand */
 const deckBack = (f) => (f.backLand ? f.height / 0.5 : f.height * (f.sharp ? PAD_WALL : 1.2));
 function deckTop(f, u, d) {
@@ -323,10 +345,12 @@ function deckTop(f, u, d) {
   if (d < d0 - 0.5 || d > d1 + deckBack(f) + 0.5) return -Infinity;
   let t;
   // kick: Auffahrt = Absprung (unten flach, an der Kante steil wie ein Kicker)
-  // Die Kante liegt lipUp über der Fläche dahinter (wie Kicker-Tisch): so hebt man ab
-  const lip = f.height + (f.lipUp || 0);
-  if (d < f.start) t = f.kick ? lip * Math.pow(Math.max(0, (d - d0) / (f.start - d0)), f.kick) : f.height * smooth(d0, f.start, d);
-  else if (d <= d1) t = f.height + (f.lipUp || 0) * Math.max(0, 1 - (d - f.start) / 0.6);   // kurze, steile Stufe hinter der Kante
+  // Auffahrt über die ganze Breite normal befahrbar; mit kick sitzt oben in der
+  // Mitte ein kleiner, schmaler Kicker (Breite kickW, Länge kickLen), dessen
+  // Kante lipUp über der Fläche dahinter liegt – auf die Jibs braucht es Pop
+  const kick = padKick(f, u, d);
+  if (d < f.start) t = f.height * smooth(d0, f.start, d) + kick;
+  else if (d <= d1) t = f.height + kick;
 
   else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
   const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
@@ -474,6 +498,13 @@ export function heightAt(x, d) {
     const dist = Math.hypot(u - is.x, d - is.d);
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
   }
+  if (a > 0 && LINE.hall) {
+    // Skihalle: neben der Piste flacher Boden bis zur Wand (keine Hügel), weit
+    // draussen (ausserhalb der Halle) wieder Gelände
+    const out = smooth(30, 60, a);
+    if (out < 1) h += 0.15 * smooth(0, 1.5, a) * (1 - out);
+    if (out <= 0) return h;
+  }
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -484,7 +515,8 @@ export function heightAt(x, d) {
       Math.sin(d * 0.043 - x * 0.027 + 1.3) * 0.45 +
       Math.sin(x * 0.091 + d * 0.067) * 0.18
     );
-    h += berm + rise + hills + k * S.hill * 0.5;
+    const hw = LINE.hall ? smooth(30, 60, a) : 1;   // Halle: Gelände erst ausserhalb
+    h += (berm + rise + hills + k * S.hill * 0.5) * hw;
   }
   return h;
 }
@@ -1595,7 +1627,20 @@ function buildDeck(f, mats) {
   group.add(deck);
   // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
   // (über der Schneefläche der Erhöhung, die selbst 4 cm über dem Gelände liegt – sonst verschwindet die Linie aus der Nähe)
-  if (f.kick) rampDye(group, f, mats, d0, f.start - d0, f.width, (t) => (f.height + (f.lipUp || 0)) * Math.pow(t, f.kick) + 0.07);
+  if (f.kick) {
+    // der kleine Kicker: eigene Fläche (scharf gekantet) und blaue Linie
+    const L = padKickL(f);
+    const k0 = padKickLip(f) - L;
+    const km = new THREE.Mesh(rampGeometry({
+      dStart: k0, length: L + 0.7, width: padKickW(f), x: (d) => centerX(d) + f.x, segs: 14,
+      profileFn: (t) => Math.max(0, deckTop(f, f.x, k0 + t * (L + 0.7))) + 0.05,
+      colorFn: () => FEATURE_SNOW, sideSlope: PAD_WALL * 0.4, sharp: true,
+    }), mats.shaped);
+    km.castShadow = true;
+    km.receiveShadow = true;
+    group.add(km);
+    rampDye(group, f, mats, k0, L, padKickW(f), (t) => Math.max(0, deckTop(f, f.x, k0 + t * L)) + 0.07);
+  }
   if (f.noFence) return { group, colliders: [] };
   // Geländer: Pfosten alle ~1.6 m, Handlauf und Mittelstange, an beiden Kanten
   const parts = [];
@@ -1633,6 +1678,58 @@ function buildDeck(f, mats) {
   return { group, colliders: [] };
 }
 
+/**
+ * Holztreppe neben einer Treppen-Rail (f.stairs): Stufen folgen dem Handlauf
+ * (gut 0.9 m darunter), oben bündig mit der Erhöhung. Seite: zur Pistenmitte hin.
+ */
+let STAIR_MATS = null;
+function buildStairs(f, mats) {
+  if (!STAIR_MATS) {
+    STAIR_MATS = {
+      wood: mats.logWood,
+      snow: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.85 }),
+    };
+  }
+  const prof = f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]];
+  const hAt = (t) => {
+    for (let i = 1; i < prof.length; i++) {
+      if (t <= prof[i][0] || i === prof.length - 1) {
+        const [t0, h0] = prof[i - 1];
+        const [t1, h1] = prof[i];
+        return h0 + (h1 - h0) * clamp((t - t0) / Math.max(1e-6, t1 - t0), 0, 1);
+      }
+    }
+    return f.height;
+  };
+  const side = f.x > 0 ? -1 : 1;                 // Treppe auf der Seite zur Pistenmitte
+  const off = side * 1.35;
+  const W = 2.1;
+  const STEP = 0.42;
+  const wood = [];
+  const snow = [];
+  for (let s = 0; s < f.length; s += STEP) {
+    const d = f.start + s + STEP / 2;
+    const top = Math.max(0.04, hAt((s + STEP / 2) / f.length) - 0.92);
+    const base = baseHeight(d);
+    const x = centerX(d) + f.x + off;
+    const h = top + 0.3;
+    const g = new THREE.BoxGeometry(W, h, STEP);
+    g.translate(x, base + top - h / 2, -d);
+    wood.push(g);
+    const t = new THREE.BoxGeometry(W - 0.06, 0.05, STEP - 0.04);
+    t.translate(x, base + top + 0.02, -d);
+    snow.push(t);
+  }
+  const group = new THREE.Mesh(mergeGeometries(wood), STAIR_MATS.wood);
+  group.castShadow = true;
+  group.receiveShadow = true;
+  const cap = new THREE.Mesh(mergeGeometries(snow), STAIR_MATS.snow);
+  cap.receiveShadow = true;
+  group.add(cap);
+  group.userData.feature = f;
+  return group;
+}
+
 // --------------------------------------------------------------------------
 // Jibs: Rails, Boxen, Tubes – mit Knicks (profile) und Lücken (parts/gap)
 // --------------------------------------------------------------------------
@@ -1643,7 +1740,9 @@ function buildDeck(f, mats) {
  * Feature gerade von height auf height - drop.
  */
 function jibPieces(f) {
-  const prof = f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]];
+  // Jibs auf Erhöhungen (padH) stehen höher auf ihren Stützen (padLift, Wunsch des Besitzers)
+  const lift = f.padH ? (f.padLift ?? 0.75) : 0;
+  const prof = (f.profile || [[0, f.height], [1, f.height - (f.drop || 0)]]).map(([t, h]) => [t, h + lift]);
   const hAt = (t) => {
     for (let i = 1; i < prof.length; i++) {
       if (t <= prof[i][0] || i === prof.length - 1) {
@@ -1691,6 +1790,17 @@ function jibPieces(f) {
       }
       ts = out;
       if (!split) break;
+    }
+    if (f.followGround) {
+      // liegt auf gebautem Schnee (z. B. Tube auf einer Kicker-Landung): dicht
+      // abtasten und die Höhe der Oberfläche darunter dazurechnen
+      const n = Math.max(2, Math.ceil(((t1 - t0) * f.length) / 0.8));
+      ts = Array.from({ length: n + 1 }, (_, i) => t0 + (t1 - t0) * (i / n));
+      pieces.push(ts.map((t) => {
+        const d = f.start + t * f.length;
+        return { d, h: hAt(t) + Math.max(0, heightAt(jibX(f, d), d) - baseHeight(d)) };
+      }));
+      continue;
     }
     pieces.push(ts.map((t) => ({ d: f.start + t * f.length, h: hAt(t) })));
   }
@@ -1798,7 +1908,17 @@ function padBase(f, d) {
 }
 function stepShape(f, h) {
   const L = f.launch;
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4, h: h - 0.12 - (f.padH || 0), pow: 1.4 };
+  // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
+  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
+}
+/** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
+function stepTop(f, S, d0s, t) {
+  if (!f.padH) return S.h * Math.pow(t, S.pow);
+  const d = d0s + t * S.len;
+  const x = centerX(d) + f.x;
+  const surf = Math.max(0, heightAt(x, d) - baseHeight(d));
+  const lip = f.padH + S.h;
+  return surf + (lip - surf) * Math.pow(t, S.pow);
 }
 function jibStep(f, mats, d0, h) {
   const S = stepShape(f, h);
@@ -1808,9 +1928,11 @@ function jibStep(f, mats, d0, h) {
     width: f.launch ? 3.2 : 2.4,
     x: (d) => centerX(d) + f.x,
     segs: f.launch ? 14 : 8,
-    profileFn: (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow),   // auf einer Erhöhung: Kicker steht oben drauf
+    profileFn: (t) => stepTop(f, S, d0 - S.gap - S.len, t),   // auf einer Erhöhung: wächst aus der Auffahrt
     colorFn: () => FEATURE_SNOW,
-    sideSlope: SIDE_SLOPE,
+    // auf Erhöhungen: steile, gekantete Seiten (nicht so breit, Wunsch des Besitzers)
+    sideSlope: f.padH ? 0.2 : SIDE_SLOPE,
+    sharp: !!f.padH,
   }), mats.shaped);
   step.castShadow = true;
   step.receiveShadow = true;
@@ -2027,7 +2149,7 @@ function buildRail(f, mats) {
       group.add(step);
       colliders.push(step);
       const S = stepShape(f, piece[0].h);
-      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => (f.padH || 0) + S.h * Math.pow(t, S.pow));
+      rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => stepTop(f, S, d0 - S.gap - S.len, t));
     }
     // seitlicher Fangbereich: die Füsse müssen wirklich über der Rail sein
     lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.72 : 0.6, 0, k));
@@ -2278,8 +2400,9 @@ function buildTrees(mats, max, lift) {
   const tint = new THREE.Color();
   const style = LINE.sides;
   const forest = style === 'forest';
-  const groups = forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40;
-  const near = forest ? 2.8 : style === 'trees' ? 6 : 14;             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
+  // LINE.treeDensity / treeNear: mehr Baumgruppen bzw. näher an der Piste (z. B. Festival-Run)
+  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1));
+  const near = LINE.treeNear ?? (forest ? 2.8 : style === 'trees' ? 6 : 14);             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
   const okAt = (x, d, island = false) => {
@@ -3172,6 +3295,7 @@ export function buildPark(scene, quality) {
   let root = null;
   let trees = null;
   let lift = null;
+  let hall = null;
   let q = quality;
   const park = {};
 
@@ -3207,6 +3331,12 @@ export function buildPark(scene, quality) {
       root.add(built.group);
       colliders.push(...built.colliders);
       if (built.rails) rails.push(...built.rails);
+      // Treppen-Rail: Holztreppe neben dem Handlauf (man kann sie auch hinunterfahren)
+      if (f.stairs) {
+        const st = buildStairs(f, mats);
+        root.add(st);
+        colliders.push(st);
+      }
     }
 
 
@@ -3216,6 +3346,9 @@ export function buildPark(scene, quality) {
 
     village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
     root.add(village.group);
+    // Skihalle um die Piste (LINE.hall)
+    hall = LINE.hall ? buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (hall) root.add(hall.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
@@ -3257,7 +3390,7 @@ export function buildPark(scene, quality) {
 
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => (village ? village.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
   Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

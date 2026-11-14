@@ -738,7 +738,7 @@ async function boot() {
     if (next) {
       autoQ.applying = true;
       settings.set('quality', next);
-      showNote(`Graphics set to ${next === 'low' ? 'Low' : 'Medium'} for smoother riding · change it in Settings`);
+      showNote(`Graphics set to ${next === 'low' ? 'Performance' : 'Balanced'} for smoother riding · change it in Settings`);
     }
     autoQDone(next ? `auto-${next}` : 'ok');
   };
