@@ -296,9 +296,10 @@ export class Replay {
         const HOLD = 3.5;
         this._sideT = (this._sideT || 0) + dt * Math.max(0.35, rate);
         if (this._sideGoal == null || this._sideT > SWEEP + HOLD) {
-          const angles = [0, 0.55, -0.55, 0.3, -0.3, 0.8, -0.8];
+          // von hinten, nur leicht zur Seite (sichtbar, aber nicht stark)
+          const angles = [0, 0, 0.18, -0.18, 0.28, -0.28, 0.1, -0.1];
           let a = angles[Math.floor(Math.random() * angles.length)];
-          if (a === this._sideGoal) a = -a || 0.55;
+          if (a === this._sideGoal) a = -a || 0.18;
           this._sideFrom = this._side ?? a;
           this._hFrom = this._camH ?? 1.9;
           this._sideGoal = a;
