@@ -409,6 +409,7 @@ function bankHeight(f, u, d) {
 }
 
 let TERRAIN_VIS = false;   // true nur beim Bauen des sichtbaren Geländes
+let NO_BALL = false;       // true: Gelände ohne Metallkugeln (Lage der Kugel selbst)
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
@@ -419,6 +420,18 @@ function featureHeight(x, d, base) {
     if (f.type === 'deck') {
       const t = deckTop(f, x, d);
       if (t > 0) h = Math.max(h, base + t);
+      continue;
+    }
+    if (f.type === 'ball') {
+      // Metallkugel: ihre Oberseite ist Boden (wie ein runder Metall-Kicker) –
+      // man fährt die Rundung hoch, behält das Tempo und hebt oben ab.
+      // Nicht im sichtbaren Gelände (die Kugel ist ein eigenes Modell).
+      if (TERRAIN_VIS || NO_BALL) continue;
+      const R0 = f.radius || 1;
+      const s2 = (x - (f.x || 0)) ** 2 + (d - f.d) ** 2;
+      if (s2 >= R0 * R0) continue;
+      const top = h + R0 - (f.sink ?? 0.25) + Math.sqrt(R0 * R0 - s2);
+      if (top > h) h = top;
       continue;
     }
     if (f.type !== 'kicker') continue;
@@ -1714,15 +1727,17 @@ function buildLaneSigns(signs) {
 }
 
 /**
- * Metallkugel (Hindernis, Wunsch des Besitzers): fest wie ein Kicker – man
- * kann darüber springen, darauf landen oder sie berühren, aber nicht einrasten
- * (keine Rail). Liegt etwas eingesunken auf dem Schnee.
+ * Metallkugel (Wunsch des Besitzers): wie ein Hubbel aus Metall – wer sie
+ * trifft, wird darüber gelenkt (Tempo bleibt, kleiner Zusatz-Sprung), kein
+ * Einrasten. Liegt etwas eingesunken auf dem Schnee.
  */
 function buildBall(f) {
   const group = new THREE.Group();
   const r = f.radius || 1;
   const x = centerX(f.d) + (f.x || 0);
+  NO_BALL = true;
   const y = heightAt(x, f.d) + r - (f.sink ?? 0.25);
+  NO_BALL = false;
   const mat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.22, metalness: 0.85, envMapIntensity: 1.2 });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), mat);
   ball.position.set(x, y, -f.d);
@@ -1731,7 +1746,9 @@ function buildBall(f) {
   ball.userData.feature = f;
   ball.updateMatrixWorld(true);
   group.add(ball);
-  return { group, colliders: [ball] };
+  // kein Collider: die Oberseite ist Boden im Gelände (featureHeight),
+  // sonst würde sie wie eine Wand bremsen
+  return { group, colliders: [] };
 }
 
 /** Deck: Schneeplattform (gleiche Form wie im Gelände) mit Geländern an den Seiten */
@@ -2239,12 +2256,19 @@ function buildRail(f, mats) {
       const d = mix(d0, d1, t);
       const cx = jibX(f, d);
       if (parts) {
-        // Stütze aus dem Modell: von der Rohrmitte gerade bis 20 cm in den Schnee
+        // Stütze aus dem Modell: Oberkante genau im Rohr, Fuss 20 cm im Schnee.
+        // Das Modell beginnt unter dem Rohr (Oberkante bei legTop < 0): beim
+        // Strecken darf diese Lücke nicht mitwachsen (sonst hängt der Ständer)
         const dx = jibX(f, d + 0.5) - jibX(f, d - 0.5);
         const pc = baseHeight(d) + prof(t) - r;
+        if (!parts.leg.boundingBox) parts.leg.computeBoundingBox();
+        const lb = parts.leg.boundingBox;
+        const topW = pc - r * 0.6;                                              // im Rohr
+        const botW = Math.min(padBase(f, d), heightAt(cx, d)) - 0.2;            // im Schnee, auch in Mulden
+        const sy = Math.max(0.05, topW - botW) / Math.max(1e-3, lb.max.y - lb.min.y);
         const leg = new THREE.Mesh(parts.leg, mats.railStand);
-        leg.position.set(cx, pc, -d);
-        leg.scale.set(r, pc - (padBase(f, d) - 0.2), r);
+        leg.position.set(cx, topW - lb.max.y * sy, -d);
+        leg.scale.set(r, sy, r);
         leg.rotation.y = Math.atan2(1, dx);
         leg.castShadow = true;
         leg.receiveShadow = true;

@@ -4541,7 +4541,35 @@ export class Player {
     return impact;
   }
 
+  /**
+   * Metallkugel (Feature 'ball', Oberseite ist Boden): an der Kugel bleibt das
+   * Tempo vom Anfahren erhalten (Wunsch des Besitzers) – hoch, kleiner Sprung
+   * über die Rundung, Landung dahinter, ohne dass sie bremst.
+   */
+  _ballKeep() {
+    if (this.state !== 'ground' && this.state !== 'air') { this._ballV = 0; return; }
+    let near = Infinity;
+    for (const f of LINE.features) {
+      if (f.type !== 'ball') continue;
+      const s = Math.hypot(this.pos.x - this.park.centerX(f.d) - (f.x || 0), -this.pos.z - f.d) - (f.radius || 1);
+      near = Math.min(near, s);
+    }
+    if (near < 0.8) {
+      if (!this._ballV) this._ballV = this.vel.length();
+      const sp = this.vel.length();
+      if (-this.vel.z < 0.5 && this._ballV > 2) {
+        // auf der steilen Vorderseite gelandet und rutscht zurück: wieder über die Kugel
+        const dd = -this.pos.z;
+        const sx = this.park.centerX(dd + 1) - this.park.centerX(dd);   // Pistenrichtung talwärts
+        const v = this._ballV * 0.85 / Math.hypot(sx, 1);
+        this.vel.set(sx * v, Math.max(this.vel.y, 3), -v);
+        if (this.state === 'ground') this._takeoff(false);
+      } else if (sp > 0.1 && sp < this._ballV) this.vel.multiplyScalar(this._ballV / sp);   // Tempo vom Anfahren halten
+    } else if (near > 2.5) this._ballV = 0;
+  }
+
   _keepInBounds(dt = 1 / 120) {
+    this._ballKeep();
     // Features sind fest
     const bump = this._featureWalls(dt);
     if (bump > TUNING.wallCrash) {
