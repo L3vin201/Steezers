@@ -128,6 +128,10 @@ export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
 export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 1.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
+// Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
+const PAD_D = 762;   // genug Abstand zur Landung des XXL-Kickers
+const PAD_H = 3.0;
+const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, kick: 3.0, lipUp: 0.3, backLand: true };   // Kante tiefer als die Jibs
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -163,7 +167,7 @@ export const LINES = [
     steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [246, 270, 0.42, 6], [282, 590, 0.12, 12],
       [590, 618, 0.62, 3], [620, 650, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
     // breit, wo zwei Wege nebeneinander liegen
-    wide: [[290, 600, 21, 18], [818, 880, 15, 12]],
+    wide: [[290, 600, 21, 18], [740, 822, 15, 12], [818, 880, 15, 12]],
     // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
     islands: Array.from({ length: 38 }, (_, i) => ({ d: 316 + i * 7, x: 0, r: i === 0 || i === 37 ? 4.6 : 4 })),
     features: [
@@ -184,15 +188,28 @@ export const LINES = [
       kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
       // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
       rail('r10', '13', 'Up Rail Drop', 565, 22, 12.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
-      // --- 3: zusammen: XXL, dann drei Absprünge auf eine Mega-Box
+      // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
+      // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
       kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
-      box('b1', '15', 'Mega Box', 760, 40, 0, { width: 9, height: 1.0, ...LAUNCH(1.4), launches: [-3.6, 0, 3.6] }),
+      // Die Auffahrt jeder Erhöhung ist der Absprung (kein extra Kicker), die Jibs beginnen nach einer kleinen Lücke (4.5 m)
+      // links: Tube: flach, Knick mit Lücke, dann runter (bleibt über der Erhöhung)
+      deck('p1', PAD_D, 34, -8.5, PAD),
+      tube('t2', '15', 'Kink Gap Tube', PAD_D + 4.5, 27, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.25], [0.448, PAD_H + 1.25], [0.552, PAD_H + 0.95], [1, PAD_H + 0.55]] }),
+      // Mitte: Regenbogen-Rail, ganz auf der Erhöhung
+      deck('p2', PAD_D, 31, 0, PAD),
+      rail('r11', '16', 'Rainbow Rail', PAD_D + 4.5, 24, 0, { ...MEGA_FAT, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.0], [0.15, PAD_H + 1.45], [0.3, PAD_H + 1.78], [0.5, PAD_H + 1.92], [0.7, PAD_H + 1.78], [0.85, PAD_H + 1.45], [1, PAD_H + 1.0]] }),
+      // rechts: Rail mit Lücke, das zweite Stück liegt tiefer (beide auf der Erhöhung)
+      deck('p3', PAD_D, 34, 8.5, PAD),
+      rail('r12', '17', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H, noStep: true,
+        profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
       // --- 4: zwei Kicker, Mitte frei über den Drop, dann drei riesige Kicker
-      kicker('k7', '16', 'Drop Kicker', 'M', 850, -7),
-      kicker('k8', '17', 'Drop Kicker', 'M', 850, 7),
-      kicker('k9', '18', 'Mega Kicker', 'MEGA', 960),
-      kicker('k10', '19', 'Mega Kicker', 'MEGA', 1100),
-      kicker('k11', '20', 'Mega Kicker', 'MEGA', 1240),
+      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7),
+      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7),
+      kicker('k9', '20', 'Mega Kicker', 'MEGA', 960),
+      kicker('k10', '21', 'Mega Kicker', 'MEGA', 1100),
+      kicker('k11', '22', 'Mega Kicker', 'MEGA', 1240),
     ],
   },
   {

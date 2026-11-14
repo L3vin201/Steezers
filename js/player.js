@@ -3155,6 +3155,26 @@ export class Player {
     return best;
   }
 
+  /** Kante einer Absprung-Erhöhung überfahren? Dann abheben (true) */
+  _padLip(d0, d1, released) {
+    for (const f of LINE.features) {
+      if (f.type !== 'deck' || !f.kick || !(d0 < f.start && d1 >= f.start)) continue;
+      const park = this.park;
+      const u = this.pos.x - park.centerX(f.start);
+      if (Math.abs(u - f.x) > f.width / 2) continue;
+      // Neigung der Rampe kurz vor der Kante (Weltkoordinaten)
+      const x = this.pos.x;
+      const slope = (park.heightAt(x, f.start - 0.05) - park.heightAt(x, f.start - 0.45)) / 0.4;
+      const hv = Math.hypot(this.vel.x, this.vel.z);
+      this.pos.y = park.heightAt(x, f.start - 0.05);
+      this.vel.y = hv * slope;
+      if (released) this._pop(this.normal);
+      this._takeoff(this.popped && released);
+      return true;
+    }
+    return false;
+  }
+
   _directions(n) {
     const fwd = this._fwd.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     fwd.addScaledVector(n, -fwd.dot(n)).normalize();
@@ -3311,8 +3331,12 @@ export class Player {
     const released = this.jumpHeld && !c.jump;
 
     // --- Bewegen
+    const dPrev = -this.pos.z;
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
+    // Erhöhung mit Auffahrt = Absprung (deck.kick): an der Kante abheben, mit der
+    // Neigung der Rampe (die Gelände-Normale würde die Kante sonst abrunden)
+    if (this._padLip(dPrev, -this.pos.z, released)) return;
 
     // --- Bodenkontakt
     const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);

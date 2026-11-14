@@ -25,6 +25,13 @@ sind so abgenommen. Die **Form** von Absprung und Hügel nie mehr ändern, ausse
 der Besitzer bestätigt es ausdrücklich. Ohne Rückfrage erlaubt sind nur
 Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
 
+## Shapes immer gekantet (Wunsch des Besitzers)
+
+Alle gebauten Schnee-Shapes (Kicker-Hügel, Erhöhungen für Rails/Tubes, Decks
+usw.) sind **schön gekantet**: steile Seitenwände, scharfe Kante oben, kein
+langer weicher Auslauf nach aussen. Breite: etwas breiter als das Feature
+darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })`.
+
 ## Arbeitsablauf (Wunsch des Besitzers)
 
 - Zwei Stufen: **`dev` = Testversion**, **`main` = live für alle Spieler**.
