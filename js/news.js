@@ -44,6 +44,22 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-14-snow-camera',
+    date: '2026-11-14',
+    title: 'New snow and camera update',
+    text: 'The hill looks and rides better.',
+    new: [
+      'Snow sparkles in the sun',
+      'Deep groomer corduroy on the piste, kickers and hills – now in Timberline too',
+    ],
+    changed: [
+      'Camera is closer, calmer and keeps you in the center',
+      'Camera sits slightly to the side so you see what\'s ahead',
+      'Camera pulls back a little in the air',
+      'A bit more speed and a stronger pole push',
+    ],
+  },
+  {
     id: 'u-2026-11-13-crew',
     date: '2026-11-13',
     title: 'Crew instead of Party',
