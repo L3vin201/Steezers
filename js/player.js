@@ -45,6 +45,8 @@ export const TUNING = {
   carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
+  airBrake: 0.8,        // Kicker: so viel Vorwärtstempo bleibt im Flug (kommt beim Landen zurück)
+  airBrakeT: 0.3,       // … weich abgebaut in den ersten so vielen Sekunden
   speedCheck: 1.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.) – sanfter (Flow)
   // Stöcke
   poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
@@ -2879,6 +2881,18 @@ export class Player {
 
   get d() { return -this.pos.z; }
   get speed() { return this.vel.length(); }
+  /** Tempo für Anzeige/Kamera: ohne die unsichtbare Luftbremse (siehe _updateAir) */
+  get shownSpeed() {
+    const k = this._airBrakeK || 1;
+    if (k >= 1) return this.vel.length();
+    return Math.hypot(this.vel.x / k, this.vel.y, this.vel.z / k);
+  }
+  /** Luftbremse aufheben: das im Flug weggenommene Vorwärtstempo kommt zurück */
+  _airBrakeRestore() {
+    const k = this._airBrakeK || 1;
+    if (k < 1) { this.vel.x /= k; this.vel.z /= k; }
+    this._airBrakeK = 1;
+  }
 
   setVisible(v) { this.rig.root.visible = v; }
 
@@ -2895,6 +2909,7 @@ export class Player {
     this.heading = Math.atan2(-this.park.centerX(d + 1) + this.park.centerX(d), 1);
     this.switch = false;
     this.state = 'ground';
+    this._airBrakeK = 1;
     this._noRail = null;
     this.vel.set(-Math.sin(this.heading) * speed, 0, -Math.cos(this.heading) * speed);
     this.charge = 0;
@@ -3506,6 +3521,7 @@ export class Player {
     this._spinVelPrev = 0;
     // Sprung von einem Kicker (Rampe oder Kante)? → Spin-Landehilfe
     this._kickAir = LINE.features.some((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3);
+    this._airBrakeK = 1;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -3589,6 +3605,15 @@ export class Player {
     this.vel.y -= T.gravity * (1 - T.hangTime * apex) * dt;
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
+    // Luftbremse (Idee des Besitzers): auf dem Boden mehr Tempo, aber von
+    // Kickern nicht weiter fliegen. Kurz nach dem Absprung wird ein Teil des
+    // Vorwärtstempos weich weggenommen (Höhe und Flugzeit bleiben), beim
+    // Landen kommt es zurück. Anzeige und Kamera sehen davon nichts (shownSpeed).
+    if (this._kickAir && this.airTime <= T.airBrakeT + dt * 0.5) {
+      const f = Math.pow(T.airBrake, Math.min(dt, Math.max(0, T.airBrakeT - (this.airTime - dt))) / T.airBrakeT);
+      this.vel.x *= f; this.vel.z *= f;
+      this._airBrakeK = (this._airBrakeK || 1) * f;
+    }
 
     // Direkte Steuerung: Taste halten = drehen, loslassen = Drehung stoppt
     // auf der nächsten sauberen Stellung (Spin: 180er-Schritte, Flip: aufrecht).
@@ -3787,6 +3812,7 @@ export class Player {
     const offYaw0 = switchOk ? Math.PI - ad : ad;
     const pitchOk = Math.abs(pitch) < T.crashPitch;
     const impact = Math.max(0, -this.vel.dot(n));
+    this._airBrakeRestore();   // Tempo nach dem Aufsetzen wieder voll
 
     const fromRail = this._spinStart != null;
     const spinDeg = Math.abs(THREE.MathUtils.radToDeg(this.spin - (fromRail ? this._spinStart : 0)));
@@ -3868,6 +3894,7 @@ export class Player {
   }
 
   _crash(reason, info = {}) {
+    this._airBrakeRestore();
     this.state = 'crash';
     this.butter = null;
     this.crashT = 0;
@@ -4094,6 +4121,7 @@ export class Player {
       const spinIn = this.state === 'air' ? Math.round(Math.abs(THREE.MathUtils.radToDeg(this.spin)) / 90) * 90 : 0;
 
       const wasAir = this.state === 'air';
+      if (wasAir) this._airBrakeRestore();
       this.butter = null;
       this.state = 'rail';
       this.rail = r;

@@ -7,7 +7,8 @@
 // - Tricks wandern zuerst in den COMBO-TOPF. Der Topf wächst mit jedem Trick
 //   und bekommt einen Multiplikator (Flow).
 // - Gutgeschrieben wird der Topf erst, wenn die Combo endet: zu lange ohne
-//   Trick, Bremsen oder Ziel.
+//   Trick oder Ziel. Bremsen beendet die Combo nicht (Wunsch des Besitzers:
+//   mit mehr Tempo muss man öfter bremsen dürfen).
 // - Sturz = Topf weg + Strafpunkte. Wer zu viel will, verliert alles.
 // ==========================================================================
 
@@ -198,9 +199,8 @@ export class TrickSystem {
     if (!this.combo || this.finished) return;
     if (player.state === 'ground') {
       this.groundTime += dt;
-      if (controls.pitch < -0.3 && !player.butter) this.brakeTime += dt;   // Tail-Butter ist kein Bremsen
-      if (this.brakeTime > SCORING.brakeEndsCombo) this._bank('Braked');
-      else if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
+      // Bremsen beendet die Combo nicht mehr (nur noch das Zeitfenster)
+      if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
     } else if (player.state === 'air' || player.state === 'rail') {
       this.groundTime = 0;
     }
