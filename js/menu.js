@@ -25,6 +25,7 @@ import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party } from './party.js';
 import { stats } from './stats.js';
+import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
 
 const INTRO_MS = 1500;
@@ -350,6 +351,13 @@ export class Menu {
   _activate(el) {
     const action = el.dataset.action;
     const key = el.dataset.key;
+
+    // Admin-Panel (Pause, nur Besitzer): teleportieren
+    if (action && action.startsWith('adm-')) {
+      audio.play('confirm');
+      adminAction(action, el, this, window.steezers && window.steezers.game);
+      return;
+    }
 
     // Park-Seite
     if (action && action.startsWith('pk-')) {
@@ -755,6 +763,7 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
+    renderAdmin(this.root);
     this.stack = ['pause'];
     this._show('pause');
     audio.play('back');
