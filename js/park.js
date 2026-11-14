@@ -680,7 +680,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           vec3 side = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
           // gebauter Schnee: Rillen nur oben (Absprung, Tisch, Landung), an den
           // Seitenwänden sauberer glatter Schnee (Wunsch des Besitzers)
-          float piste = ${corduroy ? 'vPiste' : '1.0 - smoothstep(0.2, 0.42, abs(dot(cordBase, side)))'};
+          float piste = ${corduroy ? 'vPiste' : '(1.0 - smoothstep(0.2, 0.42, abs(dot(cordBase, side)))) * smoothstep(0.35, 0.55, dot(cordBase, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))'};
           float pu = ${corduroy ? 'vPisteU' : 'vSnowWorld.x'};
           normal = normalize(mix(normal, cordBase, piste * 0.7));
           float along = -vSnowWorld.z;
@@ -1600,6 +1600,55 @@ function kickerMound(f, mats, colliders) {
   ramp.userData.feature = f;
   group.add(ramp);
   colliders.push(ramp);
+  // --- Rückseite des Absprungs (Wunsch des Besitzers): senkrechte, gefüllte
+  // Schneewand von der Kante hinunter auf den Tisch (statt einer offenen Platte).
+  // Oberkante folgt genau der Kante des Modells, die Form des Absprungs bleibt.
+  {
+    const top = new Map();   // x (gerundet) → höchster Punkt an der Kante
+    for (let i = 0; i < pos.length; i += 3) {
+      if (Math.abs(-pos[i + 2] - f.lip) > 0.02) continue;
+      const kx = Math.round(pos[i] * 200) / 200;
+      if (!top.has(kx) || top.get(kx) < pos[i + 1]) top.set(kx, pos[i + 1]);
+    }
+    // obere Hülle: tiefe Punkte des Modells an der Kante (Unterseite) weglassen
+    const xs = [];
+    for (const x of [...top.keys()].sort((a, b) => a - b)) {
+      while (xs.length >= 2) {
+        const x1 = xs[xs.length - 2], x2 = xs[xs.length - 1];
+        const cr = (x2 - x1) * (top.get(x) - top.get(x1)) - (top.get(x2) - top.get(x1)) * (x - x1);
+        if (cr >= 0) xs.pop(); else break;
+      }
+      xs.push(x);
+    }
+    if (xs.length >= 2) {
+      const yB = kickerHillY(f, f.lip) - 0.05;   // knapp in den Tisch hinein
+      const z = -(f.lip + 0.005);
+      const wp = [];
+      for (let i = 0; i < xs.length - 1; i++) {
+        const xa = xs[i], xb = xs[i + 1], ya = top.get(xa), yb = top.get(xb);
+        // beidseitig (die Kante des Modells verläuft nicht überall gleich herum)
+        wp.push(xa, yB, z, xb, yb, z, xb, yB, z, xa, yB, z, xa, ya, z, xb, yb, z);
+        wp.push(xa, yB, z, xb, yB, z, xb, yb, z, xa, yB, z, xb, yb, z, xa, ya, z);
+      }
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
+      const wn = wp.length / 3;
+      const wuv = new Float32Array(wn * 2);
+      const wc = new Float32Array(wn * 3);
+      for (let i = 0; i < wn; i++) {
+        wuv[i * 2] = wp[i * 3] / 3; wuv[i * 2 + 1] = wp[i * 3 + 1] / 3;
+        wc[i * 3] = FEATURE_SNOW.r; wc[i * 3 + 1] = FEATURE_SNOW.g; wc[i * 3 + 2] = FEATURE_SNOW.b;
+      }
+      wg.setAttribute('uv', new THREE.BufferAttribute(wuv, 2));
+      wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+      wg.computeVertexNormals();
+      const back = new THREE.Mesh(wg, mats.shaped);
+      back.castShadow = true;
+      back.receiveShadow = true;
+      back.userData.feature = f;
+      group.add(back);
+    }
+  }
   // --- Hügel: Tisch waagrecht, Landung bis aufs Gelände (gleiche Form wie die Physik)
   const d0 = f.lip - kickerRampLen(f);
   let dE = f.lip + 5;
