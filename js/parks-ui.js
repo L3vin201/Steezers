@@ -164,7 +164,6 @@ export class ParksView {
         ${this.pick
     ? (d.id === this.currentId ? '<span class="pkm-panel__cur mono">Current park</span>' : `<button class="menu__item chip pkm-panel__ride" data-action="pk-pick" data-id="${esc(d.id)}">Pick</button>`)
     : `<button class="menu__item chip pkm-panel__ride" data-action="pk-ride" data-id="${esc(d.id)}">Ride</button>`}
-        <button class="menu__item chip chip--small pkm-panel__board" data-action="pk-board" data-id="${esc(d.id)}">Leaderboard</button>
       </div>`;
     box.hidden = false;
   }
@@ -420,7 +419,7 @@ export class ParksView {
             ${feats ? `<li><span>Features</span><b>${feats}</b></li>` : ''}
             ${best ? `<li><span>Your best</span><b>${num(best)}</b></li>` : ''}
           </ul>
-          <div class="pkd__btns">${btns}<button class="menu__item chip chip--small" data-action="pk-board" data-id="${esc(id)}">Leaderboard</button></div>
+          <div class="pkd__btns">${btns}</div>
         </section>
       </div>`;
     box.hidden = false;
@@ -532,7 +531,7 @@ export class ParksView {
         this.mapSel = id;
         this.menu.selectLine(id, true);
         this.renderMap();
-        { const b = this.$('.pkm-panel__ride') || this.$('.pkm-panel__board'); if (b) b.focus({ preventScroll: true }); }
+        { const b = this.$('.pkm-panel__ride') || this.$('.pkm-panel__close'); if (b) b.focus({ preventScroll: true }); }
         break;
       case 'pk-mapclose': {
         const was = this.mapSel;
