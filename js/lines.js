@@ -316,44 +316,47 @@ export const LINES = [
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
     hall: { from: -45, to: 1300, off: 7, offLift: 14, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
+      // --- 0: Warm-up gleich nach dem Start (vorher kam ~100 m nichts)
+      rail('w1', '01', 'Warm-up Rail', 46, 14, -6, { ...FAT }),
+      rail('w2', '02', 'Warm-up A-Frame', 50, 14, 6, { ...FAT, profile: A_FRAME }),
       // --- 1: Jib-Garten, drei Spuren: lange Mega Rail auf Erhöhung, Down-Flat-Down, Rainbow
       deck('e1', 118, 30, -11, { height: 2.0, width: 4.4, sharp: true, noFence: true, ramp: 12, backLand: true }),
-      rail('r1', '01', 'Mega Rail', 122.5, 26, -11, { ...MEGA_FAT, padH: 2.0, profile: [[0, 2.0 + 1.1], [1, 2.0 + 0.85]] }),
-      rail('r2', '02', 'Down Flat Down', 128, 22, 0, { ...FAT, profile: DOWN_FLAT_DOWN }),
-      rail('r3', '03', 'Rainbow', 126, 16, 11, { ...FAT, profile: ROUND }),
+      rail('r1', '03', 'Mega Rail', 122.5, 26, -11, { ...MEGA_FAT, padH: 2.0, profile: [[0, 2.0 + 1.1], [1, 2.0 + 0.85]] }),
+      rail('r2', '04', 'Down Flat Down', 128, 22, 0, { ...FAT, profile: DOWN_FLAT_DOWN }),
+      rail('r3', '05', 'Rainbow', 126, 16, 11, { ...FAT, profile: ROUND }),
       // Gap-Transfer: von A (höher) über die Lücke auf B (tiefer)
-      rail('r9', '04', 'Gap Transfer A', 196, 13, 0, { ...FAT, height: 1.1 }),
-      rail('r10', '05', 'Gap Transfer B', 212.5, 15, 0, { ...FAT, height: 0.75, noStep: true }),
+      rail('r9', '06', 'Gap Transfer A', 196, 13, 0, { ...FAT, height: 1.1 }),
+      rail('r10', '07', 'Gap Transfer B', 212.5, 15, 0, { ...FAT, height: 0.75, noStep: true }),
       // --- 2: Treppen-Rail (Erhöhung mit Absprung, Handlauf neben einer Holztreppe) und lange C-Rail
       deck('e2', 262, 3, -5, { height: 1.6, width: 4.4, sharp: true, noFence: true, ramp: 10, backLand: true }),
-      rail('r4', '06', 'Stair Rail', 266.5, 16, -5, { ...FAT, padH: 1.6, stairs: true,
+      rail('r4', '08', 'Stair Rail', 266.5, 16, -5, { ...FAT, padH: 1.6, stairs: true,
         profile: [[0, 1.6 + 0.9], [0.2, 1.6 + 0.75], [1, 0.75]] }),
-      rail('r5', '07', 'C-Rail', 248, 22, 6, { ...FAT, height: 0.6, bend: 2.4, noStep: true }),   // tief, ohne Rampe: man erwischt sie vom Boden, solange sie noch gerade läuft
+      rail('r5', '09', 'C-Rail', 248, 22, 6, { ...FAT, height: 0.6, bend: 2.4, noStep: true }),   // tief, ohne Rampe: man erwischt sie vom Boden, solange sie noch gerade läuft
       // --- 3: Terrassen-Tube, Kinked Rail, Down Rail von der Erhöhung, lange Mega Kink
       deck('e3', 330, 7, 5.5, { height: 1.7, width: 4.6, sharp: true, ramp: 10 }),
-      tube('t1', '08', 'Terrace Tube', 330.5, 24, 5.5, { radius: 0.4, onDeck: true, noStep: true,
+      tube('t1', '10', 'Terrace Tube', 330.5, 24, 5.5, { radius: 0.4, onDeck: true, noStep: true,
         profile: [[0, 1.7 + 0.12], [0.1, 1.7 + 0.42], [0.3, 1.7 + 0.42], [1, 0.62]] }),
-      rail('r6', '09', 'Kinked Rail', 350, 22, -6, { ...FAT, profile: KINK_DOWN }),
+      rail('r6', '11', 'Kinked Rail', 350, 22, -6, { ...FAT, profile: KINK_DOWN }),
       deck('e4', 404, 4, -5, { height: 1.4, width: 4.2, sharp: true, noFence: true, ramp: 9, backLand: true }),
-      deckRail('r7', '10', 'Down Rail', 405, 18, -5, 1.4, { ...FAT }),
-      rail('r8', '11', 'Mega Kink', 396, 26, 5.5, { ...MEGA_FAT, profile: KINK_DOWN }),
+      deckRail('r7', '12', 'Down Rail', 405, 18, -5, 1.4, { ...FAT }),
+      rail('r8', '13', 'Mega Kink', 396, 26, 5.5, { ...MEGA_FAT, profile: KINK_DOWN }),
       // --- 4: lange, breite Erhöhung mit zwei Rails nebeneinander (je ein Step auf der Erhöhung)
       deck('e6', 452, 38, 0, { height: 1.5, width: 8, sharp: true, noFence: true, ramp: 11, backLand: true }),
-      rail('r12', '12', 'Twin Rail L', 456, 30, -2, { ...FAT, padH: 1.5, height: 1.5 + 0.85 }),
-      rail('r13', '13', 'Twin Kink R', 456, 30, 2, { ...MEGA_FAT, padH: 1.5, profile: [[0, 1.5 + 0.95], [0.5, 1.5 + 0.95], [1, 1.5 + 0.45]] }),
+      rail('r12', '14', 'Twin Rail L', 456, 30, -2, { ...FAT, padH: 1.5, height: 1.5 + 0.85 }),
+      rail('r13', '15', 'Twin Kink R', 456, 30, 2, { ...MEGA_FAT, padH: 1.5, profile: [[0, 1.5 + 0.95], [0.5, 1.5 + 0.95], [1, 1.5 + 0.45]] }),
       // --- Steilkurve
       bank('bk1', 545, 50, 'auto', 3),
       // --- 5: grosse Erhöhung mit Kicker in der Auffahrt und Mega Rainbow
       deck('e5', 600, 30, 0, { height: 2.7, width: 4.8, sharp: true, noFence: true, ramp: 15, backLand: true }),
-      rail('r11', '14', 'Mega Rainbow', 604.5, 24, 0, { ...MEGA_FAT, padH: 2.7,
+      rail('r11', '16', 'Mega Rainbow', 604.5, 24, 0, { ...MEGA_FAT, padH: 2.7,
         profile: [[0, 2.7 + 1.0], [0.15, 2.7 + 1.4], [0.3, 2.7 + 1.68], [0.5, 2.7 + 1.8], [0.7, 2.7 + 1.68], [0.85, 2.7 + 1.4], [1, 2.7 + 1.0]] }),
       // --- 6: drei Kicker-Paare (links kleiner, rechts grösser)
-      kicker('k1', '15', 'Kicker M', 'M', 720, -8.5),
-      kicker('k2', '16', 'Kicker L', 'L', 720, 8.5),
-      kicker('k3', '17', 'Kicker L', 'L', 860, -8.5),
-      kicker('k4', '18', 'Kicker XL', 'XL', 860, 8.5),
-      kicker('k5', '19', 'Kicker L', 'L', 1000, -8.5),
-      kicker('k6', '20', 'Kicker XL', 'XL', 1000, 8.5),
+      kicker('k1', '17', 'Kicker M', 'M', 720, -8.5),
+      kicker('k2', '18', 'Kicker L', 'L', 720, 8.5),
+      kicker('k3', '19', 'Kicker L', 'L', 860, -8.5),
+      kicker('k4', '20', 'Kicker XL', 'XL', 860, 8.5),
+      kicker('k5', '21', 'Kicker L', 'L', 1000, -8.5),
+      kicker('k6', '22', 'Kicker XL', 'XL', 1000, 8.5),
     ],
   },
 ];
