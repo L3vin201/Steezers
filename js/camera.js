@@ -102,6 +102,7 @@ const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl sta
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 const _UP = new THREE.Vector3(0, 1, 0);
+const SIDE = -0.4;       // Kamera so weit links neben der Mitte (m): Fahrer leicht rechts, freie Sicht nach vorne
 
 export class ChaseCamera {
   constructor(park) {
@@ -184,7 +185,16 @@ export class ChaseCamera {
       dist *= 1 - orb + Math.cos(pitch) * orb;
     }
 
+    // Seitlich versetzt nur beim normalen Fahren; auf der Rail, in der Luft,
+    // beim Sturz und beim Umschauen weich zurück in die Mitte
+    const sideGoal = player.state === 'ground' ? SIDE * (1 - orb) : 0;
+    this.side = this._needsSnap ? sideGoal : damp(this.side ?? sideGoal, sideGoal, 2.5, dt);
+    const sideX = -this.dir.z * this.side;   // SIDE > 0: rechts der Fahrtrichtung, < 0: links
+    const sideZ = this.dir.x * this.side;
+
     this._desired.copy(player.pos).addScaledVector(camDir, -dist);
+    this._desired.x += sideX;
+    this._desired.z += sideZ;
     this._desired.y += height;
     // Nie unter den Schnee
     const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
@@ -195,6 +205,8 @@ export class ChaseCamera {
     // bergab schaut die Kamera den Hang hinunter statt in den Himmel.
     const ahead = (3.5 + Math.min(speed, 22) * 0.3 + this.airBlend * 2) * (1 - orb);
     this._lookTarget.copy(player.pos).addScaledVector(this.dir, ahead);
+    this._lookTarget.x += sideX;   // parallel geradeaus schauen, nicht zum Fahrer hin
+    this._lookTarget.z += sideZ;
     // Fahrer im unteren Bilddrittel: mehr Piste vor ihm im Bild
     let lookY = 1.9 - this.airBlend * 0.9;
     if (player.state === 'ground' && ahead > 0.01) {
