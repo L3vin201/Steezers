@@ -288,7 +288,7 @@ export function featureCounts(def) {
     if (f.type === 'kicker') c.kickers++;
     else if (f.type === 'box') c.boxes++;
     else if (f.type === 'tube') c.tubes++;
-    else c.rails++;
+    else if (f.type !== 'ball') c.rails++;
   }
   return c;
 }
