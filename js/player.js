@@ -24,7 +24,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { LINE } from './park.js';
+import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
 
 // --------------------------------------------------------------------------
@@ -36,8 +36,8 @@ export const TUNING = {
   // Widerstände
   snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
   tuckOverspeed: 1.3,   // in der Hocke vor Kickern höchstens so viel schneller als ideal
-  drag: 0.0036,         // Luftwiderstand aufrecht (k in a = k·v²) – kleiner: mehr Endtempo (Flow)
-  tuckDrag: 0.0024,     // in der Hocke
+  drag: 0.0043,         // Luftwiderstand aufrecht (k in a = k·v²)
+  tuckDrag: 0.0028,     // in der Hocke
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
@@ -45,8 +45,8 @@ export const TUNING = {
   carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
-  airBrake: 0.8,        // Kicker: so viel Vorwärtstempo bleibt im Flug (kommt beim Landen zurück)
-  airBrakeT: 0.3,       // … weich abgebaut in den ersten so vielen Sekunden
+  airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
+  airBrakeT: 0.35,      // … nur in den ersten so vielen Sekunden nach dem Absprung
   speedCheck: 1.2,      // Speed-Check vor Kickern ohne Hocke (m/s² max.) – sanfter (Flow)
   // Stöcke
   poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
@@ -2887,6 +2887,23 @@ export class Player {
     if (k >= 1) return this.vel.length();
     return Math.hypot(this.vel.x / k, this.vel.y, this.vel.z / k);
   }
+  /** Wo man ungefähr landet (Distanz entlang der Piste): Flugbahn vorausrechnen */
+  _predictLandD() {
+    const T = TUNING;
+    const h = 1 / 30;
+    let x = this.pos.x, y = this.pos.y, z = this.pos.z;
+    let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
+    for (let i = 0; i < 240; i++) {
+      const apex = 1 - Math.min(1, Math.abs(vy) / T.hangSpeed);
+      vy -= T.gravity * (1 - T.hangTime * apex) * h;
+      const k = 1 - T.airDrag * Math.hypot(vx, vy, vz) * h;
+      vx *= k; vy *= k; vz *= k;
+      x += vx * h; y += vy * h; z += vz * h;
+      if (vy < 0 && y <= this.park.heightAt(x, -z)) break;
+    }
+    return -z;
+  }
+
   /** Luftbremse aufheben: das im Flug weggenommene Vorwärtstempo kommt zurück */
   _airBrakeRestore() {
     const k = this._airBrakeK || 1;
@@ -3522,6 +3539,11 @@ export class Player {
     // Sprung von einem Kicker (Rampe oder Kante)? → Spin-Landehilfe
     this._kickAir = LINE.features.some((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3);
     this._airBrakeK = 1;
+    // Kicker, von dem man abspringt (gleiche Spur) – für die Luftbremse
+    const cx = this.park.centerX(this.d);
+    this._kickF = LINE.features.find((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
+      && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2) || null;
+    this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
     // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
@@ -3605,14 +3627,27 @@ export class Player {
     this.vel.y -= T.gravity * (1 - T.hangTime * apex) * dt;
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
-    // Luftbremse (Idee des Besitzers): auf dem Boden mehr Tempo, aber von
-    // Kickern nicht weiter fliegen. Kurz nach dem Absprung wird ein Teil des
-    // Vorwärtstempos weich weggenommen (Höhe und Flugzeit bleiben), beim
-    // Landen kommt es zurück. Anzeige und Kamera sehen davon nichts (shownSpeed).
-    if (this._kickAir && this.airTime <= T.airBrakeT + dt * 0.5) {
-      const f = Math.pow(T.airBrake, Math.min(dt, Math.max(0, T.airBrakeT - (this.airTime - dt))) / T.airBrakeT);
-      this.vel.x *= f; this.vel.z *= f;
-      this._airBrakeK = (this._airBrakeK || 1) * f;
+    // Luftbremse (Idee des Besitzers): nur wenn man sonst über die Landung
+    // hinaus fliegen würde. Kurz nach dem Absprung wird gerade so viel
+    // Vorwärtstempo weich weggenommen, dass man noch in der Landung aufkommt
+    // (Höhe und Flugzeit bleiben). Wäre dafür zu viel nötig (viel zu schnell),
+    // bremst sie gar nicht. Beim Landen kommt das Tempo zurück; Anzeige und
+    // Kamera sehen davon nichts (shownSpeed).
+    if (this._kickF && !this._airBrakeOff && this.airTime <= T.airBrakeT) {
+      const end = kickerLandEnd(this._kickF) - 3;
+      const dL = this._predictLandD();
+      if (dL > end) {
+        const need = (end - this.d) / Math.max(0.1, dL - this.d);
+        if (this.airTime <= dt * 1.5 && need * (this._airBrakeK || 1) < T.airBrakeMin) {
+          this._airBrakeOff = true;   // so weit geht es nicht: nicht bremsen
+        } else {
+          const f = Math.max(need, Math.pow(T.airBrakeMin, dt / T.airBrakeT), T.airBrakeMin / (this._airBrakeK || 1));
+          if (f < 1) {
+            this.vel.x *= f; this.vel.z *= f;
+            this._airBrakeK = (this._airBrakeK || 1) * f;
+          }
+        }
+      }
     }
 
     // Direkte Steuerung: Taste halten = drehen, loslassen = Drehung stoppt
