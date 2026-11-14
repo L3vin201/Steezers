@@ -253,12 +253,9 @@ export class Game {
     }
     player.events.length = 0;
 
-    // Spuren und Schneespray (auf Rails/Boxen stäubt etwas Schnee von den Ski)
+    // Spuren und Schneespray (auf Rails/Boxen kein Spray – Wunsch des Besitzers)
     this.tracks.update(player);
     this.spray.fromPlayer(dt, player);
-    if (player.state === 'rail' && Math.random() < dt * 25) {
-      this.spray.emit(player.pos, player.vel.clone().multiplyScalar(0.3), 2, 0.8, 0.6);
-    }
     this.spray.update(dt);
 
     // Trick-System: Combo-Zeitfenster, Bremsen
