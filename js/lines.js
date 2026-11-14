@@ -371,8 +371,10 @@ export const LINES = [
 // sichtbar, im Live-Spiel noch versteckt
 {
   const host = typeof location !== 'undefined' ? location.hostname : '';
-  // Test-Link = Vercel-Vorschau eines Zweigs (…-git-dev-…), nicht steezers.app und nicht die alte Adresse
-  const test = !host || host === 'localhost' || host === '127.0.0.1' || host.includes('-git-');
+  // Test-Link = jede Vercel-Vorschau (z. B. steezers-174jeq3a8-l3vin201.vercel.app),
+  // aber nicht steezers.app und nicht die alte Live-Adresse steezersdev.vercel.app
+  const test = !host || host === 'localhost' || host === '127.0.0.1'
+    || (host.endsWith('.vercel.app') && host !== 'steezersdev.vercel.app');
   if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LINES.splice(i, 1);
 }
 

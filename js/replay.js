@@ -282,11 +282,49 @@ export class Replay {
     let want;
     let fov = this._fov;
 
-    if (this.cam === 'follow') {
-      want = _w.copy(pos).addScaledVector(this._dir, -5.2).add(_v.set(0, 1.6, 0));
-    } else if (this.cam === 'orbit') {
-      this._orbitA += dt * 0.45 * Math.max(0.35, rate);
-      want = _w.set(pos.x + Math.sin(this._orbitA) * 4.2, pos.y + 1.0, pos.z + Math.cos(this._orbitA) * 4.2);
+    if (this.cam === 'follow' || this.cam === 'orbit') {
+      // Kamera hängt fest am Fahrer (wie die Spielkamera): nur der Versatz wird
+      // weich nachgezogen, der Blick geht immer genau auf den Fahrer → er bleibt
+      // in der Bildmitte (gut für Hochkant-Videos)
+      const off = this._off || (this._off = new THREE.Vector3(0, 1.8, 5));
+      const goal = _v;
+      if (this.cam === 'follow') {
+        // etwas weiter weg als im Spiel; alle paar Sekunden ein anderer Winkel
+        // Winkelwechsel als ruhiger Kameraschwenk (kein Schnitt): ~4 s, sanft
+        // anfahren und sanft abbremsen, dann eine Weile halten
+        const SWEEP = 3.3;
+        const HOLD = 3.5;
+        this._sideT = (this._sideT || 0) + dt * Math.max(0.35, rate);
+        if (this._sideGoal == null || this._sideT > SWEEP + HOLD) {
+          // von hinten, nur leicht zur Seite (sichtbar, aber nicht stark)
+          const angles = [0, 0, 0.18, -0.18, 0.28, -0.28, 0.1, -0.1];
+          let a = angles[Math.floor(Math.random() * angles.length)];
+          if (a === this._sideGoal) a = -a || 0.18;
+          this._sideFrom = this._side ?? a;
+          this._hFrom = this._camH ?? 1.9;
+          this._sideGoal = a;
+          this._heightGoal = 1.5 + Math.random() * 0.9;
+          this._sideT = this._side == null ? SWEEP : 0;
+        }
+        const u = Math.min(1, this._sideT / SWEEP);
+        const e = u * u * u * (u * (u * 6 - 15) + 10);   // smootherstep: kein Ruck am Anfang und Ende
+        this._side = this._sideFrom + (this._sideGoal - this._sideFrom) * e;
+        this._camH = this._hFrom + (this._heightGoal - this._hFrom) * e;
+        const c = Math.cos(this._side), sn = Math.sin(this._side);
+        // Fahrtrichtung um die Hochachse drehen (Seitenwinkel)
+        const bx = -(this._dir.x * c - this._dir.z * sn);
+        const bz = -(this._dir.x * sn + this._dir.z * c);
+        goal.set(bx * 4.9, this._camH, bz * 4.9);
+      } else {
+        this._orbitA += dt * 0.45 * Math.max(0.35, rate);
+        goal.set(Math.sin(this._orbitA) * 4.2, 1.0, Math.cos(this._orbitA) * 4.2);
+      }
+      if (!this._camInit) off.copy(goal);
+      else off.lerp(goal, 1 - Math.exp(-dt * (this.cam === 'orbit' ? 8 : 3.5)));
+      want = _w.copy(pos).add(off);
+      this._camPos.copy(want);
+      this._camLook.copy(pos);
+      this._camInit = true;
     } else {
       // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
       const d = -pos.z;
@@ -306,7 +344,9 @@ export class Replay {
       fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.2 / dist)), 12, this._fov);
     }
 
-    if (!this._camInit) {
+    if (this.cam === 'follow' || this.cam === 'orbit') {
+      // schon oben gesetzt
+    } else if (!this._camInit) {
       this._camPos.copy(want);
       this._camLook.copy(pos);
       this._camInit = true;

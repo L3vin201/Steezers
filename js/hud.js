@@ -82,7 +82,19 @@ export class Hud {
 
   update(player, nearRail, tricks) {
     // Tempo & Zustand
-    this._set('speed', Math.round(player.speed * 3.6), (v) => { this.speedEl.textContent = String(v); });
+    // Anzeige lebendiger als das echte Tempo (nur die Zahl, Physik unverändert):
+    // ~20 % höher, reagiert stärker auf Beschleunigen/Bremsen und schwankt leicht
+    {
+      const real = player.speed * 3.6;
+      const acc = Math.max(-6, Math.min(6, player._aLong || 0));
+      const t = performance.now() / 1000;
+      const live = Math.min(1, player.speed / 6);
+      const goal = real * 1.2 + acc * 1.6 + (Math.sin(t * 2.3) * 0.9 + Math.sin(t * 5.7 + 1.1) * 0.5) * live
+        + Math.abs(player.lean || 0) * 4 * live;
+      this._kmh = this._kmh == null ? goal : this._kmh + (goal - this._kmh) * Math.min(1, 0.18);
+      const shown = Math.max(0, Math.round(this._kmh));
+      this._set('speed', shown, (v) => { this.speedEl.textContent = String(v); });
+    }
     const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : 'Box') : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
     this._set('state', label, (v) => {

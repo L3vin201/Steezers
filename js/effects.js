@@ -204,7 +204,7 @@ function puffTexture() {
 }
 
 export class SnowSpray {
-  constructor(scene, max = 700) {
+  constructor(scene, max = 700, { size = 0.16, opacity = 0.85, fine = true } = {}) {
     this.max = max;
     this.pos = new Float32Array(max * 3).fill(-9999);
     this.vel = new Float32Array(max * 3);
@@ -213,11 +213,11 @@ export class SnowSpray {
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.points = new THREE.Points(this.geometry, new THREE.PointsMaterial({
-      size: 0.16,
+      size,
       map: puffTexture(),
       color: 0xffffff,
       transparent: true,
-      opacity: 0.85,
+      opacity,
       depthWrite: false,
     }));
     this.points.frustumCulled = false;
@@ -225,6 +225,8 @@ export class SnowSpray {
     this._acc = 0;
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
+    // feiner Schneestaub an den Skienden: eigene, kleine und zarte Partikel
+    this.tail = fine ? new SnowSpray(scene, 900, { size: 0.13, opacity: 0.9, fine: false }) : null;
   }
 
   /** count Partikel bei pos, Grundrichtung dir (m/s), Streuung spread */
@@ -247,6 +249,27 @@ export class SnowSpray {
   fromPlayer(dt, player) {
     if (player.state !== 'ground') return;
     const sp = player.speed;
+    // leichter, feiner Schneestaub hinten an den Skienden, wächst mit dem Tempo
+    // (Tempogefühl) – nur auf dem Schnee, nicht auf Rails, Tubes, Boxen oder
+    // gebauten Features (dort liegt der Fahrer über dem Gelände)
+    const onSnow = !player.park || player.pos.y - player.park.heightAt(player.pos.x, -player.pos.z) < 0.08;
+    if (this.tail && onSnow) {
+      const tk = Math.min(1, Math.max(0, (sp - 4) / 12));
+      // stehend kein Staub, ab ~3 m/s leicht, mit dem Tempo kräftiger
+      this._tailAcc = sp < 3 ? 0 : (this._tailAcc || 0) + (0.25 + tk) * 150 * dt;
+      if (this._tailAcc >= 1) {
+        const n = Math.floor(this._tailAcc);
+        this._tailAcc -= n;
+        const yaw = player.heading;
+        const f = this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const r = this._right.crossVectors(f, player.normal).normalize();
+        for (let k = 0; k < n; k++) {
+          const at = player.pos.clone().addScaledVector(f, -0.85).addScaledVector(r, (k % 2 ? 0.13 : -0.13));
+          const dir = f.clone().multiplyScalar(sp * 0.35);   // bleibt fast an Ort und Stelle, Fahrer zieht davon
+          this.tail.emit(at, dir, 1, 0.35, 0.35 + tk * 0.45);
+        }
+      }
+    }
     const skid = Math.max(player.skid, player.braking * Math.min(1, sp / 6));
     const carve = Math.min(1, Math.abs(player.edge) * 2) * Math.min(1, sp / 12);
     const rate = skid * 260 + carve * 60; // Partikel pro Sekunde
@@ -272,6 +295,7 @@ export class SnowSpray {
   }
 
   update(dt) {
+    if (this.tail) this.tail.update(dt);
     const p = this.pos;
     const v = this.vel;
     for (let i = 0; i < this.max; i++) {
