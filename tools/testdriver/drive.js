@@ -168,7 +168,7 @@ const SCENES = {
   // Cork: Kicker, A + S zusammen gehalten (Spin + Backflip)
   cork: {
     start: { d: 150, speed: 13, lane: 0 },
-    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [1.25, C({ steer: -1, pitch: -1 })], [1.6, C()]],
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [1.0, C({ steer: -1, pitch: -1 })], [1.6, C()]],
     shots: 'every:0.2:side',
   },
   // Cork auf dem Mega-Kicker (viel Flugzeit): A + S zusammen, dann los
