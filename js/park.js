@@ -2307,20 +2307,35 @@ function buildTrees(mats, max, lift) {
       plant(cx + Math.cos(a) * rr, is.d + Math.sin(a) * rr, 0.75 + r() * 0.5, true, 0);
     }
   }
-  // Wald: Tannen dicht an beiden Wegrändern (alle paar Meter, unregelmässig)
+  // Wald: Bäume an beiden Wegrändern – unregelmässig wie gewachsen: Gruppen,
+  // Lücken, Buchten nach hinten und ab und zu ein junger Baum weiter vorne
   if (forest) {
-    for (let d = 10; d < LINE.finish + 30; d += 2.6 + r() * 3) {
+    const nBig = noise2(77);
+    const nSmall = noise2(78);
+    const nEdge = noise2(79);
+    const edgeDens = (side, d) => nEdge(side * 7.3, d / 26);          // 0..1 entlang des Randes
+    const bay = (side, d) => smooth(0.25, 0.75, nEdge(side * 3.1 + 40, d / 17)) * 7;   // Bucht nach hinten (m)
+    for (let d = 10; d < LINE.finish + 30; d += 1.8 + r() * 4.2) {
       for (const side of [-1, 1]) {
-        if (r() < 0.18) continue;
-        plant(centerX(d) + side * (halfAt(d) + near + r() * 3.5), d + (r() - 0.5) * 2, 0.7 + r() * 0.7, false, 0);
-        if (r() < 0.6) plant(centerX(d) + side * (halfAt(d) + near + 4 + r() * 9), d + (r() - 0.5) * 3, 0.8 + r() * 0.8, false, 1);
+        const dens = edgeDens(side, d);
+        if (r() > 0.15 + dens * 0.9) continue;                         // Lücken, wo es dünn ist
+        const back = bay(side, d);
+        const big = 0.6 + r() * 0.9;
+        plant(centerX(d) + side * (halfAt(d) + near + back + r() * 3), d + (r() - 0.5) * 3, big, false, 0);
+        // Gruppe: wo es dicht ist, stehen 1–2 Bäume eng daneben
+        if (dens > 0.55 && r() < 0.7) {
+          for (let k = 0; k < 1 + Math.floor(r() * 2); k++) {
+            plant(centerX(d) + side * (halfAt(d) + near + back + 1 + r() * 3.5), d + (r() - 0.5) * 4.5, 0.5 + r() * 0.6, false, 0);
+          }
+        }
+        // einzelner junger Baum etwas weiter vorne (klein: Krone ragt nicht über die Piste)
+        if (r() < 0.07) plant(centerX(d) + side * (halfAt(d) + near - 1.3), d + (r() - 0.5) * 2, 0.45 + r() * 0.2, false, 0);
+        if (r() < 0.5) plant(centerX(d) + side * (halfAt(d) + near + back + 4 + r() * 9), d + (r() - 0.5) * 3, 0.7 + r() * 0.9, false, 1);
       }
     }
     // Wald dahinter wie gewachsen: dichte Waldstücke und Lichtungen (Rauschen),
-    // nahe am Rand fast geschlossen. Auf einem Raster mit Zufallsversatz, damit
+    // nahe am Rand meist geschlossen. Auf einem Raster mit Zufallsversatz, damit
     // die Bäume nie zu eng und nie gleichmässig verstreut stehen.
-    const nBig = noise2(77);
-    const nSmall = noise2(78);
     const STEP = 4.2;
     for (let d = 10; d < LINE.finish + 30; d += STEP) {
       for (const side of [-1, 1]) {
@@ -2329,8 +2344,8 @@ function buildTrees(mats, max, lift) {
           const dd = d + (r() - 0.5) * STEP * 0.9;
           const x = centerX(dd) + side * (edge + o + (r() - 0.5) * STEP * 0.9);
           const dens = nBig(x / 38, dd / 38) * 0.7 + nSmall(x / 11, dd / 11) * 0.3;
-          // Rand (erste ~18 m) fast immer Wald, weiter draussen Waldstücke mit Lichtungen
-          const want = o < 18 ? 0.85 : smooth(0.4, 0.62, dens);
+          // Rand (erste ~18 m) meist Wald (dünner, wo auch der Rand Lücken hat), weiter draussen Waldstücke mit Lichtungen
+          const want = o < 18 ? 0.5 + edgeDens(side, dd) * 0.45 : smooth(0.4, 0.62, dens);
           if (r() > want) continue;
           // im dichten Wald grosse, alte Bäume; am Rand der Waldstücke junge, kleine
           const age = o < 18 ? 0.8 + r() * 0.5 : 0.55 + smooth(0.4, 0.75, dens) * 0.7 + r() * 0.35;

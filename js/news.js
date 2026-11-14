@@ -44,6 +44,20 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-14-forest-kickers',
+    date: '2026-11-14',
+    title: 'Timberline forest and new kickers',
+    text: 'A new forest and cleaner kickers.',
+    new: [
+      'Timberline has a new winter forest: tall bare trees with snow on the branches',
+    ],
+    changed: [
+      'Kicker hills are narrower with sharp, shaped edges',
+      'Longer tables and shorter, steeper landings',
+      'The forest edge in Timberline is more natural, with gaps and groups of trees',
+    ],
+  },
+  {
     id: 'u-2026-11-14-snow-camera',
     date: '2026-11-14',
     title: 'New snow and camera update',
