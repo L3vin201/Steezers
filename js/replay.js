@@ -292,7 +292,7 @@ export class Replay {
         // etwas weiter weg als im Spiel; alle paar Sekunden ein anderer Winkel
         // Winkelwechsel als ruhiger Kameraschwenk (kein Schnitt): ~4 s, sanft
         // anfahren und sanft abbremsen, dann eine Weile halten
-        const SWEEP = 4.2;
+        const SWEEP = 3.3;
         const HOLD = 3.5;
         this._sideT = (this._sideT || 0) + dt * Math.max(0.35, rate);
         if (this._sideGoal == null || this._sideT > SWEEP + HOLD) {

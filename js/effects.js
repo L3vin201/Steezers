@@ -247,6 +247,23 @@ export class SnowSpray {
   fromPlayer(dt, player) {
     if (player.state !== 'ground') return;
     const sp = player.speed;
+    // leichter Schneestaub hinten an den Skienden, wächst mit dem Tempo (Tempogefühl)
+    {
+      const tk = Math.min(1, Math.max(0, (sp - 4) / 14));
+      this._tailAcc = (this._tailAcc || 0) + tk * 55 * dt;
+      if (this._tailAcc >= 1) {
+        const n = Math.floor(this._tailAcc);
+        this._tailAcc -= n;
+        const yaw = player.heading;
+        const f = this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const r = this._right.crossVectors(f, player.normal).normalize();
+        for (let k = 0; k < n; k++) {
+          const at = player.pos.clone().addScaledVector(f, -0.85).addScaledVector(r, (k % 2 ? 0.13 : -0.13));
+          const dir = f.clone().multiplyScalar(sp * 0.35);   // bleibt fast an Ort und Stelle, Fahrer zieht davon
+          this.emit(at, dir, 1, 0.5, 0.5 + tk * 0.6);
+        }
+      }
+    }
     const skid = Math.max(player.skid, player.braking * Math.min(1, sp / 6));
     const carve = Math.min(1, Math.abs(player.edge) * 2) * Math.min(1, sp / 12);
     const rate = skid * 260 + carve * 60; // Partikel pro Sekunde
