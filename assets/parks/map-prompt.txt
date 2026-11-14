@@ -1,0 +1,22 @@
+Prompt für die Pistenkarte (ChatGPT, Bild assets/parks/map.jpg).
+Neuer Park: diesen Prompt nehmen und den Park als weiteren Punkt beschreiben,
+dann in js/parkmap.js seine Lage eintragen.
+
+Create a wide 16:9 illustrated ski resort trail map (piste map) for a full-screen video game menu background.
+
+STYLE
+- Like a high-quality painted Alpine trail map poster (the classic hand-painted resort maps): realistic mountain shapes, believable snow, forests and shadows, painted look – not cartoony, not 3D render, not photo.
+- Calm winter colours: white snow, soft blue-grey shadows, dark green-brown forests, warm late-afternoon light from the right.
+- Clean: big calm snow surfaces, little detail, nothing cluttered.
+- ABSOLUTELY NO TEXT: no letters, numbers, labels, signs, logos, legend or frame.
+
+SCENE
+- Bird's-eye oblique view of one big snowy mountain with peaks behind it, a small village at the bottom.
+- Three areas on the mountain, far apart from each other, each only HINTED at – no detailed parks, no many small objects. Think of how real trail maps show a terrain park: a few small, simple white shapes on a slope.
+
+1. LEFT: a ski run cutting through a dense forest of bare deciduous trees. On the run only 2–3 small, simple snow jumps, seen from far away.
+2. UPPER RIGHT: a wide open slope above the tree line with 2–3 large, simple snow jumps in a row, getting bigger toward the bottom, and a thin chairlift line next to it.
+3. LOWER MIDDLE: one long, simple glass ski hall building running down the slope, softly lit from inside. Clean shape, no visible details inside.
+
+- At the bottom: a small alpine village with a few chalets and a lift station, thin lift lines going up the mountain.
+- Plenty of empty snow next to each of the three areas (space for label boxes).

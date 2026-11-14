@@ -8,7 +8,8 @@
 // Auswahl-Modus (z. B. Party): statt Select/Ride gibt es "Pick".
 // ==========================================================================
 
-import { LINES, MOODS, lineById } from './lines.js';
+import { LINES, LOCKED_LINES, MOODS, lineById } from './lines.js';
+import { PARK_MAP } from './parkmap.js';
 import { cleanSpec, toLine, loadMyParks, rememberSelected } from './parkbuilder.js';
 import { drawParkPreview, drawProfile, featureCounts } from './parkpreview.js';
 import { loadBest } from './tricks.js';
@@ -33,6 +34,7 @@ export class ParksView {
     this.el = screen;
     this.menu = menu;
     this.tab = 'parks';
+    this.view = 'map';      // 'map' = Pistenkarte (Drop in), 'list' = Karten mit Reitern
     this.query = '';
     this.rows = null;       // Community-Zeilen (null = lädt)
     this.error = '';
@@ -51,7 +53,8 @@ export class ParksView {
       const box = screen.querySelector(id);
       box.addEventListener('click', (e) => { if (e.target === box) this.closePopup(); });
     }
-    window.addEventListener('resize', () => { if (!this.el.hidden) this._drawPreviews(); });
+    window.addEventListener('resize', () => { if (!this.el.hidden) { this._drawPreviews(); this._layoutMap(); } });
+    this._initMapZoom();
   }
 
 
@@ -61,18 +64,202 @@ export class ParksView {
   setup({ tab, pick = null } = {}) {
     this.pick = pick;
     const cur = lineById(pick && pick.current ? pick.current : this.menu.lineId);
-    this.tab = tab || (!cur.custom ? 'parks' : cur.author ? 'community' : 'mine');
+    // offizielle Parks nur noch auf der Pistenkarte; die Liste hat Community und eigene Parks
+    const listTab = tab === 'community' || tab === 'mine';
+    this.tab = listTab ? tab : cur.custom ? (cur.author ? 'community' : 'mine') : 'community';
+    this.view = listTab || cur.custom ? 'list' : 'map';
+    this.zoom = null;   // Karte beim Öffnen neu einpassen
+    this.mapSel = null;
     this.query = '';
     this.$('#pk-query').value = '';
     this.closePopup(true);
   }
 
   refresh() {
-    this.$('#pk-title').textContent = this.pick ? this.pick.title : 'Parks';
-    this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Official · community · yours';
+    this._showView();
+    if (this.view === 'map') { this.renderMap(); return; }
+    this.$('#pk-title').textContent = this.pick ? this.pick.title : 'Community';
+    this.$('#pk-eyebrow').textContent = this.pick ? 'Party · choose the park' : 'Built by riders';
     const note = this.$('#pk-notice');
     if (note) note.hidden = this.tab !== 'parks';
     this.load();
+  }
+
+  _showView() {
+    const map = this.view === 'map';
+    this.el.classList.toggle('is-map', map);
+    this.$('#pk-map').hidden = !map;
+    this.$('.cm.pk').hidden = map;
+    this.$('#pk-map-title').textContent = this.pick ? this.pick.title : 'Parks';
+  }
+
+  // ------------------------------------------------------------------------
+  // Pistenkarte
+  // ------------------------------------------------------------------------
+
+  /** Kästchen der offiziellen Parks auf der Karte (gesperrte mit Schloss) */
+  renderMap() {
+    this.items.clear();
+    for (const l of LINES) this.items.set(l.id, { id: l.id, def: l, official: true });
+    const cur = this.currentId;
+    const all = [...LINES.map((d) => ({ d, locked: false })), ...LOCKED_LINES.map((d) => ({ d, locked: true }))];
+    const html = [];
+    for (const { d, locked } of all) {
+      const p = PARK_MAP.spots[d.id];
+      if (!p) continue;
+      const best = locked ? 0 : loadBest(d.id);
+      const lv = String(d.level || '').toLowerCase();
+      const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+      const box = `
+          <span class="pkm-spot__num mono">Park ${esc(d.num)}</span>
+          <b class="pkm-spot__name">${esc(d.name)}</b>
+          <span class="pkm-spot__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m</span>
+          ${locked ? `<span class="pkm-spot__lock mono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z" fill="currentColor"/></svg>Coming soon</span>`
+    : best ? `<span class="pkm-spot__best mono">Best ${num(best)}</span>` : ''}`;
+      html.push(`
+      <div class="pkm-spot${p.below ? ' is-below' : ''}${locked ? ' is-locked' : ''}${!locked && d.id === (this.mapSel || cur) ? ' is-on' : ''}" style="left:${p.x}%;top:${p.y}%">
+        <div class="pkm-spot__card">
+          <button class="menu__item pkm-spot__box" data-action="${locked ? 'locked' : 'pk-mapsel'}" data-id="${esc(d.id)}" aria-label="${esc(d.name)}${locked ? ' (coming soon)' : ''}">${box}</button>
+        </div>
+        <span class="pkm-spot__dot" aria-hidden="true"></span>
+      </div>`);
+    }
+    this.$('#pk-map-spots').innerHTML = html.join('');
+    this._renderMapPanel();
+    // Karte einpassen (erstes Öffnen: gewählter Park in der Mitte)
+    requestAnimationFrame(() => {
+      if (!this.zoom) {
+        this.zoom = { z: 1, x: 0, y: 0 };
+        const p = PARK_MAP.spots[cur] || { x: 50, y: 50 };
+        this._layoutMap(p.x / 100, p.y / 100);
+      } else this._layoutMap();
+    });
+  }
+
+  /** Fenster unten links: gewählter Park mit Ride (erst nach Klick auf einen Park) */
+  _renderMapPanel() {
+    const box = this.$('#pk-map-panel');
+    const it = this.mapSel && this.items.get(this.mapSel);
+    if (!it) { box.hidden = true; box.innerHTML = ''; return; }
+    const d = it.def;
+    const m = MOODS[d.mood] || MOODS.day;
+    const c = featureCounts(d);
+    const best = loadBest(d.id);
+    const lv = String(d.level || '').toLowerCase();
+    const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
+    const feats = [c.kickers && plural(c.kickers, 'kicker'), (c.rails + c.tubes) && plural(c.rails + c.tubes, 'rail'), c.boxes && plural(c.boxes, 'box').replace('boxs', 'boxes')].filter(Boolean).join(' · ');
+    box.innerHTML = `
+      <button class="menu__item pkm-panel__close" data-action="pk-mapclose" aria-label="Close">✕</button>
+      <span class="pkm-panel__kind mono">Park ${esc(d.num)} · ${esc(m.label)}</span>
+      <h3 class="pkm-panel__name">${esc(d.name)}</h3>
+      ${d.desc ? `<p class="pkm-panel__desc">${esc(d.desc)}</p>` : ''}
+      <ul class="pkm-panel__facts mono">
+        <li><i style="background:${dot}"></i>${esc(d.level || '—')}</li>
+        <li>${esc(d.style)}</li>
+        <li>${d.finish} m</li>
+        ${feats ? `<li>${feats}</li>` : ''}
+        ${best ? `<li class="pkm-panel__best">Best ${num(best)}</li>` : ''}
+      </ul>
+      <div class="pkm-panel__btns">
+        ${this.pick
+    ? (d.id === this.currentId ? '<span class="pkm-panel__cur mono">Current park</span>' : `<button class="menu__item chip pkm-panel__ride" data-action="pk-pick" data-id="${esc(d.id)}">Pick</button>`)
+    : `<button class="menu__item chip pkm-panel__ride" data-action="pk-ride" data-id="${esc(d.id)}">Ride</button>`}
+      </div>`;
+    box.hidden = false;
+  }
+
+  // ------------------------------------------------------------------------
+  // Zoom und Verschieben der Karte (Mausrad, zwei Finger, ziehen, + / −)
+  // ------------------------------------------------------------------------
+
+  /**
+   * Bühne so gross und so verschoben, dass das Bild die Fläche immer ganz
+   * füllt (z = 1: wie "cover"). fx/fy: diesen Punkt des Bildes (0..1) mittig.
+   */
+  _layoutMap(fx, fy) {
+    const sc = this.$('#pk-map-scroll');
+    const st = this.$('#pk-map-stage');
+    if (!sc || !st || !this.zoom || this.view !== 'map') return;
+    const W = sc.clientWidth, H = sc.clientHeight;
+    if (!W || !H) return;
+    const zm = this.zoom;
+    const s = Math.max(W / PARK_MAP.w, H / PARK_MAP.h) * zm.z;
+    const sw = PARK_MAP.w * s, sh = PARK_MAP.h * s;
+    if (fx != null) { zm.x = W / 2 - fx * sw; zm.y = H / 2 - fy * sh; }
+    zm.x = Math.min(0, Math.max(W - sw, zm.x));
+    zm.y = Math.min(0, Math.max(H - sh, zm.y));
+    st.style.width = `${sw}px`;
+    st.style.height = `${sh}px`;
+    st.style.transform = `translate(${zm.x}px, ${zm.y}px)`;
+    this.el.classList.toggle('is-zoomed', zm.z > 1.01);
+  }
+
+  /** um den Punkt (px, py) der Fläche zoomen */
+  _zoomAt(z, px, py) {
+    const zm = this.zoom;
+    if (!zm) return;
+    const sc = this.$('#pk-map-scroll');
+    const W = sc.clientWidth, H = sc.clientHeight;
+    const nz = Math.min(3, Math.max(1, z));
+    const s0 = Math.max(W / PARK_MAP.w, H / PARK_MAP.h) * zm.z;
+    const s1 = Math.max(W / PARK_MAP.w, H / PARK_MAP.h) * nz;
+    zm.x = px - (px - zm.x) * s1 / s0;
+    zm.y = py - (py - zm.y) * s1 / s0;
+    zm.z = nz;
+    this._layoutMap();
+  }
+
+  _initMapZoom() {
+    const sc = this.$('#pk-map-scroll');
+    if (!sc) return;
+    const pts = new Map();
+    let drag = null;      // { x, y, zx, zy, moved }
+    let pinch = null;     // { d, z, cx, cy }
+    let swallow = false;  // Klick nach dem Ziehen nicht als Klick werten
+    const rel = (e) => { const r = sc.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    sc.addEventListener('wheel', (e) => {
+      if (!this.zoom) return;
+      e.preventDefault();
+      const [px, py] = rel(e);
+      this._zoomAt(this.zoom.z * Math.exp(-e.deltaY * 0.0015), px, py);
+    }, { passive: false });
+    sc.addEventListener('pointerdown', (e) => {
+      if (!this.zoom || e.button > 0) return;
+      pts.set(e.pointerId, rel(e));
+      if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, zx: this.zoom.x, zy: this.zoom.y, moved: false };
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.zoom.z };
+        drag = null;
+      }
+    });
+    sc.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !this.zoom) return;
+      pts.set(e.pointerId, rel(e));
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        this._zoomAt(pinch.z * d / Math.max(1, pinch.d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        swallow = true;
+        return;
+      }
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+      if (!drag.moved) { drag.moved = true; sc.setPointerCapture(e.pointerId); sc.classList.add('is-dragging'); }
+      this.zoom.x = drag.zx + dx;
+      this.zoom.y = drag.zy + dy;
+      this._layoutMap();
+      swallow = true;
+    });
+    const up = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (!pts.size) { drag = null; sc.classList.remove('is-dragging'); setTimeout(() => { swallow = false; }, 0); }
+    };
+    sc.addEventListener('pointerup', up);
+    sc.addEventListener('pointercancel', up);
+    sc.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
   }
 
   get popupOpen() { return !!(this.detail || this.board); }
@@ -157,37 +344,28 @@ export class ParksView {
   _cardHtml(it, on, i) {
     const d = it.def;
     const best = loadBest(d.id);
-    // Schwierigkeit als Pistenfarbe
     const lv = String(d.level || '').toLowerCase();
     const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
     const m = MOODS[d.mood] || MOODS.day;
-    // Polaroid: leicht schief, abwechselnd Klebeband oder Pinnnadel
-    const tilt = [-2.6, 2.2, -1.4, 3, -3, 1.6][i % 6];
-    const hold = i % 3 === 1 ? '<span class="pol__pin" aria-hidden="true"></span>' : `<span class="pol__tape" style="--tr:${[-4, 5, -2][i % 3]}deg" aria-hidden="true"></span>`;
     const ph = d.photo || this._photoOf(d.id);
-    const photo = ph
-      ? `<img class="pol__img" src="${esc(ph)}" alt="" loading="lazy" decoding="async">`
-      : `<canvas class="pol__img pk-prev" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
-    const btns = this.pick
-      ? (on ? '<span class="pol__cur mono">Current</span>' : `<button class="menu__item pol__btn pol__btn--go" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
-      : `         <button class="menu__item pol__btn pol__btn--go" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
-    const by = it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`;
+    const img = ph
+      ? `<img class="pkc__img" src="${esc(ph)}" alt="" loading="lazy" decoding="async">`
+      : `<canvas class="pkc__img" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
+    const btn = this.pick
+      ? (on ? '<span class="pkc__cur mono">Current</span>' : `<button class="menu__item chip chip--small" data-action="pk-pick" data-id="${esc(it.id)}">Pick</button>`)
+      : `<button class="menu__item chip chip--small" data-action="pk-ride" data-id="${esc(it.id)}">Ride</button>`;
+    const by = it.mine && !it.author ? 'Your park' : `by ${esc(it.author || '—')}`;
     return `
-      <article class="pol${on && this.pick ? ' is-on' : ''}${it.official ? '' : ' pol--small'}" style="--tilt:${tilt}deg;--i:${Math.min(i, 12)}">
-        ${hold}
-        <button class="menu__item pol__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">
-          ${photo}
-          ${it.official ? `<span class="pol__num mono">Park ${esc(d.num)}</span>` : ''}
-        </button>
-        <div class="pol__cap">
-          <b class="pol__name">${esc(d.name)}</b>
-          ${best ? `<span class="pol__best">Best ${num(best)}</span>` : ''}
-          ${by}
-          <span class="pol__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m · ${esc(m.label)}${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
+      <article class="pkc${on ? ' is-on' : ''}" style="--i:${Math.min(i, 12)}">
+        <button class="menu__item pkc__open" data-action="pk-detail" data-id="${esc(it.id)}" aria-label="Details: ${esc(d.name)}">${img}</button>
+        <div class="pkc__body">
+          <span class="pkc__kind mono">${by}${it.created_at ? ` · ${ago(it.created_at)}` : ''}</span>
+          <b class="pkc__name">${esc(d.name)}</b>
+          <span class="pkc__meta mono"><i style="background:${dot}"></i>${esc(d.style)} · ${d.finish} m · ${esc(m.label)}</span>
         </div>
-        <div class="pol__btns">
-          <span class="pol__gap"></span>
-          ${btns}
+        <div class="pkc__foot">
+          ${best ? `<span class="pkc__best mono">Best ${num(best)}</span>` : '<span></span>'}
+          ${btn}
         </div>
       </article>`;
   }
@@ -220,36 +398,30 @@ export class ParksView {
     box.style.setProperty('--a', m.ui.a);
     box.style.setProperty('--b', m.ui.b);
     const btns = this.pick
-      ? (on ? '<span class="pk-note__cur mono">Current park</span>' : `<button class="menu__item pk-go pk-note__ride" data-action="pk-pick" data-id="${esc(id)}">Pick</button>`)
-      : `<button class="menu__item pk-go pk-note__ride" data-action="pk-ride" data-id="${esc(id)}">Ride</button>
-`;
+      ? (on ? '<span class="pkd__cur mono">Current park</span>' : `<button class="menu__item chip pk-go" data-action="pk-pick" data-id="${esc(id)}">Pick</button>`)
+      : `<button class="menu__item chip pk-go" data-action="pk-ride" data-id="${esc(id)}">Ride</button>`;
     const lv = String(d.level || '').toLowerCase();
     const dot = lv.startsWith('easy') ? '#22a06b' : lv.startsWith('hard') || lv.startsWith('expert') ? '#16181c' : lv.startsWith('med') ? '#1e7be0' : '#d6342b';
     const photo = d.photo || this._photoOf(d.id);
     const feats = [c.kickers && plural(c.kickers, 'kicker'), (c.rails + c.tubes) && plural(c.rails + c.tubes, 'rail'), c.boxes && plural(c.boxes, 'box').replace('boxs', 'boxes'), c.pipes && 'superpipe'].filter(Boolean).join(' · ');
     box.querySelector('.pk-pop__body').innerHTML = `
-      <button class="menu__item pk-note__close" data-action="pk-close" aria-label="Close">✕</button>
-      <figure class="pol pk-big">
-        <span class="pol__tape" style="--tr:-3deg" aria-hidden="true"></span>
-        ${photo ? `<img class="pol__img" src="${esc(photo)}" alt="">` : '<canvas class="pol__img" id="pk-detail-map" aria-hidden="true"></canvas>'}
-        <figcaption class="pol__cap">
-          <b class="pol__name">${esc(d.name)}</b>
-          ${best ? `<span class="pol__best">Best ${num(best)}</span>` : ''}
-          ${it.official ? '' : `<span class="pol__by">${it.mine && !it.author ? 'your park' : `by ${esc(it.author || '—')}`}</span>`}
-        </figcaption>
-      </figure>
-      <section class="pk-note">
-        <span class="pk-note__pin" aria-hidden="true"></span>
-        <span class="pk-note__kind mono">${this._kind(it)} · ${esc(m.label)}</span>
-        ${d.desc ? `<p class="pk-note__desc">${esc(d.desc)}</p>` : ''}
-        <ul class="pk-note__facts mono">
-          <li><span>Level</span><b><i style="background:${dot}"></i>${esc(d.level || '—')}</b></li>
-          <li><span>Style</span><b>${esc(d.style)}</b></li>
-          <li><span>Length</span><b>${d.finish} m</b></li>
-          ${feats ? `<li><span>Features</span><b>${feats}</b></li>` : ''}
-        </ul>
-        <div class="pk-note__btns">${btns}</div>
-      </section>`;
+      <button class="menu__item pkd__close" data-action="pk-close" aria-label="Close">✕</button>
+      <div class="pkd__cols">
+        ${photo ? `<img class="pkd__img" src="${esc(photo)}" alt="">` : '<canvas class="pkd__img" id="pk-detail-map" aria-hidden="true"></canvas>'}
+        <section class="pkd__info">
+          <span class="pkd__kind mono">${this._kind(it)} · ${esc(m.label)}</span>
+          <h3 class="pkd__name">${esc(d.name)}</h3>
+          ${d.desc ? `<p class="pkd__desc">${esc(d.desc)}</p>` : ''}
+          <ul class="pkd__facts mono">
+            <li><span>Level</span><b><i style="background:${dot}"></i>${esc(d.level || '—')}</b></li>
+            <li><span>Style</span><b>${esc(d.style)}</b></li>
+            <li><span>Length</span><b>${d.finish} m</b></li>
+            ${feats ? `<li><span>Features</span><b>${feats}</b></li>` : ''}
+            ${best ? `<li><span>Your best</span><b>${num(best)}</b></li>` : ''}
+          </ul>
+          <div class="pkd__btns">${btns}</div>
+        </section>
+      </div>`;
     box.hidden = false;
     if (!photo) requestAnimationFrame(() => { const cv = this.$('#pk-detail-map'); if (cv) drawParkPreview(cv, d); });
     const first = box.querySelector('.pk-go, [data-action="pk-close"]');
@@ -328,7 +500,9 @@ export class ParksView {
     this.$('#pk-detail').hidden = true;
     this.$('#pk-board').hidden = true;
     if (had && !silent) {
-      const first = this.$('#pk-grid .pol.is-on .pol__open') || this.$('#pk-grid .pol__open');
+      const first = this.view === 'map'
+        ? this.$('.pkm-spot.is-on .pkm-spot__box') || this.$('.pkm-spot__box')
+        : this.$('#pk-grid .pkc.is-on .pkc__open') || this.$('#pk-grid .pkc__open');
       if (first) first.focus({ preventScroll: true });
     }
   }
@@ -348,6 +522,38 @@ export class ParksView {
   action(action, el) {
     const id = el.dataset.id;
     switch (action) {
+      case 'pk-zoom': {
+        const sc = this.$('#pk-map-scroll');
+        if (this.zoom && sc) this._zoomAt(this.zoom.z * (el.dataset.key === 'in' ? 1.35 : 1 / 1.35), sc.clientWidth / 2, sc.clientHeight / 2);
+        break;
+      }
+      case 'pk-mapsel':
+        this.mapSel = id;
+        this.menu.selectLine(id, true);
+        this.renderMap();
+        { const b = this.$('.pkm-panel__ride') || this.$('.pkm-panel__close'); if (b) b.focus({ preventScroll: true }); }
+        break;
+      case 'pk-mapclose': {
+        const was = this.mapSel;
+        this.mapSel = null;
+        this._renderMapPanel();
+        const b = this.$(`.pkm-spot__box[data-id="${was}"]`) || this.$('.pkm-spot__box');
+        if (b) b.focus({ preventScroll: true });
+        break;
+      }
+      case 'pk-list':
+        this.view = 'list';
+        this.tab = this.tab === 'mine' ? 'mine' : 'community';
+        this.refresh();
+        { const b = this.$('[data-action="pk-tab"].is-on'); if (b) b.focus({ preventScroll: true }); }
+        break;
+      case 'pk-map':
+        this.view = 'map';
+        this.query = '';
+        this.$('#pk-query').value = '';
+        this.refresh();
+        { const b = this.$('.pkm-spot.is-on .pkm-spot__box') || this.$('.pkm-spot__box'); if (b) b.focus({ preventScroll: true }); }
+        break;
       case 'pk-tab':
         if (this.tab === el.dataset.key) return;
         this.tab = el.dataset.key;

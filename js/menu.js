@@ -276,7 +276,10 @@ export class Menu {
     const items = this._focusables(name);
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
-    if (name === 'parks') target = this.screens.parks.querySelector('.pol.is-on .pol__open') || this.screens.parks.querySelector('.pol__open');
+    if (name === 'parks') {
+      const sc = this.screens.parks;
+      target = sc.querySelector('.pkm-spot.is-on .pkm-spot__box') || sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkm-spot__box, .pkc__open') || target;
+    }
     this._focus(target, true);
   }
 
