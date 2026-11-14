@@ -290,10 +290,10 @@ export const LINES = [
     // Jibs in drei Spuren, Treppen-Rail, Terrassen-Tube, Rainbow, Gap über
     // den Festival-Weg, Steilkurve, drei Kicker-Paare (links kleiner, rechts
     // grösser). Daneben Bühne, Truss-Tore, Zelte, Food-Trucks, Riesenrad.
-    id: 'edelweiss',
-    photo: 'assets/parks/edelweiss.jpg',
+    id: 'glasshouse',
+    photo: 'assets/parks/glasshouse.jpg',
     num: '03',
-    name: 'Edelweiss',
+    name: 'Glasshouse',
     mood: 'hall',
     style: 'Indoor park',
     level: 'Medium',

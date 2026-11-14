@@ -22,7 +22,7 @@ const LAYOUTS = {
   bigair: { base: 'stands', top: 'tower' },
   timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
   skyline: { base: 'stands', top: 'tower' },     // Big-Air-Park: Tribüne im Ziel, Startturm mit Startbogen
-  edelweiss: { base: null, top: null },          // Skihalle: alles steht in der Halle (hall.js)
+  glasshouse: { base: null, top: null },          // Skihalle: alles steht in der Halle (hall.js)
 };
 
 function rng(seed) {

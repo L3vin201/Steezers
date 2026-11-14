@@ -271,6 +271,80 @@ export function buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     for (let i = 0; i < ARC; i++) quad('glass', arcPt(d, i), arcPt(d + BAY, i), arcPt(d + BAY, i + 1), arcPt(d, i + 1));
   }
 
+  // --- Start: Plattform im obersten Stock über dem Drop-in ------------------
+  // Holzdeck auf Stahlstützen hinter dem Start, Startbogen aus dunklem Stahl
+  // mit Lichtband, Starthäuschen, Zuschauer am Geländer
+  {
+    const d0 = from + 2;
+    const d1 = -6;
+    const lv = 7;
+    const W2 = halfAt(0) + off - 1;
+    const yAt = (d) => baseHeight(d) + lv;
+    const c = (d, u) => new THREE.Vector3(centerX(d) + u, yAt(d1), -d);
+    quad('wood', c(d1, -W2), c(d1, W2), c(d0, W2), c(d0, -W2));
+    const u0 = c(d1, -W2), u1 = c(d1, W2);
+    const b0 = u0.clone(); b0.y -= 0.6;
+    const b1 = u1.clone(); b1.y -= 0.6;
+    quad('dark', u0, u1, b1, b0);
+    beam('light', b0.clone().setY(b0.y + 0.1), b1.clone().setY(b1.y + 0.1), 0.08, 0.06);
+    // Stützen bis auf den Schnee
+    for (let u = -W2 + 2; u <= W2 - 2; u += 6) for (const d of [d1 + 0.5, d0 + 2]) {
+      const top = c(d, u);
+      beam('steel', top, new THREE.Vector3(top.x, baseHeight(d) - 1, top.z), 0.4, 0.4);
+    }
+    // Glasgeländer an der Kante (Tribüne über dem Start)
+    for (const [ua, ub] of [[-W2, W2]]) {
+      const a = c(d1, ua), bb = c(d1, ub);
+      const a2 = a.clone(); a2.y += 1.1;
+      const b2 = bb.clone(); b2.y += 1.1;
+      quad('rail', a, bb, b2, a2);
+      beam('steel', a2, b2, 0.06, 0.06);
+      for (let k = 0; k < 8; k++) person(a.clone().lerp(bb, r()).add(new THREE.Vector3(0, 0, -0.8 - r())));
+    }
+    // Startbogen auf der Piste, direkt beim Start
+    const gs = (u) => new THREE.Vector3(centerX(2) + u, baseHeight(2) - 0.2, -2);
+    const gL = gs(-5.5), gR = gs(5.5);
+    const tL = gL.clone(); tL.y += 5;
+    const tR = gR.clone(); tR.y += 5;
+    beam('dark', gL, tL, 0.5, 0.5);
+    beam('dark', gR, tR, 0.5, 0.5);
+    beam('dark', tL, tR, 0.6, 0.9);
+    beam('light', tL.clone().setY(tL.y - 0.5), tR.clone().setY(tR.y - 0.5), 0.1, 0.08);
+    // Starthäuschen (Glas, Licht) seitlich auf der Plattform
+    const hs = c(d0 + 6, -W2 + 4);
+    boxAt('dark', 5, 3, 4, hs.x, hs.y + 1.5, hs.z);
+    boxAt('shop', 4.6, 2, 0.05, hs.x, hs.y + 1.7, hs.z + 2.03);
+  }
+
+  // --- Ziel: Lobby an der unteren Stirnwand -------------------------------------
+  // Glasfront über zwei Etagen mit warmem Licht, Eingang, Empfang, Sitzbänke,
+  // Ski-Ständer und Leute
+  {
+    const d = to - 0.3;
+    const L = P(d, -1, 0), R = P(d, 1, 0);
+    const y0 = baseHeight(d);
+    const fr = (u, h) => new THREE.Vector3(centerX(d) + u, y0 + h, -d);
+    const W3 = Math.min(Math.abs(R.x - L.x) / 2 - 6, 26);
+    quad('shop', fr(-W3, 0), fr(W3, 0), fr(W3, 11), fr(-W3, 11));
+    for (let u = -W3; u <= W3 + 0.01; u += 4) beam('steel', fr(u, 0), fr(u, 11), 0.18, 0.18);
+    for (const h of [0.05, 5.5, 11]) beam('dark', fr(-W3, h), fr(W3, h), 0.3, 0.35);
+    beam('light', fr(-W3, 5.2), fr(W3, 5.2), 0.1, 0.06);
+    // Vordach über dem Eingang
+    const cv = (u, h, dd) => new THREE.Vector3(centerX(d) + u, y0 + h, -(d - dd));
+    quad('dark', cv(-7, 3.6, 0), cv(7, 3.6, 0), cv(7, 3.6, 4), cv(-7, 3.6, 4));
+    beam('light', cv(-7, 3.5, 3.9), cv(7, 3.5, 3.9), 0.08, 0.05);
+    // Empfang, Bänke, Ski-Ständer, Leute vor der Lobby
+    boxAt('woodLight', 6, 1.1, 1, centerX(d), y0 + 0.55, -(d - 2));
+    for (const u of [-12, 12]) boxAt('wood', 4, 0.45, 0.9, centerX(d) + u, y0 + 0.23, -(d - 5));
+    for (const u of [-17, 17]) {
+      boxAt('steel', 4, 0.08, 0.1, centerX(d) + u, y0 + 1.1, -(d - 3));
+      for (let k = 0; k < 6; k++) boxAt('dark', 0.08, 1.7, 0.1, centerX(d) + u - 1.6 + k * 0.6, y0 + 0.85, -(d - 3));
+    }
+    for (let k = 0; k < 22; k++) person(new THREE.Vector3(centerX(d) + (r() - 0.5) * W3 * 1.6, y0, -(d - 3 - r() * 9)));
+    // obere Etage hinter dem Glas: Leute schauen auf die Piste
+    for (let k = 0; k < 14; k++) person(new THREE.Vector3(centerX(d) + (r() - 0.5) * W3 * 1.6, y0 + 5.6, -(d + 0.6)));
+  }
+
   // --- Stirnwände oben und unten: unten massiv, oben Glas ------------------
   for (const d of [from, to]) {
     for (let i = 0; i < ARC; i++) {
