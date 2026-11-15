@@ -130,7 +130,7 @@ async function paintBoard(root) {
         </nav>
       </div>
       <h3 class="lb-head__title">${esc(def.name)}</h3>
-      ${prize ? `<p class="lb-head__prize mono">Top 3 on Sunday 20:00 ${resetZone()} win Steez</p>` : ''}
+      ${prize ? `<p class="lb-head__prize mono">Top 3 on Sunday 20:00 ${resetZone()} win <span class="sz-coin" aria-hidden="true">S</span>Steez</p>` : ''}
     </header>
     <div class="lb-podium js-lb-podium"><p class="lb-empty mono">Loading …</p></div>
     <ol class="lb-rows mono js-lb-rows"></ol>
@@ -159,7 +159,7 @@ async function paintBoard(root) {
           ${avatar(row, true)}
           <b class="lb-step__name">${esc(row.username)}</b>
           <span class="lb-step__score mono">${num(row.score)}</span>
-          ${prize ? `<span class="lb-step__prize mono">+${num(PRIZE[i])} Steez</span>` : ''}
+          ${prize ? `<span class="lb-step__prize mono"><span class="sz-coin" aria-hidden="true">S</span>+${num(PRIZE[i])}</span>` : ''}
           <span class="lb-step__block"><i>${i + 1}</i></span>
         </div>`;
     }).join('');

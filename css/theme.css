@@ -3888,3 +3888,20 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 @media (prefers-reduced-motion: reduce) {
   .confirm, .confirm .confirm__box, .vexport__box, .pk-pop__box { animation: none; }
 }
+
+/* Steez bekommen: Steez-Logo dabei (Belohnungs-Popup, Weekly-Podest) */
+.confirm .confirm__reward { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; }
+.confirm .confirm__reward[hidden] { display: none; }
+.confirm .confirm__reward .sz-coin { width: 2.6rem !important; height: 2.6rem !important; filter: drop-shadow(3px 4px 0 rgba(4, 6, 10, .9)); animation: coinPop .5s var(--ease-out) both; }
+.confirm .confirm__reward b { font: italic 400 2.6rem/1 var(--f-display); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 3px 3px 0 rgba(0, 0, 0, .35); }
+.confirm .confirm__reward .mono { align-self: flex-end; margin-bottom: 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+@keyframes coinPop { 0% { transform: scale(.4) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.12) rotate(6deg); opacity: 1; } 100% { transform: none; } }
+.lb-step__prize { display: inline-flex; align-items: center; gap: 4px; }
+.lb-step__prize .sz-coin { width: .85rem !important; height: .85rem !important; }
+.lb-head__prize { display: flex; align-items: center; gap: 4px; }
+.lb-head__prize .sz-coin { width: .9rem !important; height: .9rem !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .confirm .confirm__reward .sz-coin { width: 2rem !important; height: 2rem !important; }
+  .confirm .confirm__reward b { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .confirm .confirm__reward .sz-coin { animation: none; } }
