@@ -44,6 +44,22 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-15-timberline-rebuilt',
+    date: '2026-11-15',
+    title: 'Timberline rebuilt',
+    text: 'The forest run is now built into the terrain.',
+    new: [
+      'Jumps sit on natural edges with long landings down the slope',
+      'Three lines side by side all the way – long high rails, tubes, a hip, a spine and step-ups',
+      'A high rail right after the start and a long tube in the first landing',
+      'Twin-kicker drops to the finish',
+    ],
+    changed: [
+      'More realistic sounds – snow, rails, wind, and echo in the hall',
+      'The parks page is now a trail map',
+    ],
+  },
+  {
     id: 'u-2026-11-14-graphics-timberline',
     date: '2026-11-14',
     title: 'New graphics settings and Timberline tweaks',
