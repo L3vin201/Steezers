@@ -153,6 +153,8 @@ const PAD_D = 730;   // Jib-Garten nach der Spine-Landung (Timberline neu)
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
 const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };   // normale Auffahrt; jeder Jib hat seinen eigenen Step oben auf der Erhöhung
 // Erhöhung für Jibs (Skyline): wie in Timberline gekantet, Höhe je Reihe
+// Glasshouse: kleine Hügel mit Rail (gekantet, ohne Geländer)
+const GH_HILL = { width: 4.4, sharp: true, noFence: true, ramp: 12, backLand: true };
 const SKY_PAD = { width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
@@ -329,7 +331,7 @@ export const LINES = [
     style: 'Indoor park',
     level: 'Medium',
     alt: 1850,
-    desc: 'Rail park in a giant ski hall: a high start rail, a long mega rail on a platform, stair rail and gap transfer, kink tube and twin rails, a mega rainbow between two tubes, a banked turn – then a step-up, a spine, a hip and a kicker onto a long tube.',
+    desc: 'Indoor park in a giant ski hall: a start rail, a flowing jib line on three lanes with small hills and rails, a mega rainbow, a second line of hills, then a jump line M – L – XL with tubes beside it and a kicker onto a mega rail to finish.',
     width: 24,
     slope: 0.23,
     curve: [[16, 820, 0.4]],
@@ -338,51 +340,57 @@ export const LINES = [
     lift: 1,            // Sessellift (Schlepplift war fehlerhaft)
     finish: 1180,
     end: 1270,
-    // Umbau (Plan des Besitzers): Rails länger und höher, nicht immer drei
-    // gleiche Lines – mal drei versetzt, mal zwei, mal eins in der Mitte;
-    // Kicker abwechslungsreich (Step-up, Spine, Hip) mit genug Abstand
-    steeps: [[6, 70, 0.3, 30], [90, 520, 0.2, 14], [590, 1100, 0.24, 14]],
-    wide: [[90, 480, 19, 12], [590, 1140, 19, 14]],
+    // Neubau (Plan mit dem Besitzer): weniger, aber jedes Teil sitzt –
+    // Jib-Line auf drei Spuren im gleichen Rhythmus, kleine Hügel mit Rails,
+    // Mega-Rainbow allein, zweite Hügel-Reihe, Jump-Line M – L – XL, Finale
+    steeps: [[6, 70, 0.3, 30], [90, 480, 0.2, 14], [540, 1100, 0.24, 14]],
+    wide: [[90, 470, 19, 12], [540, 1140, 19, 14]],
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
     hall: { from: -70, to: 1300, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
-      // --- Start: hohe Rail in der Mitte im Drop-in
+      // --- Start: Rail in der Mitte im Drop-in, daneben frei für Tempo
       rail('r0', '01', 'Start Rail', 30, 26, 0, { ...MEGA_FAT, height: 1.3, keepSlope: true }),
-      // --- Jibs 1 (versetzt): lange Mega-Rail auf Erhöhung | Down-Flat-Down | Rainbow
-      deck('e1', 100, 46, -10, { height: 2.0, width: 4.4, sharp: true, noFence: true, ramp: 12, backLand: true }),
-      rail('r1', '02', 'Mega Rail', 104.5, 38, -10, { ...MEGA_FAT, padH: 2.0, profile: [[0, 2.0 + 1.1], [1, 2.0 + 0.8]] }),
-      rail('r2', '03', 'Down Flat Down', 114, 28, 1, { ...FAT, profile: DOWN_FLAT_DOWN }),
-      rail('r3', '04', 'Rainbow', 126, 20, 11, { ...FAT, profile: ROUND }),
-      // --- Jibs 2 (zwei Sachen + eine später): Treppen-Rail | Gap-Transfer | C-Rail
-      deck('e2', 196, 3, -9, { height: 1.6, width: 4.4, sharp: true, noFence: true, ramp: 10, backLand: true }),
-      rail('r4', '05', 'Stair Rail', 200.5, 18, -9, { ...FAT, padH: 1.6, stairs: true,
-        profile: [[0, 1.6 + 0.9], [0.2, 1.6 + 0.75], [1, 0.75]] }),
-      rail('r5', '06', 'Gap Transfer A', 205, 14, 3, { ...MEGA_FAT, height: 1.2 }),
-      rail('r6', '07', 'Gap Transfer B', 222, 16, 3, { ...MEGA_FAT, height: 0.8, noStep: true }),
-      rail('r7', '08', 'C-Rail', 246, 24, 11, { ...FAT, height: 0.6, bend: 2.4, noStep: true }),
-      // --- Jibs 3: Kink-Tube | breite Erhöhung mit Twin-Rails | Down-Rail (später)
-      tube('t1', '09', 'Kink Tube', 285, 28, -10.5, { radius: 0.42, profile: KINK_DOWN }),
-      deck('e3', 298, 40, 1.5, { height: 1.5, width: 8, sharp: true, noFence: true, ramp: 11, backLand: true }),
-      rail('r8', '10', 'Twin Rail L', 302, 32, -0.5, { ...FAT, padH: 1.5, height: 1.5 + 0.85 }),
-      rail('r9', '11', 'Twin Kink R', 302, 32, 3.5, { ...MEGA_FAT, padH: 1.5, profile: [[0, 1.5 + 0.95], [0.5, 1.5 + 0.95], [1, 1.5 + 0.45]] }),
-      rail('r10', '12', 'Down Rail', 332, 24, 12, { ...MEGA_FAT, height: 1.4, drop: 0.6 }),
-      // --- Highlight: grosse Erhöhung mit Mega-Rainbow in der Mitte, daneben Tubes
-      tube('t2', '13', 'Long Tube', 402, 36, -11, { radius: 0.45, height: 1.0 }),
-      deck('e4', 410, 32, 0, { height: 2.7, width: 4.8, sharp: true, noFence: true, ramp: 15, backLand: true }),
-      rail('r11', '14', 'Mega Rainbow', 414.5, 26, 0, { ...MEGA_FAT, padH: 2.7,
+      // --- Jib-Line 1: drei Spuren, je drei Features im gleichen Rhythmus (~45 m)
+      // links: Hügel mit Flat Rail → Kinked Rail → Tube
+      deck('e1', 100, 32, -9, { ...GH_HILL, height: 1.6 }),
+      rail('r1', '02', 'Flat Rail', 104.5, 24, -9, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
+      rail('r2', '03', 'Kinked Rail', 150, 22, -9, { ...FAT, profile: KINK_DOWN }),
+      tube('t1', '04', 'Tube', 192, 24, -9, { radius: 0.42, height: 0.9 }),
+      // Mitte: Down-Flat-Down → Hügel mit Rainbow → Gap-Transfer
+      rail('r3', '05', 'Down Flat Down', 104, 24, 0, { ...FAT, profile: DOWN_FLAT_DOWN }),
+      deck('e2', 145, 32, 0, { ...GH_HILL, height: 1.8 }),
+      rail('r4', '06', 'Rainbow', 149.5, 24, 0, { ...MEGA_FAT, padH: 1.8,
+        profile: [[0, 1.8 + 0.9], [0.25, 1.8 + 1.25], [0.5, 1.8 + 1.4], [0.75, 1.8 + 1.25], [1, 1.8 + 0.9]] }),
+      rail('r5', '07', 'Gap Transfer A', 192, 13, 0, { ...FAT, height: 1.1 }),
+      rail('r6', '08', 'Gap Transfer B', 208.5, 15, 0, { ...FAT, height: 0.75, noStep: true }),
+      // rechts: Tube → Hügel mit Down Rail → Rainbow
+      tube('t2', '09', 'Flat Tube', 104, 24, 9, { radius: 0.42, height: 0.85 }),
+      deck('e3', 145, 32, 9, { ...GH_HILL, height: 1.6 }),
+      rail('r7', '10', 'Down Rail', 149.5, 24, 9, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.7], [1, 2.0]] }),
+      rail('r8', '11', 'Rainbow', 192, 20, 9, { ...FAT, profile: ROUND }),
+      // --- Highlight: Mega-Rainbow auf dem grossen Hügel, allein mit viel Platz
+      deck('e4', 300, 34, 0, { ...GH_HILL, height: 2.7, width: 4.8, ramp: 15 }),
+      rail('r9', '12', 'Mega Rainbow', 304.5, 26, 0, { ...MEGA_FAT, padH: 2.7,
         profile: [[0, 2.7 + 1.0], [0.15, 2.7 + 1.4], [0.3, 2.7 + 1.68], [0.5, 2.7 + 1.8], [0.7, 2.7 + 1.68], [0.85, 2.7 + 1.4], [1, 2.7 + 1.0]] }),
-      tube('t3', '15', 'Down Tube', 422, 28, 11, { radius: 0.45, height: 1.25, drop: 0.5 }),
-      // --- Steilkurve
-      bank('bk1', 520, 50, 'auto', 3),
-      // --- Kicker: Step-up und L nebeneinander, Spine allein, Hip und XL, Tube-Drop
-      kicker('k1', '16', 'Step-up', 'M', 640, -8, { stepUp: true }),
-      kicker('k2', '17', 'Kicker L', 'L', 655, 8),
-      kicker('k3', '18', 'Spine', 'L', 790, 0, { spine: true }),
-      kicker('k4', '19', 'Hip', 'L', 920, -7, { hip: 12 }),
-      kicker('k5', '20', 'Kicker XL', 'XL', 935, 9),
-      // zum Schluss: mittlerer Kicker, auf der Landung liegt eine lange Tube (darauf landen)
-      kicker('k7', '21', 'Tube Drop Kicker', 'M', 1060, 0),
-      tube('t4', '22', 'Landing Tube', 1068, 26, 0, { radius: 0.45, height: 0.55, noStep: true, followGround: true }),
+      // --- Hügel-Reihe: drei kleine Hügel nebeneinander, je eine Rail/Tube darauf
+      deck('e5', 400, 34, -9, { ...GH_HILL, height: 1.6 }),
+      tube('t3', '13', 'Kink Gap Tube', 404.5, 26, -9, { radius: 0.45, parts: 2, gap: 3, padH: 1.6,
+        profile: [[0, 1.6 + 1.1], [0.45, 1.6 + 1.1], [0.55, 1.6 + 0.8], [1, 1.6 + 0.5]] }),
+      deck('e6', 400, 36, 0, { ...GH_HILL, height: 2.2 }),
+      rail('r10', '14', 'A-Frame Rail', 404.5, 28, 0, { ...MEGA_FAT, padH: 2.2,
+        profile: [[0, 2.2 + 1.0], [0.5, 2.2 + 1.5], [1, 2.2 + 0.9]] }),
+      deck('e7', 400, 34, 9, { ...GH_HILL, height: 1.6 }),
+      rail('r11', '15', 'Gap Rail', 404.5, 26, 9, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: 1.6,
+        profile: [[0, 1.6 + 1.3], [0.44, 1.6 + 1.3], [0.56, 1.6 + 0.7], [1, 1.6 + 0.7]] }),
+      // --- Jump-Line in der Mitte: M → L → XL (wie eine echte Park-Line), daneben lange Tubes/Rails
+      kicker('k1', '16', 'Kicker M', 'M', 600, 0),
+      tube('t4', '17', 'Side Tube', 620, 40, -11.5, { radius: 0.42, height: 0.9 }),
+      kicker('k2', '18', 'Kicker L', 'L', 740, 0),
+      tube('t5', '19', 'Side Tube', 760, 40, 11.5, { radius: 0.42, height: 0.9 }),
+      kicker('k3', '20', 'Kicker XL', 'XL', 880, 0),
+      rail('r12', '21', 'Side Rail', 900, 40, -11.5, { ...MEGA_FAT, height: 1.0 }),
+      // --- Finale: Kicker auf eine lange Mega-Rail
+      rail('r13', '22', 'Kicker to Mega Rail', 1030, 34, 0, { ...MEGA_FAT, height: 1.9, ...LAUNCH(1.4) }),
     ],
   },
 ];
