@@ -356,7 +356,7 @@ export const LINES = [
       deck('e1', 95, 46, -14, { ...GH_HILL, height: 1.6 }),
       rail('r1', '02', 'Flat Rail', 99.5, 36, -14, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
       rail('r2', '03', 'Sky Rail', 150, 44, 14, { ...MEGA_FAT, height: 2.2, ...LAUNCH(1.6) }),
-      rail('r3', '04', 'Snake Rail', 200, 64, 0, { ...MEGA_FAT, height: 2.1, bend: 1.8, waves: 3, ...LAUNCH(1.5) }),
+      rail('r3', '04', 'Snake Rail', 200, 61, 0, { ...MEGA_FAT, height: 2.1, bend: 1.8, waves: 3, straightEnd: true, ...LAUNCH(1.5) }),
       // Metallkugel mit eigenem kleinem Absprung davor
       kicker('kb', '05', 'Ball Kicker', 'XS', 230, -14),
       { id: 'b1', type: 'ball', num: '06', name: 'Metal Ball', d: 250, start: 248, length: 4, x: -14, radius: 1.9, sink: 0.5 },
