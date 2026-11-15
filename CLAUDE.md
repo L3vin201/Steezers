@@ -17,6 +17,11 @@ Gilt nur für diese Map, nicht für alle:
 dichter, breiter Wald neben der Strecke, Bauminseln auf der Strecke (mit
 Kollision), viele verschiedene Rails und Kicker, wechselnde Steilheit mit
 Drops, saubere Rail-zu-Rail-Transfers.
+Seit dem Neubau **im Gelände gebaut**: keine Kicker-Hügel, Absprünge an
+natürlichen Kanten (`kicker(..., { terrain: true })`), die Landung ist der lange
+Steilhang dahinter. Fast immer drei Sachen nebeneinander (x -8 / 0 / 8), immer
+Gefälle (Tempo und Flow), mehrere kleine Bauminseln statt einer Reihe.
+Weitere Kicker-Bausteine: `spine`, `stepUp`, `hip` (Absprung bleibt das Modell).
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
