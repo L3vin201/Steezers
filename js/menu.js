@@ -542,6 +542,7 @@ export class Menu {
         break;
       case 'lb-tab':
       case 'lb-park':
+      case 'lb-period':
         audio.play('tick');
         boardsAction(action, el, this.root.querySelector('#lb-root'));
         break;
