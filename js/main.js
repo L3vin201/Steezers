@@ -470,7 +470,24 @@ async function boot() {
   });
 
   // Replay als Video in voller Qualität (Bild für Bild, MP4)
-  vexport = new VideoExport({ renderer, post, camera, canvas, restore: () => { applyResolution(); frameCamera(); } });
+  vexport = new VideoExport({
+    renderer, post, camera, canvas,
+    // während des Exports volle Grafik: Nachbearbeitung und scharfe Schatten
+    highQuality: () => {
+      post.setQuality('high');
+      if (!renderer.shadowMap.enabled || sun.shadow.mapSize.x < 2048) {
+        if (!renderer.shadowMap.enabled) scene.traverse((o) => {
+          if (!o.material) return;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+        });
+        renderer.shadowMap.enabled = true;
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+    },
+    restore: () => { applyQuality(); frameCamera(); },
+  });
   game.replay.exporter = vexport;
 
   // Party: die anderen Fahrer im Park + Live-Board im HUD
@@ -776,7 +793,7 @@ async function boot() {
 
   function frame(now) {
     const realDt = Math.max(0, (now - last) / 1000);
-    // Video-Export: feste Zeit pro Bild (30 fps), egal wie schnell das Gerät rendert
+    // Video-Export: feste Zeit pro Bild (60 fps), egal wie schnell das Gerät rendert
     const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
     const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, realDt);
     last = now;

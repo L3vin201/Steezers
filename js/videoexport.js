@@ -2,13 +2,16 @@
 // videoexport.js – Replay als Video in voller Qualität (für TikTok & Co.)
 //
 // Statt den Bildschirm live mitzuschneiden (ruckelt, so scharf wie das Gerät)
-// wird das Replay Bild für Bild mit fester Zeit (30 fps) in der gewünschten
-// Grösse gerendert und mit WebCodecs als H.264 kodiert, dann als MP4 gespeichert
+// wird das Replay Bild für Bild mit fester Zeit (60 fps, zwischen den
+// aufgenommenen Bildern weich überblendet) in der gewünschten Grösse gerendert –
+// grösser gerendert und herunterskaliert (Kantenglättung), volle Grafikstufe – und mit WebCodecs als H.264 kodiert, dann als MP4 gespeichert
 // (mp4-muxer, nur beim Export geladen). Ohne WebCodecs: Live-Aufnahme als Ersatz.
 // ==========================================================================
 
 const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs';
-const FPS = 30;
+const FPS = 60;
+// grösser rendern und herunterskalieren: glatte Kanten, feine Äste/Rails ohne Flimmern
+const SUPERSAMPLE = 1.5;
 const CODECS = ['avc1.640033', 'avc1.640028', 'avc1.4d0028', 'avc1.42003e'];
 
 export const EXPORT_SIZES = {
@@ -51,7 +54,7 @@ export class VideoExport {
       // höchste unterstützte H.264-Variante wählen
       let config = null;
       for (const codec of CODECS) {
-        const c = { codec, width: w, height: h, bitrate: 24e6, framerate: FPS, avc: { format: 'avc' } };
+        const c = { codec, width: w, height: h, bitrate: w * h * FPS * 0.32, bitrateMode: 'variable', latencyMode: 'quality', framerate: FPS, avc: { format: 'avc' } };
         try {
           const s = await VideoEncoder.isConfigSupported(c);
           if (s.supported) { config = c; break; }
@@ -77,9 +80,15 @@ export class VideoExport {
     }
     // Bild in Exportgrösse rendern (Bildschirm zeigt solange den Fortschritt)
     const { renderer, post, camera } = this.ctx;
-    renderer.setPixelRatio(1);
+    // Supersampling, wenn die Grafikkarte so grosse Bilder kann
+    const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) || 4096;
+    const ss = Math.max(w, h) * SUPERSAMPLE <= maxTex ? SUPERSAMPLE : 1;
+    this.w = w;
+    this.h = h;
+    if (this.ctx.highQuality) this.ctx.highQuality();
+    renderer.setPixelRatio(ss);
     renderer.setSize(w, h, false);
-    post.setSize(w, h, 1);
+    post.setSize(w, h, ss);
     camera.aspect = w / h;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
@@ -88,6 +97,7 @@ export class VideoExport {
     replay.playing = true;
     replay.speedIdx = 0;
     replay._camInit = false;
+    replay._shot = null;
     replay._render();
     this.frame = 0;
     this.total = Math.max(1, Math.ceil(replay.duration * FPS));
@@ -100,14 +110,17 @@ export class VideoExport {
     if (!this.ready || this.cancelled) return;
     // erst in ein 2D-Bild kopieren (robuster als direkt vom WebGL-Canvas,
     // manche Grafiktreiber hängen sonst beim Auslesen)
+    // dabei aufs Zielformat herunterskalieren (gute Filterung = Kantenglättung)
     const src = this.ctx.canvas;
-    if (!this.copy || this.copy.width !== src.width || this.copy.height !== src.height) {
+    if (!this.copy || this.copy.width !== this.w || this.copy.height !== this.h) {
       this.copy = document.createElement('canvas');
-      this.copy.width = src.width;
-      this.copy.height = src.height;
+      this.copy.width = this.w;
+      this.copy.height = this.h;
       this.copyCtx = this.copy.getContext('2d', { alpha: false });
+      this.copyCtx.imageSmoothingEnabled = true;
+      this.copyCtx.imageSmoothingQuality = 'high';
     }
-    this.copyCtx.drawImage(src, 0, 0);
+    this.copyCtx.drawImage(src, 0, 0, this.w, this.h);
     const frame = new VideoFrame(this.copy, { timestamp: Math.round((this.frame * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     this.encoder.encode(frame, { keyFrame: this.frame % (FPS * 2) === 0 });
     frame.close();
@@ -117,7 +130,7 @@ export class VideoExport {
   }
 
   /** Encoder überlastet? Dann dieses Bild noch nicht weiterspielen */
-  get busy() { return !!(this.encoder && this.encoder.encodeQueueSize > 6); }
+  get busy() { return !!(this.encoder && this.encoder.encodeQueueSize > 4); }
 
   cancel() {
     if (!this.active) return;
