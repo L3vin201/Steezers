@@ -252,7 +252,7 @@ export class FriendsView {
           ? `<button class="menu__item chip chip--small chip--ok" data-action="fr-accept" data-id="${esc(p.id)}">Accept</button>`
           : k ? `<span class="mono crew-hit__tag">${k}</span>`
             : `<button class="menu__item chip chip--small chip--ok" data-action="fr-add" data-id="${esc(p.id)}">+ Add</button>`;
-        return `<li class="crew-hit">${avatar(p)}<b>${esc(p.username)}</b><span class="mono">#${String(p.rider_no).padStart(3, '0')}</span>${action}</li>`;
+        return `<li class="crew-hit">${avatar(p)}<b>${esc(p.username)}</b>${action}</li>`;
       }).join('')
       : '<li class="crew-hit crew-hit--none mono">No rider with that name.</li>';
   }
@@ -277,7 +277,6 @@ export class FriendsView {
     const P = this.prof;
     P.querySelector('#prof-name').textContent = f.username;
     P.querySelector('#prof-plate-name').textContent = f.username;
-    P.querySelector('#prof-no').textContent = `#${String(f.rider_no || 0).padStart(3, '0')}`;
     const info = levelInfo(f.xp);
     const isOn = auth.isOnline(f.id);
     P.querySelector('#prof-meta').innerHTML = `<span class="prof__lv">Level ${info.level}</span><span class="prof__st${isOn ? ' is-on' : ''}">${esc(seen(f))}</span>`;

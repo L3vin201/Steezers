@@ -1044,7 +1044,7 @@ body.has-menu-bg .screen--builder {
 .advent__text b { font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 235, 200, .85); }
 .advent__text span { font-family: var(--f-display); font-size: 1.25rem; font-style: italic; letter-spacing: .02em; }
 @media (max-height: 500px) and (orientation: landscape) {
-  .advent { display: none; }
+  .advent { padding: 6px 10px; }
 }
 
 /* ==========================================================================
@@ -3563,3 +3563,94 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Locker: Schnitt-Schalter Normal | Baggy über den Optionen von Jacke und Hose */
 .lk__cut { align-self: flex-start; margin: 0 0 6px; }
+
+/* ==========================================================================
+   HANDY QUER (wenig Höhe): keine Leiste unten – Menü-Knopf oben rechts,
+   Inhalte gross (Wunsch des Besitzers)
+   ========================================================================== */
+.mnav { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --info-h: 0px; }
+  .mnav {
+    position: absolute; z-index: 40; top: 8px; right: 10px; width: 40px; height: 40px;
+    display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff;
+    background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 50%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .mnav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .ui.is-nav-open .mnav { box-shadow: 0 0 0 2px #fff; }
+  .ui.is-playing .mnav, .ui.is-paused .mnav { display: none; }
+  /* Leiste wird zum aufklappbaren Menü unter dem Knopf */
+  .dock {
+    top: 54px; bottom: auto !important; left: auto !important; right: 10px; height: auto !important; width: 230px;
+    flex-direction: column; align-items: stretch; padding: 6px !important;
+    border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+    opacity: 0; visibility: hidden; transform: translateY(-6px);
+    transition: opacity .15s linear, transform .15s ease, visibility 0s linear .15s;
+  }
+  .ui.is-nav-open .dock { opacity: 1; visibility: visible; transform: none; transition: opacity .15s linear, transform .15s ease; }
+  .dock__nav { flex-direction: column; gap: 2px; }
+  .dock__tab { padding: 9px 12px !important; min-height: 0; font-size: 1.15rem !important; border-radius: 6px; }
+  .dock__tab::after { display: none; }
+  .dock__tab.is-current { background: rgba(255, 255, 255, .12); }
+  .dock__more, .dock__clock { display: none !important; }
+  .dock__account { border-top: 1px solid rgba(255, 255, 255, .1); margin-top: 4px; padding-top: 11px !important; }
+  /* Seiten ohne Rand oben/unten (früher Platz für die Leiste) */
+  .screen { top: 0 !important; bottom: 0 !important; }
+  /* Freunde-Knopf links neben dem Menü-Knopf, gleiche Höhe */
+  .crew-btn { top: 8px !important; right: 58px !important; }
+
+  /* --- alle Seiten: ganze Höhe und Breite nutzen ------------------------- */
+  :root { --dock-h: 0px; }
+  .cm { padding: 10px 14px 10px !important; gap: 10px !important; }
+  /* Platz rechts oben für den Menü-Knopf */
+  .cm__head, .lb-head, .sz__head, .shop__head, .pkm__head { padding-right: 52px; }
+  .pkm__head { right: 0 !important; }
+  .cm__title, .acc__title { font-size: 2rem !important; }
+  .acc__eyebrow { display: none; }
+  .subtitle { top: 6px !important; left: 14px !important; }
+  .panel--sub, .panel--wide { left: 14px !important; right: 14px !important; width: auto !important; max-width: none !important;
+    top: calc(var(--st) + 14px) !important; max-height: calc(100% - var(--st) - 22px) !important; }
+  .panel--locker { right: auto !important; width: min(560px, 64vw) !important; }
+  .screen--sub::before { display: none; }   /* grosse Hintergrundschrift: nur Ablenkung */
+
+  /* --- lesbar am Handy: kleine Texte grösser, Knöpfe daumentauglich ------- */
+  .ui .mono, .ui .tag { letter-spacing: .06em; }
+  .row__label { font-size: 1.3rem !important; }
+  .row { padding-top: 7px !important; padding-bottom: 7px !important; }
+  .boards li, .boards td, .boards dt, .boards dd { font-size: 13px !important; }
+  .chip, .seg__btn { min-height: 34px; }
+  .lk-card__name, .lk-opt__name { font-size: 12.5px !important; }
+  .lk-card__kind, .lk-card__label { font-size: 11px !important; }
+  .nw-post p, .nw-post__text { font-size: 14px !important; line-height: 1.45 !important; }
+  .field__input { min-height: 40px; font-size: 15px !important; }
+
+  /* --- Home: Fahrer kleiner und rechts, Karten grösser ------------------- */
+  /* Fahrer zwischen Karten (links) und Crew (rechts unten), über der Crew-Karte */
+  .screen--main .showcase { right: 10px !important; bottom: 6px !important; gap: 4px !important; }
+  .screen--main .avatar { height: 70vh !important; width: 22vw !important; }
+  .screen--main .avatar__plate { display: none !important; }
+  /* Karten schmaler: mehr Platz für Fahrer und Adventskalender (Wunsch des Besitzers) */
+  .hub { width: min(360px, 42vw) !important; }
+  .advent:not([hidden]) { display: flex !important; }
+  .screen--main .showcase__side { gap: 6px; }
+  /* Shop: Set-Karten oben kleiner */
+  .sz-bento { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-auto-rows: 100px !important; gap: 8px !important; }
+  .sz-set { grid-column: span 3 !important; grid-row: span 2 !important; }
+  .sz-card--big { grid-column: span 2 !important; grid-row: span 2 !important; }
+  .sz-card--wide { grid-column: span 3 !important; }
+  .sz-set__name { font-size: 1.4rem !important; }
+  .sz-set__body { padding: 0 12px 10px !important; }
+  .card__title { font-size: 1.55rem !important; }
+  .card--ride .card__title { font-size: 2.3rem !important; }
+  .card__meta { font-size: 12px !important; }
+}
+
+/* kleine Handys quer (≤ 780 px breit): Fahrer noch schmaler, Karten schmaler */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 780px) {
+  .hub { width: min(330px, 42vw) !important; }
+  .hub .card__title { font-size: 1.15rem !important; }
+  .hub .card--ride .card__title { font-size: 1.7rem !important; }
+  .hub .card__meta { font-size: 10px !important; }
+  .screen--main .avatar { width: 18vw !important; height: 64vh !important; }
+}
