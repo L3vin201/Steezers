@@ -1438,6 +1438,7 @@ function recolorMaterial(mat, mask) {
   const cols = SLOTS.map(() => new THREE.Color(1, 1, 1));
   // Muster für Jacke (x) und Hose (y), siehe PATTERNS in outfit.js
   cols.pattern = new THREE.Vector3(0, 0, 0);   // x Jacke, y Hose, z Helm-Design
+  cols.fit = { value: new THREE.Vector2(0, 0) };   // Schnitt baggy: x Jacke, y Hose (0/1)
   cols.face = { value: 0 };                     // 1 = ohne Halstuch: Haut mit Mund zeigen
   cols.only = { value: new THREE.Vector4(0, 0, 0, 0) };   // Shop: nur diese Zonen zeigen (0 = alle)
   cols.cut = { value: new THREE.Vector2(0, 0) };          // Shop: Ärmel (x = Anteil Schulter→Hand) / Hose (y = Höhe) gerade abschneiden
@@ -1447,6 +1448,7 @@ function recolorMaterial(mat, mask) {
     sh.uniforms.slotCol = { value: cols };
     sh.uniforms.slotRef = { value: (riderModel && riderModel.userData.cfg && riderModel.userData.cfg.slotRef) || SLOT_REF };
     sh.uniforms.slotPat = { value: cols.pattern };
+    sh.uniforms.slotFit = cols.fit;
     sh.uniforms.slotFace = cols.face;
     sh.uniforms.slotOnly = cols.only;
     sh.uniforms.slotCut = cols.cut;
@@ -1455,7 +1457,7 @@ function recolorMaterial(mat, mask) {
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec2 slotFit;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBind = position;
         vPuff = 0.0;
@@ -1463,7 +1465,7 @@ function recolorMaterial(mat, mask) {
         // L3vin201-Set (Muster 8): eigene Schnitte statt der Grundform –
         // Hose weit und baggy (unten am weitesten, fällt über die Schuhe,
         // Falten über dem Schuh), Jacke puffiger und lockerer
-        if (slotPat.x > 7.5 || slotPat.y > 7.5) {
+        if (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
@@ -1502,6 +1504,9 @@ function recolorMaterial(mat, mask) {
             float kP = floor(slotPat.y + 0.5);
             float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : 0.0;
             float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
+            // Schnitt baggy (Locker-Schalter) für alle normalen Stile; exklusive Sets behalten ihren Schnitt
+            if (kP < 6.5 && slotFit.y > 0.5) fitP = 0.9;
+            if (kJ < 6.5 && slotFit.x > 0.5) fitJ = 0.9;
             float amtP = fitP * ((0.035 + 0.04 * leg) * mix(0.42, 1.0, hem) + folds * 1.5) * (1.0 - 0.65 * inner);
             // Jacke: oversized, oben am Kragen weniger (Gesicht frei)
             // nur am Kragen weniger – die Schultern selbst bleiben rund und voll
@@ -1535,6 +1540,7 @@ function recolorMaterial(mat, mask) {
         uniform vec2 slotCut;
         uniform vec4 slotOnly;
         uniform vec3 slotPat;
+        uniform vec2 slotFit;
         uniform float slotFace;
         uniform sampler2D slotLogo;
         uniform sampler2D slotBack;
@@ -1824,8 +1830,8 @@ function recolorMaterial(mat, mask) {
             // gedehnte Stellen am Handgelenk: in der Jackenfarbe des Sets
             float kJf = floor(slotPat.x + 0.5);
             float kPf = floor(slotPat.y + 0.5);
-            if (slotPat.x > 7.5 && sid == 4 && vPuff > 0.04) {
-              c = kJf == 9.0 ? sahurWood(vBind) : kJf == 10.0 ? slotCol[1] : kJf == 11.0 ? parkRatHoodie(vBind) : kJf == 12.0 ? vec3(0.008, 0.01, 0.022) : vec3(0.93, 0.925, 0.91);
+            if ((slotPat.x > 7.5 || slotFit.x > 0.5) && sid == 4 && vPuff > 0.04) {
+              c = kJf < 6.5 ? applyPattern(slotPat.x, slotCol[1], slotCol[2], vBind) : kJf == 9.0 ? sahurWood(vBind) : kJf == 10.0 ? slotCol[1] : kJf == 11.0 ? parkRatHoodie(vBind) : kJf == 12.0 ? vec3(0.008, 0.01, 0.022) : vec3(0.93, 0.925, 0.91);
               s = 1.0;
             }
             else if (kJf == 8.0 && (sid == 1 || sid == 2)) c = l3vinJacket(vBind);
@@ -1838,8 +1844,8 @@ function recolorMaterial(mat, mask) {
             // Halstuch ausgezogen: Haut (Hautfarbe aus Zone 8) mit Mund, flach schattiert
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
             // mitgezogene Schuh-Oberkante: in der Hosenfarbe (sieht aus wie der Saum)
-            else if (sid == 10 && vPuff > 0.01 && slotPat.y > 7.5) {
-              c = kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
+            else if (sid == 10 && vPuff > 0.01 && (slotPat.y > 7.5 || slotFit.y > 0.5)) {
+              c = kPf < 6.5 ? applyPattern(slotPat.y, slotCol[3], slotCol[3] * (dot(slotCol[3], vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind) : kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
               s = 1.0;
             }
             else if (sid == 3 && abs(slotPat.y - 8.0) < 0.5) c = l3vinPants(vBind);
@@ -2571,6 +2577,7 @@ export function applyOutfit(rig, o) {
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
     if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
+    if (C.fit) C.fit.value.set(o.jacketCut && o.jacketCut.fit ? 1 : 0, o.pantsCut && o.pantsCut.fit ? 1 : 0);
   }
 }
 
