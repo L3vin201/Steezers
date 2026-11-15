@@ -210,7 +210,8 @@ function slopeAt(d) {
     const b = f.type === 'kicker' ? f.lip + f.landing + 10 : f.start + f.length + 12;
     free *= 1 - win(d, a, b, 8);
   }
-  s += free * 0.13 * Math.sin(d * Math.PI * 2 / 18);
+  // keine Wellen mehr auf der Piste (Wunsch des Besitzers: Piste muss glatt sein)
+  void free;
 
   s = mix(s, 0.07, smooth(LINE.finish - 25, LINE.finish + 5, d)); // Zielauslauf
   s = mix(s, 0.025, smooth(LINE.finish + 10, LINE.finish + 40, d)); // flacher Platz vor der Talstation
@@ -273,6 +274,7 @@ export function setLine(def) {
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
     treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
     corduroy: def.corduroy !== false,
+    treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
   stretchJibs();
@@ -480,7 +482,7 @@ const SIDES = {
  * Strecke lebendig, man kann sie pumpen oder für kleine Pops nutzen).
  * Rund um jedes Feature (Anlauf, Landung, Jib) bleibt es flach.
  */
-const ROLLER_A = 0.45;     // Höhe der Wellen (m)
+const ROLLER_A = 0;        // Wellen aus (Wunsch des Besitzers: Piste glatt)
 const ROLLER_L = 24;       // Wellenlänge entlang der Piste (m)
 /** 0 = direkt bei einem Feature (Anlauf, Landung, Jib), 1 = frei; m = Startwert */
 function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
@@ -2632,6 +2634,7 @@ export function treeGeometry(v = TREE_VARIANTS[0]) {
  */
 function buildTrees(mats, max, lift) {
   if (LINE.sides === 'forest') max = Math.round(max * 4.5);   // Wald: viel mehr Bäume
+  max = Math.round(max * (LINE.treeScale || 1));
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
@@ -2653,7 +2656,7 @@ function buildTrees(mats, max, lift) {
   const style = LINE.sides;
   const forest = style === 'forest';
   // LINE.treeDensity / treeNear: mehr Baumgruppen bzw. näher an der Piste (z. B. Festival-Run)
-  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1));
+  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1) * (LINE.treeScale || 1));
   const near = LINE.treeNear ?? (forest ? 2.8 : style === 'trees' ? 6 : 14);             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
@@ -3622,7 +3625,7 @@ export function buildPark(scene, quality) {
 
   function setQuality(quality2) {
     q = quality2;
-    trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5)), trees.userData.max));
+    trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5) * (LINE.treeScale || 1)), trees.userData.max));
   }
 
   function update(dt, elapsed, camPos) {

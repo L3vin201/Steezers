@@ -163,9 +163,12 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // ------------------------------------------------------------------------
   const dBase = LINE.finish + 58;
   const dTop = -30;
-  const edgeX = (d) => centerX(d) + side * (halfAt(d) + SIDE_GAP);
+  // Wald (Timberline): Lift weiter weg, damit zwischen Piste und Lift-Schneise Bäume stehen
+  const forest = LINE.sides === 'forest';
+  const gap = forest ? 17 : SIDE_GAP;
+  const edgeX = (d) => centerX(d) + side * (halfAt(d) + gap);
   const base = new THREE.Vector2(centerX(dBase) + side * (halfAt(dBase) - 13), dBase);
-  const top = new THREE.Vector2(centerX(dTop) + side * (halfAt(dTop) + 10), dTop);
+  const top = new THREE.Vector2(centerX(dTop) + side * (halfAt(dTop) + (forest ? 17 : 10)), dTop);
   // Abstand einer Strecke zur Piste (negativ = zu nahe)
   const worst = (a, b) => {
     let w = { gap: 1e9, d: 0 };
@@ -174,7 +177,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     for (let d = lo; d <= hi; d += 4) {
       const t = (d - a.y) / (b.y - a.y);
       const x = a.x + (b.x - a.x) * t;
-      const gap = side * (x - centerX(d)) - (halfAt(d) + 5);
+      const gap = side * (x - centerX(d)) - (halfAt(d) + (forest ? 14 : 5));
       if (gap < w.gap) w = { gap, d };
     }
     return w;

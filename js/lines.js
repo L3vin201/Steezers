@@ -400,6 +400,7 @@ export const LINES = [
 const MAP_STRETCH = 1.35;   // deutlich länger (Wunsch des Besitzers: 1.15 war kaum zu merken)
 function stretchLine(L, k) {
   const s = (v) => Math.round(v * k * 10) / 10;
+  L.treeScale = k;   // gleich dichter Wald auf der längeren Strecke
   L.finish = s(L.finish);
   L.end = s(L.end);
   for (const key of ['steeps', 'wide']) if (L[key]) L[key] = L[key].map(([a, b, ...r]) => [s(a), s(b), ...r]);
