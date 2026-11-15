@@ -17,9 +17,38 @@ import { parkPhoto } from './parkphoto.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
 const LIMIT = 50;
+// Wochen-Belohnung der offiziellen Parks (gleich wie claim_weekly_rewards in schema.sql)
+const PRIZE = [1000, 500, 250];
+
+/** Zeit bis zum nächsten Reset: Sonntag 20:00 Schweizer Zeit (ms) */
+export function weeklyResetIn(now = Date.now()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Zurich', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
+  const sec = wd * 86400 + Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second);
+  let left = 20 * 3600 - sec;
+  if (left <= 0) left += 7 * 86400;
+  return left * 1000;
+}
+/** Zeitzone der Reset-Zeit: CET (Winter) oder CEST (Sommer) */
+function resetZone() {
+  try {
+    const off = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Zurich', timeZoneName: 'shortOffset' })
+      .formatToParts(new Date()).find((p) => p.type === 'timeZoneName').value;
+    return off === 'GMT+2' ? 'CEST' : 'CET';
+  } catch (err) { return 'CET'; }
+}
+function fmtLeft(ms) {
+  const m = Math.floor(ms / 60000);
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m % 60}m` : `${m % 60}m`;
+}
 
 const state = {
   tab: 'official',        // official | community
+  period: 'all',          // all | week (Wochen-Rangliste)
   park: LINES[0].id,      // gewählter Park
   query: '',
   community: null,        // geladene Community-Parks (null = noch nicht geladen)
@@ -87,18 +116,27 @@ async function paintBoard(root) {
   if (!id) { box.innerHTML = '<p class="lb-empty lb-empty--big">Pick a park<span class="mono">Choose a community park on the left.</span></p>'; return; }
   const def = state.defs.get(id) || LINES.find((l) => l.id === id) || LINES[0];
   const m = MOODS[def.mood] || MOODS.day;
+  const week = state.period === 'week';
+  const prize = week && LINES.some((l) => l.id === id);   // Belohnung nur auf offiziellen Parks
   box.style.setProperty('--a', m.ui.a);
   box.style.setProperty('--b', m.ui.b);
   box.innerHTML = `
     <header class="lb-head">
-      <span class="lb-head__kicker mono">${state.tab === 'official' ? `Park ${esc(def.num || '')}` : 'Community park'} · best run per rider</span>
+      <div class="lb-head__row">
+        <span class="lb-head__kicker mono">${state.tab === 'official' ? `Park ${esc(def.num || '')}` : 'Community park'} · ${week ? `this week · resets in ${fmtLeft(weeklyResetIn())}` : 'best run per rider'}</span>
+        <nav class="sz-tabs lb-period" aria-label="Time range">
+          <button class="sz-tab${week ? '' : ' is-on'}" data-action="lb-period" data-p="all">All time</button>
+          <button class="sz-tab${week ? ' is-on' : ''}" data-action="lb-period" data-p="week">Weekly</button>
+        </nav>
+      </div>
       <h3 class="lb-head__title">${esc(def.name)}</h3>
+      ${prize ? `<p class="lb-head__prize mono">Top 3 on Sunday 20:00 ${resetZone()} win <span class="sz-coin" aria-hidden="true">S</span>Steez</p>` : ''}
     </header>
     <div class="lb-podium js-lb-podium"><p class="lb-empty mono">Loading …</p></div>
     <ol class="lb-rows mono js-lb-rows"></ol>
     <footer class="lb-you mono js-lb-you"></footer>`;
   const req = ++state.req;
-  const r = await auth.parkLeaderboard(id, LIMIT);
+  const r = week ? await auth.weeklyLeaderboard(id, LIMIT) : await auth.parkLeaderboard(id, LIMIT);
   if (req !== state.req || !box.isConnected) return;
   const pod = box.querySelector('.js-lb-podium');
   const list = box.querySelector('.js-lb-rows');
@@ -108,7 +146,9 @@ async function paintBoard(root) {
   if (!r.ok) { pod.innerHTML = `<p class="lb-empty mono">${esc(r.error || 'Could not load the leaderboard.')}</p>`; return; }
   const rows = r.rows || [];
   if (!rows.length) {
-    pod.innerHTML = `<p class="lb-empty lb-empty--big">No runs yet.<span class="mono">${mine ? 'Sign in to put your best run on the board.' : 'Be the first to finish this park!'}</span></p>`;
+    pod.innerHTML = week
+      ? '<p class="lb-empty lb-empty--big">No runs this week.<span class="mono">Be the first to finish this park this week!</span></p>'
+      : `<p class="lb-empty lb-empty--big">No runs yet.<span class="mono">${mine ? 'Sign in to put your best run on the board.' : 'Be the first to finish this park!'}</span></p>`;
   } else {
     // Podest: 2 – 1 – 3
     const order = [1, 0, 2].filter((i) => rows[i]);
@@ -119,6 +159,7 @@ async function paintBoard(root) {
           ${avatar(row, true)}
           <b class="lb-step__name">${esc(row.username)}</b>
           <span class="lb-step__score mono">${num(row.score)}</span>
+          ${prize ? `<span class="lb-step__prize mono"><span class="sz-coin" aria-hidden="true">S</span>+${num(PRIZE[i])}</span>` : ''}
           <span class="lb-step__block"><i>${i + 1}</i></span>
         </div>`;
     }).join('');
@@ -130,6 +171,12 @@ async function paintBoard(root) {
       </li>`).join('');
   }
   const pos = me ? rows.findIndex((row) => row.id === me) : -1;
+  if (week) {
+    you.innerHTML = !auth.signedIn ? 'Sign in to join the weekly board'
+      : pos >= 0 ? `You are <b>#${pos + 1}</b> this week with <b>${num(rows[pos].score)}</b>`
+        : 'Finish a run here this week to get on the board';
+    return;
+  }
   you.innerHTML = !auth.signedIn
     ? (mine ? `Your best here: <b>${num(mine)}</b> · sign in to join the leaderboard` : 'Sign in to join the leaderboard')
     : pos >= 0 ? `You are <b>#${pos + 1}</b> with <b>${num(rows[pos].score)}</b>`
@@ -190,6 +237,12 @@ export function boardsAction(action, el, root) {
         }
       }, 100);
     }
+    return true;
+  }
+  if (action === 'lb-period') {
+    if (state.period === el.dataset.p) return true;
+    state.period = el.dataset.p;
+    paintBoard(root);
     return true;
   }
   if (action === 'lb-park') {
