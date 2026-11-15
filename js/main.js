@@ -645,22 +645,14 @@ async function boot() {
     dyn.pending = null;
   };
 
-  let shadowEvery = 1;
-  let shadowFrame = 0;
   function applyQuality() {
     const q = quality();
     post.setQuality(settings.get('quality'));
     applyResolution();
 
     const size = q.shadowSize || 512;
-    const type = q.shadowSoft === false ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    // Performance: Schatten nur jedes zweite Bild neu (siehe Render-Schleife)
-    shadowEvery = q.shadowEvery || 1;
-    renderer.shadowMap.autoUpdate = shadowEvery <= 1;
-    renderer.shadowMap.needsUpdate = true;
-    if (renderer.shadowMap.enabled !== q.shadows || sun.shadow.mapSize.x !== size || renderer.shadowMap.type !== type) {
+    if (renderer.shadowMap.enabled !== q.shadows || sun.shadow.mapSize.x !== size) {
       renderer.shadowMap.enabled = q.shadows;
-      renderer.shadowMap.type = type;
       sun.castShadow = q.shadows;
       sun.shadow.mapSize.set(size, size);
       if (sun.shadow.map) {
@@ -780,7 +772,7 @@ async function boot() {
   let elapsed = 0;
   let fpsFrames = 0;
   let fpsTime = 0;
-
+  const texel = 110 / 2048;
 
   function frame(now) {
     const realDt = Math.max(0, (now - last) / 1000);
@@ -868,16 +860,12 @@ async function boot() {
     sky.position.copy(camera.position);
 
     // Sonne folgt dem Bildausschnitt (auf Texel gerastert gegen Flimmern)
-    const texel = 110 / (sun.shadow.mapSize.x || 2048);   // ein Pixel der Schattenkarte (je nach Grafikstufe)
     sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
-    if (!hidden3d) {
-      if (shadowEvery > 1 && (shadowFrame++ % shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
-      post.render(dt);
-    }
+    if (!hidden3d) post.render(dt);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
     if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {
