@@ -76,7 +76,8 @@ export const TUNING = {
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
   airDrag: 0.0020,      // weniger Bremsen in der Luft
-  hangTime: 0.32,       // so viel weniger Schwerkraft genau am höchsten Punkt
+  airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
+  hangTime: 0.26,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
@@ -2902,7 +2903,7 @@ export class Player {
     let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
     for (let i = 0; i < 240; i++) {
       const apex = 1 - Math.min(1, Math.abs(vy) / T.hangSpeed);
-      vy -= T.gravity * (1 - T.hangTime * apex) * h;
+      vy -= T.gravity * T.airGravity * (1 - T.hangTime * apex) * h;
       const k = 1 - T.airDrag * Math.hypot(vx, vy, vz) * h;
       vx *= k; vy *= k; vz *= k;
       x += vx * h; y += vy * h; z += vz * h;
@@ -3666,7 +3667,7 @@ export class Player {
     // Hang-Zeit: um den höchsten Punkt zieht die Schwerkraft etwas schwächer
     // (wirkt schwebend und kontrollierbar), schnell steigend/fallend normal
     const apex = 1 - Math.min(1, Math.abs(this.vel.y) / T.hangSpeed);
-    this.vel.y -= T.gravity * (1 - T.hangTime * apex) * dt;
+    this.vel.y -= T.gravity * T.airGravity * (1 - T.hangTime * apex) * dt;
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
     // Luftbremse (Idee des Besitzers): nur wenn man sonst über die Landung
