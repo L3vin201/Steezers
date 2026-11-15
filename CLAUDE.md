@@ -119,3 +119,16 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Item-Codes** (z. B. Freischalt-Codes) nie ins Repo schreiben, nur im Chat geben.
 - Force-Push geht nicht (wird blockiert): nur normale Pushes, Zweig bei Bedarf
   neu von `origin/dev` bzw. `origin/main` aufsetzen.
+
+## Offen (nächste Sitzung)
+
+- **Crew-Chat** (Wunsch des Besitzers): kleines Chat-Feld **über der Crew-Karte**
+  (Home, `showcase__side` über `#crewbar`) und **im Spiel** (HUD, bei `#hud-party`).
+  Neue Nachricht → Feld wächst nach oben (letzte ~5 Nachrichten), nach ein paar
+  Sekunden wieder klein. Muss in **Lobby und Gameplay** gehen.
+  Plan: ohne Datenbank, über den bestehenden Realtime-Kanal `party:<id>` als
+  Broadcast `chat` (`js/party.js` `_openChannel`, `broadcast.self` ist aus → eigene
+  Nachricht lokal anhängen), max. 140 Zeichen, Rate-Limit ~1/s, HTML escapen,
+  Verlauf nur im Speicher (neue Crew = leer). Im Spiel Taste **T** zum Schreiben
+  (frei; `input.js` ignoriert Tasten in Textfeldern schon), Esc schliesst.
+  Neue Datei z. B. `js/crew-chat.js`, Design wie die anderen Popups (dunkles Glas).
