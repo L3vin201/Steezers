@@ -140,6 +140,7 @@ class PartyService {
     this.ended = null;
     this.best = 0;
     this.bestTrick = '';
+    this._parkBests = new Map();   // Park → { best, bestTrick } in dieser Crew
     this.state = 'lobby';
     this.members = [];
     this.riders.clear();
@@ -343,8 +344,9 @@ class PartyService {
     if (park !== null && park !== this.myPark) {
       this.myPark = park;
       this.riders.clear();
-      this.best = 0;
-      this.bestTrick = '';
+      // Bestwert pro Park merken: wer den Park verlässt und wieder kommt,
+      // hat seinen Score dort noch (vorher wieder 0)
+      this._loadParkBest();
       if (this.active && this.state !== 'lobby') { this._track(); this._emit('members'); }
     }
     if (!this.active || this.state === state) return;
@@ -433,6 +435,8 @@ class PartyService {
     if (score > this.best) {
       this.best = score;
       this.bestTrick = bestTrick || '';
+      if (!this._parkBests) this._parkBests = new Map();
+      this._parkBests.set(lineId, { best: score, bestTrick: this.bestTrick });
       this._track();
       this._emit('best');
     }
@@ -462,10 +466,16 @@ class PartyService {
   }
 
   _resetBoard() {
-    this.best = 0;
-    this.bestTrick = '';
+    this._loadParkBest();
     this.riders.clear();
     this._track();
+  }
+
+  /** Eigener Bestwert im aktuellen Park (aus dieser Crew-Session), sonst 0 */
+  _loadParkBest() {
+    const b = this._parkBests && this.myPark ? this._parkBests.get(this.myPark) : null;
+    this.best = b ? b.best : 0;
+    this.bestTrick = b ? b.bestTrick : '';
   }
 
   /** Freund in die Crew einladen (ohne Crew: zuerst eine Crew anlegen) */
