@@ -3015,6 +3015,36 @@ export class Player {
   // Boden abfragen: Gelände + Features
   // ------------------------------------------------------------------------
 
+  /**
+   * Seitenwände von Erhöhungen und Kicker-Hügeln sind steil (gekantet). Wer
+   * seitlich hineinfährt, wurde bisher auf die Oberkante gesetzt (sah aus wie
+   * hochteleportiert). Jetzt: ist das Gelände hier sehr steil und man käme
+   * merklich höher, bleibt man davor und prallt seitlich ab.
+   * px/pz/py = Lage vor dem Schritt. Rampen, Landungen und Kicker sind viel
+   * flacher als die Wände und bleiben unverändert.
+   */
+  _hitWall(px, pz, h, py) {
+    if (h - py < 0.08) return false;
+    const park = this.park;
+    const x = this.pos.x;
+    const d = -this.pos.z;
+    const e = 0.2;
+    const gx = (park.heightAt(x + e, d) - park.heightAt(x - e, d)) / (2 * e);
+    const gz = -(park.heightAt(x, d + e) - park.heightAt(x, d - e)) / (2 * e);   // Steigung in Welt-z
+    const g = Math.hypot(gx, gz);
+    if (g < 1.6) return false;   // steiler als ~58°: Wand
+    const nx = gx / g;
+    const nz = gz / g;           // zeigt bergauf, in die Wand hinein
+    const into = this.vel.x * nx + this.vel.z * nz;
+    if (into <= 0) return false; // bewegt sich nicht in die Wand
+    // zurück vor die Wand, Tempo in die Wand weg (leichter Abpraller)
+    this.pos.x = px;
+    this.pos.z = pz;
+    this.vel.x -= nx * into * 1.2;
+    this.vel.z -= nz * into * 1.2;
+    return true;
+  }
+
   groundAt(x, z, fromY, outNormal) {
     const d = -z;
     const park = this.park;
@@ -3382,6 +3412,7 @@ export class Player {
 
     // --- Bewegen
     const dPrev = -this.pos.z;
+    const wx = this.pos.x, wz = this.pos.z, wy = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
     // Erhöhung mit Auffahrt = Absprung (deck.kick): an der Kante abheben, mit der
@@ -3389,7 +3420,9 @@ export class Player {
     if (this._padLip(dPrev, -this.pos.z, released)) return;
 
     // --- Bodenkontakt
-    const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
+    if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     if (this.pos.y > h + 0.1) {
       // Kante: Boden fällt weg → Luft
       if (released) this._pop(this.normal);
@@ -3810,6 +3843,7 @@ export class Player {
       this.grab2 = null;
     }
 
+    const ax = this.pos.x, az = this.pos.z, ay = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
 
@@ -3828,7 +3862,9 @@ export class Player {
       this._airUp.copy(this._takeoffUp).lerp(nL, prog).normalize();
     }
 
-    const h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    // tief seitlich in eine Wand geflogen: abprallen statt oben drauf landen
+    if (this.pos.y <= h && this._hitWall(ax, az, h, ay)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     // Landen, sobald man den Boden erreicht und sich in ihn hinein bewegt –
     // gemessen an seiner Neigung: auf einer Kicker-Rampe steigt man noch (vel.y > 0),
     // bewegt sich aber trotzdem in die Rampe hinein (sonst fliegt man durch sie)
