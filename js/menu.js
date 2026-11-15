@@ -587,11 +587,12 @@ export class Menu {
    * Nachfrage vor Löschen / Entfernen. Promise<boolean>.
    * Enter = bestätigen, Esc = abbrechen; Fokus liegt auf "Abbrechen".
    */
-  confirm(text, { sub = '', ok = 'Delete' } = {}) {
+  confirm(text, { sub = '', ok = 'Delete', no = 'Cancel' } = {}) {
     const box = document.getElementById('confirm');
     box.querySelector('#confirm-text').textContent = text;
     box.querySelector('#confirm-sub').textContent = sub;
     box.querySelector('.confirm__btn--yes').textContent = ok;
+    box.querySelector('[data-confirm="no"]').textContent = no;
     box.hidden = false;
     const back = document.activeElement;
     box.querySelector('[data-confirm="no"]').focus();
