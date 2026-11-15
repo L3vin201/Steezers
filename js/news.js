@@ -44,6 +44,19 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-15-replay-cams',
+    date: '2026-11-15',
+    title: 'Replay: new cameras & sharper export',
+    text: 'Your replays now look like a real ski edit.',
+    new: [
+      'Auto camera – cuts like a ski edit: tripod at the landing, side angle on rails',
+      'Lens camera – rides low, right behind you, wide angle',
+    ],
+    changed: [
+      'Video export in 60 fps, sharper and with full graphics – perfect for TikTok',
+    ],
+  },
+  {
     id: 'u-2026-11-15-timberline-rebuilt',
     date: '2026-11-15',
     title: 'Timberline rebuilt',
