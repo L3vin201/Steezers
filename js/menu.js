@@ -101,6 +101,16 @@ export class Menu {
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
     this.crewBar = new CrewBar(this);
+    // Handy quer: Menü-Knopf klappt die Leiste als Menü auf
+    {
+      const btn = root.querySelector('#mnav');
+      const dock = root.querySelector('.dock');
+      const set = (open) => { root.classList.toggle('is-nav-open', open); if (btn) btn.setAttribute('aria-expanded', String(open)); };
+      if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); set(!root.classList.contains('is-nav-open')); });
+      if (dock) dock.addEventListener('click', (e) => { if (e.target.closest('.dock__tab')) set(false); });
+      document.addEventListener('pointerdown', (e) => { if (root.classList.contains('is-nav-open') && !e.target.closest('.dock, #mnav')) set(false); });
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('is-nav-open')) { e.stopImmediatePropagation(); set(false); } }, true);
+    }
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)

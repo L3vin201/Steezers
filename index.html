@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261124b"></script>
+  <script src="js/domain.js?v=20261124g"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -102,9 +102,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261124b">
-  <link rel="stylesheet" href="css/hud.css?v=20261124b">
-  <link rel="stylesheet" href="css/theme.css?v=20261124b">
+  <link rel="stylesheet" href="css/menu.css?v=20261124g">
+  <link rel="stylesheet" href="css/hud.css?v=20261124g">
+  <link rel="stylesheet" href="css/theme.css?v=20261124g">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -665,6 +665,10 @@
     </section>
 
     <!-- Untere Leiste: Navigation + Pistenbericht -->
+    <!-- Handy quer: Menü-Knopf oben rechts statt der Leiste unten (die Leiste klappt als Menü auf) -->
+    <button class="mnav" id="mnav" type="button" aria-label="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <footer class="dock" aria-label="Navigation">
       <nav class="dock__nav">
         <button class="dock__tab is-current" data-action="home">Home</button>
@@ -823,6 +827,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261124b"></script>
+  <script type="module" src="js/main.js?v=20261124g"></script>
 </body>
 </html>
