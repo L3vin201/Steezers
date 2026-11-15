@@ -4,8 +4,12 @@
 // Aufnahme: 30-mal pro Sekunde die Lage aller Gelenke des Fahrers (Position
 // + Drehung), dazu Tempo und ob er in der Luft ist. Ringpuffer, höchstens
 // 60 s. Abspielen: zwischen zwei Bildern weich interpolieren (auch in
-// Zeitlupe), drei Kameras:
+// Zeitlupe), fünf Kameras:
+//  - Auto:   Regisseur wie in einem Ski-Edit – schneidet je nach Lage: Stativ
+//            an der Landung (Sprung), seitlich an der Rail, sonst Follow/Lens.
+//            Das Replay kennt die Zukunft: die Kamera steht schon dort.
 //  - Follow: hinter dem Fahrer, ruhig nachgeführt
+//  - Lens:   Filmer fährt knapp hinter/neben dem Fahrer, tief, Weitwinkel
 //  - TV:     feste Kameras am Pistenrand, die mitschwenken und zoomen
 //  - Orbit:  kreist langsam um den Fahrer
 // Mit "H" verschwindet die ganze Oberfläche (saubere Aufnahmen für Videos).
@@ -22,8 +26,8 @@ const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten 
 const MAX_FRAMES = RATE * MAX_SEC;
 const EXTRA = 5;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s)
 const SPEEDS = [1, 0.5, 0.25];
-const CAMS = ['follow', 'tv', 'orbit'];
-const CAM_LABEL = { follow: 'Follow', tv: 'TV', orbit: 'Orbit' };
+const CAMS = ['auto', 'follow', 'lens', 'tv', 'orbit'];
+const CAM_LABEL = { auto: 'Auto', follow: 'Follow', lens: 'Lens', tv: 'TV', orbit: 'Orbit' };
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -47,7 +51,7 @@ export class Replay {
     this.t = 0;                 // Abspielzeit in Bildern (0 .. count-1)
     this.playing = true;
     this.speedIdx = 0;
-    this.cam = 'follow';
+    this.cam = 'auto';
     this.ui = null;
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
@@ -153,6 +157,17 @@ export class Replay {
     return lo + (b > a ? Math.max(0, Math.min(1, (target - a) / (b - a))) : 0);
   }
 
+  /** Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz) und Lage (Wurzel) von Bild k */
+  _stateAt(k) { return this.buf[this._slot(k) + this.nodes.length * 7 + 2]; }
+  _posAt(k, out) { const i = this._slot(k); return out.set(this.buf[i], this.buf[i + 1], this.buf[i + 2]); }
+
+  /** Ab Bild k vorwärts: erstes Bild, in dem der Zustand nicht mehr st ist */
+  _endOf(k, st) {
+    let j = Math.max(0, Math.floor(k));
+    while (j < this.count - 1 && this._stateAt(j) === st) j++;
+    return j;
+  }
+
   get duration() { return this.count > 1 ? this._stamp(this.count - 1) - this._stamp(0) : 0; }
   get canPlay() { return this.duration > 1; }   // mindestens 1 s
 
@@ -191,6 +206,7 @@ export class Replay {
     const e = a + this.nodes.length * 7;
     this._speed = b[e];
     this._air = b[e + 1] > 0.5;
+    this._state = b[e + 2];
     // Skispuren nur bis zur Abspielzeit zeigen
     if (this.tracks) this.tracks.setCut(b[e + 3]);
     syncRig(this.player.rig);
@@ -210,6 +226,7 @@ export class Replay {
     this.t = 0;   // vom Start des Runs (bzw. vom ältesten Bild, wenn der Run länger als 60 s ist)
     this._camInit = false;
     this._tvAnchor = null;
+    this._shot = null;
     // Zustand jetzt merken, beim Verlassen wiederherstellen
     this._snapshot = this.nodes.map((n) => [n.position.clone(), n.quaternion.clone()]);
     this._buildUI();
@@ -271,8 +288,74 @@ export class Replay {
     return this.player.rig.root.getWorldPosition(out);
   }
 
+  /**
+   * Auto: welche Einstellung jetzt? Sprung → Stativ an der Landung, Rail →
+   * seitlich an der Rail, sonst abwechselnd Follow und Lens. Harte Schnitte
+   * (wie im Edit), jede Einstellung hält mindestens ~1.6 s.
+   */
+  _direct(dt, rate) {
+    const kNow = Math.floor(this.t);
+    // zurückgesprungen (Loop/Spulen): neu entscheiden
+    if (this._shot && kNow < (this._shotK ?? 0) - 2) this._shot = null;
+    this._shotK = kNow;
+    this._shotT = (this._shotT || 0) + dt * Math.max(0.35, rate);
+    const cut = (shot) => {
+      this._shot = shot; this._shotT = 0; this._camInit = false; this._cutFov = true;
+      if (shot.kind === 'follow' || shot.kind === 'lens') this._lastRide = shot.kind;
+    };
+    const fixed = this._shot && (this._shot.kind === 'jump' || this._shot.kind === 'rail');
+    // bis zur Landung/zum Railende nie schneiden; danach darf das nächste Feature übernehmen
+    const busy = fixed && kNow <= this._shot.end;
+    const hold = fixed && kNow <= this._shot.until;
+    if (!busy) {
+      // Das Replay kennt die Zukunft: kommt gleich ein Sprung/eine Rail, steht
+      // die Kamera schon dort, bevor der Fahrer abspringt
+      const look = Math.min(this.count - 1, kNow + Math.round(RATE * 0.7));
+      for (let j = kNow; j <= look; j++) {
+        const st = this._stateAt(j);
+        if (st !== 1 && st !== 2) continue;
+        const end = this._endOf(j, st);
+        if (st === 1 && end - j > RATE * 0.7) {
+          // Sprung: Stativ seitlich neben der Landung, etwas davor, tief → schaut hoch
+          const land = this._posAt(end, new THREE.Vector3());
+          const takeoff = this._posAt(j, new THREE.Vector3());
+          const dir = land.clone().sub(takeoff).setY(0).normalize();
+          const side = (this._jumpSide = -(this._jumpSide || 1));
+          const cx = land.x - dir.z * side * 7.5 - dir.x * 5;
+          const cz = land.z + dir.x * side * 7.5 - dir.z * 5;
+          cut({ kind: 'jump', pos: new THREE.Vector3(cx, heightAt(cx, -cz) + 1.1, cz), end, until: end + RATE * 0.8 });
+          return;
+        }
+        if (st === 2 && end - j > RATE * 0.5) {
+          // Rail: seitlich auf Höhe der Railmitte
+          const a = this._posAt(j, new THREE.Vector3());
+          const b = this._posAt(end, new THREE.Vector3());
+          const mid = a.clone().lerp(b, 0.7);
+          const dir = b.clone().sub(a).setY(0).normalize();
+          const side = (this._railSide = -(this._railSide || 1));
+          const cx = mid.x - dir.z * side * 7;
+          const cz = mid.z + dir.x * side * 7;
+          cut({ kind: 'rail', pos: new THREE.Vector3(cx, Math.max(heightAt(cx, -cz) + 0.6, mid.y + 0.9), cz), end, until: end + RATE * 0.5 });
+          return;
+        }
+        j = end;   // kurzer Hüpfer: weitersuchen
+      }
+    }
+    if (busy || hold) return;
+    // Fahren: nach Sprung/Rail zurück, sonst alle ~5 s zwischen Follow und Lens
+    const ride = this._shot && (this._shot.kind === 'follow' || this._shot.kind === 'lens');
+    if (!ride) cut({ kind: this._lastRide === 'follow' ? 'lens' : 'follow' });
+    else if (this._shotT > 5.2) cut({ kind: this._shot.kind === 'lens' ? 'follow' : 'lens' });
+  }
+
   _updateCamera(dt, camera, rate) {
     const pos = this._riderPos(_p).add(_v.set(0, 0.9, 0));
+    // Auto: Regisseur wählt die Einstellung, danach wie die gewählte Kamera
+    let mode = this.cam;
+    if (mode === 'auto') {
+      this._direct(dt, rate);
+      mode = this._shot.kind;
+    }
     // Fahrtrichtung aus der Aufnahme (Position etwas früher)
     const back = this._slot(Math.max(0, Math.floor(this.t) - 6));
     const now = this._slot(Math.floor(this.t));
@@ -283,13 +366,21 @@ export class Replay {
     let want;
     let fov = this._fov;
 
-    if (this.cam === 'follow' || this.cam === 'orbit') {
+    if (mode === 'follow' || mode === 'orbit' || mode === 'lens') {
       // Kamera hängt fest am Fahrer (wie die Spielkamera): nur der Versatz wird
       // weich nachgezogen, der Blick geht immer genau auf den Fahrer → er bleibt
       // in der Bildmitte (gut für Hochkant-Videos)
       const off = this._off || (this._off = new THREE.Vector3(0, 1.8, 5));
       const goal = _v;
-      if (this.cam === 'follow') {
+      if (mode === 'lens') {
+        // Filmer knapp hinter dem Fahrer, leicht seitlich, tief, Weitwinkel
+        const sd = 0.42;
+        const c = Math.cos(sd), sn = Math.sin(sd);
+        const bx = -(this._dir.x * c - this._dir.z * sn);
+        const bz = -(this._dir.x * sn + this._dir.z * c);
+        goal.set(bx * 2.7, 0.35 + (this._air ? 0.5 : 0), bz * 2.7);
+        fov = Math.min(92, (this._fov || 60) + 22);
+      } else if (mode === 'follow') {
         // etwas weiter weg als im Spiel; alle paar Sekunden ein anderer Winkel
         // Winkelwechsel als ruhiger Kameraschwenk (kein Schnitt): ~4 s, sanft
         // anfahren und sanft abbremsen, dann eine Weile halten
@@ -321,11 +412,16 @@ export class Replay {
         goal.set(Math.sin(this._orbitA) * 4.2, 1.0, Math.cos(this._orbitA) * 4.2);
       }
       if (!this._camInit) off.copy(goal);
-      else off.lerp(goal, 1 - Math.exp(-dt * (this.cam === 'orbit' ? 8 : 3.5)));
+      else off.lerp(goal, 1 - Math.exp(-dt * (mode === 'orbit' ? 8 : mode === 'lens' ? 6 : 3.5)));
       want = _w.copy(pos).add(off);
       this._camPos.copy(want);
       this._camLook.copy(pos);
       this._camInit = true;
+    } else if (mode === 'jump' || mode === 'rail') {
+      // Auto: Stativ (Sprung: an der Landung, Rail: seitlich), schwenkt mit
+      want = this._shot.pos;
+      const dist = want.distanceTo(pos);
+      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((mode === 'rail' ? 3.4 : 5.5) / dist)), 18, (this._fov || 60) + 10);
     } else {
       // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
       const d = -pos.z;
@@ -345,22 +441,23 @@ export class Replay {
       fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.2 / dist)), 12, this._fov);
     }
 
-    if (this.cam === 'follow' || this.cam === 'orbit') {
+    if (mode === 'follow' || mode === 'orbit' || mode === 'lens') {
       // schon oben gesetzt
     } else if (!this._camInit) {
       this._camPos.copy(want);
       this._camLook.copy(pos);
       this._camInit = true;
     } else {
-      this._camPos.lerp(want, this.cam === 'tv' ? 1 : k);
-      this._camLook.lerp(pos, 1 - Math.exp(-dt * (this.cam === 'tv' ? 9 : 6)));
+      this._camPos.lerp(want, mode === 'tv' || mode === 'jump' || mode === 'rail' ? 1 : k);
+      this._camLook.lerp(pos, 1 - Math.exp(-dt * (mode === 'jump' || mode === 'rail' ? 16 : mode === 'tv' ? 9 : 6)));
     }
     // nie unter den Schnee
     const ground = heightAt(this._camPos.x, -this._camPos.z) + 0.4;
     if (this._camPos.y < ground) this._camPos.y = ground;
     camera.position.copy(this._camPos);
     camera.lookAt(this._camLook);
-    if (Math.abs(camera.fov - fov) > 0.01) {
+    if (this._cutFov) { camera.fov = fov; camera.updateProjectionMatrix(); this._cutFov = false; }
+    else if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 6));
       camera.updateProjectionMatrix();
     }
@@ -379,7 +476,7 @@ export class Replay {
     else if (k === 'arrowright') this._seek(2);
     else if (k === 's') this._cycleSpeed();
     else if (k === 'c') this._cycleCam();
-    else if (k === '1' || k === '2' || k === '3') this._setCam(CAMS[Number(k) - 1]);
+    else if (k >= '1' && k <= String(CAMS.length) && k.length === 1) this._setCam(CAMS[Number(k) - 1]);
     else if (k === 'h') document.body.classList.toggle('is-replay-clean');
     else if (k === 'escape' || k === 'backspace') this.stop();
     else used = false;
@@ -471,7 +568,7 @@ export class Replay {
 
   _seek(sec) {
     this.t = this._frameAt(this._timeOf(this.t) + sec);
-    this._camInit = this.cam === 'tv' ? this._camInit : this._camInit;
+    this._shot = null;   // Auto: nach dem Springen neu entscheiden
   }
 
   _cycleSpeed() {
@@ -483,6 +580,7 @@ export class Replay {
     this.cam = c;
     this._camInit = false;
     this._tvAnchor = null;
+    this._shot = null;
     if (this._camera && this._fov != null) { this._camera.fov = this._fov; this._camera.updateProjectionMatrix(); }
     this._render();
   }

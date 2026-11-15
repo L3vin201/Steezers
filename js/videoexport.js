@@ -88,6 +88,7 @@ export class VideoExport {
     replay.playing = true;
     replay.speedIdx = 0;
     replay._camInit = false;
+    replay._shot = null;
     replay._render();
     this.frame = 0;
     this.total = Math.max(1, Math.ceil(replay.duration * FPS));
