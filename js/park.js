@@ -183,7 +183,11 @@ function slopeAt(d) {
       s = mix(s, inrun, win(d, f.lip - f.length - 26 - f.height * 6, f.lip - f.length - 6, 10, 6));
       s = mix(s, 0.12, win(d, f.lip - f.length - 8, f.lip, 4, 4));
       // ... und eine steile, lange Landung hinter dem Tisch (auch weite Sprünge landen weich)
-      if (f.landSlope) {
+      if (f.terrain) {
+        // Gelände-Kicker: die Kante ist eine natürliche Geländekante, dahinter
+        // ein langer, steiler Hang als Landung (über die ganze Pistenbreite)
+        s = mix(s, f.landSlope || 0.55, win(d, f.lip + 0.8, f.lip + f.landing * 1.15, 1.2, 16));
+      } else if (f.landSlope) {
         // Schanze: steile Landung, die über eine lange Strecke weich in den
         // Auslauf übergeht (bei hohem Tempo kein Knick)
         s = mix(s, f.landSlope, win(d, f.lip + 2.5, f.lip + f.landing * 0.45, 2.5, f.landing * 0.55));
@@ -1467,7 +1471,8 @@ const TABLE_EDGE = 0.07;      // Neigung am Tischende (dort beginnt der Knuckle)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
-  return (f.height * (1 - KICKER_HILL_H)) / (K.lipY - K.y0);
+  // Gelände-Kicker: kein Hügel darunter – der Absprung macht die ganze Höhe
+  return (f.height * (f.terrain ? 1 : 1 - KICKER_HILL_H)) / (K.lipY - K.y0);
 }
 /** Länge des Absprungs aus dem Modell auf diesem Kicker (m) */
 function kickerRampLen(f) {
@@ -1487,6 +1492,7 @@ function kickerHillY(f, d) {
  * Landung bis aufs Gelände. Absolute Höhe in der Mitte, oder -Infinity.
  */
 function kickerHill(f, d) {
+  if (f.terrain) return -Infinity;   // Gelände-Kicker: kein Hügel, Landung ist der Hang
   const d0 = f.lip - kickerRampLen(f);
   if (d < d0) return -Infinity;
   const yT = baseHeight(f.lip) + f.height * KICKER_HILL_H;           // Tisch (waagrecht)
@@ -1597,6 +1603,12 @@ function stepUpShape(f) {
 
 /** Ende der Landung (Distanz), wo der Hügel aufs Gelände trifft */
 export function kickerLandEnd(f) {
+  if (f._landEnd == null && f.terrain) {
+    // Gelände-Kicker: Landung = steiler Hang hinter der Kante, bis er flacher wird
+    let dE = f.lip + 6;
+    while (dE < f.lip + 160 && baseHeight(dE) - baseHeight(dE + 1) > 0.3) dE += 0.5;
+    f._landEnd = dE;
+  }
   if (f._landEnd == null) {
     let dE = f.stepUp ? f.lip + stepUpShape(f).gap + 0.5 : f.lip + 5;
     while (dE < f.lip + 200 && kickerHill(f, dE) !== -Infinity) dE += 0.5;
@@ -1736,8 +1748,9 @@ function kickerMound(f, mats, colliders) {
     }
   }
   // --- Hügel: Tisch waagrecht, Landung bis aufs Gelände (gleiche Form wie die Physik)
-  // (noHill: steht auf dem gemeinsamen Hügel des Nachbarn, siehe hillX/hillWiden)
-  if (f.noHill) return group;
+  // (noHill: steht auf dem gemeinsamen Hügel des Nachbarn, siehe hillX/hillWiden;
+  // terrain: Gelände-Kicker, die Landung ist der Hang selbst)
+  if (f.noHill || f.terrain) return group;
   const d0 = f.lip - kickerRampLen(f);
   const dE = kickerLandEnd(f);
   const L = dE - d0;
