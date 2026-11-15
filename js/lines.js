@@ -152,6 +152,8 @@ export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // rich
 const PAD_D = 730;   // Jib-Garten nach der Spine-Landung (Timberline neu)
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
 const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };   // normale Auffahrt; jeder Jib hat seinen eigenen Step oben auf der Erhöhung
+// Erhöhung für Jibs (Skyline): wie in Timberline gekantet, Höhe je Reihe
+const SKY_PAD = { width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };
 export const WIDE = { width: 1.4 };
 export const NARROW = { width: 0.4 };
 
@@ -266,55 +268,51 @@ export const LINES = [
     style: 'Big air park',
     level: 'Hard',
     alt: 2680,
-    desc: 'Open big air park above the tree line at sunset: drop in from the start tower, then three things side by side all the way – kickers of every size, a spine and a step-up, long high rails, boxes and tubes, a step-down edge, then a hip, a mega kicker and the giant big air to the finish.',
-    // Neu (Plan des Besitzers): Big Air + Jibs, keine getrennten farbigen
-    // Lines – überall frei wählbar, drei Sachen nebeneinander (x -12 / 0 / 12),
-    // gebaute Kicker-Hügel (echter Snowpark), Finale Hip + Mega + Giant.
-    // Abstände nach Tempo: die nächste Reihe beginnt erst nach der grössten
-    // Landung der vorherigen Reihe + ~25 m Auslauf, mit vollem Anlauf.
+    desc: 'Open park above the tree line at sunset: drop in from the start tower into three rows of jibs on raised platforms – rails, boxes and tubes, three lines side by side, each row higher than the last. Then the slope gets steep for three mega kickers to the finish.',
+    // Neu (Plan des Besitzers): oben Jibs, vor allem auf Erhöhungen – drei
+    // Reihen mit je drei Lines nebeneinander (x -12 / 0 / 12), jede Reihe
+    // höher; dann wird es steil und es kommen drei Mega-Kicker.
     width: 32,
     slope: 0.22,
     curve: [[18, 900, 0.3]],
     sides: 'open',
     lift: -1,
-    finish: 1430,
-    end: 1520,
-    // steiler Drop-in vom Startturm, flacher Warm-up, Step-down (Gelände bricht ab)
-    steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [706, 748, 0.58, 4]],
-    wide: [[110, 880, 19.5, 20]],
+    finish: 1010,
+    end: 1100,
+    // steiler Drop-in vom Startturm, flacher Teil für die Jibs, ab 430 steil
+    steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [440, 990, 0.32, 30]],
+    wide: [[105, 420, 19.5, 18]],
     features: [
-      // --- Aufwärmen: Kicker S | hohe Start-Rail | Kicker S
-      kicker('s1', '01', 'Warm-up S', 'S', 140, -12),
-      rail('s2', '02', 'Start Rail', 115, 30, 0, { ...MEGA_FAT, height: 1.3 }),
-      kicker('s3', '03', 'Warm-up S', 'S', 140, 12),
-      // --- Big Air 1: M | L | XL
-      kicker('a1', '04', 'Kicker M', 'M', 260, -12),
-      kicker('a2', '05', 'Kicker L', 'L', 260, 0),
-      kicker('a3', '06', 'Kicker XL', 'XL', 260, 12),
-      // --- Jibs 1: Kicker auf lange Rail | Step-up | Mega-Tube
-      rail('j1', '07', 'Kicker to Rail', 356, 32, -12, { ...MEGA_FAT, height: 1.6, ...LAUNCH(1.3) }),
-      kicker('j2', '08', 'Step-up', 'M', 365, 0, { stepUp: true }),
-      tube('j3', '09', 'Mega Tube', 352, 36, 12, { radius: 0.5, height: 1.2 }),
-      // --- Big Air 2: Spine M | L | XXL
-      kicker('b1', '10', 'Spine', 'M', 490, -12, { spine: true }),
-      kicker('b2', '11', 'Kicker L', 'L', 490, 0),
-      kicker('b3', '12', 'Kicker XXL', 'XXL', 490, 12),
-      // --- Jibs 2: Down-Flat-Down | breite Box | Knick-Mega-Rail
-      rail('c1', '13', 'Down Flat Down', 590, 30, -12, { ...FAT, profile: DOWN_FLAT_DOWN }),
-      box('c2', '14', 'Wide Box', 590, 30, 0, { width: 1.4, height: 0.7 }),
-      rail('c3', '15', 'Kinked Mega Rail', 592, 28, 12, { ...MEGA_FAT, profile: KINK_DOWN }),
-      // --- Step-down-Kante: M | Step-down L | XL (dahinter bricht das Gelände ab)
-      kicker('d1', '16', 'Edge Kicker M', 'M', 700, -12),
-      kicker('d2', '17', 'Step-down', 'L', 700, 0),
-      kicker('d3', '18', 'Edge Kicker XL', 'XL', 700, 12),
-      // --- Jibs 3: Kicker auf Tube | lange Rail | Gap-Rail
-      tube('e1', '19', 'Kicker to Tube', 794, 30, -12, { radius: 0.45, height: 1.5, ...LAUNCH(1.2) }),
-      rail('e2', '20', 'Long Rail', 790, 40, 0, { ...MEGA_FAT, height: 1.2 }),
-      rail('e3', '21', 'Gap Rail', 794, 30, 12, { ...MEGA_FAT, parts: 2, gap: 3.5, profile: [[0, 1.2], [0.45, 1.2], [0.55, 0.75], [1, 0.75]] }),
-      // --- Finale: Hip, Mega, Giant (mit vollem Anlauf und Auslauf)
-      kicker('f1', '22', 'Hip', 'XL', 910, -6, { hip: 15 }),
-      kicker('f2', '23', 'Mega Kicker', 'MEGA', 1060, 0),
-      kicker('g1', '24', 'Giant Big Air', 'GIANT', 1265, 0),
+      // --- Erhöhungen 1 (1.6 m): lange flache Rail | breite Box | Tube
+      deck('p1a', 130, 30, -12, { ...SKY_PAD, height: 1.6 }),
+      rail('j1', '01', 'Flat Rail', 134.5, 22, -12, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
+      deck('p1b', 130, 30, 0, { ...SKY_PAD, height: 1.6 }),
+      box('j2', '02', 'Wide Box', 134.5, 22, 0, { padH: 1.6, width: 1.3, profile: [[0, 2.25], [1, 2.25]] }),
+      deck('p1c', 130, 30, 12, { ...SKY_PAD, height: 1.6 }),
+      tube('j3', '03', 'Platform Tube', 134.5, 22, 12, { radius: 0.45, padH: 1.6, profile: [[0, 2.45], [1, 2.45]] }),
+      // --- Erhöhungen 2 (2.2 m): Rainbow-Rail | Knick-Tube | Gap-Rail
+      deck('p2a', 230, 32, -12, { ...SKY_PAD, height: 2.2 }),
+      rail('j4', '04', 'Rainbow Rail', 234.5, 24, -12, { ...MEGA_FAT, padH: 2.2,
+        profile: [[0, 3.1], [0.15, 3.5], [0.3, 3.8], [0.5, 3.95], [0.7, 3.8], [0.85, 3.5], [1, 3.1]] }),
+      deck('p2b', 230, 34, 0, { ...SKY_PAD, height: 2.2 }),
+      tube('j5', '05', 'Kink Tube', 234.5, 27, 0, { radius: 0.45, padH: 2.2,
+        profile: [[0, 3.4], [0.45, 3.4], [1, 2.75]] }),
+      deck('p2c', 230, 34, 12, { ...SKY_PAD, height: 2.2 }),
+      rail('j6', '06', 'Gap Rail', 234.5, 27, 12, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: 2.2,
+        profile: [[0, 3.45], [0.44, 3.45], [0.56, 2.8], [1, 2.8]] }),
+      // --- Erhöhungen 3 (2.8 m): Down-Rail | Rainbow-Box | Gap-Tube
+      deck('p3a', 330, 34, -12, { ...SKY_PAD, height: 2.8 }),
+      rail('j7', '07', 'Down Rail', 334.5, 27, -12, { ...MEGA_FAT, padH: 2.8, profile: [[0, 4.1], [1, 3.4]] }),
+      deck('p3b', 330, 32, 0, { ...SKY_PAD, height: 2.8 }),
+      box('j8', '08', 'Rainbow Box', 334.5, 24, 0, { padH: 2.8, width: 1.1,
+        profile: [[0, 3.5], [0.25, 3.85], [0.5, 4.0], [0.75, 3.85], [1, 3.5]] }),
+      deck('p3c', 330, 34, 12, { ...SKY_PAD, height: 2.8 }),
+      tube('j9', '09', 'Gap Tube', 334.5, 27, 12, { radius: 0.45, parts: 2, gap: 3, padH: 2.8,
+        profile: [[0, 4.05], [0.45, 4.05], [0.55, 3.7], [1, 3.7]] }),
+      // --- steil: drei Mega-Kicker (voller Anlauf, Landung + Auslauf dazwischen)
+      kicker('m1', '10', 'Mega Kicker', 'MEGA', 520, 0),
+      kicker('m2', '11', 'Mega Kicker', 'MEGA', 700, 0),
+      kicker('m3', '12', 'Mega Kicker', 'MEGA', 880, 0),
     ],
   },
   {
