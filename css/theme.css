@@ -1044,7 +1044,7 @@ body.has-menu-bg .screen--builder {
 .advent__text b { font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 235, 200, .85); }
 .advent__text span { font-family: var(--f-display); font-size: 1.25rem; font-style: italic; letter-spacing: .02em; }
 @media (max-height: 500px) and (orientation: landscape) {
-  .advent { display: none; }
+  .advent { padding: 6px 10px; }
 }
 
 /* ==========================================================================
@@ -3595,7 +3595,9 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .dock__tab.is-current { background: rgba(255, 255, 255, .12); }
   .dock__more, .dock__clock { display: none !important; }
   .dock__account { border-top: 1px solid rgba(255, 255, 255, .1); margin-top: 4px; padding-top: 11px !important; }
-  /* Freunde-Knopf links neben dem Menü-Knopf */
+  /* Seiten ohne Rand oben/unten (früher Platz für die Leiste) */
+  .screen { top: 0 !important; bottom: 0 !important; }
+  /* Freunde-Knopf links neben dem Menü-Knopf, gleiche Höhe */
   .crew-btn { top: 8px !important; right: 58px !important; }
 
   /* --- alle Seiten: ganze Höhe und Breite nutzen ------------------------- */
@@ -3626,9 +3628,19 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   /* --- Home: Fahrer kleiner und rechts, Karten grösser ------------------- */
   /* Fahrer zwischen Karten (links) und Crew (rechts unten), über der Crew-Karte */
   .screen--main .showcase { right: 10px !important; bottom: 6px !important; gap: 4px !important; }
-  .screen--main .avatar { height: 64vh !important; width: 15vw !important; }
+  .screen--main .avatar { height: 70vh !important; width: 22vw !important; }
   .screen--main .avatar__plate { display: none !important; }
-  .hub { width: min(470px, 54vw) !important; }
+  /* Karten schmaler: mehr Platz für Fahrer und Adventskalender (Wunsch des Besitzers) */
+  .hub { width: min(360px, 42vw) !important; }
+  .advent:not([hidden]) { display: flex !important; }
+  .screen--main .showcase__side { gap: 6px; }
+  /* Shop: Set-Karten oben kleiner */
+  .sz-bento { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-auto-rows: 100px !important; gap: 8px !important; }
+  .sz-set { grid-column: span 3 !important; grid-row: span 2 !important; }
+  .sz-card--big { grid-column: span 2 !important; grid-row: span 2 !important; }
+  .sz-card--wide { grid-column: span 3 !important; }
+  .sz-set__name { font-size: 1.4rem !important; }
+  .sz-set__body { padding: 0 12px 10px !important; }
   .card__title { font-size: 1.55rem !important; }
   .card--ride .card__title { font-size: 2.3rem !important; }
   .card__meta { font-size: 12px !important; }
@@ -3636,6 +3648,9 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* kleine Handys quer (≤ 780 px breit): Fahrer noch schmaler, Karten schmaler */
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 780px) {
-  .hub { width: min(420px, 52vw) !important; }
-  .screen--main .avatar { width: 13vw !important; height: 58vh !important; }
+  .hub { width: min(330px, 42vw) !important; }
+  .hub .card__title { font-size: 1.15rem !important; }
+  .hub .card--ride .card__title { font-size: 1.7rem !important; }
+  .hub .card__meta { font-size: 10px !important; }
+  .screen--main .avatar { width: 18vw !important; height: 64vh !important; }
 }

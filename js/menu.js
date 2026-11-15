@@ -1554,7 +1554,6 @@ export class Menu {
     else clearPortrait(this.root.querySelector('#dock-avatar'));
 
     // Schild unter dem Avatar im Hauptmenü
-    set('.avatar__num', p ? `#${String(p.rider_no).padStart(3, '0')}` : '#001');
     set('.avatar__name', p ? p.username : 'Guest');
 
     // Account-Seite
@@ -1567,7 +1566,6 @@ export class Menu {
       set('#acc-title', `Hey ${p.username}`);
       set('#acc-lead', 'Your outfit, best runs, stats and level are saved. Every run earns XP. Add friends to compare, build your own parks and share them.');
       this._renderPassName(p.username);
-      set('#pass-no', `#${String(p.rider_no).padStart(3, '0')}`);
       const lv = levelInfo(p.xp);
       set('#pass-level', String(lv.level));
       set('#pass-xptext', lv.max ? `Max level · ${fmtXp(lv.xp)} XP` : `${fmtXp(lv.into)} / ${fmtXp(lv.need)} XP to level ${lv.level + 1}`);
@@ -1575,14 +1573,14 @@ export class Menu {
       scr.querySelector('#pass-xp').style.width = `${Math.max(3, lv.progress * 100)}%`;
       const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div><div><dt>Rider no.</dt><dd>#${String(p.rider_no).padStart(3, '0')}</dd></div>${this._statsHtml()}${bests}`;
+      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div>${this._statsHtml()}${bests}`;
     } else {
       set('#acc-eyebrow', 'Steezers account');
       set('#acc-title', 'Join the park');
       set('#acc-lead', auth.configured
         ? 'Sign in to keep your outfit, best runs and stats, add friends and ride in parties.'
         : 'Accounts are switching on soon.');
-      set('#pass-no', '—');
+
       set('#pass-level', '1');
       set('#pass-since', '—');
       set('#pass-xptext', 'Sign in to earn XP and level up');
