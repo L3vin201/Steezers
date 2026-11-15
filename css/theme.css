@@ -3654,3 +3654,15 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .hub .card__meta { font-size: 10px !important; }
   .screen--main .avatar { width: 18vw !important; height: 64vh !important; }
 }
+
+/* ==========================================================================
+   Lesbarkeit: seit --signal weiss ist, stand an diesen Stellen weisse Schrift
+   auf weissem Grund (oder dunkle auf dunklem Glas) – Schrift jetzt dunkel/hell
+   ========================================================================== */
+.hud .hud__trick-pts, .loader__tip b, .result__badge, .panel--results .result__badge, .result__lvup, .result__lvup b,
+.invite__av, .moved__tag, .moved__go, .prof__lv, .pol__btn--go, .pk-note__ride, .fr__count { color: #111 !important; }
+.hud__trick.is-bad .hud__trick-pts { color: #fff !important; }
+.pass:not(.is-member) .pass__stamp { color: #111 !important; border-color: #111 !important; }
+.prof__vs .vs__mid i { color: #fff; }
+.screen .key-edit.is-empty { color: rgba(255, 255, 255, .4) !important; }
+@keyframes lkSaved { 0% { background: var(--signal); color: #111; border-color: var(--signal); opacity: 1; } 100% { opacity: .55; } }
