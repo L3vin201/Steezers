@@ -3024,7 +3024,7 @@ export class Player {
    * flacher als die Wände und bleiben unverändert.
    */
   _hitWall(px, pz, h, py) {
-    if (h - py < 0.08) return false;
+    if (h - py < 0.005) return false;
     const park = this.park;
     const x = this.pos.x;
     const d = -this.pos.z;
