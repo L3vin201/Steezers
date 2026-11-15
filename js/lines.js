@@ -395,6 +395,29 @@ export const LINES = [
   },
 ];
 
+// Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
+// darum sind alle offiziellen Maps gleich viel länger gezogen – Abstände,
+// Jib-Längen, Abschnitte, Halle und Ziel. Kicker-Grössen (Tisch, Landung),
+// Absprünge vor Rails, Lücken und Rampen bleiben gleich.
+const MAP_STRETCH = 1.15;
+function stretchLine(L, k) {
+  const s = (v) => Math.round(v * k * 10) / 10;
+  L.finish = s(L.finish);
+  L.end = s(L.end);
+  for (const key of ['steeps', 'wide']) if (L[key]) L[key] = L[key].map(([a, b, ...r]) => [s(a), s(b), ...r]);
+  if (L.inrun) L.inrun = [s(L.inrun[0]), s(L.inrun[1]), ...L.inrun.slice(2)];
+  if (L.curve) L.curve = L.curve.map(([amp, wl, ph]) => [amp, s(wl), ph]);
+  if (L.islands) L.islands = L.islands.map((i) => ({ ...i, d: s(i.d) }));
+  if (L.hall) L.hall = { ...L.hall, from: s(L.hall.from), to: s(L.hall.to), bridges: (L.hall.bridges || []).map(s) };
+  for (const f of L.features) {
+    if (f.type === 'kicker') { f.lip = s(f.lip); continue; }
+    if (f.d != null) f.d = s(f.d);
+    if (f.start != null) f.start = s(f.start);
+    if (f.length != null && f.type !== 'ball') f.length = s(f.length);
+  }
+}
+for (const L of LINES) stretchLine(L, MAP_STRETCH);
+
 // Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
 // sichtbar, im Live-Spiel noch versteckt
 // (auf der Park-Karte trotzdem zu sehen, aber gesperrt: "Coming soon")

@@ -99,6 +99,7 @@ export class MenuCamera {
 
 const FOV_BASE = 60;     // etwas weiter: mehr Piste und Features im Bild (Kamera ist näher)
 const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl statt mehr Abstand)
+const FOV_AIR = 9;       // in der Luft etwas weitwinkliger (sieht cooler aus, mehr Landung im Bild)
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 const _UP = new THREE.Vector3(0, 1, 0);
@@ -262,7 +263,9 @@ export class ChaseCamera {
 
     // FOV steigt mit dem Tempo (früher einsetzend: Tempogefühl ohne mehr Abstand)
     const fast = THREE.MathUtils.clamp((speed - 6) / 16, 0, 1);
-    this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST, 3, dt);
+    // in der Luft (echter Sprung, nicht jeder Hüpfer) weich weiter aufziehen
+    this._airK = damp(this._airK || 0, air && player.airTime > 0.25 ? 1 : 0, air ? 2.2 : 4, dt);
+    this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST + this._airK * FOV_AIR, 3, dt);
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;
       camera.updateProjectionMatrix();

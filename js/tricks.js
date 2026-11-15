@@ -289,8 +289,8 @@ export class TrickSystem {
   }
 
   _landingQuality(sloppiness = 0, impact = 0) {
-    if (sloppiness > 0.6 || impact > 17) return 'sketchy';
-    if (sloppiness < 0.25 && impact < 13) return 'perfect';
+    if (sloppiness > 0.6 || impact > 19) return 'sketchy';
+    if (sloppiness < 0.25 && impact < 14.5) return 'perfect';
     return 'clean';
   }
 
