@@ -65,16 +65,13 @@ function apply() {
 }
 
 /**
- * Bild für den Ladebildschirm (assets/bg/<Satz>/loading.jpg). Ist es da,
- * ersetzt es die gezeichnete Szene samt 3D-Fahrer.
+ * Ladebildschirm im eigenen Stil (dunkel, Logo statt KI-Bild). Die Klasse
+ * has-img bleibt: dann rendert der 3D-Fahrer nicht (spart Leistung beim Laden).
  */
 export async function setLoaderBg() {
-  const url = `assets/bg/${BG_SET}/loading.jpg`;
-  if (!(await load(url))) return false;
   const loader = document.querySelector('.loader');
   if (!loader) return false;
-  loader.style.backgroundImage = `url("${url}")`;
-  loader.classList.add('has-img');
+  loader.classList.add('has-img', 'is-brand');
   return true;
 }
 

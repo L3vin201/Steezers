@@ -3666,3 +3666,56 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .prof__vs .vs__mid i { color: #fff; }
 .screen .key-edit.is-empty { color: rgba(255, 255, 255, .4) !important; }
 @keyframes lkSaved { 0% { background: var(--signal); color: #111; border-color: var(--signal); opacity: 1; } 100% { opacity: .55; } }
+
+/* ==========================================================================
+   Ladebildschirm vor dem Run: eigener Stil statt KI-Bild – dunkel wie das
+   Dock, unser Logo gross als Bild, Park-Name gross, Tipp als gelbe Notiz
+   ========================================================================== */
+.loader.is-brand { background: #0e1118 !important; }
+.loader.is-brand::before { display: none; }
+.loader__mark { display: none; }
+.loader.is-brand .loader__mark {
+  display: block;
+  position: absolute;
+  z-index: 0;
+  right: 5vw;
+  top: 50%;
+  height: min(86vh, 58vw);
+  width: auto;
+  transform: translateY(-54%) rotate(-6deg);
+  opacity: .92;
+  mix-blend-mode: screen;   /* Logo ist weiss auf schwarz: Schwarz verschwindet */
+  animation: loaderMark 6s ease-out both;
+  pointer-events: none;
+}
+@keyframes loaderMark { from { transform: translateY(-50%) rotate(-2deg) scale(.96); opacity: 0; } 12% { opacity: .92; } to { transform: translateY(-54%) rotate(-6deg) scale(1); } }
+.loader.is-brand .loader__top { border-bottom-color: rgba(255, 255, 255, .12); text-shadow: none; }
+.loader__brand { display: inline-flex; align-items: center; gap: 8px; }
+.loader__brand img { display: none; }
+.loader.is-brand .loader__brand img { display: block; width: 18px; height: auto; }
+.loader.is-brand .loader__title { text-shadow: none; }
+.loader.is-brand .loader__sub { text-shadow: none; opacity: .7; }
+.loader.is-brand .loader__kicker { background: #fff; color: #111; box-shadow: none; }
+.loader.is-brand .loader__bar { height: 4px; background: rgba(255, 255, 255, .12); }
+.loader.is-brand .loader__fill { background: #fff; box-shadow: none; }
+.loader.is-brand .loader__bar::before { display: none; }
+.loader.is-brand .loader__tip {
+  max-width: 560px;
+  margin-top: 18px;
+  font-family: var(--f-hand);
+  font-size: 17px;
+  line-height: 1.35;
+  color: #ffb02e;
+  text-shadow: none;
+  transform: rotate(-1.5deg);
+  transform-origin: left;
+}
+.loader.is-brand .loader__tip b { padding: 2px 7px; margin-right: 8px; border-radius: 4px; background: #ffb02e; color: #111 !important; font-size: 10px; letter-spacing: .12em; vertical-align: 3px; box-shadow: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .loader.is-brand .loader__mark { height: 70vh; right: 3vw; }
+  .loader.is-brand .loader__tip { font-size: 14px; margin-top: 10px; }
+}
+@media (orientation: portrait) {
+  .loader.is-brand .loader__mark { height: auto; width: 70vw; top: 38%; right: 50%; transform: translate(50%, -50%) rotate(-6deg); animation: none; }
+}
+@media (prefers-reduced-motion: reduce) { .loader.is-brand .loader__mark { animation: none; } }
