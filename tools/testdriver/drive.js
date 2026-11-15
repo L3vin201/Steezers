@@ -177,6 +177,24 @@ const SCENES = {
     seq: [[3.35, C()], [0.3, C({ jump: true })], [0.1, C()], [1.6, C({ steer: -1, pitch: -1 })], [2.8, C()]],
     shots: 'every:0.25:side',
   },
+  // Grab-Style: Grab (GRAB=mute|japan|safety|tail|cross) lange gehalten, aus vier Richtungen
+  style: {
+    start: { d: 300, speed: 11, lane: 10, drop: { h: 8 } },
+    seq: [[0.1, C()], [0.95, C({ grab: process.env.GRAB || 'mute' })], [1.2, C()]],
+    shots: [0.55, 0.85].flatMap((t) => ['front', 'f34', 'side', 'back'].map((c) => [t, c])),
+  },
+  // Grab-Style auf einem echten Kicker (Timberline XL): GRAB, GT = Grab ab (s), GD = Dauer
+  stylek: {
+    start: { d: +(process.env.KD || 1120), speed: +(process.env.KS || 15), lane: +(process.env.KL || 7.5) },
+    seq: [[+(process.env.GT || 2.6), C()], [+(process.env.GD || 1.0), C({ grab: process.env.GRAB || 'mute' })], [2.0, C()]],
+    shots: (process.env.SHOTS || '').split(',').filter(Boolean).flatMap((t) => ['f34', 'side', 'back', 'front'].map((c) => [+t, c])),
+  },
+  // Spin-Style: 360 ohne Grab (Kopf, Ski, Arme in der Drehung), dann Landung vorbereiten
+  spinstyle: {
+    start: { d: 1120, speed: 15, lane: 7.5 },
+    seq: [[2.55, C()], [0.3, C({ jump: true, steer: -1 })], [0.6, C({ steer: -1, grab: process.env.GRAB || null })], [2.6, C()]],
+    shots: [3.0, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.4, 4.6, 4.8, 5.0, 5.2].map((t) => [t, 'side']),
+  },
   // Grab-Wechsel: Mute, dann Japan
   grabswitch: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -330,6 +348,7 @@ const SCENES = {
           else if (cam === 'trailclose') { cam2.position.set(P.x - fwd.x * 1.5, P.y + 1.6, P.z - fwd.z * 1.5); cam2.lookAt(P.x - fwd.x * 6, P.y, P.z - fwd.z * 6); }
           else if (cam === 'down') { cam2.position.set(P.x - fwd.x * 0.5 + 0.8, P.y + 1.7, P.z - fwd.z * 0.5); cam2.lookAt(P.x + fwd.x * 2.5, P.y, P.z + fwd.z * 2.5); }
           else if (cam === 'sideclose') { cam2.position.set(P.x - fwd.z * 2.2, P.y + 0.35, P.z + fwd.x * 2.2); cam2.lookAt(P.x, P.y + 0.25, P.z); }
+          else if (cam === 'f34') { cam2.position.set(P.x + fwd.x * 2.6 - fwd.z * 2.6, P.y + 1.0, P.z + fwd.z * 2.6 + fwd.x * 2.6); cam2.lookAt(P.x, P.y + 0.7, P.z); }
           else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
           cam2.aspect = innerWidth / innerHeight; cam2.updateProjectionMatrix();
           renderer.render(scene, cam2);

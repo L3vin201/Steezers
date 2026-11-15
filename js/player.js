@@ -5148,7 +5148,7 @@ export class Player {
       target.hipL = target.hipR = hip;
       target.kneeL = target.kneeR = knee;
     }
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? 15 : 13) : 12);
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : 12);
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
@@ -5159,7 +5159,7 @@ export class Player {
     // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
     // Spotting: der Kopf dreht voraus und sucht die Landung – je näher die
     // nächste saubere Stellung, desto weiter schaut er schon dorthin
-    if (this.state === 'air' && !this.grab && Math.abs(this.spinVel) > 0.3) {
+    if (this.state === 'air' && Math.abs(this.spinVel) > 0.3) {
       const dir = Math.sign(this.spinVel);
       const k = this.spin / Math.PI;
       const next = (dir > 0 ? Math.ceil(k + 0.02) : Math.floor(k - 0.02)) * Math.PI;
@@ -5168,7 +5168,7 @@ export class Player {
       // der nächsten wieder zurück (kein Sprung beim Durchdrehen)
       const S = THREE.MathUtils.smoothstep;
       const spot = dir * 0.75 * S(rem, 0, 0.6) * (1 - S(rem, 2.0, Math.PI));
-      lookBack += lerp(THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6), spot, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 1, 4));
+      lookBack += lerp(THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6), spot, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 1, 4)) * (this.grab ? 0.6 : 1);
     }
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
     if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
