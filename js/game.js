@@ -479,6 +479,8 @@ export class Game {
       flip: player.state === 'air' ? player.flipVel : 0,
       crowd,
       lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
+      pole: player.poling && ground ? player.poleT : -1,
+      space: LINE.hall ? 'hall' : LINE.sides === 'forest' ? 'forest' : 'open',
     };
   }
 
@@ -554,6 +556,10 @@ export class Game {
         break;
       case 'railSwap':
         audio.swap(e.kind);
+        break;
+      case 'bonk':
+        audio.bonk(this.player.speed);
+        this.chase.shake(0.2);
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu

@@ -64,6 +64,13 @@ class AudioEngine {
     this.rumbleCut.frequency.value = 35;
     this.rumbleCut.Q.value = 0.6;
     this.sfx.connect(this.rumbleCut).connect(this.comp).connect(this.master);
+    // Raumklang (setSpace): Halle hallt lang, Wald kurz und weich, am offenen
+    // Berg schluckt der Schnee fast alles
+    this.verb = this.ctx.createConvolver();
+    this.verbGain = this.ctx.createGain();
+    this.verbGain.gain.value = 0;
+    this.rumbleCut.connect(this.verb).connect(this.verbGain).connect(this.comp);
+    this.space = null;
     this.ambience = this.ctx.createGain();
     this.ambience.gain.value = 0;
     this.ambience.connect(this.master);
@@ -285,8 +292,13 @@ class AudioEngine {
       this._prev.grab = null;
       return;
     }
+    if (state.space) this.setSpace(state.space);
     this._wind(state, dt, t);
     if (!L) return;
+    // Stock sticht in den Schnee (beim Anschieben, einmal pro Schub)
+    const pole = state.pole ?? -1;
+    if (pole >= 0.38 && (this._prev.pole ?? -1) < 0.38 && (this._prev.pole ?? -1) >= 0) this._playBuf('pole', 0.6);
+    this._prev.pole = pole;
 
     const v = state.speed;
     const vN = Math.min(1, v / 14);                  // 0..1 bis ~50 km/h
@@ -299,18 +311,18 @@ class AudioEngine {
 
     // Gleiten: geradeaus ruhig, mit dem Tempo lauter und heller. Beim Carven
     // und Rutschen übernimmt die Kante – das flache Gleiten tritt zurück.
-    const glide = piste * Math.pow(vN, 0.8) * (0.32 - carve * 0.14 - skid * 0.2);
+    const glide = piste * Math.pow(vN, 0.75) * (0.46 - carve * 0.18 - skid * 0.28);
     L.snow.g.gain.setTargetAtTime(Math.max(0, glide), t, 0.05);
-    L.snow.f.frequency.setTargetAtTime(1400 + vN * 3600, t, 0.08);
+    L.snow.f.frequency.setTargetAtTime(2200 + vN * 6000, t, 0.08);
     L.snow.src.playbackRate.setTargetAtTime(0.85 + vN * 0.3, t, 0.15);
     // Cord-Rillen: Brummen ~ Tempo / Rillenabstand, nur gerade auf der Piste
     if (this.cord) {
       this.cord.osc.frequency.setTargetAtTime(Math.min(600, Math.max(20, v / 0.025)), t, 0.05);
-      this.cord.depth.gain.setTargetAtTime(piste * 0.22 * (1 - carve) * (1 - skid) * Math.min(1, v / 4), t, 0.08);
+      this.cord.depth.gain.setTargetAtTime(piste * 0.08 * (1 - carve) * (1 - skid) * Math.min(1, v / 4), t, 0.08);
     }
     // Carven: Kante schneidet, lauter je stärker die Kurve und je schneller
-    L.carve.g.gain.setTargetAtTime(piste * carve * Math.pow(vN, 0.9) * 0.8, t, 0.06);
-    L.carve.f.frequency.setTargetAtTime(2500 + vN * 5000, t, 0.08);
+    L.carve.g.gain.setTargetAtTime(piste * carve * Math.pow(vN, 0.85) * 0.95, t, 0.06);
+    L.carve.f.frequency.setTargetAtTime(3500 + vN * 6500, t, 0.08);
     L.carve.src.playbackRate.setTargetAtTime(0.8 + vN * 0.4, t, 0.15);
     // Rutschen/Bremsen: Ski quer – rau, lautester Fahrschnee-Klang
     L.skid.g.gain.setTargetAtTime(onSnow * skid * Math.min(1, 0.25 + v / 9) * 0.75 * (1 - deep * 0.6), t, 0.035);
@@ -353,6 +365,12 @@ class AudioEngine {
     this._playBuf('lip', 0.25 + s * 0.45 + (popped ? 0.1 : 0), 1.05 - s * 0.1);
   }
 
+  /** Bonk auf die Metallkugel: tiefes, langes Dröhnen der hohlen Stahlkugel */
+  bonk(speed = 10) {
+    if (!this._live()) return;
+    this._playBuf('bonk', 0.55 + Math.min(1, speed / 16) * 0.35);
+  }
+
   /** Sturz: Aufprall, danach klappern Ski und Stöcke */
   crash() {
     if (!this._live()) return;
@@ -391,13 +409,15 @@ class AudioEngine {
       W.gust = Math.max(-0.6, Math.min(0.6, W.gust + W.gustV * dt));
       const g = 1 + W.gust * (0.35 + v * 0.3);
       const side = i === 0 ? Math.cos(this.spinPhase) : -Math.cos(this.spinPhase);
-      const lowGain = (v * v * 0.5 + air * v * 0.12) * g;
-      const highGain = (Math.pow(v, 2.4) * 0.22 + air * (0.04 + v * 0.1) + whoosh * (0.18 + side * 0.08)) * g;
+      // Wind am Helm: tiefes, böiges Rauschen (kein Pfeifen) und ein breites,
+      // helles Rauschen, das mit dem Tempo dazukommt
+      const lowGain = (v * v * 0.34 + air * v * 0.1) * g;
+      const highGain = (Math.pow(v, 2.2) * 0.2 + air * (0.04 + v * 0.08) + whoosh * (0.16 + side * 0.07)) * g;
       W.lowG.gain.setTargetAtTime(lowGain, t, 0.08);
       W.highG.gain.setTargetAtTime(highGain, t, 0.05);
-      W.low.frequency.setTargetAtTime(180 + v * 260 + W.gust * 60, t, 0.1);
-      W.high.frequency.setTargetAtTime(650 + v * 1100 + air * 300 + whoosh * 900 + W.gust * 280, t, 0.06);
-      W.high.Q.setTargetAtTime(0.7 + v * 1.4, t, 0.2);
+      W.low.frequency.setTargetAtTime(160 + v * 220 + W.gust * 70, t, 0.1);
+      W.high.frequency.setTargetAtTime(900 + v * 1500 + air * 300 + whoosh * 800 + W.gust * 300, t, 0.06);
+      W.high.Q.setTargetAtTime(0.45 + v * 0.25, t, 0.2);
     });
   }
 
@@ -468,6 +488,39 @@ class AudioEngine {
     if (!this._live()) return;
     if (this._playBuf(kind === 'rail' ? 'swapRail' : 'swapBox', 0.55, kind === 'tube' ? 0.7 : 1)) return;
     this._noiseBurst({ dur: 0.09, gain: 0.12, type: 'bandpass', freq: kind === 'rail' ? 3000 : 1200, toFreq: kind === 'rail' ? 1800 : 700, q: 3 });
+  }
+
+  /**
+   * Raum, in dem gefahren wird: 'hall' (Skihalle, langer Hall), 'forest'
+   * (Bäume: kurze, weiche Reflexionen), 'open' (offener Berg: fast trocken).
+   * Die Raumantwort wird hier berechnet (abklingendes Rauschen, Höhen
+   * verschwinden schneller als Tiefen – wie Luft und Schnee sie schlucken).
+   */
+  setSpace(kind) {
+    if (!this.ctx || !this.verb || this.space === kind) return;
+    this.space = kind;
+    const P = { hall: { rt: 2.6, pre: 0.03, wet: 0.3, damp: 3500 }, forest: { rt: 0.55, pre: 0.012, wet: 0.12, damp: 2500 }, open: { rt: 0.3, pre: 0.008, wet: 0.05, damp: 2000 } }[kind] || null;
+    const t = this.ctx.currentTime;
+    if (!P) { this.verbGain.gain.setTargetAtTime(0, t, 0.2); return; }
+    const sr = this.ctx.sampleRate;
+    const len = Math.ceil((P.rt * 1.2 + P.pre) * sr);
+    const ir = this.ctx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      let lp = 0;
+      for (let i = Math.round(P.pre * sr); i < len; i++) {
+        const tt = i / sr - P.pre;
+        const env = Math.exp(-6.9 * tt / P.rt);                 // −60 dB nach rt
+        const fc = P.damp * Math.exp(-tt * 1.6) + 400;          // Höhen klingen schneller ab
+        const a = Math.exp(-2 * Math.PI * fc / sr);
+        lp = (1 - a) * (Math.random() * 2 - 1) + a * lp;
+        // im Wald: einzelne frühe Reflexionen an den Stämmen
+        const tap = kind === 'forest' && Math.random() < 0.0015 && tt < 0.12 ? (Math.random() - 0.5) * 6 : 0;
+        d[i] = (lp + tap) * env;
+      }
+    }
+    this.verb.buffer = ir;
+    this.verbGain.gain.setTargetAtTime(P.wet, t, 0.3);
   }
 
   /** Atmosphäre ein-/ausblenden (z. B. später im Spiel) */
