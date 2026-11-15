@@ -33,10 +33,12 @@ export const MOODS = {
     // kurz nach Sonnenaufgang: Sonne ~9° vorne rechts, klares gold-rosa Licht,
     // sehr lange blaue Schatten, Himmel noch kühl, Gipfel leuchten an
     sky: { top: 0x1d3f80, mid: 0x7894c8, horizon: 0xffc58c, bottom: 0xe6d6cc, glow: 0xffb46a, stars: 0, moon: 0, clouds: 0.3 },
-    sun: { dir: [48, 9, -40], color: 0xffd0a2, intensity: 2.9 },
-    hemi: { sky: 0x9cb4e0, ground: 0xd8d0ca, intensity: 0.75 },
-    fog: { color: 0xe1c9b8, near: 150, far: 720 },
-    exposure: 1.12,
+    // weniger Füll-Licht und Belichtung, Sonne etwas höher: Gelände bekommt
+    // Licht und Schatten statt überall gleich hell (Wunsch des Besitzers)
+    sun: { dir: [48, 15, -40], color: 0xffcf9c, intensity: 3.3 },
+    hemi: { sky: 0x8aa3d6, ground: 0xb9aea8, intensity: 0.5 },
+    fog: { color: 0xd9bfae, near: 150, far: 720 },
+    exposure: 0.94,
     lamps: false,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
   },
