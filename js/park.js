@@ -186,7 +186,8 @@ function slopeAt(d) {
       if (f.terrain) {
         // Gelände-Kicker: die Kante ist eine natürliche Geländekante, dahinter
         // ein langer, steiler Hang als Landung (über die ganze Pistenbreite)
-        s = mix(s, f.landSlope || 0.55, win(d, f.lip + 0.8, f.lip + f.landing * 1.15, 1.2, 16));
+        // (grössere Kicker: steilerer Hang – sonst schlägt man bei hohem Tempo hart auf)
+        s = mix(s, f.landSlope || Math.min(0.8, 0.5 + 0.055 * f.height), win(d, f.lip + 0.8, f.lip + f.landing * 1.15, 1.2, 16));
       } else if (f.landSlope) {
         // Schanze: steile Landung, die über eine lange Strecke weich in den
         // Auslauf übergeht (bei hohem Tempo kein Knick)
@@ -209,7 +210,8 @@ function slopeAt(d) {
     const b = f.type === 'kicker' ? f.lip + f.landing + 10 : f.start + f.length + 12;
     free *= 1 - win(d, a, b, 8);
   }
-  s += free * 0.13 * Math.sin(d * Math.PI * 2 / 18);
+  // keine Wellen mehr auf der Piste (Wunsch des Besitzers: Piste muss glatt sein)
+  void free;
 
   s = mix(s, 0.07, smooth(LINE.finish - 25, LINE.finish + 5, d)); // Zielauslauf
   s = mix(s, 0.025, smooth(LINE.finish + 10, LINE.finish + 40, d)); // flacher Platz vor der Talstation
@@ -252,7 +254,7 @@ function stretchJibs() {
       if (Math.abs((g.x || 0) - (f.x || 0)) > (g.width || 3) / 2 + (f.width || 1) / 2 + 1.5) continue;
       const gs = g.type === 'kicker' ? g.lip - (g.length || 6) - 6
         : g.type === 'deck' ? g.start - (g.ramp || 7)
-        : g.start - (g.launch ? g.launch.len + g.launch.gap : g.noStep || g.onDeck || g.padH ? 0 : 6);
+        : g.start - (g.launch ? g.launch.len * 1.4 + g.launch.gap : g.noStep || g.onDeck || g.padH ? 0 : 7.5);
       if (gs >= end - 0.1 && gs < limit) limit = gs;
     }
     const newEnd = Math.min(f.start + f.length * JIB_STRETCH, limit - 4);
@@ -272,6 +274,7 @@ export function setLine(def) {
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
     treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
     corduroy: def.corduroy !== false,
+    treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
   stretchJibs();
@@ -479,7 +482,7 @@ const SIDES = {
  * Strecke lebendig, man kann sie pumpen oder für kleine Pops nutzen).
  * Rund um jedes Feature (Anlauf, Landung, Jib) bleibt es flach.
  */
-const ROLLER_A = 0.45;     // Höhe der Wellen (m)
+const ROLLER_A = 0;        // Wellen aus (Wunsch des Besitzers: Piste glatt)
 const ROLLER_L = 24;       // Wellenlänge entlang der Piste (m)
 /** 0 = direkt bei einem Feature (Anlauf, Landung, Jib), 1 = frei; m = Startwert */
 function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
@@ -492,7 +495,7 @@ function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
       d1 = f.lip + f.landing + 12;
       hw = tight ? f.width / 2 + 1.5 : f.width / 2 + kickerApron(f) + 4;
     } else {
-      d0 = f.start - (f.launch ? f.launch.len + f.launch.gap + 6 : 0) - 14;
+      d0 = f.start - (f.launch ? f.launch.len * 1.4 + f.launch.gap + 6 : 0) - 14;
       d1 = f.start + (f.length || 10) + 10;
       hw = (f.width || 1) / 2 + (tight ? 1.5 : 3);
     }
@@ -2151,7 +2154,9 @@ function padBase(f, d) {
 function stepShape(f, h) {
   const L = f.launch;
   // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
+  // flacher (Wunsch des Besitzers): länger und weniger steil an der Kante –
+  // man kommt gut auf die Rail, fliegt aber nicht mehr so hoch
+  return L ? { len: L.len * 1.4, gap: L.gap, h: L.h, pow: 1.45 } : { len: f.padH ? 3.6 : 4.8, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: f.padH ? 1.4 : 1.3 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
 }
 /** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
 function stepTop(f, S, d0s, t) {
@@ -2629,6 +2634,7 @@ export function treeGeometry(v = TREE_VARIANTS[0]) {
  */
 function buildTrees(mats, max, lift) {
   if (LINE.sides === 'forest') max = Math.round(max * 4.5);   // Wald: viel mehr Bäume
+  max = Math.round(max * (LINE.treeScale || 1));
   // Keine Baumwände: einzelne Gruppen (3–14 Bäume) und ein paar Einzelbäume
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
@@ -2650,7 +2656,7 @@ function buildTrees(mats, max, lift) {
   const style = LINE.sides;
   const forest = style === 'forest';
   // LINE.treeDensity / treeNear: mehr Baumgruppen bzw. näher an der Piste (z. B. Festival-Run)
-  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1));
+  const groups = Math.round((forest ? 260 : style === 'trees' ? 120 : style === 'bowl' ? 55 : 40) * (LINE.treeDensity || 1) * (LINE.treeScale || 1));
   const near = LINE.treeNear ?? (forest ? 2.8 : style === 'trees' ? 6 : 14);             // nächster Abstand zum Pistenrand (Wald: Kronen ragen nicht über die Piste)
   const treeLine = style === 'bowl' ? 22 : forest ? 48 : 30;                        // m über der Piste
   const onIsland = (x, d) => (LINE.islands || []).some((is) => Math.hypot(x - (centerX(is.d) + is.x), d - is.d) < is.r);
@@ -3619,7 +3625,7 @@ export function buildPark(scene, quality) {
 
   function setQuality(quality2) {
     q = quality2;
-    trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5)), trees.userData.max));
+    trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5) * (LINE.treeScale || 1)), trees.userData.max));
   }
 
   function update(dt, elapsed, camPos) {
@@ -3641,6 +3647,6 @@ export function buildPark(scene, quality) {
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
   const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
-  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
+  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

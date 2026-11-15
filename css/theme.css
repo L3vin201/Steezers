@@ -3905,3 +3905,8 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .confirm .confirm__reward b { font-size: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .confirm .confirm__reward .sz-coin { animation: none; } }
+
+/* Home rechts: ohne Skipass sass der Adventskalender direkt auf der Leiste –
+   etwas Abstand nach unten (auf Höhe der Knöpfe links) */
+.screen--main .showcase__side { padding-bottom: 42px; }
+@media (max-height: 500px) and (orientation: landscape) { .screen--main .showcase__side { padding-bottom: 12px; } }
