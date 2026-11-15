@@ -82,17 +82,22 @@ export class Hud {
 
   update(player, nearRail, tricks) {
     // Tempo & Zustand
-    // Anzeige lebendiger als das echte Tempo (nur die Zahl, Physik unverändert):
-    // ~20 % höher, reagiert stärker auf Beschleunigen/Bremsen und schwankt leicht
+    // Anzeige (nur die Zahl, Physik unverändert): ~20 % höher als das echte
+    // Tempo, weich nachgeführt (zeitbasiert, gleich bei 30 und 144 fps), ohne
+    // Zittern: die Zahl springt erst, wenn sie sich wirklich ändert (Hysterese).
     {
-      const real = (player.shownSpeed ?? player.speed) * 3.6;
-      const acc = Math.max(-6, Math.min(6, player._aLong || 0));
-      const t = performance.now() / 1000;
-      const live = Math.min(1, (player.shownSpeed ?? player.speed) / 6);
-      const goal = real * 1.2 + acc * 1.6 + (Math.sin(t * 2.3) * 0.9 + Math.sin(t * 5.7 + 1.1) * 0.5) * live
-        + Math.abs(player.lean || 0) * 4 * live;
-      this._kmh = this._kmh == null ? goal : this._kmh + (goal - this._kmh) * Math.min(1, 0.18);
-      const shown = Math.max(0, Math.round(this._kmh));
+      const now = performance.now();
+      const dt = Math.min(0.1, Math.max(0, (now - (this._kmhT || now)) / 1000));
+      this._kmhT = now;
+      const goal = Math.max(0, (player.shownSpeed ?? player.speed) * 3.6 * 1.2);
+      if (this._kmh == null) { this._kmh = goal; this._kmhV = 0; }
+      // kritisch gedämpfte Feder: folgt flüssig, ohne Überschiessen
+      const w = 9;
+      const a = w * w * (goal - this._kmh) - 2 * w * this._kmhV;
+      this._kmhV += a * dt;
+      this._kmh += this._kmhV * dt;
+      if (this._kmhShown == null || Math.abs(this._kmh - this._kmhShown) >= 0.65) this._kmhShown = Math.round(this._kmh);
+      const shown = Math.max(0, this._kmhShown);
       this._set('speed', shown, (v) => { this.speedEl.textContent = String(v); });
     }
     const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : 'Box') : STATE_LABELS[player.state];
