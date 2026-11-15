@@ -34,7 +34,9 @@ export const SETTINGS_SCHEMA = [
 
 // Grafikstufen – wirken auf Pixel Ratio, Schatten, Partikel, Bäume
 export const QUALITY = {
-  low:  { pixelRatio: 1,    shadows: false, shadowSize: 0,    snow: 1500, trees: 260 },
+  // Performance: auch Schatten (Wunsch des Besitzers), aber günstig – kleine
+  // Auflösung, einfache Kanten, nur jedes zweite Bild neu berechnet
+  low:  { pixelRatio: 1,    shadows: true,  shadowSize: 768,  shadowSoft: false, shadowEvery: 2, snow: 1500, trees: 260 },
   mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 4000, trees: 560 },
   high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 7000, trees: 900 },
 };
