@@ -338,15 +338,17 @@ export const LINES = [
     sides: 'open',
     treeDensity: 0,     // in der Halle keine Bäume
     lift: 1,            // Sessellift (Schlepplift war fehlerhaft)
-    finish: 1135,   // nach den XXL-Kickern gleich ins Ziel
-    end: 1225,
+    finish: 1150,   // nach den XXL-Kickern gleich ins Ziel
+    end: 1240,
     // Neubau (Plan mit dem Besitzer): Jib-Garten im Zickzack mit viel Luft,
     // verschiedene Sachen (Hügel mit Rails, Sky-Rails, Schlangen-Rail, Kugel,
     // Treppe, Kicker auf Gap-Tube), Mega-Rainbow, Kicker-Paare M – XL – XXL, Ziel
-    steeps: [[6, 70, 0.3, 30], [90, 640, 0.2, 14], [670, 1125, 0.24, 14]],
-    wide: [[80, 645, 25, 14], [670, 1135, 24, 14]],
+    steeps: [[6, 70, 0.3, 30], [90, 640, 0.2, 14], [670, 1140, 0.24, 14]],
+    // nach den XXL-Landungen wieder normal breit: sonst führt das Liftseil
+    // von der Talstation schräg durchs Zieltor
+    wide: [[80, 645, 25, 14], [670, 1110, 24, 12]],
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
-    hall: { from: -70, to: 1255, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
+    hall: { from: -70, to: 1270, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- Start: Rail in der Mitte im Drop-in, daneben frei für Tempo
       rail('r0', '01', 'Start Rail', 30, 26, 0, { ...MEGA_FAT, height: 1.3, keepSlope: true }),
