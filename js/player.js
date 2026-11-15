@@ -4541,7 +4541,54 @@ export class Player {
     return impact;
   }
 
+  /**
+   * Metallkugel (Feature 'ball'): Bonk. Berührt der Körper die Kugel, wird
+   * man über ihre Rundung nach oben gelenkt – Tempo bleibt gleich, dazu ein
+   * kleiner Zusatz-Sprung. Gemessen an der Körpermitte (nicht an den Füssen),
+   * und immer mit Anteil nach oben: so wird man nie in den Boden gelenkt.
+   */
+  _ballBonk() {
+    if (this.state !== 'ground' && this.state !== 'air') return;
+    const BODY = 0.9, REACH = 0.45;
+    for (const f of LINE.features) {
+      if (f.type !== 'ball') continue;
+      const R0 = f.radius || 1;
+      const cx = this.park.centerX(f.d) + (f.x || 0);
+      const cz = -f.d;
+      const cy = this.park.heightAt(cx, f.d) + R0 - (f.sink ?? 0.25);
+      const px = this.pos.x - cx, py = this.pos.y + BODY - cy, pz = this.pos.z - cz;
+      const dist = Math.hypot(px, py, pz);
+      if (dist >= R0 + REACH || this.pos.y > cy + R0 + 0.1) continue;
+      // Richtung von der Kugel weg, immer mindestens leicht nach oben
+      const hl = Math.hypot(px, pz) || 1;
+      let nx = px / (dist || 1), ny = py / (dist || 1), nz = pz / (dist || 1);
+      if (ny < 0.4) { const k = Math.sqrt(1 - 0.16) / (Math.hypot(nx, nz) || 1); nx *= k; nz *= k; ny = 0.4; }
+      if (hl < 1e-3) { nx = 0; nz = 1; }
+      // auf die Oberfläche (+ Körper) setzen
+      const rr = R0 + REACH;
+      this.pos.set(cx + nx * rr, cy + ny * rr - BODY, cz + nz * rr);
+      const h0 = Math.hypot(this.vel.x, this.vel.z);
+      const vn = this.vel.x * nx + this.vel.y * ny + this.vel.z * nz;
+      if (vn < 0) {
+        // seitlich entlang der Kugel umlenken, Vorwärtstempo ganz behalten;
+        // nach oben nur ein kleiner Hüpfer (das Hinaufgleiten macht die Lage
+        // auf der Oberfläche, Schritt für Schritt)
+        let tx = this.vel.x - nx * vn, tz = this.vel.z - nz * vn;
+        const tl = Math.hypot(tx, tz);
+        if (tl > 1e-3) { tx *= h0 / tl; tz *= h0 / tl; } else { tx = this.vel.x; tz = this.vel.z; }
+        this.vel.x = tx; this.vel.z = tz;
+        this.vel.y = Math.min(6, Math.max(this.vel.y - ny * vn, 3.2));   // kleiner Zusatz-Sprung
+        // Sound/Wackeln nur einmal pro Berührung (nicht bei jedem Schritt)
+        const now = performance.now();
+        if (!(now - (this._bonkAt || -1e9) < 500)) this.events.push({ type: 'bonk' });
+        this._bonkAt = now;
+      }
+      if (this.state === 'ground') this._takeoff(false);
+    }
+  }
+
   _keepInBounds(dt = 1 / 120) {
+    this._ballBonk();
     // Features sind fest
     const bump = this._featureWalls(dt);
     if (bump > TUNING.wallCrash) {
