@@ -793,7 +793,7 @@ async function boot() {
 
   function frame(now) {
     const realDt = Math.max(0, (now - last) / 1000);
-    // Video-Export: feste Zeit pro Bild (60 fps), egal wie schnell das Gerät rendert
+    // Video-Export: feste Zeit pro Bild (30 oder 60 fps), egal wie schnell das Gerät rendert
     const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
     const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, realDt);
     last = now;

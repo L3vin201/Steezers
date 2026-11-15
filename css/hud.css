@@ -849,3 +849,8 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
 .vexport__pct { font-size: 12px; opacity: .85; }
 .vexport__cancel { margin-top: 16px; padding: 8px 18px; border: 1.5px solid rgba(242, 239, 232, .35); border-radius: 999px; background: transparent; color: var(--snow); cursor: pointer; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 .replay:has(.replay__savemenu:not([hidden])) .replay__keys { display: none; }
+
+/* Export-Menü: Qualität und Format in zwei Zeilen */
+.replay__savemenu { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 17, 24, .94); border: 1px solid rgba(255, 255, 255, .12); }
+.replay__saverow { display: flex; align-items: center; gap: 6px; }
+.replay__savelbl { width: 56px; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }

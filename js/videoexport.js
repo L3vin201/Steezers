@@ -9,9 +9,13 @@
 // ==========================================================================
 
 const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs';
-const FPS = 60;
-// grösser rendern und herunterskalieren: glatte Kanten, feine Äste/Rails ohne Flimmern
-const SUPERSAMPLE = 1.5;
+// Qualitätsstufen: Auflösung (Faktor auf 1080p), Bildrate, Supersampling
+// (grösser rendern und herunterskalieren = glatte Kanten), volle Grafik
+export const EXPORT_QUALITY = {
+  fast: { label: 'Fast', hint: '720p · 30 fps – quick export', scale: 2 / 3, fps: 30, ss: 1, hq: false },
+  hd: { label: 'HD', hint: '1080p · 30 fps', scale: 1, fps: 30, ss: 1, hq: true },
+  max: { label: 'Max', hint: '1080p · 60 fps, extra sharp – slow export', scale: 1, fps: 60, ss: 1.5, hq: true },
+};
 const CODECS = ['avc1.640033', 'avc1.640028', 'avc1.4d0028', 'avc1.42003e'];
 
 export const EXPORT_SIZES = {
@@ -31,6 +35,7 @@ export class VideoExport {
    */
   constructor(ctx) {
     this.ctx = ctx;
+    this.fps = 30;
     this.active = false;    // Export läuft (Hauptschleife rendert mit fester Zeit)
     this.ready = false;     // Encoder bereit, Bilder werden aufgenommen
     this.frame = 0;
@@ -38,11 +43,17 @@ export class VideoExport {
   }
 
   /** Zeitschritt für die Hauptschleife während des Exports */
-  get dt() { return this.ready ? 1 / FPS : 0; }
+  get dt() { return this.ready ? 1 / this.fps : 0; }
 
-  async start(replay, sizeKey = 'tiktok') {
+  async start(replay, sizeKey = 'tiktok', qualityKey = 'hd') {
     if (this.active || !canExportFrames()) return false;
-    const { w, h } = EXPORT_SIZES[sizeKey] || EXPORT_SIZES.tiktok;
+    const Q = EXPORT_QUALITY[qualityKey] || EXPORT_QUALITY.hd;
+    const S = EXPORT_SIZES[sizeKey] || EXPORT_SIZES.tiktok;
+    // gerade Masse (H.264 braucht sie)
+    const w = Math.round(S.w * Q.scale / 2) * 2;
+    const h = Math.round(S.h * Q.scale / 2) * 2;
+    const FPS = Q.fps;
+    this.fps = FPS;
     this.active = true;
     this.ready = false;
     this.cancelled = false;
@@ -82,10 +93,10 @@ export class VideoExport {
     const { renderer, post, camera } = this.ctx;
     // Supersampling, wenn die Grafikkarte so grosse Bilder kann
     const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) || 4096;
-    const ss = Math.max(w, h) * SUPERSAMPLE <= maxTex ? SUPERSAMPLE : 1;
+    const ss = Math.max(w, h) * Q.ss <= maxTex ? Q.ss : 1;
     this.w = w;
     this.h = h;
-    if (this.ctx.highQuality) this.ctx.highQuality();
+    if (Q.hq && this.ctx.highQuality) this.ctx.highQuality();
     renderer.setPixelRatio(ss);
     renderer.setSize(w, h, false);
     post.setSize(w, h, ss);
@@ -121,6 +132,7 @@ export class VideoExport {
       this.copyCtx.imageSmoothingQuality = 'high';
     }
     this.copyCtx.drawImage(src, 0, 0, this.w, this.h);
+    const FPS = this.fps;
     const frame = new VideoFrame(this.copy, { timestamp: Math.round((this.frame * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     this.encoder.encode(frame, { keyFrame: this.frame % (FPS * 2) === 0 });
     frame.close();

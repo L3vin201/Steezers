@@ -4,21 +4,20 @@
 // Aufnahme: 30-mal pro Sekunde die Lage aller Gelenke des Fahrers (Position
 // + Drehung), dazu Tempo und ob er in der Luft ist. Ringpuffer, höchstens
 // 60 s. Abspielen: zwischen zwei Bildern weich interpolieren (auch in
-// Zeitlupe), fünf Kameras:
+// Zeitlupe), vier Kameras:
 //  - Auto:   Regisseur wie in einem Ski-Edit – schneidet je nach Lage: Stativ
 //            an der Landung (Sprung), seitlich an der Rail, sonst Follow/Lens.
 //            Das Replay kennt die Zukunft: die Kamera steht schon dort.
 //  - Follow: hinter dem Fahrer, ruhig nachgeführt
 //  - Lens:   Filmer fährt knapp hinter/neben dem Fahrer, tief, Weitwinkel
-//  - TV:     feste Kameras am Pistenrand, die mitschwenken und zoomen
 //  - Orbit:  kreist langsam um den Fahrer
 // Mit "H" verschwindet die ganze Oberfläche (saubere Aufnahmen für Videos).
 // ==========================================================================
 
-import { canExportFrames } from './videoexport.js';
+import { canExportFrames, EXPORT_QUALITY } from './videoexport.js';
 import * as THREE from 'three';
 import { syncRig } from './player.js';
-import { centerX, halfAt, heightAt } from './park.js';
+import { heightAt } from './park.js';
 import { audio } from './audio.js';
 
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
@@ -26,8 +25,8 @@ const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten 
 const MAX_FRAMES = RATE * MAX_SEC;
 const EXTRA = 5;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s)
 const SPEEDS = [1, 0.5, 0.25];
-const CAMS = ['auto', 'follow', 'lens', 'tv', 'orbit'];
-const CAM_LABEL = { auto: 'Auto', follow: 'Follow', lens: 'Lens', tv: 'TV', orbit: 'Orbit' };
+const CAMS = ['auto', 'follow', 'lens', 'orbit'];
+const CAM_LABEL = { auto: 'Auto', follow: 'Follow', lens: 'Lens', orbit: 'Orbit' };
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -52,12 +51,15 @@ export class Replay {
     this.playing = true;
     this.speedIdx = 0;
     this.cam = 'auto';
+    // Export-Qualität (gemerkt), Standard HD
+    let q = null;
+    try { q = localStorage.getItem('steezers.exportQ'); } catch (err) { /* egal */ }
+    this.quality = EXPORT_QUALITY[q] ? q : 'hd';
     this.ui = null;
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
     this._camInit = false;
     this._orbitA = 0;
-    this._tvAnchor = null;
     this._dir = new THREE.Vector3(0, 0, -1);
   }
 
@@ -225,7 +227,6 @@ export class Replay {
     this.speedIdx = 0;
     this.t = 0;   // vom Start des Runs (bzw. vom ältesten Bild, wenn der Run länger als 60 s ist)
     this._camInit = false;
-    this._tvAnchor = null;
     this._shot = null;
     // Zustand jetzt merken, beim Verlassen wiederherstellen
     this._snapshot = this.nodes.map((n) => [n.position.clone(), n.quaternion.clone()]);
@@ -406,7 +407,8 @@ export class Replay {
         // Fahrtrichtung um die Hochachse drehen (Seitenwinkel)
         const bx = -(this._dir.x * c - this._dir.z * sn);
         const bz = -(this._dir.x * sn + this._dir.z * c);
-        goal.set(bx * 4.9, this._camH, bz * 4.9);
+        goal.set(bx * 4.6, this._camH, bz * 4.6);
+        fov = (this._fov || 60) + 12;   // etwas weitwinkliger: mehr Park im Bild
       } else {
         this._orbitA += dt * 0.45 * Math.max(0.35, rate);
         goal.set(Math.sin(this._orbitA) * 4.2, 1.0, Math.cos(this._orbitA) * 4.2);
@@ -417,28 +419,11 @@ export class Replay {
       this._camPos.copy(want);
       this._camLook.copy(pos);
       this._camInit = true;
-    } else if (mode === 'jump' || mode === 'rail') {
+    } else {
       // Auto: Stativ (Sprung: an der Landung, Rail: seitlich), schwenkt mit
       want = this._shot.pos;
       const dist = want.distanceTo(pos);
       fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((mode === 'rail' ? 3.4 : 5.5) / dist)), 18, (this._fov || 60) + 10);
-    } else {
-      // TV: feste Kamera am Pistenrand vor dem Fahrer; ist er vorbei, die nächste
-      const d = -pos.z;
-      this._tvShot = (this._tvShot || 0) + dt * rate;
-      const passed = this._tvAnchor && d > this._tvAnchor.d + 14 && this._tvShot > 3;
-      if (!this._tvAnchor || passed || d < this._tvAnchor.d - 70 || d > this._tvAnchor.d + 45) {
-        this._tvShot = 0;
-        const ad = d + 30;
-        const side = this._tvAnchor ? -this._tvAnchor.side : 1;
-        const x = centerX(ad) + side * (halfAt(ad) * 0.7 + 3);
-        this._tvAnchor = { d: ad, side, pos: new THREE.Vector3(x, heightAt(x, ad) + 2.4, -ad) };
-        this._camInit = false;
-      }
-      want = this._tvAnchor.pos;
-      // Zoom: Fahrer bleibt etwa gleich gross im Bild
-      const dist = want.distanceTo(pos);
-      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.2 / dist)), 12, this._fov);
     }
 
     if (mode === 'follow' || mode === 'orbit' || mode === 'lens') {
@@ -448,8 +433,8 @@ export class Replay {
       this._camLook.copy(pos);
       this._camInit = true;
     } else {
-      this._camPos.lerp(want, mode === 'tv' || mode === 'jump' || mode === 'rail' ? 1 : k);
-      this._camLook.lerp(pos, 1 - Math.exp(-dt * (mode === 'jump' || mode === 'rail' ? 16 : mode === 'tv' ? 9 : 6)));
+      this._camPos.lerp(want, 1);
+      this._camLook.lerp(pos, 1 - Math.exp(-dt * 16));
     }
     // nie unter den Schnee
     const ground = heightAt(this._camPos.x, -this._camPos.z) + 0.4;
@@ -547,7 +532,7 @@ export class Replay {
     this.ui.querySelector('.replay__savemenu').hidden = true;
     if (!this.exporter) return;
     this.ui.classList.add('is-exporting');
-    await this.exporter.start(this, key);
+    await this.exporter.start(this, key, this.quality);
     const wait = () => {
       if (this.exporter.active) { requestAnimationFrame(wait); return; }
       this.ui.classList.remove('is-exporting');
@@ -579,7 +564,6 @@ export class Replay {
   _setCam(c) {
     this.cam = c;
     this._camInit = false;
-    this._tvAnchor = null;
     this._shot = null;
     if (this._camera && this._fov != null) { this._camera.fov = this._fov; this._camera.updateProjectionMatrix(); }
     this._render();
@@ -611,8 +595,15 @@ export class Replay {
         </div>
         <button class="replay__chip replay__chip--ghost replay__save mono" data-r="save" type="button" title="Save the replay as a video file" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="replay__save-label">Video</span></button>
         <div class="replay__savemenu" hidden>
-          <button class="replay__chip mono" data-r="export" data-k="tiktok" type="button">TikTok 9:16</button>
-          <button class="replay__chip mono" data-r="export" data-k="wide" type="button">Wide 16:9</button>
+          <div class="replay__saverow" role="group" aria-label="Quality">
+            <span class="replay__savelbl mono">Quality</span>
+            ${Object.entries(EXPORT_QUALITY).map(([k, q]) => `<button class="replay__chip mono" data-r="quality" data-q="${k}" type="button" title="${q.hint}">${q.label}</button>`).join('')}
+          </div>
+          <div class="replay__saverow">
+            <span class="replay__savelbl mono">Format</span>
+            <button class="replay__chip mono" data-r="export" data-k="tiktok" type="button">TikTok 9:16</button>
+            <button class="replay__chip mono" data-r="export" data-k="wide" type="button">Wide 16:9</button>
+          </div>
         </div>
         <button class="replay__chip replay__chip--ghost mono" data-r="clean" type="button" title="Hide all buttons (H)">Hide UI</button>
         <button class="replay__chip replay__chip--exit mono" data-r="exit" type="button">Exit</button>
@@ -636,6 +627,7 @@ export class Replay {
       else if (r === 'clean') document.body.classList.add('is-replay-clean');
       else if (r === 'save') this._saveClick();
       else if (r === 'export') this._export(b.dataset.k);
+      else if (r === 'quality') { this.quality = b.dataset.q; try { localStorage.setItem('steezers.exportQ', this.quality); } catch (err) { /* egal */ } this._render(); }
       else if (r === 'exit') this.stop();
     });
     const bar = this._els.bar;
@@ -658,6 +650,7 @@ export class Replay {
     this._els.play.classList.toggle('is-playing', this.playing);
     for (const b of this.ui.querySelectorAll('[data-r="speed"]')) b.classList.toggle('is-on', Number(b.dataset.i) === this.speedIdx);
     for (const b of this.ui.querySelectorAll('[data-r="cam"]')) b.classList.toggle('is-on', b.dataset.c === this.cam);
+    for (const b of this.ui.querySelectorAll('[data-r="quality"]')) b.classList.toggle('is-on', b.dataset.q === this.quality);
   }
 }
 
