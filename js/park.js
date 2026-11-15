@@ -2043,7 +2043,10 @@ function jibPieces(f) {
 /** Seitliche Lage des Jibs bei d (mit Bogen: C-Rail) */
 function jibX(f, d) {
   // waves: Schlangen-Rail mit mehreren Bögen (Standard: ein Bogen, C-Rail)
-  const bend = f.bend ? f.bend * Math.sin(Math.PI * (f.waves || 1) * clamp((d - f.start) / f.length, 0, 1)) : 0;
+  const tb = clamp((d - f.start) / f.length, 0, 1);
+  let bend = f.bend ? f.bend * Math.sin(Math.PI * (f.waves || 1) * tb) : 0;
+  // straightEnd: letzter Bogen läuft weich aus, die Rail endet gerade (nicht schräg)
+  if (f.bend && f.straightEnd) { const k = clamp((tb - 0.82) / 0.18, 0, 1); bend *= 1 - k * k * (3 - 2 * k); }
   return centerX(d) + f.x + bend;
 }
 
