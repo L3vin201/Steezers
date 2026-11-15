@@ -186,7 +186,8 @@ function slopeAt(d) {
       if (f.terrain) {
         // Gelände-Kicker: die Kante ist eine natürliche Geländekante, dahinter
         // ein langer, steiler Hang als Landung (über die ganze Pistenbreite)
-        s = mix(s, f.landSlope || 0.55, win(d, f.lip + 0.8, f.lip + f.landing * 1.15, 1.2, 16));
+        // (grössere Kicker: steilerer Hang – sonst schlägt man bei hohem Tempo hart auf)
+        s = mix(s, f.landSlope || Math.min(0.8, 0.5 + 0.055 * f.height), win(d, f.lip + 0.8, f.lip + f.landing * 1.15, 1.2, 16));
       } else if (f.landSlope) {
         // Schanze: steile Landung, die über eine lange Strecke weich in den
         // Auslauf übergeht (bei hohem Tempo kein Knick)
@@ -252,7 +253,7 @@ function stretchJibs() {
       if (Math.abs((g.x || 0) - (f.x || 0)) > (g.width || 3) / 2 + (f.width || 1) / 2 + 1.5) continue;
       const gs = g.type === 'kicker' ? g.lip - (g.length || 6) - 6
         : g.type === 'deck' ? g.start - (g.ramp || 7)
-        : g.start - (g.launch ? g.launch.len + g.launch.gap : g.noStep || g.onDeck || g.padH ? 0 : 6);
+        : g.start - (g.launch ? g.launch.len * 1.4 + g.launch.gap : g.noStep || g.onDeck || g.padH ? 0 : 7.5);
       if (gs >= end - 0.1 && gs < limit) limit = gs;
     }
     const newEnd = Math.min(f.start + f.length * JIB_STRETCH, limit - 4);
@@ -492,7 +493,7 @@ function freeOfFeatures(u, d, m = 1, pad = 0, tight = false) {
       d1 = f.lip + f.landing + 12;
       hw = tight ? f.width / 2 + 1.5 : f.width / 2 + kickerApron(f) + 4;
     } else {
-      d0 = f.start - (f.launch ? f.launch.len + f.launch.gap + 6 : 0) - 14;
+      d0 = f.start - (f.launch ? f.launch.len * 1.4 + f.launch.gap + 6 : 0) - 14;
       d1 = f.start + (f.length || 10) + 10;
       hw = (f.width || 1) / 2 + (tight ? 1.5 : 3);
     }
@@ -2151,7 +2152,9 @@ function padBase(f, d) {
 function stepShape(f, h) {
   const L = f.launch;
   // auf einer Erhöhung (padH): Step weiter unten in der Auffahrt (stepBack m früher)
-  return L ? { len: L.len, gap: L.gap, h: L.h, pow: 1.9 } : { len: 3.6, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: 1.4 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
+  // flacher (Wunsch des Besitzers): länger und weniger steil an der Kante –
+  // man kommt gut auf die Rail, fliegt aber nicht mehr so hoch
+  return L ? { len: L.len * 1.4, gap: L.gap, h: L.h, pow: 1.45 } : { len: f.padH ? 3.6 : 4.8, gap: 2.4 + (f.padH ? (f.stepBack ?? 4.6) : 0), h: h - 0.12 - (f.padH || 0) - (f.padH ? (f.padLift ?? 0.75) : 0), pow: f.padH ? 1.4 : 1.3 };   // Step bleibt gleich hoch, wenn die Rail angehoben ist
 }
 /** Höhe des Steps über dem Hang: auf einer Erhöhung wächst er aus der Auffahrt bis zur Kante */
 function stepTop(f, S, d0s, t) {
@@ -3641,6 +3644,6 @@ export function buildPark(scene, quality) {
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
   const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
-  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, halfAt, colliders, rails, update, setQuality, load, collide });
+  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

@@ -196,6 +196,13 @@ const SCENES = {
     seq: [[2.2, C({ steer: +(process.env.WS || 1) })], [1.0, C()]],
     shots: [0.6, 1.0, 1.4, 1.8].map((t) => [t, 'back']),
   },
+  // Trick auf einem echten Kicker: KD/KL/KS Start, AT = Zeit bis zum Absprung,
+  // TS/TP = steer/pitch während TD Sekunden (z. B. Cork: TS=-1 TP=-1)
+  trickk: {
+    start: { d: +(process.env.KD || 943), speed: +(process.env.KS || 17), lane: +(process.env.KL || 10) },
+    seq: [[+(process.env.AT || 2.5), C()], [0.1, C()], [+(process.env.TD || 1.0), C({ steer: +(process.env.TS || 0), pitch: +(process.env.TP || 0) })], [3, C()]],
+    shots: [],
+  },
   // Spin-Style: 360 ohne Grab (Kopf, Ski, Arme in der Drehung), dann Landung vorbereiten
   spinstyle: {
     start: { d: 1120, speed: 15, lane: 7.5 },
@@ -295,6 +302,12 @@ const SCENES = {
     }
   }, S.start);
 
+  // Aufprall bei Landungen mitschreiben (senkrecht zur Landung, m/s)
+  await page.evaluate(() => {
+    const p = window.steezers.game.player; window.__imp = [];
+    const orig = p._land.bind(p);
+    p._land = (h, n) => { window.__imp.push(`${Math.max(0, -p.vel.dot(n)).toFixed(1)} (Luftbremse ${(p._airBrakeK || 1).toFixed(2)}, d ${(-p.pos.z).toFixed(0)}, v ${p.speed.toFixed(1)})`); return orig(h, n); };
+  });
   const DT = 1 / 60;
   const log = [];
   let t = 0;
@@ -367,6 +380,7 @@ const SCENES = {
   }
   fs.writeFileSync(path.join(out, 'log.json'), JSON.stringify(log));
   const states = log.map((r) => r.state).join(' ').replace(/(\w+)( \1)+/g, '$1…');
+  console.log(`Aufprall (m/s): ${(await page.evaluate(() => window.__imp)).join(', ') || '—'}`);
   console.log(`Szene ${scene}: ${log.length} Schritte, Zustände: ${states}`);
   console.log(`Rail-Zeit: ${(log.filter((r) => r.state === 'rail').length / 60).toFixed(2)} s`);
   console.log(`Tempo ${log[0].v} → ${log[log.length - 1].v} m/s, Stürze: ${log.some((r) => r.state === 'crash') ? 'JA' : 'nein'}`);

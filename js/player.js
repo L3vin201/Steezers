@@ -34,9 +34,9 @@ import { outfit } from './outfit.js';
 export const TUNING = {
   gravity: 9.81,
   // Widerstände
-  snowFriction: 0.04,   // Gleitreibung Ski auf Schnee (μ) – etwas flotter
-  drag: 0.0058,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (natürlich, kein Anbremsen)
-  tuckDrag: 0.0038,     // in der Hocke
+  snowFriction: 0.036,  // Gleitreibung Ski auf Schnee (μ) – flotter (schnelleres Gameplay)
+  drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
+  tuckDrag: 0.0030,     // in der Hocke
   speedCheck: 0.7,      // leichtes Anbremsen vor Kickern/Rails (m/s² max.), viel schwächer als früher
   tuckOverspeed: 1.3,   // in der Hocke vor Kickern so viel schneller als ideal erlaubt
   // Kante / Kurven
@@ -49,8 +49,8 @@ export const TUNING = {
   airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
   airBrakeT: 0.35,      // … nur in den ersten so vielen Sekunden nach dem Absprung
   // Stöcke
-  poleThrust: 5.0,      // Schub während des Durchziehens (m/s²)
-  pushMaxSpeed: 7.5,    // darüber bringen Stockschübe nichts mehr
+  poleThrust: 5.8,      // Schub während des Durchziehens (m/s²) – schneller anfahren
+  pushMaxSpeed: 8.5,    // darüber bringen Stockschübe nichts mehr
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
@@ -75,7 +75,7 @@ export const TUNING = {
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
-  airDrag: 0.0025,
+  airDrag: 0.0020,      // weniger Bremsen in der Luft
   hangTime: 0.32,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
@@ -85,7 +85,7 @@ export const TUNING = {
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
   crashPitch: THREE.MathUtils.degToRad(72),
   railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
-  hardImpact: 18,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
+  hardImpact: 20,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
@@ -3035,6 +3035,11 @@ export class Player {
     if (g < 1.6) return false;   // steiler als ~58°: Wand
     const nx = gx / g;
     const nz = gz / g;           // zeigt bergauf, in die Wand hinein
+    // nur Wände seitlich zur Piste (Seiten von Erhöhungen/Hügeln) – steile
+    // Flächen in Fahrtrichtung sind Rampen und Kanten (Spine, Kicker): nie blocken
+    const cs = park.centerSlope(d);
+    const ax = cs / Math.hypot(cs, 1), az = -1 / Math.hypot(cs, 1);   // Pistenrichtung (bergab)
+    if (Math.abs(nx * ax + nz * az) > 0.7) return false;
     const into = this.vel.x * nx + this.vel.z * nz;
     if (into <= 0) return false; // bewegt sich nicht in die Wand
     // zurück vor die Wand, Tempo in die Wand weg (leichter Abpraller)
@@ -3220,7 +3225,7 @@ export class Player {
         start = f.lip - 1.5;              // bis kurz vor die Kante (auch auf der Anfahrtsrampe)
         ref = f;
       } else if (f.launch) {
-        start = f.start - f.launch.gap - f.launch.len;
+        start = f.start - f.launch.gap - f.launch.len * 1.4;   // Absprung ist flacher und länger (park.js stepShape)
         ref = f._speedRef || (f._speedRef = { speed: 11.5 + f.launch.h * 0.6 });
       } else if (f.type === 'rail' || f.type === 'box' || f.type === 'tube') {
         start = f.start - 4;
@@ -3921,7 +3926,8 @@ export class Player {
 
     const offYaw = offYaw0;
     // Grab noch in der Hand: wackelig, aber kein Sturz mehr
-    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 7) / 8);
+    // Aufprall-Toleranz mit dem schnelleren Tempo mitgezogen (~13 %)
+    const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 8) / 9);
 
     // Körper schaut nach der Landung in "facing": rückwärts = Switch
     this.switch = switchOk;
