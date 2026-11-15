@@ -266,48 +266,55 @@ export const LINES = [
     style: 'Big air park',
     level: 'Hard',
     alt: 2680,
-    desc: 'Open big air park above the tree line at sunset: drop in from the start tower, pick your line – blue, red or black – then a step-down, two mega kickers and the giant big air to the finish.',
-    width: 30,
+    desc: 'Open big air park above the tree line at sunset: drop in from the start tower, then three things side by side all the way – kickers of every size, a spine and a step-up, long high rails, boxes and tubes, a step-down edge, then a hip, a mega kicker and the giant big air to the finish.',
+    // Neu (Plan des Besitzers): Big Air + Jibs, keine getrennten farbigen
+    // Lines – überall frei wählbar, drei Sachen nebeneinander (x -12 / 0 / 12),
+    // gebaute Kicker-Hügel (echter Snowpark), Finale Hip + Mega + Giant.
+    // Abstände nach Tempo: die nächste Reihe beginnt erst nach der grössten
+    // Landung der vorherigen Reihe + ~25 m Auslauf, mit vollem Anlauf.
+    width: 32,
     slope: 0.22,
-    curve: [[18, 760, 0.3]],
+    curve: [[18, 900, 0.3]],
     sides: 'open',
     lift: -1,
-    finish: 1150,
-    end: 1240,
+    finish: 1430,
+    end: 1520,
     // steiler Drop-in vom Startturm, flacher Warm-up, Step-down (Gelände bricht ab)
-    steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [586, 628, 0.58, 4]],
-    // die drei Lines brauchen Platz
-    wide: [[175, 505, 31, 25]],
-    // Schneewälle zwischen den Lines
-    dividers: [-10.5, 8.5],
-    // farbige Tore über dem Eingang jeder Line
-    laneSigns: [
-      { x: -19, d: 205, w: 13, color: 0x2463d6 },
-      { x: -2, d: 205, w: 15, color: 0xd6342b },
-      { x: 19, d: 205, w: 16, color: 0x16181c },
-    ],
+    steeps: [[8, 55, 0.45, 8], [60, 95, 0.2, 8], [706, 748, 0.58, 4]],
+    wide: [[110, 880, 19.5, 20]],
     features: [
-      // --- Warm-up
-      kicker('s1', '01', 'Warm-up S', 'S', 120, -8),
-      kicker('s2', '02', 'Warm-up S', 'S', 120, 8),
-      // --- Blaue Line (links)
-      kicker('b1', '03', 'Blue S', 'S', 250, -19),
-      kicker('b2', '04', 'Blue M', 'M', 345, -19),
-      kicker('b3', '05', 'Blue M', 'M', 440, -19),
-      // --- Rote Line (Mitte)
-      kicker('r1', '06', 'Red M', 'M', 250, -2),
-      kicker('r2', '07', 'Red L', 'L', 345, -2),
-      kicker('r3', '08', 'Red L', 'L', 440, -2),
-      // --- Schwarze Line (rechts)
-      kicker('k1', '09', 'Black XL', 'XL', 250, 19),
-      kicker('k2', '10', 'Black XL', 'XL', 345, 19),
-      kicker('k3', '11', 'Black XXL', 'XXL', 440, 19),
-      // --- zusammen: Step-down (hinter dem Kicker bricht das Gelände ab)
-      kicker('sd', '12', 'Step-down', 'L', 580),
-      // --- Finale: zwei Mega-Kicker, dann der Giant
-      kicker('m1', '13', 'Mega Kicker', 'MEGA', 720),
-      kicker('m2', '14', 'Mega Kicker', 'MEGA', 830),
-      kicker('g1', '15', 'Giant Big Air', 'GIANT', 990),
+      // --- Aufwärmen: Kicker S | hohe Start-Rail | Kicker S
+      kicker('s1', '01', 'Warm-up S', 'S', 140, -12),
+      rail('s2', '02', 'Start Rail', 115, 30, 0, { ...MEGA_FAT, height: 1.3 }),
+      kicker('s3', '03', 'Warm-up S', 'S', 140, 12),
+      // --- Big Air 1: M | L | XL
+      kicker('a1', '04', 'Kicker M', 'M', 260, -12),
+      kicker('a2', '05', 'Kicker L', 'L', 260, 0),
+      kicker('a3', '06', 'Kicker XL', 'XL', 260, 12),
+      // --- Jibs 1: Kicker auf lange Rail | Step-up | Mega-Tube
+      rail('j1', '07', 'Kicker to Rail', 356, 32, -12, { ...MEGA_FAT, height: 1.6, ...LAUNCH(1.3) }),
+      kicker('j2', '08', 'Step-up', 'M', 365, 0, { stepUp: true }),
+      tube('j3', '09', 'Mega Tube', 352, 36, 12, { radius: 0.5, height: 1.2 }),
+      // --- Big Air 2: Spine M | L | XXL
+      kicker('b1', '10', 'Spine', 'M', 490, -12, { spine: true }),
+      kicker('b2', '11', 'Kicker L', 'L', 490, 0),
+      kicker('b3', '12', 'Kicker XXL', 'XXL', 490, 12),
+      // --- Jibs 2: Down-Flat-Down | breite Box | Knick-Mega-Rail
+      rail('c1', '13', 'Down Flat Down', 590, 30, -12, { ...FAT, profile: DOWN_FLAT_DOWN }),
+      box('c2', '14', 'Wide Box', 590, 30, 0, { width: 1.4, height: 0.7 }),
+      rail('c3', '15', 'Kinked Mega Rail', 592, 28, 12, { ...MEGA_FAT, profile: KINK_DOWN }),
+      // --- Step-down-Kante: M | Step-down L | XL (dahinter bricht das Gelände ab)
+      kicker('d1', '16', 'Edge Kicker M', 'M', 700, -12),
+      kicker('d2', '17', 'Step-down', 'L', 700, 0),
+      kicker('d3', '18', 'Edge Kicker XL', 'XL', 700, 12),
+      // --- Jibs 3: Kicker auf Tube | lange Rail | Gap-Rail
+      tube('e1', '19', 'Kicker to Tube', 794, 30, -12, { radius: 0.45, height: 1.5, ...LAUNCH(1.2) }),
+      rail('e2', '20', 'Long Rail', 790, 40, 0, { ...MEGA_FAT, height: 1.2 }),
+      rail('e3', '21', 'Gap Rail', 794, 30, 12, { ...MEGA_FAT, parts: 2, gap: 3.5, profile: [[0, 1.2], [0.45, 1.2], [0.55, 0.75], [1, 0.75]] }),
+      // --- Finale: Hip, Mega, Giant (mit vollem Anlauf und Auslauf)
+      kicker('f1', '22', 'Hip', 'XL', 910, -6, { hip: 15 }),
+      kicker('f2', '23', 'Mega Kicker', 'MEGA', 1060, 0),
+      kicker('g1', '24', 'Giant Big Air', 'GIANT', 1265, 0),
     ],
   },
   {
