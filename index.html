@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261125f"></script>
+  <script src="js/domain.js?v=20261125g"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -51,18 +51,17 @@
   <style>
     .boot {
       position: fixed; inset: 0; z-index: 9999; overflow: hidden;
-      background: #0d1220; color: #fff;
+      background: #0e1118; color: #fff;
       font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
       transition: opacity .45s ease;
       will-change: opacity;
     }
-    /* Hintergrund: dasselbe Abendbild wie im Menü, abgedunkelt und leicht unscharf */
+    /* Hintergrund: dunkel wie die Dock-Leiste, das Logo gross und leise im Hintergrund */
     .boot__mark { display: block; width: clamp(70px, 9vw, 120px); height: auto; margin-bottom: 14px; }
-    .boot__bg { position: absolute; inset: -12px; background: #0d1220 url('assets/bg/default/home.jpg') center / cover no-repeat;
-      filter: blur(3px) saturate(1.05); transform: scale(1.03); animation: bootZoom 14s ease-out forwards; }
-    @keyframes bootZoom { to { transform: scale(1.09); } }
-    .boot__shade { position: absolute; inset: 0;
-      background: linear-gradient(180deg, rgba(8, 12, 22, .55) 0%, rgba(8, 12, 22, .25) 38%, rgba(8, 12, 22, .55) 70%, rgba(8, 12, 22, .9) 100%); }
+    .boot__bg { position: absolute; right: -4vw; bottom: -6vh; width: min(100vh, 74vw); aspect-ratio: 1;
+      background: url('assets/logo/logo-1024.png') center / contain no-repeat; mix-blend-mode: screen; opacity: .08; transform: rotate(-6deg); animation: bootZoom 14s ease-out forwards; }
+    @keyframes bootZoom { to { transform: rotate(-6deg) scale(1.05); } }
+    .boot__shade { display: none; }
     /* leichter Schneefall (zwei Ebenen, nur CSS) */
     .boot__snow, .boot__snow::after { position: absolute; inset: -20% 0 0; pointer-events: none;
       background-image: radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.85), transparent 60%), radial-gradient(1.5px 1.5px at 60% 70%, rgba(255,255,255,.7), transparent 60%),
@@ -75,7 +74,7 @@
       font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
     .boot__logo { position: absolute; left: 4vw; bottom: calc(5vh + 92px); margin: 0; font-family: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-weight: 400;
       font-size: clamp(56px, 11vw, 168px); line-height: .9; letter-spacing: .01em; text-transform: uppercase; color: #fff;
-      text-shadow: 0 4px 30px rgba(8, 14, 30, .45); transition: transform .45s cubic-bezier(.4, 0, .2, 1); will-change: transform; }
+      font-style: italic; transition: transform .45s cubic-bezier(.4, 0, .2, 1); will-change: transform; }
     .boot__logo small { display: block; margin-top: 10px; font: 500 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .16em; color: rgba(255, 255, 255, .8); text-shadow: none; }
     /* Ladeanzeige: Glasleiste unten */
     .boot__bar { position: absolute; left: 4vw; right: 4vw; bottom: 5vh; padding: 14px 18px 16px; border-radius: 16px;
@@ -102,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261125f">
-  <link rel="stylesheet" href="css/hud.css?v=20261125f">
-  <link rel="stylesheet" href="css/theme.css?v=20261125f">
+  <link rel="stylesheet" href="css/menu.css?v=20261125g">
+  <link rel="stylesheet" href="css/hud.css?v=20261125g">
+  <link rel="stylesheet" href="css/theme.css?v=20261125g">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -800,7 +799,8 @@
       </svg>
       <canvas id="loader-rider"></canvas>
     </div>
-    <div class="loader__top mono"><span class="loader__brand">Steezers</span><span id="loader-place">Dropping in</span></div>
+    <img class="loader__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
+    <div class="loader__top mono"><span class="loader__brand"><img src="assets/logo/mark-white.png" alt="">Steezers</span><span id="loader-place">Dropping in</span></div>
     <div class="loader__main">
       <span class="loader__kicker mono" id="loader-mood">Day</span>
       <h2 class="loader__title" id="loader-name">Ridgeline</h2>
@@ -809,7 +809,7 @@
     <div class="loader__foot">
       <div class="loader__row mono"><span class="loader__step" id="loader-step">Grooming the slope …</span><span id="loader-pct">00 %</span></div>
       <div class="loader__bar"><span class="loader__fill" id="loader-fill"></span></div>
-      <p class="loader__tip mono"><b>Tip</b> <span id="loader-tip"></span></p>
+      <p class="loader__tip"><b class="mono">Tip</b> <span id="loader-tip"></span></p>
     </div>
   </div>
 
@@ -824,6 +824,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261125f"></script>
+  <script type="module" src="js/main.js?v=20261125g"></script>
 </body>
 </html>
