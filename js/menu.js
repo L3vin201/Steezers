@@ -37,9 +37,9 @@ const LOCKER_PARTS = {
   goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
   skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
   gaiter: { label: 'Gaiter', frame: 'gaiter', sections: [['gaiter', 'Color', 'gaiter'], ['skin', 'Skin tone', 'gaiter']] },
-  jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
+  jacket: { label: 'Jacket', frame: 'jacket', cut: 'jacketCut', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
-  pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
+  pants: { label: 'Pants', frame: 'pants', cut: 'pantsCut', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
   boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
   skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
   poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
@@ -416,6 +416,11 @@ export class Menu {
     }
     if (el.classList.contains('lk-opt')) {
       if (el.dataset.fixed) { audio.play('tick'); return; }
+      outfit.set(el.dataset.key, el.dataset.value);
+      audio.play('tick');
+      return;
+    }
+    if (action === 'lk-cut') {
       outfit.set(el.dataset.key, el.dataset.value);
       audio.play('tick');
       return;
@@ -1321,6 +1326,7 @@ export class Menu {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
         if (so.exclusive) name = so.name;
         else if (so.kind) name = `${so.name} · ${name}`;
+        if (!so.exclusive && c.cut && outfit.ids[c.cut] === 'baggy') name = `Baggy · ${name}`;
       }
       card.querySelector('.lk-card__name').textContent = name;
       const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
@@ -1344,7 +1350,12 @@ export class Menu {
       const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
-        body.innerHTML = c.sections.map(([k, title, frame]) => {
+        // Jacke/Hose: Schalter Normal | Baggy oben (gleiche Stile für beide Schnitte)
+        const cutSw = c.cut ? `
+          <div class="seg pk__seg lk__cut" role="tablist" aria-label="Cut">${OUTFIT_OPTIONS[c.cut].options.map((o) => `
+            <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
+          </div>` : '';
+        body.innerHTML = cutSw + c.sections.map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `
@@ -1365,6 +1376,7 @@ export class Menu {
             </button>`).join('')}</div>`;
         }).join('');
       }
+      for (const b of body.querySelectorAll('[data-action="lk-cut"]')) b.classList.toggle('is-on', ids[b.dataset.key] === b.dataset.value);
       for (const btn of body.querySelectorAll('.lk-opt')) {
         const k = btn.dataset.key;
         const on = btn.dataset.fixed ? true : ids[k] === btn.dataset.value;
