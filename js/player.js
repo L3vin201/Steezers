@@ -2651,7 +2651,7 @@ const GRABS = {
     body: { crouch: 0.4, lean: 0.6, twist: 0.24, roll: -0.04 },
     L: { hip: 128, knee: 148, abd: 0, rot: -2, pitch: 4 },
     R: { hip: 116, knee: 140, abd: 6, rot: 10 },
-    tweak: { L: { rollS: 34, yaw: -16, pitch: 6 }, R: { hip: -26, knee: -58, rot: 6, pitch: -8 }, body: { twist: 0.16, roll: -0.06 } },
+    tweak: { L: { rollS: 20, yaw: -6 }, R: { rot: 4 }, body: { twist: 0.12, roll: -0.04 } },
     free: [
       { lsx: -0.35, lsz: -1.2, lel: 0.25 },   // seitlich raus, leicht nach hinten
       { lsx: 0.55, lsz: -1.35, lel: 0.45 },   // hoch und raus
@@ -2665,7 +2665,7 @@ const GRABS = {
     body: { crouch: 0.42, lean: 0.55, twist: -0.12, roll: 0.06 },
     L: { hip: 116, knee: 138, abd: 4, rot: 4 },
     R: { hip: 126, knee: 148, abd: 8, rot: 6, pitch: 4 },
-    tweak: { R: { pitch: 18, rollS: 12 }, L: { hip: -22, knee: -52, pitch: -6 }, body: { lean: -0.06, roll: 0.04 } },
+    tweak: { R: { pitch: 12, rollS: 10 }, L: { pitch: 8 }, body: { lean: -0.04 } },
     free: [
       { lsx: 0.15, lsz: -1.05, lel: 0.4 },
       { lsx: 0.75, lsz: -0.85, lel: 0.7 },
@@ -2681,7 +2681,7 @@ const GRABS = {
     body: { crouch: 0.42, lean: 0.55, twist: -0.25, roll: 0.1 },
     L: { hip: 92, knee: 116, abd: 12, rot: 16 },
     R: { hip: 128, knee: 150, abd: 22, rot: -24, pitch: -30 },
-    tweak: { R: { pitch: -26, abd: 10, rot: -8 }, L: { hip: -18, knee: -44 }, body: { twist: -0.14, lean: 0.04 } },
+    tweak: { R: { pitch: -10, abd: 4 }, body: { twist: -0.08, lean: 0.04 } },
     free: [
       { rsx: -0.45, rsz: 1.0, rel: 0.35 },
       { rsx: 0.2, rsz: 1.15, rel: 0.55 },
@@ -2696,7 +2696,7 @@ const GRABS = {
     body: { crouch: 0.42, lean: 0.3, twist: -0.36, roll: 0.08 },
     L: { hip: 108, knee: 138, abd: 4, pitch: -10 },
     R: { hip: 102, knee: 142, abd: 8, rot: 6, pitch: -20 },
-    tweak: { R: { pitch: -20, rot: 6 }, L: { hip: -14, knee: -40, pitch: -12 }, body: { twist: -0.12 } },
+    tweak: { R: { pitch: -8, rot: 4 }, L: { pitch: -4 }, body: { twist: -0.08 } },
     free: [
       { lsx: 0.95, lsz: -0.5, lel: 0.25 },
       { lsx: 1.25, lsz: -0.85, lel: 0.4 },
@@ -2710,7 +2710,7 @@ const GRABS = {
     body: { crouch: 0.4, lean: 0.6, twist: 0.12 },
     L: { hip: 128, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 18 },
     R: { hip: 122, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 10 },
-    tweak: { L: { yaw: -12, pitch: 10 }, R: { yaw: -12, pitch: 4 }, body: { lean: 0.06 } },
+    tweak: { L: { yaw: -4, pitch: 4 }, R: { yaw: -4 }, body: { lean: 0.04 } },
     free: [
       { lsx: -0.35, lsz: -1.2, lel: 0.25 },
       { lsx: 0.4, lsz: -1.4, lel: 0.4 },
