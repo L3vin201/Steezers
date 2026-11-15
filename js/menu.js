@@ -603,9 +603,26 @@ export class Menu {
    * Nachfrage vor Löschen / Entfernen. Promise<boolean>.
    * Enter = bestätigen, Esc = abbrechen; Fokus liegt auf "Abbrechen".
    */
-  confirm(text, { sub = '', ok = 'Delete', no = 'Cancel' } = {}) {
+  confirm(text, { sub = '', ok = 'Delete', no = 'Cancel', steez = 0 } = {}) {
     const box = document.getElementById('confirm');
     box.querySelector('#confirm-text').textContent = text;
+    // Steez bekommen: grosses Steez-Logo mit hochzählender Zahl
+    const rw = box.querySelector('#confirm-reward');
+    if (rw) {
+      rw.hidden = !steez;
+      clearInterval(this._rwCount);
+      if (steez) {
+        const n = rw.querySelector('#confirm-reward-n');
+        const fmt = (v) => `+${Math.round(v).toLocaleString('en-US').replace(/,/g, ' ')}`;
+        const t0 = performance.now();
+        n.textContent = fmt(0);
+        this._rwCount = setInterval(() => {
+          const k = Math.min(1, (performance.now() - t0) / 1100);
+          n.textContent = fmt(steez * (1 - Math.pow(1 - k, 3)));
+          if (k >= 1) clearInterval(this._rwCount);
+        }, 30);
+      }
+    }
     box.querySelector('#confirm-sub').textContent = sub;
     box.querySelector('.confirm__btn--yes').textContent = ok;
     box.querySelector('[data-confirm="no"]').textContent = no;

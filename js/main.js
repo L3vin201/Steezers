@@ -272,13 +272,13 @@ function weeklyRewardPopup(menu) {
     const best = (rewards || []).slice().sort((a, b) => a.rank - b.rank)[0];
     const name = best ? (lineById(best.park) || {}).name || best.park : '';
     const text = best ? `#${best.rank} on ${name} last week` : 'Weekly podium';
-    const more = rewards.length > 1 ? ` (${rewards.length} podiums)` : '';
+    const more = rewards.length > 1;
     const t0 = performance.now();
     const tick = () => {
       if (performance.now() - t0 > 600000) return;
       const boot = document.getElementById('boot');
       if ((boot && boot.isConnected) || menu.busy || menu.introRunning || menu.inGame || !document.getElementById('confirm').hidden) { setTimeout(tick, 800); return; }
-      menu.confirm(text, { sub: `You won +${gained.toLocaleString('en-US').replace(/,/g, ' ')} Steez${more}. New week, new board – go defend it.`, ok: 'Nice', no: 'Close' });
+      menu.confirm(text, { steez: gained, sub: `${more ? `For ${rewards.length} podiums. ` : ''}New week, new board – go defend it.`, ok: 'Nice', no: 'Close' });
     };
     setTimeout(tick, 1200);
   };
