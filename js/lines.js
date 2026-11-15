@@ -335,17 +335,17 @@ export const LINES = [
     sides: 'open',
     treeDensity: 0,     // in der Halle keine Bäume
     lift: 1,            // Sessellift (Schlepplift war fehlerhaft)
-    finish: 1150,   // nach den XXL-Kickern gleich ins Ziel
-    end: 1240,
+    finish: 1120,   // nach den XXL-Kickern gleich ins Ziel
+    end: 1210,
     // Neubau (Plan mit dem Besitzer): Jib-Garten im Zickzack mit viel Luft,
     // verschiedene Sachen (Hügel mit Rails, Sky-Rails, Schlangen-Rail, Kugel,
     // Treppe, Kicker auf Gap-Tube), Mega-Rainbow, Kicker-Paare M – XL – XXL, Ziel
-    steeps: [[6, 70, 0.3, 30], [90, 640, 0.2, 14], [670, 1140, 0.24, 14]],
+    steeps: [[6, 70, 0.3, 30], [90, 640, 0.2, 14], [670, 1110, 0.24, 14]],
     // nach den XXL-Landungen wieder normal breit: sonst führt das Liftseil
     // von der Talstation schräg durchs Zieltor
-    wide: [[80, 645, 25, 14], [670, 1110, 24, 12]],
+    wide: [[80, 645, 25, 14], [670, 1080, 24, 12]],
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
-    hall: { from: -70, to: 1270, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
+    hall: { from: -70, to: 1240, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- Start: Rail in der Mitte im Drop-in, daneben frei für Tempo
       rail('r0', '01', 'Start Rail', 30, 26, 0, { ...MEGA_FAT, height: 1.3, keepSlope: true }),
@@ -385,10 +385,10 @@ export const LINES = [
       kicker('k1', '15', 'Twin Kicker M', 'M', 720, -9, { hillX: 0, hillWiden: 9 }),
       tube('t7', '16', 'Up Tube', 698, 22, 0, { radius: 0.36, followGround: true, noStep: true, profile: [[0, -0.25], [0.25, 0.25], [1, 1.4]] }),
       kicker('k2', '17', 'Twin Kicker M', 'M', 720, 9, { noHill: true }),
-      kicker('k3', '18', 'Twin Kicker XL', 'XL', 865, -10, { hillX: 0, hillWiden: 10 }),
-      kicker('k4', '19', 'Twin Kicker XL', 'XL', 865, 10, { noHill: true }),
-      kicker('k5', '20', 'Twin Kicker XXL', 'XXL', 1015, -11, { hillX: 0, hillWiden: 11 }),
-      kicker('k6', '21', 'Twin Kicker XXL', 'XXL', 1015, 11, { noHill: true }),
+      kicker('k3', '18', 'Twin Kicker XL', 'XL', 850, -10, { hillX: 0, hillWiden: 10 }),
+      kicker('k4', '19', 'Twin Kicker XL', 'XL', 850, 10, { noHill: true }),
+      kicker('k5', '20', 'Twin Kicker XXL', 'XXL', 985, -11, { hillX: 0, hillWiden: 11 }),
+      kicker('k6', '21', 'Twin Kicker XXL', 'XXL', 985, 11, { noHill: true }),
     ],
   },
 ];
