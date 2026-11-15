@@ -856,3 +856,116 @@ insert into public.shop_items (item, price, rarity, set_id) values
 on conflict (item) do update set price = excluded.price, rarity = excluded.rarity, set_id = excluded.set_id;
 -- Shop-Teile sind exklusiv: nur wer sie gekauft hat, darf sie tragen
 insert into public.exclusive_items (item) select item from public.shop_items on conflict do nothing;
+
+-- ==========================================================================
+-- Wochen-Ranglisten (Weekly) – nur Neues dazu, nichts Bestehendes geändert.
+-- Woche: Sonntag 20:00 Schweizer Zeit bis Sonntag 20:00 (Wunsch des Besitzers).
+-- Bestwert pro Fahrer, Park und Woche; die Top 3 der offiziellen Parks
+-- bekommen nach dem Reset Steez (#1 1000, #2 500, #3 250), abgeholt beim
+-- nächsten Einloggen (claim_weekly_rewards, nie doppelt: steht im Ledger).
+-- ==========================================================================
+
+-- Beginn der Woche (Schweizer Ortszeit) als Schlüssel 'YYYY-MM-DD' (Datum des Sonntags)
+create or replace function public.week_key(p_ts timestamptz default now())
+returns text language sql stable as $$
+  select to_char(date_trunc('week', (p_ts at time zone 'Europe/Zurich') + interval '4 hours') - interval '4 hours', 'YYYY-MM-DD');
+$$;
+
+create table if not exists public.weekly_bests (
+  user_id uuid not null references auth.users on delete cascade,
+  park text not null check (char_length(park) between 1 and 64),
+  week text not null,
+  score integer not null check (score > 0 and score <= 1000000),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, park, week)
+);
+create index if not exists weekly_bests_board on public.weekly_bests (park, week, score desc);
+alter table public.weekly_bests enable row level security;
+drop policy if exists "weekly readable" on public.weekly_bests;
+create policy "weekly readable" on public.weekly_bests for select using (true);
+-- schreiben nur über submit_weekly (keine insert/update-Policy)
+
+-- Parks mit Wochen-Belohnung (nur offizielle; neue Maps hier eintragen)
+create table if not exists public.weekly_reward_parks (
+  park text primary key
+);
+alter table public.weekly_reward_parks enable row level security;
+drop policy if exists "reward parks readable" on public.weekly_reward_parks;
+create policy "reward parks readable" on public.weekly_reward_parks for select using (true);
+insert into public.weekly_reward_parks (park) values ('timberline'), ('skyline'), ('glasshouse')
+  on conflict (park) do nothing;
+
+-- Run eintragen (nur wenn besser als der Wochenbestwert)
+create or replace function public.submit_weekly(p_park text, p_score integer)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  wk text := public.week_key(now());
+begin
+  if auth.uid() is null then return; end if;
+  if p_park is null or char_length(p_park) not between 1 and 64 then return; end if;
+  if p_score is null or p_score <= 0 or p_score > 1000000 then return; end if;
+  insert into public.weekly_bests (user_id, park, week, score) values (auth.uid(), p_park, wk, p_score)
+    on conflict (user_id, park, week) do update
+      set score = excluded.score, updated_at = now()
+      where public.weekly_bests.score < excluded.score;
+end;
+$$;
+revoke all on function public.submit_weekly(text, integer) from public;
+grant execute on function public.submit_weekly(text, integer) to authenticated;
+
+-- Rangliste der laufenden Woche (gleiche Spalten wie park_leaderboard)
+create or replace function public.weekly_leaderboard(park text, lim int default 50)
+returns table (id uuid, username text, rider_no bigint, outfit jsonb, score int)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.username, p.rider_no, p.outfit, w.score
+  from public.weekly_bests w join public.profiles p on p.id = w.user_id
+  where w.park = weekly_leaderboard.park and w.week = public.week_key(now())
+  order by w.score desc, w.updated_at asc
+  limit least(greatest(lim, 1), 100);
+$$;
+grant execute on function public.weekly_leaderboard(text, int) to anon, authenticated;
+
+-- Belohnungen der vergangenen Wochen abholen (Top 3 je offiziellem Park).
+-- Gleichstand: wer den Wert zuerst gefahren ist, steht vorne.
+create or replace function public.claim_weekly_rewards()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  w public.steez_wallets;
+  r record;
+  amt integer;
+  tag text;
+  total integer := 0;
+  list jsonb := '[]'::jsonb;
+  cur text := public.week_key(now());
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  w := public._steez_wallet(auth.uid());
+  for r in
+    select x.park, x.week, x.rnk from (
+      select b.user_id, b.park, b.week,
+             row_number() over (partition by b.park, b.week order by b.score desc, b.updated_at asc) as rnk
+      from public.weekly_bests b
+      where b.week < cur and b.week >= to_char(now() - interval '8 weeks', 'YYYY-MM-DD')
+        and b.park in (select park from public.weekly_reward_parks)
+        and exists (select 1 from public.weekly_bests m where m.user_id = auth.uid() and m.park = b.park and m.week = b.week)
+    ) x
+    where x.user_id = auth.uid() and x.rnk <= 3
+  loop
+    amt := case r.rnk when 1 then 1000 when 2 then 500 else 250 end;
+    tag := 'weekly:' || r.week || ':' || r.park;
+    if not exists (select 1 from public.steez_ledger l where l.user_id = auth.uid() and l.reason = tag) then
+      insert into public.steez_ledger (user_id, amount, reason) values (auth.uid(), amt, tag);
+      total := total + amt;
+      list := list || jsonb_build_object('park', r.park, 'week', r.week, 'rank', r.rnk, 'amount', amt);
+    end if;
+  end loop;
+  if total > 0 then
+    update public.steez_wallets set balance = balance + total where user_id = auth.uid();
+  end if;
+  return jsonb_build_object('gained', total, 'balance', w.balance + total, 'rewards', list);
+end;
+$$;
+revoke all on function public.claim_weekly_rewards() from public;
+grant execute on function public.claim_weekly_rewards() to authenticated;

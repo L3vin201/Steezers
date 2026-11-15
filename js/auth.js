@@ -201,6 +201,14 @@ class Auth {
       this._statsTimer = setTimeout(() => this._flushStats(), wait);
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this._flushStats(); });
+    // Wochen-Rangliste: jeder fertige Run zählt (der Server behält den besten der Woche)
+    window.addEventListener('steezers:run', (e) => {
+      if (!this.signedIn) return;
+      const { lineId, score } = e.detail || {};
+      const v = Math.round(score || 0);
+      if (!lineId || v <= 0) return;
+      this.client.rpc('submit_weekly', { p_park: lineId, p_score: v }).then(() => {}, () => {});
+    });
     window.addEventListener('steezers:best', (e) => {
       if (!this.signedIn) return;
       const { lineId, score } = e.detail;
@@ -246,7 +254,26 @@ class Auth {
     this.status = 'in';
     this._emit();
     this._startPresence();
-    this.loadSteez();
+    this.loadSteez().then(() => this.claimWeekly());
+  }
+
+  /**
+   * Wochen-Belohnungen abholen (Top 3 der letzten Wochen, siehe schema.sql).
+   * Meldet neue Belohnungen mit 'steezers:weekly' (Popup im Menü).
+   */
+  async claimWeekly() {
+    if (!this.signedIn) return;
+    try {
+      const { data, error } = await this.client.rpc('claim_weekly_rewards');
+      if (error || !data) return;   // Funktion noch nicht eingerichtet: still nichts
+      if (data.gained > 0) {
+        this.steez = data.balance;
+        this._emit();
+        // gemerkt, falls das Menü noch lädt und erst später zuhört
+        this.weeklyPending = { gained: data.gained, rewards: data.rewards || [] };
+        window.dispatchEvent(new CustomEvent('steezers:weekly', { detail: this.weeklyPending }));
+      }
+    } catch (err) { /* egal */ }
   }
 
   // ------------------------------------------------------------------------
@@ -541,6 +568,15 @@ class Auth {
       .sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
       .slice(0, limit);
     return { ok: true, rows };
+  }
+
+  /** Wochen-Rangliste eines Parks (laufende Woche, Reset Sonntag 20:00 Schweizer Zeit) */
+  async weeklyLeaderboard(parkId, limit = 50) {
+    if (!this.client) await this.ready;
+    if (!this.client) return { ok: false, error: 'Leaderboards are switching on soon.', rows: [] };
+    const { data, error } = await this.client.rpc('weekly_leaderboard', { park: parkId, lim: limit });
+    if (error) return { ok: false, error: 'Weekly boards are switching on soon.', rows: [] };
+    return { ok: true, rows: data || [] };
   }
 
   async unpublishPark(id) {

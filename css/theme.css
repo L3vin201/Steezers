@@ -3722,3 +3722,14 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Hotfix (Wunsch des Besitzers): kein Filzstift-Strich mehr unter den Seiten-Titeln */
 .screen .acc__title::after { display: none !important; }
+
+/* Ranglisten: All time | Weekly, Countdown, Wochen-Preis auf dem Podest */
+.lb-head__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lb-period { flex: none; }
+.lb-period .sz-tab { padding: 4px 10px; font-size: 10px; }
+.lb-head__prize { margin: 6px 0 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #ffb02e; }
+.lb-step__prize { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 4px; background: #ffb02e; color: #111; font-size: 9px; font-weight: 700; letter-spacing: .06em; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .lb-period .sz-tab { padding: 3px 8px; font-size: 9px; }
+  .lb-step__prize { font-size: 8px; padding: 0 5px; }
+}
