@@ -77,7 +77,6 @@ export const OUTFIT_OPTIONS = {
     label: 'Jacket style',
     options: [
       { id: 'solid', name: 'Two-tone', kind: 0, type: 'pat-twotone', color: 0xd9d4ca },
-      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'mono', name: 'One color', kind: 5, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'logo', name: 'Steezers', kind: 6, type: 'pat-logo', color: 0xd9d4ca },
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
@@ -95,7 +94,6 @@ export const OUTFIT_OPTIONS = {
     label: 'Pants style',
     options: [
       { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
-      { id: 'baggy', name: 'Baggy', kind: 10, type: 'pat-solid', color: 0xd9d4ca },
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
@@ -104,6 +102,22 @@ export const OUTFIT_OPTIONS = {
       { id: 'sahur', name: 'Tung Tung Sahur Pants', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
       { id: 'parkrat', name: 'Park Rat Pants', kind: 11, type: 'pat-parkrat', color: 0x111214, exclusive: true },
       { id: 'nightglow', name: 'Night Glow Pants', kind: 12, type: 'pat-nightglow', color: 0x101524, exclusive: true },
+    ],
+  },
+  // Schnitt (Locker: Schalter oben bei Jacke/Hose): normal oder baggy –
+  // jeder Stil geht mit beiden Schnitten; exklusive Sets haben ihren eigenen
+  jacketCut: {
+    label: 'Jacket cut',
+    options: [
+      { id: 'normal', name: 'Normal' },
+      { id: 'baggy', name: 'Baggy', fit: 1 },
+    ],
+  },
+  pantsCut: {
+    label: 'Pants cut',
+    options: [
+      { id: 'normal', name: 'Normal' },
+      { id: 'baggy', name: 'Baggy', fit: 1 },
     ],
   },
   headwear: {
@@ -202,12 +216,16 @@ export const OUTFIT_OPTIONS = {
 
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
+// Start-Outfit für neue Spieler (Wunsch des Besitzers): klassisch baggy –
+// schwarze Jacke (einfarbig), weisse Hose
 const DEFAULT = {
   skin: 'fair',
-  jacket: 'bone',
-  pants: 'charcoal',
-  jacketPrint: 'solid',
+  jacket: 'ink',
+  pants: 'snow',
+  jacketPrint: 'mono',
   pantsPrint: 'solid',
+  jacketCut: 'baggy',
+  pantsCut: 'baggy',
   headwear: 'helmet-ink',
   goggles: 'gold',
   gaiter: 'ink',
@@ -217,9 +235,25 @@ const DEFAULT = {
   poles: 'on',
 };
 
+/**
+ * Alte Outfits: "Baggy" war früher ein Stil (einfarbig, weiter Schnitt) –
+ * heute Schnitt baggy + Stil einfarbig. Gilt auch für Outfits anderer Fahrer.
+ */
+function migrate(raw) {
+  const o = { ...(raw || {}) };
+  if (o.jacketPrint === 'baggy') { o.jacketPrint = 'mono'; if (!o.jacketCut) o.jacketCut = 'baggy'; }
+  if (o.pantsPrint === 'baggy') { o.pantsPrint = 'solid'; if (!o.pantsCut) o.pantsCut = 'baggy'; }
+  // Outfit von vor dem Schnitt-Schalter: normaler Schnitt (nicht der neue Standard)
+  if (Object.keys(raw || {}).length) {
+    if (!o.jacketCut) o.jacketCut = 'normal';
+    if (!o.pantsCut) o.pantsCut = 'normal';
+  }
+  return o;
+}
+
 function load() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const raw = migrate(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
     const out = { ...DEFAULT };
     for (const k of OUTFIT_KEYS) {
       if (raw[k] && OUTFIT_OPTIONS[k].options.some((o) => o.id === raw[k])) out[k] = raw[k];
@@ -291,6 +325,7 @@ class OutfitStore {
 
   /** Ganzes Outfit setzen (z. B. aus dem Account); unbekannte Werte bleiben */
   replace(ids) {
+    ids = migrate(ids);
     let changed = false;
     for (const k of OUTFIT_KEYS) {
       const opt = ids && ids[k] && OUTFIT_OPTIONS[k].options.find((o) => o.id === ids[k]);
@@ -331,6 +366,7 @@ export const outfit = new OutfitStore();
 
 /** Outfit aus IDs (z. B. von einem anderen Fahrer) – fehlende Werte = Standard */
 export function resolveOutfit(ids = {}) {
+  ids = migrate(ids);
   const out = {};
   for (const k of OUTFIT_KEYS) {
     const opts = OUTFIT_OPTIONS[k].options;

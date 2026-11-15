@@ -3560,3 +3560,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
   .adm { right: 10px; bottom: 10px; width: 230px; max-height: 60vh; }
 }
+
+/* Locker: Schnitt-Schalter Normal | Baggy über den Optionen von Jacke und Hose */
+.lk__cut { align-self: flex-start; margin: 0 0 6px; }
