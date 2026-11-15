@@ -422,18 +422,6 @@ function featureHeight(x, d, base) {
       if (t > 0) h = Math.max(h, base + t);
       continue;
     }
-    if (f.type === 'ball') {
-      // Metallkugel: ihre Oberseite ist Boden (wie ein runder Metall-Kicker) –
-      // man fährt die Rundung hoch, behält das Tempo und hebt oben ab.
-      // Nicht im sichtbaren Gelände (die Kugel ist ein eigenes Modell).
-      if (TERRAIN_VIS || NO_BALL) continue;
-      const R0 = f.radius || 1;
-      const s2 = (x - (f.x || 0)) ** 2 + (d - f.d) ** 2;
-      if (s2 >= R0 * R0) continue;
-      const top = h + R0 - (f.sink ?? 0.25) + Math.sqrt(R0 * R0 - s2);
-      if (top > h) h = top;
-      continue;
-    }
     if (f.type !== 'kicker') continue;
     if (f.noHill && KICKER_MOUND) continue;   // steht auf dem Hügel eines Nachbar-Kickers
     const ax = Math.abs(x - (f.hillX ?? f.x));
@@ -1727,9 +1715,9 @@ function buildLaneSigns(signs) {
 }
 
 /**
- * Metallkugel (Wunsch des Besitzers): wie ein Hubbel aus Metall – wer sie
- * trifft, wird darüber gelenkt (Tempo bleibt, kleiner Zusatz-Sprung), kein
- * Einrasten. Liegt etwas eingesunken auf dem Schnee.
+ * Metallkugel (Wunsch des Besitzers): ein Bonk – wer sie berührt (in der Luft
+ * oder vom Boden), wird mit vollem Tempo leicht nach oben darüber gelenkt
+ * (kleiner Zusatz-Sprung), kein Einrasten. Liegt etwas eingesunken im Schnee.
  */
 function buildBall(f) {
   const group = new THREE.Group();
@@ -1746,8 +1734,8 @@ function buildBall(f) {
   ball.userData.feature = f;
   ball.updateMatrixWorld(true);
   group.add(ball);
-  // kein Collider: die Oberseite ist Boden im Gelände (featureHeight),
-  // sonst würde sie wie eine Wand bremsen
+  // kein Collider und kein Boden: der Fahrer prallt in player.js (_ballBonk)
+  // mit vollem Tempo leicht nach oben ab – wie ein Bonk im Freestyle
   return { group, colliders: [] };
 }
 
