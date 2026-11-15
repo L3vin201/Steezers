@@ -331,22 +331,22 @@ export const LINES = [
     style: 'Indoor park',
     level: 'Medium',
     alt: 1850,
-    desc: 'Indoor park in a giant ski hall: a jib garden with small hills and rails, sky-high rails with their own kickers, a C-rail, a metal ball and a stair rail, a mega rainbow, then twin kickers on shared hills M – XL – XXL with up tubes between them and a kicker onto a mega rail to finish.',
+    desc: 'Indoor park in a giant ski hall: a jib garden with small hills and rails, sky-high rails and a snake rail with their own kickers, a metal ball to jump onto, a stair rail and a mega rainbow, then twin kickers on shared hills M (with an up tube between them) – XL – XXL straight into the finish.',
     width: 24,
     slope: 0.23,
     curve: [[16, 820, 0.4]],
     sides: 'open',
     treeDensity: 0,     // in der Halle keine Bäume
     lift: 1,            // Sessellift (Schlepplift war fehlerhaft)
-    finish: 1180,
-    end: 1270,
+    finish: 1015,   // nach den XXL-Kickern gleich ins Ziel
+    end: 1105,
     // Neubau (Plan mit dem Besitzer): Jib-Garten versetzt mit viel Luft,
     // verschiedene Sachen (Hügel mit Rails, Sky-Rails, C-Rail, Kugel, Treppe),
     // Mega-Rainbow allein, Jump-Line M – L – XL, Finale
-    steeps: [[6, 70, 0.3, 30], [90, 520, 0.2, 14], [550, 1100, 0.24, 14]],
-    wide: [[85, 525, 19, 12], [550, 1140, 19, 14]],
+    steeps: [[6, 70, 0.3, 30], [90, 520, 0.2, 14], [550, 1005, 0.24, 14]],
+    wide: [[85, 525, 19, 12], [550, 1015, 19, 14]],
     // Riesige Skihalle (Wunsch des Besitzers, Variante A): Glasdach, Galerien mit Shops und Café
-    hall: { from: -70, to: 1300, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
+    hall: { from: -70, to: 1135, off: 7, offLift: 24, height: 22, rise: 9, bay: 12, bridges: [290, 700] },
     features: [
       // --- Start: Rail in der Mitte im Drop-in, daneben frei für Tempo
       rail('r0', '01', 'Start Rail', 30, 26, 0, { ...MEGA_FAT, height: 1.3, keepSlope: true }),
@@ -356,37 +356,36 @@ export const LINES = [
       deck('e1', 95, 30, -9, { ...GH_HILL, height: 1.6 }),
       rail('r1', '02', 'Flat Rail', 99.5, 22, -9, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
       rail('r2', '03', 'Sky Rail', 132, 30, 9, { ...MEGA_FAT, height: 2.2, ...LAUNCH(1.6) }),
-      rail('r3', '04', 'C-Rail', 172, 26, 0, { ...FAT, height: 0.6, bend: 2.4, noStep: true }),
-      { id: 'b1', type: 'ball', num: '05', name: 'Metal Ball', d: 212, start: 210, length: 4, x: -9, radius: 1.9, sink: 0.5 },
+      rail('r3', '04', 'Snake Rail', 176, 48, 0, { ...MEGA_FAT, height: 2.1, bend: 1.6, waves: 3, ...LAUNCH(1.5) }),
+      // Metallkugel mit eigenem kleinem Absprung davor
+      kicker('kb', '05', 'Ball Kicker', 'XS', 194, -9),
+      { id: 'b1', type: 'ball', num: '06', name: 'Metal Ball', d: 214, start: 212, length: 4, x: -9, radius: 1.9, sink: 0.5 },
       deck('e2', 240, 3, 9, { ...GH_HILL, height: 1.6, ramp: 10 }),
-      rail('r4', '06', 'Stair Rail', 244.5, 18, 9, { ...FAT, padH: 1.6, stairs: true,
+      rail('r4', '07', 'Stair Rail', 244.5, 18, 9, { ...FAT, padH: 1.6, stairs: true,
         profile: [[0, 1.6 + 0.9], [0.2, 1.6 + 0.75], [1, 0.75]] }),
-      rail('r5', '07', 'Sky Kink', 282, 30, -8.5, { ...MEGA_FAT, ...LAUNCH(1.6), profile: [[0, 2.2], [0.5, 2.2], [1, 1.4]] }),
+      rail('r5', '08', 'Sky Kink', 282, 30, -8.5, { ...MEGA_FAT, ...LAUNCH(1.6), profile: [[0, 2.2], [0.5, 2.2], [1, 1.4]] }),
       // Highlight: Mega-Rainbow auf dem grossen Hügel, allein in der Mitte
       deck('e4', 325, 34, 0, { ...GH_HILL, height: 2.7, width: 4.8, ramp: 15 }),
-      rail('r9', '08', 'Mega Rainbow', 329.5, 26, 0, { ...MEGA_FAT, padH: 2.7,
+      rail('r9', '09', 'Mega Rainbow', 329.5, 26, 0, { ...MEGA_FAT, padH: 2.7,
         profile: [[0, 2.7 + 1.0], [0.15, 2.7 + 1.4], [0.3, 2.7 + 1.68], [0.5, 2.7 + 1.8], [0.7, 2.7 + 1.68], [0.85, 2.7 + 1.4], [1, 2.7 + 1.0]] }),
       deck('e7', 372, 34, 9, { ...GH_HILL, height: 1.6 }),
-      rail('r11', '09', 'Gap Rail', 376.5, 26, 9, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: 1.6,
+      rail('r11', '10', 'Gap Rail', 376.5, 26, 9, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: 1.6,
         profile: [[0, 1.6 + 1.3], [0.44, 1.6 + 1.3], [0.56, 1.6 + 0.7], [1, 1.6 + 0.7]] }),
-      rail('r6', '10', 'Sky Rail XL', 414, 34, -9, { ...MEGA_FAT, height: 2.4, ...LAUNCH(1.8) }),
+      rail('r6', '11', 'Sky Rail XL', 414, 34, -9, { ...MEGA_FAT, height: 2.4, ...LAUNCH(1.8) }),
       deck('e6', 455, 34, 0, { ...GH_HILL, height: 2.0 }),
-      tube('t3', '11', 'Kink Gap Tube', 459.5, 26, 0, { radius: 0.45, parts: 2, gap: 3, padH: 2.0,
+      tube('t3', '12', 'Kink Gap Tube', 459.5, 26, 0, { radius: 0.45, parts: 2, gap: 3, padH: 2.0,
         profile: [[0, 2.0 + 1.1], [0.45, 2.0 + 1.1], [0.55, 2.0 + 0.8], [1, 2.0 + 0.5]] }),
-      tube('t1', '12', 'A-Frame Tube', 496, 24, 10, { radius: 0.42, profile: [[0, 0.6], [0.5, 1.2], [1, 0.55]] }),
+      tube('t1', '13', 'A-Frame Tube', 496, 24, 10, { radius: 0.42, profile: [[0, 0.6], [0.5, 1.2], [1, 0.55]] }),
       // --- Kicker: je zwei auf einem gemeinsamen Hügel (wie Timberline).
-      // M bleibt, dann grösser: XL und XXL; dazwischen in der Mitte eine Up-Tube
-      // auf dem Hügel, die in die Luft führt (darüber abspringen)
-      kicker('k1', '13', 'Twin Kicker M', 'M', 600, -7, { hillX: 0, hillWiden: 7 }),
-      kicker('k2', '14', 'Twin Kicker M', 'M', 600, 7, { noHill: true }),
-      kicker('k3', '15', 'Twin Kicker XL', 'XL', 745, -8, { hillX: 0, hillWiden: 8 }),
-      tube('t7', '16', 'Up Tube', 733, 12, 0, { radius: 0.36, followGround: true, noStep: true, profile: [[0, 0.5], [1, 1.7]] }),
-      kicker('k4', '17', 'Twin Kicker XL', 'XL', 745, 8, { noHill: true }),
-      kicker('k5', '18', 'Twin Kicker XXL', 'XXL', 895, -9, { hillX: 0, hillWiden: 9 }),
-      tube('t8', '19', 'Up Tube', 883, 12, 0, { radius: 0.36, followGround: true, noStep: true, profile: [[0, 0.5], [1, 1.8]] }),
+      // M, dann grösser: XL und XXL. Auf dem ersten Hügel in der Mitte eine
+      // Up-Tube: beginnt im Boden, steigt über die Auffahrt bis zur Kante (in die Luft)
+      kicker('k1', '14', 'Twin Kicker M', 'M', 600, -7, { hillX: 0, hillWiden: 7 }),
+      tube('t7', '15', 'Up Tube', 578, 22, 0, { radius: 0.36, followGround: true, noStep: true, profile: [[0, -0.25], [0.25, 0.25], [1, 1.4]] }),
+      kicker('k2', '16', 'Twin Kicker M', 'M', 600, 7, { noHill: true }),
+      kicker('k3', '17', 'Twin Kicker XL', 'XL', 745, -8, { hillX: 0, hillWiden: 8 }),
+      kicker('k4', '18', 'Twin Kicker XL', 'XL', 745, 8, { noHill: true }),
+      kicker('k5', '19', 'Twin Kicker XXL', 'XXL', 895, -9, { hillX: 0, hillWiden: 9 }),
       kicker('k6', '20', 'Twin Kicker XXL', 'XXL', 895, 9, { noHill: true }),
-      // --- Finale: Kicker auf eine lange Mega-Rail
-      rail('r13', '21', 'Kicker to Mega Rail', 1060, 34, 0, { ...MEGA_FAT, height: 1.9, ...LAUNCH(1.4) }),
     ],
   },
 ];

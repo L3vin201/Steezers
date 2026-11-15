@@ -1996,7 +1996,8 @@ function jibPieces(f) {
     if (f.bend) {
       // C-Rail: in kurzen Stücken dem Bogen folgen
       const extra = [];
-      for (let i = 1; i < 12; i++) extra.push(t0 + (t1 - t0) * (i / 12));
+      const nb = 12 * Math.max(1, f.waves || 1);   // Schlangen-Rail: mehrere Bögen
+      for (let i = 1; i < nb; i++) extra.push(t0 + (t1 - t0) * (i / nb));
       ts = [...new Set([...ts, ...extra])].sort((a, b) => a - b);
     }
     // Gelände macht eine Kurve (Steilstück, Kicker-Anlauf)? Dann das gerade
@@ -2041,7 +2042,8 @@ function jibPieces(f) {
 
 /** Seitliche Lage des Jibs bei d (mit Bogen: C-Rail) */
 function jibX(f, d) {
-  const bend = f.bend ? f.bend * Math.sin(Math.PI * clamp((d - f.start) / f.length, 0, 1)) : 0;
+  // waves: Schlangen-Rail mit mehreren Bögen (Standard: ein Bogen, C-Rail)
+  const bend = f.bend ? f.bend * Math.sin(Math.PI * (f.waves || 1) * clamp((d - f.start) / f.length, 0, 1)) : 0;
   return centerX(d) + f.x + bend;
 }
 
