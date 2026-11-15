@@ -3538,7 +3538,7 @@ export class Player {
     this._airBrakeK = 1;
     // Kicker, von dem man abspringt (gleiche Spur) – für die Luftbremse
     const cx = this.park.centerX(this.d);
-    this._kickF = LINE.features.find((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
+    this._kickF = LINE.features.find((f) => f.type === 'kicker' && !f.hip && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2) || null;
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.

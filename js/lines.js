@@ -147,7 +147,7 @@ export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
 export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
 // Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
-const PAD_D = 772;   // genug Abstand zur Landung des XXL-Kickers (weiter nach vorne, Wunsch des Besitzers)
+const PAD_D = 690;   // Jib-Garten nach der Spine-Landung (Timberline neu)
 const PAD_H = 2.7;   // etwas tiefer (Wunsch des Besitzers)
 const PAD = { height: PAD_H, width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };   // normale Auffahrt; jeder Jib hat seinen eigenen Step oben auf der Erhöhung
 export const WIDE = { width: 1.4 };
@@ -172,67 +172,74 @@ export const LINES = [
     style: 'Forest run',
     level: 'Medium',
     alt: 2050,
-    desc: 'Forest run at sunrise: long tube and a big kicker, then a tree line splits the run into a fat-rail line and a kicker line, a triple kicker onto a mega box, a drop gap and three huge kickers to the finish.',
-    width: 20,
-    slope: 0.2,
+    desc: 'Forest run at sunrise built into the terrain: jumps sit on natural edges with long landings down the slope. Three lines side by side all the way – long high rails, tubes, step-ups, a hip and a spine, a raised jib garden, the metal ball and three twin-kicker drops to the finish.',
+    // Neu gebaut (Plan des Besitzers): alles im Gelände – Absprünge an
+    // natürlichen Kanten, die Landung ist der lange Steilhang dahinter. Fast
+    // immer drei Sachen nebeneinander (links x -8, Mitte 0, rechts x 8), immer
+    // Gefälle (Tempo und Flow), mehrere kleine Bauminseln zwischen den Spuren.
+    width: 26,
+    slope: 0.22,
     curve: [[30, 620, 0.6], [8, 260, 2.2]],
     sides: 'forest',
     lift: -1,
     finish: 1375,
     end: 1465,
-    // Gefälle: flacher Start, steil für Tempo, steil nach dem ersten Kicker,
-    // langer flacherer Mittelteil (zwei Wege), Drop hinter den Doppel-Kickern
-    steeps: [[6, 16, 0.08, 4], [20, 62, 0.42, 8], [118, 152, 0.36, 8], [246, 270, 0.42, 6], [282, 590, 0.12, 12],
-      [590, 618, 0.62, 3], [620, 650, 0.42, 6], [853, 935, 0.62, 2], [1048, 1082, 0.42, 6], [1188, 1222, 0.42, 6]],
-    // breit, wo zwei Wege nebeneinander liegen
-    wide: [[290, 600, 21, 18], [740, 822, 15, 12], [818, 880, 15, 12]],
-    // Baumreihe in der Mitte: links Rail-Line, rechts Kicker-Line
-    islands: Array.from({ length: 38 }, (_, i) => ({ d: 316 + i * 7, x: 0, r: i === 0 || i === 37 ? 4.6 : 4 })),
+    // Start steil für Tempo; die Drops entstehen an den Gelände-Kickern (lange
+    // steile Landungen); flaches Stück oben an der Kante bei der Metallkugel
+    steeps: [[6, 16, 0.08, 4], [20, 62, 0.4, 8], [834, 847, 0.12, 3]],
+    wide: [[250, 360, 17, 14], [930, 1345, 15, 15]],
+    islands: [
+      // zwischen den Spuren, kleine Inseln (r = Radius)
+      ...[100, 122, 212, 236, 352, 376, 486, 510, 534].flatMap((d) => [{ d, x: -4.2, r: 1.7 }, { d, x: 4.2, r: 1.7 }]),
+      ...[945, 1075, 1205].map((d) => ({ d, x: 0, r: 2 })),
+    ],
     features: [
-      // --- 1: Start, steil, lange Tube, grosser Kicker
-      tube('t1', '01', 'Long Tube', 70, 42, 0, { radius: 0.42, height: 0.85 }),
-      kicker('k1', '02', 'Big Kicker', 'L', 180),
-      // --- 2: links fette Rails in einer Linie; Transfers: von A (höher) über 3 m Lücke auf B (tiefer, ohne Absprung)
-      rail('r1', '03', 'Mega Rail', 310, 24, -11, MEGA_FAT),
-      rail('r2', '04', 'Transfer A', 360, 12, -11, { ...MEGA_FAT, height: 1.1 }),
-      rail('r3', '05', 'Transfer B', 375, 14, -11, { ...MEGA_FAT, height: 0.75, noStep: true }),
-      rail('r6', '06', 'Kinked Mega Rail', 420, 20, -11, { ...MEGA_FAT, profile: KINK_DOWN }),
-      rail('r7', '07', 'Transfer A', 470, 12, -11, { ...MEGA_FAT, height: 1.1 }),
-      rail('r8', '08', 'Transfer B', 485, 14, -11, { ...MEGA_FAT, height: 0.75, noStep: true }),
-      rail('r9', '09', 'Down Rail', 530, 18, -11, { ...MEGA_FAT, height: 1.2, drop: 0.6 }),
-      // --- 2: rechts Kicker-Line
-      kicker('k2', '10', 'Kicker M', 'M', 330, 12.5),
-      kicker('k3', '11', 'Kicker L', 'L', 410, 12.5),
-      kicker('k4', '12', 'Kicker L', 'L', 490, 12.5),
-      // Absprung auf eine fette Rail, die nach oben geht; dahinter steil runter (vom Rail-Ende abspringen)
-      // weiter links (8.5 statt 12.5): sonst springt man fast neben die Piste
-      rail('r10', '13', 'Up Rail Drop', 565, 22, 8.5, { ...MEGA_FAT, friction: 0.5, ...LAUNCH(0.8), profile: [[0, 0.75], [1, 2.6]] }),
-      // --- 3: zusammen: XXL, dann drei grosse Jibs, jeder auf einer eigenen
-      // gekanteten Erhöhung, dazwischen Gassen zum Durchfahren (Plan des Besitzers)
-      kicker('k6', '14', 'XXL Kicker', 'XXL', 670),
-      // Jeder Jib hat seinen eigenen Step-Absprung oben auf der Erhöhung (wie bei der Doppel-Rail in Glasshouse)
-      // links: Tube: flach, Knick mit Lücke, dann runter (bleibt über der Erhöhung)
+      // --- 1 Einstieg: lange hohe Rail | kleiner Gelände-Kicker in den ersten Drop | lange Tube
+      rail('r1', '01', 'Long Rail', 85, 42, -8, { height: 1.2 }),
+      kicker('k1', '02', 'Drop Kicker', 'S', 152, 0, { terrain: true }),
+      tube('t1', '03', 'Long Tube', 85, 42, 8, { radius: 0.42, height: 0.95 }),
+      // --- 2 Kante: Kicker auf Mega-Rail | Gelände-Kicker | Hip zum Waldrand
+      rail('r2', '04', 'Kicker to Mega Rail', 255, 34, -8, { ...MEGA_FAT, height: 1.9, ...LAUNCH(1.4) }),
+      kicker('k2', '05', 'Edge Kicker', 'M', 292, -1, { terrain: true }),
+      kicker('k3', '06', 'Hip', 'M', 285, 7, { hip: 12 }),   // springt Richtung Waldrand
+      // --- 3 Bauminseln: Rail-Line | Step-up | Tube-Line
+      rail('r3', '07', 'Down Rail', 352, 24, -8, { ...MEGA_FAT, height: 1.3, drop: 0.6 }),
+      rail('r4', '08', 'Down Flat Down', 392, 30, -8, { ...FAT, profile: DOWN_FLAT_DOWN }),
+      rail('r5', '09', 'Long Kink Rail', 440, 36, -8, { ...MEGA_FAT, profile: KINK_DOWN }),
+      rail('r6', '10', 'Transfer A', 494, 14, -8, { ...MEGA_FAT, height: 1.2 }),
+      rail('r7', '11', 'Transfer B', 510, 16, -8, { ...MEGA_FAT, height: 0.8, noStep: true }),
+      kicker('k4', '12', 'Step-up', 'M', 410, 0, { stepUp: true }),
+      tube('t2', '13', 'Down Tube', 360, 26, 8, { radius: 0.42, height: 1.1, drop: 0.5 }),
+      tube('t3', '14', 'Tube Transfer A', 410, 14, 8, { radius: 0.42, height: 1.2 }),
+      tube('t4', '15', 'Tube Transfer B', 426, 18, 8, { radius: 0.42, height: 0.8, noStep: true }),
+      tube('t5', '16', 'Long Tube', 470, 36, 8, { radius: 0.42, height: 1.0 }),
+      // --- 4 zweite Kante: Sprung auf einen Hügel mit Rail | Spine | Kicker auf Tube
+      kicker('k5', '17', 'Step-up Rail', 'S', 575, -8, { stepUp: { deck: 22, up: 0.5 } }),
+      rail('r8', '18', 'Hill Rail', 582, 19, -8, { ...MEGA_FAT, height: 0.8, followGround: true, noStep: true }),
+      kicker('k6', '19', 'Spine', 'L', 598, 0, { spine: true }),
+      tube('t6', '20', 'Kicker to Tube', 580, 30, 8, { radius: 0.42, height: 1.6, ...LAUNCH(1.2) }),
+      // --- 5 Jib-Garten: drei grosse Jibs, jeder auf einer eigenen gekanteten Erhöhung
       deck('p1', PAD_D, 34, -8.5, PAD),
-      tube('t2', '15', 'Kink Gap Tube', PAD_D + 4.5, 27, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H,
+      tube('t7', '21', 'Kink Gap Tube', PAD_D + 4.5, 27, -8.5, { radius: 0.45, parts: 2, gap: 3, padH: PAD_H,
         profile: [[0, PAD_H + 1.25], [0.448, PAD_H + 1.25], [0.552, PAD_H + 0.95], [1, PAD_H + 0.55]] }),
-      // Mitte: Regenbogen-Rail, ganz auf der Erhöhung
       deck('p2', PAD_D, 31, 0, PAD),
-      rail('r11', '16', 'Rainbow Rail', PAD_D + 4.5, 24, 0, { ...MEGA_FAT, padH: PAD_H,
+      rail('r9', '22', 'Rainbow Rail', PAD_D + 4.5, 24, 0, { ...MEGA_FAT, padH: PAD_H,
         profile: [[0, PAD_H + 1.0], [0.15, PAD_H + 1.45], [0.3, PAD_H + 1.78], [0.5, PAD_H + 1.92], [0.7, PAD_H + 1.78], [0.85, PAD_H + 1.45], [1, PAD_H + 1.0]] }),
-      // rechts: Rail mit Lücke, das zweite Stück liegt tiefer (beide auf der Erhöhung)
       deck('p3', PAD_D, 34, 8.5, PAD),
-      rail('r12', '17', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
+      rail('r10', '23', 'Gap Rail', PAD_D + 4.5, 27, 8.5, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
         profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
-      // --- 4: zwei Kicker auf EINEM Hügel (Plan des Besitzers), dazwischen eine
-      // Tube, die nach oben geht, dahinter eine grosse Metallkugel zum
-      // Drüberspringen (fest, kein Einrasten); dann drei riesige Kicker
-      kicker('k7', '18', 'Drop Kicker', 'M', 850, -7, { hillX: 0, hillWiden: 7 }),
-      kicker('k8', '19', 'Drop Kicker', 'M', 850, 7, { noHill: true }),
-      tube('t3', '20', 'Up Tube', 836, 14, 0, { radius: 0.36, profile: [[0, 0.6], [1, 3.4]] }),   // steil nach oben (Wunsch des Besitzers)
-      { id: 'b1', type: 'ball', num: '21', name: 'Metal Ball', d: 860, start: 858, length: 4, x: 0, radius: 1.9, sink: 0.5 },   // gross (Wunsch des Besitzers)
-      kicker('k9', '22', 'Mega Kicker', 'MEGA', 960),
-      kicker('k10', '23', 'Mega Kicker', 'MEGA', 1100),
-      kicker('k11', '24', 'Mega Kicker', 'MEGA', 1240),
+      // --- 6 Kante mit der Metallkugel: Drop-Kicker | Up-Tube und Kugel | Drop-Kicker
+      kicker('k7', '24', 'Drop Kicker', 'S', 848, -8, { terrain: true }),
+      tube('t8', '25', 'Up Tube', 820, 14, 0, { radius: 0.36, profile: [[0, 0.6], [1, 3.4]] }),
+      { id: 'b1', type: 'ball', num: '26', name: 'Metal Ball', d: 841, start: 839, length: 4, x: 0, radius: 1.9, sink: 0.5 },
+      kicker('k8', '27', 'Drop Kicker', 'M', 848, 8, { terrain: true }),
+      // --- 7 Finale: drei Kanten mit je zwei Gelände-Kickern (klein und gross)
+      kicker('k9', '28', 'Twin Kicker', 'M', 990, -5, { terrain: true }),
+      kicker('k10', '29', 'Twin Kicker', 'L', 990, 5, { terrain: true }),
+      kicker('k11', '30', 'Twin Kicker', 'L', 1120, -5, { terrain: true }),
+      kicker('k12', '31', 'Twin Kicker', 'XL', 1120, 5, { terrain: true }),
+      kicker('k13', '32', 'Twin Kicker', 'XL', 1250, -5, { terrain: true }),
+      kicker('k14', '33', 'Twin Kicker', 'MEGA', 1250, 5, { terrain: true }),
     ],
   },
   {
