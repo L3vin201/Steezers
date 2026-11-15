@@ -340,7 +340,8 @@ class AudioEngine {
     const amp = 0.45 + Math.min(1, v / 12) * 0.4;
     const rate = 0.85 + Math.min(1, v / 14) * 0.3;
     for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindBox'], ['tube', 'grindTube']]) {
-      L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, 0.03);
+      // runter von der Rail: sehr schnell aus (nichts darf weiterlaufen)
+      L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, state.rail === kind ? 0.03 : 0.012);
       L[name].src.playbackRate.setTargetAtTime(rate, t, 0.1);
     }
     // Umgebung: Publikum im Zielbereich, Liftkabel in der Nähe
@@ -349,8 +350,7 @@ class AudioEngine {
 
     // --- Einsätze, die aus dem Zustand entstehen ---
     const P = this._prev;
-    // Griff an den Ski: kurzer Klaps, sobald ein Grab beginnt
-    if (state.air && state.grab && state.grab !== P.grab) this._playBuf('grab', 0.5);
+    // Grab: kein eigener Sound mehr (klang wie Stöcke, Wunsch des Besitzers)
     P.grab = state.air ? state.grab : null;
     // Abbremsen: die Kante greift, ein Schwall Schnee
     const br = Math.max(state.brake || 0, skid);
@@ -374,6 +374,7 @@ class AudioEngine {
   /** Sturz: Aufprall, danach klappern Ski und Stöcke */
   crash() {
     if (!this._live()) return;
+    this._cutGrind();
     if (!this._playBuf('crash', 0.9)) { this.play('crash'); return; }
     this._playBuf('gear', 0.45, 1, null, false, 0.09 + Math.random() * 0.08);
   }
@@ -412,11 +413,11 @@ class AudioEngine {
       // Wind am Helm: tiefes, böiges Rauschen (kein Pfeifen) und ein breites,
       // helles Rauschen, das mit dem Tempo dazukommt
       const lowGain = (v * v * 0.34 + air * v * 0.1) * g;
-      const highGain = (Math.pow(v, 2.2) * 0.2 + air * (0.04 + v * 0.08) + whoosh * (0.16 + side * 0.07)) * g;
+      const highGain = (Math.pow(v, 2.2) * 0.2 + air * (0.04 + v * 0.08) + whoosh * (0.05 + side * 0.025)) * g;
       W.lowG.gain.setTargetAtTime(lowGain, t, 0.08);
       W.highG.gain.setTargetAtTime(highGain, t, 0.05);
       W.low.frequency.setTargetAtTime(160 + v * 220 + W.gust * 70, t, 0.1);
-      W.high.frequency.setTargetAtTime(900 + v * 1500 + air * 300 + whoosh * 800 + W.gust * 300, t, 0.06);
+      W.high.frequency.setTargetAtTime(900 + v * 1500 + air * 300 + whoosh * 350 + W.gust * 300, t, 0.06);
       W.high.Q.setTargetAtTime(0.45 + v * 0.25, t, 0.2);
     });
   }
@@ -468,9 +469,22 @@ class AudioEngine {
     }
   }
 
+  /** Grind-Schleifen sofort stumm (beim Verlassen der Rail) */
+  _cutGrind() {
+    if (!this.loopGains) return;
+    const t = this.ctx.currentTime;
+    for (const n of ['grindRail', 'grindBox', 'grindTube']) {
+      const g = this.loopGains[n].g.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0, t + 0.02);
+    }
+  }
+
   /** Absprung von der Rail: kurzes Abklacken, beim Stahl ein Nachklingen */
   railOff(kind) {
     if (!this._live()) return;
+    this._cutGrind();
     if (this.buffers) {
       this._playBuf('pop', 0.45);
       if (kind === 'rail') this._playBuf('hitRail', 0.18, 1.1);
