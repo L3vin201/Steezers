@@ -4578,8 +4578,10 @@ export class Player {
         if (tl > 1e-3) { tx *= h0 / tl; tz *= h0 / tl; } else { tx = this.vel.x; tz = this.vel.z; }
         this.vel.x = tx; this.vel.z = tz;
         this.vel.y = Math.min(6, Math.max(this.vel.y - ny * vn, 3.2));   // kleiner Zusatz-Sprung
-        if (!this._bonkT || this.airTime - this._bonkT > 0.4) this.events.push({ type: 'bonk' });
-        this._bonkT = this.airTime;
+        // Sound/Wackeln nur einmal pro Berührung (nicht bei jedem Schritt)
+        const now = performance.now();
+        if (!(now - (this._bonkAt || -1e9) < 500)) this.events.push({ type: 'bonk' });
+        this._bonkAt = now;
       }
       if (this.state === 'ground') this._takeoff(false);
     }
