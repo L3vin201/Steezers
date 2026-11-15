@@ -233,13 +233,14 @@ export const LINES = [
       tube('t8', '25', 'Up Tube', 820, 14, 0, { radius: 0.36, profile: [[0, 0.6], [1, 3.4]] }),
       { id: 'b1', type: 'ball', num: '26', name: 'Metal Ball', d: 841, start: 839, length: 4, x: 0, radius: 1.9, sink: 0.5 },
       kicker('k8', '27', 'Drop Kicker', 'M', 848, 8, { terrain: true }),
-      // --- 7 Finale: drei Kanten mit je zwei Gelände-Kickern (klein und gross)
-      kicker('k9', '28', 'Twin Kicker', 'M', 990, -5, { terrain: true }),
-      kicker('k10', '29', 'Twin Kicker', 'L', 990, 5, { terrain: true }),
-      kicker('k11', '30', 'Twin Kicker', 'L', 1120, -5, { terrain: true }),
-      kicker('k12', '31', 'Twin Kicker', 'XL', 1120, 5, { terrain: true }),
-      kicker('k13', '32', 'Twin Kicker', 'XL', 1250, -5, { terrain: true }),
-      kicker('k14', '33', 'Twin Kicker', 'MEGA', 1250, 5, { terrain: true }),
+      // --- 7 Finale: drei Kanten mit je zwei Gelände-Kickern (klein und gross),
+      // weit auseinander (Wunsch des Besitzers), dazwischen eine Bauminsel
+      kicker('k9', '28', 'Twin Kicker', 'M', 990, -7.5, { terrain: true }),
+      kicker('k10', '29', 'Twin Kicker', 'L', 990, 7.5, { terrain: true }),
+      kicker('k11', '30', 'Twin Kicker', 'L', 1120, -7.5, { terrain: true }),
+      kicker('k12', '31', 'Twin Kicker', 'XL', 1120, 7.5, { terrain: true }),
+      kicker('k13', '32', 'Twin Kicker', 'XL', 1250, -7.5, { terrain: true }),
+      kicker('k14', '33', 'Twin Kicker', 'MEGA', 1250, 7.5, { terrain: true }),
     ],
   },
   {
