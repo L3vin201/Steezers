@@ -216,14 +216,16 @@ export const OUTFIT_OPTIONS = {
 
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
+// Start-Outfit für neue Spieler (Wunsch des Besitzers): klassisch baggy –
+// schwarze Jacke (einfarbig), weisse Hose
 const DEFAULT = {
   skin: 'fair',
-  jacket: 'bone',
-  pants: 'charcoal',
-  jacketPrint: 'solid',
+  jacket: 'ink',
+  pants: 'snow',
+  jacketPrint: 'mono',
   pantsPrint: 'solid',
-  jacketCut: 'normal',
-  pantsCut: 'normal',
+  jacketCut: 'baggy',
+  pantsCut: 'baggy',
   headwear: 'helmet-ink',
   goggles: 'gold',
   gaiter: 'ink',
@@ -241,6 +243,11 @@ function migrate(raw) {
   const o = { ...(raw || {}) };
   if (o.jacketPrint === 'baggy') { o.jacketPrint = 'mono'; if (!o.jacketCut) o.jacketCut = 'baggy'; }
   if (o.pantsPrint === 'baggy') { o.pantsPrint = 'solid'; if (!o.pantsCut) o.pantsCut = 'baggy'; }
+  // Outfit von vor dem Schnitt-Schalter: normaler Schnitt (nicht der neue Standard)
+  if (Object.keys(raw || {}).length) {
+    if (!o.jacketCut) o.jacketCut = 'normal';
+    if (!o.pantsCut) o.pantsCut = 'normal';
+  }
   return o;
 }
 
