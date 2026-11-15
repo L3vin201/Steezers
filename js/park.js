@@ -194,7 +194,8 @@ function slopeAt(d) {
       } else {
         s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
       }
-    } else {
+    } else if (!f.keepSlope) {
+      // Jibs: Gelände darum herum ruhig (ausser keepSlope: z. B. Tube in einer Landung)
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
     }
   }
