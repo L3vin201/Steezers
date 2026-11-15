@@ -483,7 +483,7 @@ export function sfxJobs(sr) {
     for (let i = 0; i < exc.length; i += 40 + Math.floor(D.r() * 220)) exc[i] = (D.r() - 0.5) * (0.4 + D.r());
     const f0 = 410;
     const ring = D.norm(D.modal(exc, PIPE.slice(0, 5).map((m, k) => [f0 * m * (1 + (D.r() - 0.5) * 0.01), 0.045 / (1 + k * 0.4), (1 + k * 0.5) / (1 + k * 0.25)])));
-    D.add(x, ring, 0.28);
+    D.add(x, ring, 0.45);   // Stahl klingt hörbar mit (klar anders als Schnee)
     // Ski vibriert auf dem Rohr: leises, tiefes Rumpeln
     D.add(x, D.norm(D.lp2(D.noiseEnv(L, 0.001, 99), 160)), 0.2);
     return D.finish(D.loopify(x), 0.7, 0);
