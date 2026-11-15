@@ -473,7 +473,8 @@ export class Game {
       deep,
       butter: B ? Math.min(1, B.press || 0) : 0,
       grab: player.state === 'air' ? player.grab : null,
-      rail: player.state === 'rail' ? player.rail.kind : null,
+      // Pop auf der Rail (railHopY): in der Luft kein Grind, erst beim Aufsetzen wieder
+      rail: player.state === 'rail' && !(player.railHopY > 0.02) ? player.rail.kind : null,
       air: player.state === 'air',
       spin: player.state === 'air' ? player.spinVel : 0,
       flip: player.state === 'air' ? player.flipVel : 0,
