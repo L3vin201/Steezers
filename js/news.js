@@ -44,6 +44,18 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-15-glasshouse',
+    date: '2026-11-15',
+    title: 'New park: Glasshouse',
+    text: 'A giant indoor ski hall with a glass roof – our first indoor park.',
+    new: [
+      'Long jibs in a zigzag – ride one line through the whole hall or pick your feature',
+      'Sky rails, a snake rail and a gap tube – each with its own kicker',
+      'Jump onto the metal ball, mega rainbow on the big hill',
+      'Twin kickers M, XL and XXL – with an up tube on the first hill',
+    ],
+  },
+  {
     id: 'u-2026-11-15-replay-cams',
     date: '2026-11-15',
     title: 'Replay: new cameras & sharper export',
@@ -265,6 +277,12 @@ export const UPDATES = [
 ];
 
 export const FIXES = [
+  {
+    date: '2026-11-15',
+    items: [
+      'Riding sideways into the wall of a platform or kicker no longer teleports you on top',
+    ],
+  },
   {
     date: '2026-11-14',
     items: [

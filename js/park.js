@@ -1996,7 +1996,8 @@ function jibPieces(f) {
     if (f.bend) {
       // C-Rail: in kurzen Stücken dem Bogen folgen
       const extra = [];
-      for (let i = 1; i < 12; i++) extra.push(t0 + (t1 - t0) * (i / 12));
+      const nb = 12 * Math.max(1, f.waves || 1);   // Schlangen-Rail: mehrere Bögen
+      for (let i = 1; i < nb; i++) extra.push(t0 + (t1 - t0) * (i / nb));
       ts = [...new Set([...ts, ...extra])].sort((a, b) => a - b);
     }
     // Gelände macht eine Kurve (Steilstück, Kicker-Anlauf)? Dann das gerade
@@ -2041,7 +2042,16 @@ function jibPieces(f) {
 
 /** Seitliche Lage des Jibs bei d (mit Bogen: C-Rail) */
 function jibX(f, d) {
-  const bend = f.bend ? f.bend * Math.sin(Math.PI * clamp((d - f.start) / f.length, 0, 1)) : 0;
+  // waves: Schlangen-Rail mit mehreren Bögen (Standard: ein Bogen, C-Rail)
+  // lead: die ersten Meter gerade (dort landet man vom Absprung), dann die Bögen
+  const lead = f.lead || 0;
+  const tb = clamp((d - f.start - lead) / (f.length - lead), 0, 1);
+  let bend = f.bend ? f.bend * Math.sin(Math.PI * (f.waves || 1) * tb) : 0;
+  // straightEnd: letzter Bogen läuft weich aus, die Rail endet gerade (nicht schräg);
+  // straightStart: beginnt gerade (vom Absprung trifft man sie sonst nicht)
+  const ease = (k) => k * k * (3 - 2 * k);
+  if (f.bend && f.straightEnd) bend *= 1 - ease(clamp((tb - 0.82) / 0.18, 0, 1));
+  if (f.bend && f.straightStart) bend *= ease(clamp(tb / 0.15, 0, 1));
   return centerX(d) + f.x + bend;
 }
 
