@@ -189,6 +189,13 @@ const SCENES = {
     seq: [[+(process.env.GT || 2.6), C()], [+(process.env.GD || 1.0), C({ grab: process.env.GRAB || 'mute' })], [2.0, C()]],
     shots: (process.env.SHOTS || '').split(',').filter(Boolean).flatMap((t) => ['f34', 'side', 'back', 'front'].map((c) => [+t, c])),
   },
+  // Seitlich in die Wand einer Erhöhung fahren (darf nicht hochteleportieren):
+  // WD/WL = Start, WS = Lenken (+ rechts)
+  wall: {
+    start: { d: +(process.env.WD || 108), speed: 8, lane: +(process.env.WL || -20) },
+    seq: [[2.2, C({ steer: +(process.env.WS || 1) })], [1.0, C()]],
+    shots: [0.6, 1.0, 1.4, 1.8].map((t) => [t, 'back']),
+  },
   // Spin-Style: 360 ohne Grab (Kopf, Ski, Arme in der Drehung), dann Landung vorbereiten
   spinstyle: {
     start: { d: 1120, speed: 15, lane: 7.5 },
