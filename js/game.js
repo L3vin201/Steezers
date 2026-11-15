@@ -473,12 +473,15 @@ export class Game {
       deep,
       butter: B ? Math.min(1, B.press || 0) : 0,
       grab: player.state === 'air' ? player.grab : null,
-      rail: player.state === 'rail' ? player.rail.kind : null,
+      // Pop auf der Rail (railHopY): in der Luft kein Grind, erst beim Aufsetzen wieder
+      rail: player.state === 'rail' && !(player.railHopY > 0.02) ? player.rail.kind : null,
       air: player.state === 'air',
       spin: player.state === 'air' ? player.spinVel : 0,
       flip: player.state === 'air' ? player.flipVel : 0,
       crowd,
       lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
+      pole: player.poling && ground ? player.poleT : -1,
+      space: LINE.hall ? 'hall' : LINE.sides === 'forest' ? 'forest' : 'open',
     };
   }
 
@@ -554,6 +557,10 @@ export class Game {
         break;
       case 'railSwap':
         audio.swap(e.kind);
+        break;
+      case 'bonk':
+        audio.bonk(this.player.speed);
+        this.chase.shake(0.2);
         break;
       case 'crashOver':
         // Kurz abblenden, dann am letzten Feature neu

@@ -50,9 +50,15 @@ const SCENES = {
   finish: { start: { finish: 120, speed: 14, lane: 0 }, seq: [[12, C()]] },
   // Sessellift nach oben
   lift: { lift: true, seq: [[10, C()]] },
+  // Pop auf der Rail (Leertaste kurz): in der Luft darf kein Grind laufen
+  railpop: { start: { d: 345, speed: 9, lane: -11 }, seq: [[1.4, C()], [0.35, C({ jump: true })], [2.5, C()]] },
+  // Bonk über die Metallkugel (Timberline)
+  bonk: { start: { d: 851, speed: 12, lane: 0 }, seq: [[3.5, C()]] },
+  // Rail in der Skihalle (Glasshouse, mit LINE=glasshouse): Hall
+  hall: { start: { d: 88, speed: 10, lane: -11 }, seq: [[6, C()]] },
 };
 
-const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'railswap', 'butter', 'deep', 'crash', 'finish', 'lift'];
+const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'railswap', 'butter', 'deep', 'crash', 'finish', 'lift', 'bonk'];
 
 (async () => {
   const list = which === 'all' ? ORDER : which.split(',');
