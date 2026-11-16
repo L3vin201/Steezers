@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -4920,16 +4920,17 @@ export class Player {
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
       // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
       // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
-      if (this.switch) {
+      if (this.switch && !this.rig.isBoard) {
         target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
         target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
-      // Snowboard (normal, nicht switch): locker wie switch, nicht tief in den Knien (Wunsch des Besitzers)
-      if (this.rig.isBoard && !this.switch) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
-        target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
+      // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
+      // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
+      if (this.rig.isBoard) {
+        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.lean = 0.14 + (tuck ? 0.08 : 0) + ch * 0.45;
       }
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
@@ -5280,6 +5281,8 @@ export class Player {
     this._tidyPoles(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
+    // Snowboard: Kopf schaut immer in Fahrtrichtung – normal zur Nose, switch zum Tail
+    if (rig.isBoard && !rig.boardHeld) lookBack = boardLook(rig, this.switch);
     // Kopf schaut in die Kurve voraus
     if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
     // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)

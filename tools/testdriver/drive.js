@@ -252,6 +252,12 @@ const SCENES = {
     seq: [[0.6, C()], [1.6, C({ pitch: 1 })]],
     shots: [[0.4, 'side'], [1.6, 'side'], [1.6, 'front']],
   },
+  // 180 und danach switch weiterfahren (Haltung und Blick switch)
+  switch180: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true, steer: 1 })], [0.25, C({ steer: 1 })], [2.6, C()]],
+    shots: [[2.2, 'side'], [2.2, 'chase'], [5.0, 'side'], [5.0, 'chase']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },

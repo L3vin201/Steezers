@@ -308,3 +308,8 @@ export function boardPushPose(t, target) {
   target.rsx = 0.15 - c * 0.35; target.rsz = 0.45; target.rel = 0.4;
   target.poleOff = 0;
 }
+
+/** Kopf in Fahrtrichtung: normal zur Nose, switch zum Tail (Kopfdrehung in rad) */
+export function boardLook(rig, isSwitch) {
+  return (rig.goofy ? -1 : 1) * (isSwitch ? -1 : 1) * 0.95;
+}
