@@ -4867,7 +4867,8 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    ========================================================================== */
 @media (max-height: 500px) and (orientation: landscape) {
   /* nur noch ein Menü-Knopf: das alte Handy-Menü (Leiste zum Aufklappen) ist im Seitenmenü */
-  #mnav { display: none !important; }
+  /* auf Home gibt es den ☰-Knopf oben rechts, auf allen anderen Seiten den Menü-Knopf */
+  .ui:has(.screen--main:not([hidden])) #mnav, .ui.is-playing #mnav, .ui.is-paused #mnav { display: none !important; }
   .side__grid--mobile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .side__grid--mobile .side__tile:last-child { grid-column: 1 / -1; }
   .crew-btn { top: calc(10px + env(safe-area-inset-top)) !important; width: 40px !important; height: 40px !important; }
@@ -4939,4 +4940,13 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .side__link b, .side__tile b { font-size: .98rem !important; }
   .side__tile { display: flex !important; align-items: center !important; gap: 10px !important; border-radius: 7px !important; }
   .side__tile svg { padding: 0 !important; background: none !important; width: 18px !important; height: 18px !important; }
+}
+
+/* Handy: Menü-Knopf auf den anderen Seiten im gleichen Stil wie die Knöpfe auf Home */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mnav { top: calc(10px + env(safe-area-inset-top)) !important; right: calc(12px + env(safe-area-inset-right)) !important; width: 40px !important; height: 40px !important;
+    border-radius: 8px !important; background: #0e1118 !important; border: 0 !important; box-shadow: 0 6px 16px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .1) !important; }
+  .ui.is-nav-open .dock { display: none !important; }
+  .ui:has(.screen--main:not([hidden])) .side__link--home { display: none; }
+  .ui:not(:has(.screen--main:not([hidden]))) .side__nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
