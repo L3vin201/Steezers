@@ -24,6 +24,7 @@ import { auth } from './auth.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
+import { initSideMenu } from './side-menu.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
@@ -1029,6 +1030,7 @@ async function boot() {
   };
   soundtrack.subscribe(() => showNow());
   initMusicUI();
+  initSideMenu();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {
