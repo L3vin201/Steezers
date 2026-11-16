@@ -4375,8 +4375,8 @@ export class Player {
     this.railOrient += Math.sign(diff) * Math.min(Math.abs(diff), T.railTurnRate * dt);
     info.turned = Math.round(this._railSpun / Q);
 
-    // W/S halten: Nose-/Tail-Press
-    const pressIn = c.pitch > 0.3 ? 1 : c.pitch < -0.3 ? -1 : 0;
+    // W/S auf Rails, Tubes und Boxen: nichts (Wunsch des Besitzers – kein Nose-/Tail-Press mehr)
+    const pressIn = 0;
     this.railPress = damp(this.railPress, pressIn, 10, dt);
     if (pressIn > 0) info.nose += dt;
     if (pressIn < 0) info.tail += dt;
