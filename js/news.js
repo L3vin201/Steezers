@@ -15,6 +15,13 @@ export const RELEASE_AT = '2026-11-28T17:00:00Z';
 
 export const ANNOUNCEMENTS = [
   {
+    id: 'snowboard',
+    date: '2026-11-28',
+    tag: 'New',
+    title: 'Snowboard is here!',
+    text: 'Switch between skis and snowboard in the Locker (Gear), choose Regular or Goofy. Same speed, same jumps, same points – only the tricks get snowboard names: Indy, Melon, Method, Stalefish, Frontside/Backside spins. Plus a cleaner Locker with tabs and 3 outfit slots.',
+  },
+  {
     id: 'shop-open',
     date: '2026-11-13',
     tag: 'New',
