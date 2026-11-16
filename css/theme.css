@@ -4950,3 +4950,9 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .ui:has(.screen--main:not([hidden])) .side__link--home { display: none; }
   .ui:not(:has(.screen--main:not([hidden]))) .side__nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+/* Hotfix: "Go to" (Seiten der unteren Leiste) nur im Handy-Design, am PC nicht */
+.side__nav.side__only-m, .side__label.side__only-m { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .side__nav.side__only-m { display: grid; }
+  .side__label.side__only-m { display: block; }
+}
