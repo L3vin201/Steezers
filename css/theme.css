@@ -4238,6 +4238,5 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .mus-panel .mus__ctrl { padding: 0 16px 8px; }
 .mus-panel .mus__play, .mus-panel .mus__next { width: 34px; height: 34px; }
 .mus-panel .mus__hint { padding: 2px 16px 12px; }
-=======
 /* Knöpfe oben rechts (Friends, Account): eckig mit kleinen Rundungen wie der Rest */
 .crew-btn { border-radius: 8px !important; }
