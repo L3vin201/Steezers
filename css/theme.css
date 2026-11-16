@@ -4229,3 +4229,13 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 /* Knöpfe oben rechts (Musik, Friends, Account): eckig mit kleinen Rundungen wie der Rest */
 .crew-btn { border-radius: 8px !important; }
 .mus-hud { border-radius: 8px; }
+
+/* Musik-Popup klein (Wunsch des Besitzers): nur jetzt läuft + Steuerung */
+.mus-panel { width: min(270px, calc(100vw - 2 * var(--gutter))) !important; }
+.mus-panel .crew-panel__head { padding: 12px 12px 4px 16px; }
+.mus-panel .crew-panel__title { font-size: 1.3rem; }
+.mus-panel .mus__now { padding: 2px 16px 10px; }
+.mus-panel .mus__title { font-size: 1.05rem; }
+.mus-panel .mus__ctrl { padding: 0 16px 8px; }
+.mus-panel .mus__play, .mus-panel .mus__next { width: 34px; height: 34px; }
+.mus-panel .mus__hint { padding: 2px 16px 12px; }
