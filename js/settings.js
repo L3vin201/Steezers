@@ -20,16 +20,23 @@ const DEFAULTS = {
 
 // Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)
 export const SETTINGS_SCHEMA = [
-  { key: 'master', label: 'Master volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
-  { key: 'sfx', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'master', cat: 'audio', desc: 'Overall loudness of the game', label: 'Master volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'sfx', cat: 'audio', desc: 'Snow, landings, rails and menu sounds', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   {
-    key: 'quality', label: 'Graphics', type: 'choice',
+    key: 'quality', cat: 'graphics', desc: 'Performance runs smoother on older phones and laptops', label: 'Graphics', type: 'choice',
     options: [['low', 'Performance'], ['mid', 'Balanced'], ['high', 'Quality']],
   },
-  { key: 'camDistance', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
-  { key: 'camAngle', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
-  { key: 'mouseSens', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
-  { key: 'showFps', label: 'FPS counter', type: 'toggle' },
+  { key: 'camDistance', cat: 'camera', desc: 'How far the camera follows behind you', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
+  { key: 'camAngle', cat: 'camera', desc: 'Look down on the run or more from behind', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
+  { key: 'mouseSens', cat: 'camera', desc: 'Speed when you look around with the right mouse button', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
+  { key: 'showFps', cat: 'graphics', desc: 'Show frames per second while riding', label: 'FPS counter', type: 'toggle' },
+];
+
+// Kategorien der Einstellungsseite (Reihenfolge = Anzeige)
+export const SETTINGS_CATS = [
+  { id: 'audio', label: 'Audio', sub: 'Volume', icon: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' },
+  { id: 'graphics', label: 'Graphics', sub: 'Quality · FPS', icon: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8M12 17v3"/>' },
+  { id: 'camera', label: 'Camera & mouse', sub: 'Distance · angle', icon: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' },
 ];
 
 // Grafikstufen – wirken auf Pixel Ratio, Schatten, Partikel, Bäume

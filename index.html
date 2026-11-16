@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126w"></script>
+  <script src="js/domain.js?v=20261126x"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126w">
-  <link rel="stylesheet" href="css/hud.css?v=20261126w">
-  <link rel="stylesheet" href="css/theme.css?v=20261126w">
+  <link rel="stylesheet" href="css/menu.css?v=20261126x">
+  <link rel="stylesheet" href="css/hud.css?v=20261126x">
+  <link rel="stylesheet" href="css/theme.css?v=20261126x">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -718,29 +718,38 @@
     </section>
 
     <!-- ============ SETTINGS ============ -->
-    <section class="screen screen--sub" data-screen="settings" aria-label="Settings" data-mark="Settings" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Settings</span></h2>
-      <div class="panel panel--sub">
-        <div class="rows" id="settings-rows"></div>
-        <footer class="panel__foot mono">
-          <span><b>↑↓</b> Select</span><span><b>←→</b> Change</span><span><b>Esc</b> Back</span>
-        </footer>
+    <section class="screen screen--sub screen--settings sp" data-screen="settings" aria-label="Settings" data-mark="Settings" hidden>
+      <!-- Einstellungen: Kategorien links, Einstellungen rechts (Wunsch des Besitzers) -->
+      <header class="sp__head">
+        <span class="sp__kicker mono">Steezers</span>
+        <h2 class="sp__title">Settings</h2>
+        <button class="menu__item sp__back" data-action="back"><span class="mono">Esc</span>Back</button>
+      </header>
+      <div class="sp__body">
+        <nav class="sp__nav" id="settings-nav" aria-label="Categories"></nav>
+        <div class="sp__card">
+          <div class="rows sp__rows" id="settings-rows"></div>
+          <footer class="sp__foot mono">
+            <span><b>↑↓</b> Select</span><span><b>←→</b> Change</span><span><b>Esc</b> Back</span>
+            <button class="menu__item sp__reset" data-action="reset">Reset to default</button>
+          </footer>
+        </div>
       </div>
     </section>
 
     <!-- ============ CONTROLS ============ -->
-    <section class="screen screen--sub screen--controls" data-screen="controls" aria-label="Controls" data-mark="Controls" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Controls</span></h2>
-      <div class="panel panel--sub panel--wide">
-        <div class="boards" id="boards" tabindex="-1"></div>
-        <div class="rows rows--tail">
-          <button class="row row--action" data-action="back">
-            <span class="row__num"></span><span class="row__label">Back</span>
-          </button>
-          <button class="row row--action" data-action="keys-reset">
-            <span class="row__num"></span><span class="row__label">Reset keys to default</span>
-          </button>
-        </div>
+    <section class="screen screen--sub screen--controls sp" data-screen="controls" aria-label="Controls" data-mark="Controls" hidden>
+      <header class="sp__head">
+        <span class="sp__kicker mono">Steezers</span>
+        <h2 class="sp__title">Controls</h2>
+        <button class="menu__item sp__back" data-action="back"><span class="mono">Esc</span>Back</button>
+      </header>
+      <div class="sp__body sp__body--controls">
+        <div class="boards sp__boards" id="boards" tabindex="-1"></div>
+        <footer class="sp__foot sp__foot--controls mono">
+          <span>Click a key to change it · Esc cancels · Delete clears</span>
+          <button class="menu__item sp__reset" data-action="keys-reset">Reset keys to default</button>
+        </footer>
       </div>
     </section>
 
@@ -916,6 +925,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126w"></script>
+  <script type="module" src="js/main.js?v=20261126x"></script>
 </body>
 </html>

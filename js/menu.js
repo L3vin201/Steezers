@@ -11,7 +11,7 @@ import { renderBoards, boardsAction } from './boards-ui.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
-import { settings, SETTINGS_SCHEMA } from './settings.js';
+import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
 import { loadBest } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
@@ -589,6 +589,10 @@ export class Menu {
         });
         break;
       }
+      case 'set-cat':
+        this._setCat(el.dataset.cat);
+        audio.play('tick');
+        break;
       case 'keys-reset':
         this.confirm('Reset all keys?', { sub: 'Every key goes back to the default layout.', ok: 'Reset' }).then((yes) => {
           if (!yes) return;
@@ -1739,38 +1743,41 @@ export class Menu {
 
   _buildSettings() {
     const wrap = this.screens.settings.querySelector('#settings-rows');
+    const nav = this.screens.settings.querySelector('#settings-nav');
     wrap.innerHTML = '';
+    // Kategorien links (Controls ist ein Link auf die eigene Seite)
+    const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    if (nav) {
+      nav.innerHTML = SETTINGS_CATS.map((c) => `
+        <button class="menu__item sp__tab" data-action="set-cat" data-cat="${c.id}">${icon(c.icon)}<b>${c.label}</b><span class="mono">${c.sub}</span></button>`).join('')
+        + `<button class="menu__item sp__tab sp__tab--link" data-action="controls">${icon('<rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="17.8" cy="13.8" r=".9"/>')}<b>Controls</b><span class="mono">Keys · pad · touch</span><i aria-hidden="true">→</i></button>`;
+    }
     SETTINGS_SCHEMA.forEach((s, i) => {
       const row = document.createElement('div');
-      row.className = 'row';
+      row.className = 'row sp__row';
       row.tabIndex = 0;
       row.dataset.key = s.key;
+      row.dataset.cat = s.cat || 'graphics';
       row.style.setProperty('--i', i);
       row.setAttribute('role', s.type === 'range' ? 'slider' : 'group');
       row.setAttribute('aria-label', s.label);
       row.innerHTML = `
-        <span class="row__num">${pad2(i + 1)}</span>
-        <span class="row__label">${s.label}</span>
+        <span class="row__text"><span class="row__label">${s.label}</span>${s.desc ? `<span class="row__desc mono">${s.desc}</span>` : ''}</span>
         <span class="row__ctrl"></span>
-        <span class="row__value"></span>`;
+        <span class="row__value mono"></span>`;
       wrap.appendChild(row);
     });
-
-    const extra = [
-      { action: 'reset', label: 'Reset to default', num: pad2(SETTINGS_SCHEMA.length + 1), minor: true },
-      { action: 'back', label: 'Back', num: '' },
-    ];
-    extra.forEach((x, j) => {
-      const btn = document.createElement('button');
-      btn.className = `row row--action${x.minor ? ' row--minor' : ''}`;
-      btn.dataset.action = x.action;
-      btn.style.setProperty('--i', SETTINGS_SCHEMA.length + j);
-      btn.innerHTML = `<span class="row__num">${x.num}</span><span class="row__label">${x.label}</span>`;
-      wrap.appendChild(btn);
-    });
-
+    this._setCat(this._settingsCat || SETTINGS_CATS[0].id);
     this._renderSettings();
     settings.subscribe(() => this._renderSettings());
+  }
+
+  /** Einstellungs-Kategorie zeigen (nur deren Zeilen sind sichtbar) */
+  _setCat(id) {
+    this._settingsCat = id;
+    const scr = this.screens.settings;
+    for (const r of scr.querySelectorAll('.sp__row')) r.hidden = r.dataset.cat !== id;
+    for (const t of scr.querySelectorAll('.sp__tab[data-cat]')) t.classList.toggle('is-on', t.dataset.cat === id);
   }
 
   _renderSettings() {
