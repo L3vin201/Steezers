@@ -45,6 +45,13 @@ export class CrewChat {
       // Esc: nur das Feld verlassen (nicht Pause/zurück)
       if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.inp.blur(); }
     });
+    // Klick auf den Verlauf: aufklappen (bleibt offen, ganzer Verlauf zum
+    // Hochscrollen); Klick daneben oder Esc klappt wieder zu
+    this.list.addEventListener('click', () => { this._pinned = true; this._paint(true); });
+    document.addEventListener('pointerdown', (e) => {
+      if (this._pinned && !this.el.contains(e.target)) { this._pinned = false; this._paint(); }
+    });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this._pinned) { this._pinned = false; this._paint(); } });
     party.subscribe((what) => { if (what === 'chat') this._bump(); this.render(); });
     auth.subscribe(() => this.render());
     this.render();
@@ -74,13 +81,18 @@ export class CrewChat {
     this._closeT = setTimeout(() => this._paint(), OPEN_MS + 50);
   }
 
-  _paint() {
-    const open = this.typing || Date.now() < (this._openUntil || 0);
-    const msgs = party.chat.slice(open ? -5 : -1);
+  _paint(toBottom = false) {
+    const open = this._pinned || this.typing || Date.now() < (this._openUntil || 0);
+    // offen: ganzer Verlauf (5 Zeilen sichtbar, nach oben scrollbar); zu: nur die letzte
+    const atBottom = this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 8;
+    const msgs = party.chat.slice(open ? 0 : -1);
     const me = party.myId;
     this.el.classList.toggle('is-open', open);
     this.el.classList.toggle('is-empty', !party.chat.length);
     this.list.innerHTML = msgs.map((m) => `
       <li class="${m.id === me ? 'is-me' : ''}"><b>${esc(m.name)}</b><span>${esc(m.text)}</span></li>`).join('');
+    // unten bleiben, ausser man hat selbst hochgescrollt
+    if (open && (toBottom || atBottom || !this._wasOpen)) this.list.scrollTop = this.list.scrollHeight;
+    this._wasOpen = open;
   }
 }

@@ -3953,3 +3953,9 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .cchat--hud { width: 210px; top: auto; bottom: 70px; }
   .cchat__list li { font-size: 11px; }
 }
+
+/* Crew-Chat: zu = anklickbar, offen = Verlauf scrollbar (ca. 5 Zeilen sichtbar) */
+.cchat:not(.is-open) .cchat__list { cursor: pointer; }
+.cchat.is-open .cchat__list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; padding-right: 4px; }
+.cchat.is-open .cchat__list li { animation: none; }
+.cchat__list li { flex: none; }   /* Zeilen nie zusammendrücken: lieber scrollen */
