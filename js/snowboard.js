@@ -19,7 +19,7 @@ export const BOARD_LEAN = 0.5;      // Kurvenlage geht direkt auf die Kante → 
 // mit Highback. Länge entlang z (wie die Ski), Mitte = Mitte zwischen den Füssen.
 // --------------------------------------------------------------------------
 const BOARD_LEN = 1.52;
-const BOARD_W = 0.27;
+const BOARD_W = 0.29;
 const BOARD_BIND = 0.27;   // Bindungen ± so weit von der Mitte
 
 function boardGeometry() {
@@ -165,7 +165,7 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
   b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - 0.035;
   // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
-  b.position.x += (rig.goofy ? -1 : 1) * 0.055;
+  b.position.x += (rig.goofy ? -1 : 1) * 0.09;
   b.updateMatrixWorld(true);
 }
 

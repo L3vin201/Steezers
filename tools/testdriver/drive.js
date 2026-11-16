@@ -264,6 +264,12 @@ const SCENES = {
     seq: [[0.5, C()], [0.6, C({ steer: -0.6 })], [0.6, C({ steer: 0.6 })], [0.4, C()]],
     shots: 'every:0.15:front',
   },
+  // Board/Ski von oben und schräg (Sitz der Schuhe in der Bindung)
+  feet: {
+    start: { d: 150, speed: 6, lane: 0 },
+    seq: [[0.8, C()]],
+    shots: [[0.6, 'top'], [0.6, 'side'], [0.6, 'front']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
@@ -394,6 +400,7 @@ const SCENES = {
             return deep;
           })(),
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+          ...(p.rig.board && p.rig.board.visible ? { bd: [...p.rig.board.position.toArray(), ...p.rig.board.quaternion.toArray()] } : {}),
           ...(() => { const h = {}; for (const S of ['L', 'R']) { const v = p.rig.arms[S].hand.getWorldPosition(new p.pos.constructor()); p.rig.pivot.worldToLocal(v); h['h' + S] = [v.x, v.y, v.z]; } return h; })(),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
@@ -463,6 +470,20 @@ const SCENES = {
       if (j > worst && b.state === a.state) { worst = j; at = b.t; }
     }
     console.log(`Figur: grösster Sprung pro Bild ${(worst * 100).toFixed(1)} cm (bei t=${at})`);
+  }
+  // Snowboard relativ zum Körper: grösster Sprung pro Bild (Lage in cm, Drehung in Grad)
+  if (log.some((r) => r.bd)) {
+    let wp = 0; let wa = 0; let atp = 0; let ata = 0;
+    for (let i = 1; i < log.length; i++) {
+      const a = log[i - 1].bd; const b = log[i].bd;
+      if (!a || !b) continue;
+      const dp = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const dot = Math.min(1, Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]));
+      const da = 2 * Math.acos(dot) * 180 / Math.PI;
+      if (dp > wp) { wp = dp; atp = log[i].t; }
+      if (da > wa) { wa = da; ata = log[i].t; }
+    }
+    console.log(`Board: grösster Sprung pro Bild ${(wp * 100).toFixed(1)} cm (t=${atp}), ${wa.toFixed(1)}° (t=${ata})`);
   }
   // Hände relativ zum Körper: grösster Sprung pro Bild (Zucken der Arme)
   for (const S of ['L', 'R']) {
