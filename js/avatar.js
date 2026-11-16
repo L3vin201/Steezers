@@ -713,3 +713,127 @@ export class Lineup {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+// ==========================================================================
+// CrewStage – Startseite in einer Crew (Wunsch des Besitzers): alle Fahrer
+// der Crew stehen wie der eigene Fahrer allein (Ski in der Hand, gleiche
+// Kamera, gleiches Licht), alle gleich gross und auf derselben Höhe in einer
+// Reihe. Passen nicht alle in Originalgrösse ins Bild, rückt die Kamera
+// gleichmässig zurück (alle werden gleich viel kleiner, die Füsse bleiben auf
+// derselben Höhe wie beim Einzel-Fahrer).
+// ==========================================================================
+
+const STAGE_GAP = 0.95;   // Abstand der Fahrer (m)
+const STAGE_RISE = 0.5;   // hintere Reihe steht so viel höher (m)
+
+export class CrewStage extends Avatar {
+  constructor(canvas, labels) {
+    super(canvas, { dist: 4.2, carry: true, outfitIds: {} });
+    this.labels = labels;
+    this.rig.root.visible = false;   // Platzhalter des Avatars wird nicht gebraucht
+    this.floor.visible = false;      // jeder Fahrer hat seinen eigenen Schatten
+    this.crew = new Map();           // id → { rig, pose, floor, label, key, … }
+  }
+
+  /** list: [{ id, name, outfit, status, me, host, riding }] */
+  setMembers(list, resolve) {
+    this._last = [list, resolve];
+    const ver = modelsVersion();
+    if (ver !== this._ver) {
+      this._ver = ver;
+      for (const id of [...this.crew.keys()]) this._drop(id);
+    }
+    const keep = new Set(list.map((m) => m.id));
+    for (const id of [...this.crew.keys()]) if (!keep.has(id)) this._drop(id);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    // bis 4 Fahrer eine Reihe; mehr: die übrigen hinten, etwas erhöht (gleich gross).
+    // Eigener Fahrer vorne in der Mitte, die anderen abwechselnd links/rechts daneben.
+    const n = list.length;
+    const front = n > 4 ? Math.ceil(n / 2) : n;
+    const slot = (k, count) => {
+      const o = [];
+      for (let i = 0; i < count; i++) o.push(i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2));
+      return o[k] - (Math.min(...o) + Math.max(...o)) / 2;
+    };
+    const back = n - front;
+    this._front = front;
+    this._back = back;
+    list.forEach((m, i) => {
+      const key = JSON.stringify(m.outfit || {});
+      let r = this.crew.get(m.id);
+      if (r && r.key !== key) { this._drop(m.id); r = null; }
+      if (!r) {
+        const rig = buildRider(resolve(m.outfit));
+        rig.root.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+          if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
+        });
+        this.scene.add(rig.root);
+        r = { rig, key, phase: Math.random() * 10, pose: { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 } };
+        Avatar.prototype._setupCarry.call(r);   // gleiche Pose wie allein: Ski in der Hand
+        r.floor = softFloor(0.75);
+        this.scene.add(r.floor);
+        r.label = document.createElement('div');
+        this.labels.appendChild(r.label);
+        this.crew.set(m.id, r);
+      }
+      const row = i < front ? 0 : 1;
+      r.row = row;
+      r.x = row ? (slot(i - front, back) + (back === front ? 0.5 : 0)) * STAGE_GAP : slot(i, front) * STAGE_GAP - (back && back === front ? 0 : 0);
+      r.y = row ? STAGE_RISE : 0;
+      r.z = row ? -0.35 : 0;
+      r.label.className = `lineup__tag${m.me ? ' is-me' : ''}${m.riding ? ' is-riding' : ''}${n > 2 ? ' is-small' : ''}`;
+      r.label.innerHTML = `<b>${esc(m.name)}</b><span class="mono">${m.host ? 'Host · ' : ''}${esc(m.status || '')}</span>`;
+    });
+    this._n = n;
+  }
+
+  _drop(id) {
+    const r = this.crew.get(id);
+    if (!r) return;
+    this.scene.remove(r.rig.root);
+    this.scene.remove(r.floor);
+    r.label.remove();
+    this.crew.delete(id);
+  }
+
+  render(dt) {
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w) return;
+    if (skipFrame(this, dt)) return;
+    dt = this._acc || dt;
+    this._acc = 0;
+    if (w !== this._w || h !== this._h) this.resize();
+    this.t += dt;
+    if (this._last && modelsVersion() !== this._ver) this.setMembers(...this._last);
+    // Kamera wie beim Einzel-Fahrer (Abstand 4.2), nur weiter weg, wenn nicht alle passen
+    const tv = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const wide = Math.max(this._front || 1, (this._back || 0) + (this._back && this._back === this._front ? 0.5 : 0));
+    const halfW = (wide - 1) * STAGE_GAP / 2 + 0.6;
+    const k = Math.max(this._back ? 1.3 : 1, halfW / (tv * this.camera.aspect) / 4.2);
+    this.camera.position.set(0, 0.93 * k, 4.2 * k);
+    this.camera.lookAt(0, 0.96 * k, 0);
+    const v = this._v2 || (this._v2 = new THREE.Vector3());
+    for (const r of this.crew.values()) {
+      const t = this.t + r.phase;
+      const rig = r.rig;
+      rig.root.position.set(r.x, r.y || 0, r.z || 0);
+      r.floor.position.set(r.x, r.y || 0, r.z || 0);
+      // leicht schräg zur Kamera wie allein, ruhiges Atmen
+      rig.root.rotation.y = Math.PI - 0.3 - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;
+      const p = r.pose;
+      p.lean = Math.sin(t * 1.6) * 0.008;
+      p.crouch = 0.04 + Math.sin(t * 0.8) * 0.01;
+      p.twist = Math.sin(t * 0.45) * 0.03;
+      applyPose(rig, p);
+      rig.head.rotation.y = Math.sin(t * 0.6) * 0.15;
+      syncRig(rig);
+      Avatar.prototype._placeCarry.call(r);
+      // Namensschild über dem Kopf
+      v.set(r.x, (r.y || 0) + 2.02, r.z || 0).project(this.camera);
+      r.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}
