@@ -204,8 +204,9 @@ const BOARD_NEUTRAL = { legDiff: 0, footL: 0, footR: 0, skiPL: 0, skiPR: 0, skiR
 export function boardPose(rig, p) {
   rig._boardTuck = p.tuckLegs || 0;
   const q = { ...p, ...BOARD_NEUTRAL };
-  // ohne Grab: Arme locker wie ein Snowboarder (beim Grab setzt die IK den Arm)
-  return p.legDirect > 0 ? q : boardArms(q);
+  // Arme locker wie ein Snowboarder; beim Grab (legDirect) setzt die IK den Arm –
+  // stufenlos überblenden, sonst springt der Arm nach einem Grab plötzlich um
+  return boardArms(q, 1 - Math.min(1, Math.max(0, p.legDirect || 0)));
 }
 
 /** Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung */
@@ -288,8 +289,8 @@ export function boardGripPoint(rig, at, out) {
 }
 
 /** Fahrhaltung: Arme locker seitlich statt vorgestreckt wie mit Stöcken */
-export function boardArms(p) {
-  const k = 0.65;
+export function boardArms(p, w = 1) {
+  const k = 0.65 * w;
   const mix = (a, b) => a + (b - a) * k;
   return { ...p, lsx: mix(p.lsx, 0.1), lsz: mix(p.lsz, -0.5), lel: mix(p.lel, 0.35), rsx: mix(p.rsx, 0.1), rsz: mix(p.rsz, 0.5), rel: mix(p.rel, 0.35) };
 }
@@ -304,8 +305,10 @@ export function boardPushPose(t, target) {
   const c = Math.cos(t * Math.PI * 2);
   target.crouch = 0.42 + s * 0.14;
   target.lean = 0.28 + Math.max(0, s) * 0.18;
-  target.lsx = 0.15 + c * 0.35; target.lsz = -0.45; target.lel = 0.4;
-  target.rsx = 0.15 - c * 0.35; target.rsz = 0.45; target.rel = 0.4;
+  // Arme schwingen nur leicht (beim Wechsel Anschieben ↔ Fahren an der Tempo-Grenze
+  // springt der Arm sonst sichtbar hin und her)
+  target.lsx = 0.12 + c * 0.1; target.lsz = -0.5; target.lel = 0.36;
+  target.rsx = 0.12 - c * 0.1; target.rsz = 0.5; target.rel = 0.36;
   target.poleOff = 0;
 }
 
