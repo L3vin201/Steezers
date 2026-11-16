@@ -43,7 +43,8 @@ export const SETTINGS_CATS = [
 export const QUALITY = {
   // Performance: Licht wie Balanced (Farbstimmung, Schatten), aber ohne Bloom,
   // einfachere Schatten, wenig Partikel/Bäume (Wunsch des Besitzers)
-  low:  { pixelRatio: 1,    shadows: true,  shadowSize: 1024, softShadows: false, post: 'lite', snow: 1500, trees: 260 },
+  // shadowEvery: Schattenkarte nur jedes 2. Bild neu (halbiert die Schattenkosten)
+  low:  { pixelRatio: 1,    shadows: true,  shadowSize: 1024, softShadows: false, shadowEvery: 2, post: 'lite', snow: 1500, trees: 260 },
   // Notbremse für sehr schwache Geräte (automatisch, wenn Performance zu langsam läuft)
   lite: { pixelRatio: 1,    shadows: false, shadowSize: 0,    post: 'off', snow: 1500, trees: 260 },
   mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 4000, trees: 560 },

@@ -538,6 +538,8 @@ async function boot() {
     // während des Exports volle Grafik: Nachbearbeitung und scharfe Schatten
     highQuality: () => {
       post.setQuality('high');
+      shadowEvery = 1;
+      renderer.shadowMap.autoUpdate = true;
       if (!renderer.shadowMap.enabled || sun.shadow.mapSize.x < 2048) {
         if (!renderer.shadowMap.enabled) scene.traverse((o) => {
           if (!o.material) return;
@@ -740,6 +742,8 @@ async function boot() {
     dyn.pending = null;
   };
 
+  let shadowEvery = 1;
+  let shadowFrame = 0;
   function applyQuality() {
     const q = quality();
     post.setQuality(q.post || settings.get('quality'));
@@ -762,6 +766,10 @@ async function boot() {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
       });
     }
+    // Performance: Schatten nur jedes 2. Bild neu berechnen (Landschaft steht still)
+    shadowEvery = q.shadows && q.shadowEvery ? q.shadowEvery : 1;
+    renderer.shadowMap.autoUpdate = shadowEvery === 1;
+    renderer.shadowMap.needsUpdate = true;
     snow.setCount(q.snow);
     park.setQuality(q);
   }
@@ -999,6 +1007,7 @@ async function boot() {
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
+    if (shadowEvery > 1 && ++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     if (!hidden3d) post.render(dt);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
