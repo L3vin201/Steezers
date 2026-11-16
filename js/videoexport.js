@@ -132,6 +132,15 @@ export class VideoExport {
       this.copyCtx.imageSmoothingQuality = 'high';
     }
     this.copyCtx.drawImage(src, 0, 0, this.w, this.h);
+    // Schutz gegen schwarze Bilder (bei langen Exporten kam gegen Ende kurz ein
+    // schwarzes Bild): Helligkeit prüfen – schwarz → einmal neu zeichnen, sonst
+    // das letzte gute Bild nochmals nehmen. Ein echtes Bild ist nie ganz schwarz.
+    if (this._isBlack()) {
+      try { this.ctx.post.render(0); } catch (err) { /* */ }
+      this.copyCtx.drawImage(src, 0, 0, this.w, this.h);
+      if (this._isBlack() && this.last) this.copyCtx.drawImage(this.last, 0, 0);
+    }
+    this._keepLast();
     const FPS = this.fps;
     const frame = new VideoFrame(this.copy, { timestamp: Math.round((this.frame * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     this.encoder.encode(frame, { keyFrame: this.frame % (FPS * 2) === 0 });
@@ -139,6 +148,32 @@ export class VideoExport {
     this.frame++;
     this._showUI(Math.min(0.99, this.frame / this.total));
     if (!this.replay.playing) this._finish();
+  }
+
+  /** Ist das kopierte Bild (fast) ganz schwarz? (kleine Stichprobe 16×9) */
+  _isBlack() {
+    if (!this.probe) {
+      this.probe = document.createElement('canvas');
+      this.probe.width = 16;
+      this.probe.height = 9;
+      this.probeCtx = this.probe.getContext('2d', { willReadFrequently: true });
+    }
+    this.probeCtx.drawImage(this.copy, 0, 0, 16, 9);
+    const d = this.probeCtx.getImageData(0, 0, 16, 9).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum / (d.length / 4) / 3 < 6;
+  }
+
+  /** Letztes gutes Bild aufheben (für den Notfall) */
+  _keepLast() {
+    if (!this.last || this.last.width !== this.w || this.last.height !== this.h) {
+      this.last = document.createElement('canvas');
+      this.last.width = this.w;
+      this.last.height = this.h;
+      this.lastCtx = this.last.getContext('2d', { alpha: false });
+    }
+    this.lastCtx.drawImage(this.copy, 0, 0);
   }
 
   /** Encoder überlastet? Dann dieses Bild noch nicht weiterspielen */
