@@ -186,6 +186,7 @@ export function applyGear(rig, o) {
     if (rig.board.userData.binds) rig.board.userData.binds.scale.x = rig.goofy ? -1 : 1;
   }
   for (const k of ['L', 'R']) if (rig.legs[k].ski) rig.legs[k].ski.visible = !isBoard;
+  if (!isBoard && rig._boardDrop) { rig.body.position.y -= rig._boardDrop; rig._boardDrop = 0; }
   // Regular = linker Fuss vorne (Körper schaut nach rechts von der Fahrtrichtung);
   // hält man das Board nur (Startseite), schaut der Fahrer normal zur Kamera
   rig.body.rotation.y = isBoard && !rig.boardHeld ? (rig.goofy ? 1 : -1) * Math.PI / 2 : 0;
@@ -315,4 +316,20 @@ export function boardPushPose(t, target) {
 /** Kopf in Fahrtrichtung: normal zur Nose, switch zum Tail (Kopfdrehung in rad) */
 export function boardLook(rig, isSwitch) {
   return (rig.goofy ? -1 : 1) * (isSwitch ? -1 : 1) * 0.95;
+}
+
+/**
+ * Am Boden: Körper so weit senken/heben, dass das Board auf dem Schnee liegt
+ * (der breite Stand hebt die Füsse an – sonst schwebt das Board). gap = Abstand
+ * Board-Unterseite ↔ Schnee in Metern (aus player.js). In der Luft geht der
+ * Versatz weich zurück. Gibt true zurück, wenn sich etwas geändert hat.
+ */
+export function settleBoard(rig, gap, onGround, dt) {
+  const drop = rig._boardDrop || 0;
+  let next = onGround ? drop - gap : drop * Math.exp(-dt * 8);
+  next = Math.max(-0.35, Math.min(0.1, next));
+  if (Math.abs(next - drop) < 1e-4) return false;
+  rig._boardDrop = next;
+  rig.body.position.y += next - drop;
+  return true;
 }

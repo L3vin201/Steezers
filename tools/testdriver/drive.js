@@ -400,6 +400,8 @@ const SCENES = {
             return deep;
           })(),
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+          bgap: p.rig.board && p.rig.board.visible && p.state === 'ground' ? [-0.6, 0, 0.6].map((z) => { const V = p.pos.constructor; const w = new V(0, 0, z).applyMatrix4(p.rig.board.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); return +((w.y - g) * 100).toFixed(1); }) : null,
+          ikErr: p.grab ? +(p._ikErr || 0).toFixed(3) : null,
           ...(p.rig.board && p.rig.board.visible ? { bd: [...p.rig.board.position.toArray(), ...p.rig.board.quaternion.toArray()] } : {}),
           ...(() => { const h = {}; for (const S of ['L', 'R']) { const v = p.rig.arms[S].hand.getWorldPosition(new p.pos.constructor()); p.rig.pivot.worldToLocal(v); h['h' + S] = [v.x, v.y, v.z]; } return h; })(),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
@@ -485,6 +487,8 @@ const SCENES = {
     }
     console.log(`Board: grösster Sprung pro Bild ${(wp * 100).toFixed(1)} cm (t=${atp}), ${wa.toFixed(1)}° (t=${ata})`);
   }
+  { const g = log.filter((r) => r.bgap); if (g.length) { const avg = [0, 1, 2].map((i) => (g.reduce((a, r) => a + r.bgap[i], 0) / g.length).toFixed(1)); console.log(`Board am Boden: Abstand zum Schnee (cm, + = darüber) Tail/Mitte/Nose ${avg.join(' / ')}`); } }
+  { const g = log.filter((r) => r.ikErr != null && r.t > 0); if (g.length) { const v = g.map((r) => r.ikErr).sort((a, b) => a - b); console.log(`Grab: Hand ↔ Griffpunkt im Mittel ${(v[Math.floor(v.length / 2)] * 100).toFixed(1)} cm, max ${(v[v.length - 1] * 100).toFixed(1)} cm`); } }
   // Hände relativ zum Körper: grösster Sprung pro Bild (Zucken der Arme)
   for (const S of ['L', 'R']) {
     let worst = 0; let at = 0;
