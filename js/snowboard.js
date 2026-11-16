@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 /** Haltung beim Fahren */
 export const BOARD_SPREAD = 0.2;    // breiter Stand (rad je Bein, Füsse ~0.55 m auseinander)
-export const BOARD_CROUCH = 0.22;   // etwas tiefer in den Knien
+export const BOARD_CROUCH = 0.04;   // kaum tiefer in den Knien als Ski (locker, wie switch)
 export const BOARD_LEAN = 0.5;      // Kurvenlage geht direkt auf die Kante → halb so stark wie Ski
 
 // --------------------------------------------------------------------------

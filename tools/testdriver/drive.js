@@ -246,6 +246,12 @@ const SCENES = {
     seq: [[2.4, C({ pitch: 1 })]],
     shots: [[0.6, 'side'], [0.9, 'side'], [1.2, 'side'], [1.5, 'side']],
   },
+  // Gas geben (W) bei Tempo: Tuck-Haltung (Ski: Hände auf die Knie)
+  tuck: {
+    start: { d: 120, speed: 10, lane: 0 },
+    seq: [[0.6, C()], [1.6, C({ pitch: 1 })]],
+    shots: [[0.4, 'side'], [1.6, 'side'], [1.6, 'front']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
