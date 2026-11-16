@@ -234,6 +234,12 @@ const SCENES = {
     seq: [[Number(process.env.HOP || 5.0), C()], [0.2, C({ jump: true })], [3, C()]],
     shots: 'every:0.25:side',
   },
+  // Kicker mit einem Grab (GRAB=mute|safety|japan|tail|cross), kurz gehalten, Bilder seitlich und von vorne
+  grab1: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [0.33, C({ grab: process.env.GRAB || 'mute' })], [1.6, C()]],
+    shots: [[3.05, 'side'], [3.05, 'front'], [3.05, 'back'], [3.12, 'side']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
