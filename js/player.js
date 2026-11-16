@@ -62,7 +62,7 @@ export const TUNING = {
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
   spinMax: 7.3,         // rad/s (~420°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
-  spinAccel: 34,        // wie schnell die Drehung anläuft (knackig)
+  spinAccel: 24,        // wie schnell die Drehung anläuft (vorher 34: ein kurzer Tipp gab fast eine halbe Drehung)
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
