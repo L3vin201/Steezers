@@ -852,7 +852,8 @@ insert into public.shop_items (item, price, rarity, set_id) values
   ('jacketPrint:nightglow', 1000, 'epic', 'nightglow'),
   ('pantsPrint:nightglow', 1000, 'epic', 'nightglow'),
   ('skis:flames', 600, 'rare', null),
-  ('skis:logo', 600, 'rare', null)
+  ('skis:logo', 600, 'rare', null),
+  ('pantsPrint:kitty', 400, 'rare', null)
 on conflict (item) do update set price = excluded.price, rarity = excluded.rarity, set_id = excluded.set_id;
 -- Shop-Teile sind exklusiv: nur wer sie gekauft hat, darf sie tragen
 insert into public.exclusive_items (item) select item from public.shop_items on conflict do nothing;

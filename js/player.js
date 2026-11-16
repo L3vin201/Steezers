@@ -1503,7 +1503,8 @@ function recolorMaterial(mat, mask) {
             // sehr weite, tief hängende Hose), 12 = Night Glow (schmal, technisch)
             float kJ = floor(slotPat.x + 0.5);
             float kP = floor(slotPat.y + 0.5);
-            float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : 0.0;
+            // 13 = Kitty Lounge Pants (weite, flauschige Pyjamahose)
+            float fitP = kP == 8.0 ? 1.0 : kP == 9.0 ? 0.25 : kP == 10.0 ? 0.9 : kP == 11.0 ? 1.15 : kP == 12.0 ? 0.25 : kP == 13.0 ? 1.2 : 0.0;
             float fitJ = kJ == 8.0 ? 1.0 : kJ == 9.0 ? 0.4 : kJ == 10.0 ? 0.9 : kJ == 11.0 ? 1.25 : kJ == 12.0 ? 0.3 : 0.0;
             // Schnitt baggy (Locker-Schalter) für alle normalen Stile; exklusive Sets behalten ihren Schnitt
             if (kP < 6.5 && slotFit.y > 0.5) fitP = 0.9;
@@ -1576,6 +1577,40 @@ function recolorMaterial(mat, mask) {
           c = mix(c, red, tri);
           // Rücken: L3vin201 in Rot
           c = mix(c, red, backMask(p));
+          return c;
+        }
+        // Kitty Lounge Pants (eigenes Design): kräftiges Pink, helle Herzchen,
+        // weisse Katzenköpfe mit dunklem Rand, Punktaugen, rosa Näschen,
+        // kleinem Lächeln, Schnurrhaaren und einem gelben Stern am Ohr
+        vec3 kittyPants(vec3 p) {
+          vec3 c = vec3(0.94, 0.16, 0.52);
+          float sx = p.x < 0.0 ? -1.0 : 1.0;
+          float a = atan(p.z, p.x - sx * 0.095);
+          vec2 uv = vec2(a * 0.08, p.y);
+          vec2 hc = vec2(0.055, 0.06);
+          vec2 hq = (mod(uv + vec2(0.0275, 0.03), hc) - hc * 0.5) / 0.011;
+          float hh = pow(hq.x * hq.x + hq.y * hq.y - 1.0, 3.0) - hq.x * hq.x * hq.y * hq.y * hq.y;
+          c = mix(c, vec3(1.0, 0.55, 0.8), step(hh, 0.0) * 0.8);
+          float row = floor(uv.y / 0.12);
+          vec2 l = vec2(mod(uv.x + mod(row, 2.0) * 0.055, 0.11) - 0.055, mod(uv.y, 0.12) - 0.06);
+          float e = length(l / vec2(0.04, 0.032));
+          float ear = min(length(l - vec2(-0.027, 0.026)), length(l - vec2(0.027, 0.026)));
+          float face = step(e, 1.0) + step(ear, 0.012);
+          float rim = step(e, 1.14) + step(ear, 0.0155);
+          vec3 ink = vec3(0.13, 0.1, 0.18);
+          c = mix(c, ink, step(0.5, rim));
+          c = mix(c, vec3(0.98, 0.97, 0.95), step(0.5, face));
+          float eyes = step(min(length(l - vec2(-0.015, 0.0)), length(l - vec2(0.015, 0.0))), 0.0045);
+          c = mix(c, ink, eyes);
+          c = mix(c, vec3(1.0, 0.45, 0.62), step(length(l - vec2(0.0, -0.008)), 0.0038));
+          // kleines Lächeln unter der Nase
+          float sm = abs(l.y + 0.0145 - l.x * l.x * 18.0);
+          c = mix(c, ink, step(sm, 0.0011) * step(abs(l.x), 0.008));
+          float wy = min(abs(l.y + 0.004), min(abs(l.y + 0.011 + abs(l.x) * 0.15), abs(l.y - abs(l.x) * 0.15)));
+          float wx = step(0.026, abs(l.x)) * step(abs(l.x), 0.05);
+          c = mix(c, ink, step(wy, 0.0012) * wx * step(e, 1.6));
+          vec2 st = abs(l - vec2(0.034, 0.03));
+          c = mix(c, vec3(1.0, 0.82, 0.18), step(st.x * st.y * 900.0 + max(st.x, st.y) * 35.0, 0.36));
           return c;
         }
         vec3 l3vinPants(vec3 p) {
@@ -1846,12 +1881,13 @@ function recolorMaterial(mat, mask) {
             if (sid == 11 && slotFace > 0.5) { c = faceSkin(slotCol[8], slotCol[2], vBind); s = 1.0; }
             // mitgezogene Schuh-Oberkante: in der Hosenfarbe (sieht aus wie der Saum)
             else if (sid == 10 && vPuff > 0.01 && (slotPat.y > 7.5 || slotFit.y > 0.5)) {
-              c = kPf < 6.5 ? applyPattern(slotPat.y, slotCol[3], slotCol[3] * (dot(slotCol[3], vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind) : kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : slotCol[3];
+              c = kPf < 6.5 ? applyPattern(slotPat.y, slotCol[3], slotCol[3] * (dot(slotCol[3], vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind) : kPf == 8.0 ? l3vinPants(vBind) : kPf == 9.0 ? sahurWood(vBind) : kPf == 11.0 ? parkRatPants(vBind) : kPf == 12.0 ? nightGlow(vBind, false) : kPf == 13.0 ? kittyPants(vBind) : slotCol[3];
               s = 1.0;
             }
             else if (sid == 3 && abs(slotPat.y - 8.0) < 0.5) c = l3vinPants(vBind);
             else if (sid == 3 && abs(slotPat.y - 11.0) < 0.5) c = parkRatPants(vBind);
             else if (sid == 3 && abs(slotPat.y - 12.0) < 0.5) c = nightGlow(vBind, false);
+            else if (sid == 3 && abs(slotPat.y - 13.0) < 0.5) c = kittyPants(vBind);
             else if (sid == 3) c = applyPattern(slotPat.y, c, c * (dot(c, vec3(0.2126, 0.7152, 0.0722)) > 0.25 ? 0.5 : 1.9) + 0.02, vBind);
             diffuseColor.rgb = c * s;
           }
