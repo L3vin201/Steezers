@@ -3999,3 +3999,12 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
   .ui .pkm-panel .pkm-panel__ride { min-height: 42px; font-size: 1.5rem !important; padding: 0 14px !important; }
 }
+
+/* Admin-Panel (Profilseite): Steez + Nachricht schicken */
+.admg { margin-top: 16px; padding: 12px; border: 1px dashed rgba(255, 216, 74, .45); border-radius: 8px; background: rgba(255, 216, 74, .05); }
+.admg[hidden] { display: none; }
+.admg__title { display: block; margin-bottom: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #ffd84a; }
+.admg__form { display: grid; grid-template-columns: 1fr 90px; gap: 8px; }
+.admg__in--msg { grid-column: 1 / -1; }
+.admg__send { grid-column: 1 / -1; justify-content: center; }
+.admg__msg { margin: 8px 0 0; min-height: 1em; font-size: 11px; color: rgba(255, 255, 255, .75); }
