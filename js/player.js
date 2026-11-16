@@ -5530,7 +5530,8 @@ export class Player {
       [Math.max(-1.25, pose[6] - 0.75), pose[6] + 0.15], [pose[7] - 0.35, pose[7] + 0.35], [pose[8] - 0.25, pose[8] + 0.25]];
     // Snowboard: Bein nicht bewegen – das Board hängt an beiden Füssen, sonst
     // wandert der Griffpunkt mit jedem Schritt mit (Zittern in der Luft)
-    if (G0.board) for (const i of [3, 4, 5]) LIM[i] = [pose[i], pose[i]];
+    // auch der Oberkörper bleibt (sonst zittert der Kopf mit, der am Oberkörper hängt) – nur der Arm greift
+    if (G0.board) for (const i of [3, 4, 5, 6, 7, 8]) LIM[i] = [pose[i], pose[i]];
     // Kein Ski durch ein Bein: Abstand Ski ↔ Bein-Achsen (Hose ~16 cm dick)
     const legs = ['L', 'R'].map((S) => ({ S, l: rig.legs[S] }));
     const J = { L: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
