@@ -769,6 +769,8 @@ async function boot() {
     // Performance: Schatten nur jedes 2. Bild neu berechnen (Landschaft steht still)
     shadowEvery = q.shadows && q.shadowEvery ? q.shadowEvery : 1;
     renderer.shadowMap.autoUpdate = shadowEvery === 1;
+    // Performance: Fahrer wirft keinen Schatten (sein Schatten hinkte sonst ein Bild hinterher)
+    if (game && game.player && game.player.rig) game.player.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = shadowEvery === 1; });
     renderer.shadowMap.needsUpdate = true;
     snow.setCount(q.snow);
     park.setQuality(q);
