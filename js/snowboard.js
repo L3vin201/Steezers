@@ -212,3 +212,19 @@ export function boardUpperBody(rig) {
   rig.torso.rotation.y += s * 0.32;
   rig.head.rotation.y = s * 0.95;
 }
+
+// --------------------------------------------------------------------------
+// Trick-Namen fürs Board (Punkte sind genau gleich wie bei Ski – nur der Name)
+// --------------------------------------------------------------------------
+
+/** Grab-Namen: gleiche Taste, gleiche Punkte, Snowboard-Name */
+export const BOARD_GRAB_NAMES = { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+
+/**
+ * Frontside oder Backside: Regular schaut nach rechts der Fahrtrichtung – dreht
+ * er links herum (spinDir > 0), zeigt die Brust zuerst talwärts = Frontside.
+ * Goofy umgekehrt, switch (rückwärts) ebenfalls umgekehrt.
+ */
+export function boardSpinSide(spinDir, goofy, isSwitch) {
+  return (spinDir || 1) * (goofy ? -1 : 1) * (isSwitch ? -1 : 1) > 0 ? 'Frontside' : 'Backside';
+}
