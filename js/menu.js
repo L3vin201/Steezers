@@ -497,10 +497,18 @@ export class Menu {
         auth.signOut();
         break;
       case 'acc-delete':
-        this.confirm('Delete your account?', {
-          sub: 'Your profile, stats, friends, parks and unlocked gear are deleted for good. This cannot be undone.',
-          ok: 'Delete',
-        }).then(async (yes) => {
+        // dreimal bestätigen (Wunsch des Besitzers): nichts aus Versehen löschen
+        (async () => {
+          const steps = [
+            ['Delete your account?', 'Your profile, stats, friends, parks and unlocked gear are deleted for good.'],
+            ['Are you sure?', 'Your Steez, levels and everything you bought will be gone. This cannot be undone.'],
+            ['Last chance', 'Press Delete one more time to delete your account forever.'],
+          ];
+          for (const [t, sub] of steps) {
+            if (!(await this.confirm(t, { sub, ok: 'Delete', no: 'Keep my account' }))) return false;
+          }
+          return true;
+        })().then(async (yes) => {
           if (!yes) return;
           const ok = await auth.deleteAccount();
           if (!ok) this.confirm('Could not delete right now', { sub: 'Please try again in a moment.', ok: 'OK' });
@@ -550,7 +558,8 @@ export class Menu {
         this.closeAccount();
         break;
       case 'account':
-        this.openAccount();
+        // Kreis oben rechts: auf/zu
+        if (this.screens.account && !this.screens.account.hidden) this.closeAccount(); else this.openAccount();
         break;
       case 'boards':
       case 'shop':
@@ -699,14 +708,7 @@ export class Menu {
     const el = this.screens.account;
     if (!el || this.inGame) return;
     if (this.friendsView) this.friendsView.close();
-    if (!this._accBound) {
-      this._accBound = true;
-      // Klick neben das Popup oder Esc: zu
-      el.addEventListener('pointerdown', (e) => { if (e.target === el) this.closeAccount(); });
-      window.addEventListener('keydown', (e) => {
-        if (this._accOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.closeAccount(); }
-      }, true);
-    }
+    this._bindAccPop();
     el.classList.add('is-pop');
     el.hidden = false;
     this._accOpen = true;
@@ -716,11 +718,26 @@ export class Menu {
     if (f) setTimeout(() => f.focus({ preventScroll: true }), 50);
   }
 
+  /** Popup-Bedienung einmal verbinden (✕, Klick daneben, Esc) – direkt, nicht über die Menü-Logik */
+  _bindAccPop() {
+    const el = this.screens.account;
+    if (!el || this._accBound) return;
+    this._accBound = true;
+    el.addEventListener('pointerdown', (e) => { if (e.target === el) this.closeAccount(); });
+    const x = el.querySelector('.acc__close');
+    if (x) x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.closeAccount(); });
+    window.addEventListener('keydown', (e) => {
+      if (!el.hidden && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.closeAccount(); }
+    }, true);
+  }
+
   closeAccount() {
     const el = this.screens.account;
-    if (!el || !this._accOpen) return;
+    if (!el || el.hidden) return;
     this._accOpen = false;
     el.hidden = true;
+    // falls die Seite über den alten Weg als eigener Screen offen war: zurück nach Home
+    if (this.current === 'account') { this.stack = ['main']; this._show('main'); }
     audio.play('back');
   }
 
@@ -1587,6 +1604,7 @@ export class Menu {
   /** Alles, was vom Account abhängt: Leiste, Avatar-Schild, Account-Seite */
   _renderAccount() {
     const scr = this.screens.account;
+    this._bindAccPop();
     const p = auth.signedIn ? auth.profile : null;
     const set = (sel, text) => { const el = this.root.querySelector(sel); if (el) el.textContent = text; };
 
