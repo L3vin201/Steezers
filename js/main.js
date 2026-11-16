@@ -26,6 +26,7 @@ import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
+import { initAdminGift } from './admin-gift.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
@@ -285,6 +286,27 @@ function weeklyRewardPopup(menu) {
   };
   window.addEventListener('steezers:weekly', (e) => show(e.detail));
   show(auth.weeklyPending);   // schon abgeholt, bevor das Menü bereit war
+}
+
+/**
+ * Geschenk vom Admin: Popup "From Steezers" mit Steez und Nachricht
+ * (eins nach dem anderen, sobald nichts anderes offen ist)
+ */
+function giftPopup(menu) {
+  const queue = [];
+  let busy = false;
+  const next = () => {
+    if (busy || !queue.length) return;
+    const boot = document.getElementById('boot');
+    if ((boot && boot.isConnected) || menu.busy || menu.introRunning || menu.inGame || !document.getElementById('confirm').hidden) { setTimeout(next, 800); return; }
+    busy = true;
+    const g = queue.shift();
+    menu.confirm('From Steezers', { steez: g.amount, sub: g.message || 'A little gift from the Steezers team.', ok: 'Thanks!', no: 'Close' })
+      .then(() => { busy = false; setTimeout(next, 300); });
+  };
+  const add = (list) => { if (!Array.isArray(list) || list.shown) return; list.shown = true; queue.push(...list); setTimeout(next, 1200); };
+  window.addEventListener('steezers:gifts', (e) => add(e.detail));
+  add(auth.giftsPending);
 }
 
 /**
@@ -1003,6 +1025,8 @@ async function boot() {
   window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
   homeNoteOnce(menu);
   weeklyRewardPopup(menu);
+  giftPopup(menu);
+  initAdminGift();
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
   const chatHome = new CrewChat(document.getElementById('crew-chat-home'), { visible: () => mode === 'menu' && !menu.inGame });
   const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });

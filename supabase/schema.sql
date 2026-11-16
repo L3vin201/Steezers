@@ -970,3 +970,69 @@ end;
 $$;
 revoke all on function public.claim_weekly_rewards() from public;
 grant execute on function public.claim_weekly_rewards() to authenticated;
+
+-- ==========================================================================
+-- Geschenke vom Admin (Wunsch des Besitzers): Steez + Nachricht an einen
+-- Fahrer schicken. Die Steez kommen sofort aufs Konto, der Fahrer sieht beim
+-- nächsten Öffnen ein Popup „From Steezers“ mit der Nachricht.
+-- Nur Neues dazu, nichts Bestehendes geändert.
+-- ==========================================================================
+create table if not exists public.gifts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  amount integer not null check (amount > 0 and amount <= 100000),
+  message text not null default '' check (char_length(message) <= 200),
+  seen boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists gifts_user_unseen on public.gifts (user_id) where not seen;
+alter table public.gifts enable row level security;
+drop policy if exists "own gifts" on public.gifts;
+create policy "own gifts" on public.gifts for select using (auth.uid() = user_id);
+
+-- Admin: Steez an einen Fahrer (per Fahrername) schicken
+create or replace function public.admin_send_steez(p_username text, p_amount integer, p_message text default '')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  target uuid;
+  gid bigint;
+begin
+  if not exists (select 1 from public.admins where user_id = auth.uid()) then
+    raise exception 'not allowed';
+  end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 100000 then
+    raise exception 'amount 1–100000';
+  end if;
+  select id into target from public.profiles where lower(username) = lower(trim(p_username)) limit 1;
+  if target is null then
+    raise exception 'rider not found';
+  end if;
+  perform public._steez_wallet(target);
+  insert into public.gifts (user_id, amount, message) values (target, p_amount, left(coalesce(p_message, ''), 200)) returning id into gid;
+  update public.steez_wallets set balance = balance + p_amount where user_id = target;
+  insert into public.steez_ledger (user_id, amount, reason) values (target, p_amount, 'gift:' || gid);
+  return jsonb_build_object('ok', true, 'gift', gid);
+end;
+$$;
+revoke all on function public.admin_send_steez(text, integer, text) from public;
+grant execute on function public.admin_send_steez(text, integer, text) to authenticated;
+
+-- Fahrer: neue Geschenke abholen (für das Popup), danach als gesehen markiert
+create or replace function public.claim_gifts()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  res jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  with g as (
+    update public.gifts set seen = true where user_id = auth.uid() and not seen
+    returning amount, message, created_at
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('amount', amount, 'message', message) order by created_at), '[]'::jsonb) into res from g;
+  return res;
+end;
+$$;
+revoke all on function public.claim_gifts() from public;
+grant execute on function public.claim_gifts() to authenticated;

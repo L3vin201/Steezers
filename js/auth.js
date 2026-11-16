@@ -269,12 +269,13 @@ class Auth {
       return;
     }
     this.profile = data;
+    this._admin = null;
     await this._loadUnlocks();
     await this._merge();
     this.status = 'in';
     this._emit();
     this._startPresence();
-    this.loadSteez().then(() => this.claimWeekly());
+    this.loadSteez().then(() => this.claimWeekly()).then(() => this.claimGifts());
   }
 
   /**
@@ -588,6 +589,36 @@ class Auth {
       .sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
       .slice(0, limit);
     return { ok: true, rows };
+  }
+
+  /** Geschenke vom Admin abholen (Popup "From Steezers"), siehe schema.sql */
+  async claimGifts() {
+    if (!this.signedIn) return;
+    try {
+      const { data, error } = await this.client.rpc('claim_gifts');
+      if (error || !Array.isArray(data) || !data.length) return;
+      await this.loadSteez();
+      this.giftsPending = data;
+      window.dispatchEvent(new CustomEvent('steezers:gifts', { detail: data }));
+    } catch (err) { /* egal */ }
+  }
+
+  /** Admin? (Zeile in der Tabelle admins, wie für die Stats-Seite) */
+  async isAdmin() {
+    if (!this.signedIn) return false;
+    if (this._admin != null) return this._admin;
+    try {
+      const { data } = await this.client.from('admins').select('user_id').eq('user_id', this.user.id).maybeSingle();
+      this._admin = !!data;
+    } catch (err) { this._admin = false; }
+    return this._admin;
+  }
+
+  /** Admin: Steez + Nachricht an einen Fahrer */
+  async sendSteez(username, amount, message) {
+    const { data, error } = await this.client.rpc('admin_send_steez', { p_username: username, p_amount: amount, p_message: message || '' });
+    if (error) return { ok: false, error: /not found/i.test(error.message) ? 'Rider not found.' : /allowed/i.test(error.message) ? 'Not allowed.' : /amount/i.test(error.message) ? 'Amount 1–100000.' : error.message };
+    return { ok: true, data };
   }
 
   /** Wochen-Rangliste eines Parks (laufende Woche, Reset Sonntag 20:00 Schweizer Zeit) */
