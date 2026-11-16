@@ -102,6 +102,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'sahur', name: 'Tung Tung Sahur Pants', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
       { id: 'parkrat', name: 'Park Rat Pants', kind: 11, type: 'pat-parkrat', color: 0x111214, exclusive: true },
       { id: 'nightglow', name: 'Night Glow Pants', kind: 12, type: 'pat-nightglow', color: 0x101524, exclusive: true },
+      { id: 'kitty', name: 'Kitty Lounge Pants', kind: 13, type: 'pat-kitty', color: 0xef2a86, exclusive: true },
     ],
   },
   // Schnitt (Locker: Schalter oben bei Jacke/Hose): normal oder baggy –
