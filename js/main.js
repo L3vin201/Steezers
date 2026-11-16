@@ -26,6 +26,7 @@ import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { initSideMenu } from './side-menu.js';
 import { crewHome } from './crew-home.js';
+import { initHomeCards } from './home-cards.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
@@ -1037,6 +1038,7 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   initSideMenu();
+  initHomeCards();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {

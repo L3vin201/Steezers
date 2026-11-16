@@ -157,6 +157,21 @@ function walletHtml() {
   return `<div class="sz-wallet" title="Steez – earned by riding and leveling up">${coin}<b class="mono js-sz-bal">${auth.steez == null ? '…' : fmt(auth.steez)}</b><span class="mono">Steez</span></div>`;
 }
 
+/** Startseite: das heutige Top-Teil im Shop (erstes der Tagesauswahl, für alle gleich) */
+export async function dailyPick() {
+  if (!catalog) {
+    const data = await auth.ready.then(() => auth.loadShop()).catch(() => null);
+    if (!catalog) catalog = data && data.items.length ? { ...data, live: true, at: Date.now() } : { ...FALLBACK, live: false, at: Date.now() };
+  }
+  const r = dailyOrder(catalog.items.filter((i) => opt(...split(i.item))))[0];
+  if (!r) return null;
+  const [key, id] = split(r.item);
+  return { item: r.item, key, id, name: opt(key, id).name, price: r.price, rarity: r.rarity };
+}
+
+/** Zeit bis zur neuen Tagesauswahl (hh:mm:ss) */
+export { untilReset as shopResetIn };
+
 export function renderShop(root) {
   ensureCatalog(root);
   subscribeOnce(root);
