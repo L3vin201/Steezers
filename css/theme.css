@@ -4172,5 +4172,71 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .screen--account.is-pop .acc__close { position: sticky; float: right; top: 0; margin: -18px -12px 0 0; }
 .screen--account.is-pop[hidden] { display: none !important; }
 
+/* ===================================================================   Musik-Popup (music-ui.js): Knopf links neben Friends, im Spiel unten rechts
+   ========================================================================== */
+.mus-btn { right: calc(var(--gutter) * 1.5 + 120px) !important; }
+@media (max-width: 760px) { .mus-btn { right: calc(var(--gutter) + 100px) !important; } }
+@media (max-height: 500px) and (orientation: landscape) { .mus-btn { right: 154px !important; } }
+.mus-btn svg, .mus-hud svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.mus-hud {
+  position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 6px); z-index: 4;
+  width: 42px; height: 42px; padding: 0; display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%;
+  background: rgba(14, 17, 24, .8); color: #fff; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+.mus-hud svg { width: 20px; height: 20px; }
+.mus-hud:hover, .mus-hud[aria-expanded="true"] { box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(0, 0, 0, .3); }
+.mus-hud[hidden] { display: none; }
+/* "Jetzt läuft" beim Fahren links neben dem Musik-Knopf */
+.ui.is-playing ~ .np, .is-playing .np { right: calc(var(--gutter) + 54px); }
+
+.mus-panel { bottom: auto !important; max-height: calc(100dvh - 120px); right: calc(var(--gutter) * 1.5 + 120px) !important; width: min(340px, calc(100vw - 2 * var(--gutter))) !important; z-index: 40 !important; }
+.mus-panel.is-hud {
+  position: fixed; top: auto !important; right: var(--gutter) !important; bottom: calc(var(--gutter) + 58px) !important;
+  max-height: calc(100dvh - 140px);
+  /* kein Blur über dem 3D-Bild (Leistung) */
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(14, 17, 24, .95) !important;
+}
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) { .mus-panel:not(.is-hud) { right: calc(var(--gutter) + 4px) !important; top: 56px !important; } }
+.mus__now { display: flex; align-items: center; gap: 12px; padding: 4px 20px 12px; }
+.mus__meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mus__title { overflow: hidden; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.25rem; line-height: 1.05; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.mus__artist { font-size: 10px; letter-spacing: .08em; color: rgba(255, 255, 255, .6); }
+.mus-panel.is-off .np__eq i { animation: none; background: #b9b4aa; }
+.mus__ctrl { display: flex; align-items: center; gap: 8px; padding: 0 20px 12px; }
+.mus__play, .mus__next {
+  width: 40px; height: 40px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border: 2px solid #14171f; border-radius: 6px; background: #fff; color: #14171f; box-shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+}
+.mus__play:active, .mus__next:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(0, 0, 0, .55); }
+.mus__play svg, .mus__next svg { width: 20px; height: 20px; fill: currentColor; }
+.mus__vol { flex: 1; display: flex; align-items: center; gap: 8px; margin-left: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.mus__vol input { flex: 1; min-width: 0; accent-color: #fff; }
+.mus__list { list-style: none; margin: 0; padding: 0 12px; overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; border-top: 1px solid rgba(255, 255, 255, .08); }
+.mus__list button {
+  width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  margin: 2px 0; padding: 8px 8px; border: 0; border-radius: 6px; background: transparent; color: #fff; text-align: left; cursor: pointer; font: inherit; font-size: 13px;
+}
+.mus__list button:hover { background: rgba(255, 255, 255, .07); }
+.mus__list button b { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mus__list button span { flex: none; font-size: 10px; color: rgba(255, 255, 255, .5); }
+.mus__list button.is-on { background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--signal); }
+.mus__hint { margin: 0; padding: 10px 20px 14px; font-size: 9px; letter-spacing: .06em; color: rgba(255, 255, 255, .45); }
+
+/* Knöpfe oben rechts (Musik, Friends, Account): eckig mit kleinen Rundungen wie der Rest */
+.crew-btn { border-radius: 8px !important; }
+.mus-hud { border-radius: 8px; }
+
+/* Musik-Popup klein (Wunsch des Besitzers): nur jetzt läuft + Steuerung */
+.mus-panel { width: min(270px, calc(100vw - 2 * var(--gutter))) !important; }
+.mus-panel .crew-panel__head { padding: 12px 12px 4px 16px; }
+.mus-panel .crew-panel__title { font-size: 1.3rem; }
+.mus-panel .mus__now { padding: 2px 16px 10px; }
+.mus-panel .mus__title { font-size: 1.05rem; }
+.mus-panel .mus__ctrl { padding: 0 16px 8px; }
+.mus-panel .mus__play, .mus-panel .mus__next { width: 34px; height: 34px; }
+.mus-panel .mus__hint { padding: 2px 16px 12px; }
 /* Knöpfe oben rechts (Friends, Account): eckig mit kleinen Rundungen wie der Rest */
 .crew-btn { border-radius: 8px !important; }
