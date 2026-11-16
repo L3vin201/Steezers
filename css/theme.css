@@ -4845,3 +4845,66 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .crewshow, .crewshow__tags { overflow: visible !important; }
 .crewshow .lineup__tag.is-small { max-width: 120px; }
 .crewshow .lineup__tag.is-small b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ==========================================================================
+   Adventskalender schlicht (Wunsch des Besitzers): ohne Zahlen, rot glänzend,
+   Geschenk-Symbol, Countdown, rechts klein "24 daily drops"
+   ========================================================================== */
+.screen--main .hub .advent::before { display: none !important; }
+.screen--main .hub .advent { gap: 14px; padding: 10px 16px 10px 10px; }
+.screen--main .hub .advent .advent__icon {
+  flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 7px;
+  background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+}
+.screen--main .hub .advent .advent__icon svg { width: 22px; height: 22px; fill: none; stroke: #b3202a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.screen--main .hub .advent__text { padding-left: 0; flex: 1; min-width: 0; }
+.advent__side { flex: none; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 235, 220, .85); }
+.side__grid--mobile { display: none; }
+
+/* ==========================================================================
+   Handy quer (Wunsch des Besitzers: clean): ein Menü, Fahrer gross,
+   Karten links ruhig gestapelt, Adventskalender als schmale Leiste
+   ========================================================================== */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* nur noch ein Menü-Knopf: das alte Handy-Menü (Leiste zum Aufklappen) ist im Seitenmenü */
+  #mnav { display: none !important; }
+  .side__grid--mobile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .side__grid--mobile .side__tile:last-child { grid-column: 1 / -1; }
+  .crew-btn { top: calc(10px + env(safe-area-inset-top)) !important; width: 40px !important; height: 40px !important; }
+  .crew-btn.side-btn.side-btn { right: calc(12px + env(safe-area-inset-right)) !important; }
+  .crew-btn.acc-btn.acc-btn { right: calc(58px + env(safe-area-inset-right)) !important; }
+  .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: calc(104px + env(safe-area-inset-right)) !important; }
+  .crew-btn.mus-btn.mus-btn { right: calc(150px + env(safe-area-inset-right)) !important; }
+  .side { padding-top: calc(12px + env(safe-area-inset-top)) !important; }
+  .side__head { position: static !important; }
+  .sp__back { right: 12px !important; }
+
+  /* Karten links */
+  .screen--main .hub { width: min(340px, 41vw) !important; gap: 7px !important; transform: none !important; left: calc(12px + env(safe-area-inset-left)) !important; bottom: 10px !important; }
+  .screen--main .hub .advent { padding: 6px 10px 6px 6px !important; gap: 10px; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85) !important; }
+  .screen--main .hub .advent .advent__icon { width: 26px; height: 26px; border-radius: 5px; }
+  .screen--main .hub .advent .advent__icon svg { width: 16px; height: 16px; }
+  .screen--main .hub .advent__text { display: flex !important; align-items: baseline; gap: 8px; }
+  .screen--main .hub .advent__count { font-size: 1.15rem !important; }
+  .advent__side { display: none; }
+
+  /* Fahrer gross: ganze Höhe zwischen Karten und Crew-Karte */
+  .screen--main .showcase { right: calc(10px + env(safe-area-inset-right)) !important; bottom: 0 !important; }
+  .screen--main .avatar { height: calc(100dvh - 6px) !important; width: max(200px, calc(100vw - min(340px, 41vw) - 300px)) !important; }
+  .screen--main .avatar canvas { height: 100% !important; }
+  .screen--main .showcase__side { align-self: flex-end; margin-bottom: 10px; }
+}
+.screen--main .hub .advent .advent__icon { background: #fff !important; box-shadow: 0 2px 0 rgba(0, 0, 0, .25) !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .hub .advent__text { flex-direction: row !important; align-items: baseline !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Karten links immer in voller Breite untereinander */
+  .screen--main .hub { grid-template-columns: minmax(0, 1fr) !important; }
+  .screen--main .hub > * { grid-column: 1 / -1 !important; }
+  /* Crew-Karte schmaler, Fahrer füllt den Platz dazwischen (ohne Überlappen) */
+  .screen--main .showcase__side, .screen--main .crewbar { width: min(230px, 29vw) !important; }
+  .screen--main .avatar { width: max(140px, calc(100vw - min(340px, 41vw) - min(230px, 29vw) - 50px)) !important; }
+  .side__tile b { font-size: .92rem !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) { .side__grid--mobile .side__tile b { white-space: normal !important; overflow: visible !important; } }
