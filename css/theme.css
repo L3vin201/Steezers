@@ -4956,3 +4956,74 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .side__nav.side__only-m { display: grid; }
   .side__label.side__only-m { display: block; }
 }
+
+/* ==========================================================================
+   Home links (Wunsch des Besitzers): Logo klein, mehr Karten – eigener Stil
+   ========================================================================== */
+.screen--main .brand { transform: scale(.52); transform-origin: left top; }
+.screen--main .hub-level { position: relative; }
+.hub-level__steez {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px;
+  background: rgba(0, 0, 0, .28); color: #fff; font-size: 12px; white-space: nowrap;
+}
+.hub-level__steez[hidden] { display: none; }
+.hub-level__steez b { font-size: 13px; }
+.hc-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.hc {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  min-height: 112px; padding: 12px 14px; cursor: pointer; text-align: left; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; background: #0e1118;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .07);
+  transition: transform .18s var(--ease-out), border-color .15s linear;
+}
+.hc::before { display: none !important; }
+.hc:hover, .hc:focus-visible { transform: translateY(-3px); border-color: rgba(255, 255, 255, .45); outline: none; }
+.hc__chip { position: relative; z-index: 1; padding: 3px 7px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; background: #fff; color: #14171f; }
+.hc--weekly .hc__chip { background: #ffd84a; }
+.hc__title { position: relative; z-index: 1; margin-top: 4px; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.45rem; line-height: .95; text-transform: uppercase; max-width: 100%; }
+.hc--shop .hc__title { max-width: 62%; }
+.hc__sub { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: rgba(255, 255, 255, .75); }
+.hc__sub .sz-coin { width: .9rem !important; height: .9rem !important; font-size: 8px; }
+.hc__foot { position: relative; z-index: 1; margin-top: auto; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.hc__foot b { color: #fff; font-weight: 600; letter-spacing: .02em; }
+.hc__img { position: absolute; right: -6px; bottom: -4px; width: 52%; height: 100%; display: grid; place-items: center; pointer-events: none; }
+.hc__img img { max-width: 100%; max-height: 100%; object-fit: contain; opacity: 0; transition: opacity .3s linear; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+.hc__img img.is-in { opacity: 1; }
+/* Drop in: Fahrer online */
+.hc-online { position: absolute; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(20, 23, 31, .7); }
+.hc-online[hidden] { display: none; }
+.hc-online i { width: 7px; height: 7px; border-radius: 50%; background: #2fbf6b; box-shadow: 0 0 0 3px rgba(47, 191, 107, .2); }
+.hc-online b { color: #14171f; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .brand { transform: scale(.7); }
+  .hc-row { gap: 7px; }
+  .hc { min-height: 0; padding: 7px 10px; gap: 2px; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
+  .hc__title { font-size: 1rem; margin-top: 2px; }
+  .hc__sub { display: none; }
+  .hc__foot { font-size: 8px; }
+  .hc__img { width: 40%; }
+  .hub-level__steez { padding: 3px 7px; font-size: 10px; }
+}
+.screen--main .card--locker { min-height: 0 !important; height: auto !important; padding-top: 12px !important; padding-bottom: 12px !important; }
+.screen--main .card--locker .card__icon { display: none !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .card--locker { display: none !important; }
+  .hc__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% !important; }
+  .hc--shop .hc__title { max-width: 64% !important; }
+}
+/* Home links: oben Advent + Weekly/Daily shop, Lücke, dann Level, Locker, Drop in – alles etwas kleiner */
+.screen--main .hub { transform: scale(.86) !important; transform-origin: left bottom; }
+.screen--main .hub > .advent { order: 1; }
+.screen--main .hub > .hc-row { order: 2; }
+.screen--main .hub > .hub-level { order: 3; margin-top: 22px; }
+.screen--main .hub > .card--park { order: 4; }
+.screen--main .hub > .card--locker { order: 5; }
+.screen--main .hub > .card--ride { order: 6; }
+.screen--main .hub > .hub__chips { order: 7; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .hub { transform: none !important; }
+  .screen--main .hub > .hub-level { margin-top: 10px; }
+}
+.screen--main .hub > .hub-level { margin-top: 48px; }
+@media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
