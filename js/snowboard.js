@@ -1,0 +1,214 @@
+// ==========================================================================
+// snowboard.js – alles, was nur das Snowboard betrifft (Wunsch des Besitzers:
+// Ski und Snowboard getrennt). Die Physik (Tempo, Sprünge, Drehungen, Punkte)
+// ist bewusst dieselbe wie bei Ski und bleibt in player.js – so bleibt es fair.
+//
+//   Modell (buildBoard), Platz unter den Füssen (placeBoard), Umschalten im
+//   Outfit (applyGear), Haltung beim Fahren (boardPose, boardUpperBody).
+// ==========================================================================
+
+import * as THREE from 'three';
+
+/** Haltung beim Fahren */
+export const BOARD_SPREAD = 0.2;    // breiter Stand (rad je Bein, Füsse ~0.55 m auseinander)
+export const BOARD_CROUCH = 0.22;   // etwas tiefer in den Knien
+export const BOARD_LEAN = 0.5;      // Kurvenlage geht direkt auf die Kante → halb so stark wie Ski
+
+// --------------------------------------------------------------------------
+// Snowboard: abgerundetes Brett, Nose und Tail hochgebogen, zwei Bindungen
+// mit Highback. Länge entlang z (wie die Ski), Mitte = Mitte zwischen den Füssen.
+// --------------------------------------------------------------------------
+const BOARD_LEN = 1.52;
+const BOARD_W = 0.27;
+const BOARD_BIND = 0.27;   // Bindungen ± so weit von der Mitte
+
+function boardGeometry() {
+  // eigenes Netz: Oberseite, Unterseite und Kante in einem Stück (Gruppe 0 = Deck, 1 = Belag/Kante)
+  const L = BOARD_LEN / 2;
+  const W = BOARD_W / 2;
+  const T = 0.016;           // Dicke
+  const R = W * 0.92;        // Rundung der Enden
+  const NZ = 72;
+  const NX = 10;
+  const width = (z) => {
+    const az = Math.abs(z);
+    const side = W * (1 - 0.055 * Math.cos((z / (L - R)) * Math.PI / 2));   // Taillierung
+    if (az <= L - R) return side;
+    const k = (az - (L - R)) / R;
+    return side * Math.sqrt(Math.max(0, 1 - k * k * k * k * 0.96));        // runde Spitze
+  };
+  const lift = (z) => {
+    const t = Math.max(0, Math.abs(z) - (L - 0.24)) / 0.24;
+    return t * t * 0.085;     // Nose/Tail sanft hoch
+  };
+  const pos = [];
+  const idxTop = [];
+  const idxBot = [];
+  const idxSide = [];
+  const ring = [];
+  // Ober- und Unterseite als Gitter
+  for (const top of [1, 0]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= NZ; i++) {
+      const z = -L + (2 * L * i) / NZ;
+      const w = Math.max(0.004, width(z));
+      for (let j = 0; j <= NX; j++) {
+        const x = -w + (2 * w * j) / NX;
+        pos.push(x, lift(z) + (top ? T : 0), z);
+      }
+    }
+    const list = top ? idxTop : idxBot;
+    for (let i = 0; i < NZ; i++) {
+      for (let j = 0; j < NX; j++) {
+        const a = base + i * (NX + 1) + j;
+        const b = a + NX + 1;
+        if (top) list.push(a, b, a + 1, b, b + 1, a + 1);
+        else list.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    ring.push(base);
+  }
+  // Kante: linke und rechte Seite verbinden Ober- mit Unterseite
+  const [tb, bb] = ring;
+  for (let i = 0; i < NZ; i++) {
+    for (const j of [0, NX]) {
+      const t0 = tb + i * (NX + 1) + j;
+      const t1 = t0 + NX + 1;
+      const b0 = bb + i * (NX + 1) + j;
+      const b1 = b0 + NX + 1;
+      if (j === 0) idxSide.push(t0, b0, t1, t1, b0, b1);
+      else idxSide.push(t0, t1, b0, t1, b1, b0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex([...idxTop, ...idxBot, ...idxSide]);
+  geo.addGroup(0, idxTop.length, 0);
+  geo.addGroup(idxTop.length, idxBot.length + idxSide.length, 1);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function buildBoard(M) {
+  const g = new THREE.Group();
+  g.name = 'snowboard';
+  // eigenes Material (das Ski-Material ist ein Biege-Shader nur für Ski), Farbe = Ski-Farbe
+  const top = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.38, metalness: 0.04 });
+  const base = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.55, metalness: 0.15 });
+  g.userData.top = top;
+  const deck = new THREE.Mesh(boardGeometry(), [top, base]);
+  deck.castShadow = true;
+  g.add(deck);
+  // Bindungen: gerundete Platte, gebogenes Highback an der Ferse, zwei gebogene Riemen
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1c21, roughness: 0.5 });
+  const strapM = new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.6 });
+  const binds = new THREE.Group();   // bei Goofy gespiegelt (Ferse auf der anderen Seite)
+  g.userData.binds = binds;
+  g.add(binds);
+  const plateGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.016, 28);
+  plateGeo.scale(1.25, 1, 1);
+  const hbGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.17, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
+  const strapGeo = new THREE.TorusGeometry(0.07, 0.012, 8, 20, Math.PI);
+  for (const z of [-BOARD_BIND, BOARD_BIND]) {
+    const plate = new THREE.Mesh(plateGeo, dark);
+    plate.position.set(0, 0.026, z);
+    binds.add(plate);
+    const hb = new THREE.Mesh(hbGeo, dark);
+    hb.material = dark;
+    hb.position.set(-0.035, 0.115, z);
+    hb.rotation.y = -Math.PI / 2;   // Rundung um die Ferse (Ferse bei -x)
+    hb.material.side = THREE.DoubleSide;
+    binds.add(hb);
+    for (const [x, y] of [[0.055, 0.075], [-0.005, 0.1]]) {
+      const st = new THREE.Mesh(strapGeo, strapM);
+      st.position.set(x, y, z);
+      st.rotation.y = Math.PI / 2;   // Bogen quer über den Schuh
+      binds.add(st);
+    }
+  }
+  return g;
+}
+
+
+// --------------------------------------------------------------------------
+// Board unter die Füsse (jedes Bild, aus syncRig in player.js)
+// --------------------------------------------------------------------------
+const _bA = new THREE.Vector3();
+const _bB = new THREE.Vector3();
+const _bD = new THREE.Vector3();
+const _bZ = new THREE.Vector3(0, 0, 1);
+const _bE = new THREE.Euler();
+/** Snowboard jedes Bild unter die Füsse: Mitte zwischen den Knöcheln, Länge entlang Fuss → Fuss */
+export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
+  const b = rig.board;
+  if (!b || !b.visible) return;
+  if (rig.boardHeld) {
+    // Startseite/Locker: Board steht aufrecht neben dem Fahrer, rechte Hand oben am Board
+    rig.arms.R.hand.getWorldPosition(_bA);
+    rig.pivot.worldToLocal(_bA);
+    b.quaternion.setFromEuler(_bE.set(-Math.PI / 2, 0.35, 0, 'YXZ'));
+    b.position.set(_bA.x + 0.1, BOARD_LEN / 2 + 0.01 - PIVOT_Y, _bA.z + 0.04);
+    b.updateMatrixWorld(true);
+    return;
+  }
+  rig.legs.L.ankle.getWorldPosition(_bA);
+  rig.legs.R.ankle.getWorldPosition(_bB);
+  rig.pivot.worldToLocal(_bA);
+  rig.pivot.worldToLocal(_bB);
+  _bD.subVectors(_bB, _bA);
+  _bD.y = 0;   // in Längsrichtung immer flach (sonst hebt sich Nose/Tail)
+  if (_bD.lengthSq() < 1e-6) return;
+  _bD.normalize();
+  // vorderer Fuss Richtung Nose (-z): Board zeigt immer von hinten nach vorne
+  if (_bD.z > 0) _bD.negate();
+  b.quaternion.setFromUnitVectors(_bZ, _bD.negate());
+  b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
+  b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - 0.035;
+  // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
+  b.position.x += (rig.goofy ? -1 : 1) * 0.055;
+  b.updateMatrixWorld(true);
+}
+
+
+// --------------------------------------------------------------------------
+// Outfit: Ski oder Snowboard, Regular oder Goofy
+// --------------------------------------------------------------------------
+
+/** Gear aus dem Outfit übernehmen; gibt zurück, ob Snowboard aktiv ist */
+export function applyGear(rig, o) {
+  const isBoard = !!(o.gear && o.gear.id === 'board');
+  rig.isBoard = isBoard;
+  rig.goofy = !!(o.stance && o.stance.id === 'goofy');
+  if (rig.board) {
+    rig.board.visible = isBoard;
+    if (rig.board.userData.top) rig.board.userData.top.color.setHex(o.skis.color);
+    // Ferse: Regular schaut nach +x (Ferse −x), Goofy umgekehrt
+    if (rig.board.userData.binds) rig.board.userData.binds.scale.x = rig.goofy ? -1 : 1;
+  }
+  for (const k of ['L', 'R']) if (rig.legs[k].ski) rig.legs[k].ski.visible = !isBoard;
+  // Regular = linker Fuss vorne (Körper schaut nach rechts von der Fahrtrichtung);
+  // hält man das Board nur (Startseite), schaut der Fahrer normal zur Kamera
+  rig.body.rotation.y = isBoard && !rig.boardHeld ? (rig.goofy ? 1 : -1) * Math.PI / 2 : 0;
+  return isBoard;
+}
+
+// --------------------------------------------------------------------------
+// Haltung beim Fahren
+// --------------------------------------------------------------------------
+
+// Ski-Bewegungen der einzelnen Beine (kurzes/langes Bein, Schere, Ski aufkanten …)
+// heben auf dem Board sonst Nose oder Tail an – beide Füsse bleiben gleich
+const BOARD_NEUTRAL = { legDiff: 0, footL: 0, footR: 0, skiPL: 0, skiPR: 0, skiRL: 0, skiRR: 0, skiYL: 0, skiYR: 0, skiSplay: 0, cross: 0, skiPitch: 0, edge: 0 };
+
+/** Pose für das Board anpassen (vor dem Anwenden in applyPose) */
+export function boardPose(rig, p) {
+  rig._boardTuck = p.tuckLegs || 0;
+  return { ...p, ...BOARD_NEUTRAL };
+}
+
+/** Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung */
+export function boardUpperBody(rig) {
+  const s = rig.goofy ? -1 : 1;
+  rig.torso.rotation.y += s * 0.32;
+  rig.head.rotation.y = s * 0.95;
+}
