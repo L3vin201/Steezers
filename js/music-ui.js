@@ -3,13 +3,12 @@
 //
 // Im Menü: runder Knopf oben rechts links neben Friends. Beim Fahren: kleiner
 // Knopf unten rechts. Beide öffnen dasselbe Popup: jetzt läuft, Play/Pause,
-// nächster Song, Lautstärke und die Songliste (Klick = diesen Song spielen).
+// nächster Song und Lautstärke (klein, ohne Songliste).
 // ==========================================================================
 
 import { soundtrack, TRACKS } from './soundtrack.js';
 import { settings } from './settings.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/></svg>';
 const ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9-6.5zM16.5 5.5h2.5v13h-2.5z"/></svg>';
@@ -22,7 +21,7 @@ export function initMusicUI() {
   panel.innerHTML = `
     <header class="crew-panel__head">
       <h3 class="crew-panel__title">Music</h3>
-      <span class="crew-panel__count mono">${TRACKS.length} songs</span>
+      <span class="crew-panel__count mono"></span>
       <button class="crew-panel__close" type="button" aria-label="Close">✕</button>
     </header>
     <div class="mus__now">
@@ -34,14 +33,10 @@ export function initMusicUI() {
       <button class="mus__next" type="button" aria-label="Next song">${ICON_NEXT}</button>
       <label class="mus__vol mono">Vol<input type="range" min="0" max="1" step="0.05" aria-label="Music volume"></label>
     </div>
-    <ol class="mus__list"></ol>
-    <p class="mus__hint mono">M = music on/off · N = next song · all songs CC0 (OpenGameArt)</p>`;
+    <p class="mus__hint mono">M = on/off · N = next</p>`;
 
   const $ = (s) => panel.querySelector(s);
   const vol = $('.mus__vol input');
-  const list = $('.mus__list');
-  list.innerHTML = TRACKS.map((t, i) => `
-    <li><button type="button" data-i="${i}"><b>${esc(t.title)}</b><span class="mono">${esc(t.artist)}</span></button></li>`).join('');
 
   const paint = () => {
     const t = soundtrack.current;
@@ -51,8 +46,6 @@ export function initMusicUI() {
     $('.mus__artist').textContent = t && soundtrack.enabled ? `${t.artist} · ${t.license}` : 'Tap play to start';
     $('.mus__play').innerHTML = on ? ICON_PAUSE : ICON_PLAY;
     vol.value = settings.get('music') ?? 0.6;
-    const cur = on && t ? TRACKS.indexOf(t) : -1;
-    list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.i) === cur));
   };
 
   const open = (fromHud) => {
@@ -84,10 +77,6 @@ export function initMusicUI() {
     if (soundtrack.started) soundtrack.next(); else soundtrack.start();
   });
   vol.addEventListener('input', () => settings.set('music', Number(vol.value)));
-  list.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-i]');
-    if (b) soundtrack.play(Number(b.dataset.i));
-  });
   // Klick daneben oder Esc schliesst
   document.addEventListener('pointerdown', (e) => {
     if (!panel.hidden && !panel.contains(e.target) && !btns.some((b) => b.contains(e.target))) close();
