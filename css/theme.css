@@ -5028,3 +5028,18 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .screen--main .hub > .hub-level { margin-top: 48px; }
 @media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
 .lk-card[hidden] { display: none !important; }
+
+/* Locker mit Tabs (Head · Body · Gear) und Outfit-Presets – Kartengrösse wie bisher */
+.lk__tabs .seg__btn { min-width: 70px; }
+.lk__strip .lk-card { aspect-ratio: 4 / 3; }
+.lk-card.is-active { outline: 2px solid #fff; outline-offset: -2px; }
+.lk__edit { margin-top: 4px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .14); }
+.lk__edit-head .lk-back { display: none !important; }
+.lk__presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lk__presets-label { margin-right: 4px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .65; }
+.lk-preset { min-width: 34px; text-align: center; }
+.lk-preset.is-full { border-style: solid; font-weight: 700; }
+.lk-preset:not(.is-full) { border-style: dashed; opacity: .7; }
+.lk-preset.is-sel { box-shadow: 0 0 0 2px #fff; }
+.lk-preset.is-wearing { background: #fff; color: #14171f; }
+.lk-preset-save { margin-left: auto; }
