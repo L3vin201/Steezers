@@ -119,3 +119,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Item-Codes** (z. B. Freischalt-Codes) nie ins Repo schreiben, nur im Chat geben.
 - Force-Push geht nicht (wird blockiert): nur normale Pushes, Zweig bei Bedarf
   neu von `origin/dev` bzw. `origin/main` aufsetzen.
+- **Crew-Chat** (`js/crew-chat.js`): ohne Datenbank, Broadcast `chat` im Crew-Kanal
+  (`party.sendChat`, `party.chat` nur im Speicher). Feld über der Crew-Karte (Home)
+  und im Spiel rechts (`#crew-chat-hud`), im Spiel Taste T, Esc zurück.
+- **Online-Status mit Aktivität:** `auth.setActivity({ act, park, crew })` im
+  `online`-Kanal (Presence), Freundesliste zeigt „In menu / Riding X · in a crew“.
