@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stats – Steezers</title>
+  <title>Steezers · l3vin201</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF4F1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,18 +45,33 @@
     .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
     .seg button.is-on { background: var(--ink); color: var(--snow); }
     .tbl { max-height: 360px; overflow: auto; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+    .gift { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .gift input { font: inherit; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; width: 150px; }
+    .gift .gift__msg { flex: 1 1 260px; }
+    .gift button { font: inherit; text-transform: uppercase; letter-spacing: .1em; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 8px; background: var(--ink); color: var(--snow); cursor: pointer; box-shadow: 3px 3px 0 var(--signal); }
+    .gift__out { flex-basis: 100%; margin: 0; color: var(--mute); }
   </style>
 </head>
 <body>
 <main>
-  <div class="top"><span>Steezers · Stats</span><a href="./">Back to the game</a></div>
+  <div class="top"><span>Steezers · l3vin201</span><a href="/">Back to the game</a></div>
   <h1>Stats</h1>
   <p class="sub" id="sub">Loading …</p>
   <div id="app"></div>
+  <section id="gift" hidden>
+    <h2>Send Steez</h2>
+    <form class="note gift" autocomplete="off">
+      <input name="user" type="text" maxlength="16" placeholder="Rider name" required>
+      <input name="amount" type="number" min="1" max="100000" step="1" placeholder="Steez" required>
+      <input name="msg" type="text" maxlength="200" placeholder="Message (shown as “From Steezers”)" class="gift__msg">
+      <button type="submit">Send</button>
+      <p class="gift__out" role="status"></p>
+    </form>
+  </section>
 </main>
 <script type="module">
   import { createClient } from '@supabase/supabase-js';
-  import { SUPABASE_URL, SUPABASE_ANON_KEY } from './js/config.js';
+  import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/js/config.js';
 
   const app = document.getElementById('app');
   const sub = document.getElementById('sub');
@@ -88,6 +103,28 @@
       return;
     }
     render(client, data);
+    initGift(client);
+  }
+
+  // Admin: einem Fahrer Steez + Nachricht schicken ("From Steezers"-Popup im Spiel)
+  function initGift(client) {
+    const box = document.getElementById('gift');
+    if (!box.hidden) return;
+    box.hidden = false;
+    const form = box.querySelector('form');
+    const out = box.querySelector('.gift__out');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const user = String(f.get('user') || '').trim();
+      const amount = Math.round(Number(f.get('amount')));
+      if (!user || !(amount > 0)) { out.textContent = 'Rider name and amount needed.'; return; }
+      out.textContent = 'Sending …';
+      const { error } = await client.rpc('admin_send_steez', { p_username: user, p_amount: amount, p_message: String(f.get('msg') || '').trim() });
+      if (error) { out.textContent = /not found/i.test(error.message) ? 'Rider not found.' : /amount/i.test(error.message) ? 'Amount 1–100000.' : error.message; return; }
+      out.textContent = `Sent ${amount} Steez to ${user}.`;
+      form.reset();
+    });
   }
 
   function render(client, d) {
@@ -171,7 +208,7 @@
     daysList.forEach((day, i) => {
       const x = pad + i * bw + bw * 0.15;
       const w = bw * 0.7;
-      out += `<rect class="bar" x="${x}" y="${y(total[i])}" width="${w}" height="${H - 20 - y(total[i])}" rx="2" fill="#111"><title>${day}: ${total[i]} players, ${fresh[i]} new</title></rect>`;
+      out += `<rect class="bar" x="${x}" y="${y(total[i])}" width="${w}" height="${H - 20 - y(total[i])}" rx="2" fill="#111"><title>Steezers · l3vin201</title></rect>`;
       if (fresh[i]) out += `<rect x="${x}" y="${y(fresh[i])}" width="${w}" height="${H - 20 - y(fresh[i])}" rx="2" fill="#FF4F1F" pointer-events="none"/>`;
       if (daysList.length <= 31 && (i % Math.ceil(daysList.length / 10) === 0 || i === daysList.length - 1)) {
         out += `<text x="${x + w / 2}" y="${H - 4}" font-size="10" fill="#8a857b" text-anchor="middle">${day.slice(5)}</text>`;

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /stats.html
+Disallow: /l3vin201
 
 Sitemap: https://steezers.app/sitemap.xml
