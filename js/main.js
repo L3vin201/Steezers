@@ -410,7 +410,15 @@ async function boot() {
     return;
   }
 
-  const quality = () => QUALITY[settings.get('quality')] || QUALITY.mid;
+  // Performance auf sehr schwachen Geräten: einmal automatisch auf "lite" (ohne Schatten/Nachbearbeitung)
+  const LITE_KEY = 'steezers.lite.v1';
+  let liteMode = false;
+  try { liteMode = localStorage.getItem(LITE_KEY) === '1'; } catch (err) { /* */ }
+  const quality = () => {
+    const k = settings.get('quality');
+    if (k === 'low' && liteMode) return QUALITY.lite;
+    return QUALITY[k] || QUALITY.mid;
+  };
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -530,6 +538,8 @@ async function boot() {
     // während des Exports volle Grafik: Nachbearbeitung und scharfe Schatten
     highQuality: () => {
       post.setQuality('high');
+      shadowEvery = 1;
+      renderer.shadowMap.autoUpdate = true;
       if (!renderer.shadowMap.enabled || sun.shadow.mapSize.x < 2048) {
         if (!renderer.shadowMap.enabled) scene.traverse((o) => {
           if (!o.material) return;
@@ -732,14 +742,18 @@ async function boot() {
     dyn.pending = null;
   };
 
+  let shadowEvery = 1;
+  let shadowFrame = 0;
   function applyQuality() {
     const q = quality();
-    post.setQuality(settings.get('quality'));
+    post.setQuality(q.post || settings.get('quality'));
     applyResolution();
 
     const size = q.shadowSize || 512;
-    if (renderer.shadowMap.enabled !== q.shadows || sun.shadow.mapSize.x !== size) {
+    const type = q.softShadows === false ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (renderer.shadowMap.enabled !== q.shadows || sun.shadow.mapSize.x !== size || renderer.shadowMap.type !== type) {
       renderer.shadowMap.enabled = q.shadows;
+      renderer.shadowMap.type = type;
       sun.castShadow = q.shadows;
       sun.shadow.mapSize.set(size, size);
       if (sun.shadow.map) {
@@ -752,6 +766,12 @@ async function boot() {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
       });
     }
+    // Performance: Schatten nur jedes 2. Bild neu berechnen (Landschaft steht still)
+    shadowEvery = q.shadows && q.shadowEvery ? q.shadowEvery : 1;
+    renderer.shadowMap.autoUpdate = shadowEvery === 1;
+    // Performance: Fahrer wirft keinen Schatten (sein Schatten hinkte sonst ein Bild hinterher)
+    if (game && game.player && game.player.rig) game.player.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = shadowEvery === 1; });
+    renderer.shadowMap.needsUpdate = true;
     snow.setCount(q.snow);
     park.setQuality(q);
   }
@@ -832,6 +852,36 @@ async function boot() {
     noteEl.textContent = text;
     noteEl.classList.add('is-on');
     setTimeout(() => noteEl.classList.remove('is-on'), 5000);
+  };
+  // Performance mit Licht/Schatten zu langsam? Einmal messen und dann auf "lite"
+  const LITECHECK_KEY = 'steezers.litecheck.v1';
+  let liteQ = null;
+  try { if (!localStorage.getItem(LITECHECK_KEY) && !liteMode) liteQ = { t: 0, frames: 0, warm: 0 }; } catch (err) { /* */ }
+  settings.subscribe((key) => {
+    // Grafik von Hand gewählt: neu messen dürfen
+    if (key === 'quality' && !(autoQ && autoQ.applying) && !(liteQ && liteQ.applying)) {
+      const was = liteMode;
+      liteMode = false;
+      try { localStorage.removeItem(LITE_KEY); localStorage.removeItem(LITECHECK_KEY); } catch (err) { /* */ }
+      liteQ = { t: 0, frames: 0, warm: 0 };
+      if (was) applyQuality();
+    }
+  });
+  const liteCheck = (realDt) => {
+    if (!liteQ || autoQ || settings.get('quality') !== 'low' || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
+    if (liteQ.warm < 2) { liteQ.warm += realDt; return; }
+    liteQ.t += realDt;
+    liteQ.frames++;
+    if (liteQ.t < 5) return;
+    const fps = liteQ.frames / liteQ.t;
+    if (fps < 26) {
+      liteMode = true;
+      try { localStorage.setItem(LITE_KEY, '1'); } catch (err) { /* */ }
+      applyQuality();
+      showNote('Graphics simplified for smoother riding · change it in Settings');
+    }
+    try { localStorage.setItem(LITECHECK_KEY, fps < 26 ? 'lite' : 'ok'); } catch (err) { /* */ }
+    liteQ = null;
   };
   const autoQuality = (realDt) => {
     if (!autoQ || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
@@ -959,6 +1009,7 @@ async function boot() {
 
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
+    if (shadowEvery > 1 && ++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     if (!hidden3d) post.render(dt);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
@@ -974,6 +1025,7 @@ async function boot() {
 
     if (!(vexport && vexport.active)) {
       autoQuality(realDt);
+      liteCheck(realDt);
       // Dynamische Auflösung aus: jedes Umschalten legt die Bildpuffer neu an –
       // das gab schwarzes Flackern und kurze Hänger auf manchen Laptops
       if (DYNAMIC_RES) dynamicResolution(realDt);

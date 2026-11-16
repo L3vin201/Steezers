@@ -282,6 +282,12 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [0.5, C()], [1.6, C({ steer: -0.7 })]],
     shots: [3.3, 3.4, 3.5, 3.6, 3.7].map((t) => [t, 'back']),
   },
+  // Grafikvergleich: ruhiges Fahren, Bilder hinten/seitlich
+  look: {
+    start: { d: 150, speed: 10, lane: 0 },
+    seq: [[1.2, C()]],
+    shots: [[1.0, 'chase'], [1.0, 'side']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
@@ -324,9 +330,15 @@ const SCENES = {
     if (m && THREE_DIR && fs.existsSync(path.join(THREE_DIR, m[1]))) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(THREE_DIR, m[1])) });
     return r.continue();
   });
-  await page.addInitScript(() => {
-    try { localStorage.setItem('steezers.settings.v1', JSON.stringify({ quality: 'low', musicOn: false, master: 0 })); } catch (e) { /* egal */ }
-  });
+  // Grafikstufe: Q=low|mid|high (Standard low), LITE=1 = Notbremse für schwache Geräte
+  await page.addInitScript(([q, lite]) => {
+    try {
+      localStorage.setItem('steezers.settings.v1', JSON.stringify({ quality: q, musicOn: false, master: 0 }));
+      localStorage.setItem('steezers.autoq.v1', 'test');
+      localStorage.setItem('steezers.litecheck.v1', 'test');
+      if (lite) localStorage.setItem('steezers.lite.v1', '1');
+    } catch (e) { /* egal */ }
+  }, [process.env.Q || 'low', !!process.env.LITE]);
   await page.goto(URL);
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste
