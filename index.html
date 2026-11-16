@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126y"></script>
+  <script src="js/domain.js?v=20261126z"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126y">
-  <link rel="stylesheet" href="css/hud.css?v=20261126y">
-  <link rel="stylesheet" href="css/theme.css?v=20261126y">
+  <link rel="stylesheet" href="css/menu.css?v=20261126z">
+  <link rel="stylesheet" href="css/hud.css?v=20261126z">
+  <link rel="stylesheet" href="css/theme.css?v=20261126z">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -224,6 +224,20 @@
             <b>Community</b><span class="mono">Parks from riders</span>
           </button>
         </div>
+        <div class="side__grid side__grid--mobile">
+          <button class="menu__item side__tile" data-action="boards">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg>
+            <b>Leaderboards</b><span class="mono">Best runs &amp; weekly</span>
+          </button>
+          <button class="menu__item side__tile" data-action="shop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg>
+            <b>Shop</b><span class="mono">New gear</span>
+          </button>
+          <button class="menu__item side__tile" data-action="news">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg>
+            <b>News</b><span class="mono">Updates</span>
+          </button>
+        </div>
         <footer class="side__foot">
           <span class="side__label mono">Follow us</span>
           <a class="menu__item side__social" href="https://www.tiktok.com/@steezersgame" target="_blank" rel="noopener">
@@ -280,13 +294,14 @@
         <!-- Level: Stufe und Fortschritt (ohne Konto: Hinweis) -->
         <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
         <div class="advent" id="advent" hidden>
-          <span class="advent__doors" aria-hidden="true"><i>7</i><i>18</i><i class=is-one>1</i><i>12</i><i>3</i><i>22</i><i>9</i><i>15</i><i>5</i><i>20</i><i>11</i><i>24</i></span>
+          <span class="advent__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M3.5 12h17M12 8v12M12 8c-1.6-3.6-5.6-3.4-5-.2M12 8c1.6-3.6 5.6-3.4 5-.2"/></svg>
+          </span>
           <span class="advent__text">
             <b class="mono">Advent calendar</b>
             <span class="advent__count" id="advent-count">in — days</span>
-            <span class="advent__sub mono">24 doors · daily drops from Dec 1</span>
           </span>
-          <span class="hand advent__note" aria-hidden="true">soon!</span>
+          <span class="advent__side mono">24 daily drops</span>
         </div>
         <div class="hub-level" id="hub-level">
           <span class="hub-level__lv"><small>Level</small><b id="hub-level-num">1</b></span>
@@ -933,6 +948,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126y"></script>
+  <script type="module" src="js/main.js?v=20261126z"></script>
 </body>
 </html>
