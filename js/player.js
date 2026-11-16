@@ -5528,6 +5528,9 @@ export class Player {
     const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.4],
       [pose[3] - 0.3, pose[3] + 0.3], [pose[4] - 0.25, pose[4] + 0.25], [Math.max(-KNEE_MAX_GRAB, pose[5] - 0.3), Math.min(0, pose[5] + 0.3)],
       [Math.max(-1.25, pose[6] - 0.75), pose[6] + 0.15], [pose[7] - 0.35, pose[7] + 0.35], [pose[8] - 0.25, pose[8] + 0.25]];
+    // Snowboard: Bein nicht bewegen – das Board hängt an beiden Füssen, sonst
+    // wandert der Griffpunkt mit jedem Schritt mit (Zittern in der Luft)
+    if (G0.board) for (const i of [3, 4, 5]) LIM[i] = [pose[i], pose[i]];
     // Kein Ski durch ein Bein: Abstand Ski ↔ Bein-Achsen (Hose ~16 cm dick)
     const legs = ['L', 'R'].map((S) => ({ S, l: rig.legs[S] }));
     const J = { L: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
@@ -5576,12 +5579,12 @@ export class Player {
     // IK verändert nur Oberkörper (mit Armen) und das gegriffene Bein: nur diese
     // Teile neu rechnen (Becken und anderes Bein bleiben gleich)
     updateJoints(rig);
+    if (G0.board) boardGripPoint(rig, G0.board, target);   // Board bewegt sich in der Suche nicht
     const err = (v) => {
       set(v);
       rig.torso.updateMatrixWorld(true);
       leg.hip.updateMatrixWorld(true);
-      if (G0.board) boardGripPoint(rig, G0.board, target);
-      else target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+      if (!G0.board) target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
       let e = grip.distanceToSquared(target) + clash();
       for (let i = 0; i < N; i++) e += REG[i] * (v[i] - pose[i]) ** 2;
