@@ -165,7 +165,7 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
   b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - 0.035;
   // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
-  b.position.x += (rig.goofy ? -1 : 1) * 0.09;
+  b.position.x += (rig.goofy ? -1 : 1) * 0.0725;
   b.updateMatrixWorld(true);
 }
 

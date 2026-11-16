@@ -1403,6 +1403,8 @@ export class Menu {
       return el;
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
+    // Randomize / Redeem code ganz unten (unter den Farben)
+    for (const el of [wrap.querySelector('.lk__actions'), wrap.querySelector('#lk-redeem')]) if (el) wrap.appendChild(el);
     // Outfit-Presets rechts unten neben dem Fahrer (Wunsch des Besitzers)
     {
       const pr = wrap.querySelector('.lk__presets');
