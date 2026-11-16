@@ -1051,7 +1051,7 @@ async function boot() {
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { crewHome, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
-  homeNoteOnce(menu);
+  // homeNoteOnce(menu);   // Hinweis "Timberline got an update" nicht mehr nötig (Wunsch des Besitzers)
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board

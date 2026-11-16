@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -4011,7 +4011,8 @@ export class Player {
     this.grab = null;
     this.landSquash = Math.min(1, 0.3 + impact * 0.09);
     // Abfedern mit dem ganzen Körper (Wunsch des Besitzers): Feder bekommt einen Stoss nach unten
-    this._absV = (this._absV || 0) + Math.min(8, 2.6 + impact * 0.55);
+    // je härter, desto tiefer (auch kleine Pops federn sichtbar)
+    this._absV = (this._absV || 0) + Math.min(10, 2.2 + impact * 0.75);
     // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
     // weich wieder raus), Arme gehen kurz mit nach unten-vorne
     const pv = this._poseVel || (this._poseVel = {});
@@ -4789,6 +4790,8 @@ export class Player {
     const butterYaw = this.state === 'ground' && this.butter ? this.butter.yaw : 0;
     const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + butterYaw + (onRail ? this.railOrient : 0);
 
+    // Snowboard: am Boden (oder auf der Rail) liegt das Board auf – siehe placeBoard
+    rig.boardGround = this.state === 'ground' || (this.state === 'rail' && !(this.railHopY > 0));
     const q = rig.pivot.quaternion;
     q.copy(qAlign);
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
@@ -4828,7 +4831,8 @@ export class Player {
       const h = Math.min(dt, 1 / 30);
       const ab = this._abs || 0;
       let av = this._absV || 0;
-      av += (-120 * ab - 13 * av) * h;
+      // weicher und langsamer (Wunsch des Besitzers: vorher so schnell, dass man es kaum sah)
+      av += (-45 * ab - 8.5 * av) * h;
       this._abs = this.state === 'ground' ? THREE.MathUtils.clamp(ab + av * h, -0.2, 1) : 0;
       this._absV = this.state === 'ground' ? av : 0;
     }
@@ -4936,8 +4940,16 @@ export class Player {
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
       const ab = this._abs || 0;
       if (Math.abs(ab) > 0.005) {
-        target.crouch = Math.min(1.1, target.crouch + ab * 0.5);
-        target.lean += ab * 0.42;
+        target.crouch = Math.min(1.15, target.crouch + ab * 0.75);
+        target.lean += ab * 0.5;
+        // Ski gehen beim Einfedern etwas auseinander (Board: nur einfedern, dafür tiefer)
+        if (this.rig.isBoard) {
+          target.crouch = Math.min(1.2, target.crouch + Math.max(0, ab) * 0.45);
+          target.lean += Math.max(0, ab) * 0.2;
+        } else {
+          target.stance = (target.stance || 0) + Math.max(0, ab) * 0.16;
+          target.skiSplay = (target.skiSplay || 0) + Math.max(0, ab) * 0.05;
+        }
         target.lsx += ab * 0.35; target.rsx += ab * 0.35;
         target.lsz -= Math.max(0, ab) * 0.18; target.rsz += Math.max(0, ab) * 0.18;
         target.lel += Math.max(0, ab) * 0.2; target.rel += Math.max(0, ab) * 0.2;
@@ -5304,6 +5316,16 @@ export class Player {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
     }
+    // Snowboard: Board liegt am Boden auf dem Schnee (snowboard.js)
+    if (rig.isBoard && rig.board && rig.board.visible) {
+      let gap = 0;
+      if (rig.boardGround && this.state === 'ground') {
+        const w = this._bgW || (this._bgW = new THREE.Vector3());
+        w.set(0, 0, 0).applyMatrix4(rig.board.matrixWorld);
+        gap = w.y - this.groundAt(w.x, w.z, w.y + 0.5, this._bgG || (this._bgG = new THREE.Vector3()));
+      }
+      if (settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt)) syncRig(rig);
+    }
     // Ski biegen sich: beim Butter das belastete Ende (liegt flach auf dem
     // Schnee, der Schuh ist oben), bei der Landung beide Enden (Mitte gedrückt)
     {
@@ -5361,12 +5383,22 @@ export class Player {
     updateJoints(rig);
     if (this.state === 'ground' && !bt) {   // Butter setzt die Höhe selbst
       let need = 0;
-      for (const S of ['L', 'R']) {
+      if (rig.isBoard && rig.board && rig.board.visible) {
+        // Snowboard: Nose und Tail (die unsichtbaren Ski zählen nicht – die hoben
+        // den Fahrer in Kurven bis 20 cm an, das Board schwebte)
+        for (const z of [-0.62, 0.62]) {
+          _skiPt.set(0, 0, z).applyMatrix4(rig.board.matrixWorld);
+          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.02);
+        }
+      } else for (const S of ['L', 'R']) {
         const ski = rig.legs[S].ski;
         if (ski.userData.free) continue;
-        for (const z of [-0.82, 0.82]) {
-          _skiPt.set(0, -0.02, z).applyMatrix4(ski.matrixWorld);
-          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.03);
+        // Spitze, Mitte und Ende: Belag höchstens 0.5 cm im Schnee (vorher 3 cm –
+        // die Ski sahen aus, als würden sie im Schnee stecken)
+        for (const z of [-0.82, 0, 0.82]) {
+          _skiPt.set(0, 0, z).applyMatrix4(ski.matrixWorld);
+          // echter Boden (auch Kicker/Boxen), nicht nur das Gelände
+          need = Math.max(need, this.groundAt(_skiPt.x, _skiPt.z, _skiPt.y + 0.5, this._tmp2) - _skiPt.y - 0.005);
         }
       }
       // sofort hoch, langsam wieder runter (kein Zittern)
