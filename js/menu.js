@@ -43,6 +43,7 @@ const LOCKER_PARTS = {
   boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
   skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
   poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
+  gear: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis']] },
 };
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1355,6 +1356,7 @@ export class Menu {
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
     for (const part of ['helmet', 'goggles', 'gaiter', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
+    wrap.querySelector('#lk-gear').appendChild(card('gear'));
     wrap.querySelector('#lk-gear').appendChild(card('boots'));
     wrap.querySelector('#lk-gear').appendChild(card('skis'));
     wrap.querySelector('#lk-gear').appendChild(card('poles'));

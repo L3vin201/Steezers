@@ -205,6 +205,23 @@ export const OUTFIT_OPTIONS = {
       { id: 'logo', name: 'Steezers Logo', color: 0x141518, design: 3, type: 'pat-logo', exclusive: true },
     ],
   },
+  // Ski oder Snowboard (Wunsch des Besitzers). Physik und Punkte sind gleich,
+  // nur Darstellung und Trick-Namen ändern sich.
+  gear: {
+    label: 'Gear',
+    options: [
+      { id: 'ski', name: 'Skis', color: 0x1c1d20 },
+      { id: 'board', name: 'Snowboard', color: 0x1c1d20 },
+    ],
+  },
+  // Snowboard: welcher Fuss vorne (Regular = links, Goofy = rechts)
+  stance: {
+    label: 'Stance',
+    options: [
+      { id: 'regular', name: 'Regular', color: 0x2b2b2b },
+      { id: 'goofy', name: 'Goofy', color: 0x2b2b2b },
+    ],
+  },
   // Stöcke: mitnehmen oder ohne fahren
   poles: {
     label: 'Poles',
@@ -234,6 +251,8 @@ const DEFAULT = {
   boots: 'white',
   skis: 'black',
   poles: 'on',
+  gear: 'ski',
+  stance: 'regular',
 };
 
 /**
@@ -340,7 +359,7 @@ class OutfitStore {
 
   randomize() {
     for (const k of OUTFIT_KEYS) {
-      if (k === 'poles') continue; // Stöcke bleiben, wie gewählt
+      if (k === 'poles' || k === 'gear' || k === 'stance') continue; // Stöcke, Ski/Board und Stand bleiben, wie gewählt
       const opts = OUTFIT_OPTIONS[k].options.filter((o) => !o.exclusive);
       this.ids[k] = opts[Math.floor(Math.random() * opts.length)].id;
     }

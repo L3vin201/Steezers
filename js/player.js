@@ -316,6 +316,76 @@ const SHIN = [[-0.49, 0.165], [-0.4, 0.156], [-0.22, 0.14], [-0.04, 0.126], [0.0
  * Gelenk-Struktur (hips, torso, head, arms, legs) bleibt für die Posen gleich.
  * Farben kommen aus dem Outfit (applyOutfit).
  */
+// --------------------------------------------------------------------------
+// Snowboard: abgerundetes Brett, Nose und Tail hochgebogen, zwei Bindungen
+// mit Highback. Länge entlang z (wie die Ski), Mitte = Mitte zwischen den Füssen.
+// --------------------------------------------------------------------------
+const BOARD_LEN = 1.52;
+const BOARD_W = 0.27;
+const BOARD_BIND = 0.27;   // Bindungen ± so weit von der Mitte
+
+function boardGeometry() {
+  const L = BOARD_LEN / 2;
+  const W = BOARD_W / 2;
+  const r = W * 0.95;   // runde Enden
+  const sh = new THREE.Shape();
+  sh.moveTo(-W, -L + r);
+  sh.lineTo(-W, L - r);
+  sh.quadraticCurveTo(-W, L, 0, L);
+  sh.quadraticCurveTo(W, L, W, L - r);
+  sh.lineTo(W, -L + r);
+  sh.quadraticCurveTo(W, -L, 0, -L);
+  sh.quadraticCurveTo(-W, -L, -W, -L + r);
+  // Taillierung: in der Mitte etwas schmaler
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.006, bevelSegments: 2, curveSegments: 14, steps: 1 });
+  geo.rotateX(-Math.PI / 2);   // Form lag in xy → jetzt in xz, Dicke nach oben
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const az = Math.abs(v.z);
+    // Taillierung (Sidecut) und Nose/Tail hoch
+    v.x *= 1 - 0.07 * Math.cos((v.z / L) * Math.PI / 2);
+    const tip = Math.max(0, az - (L - 0.2));
+    v.y += tip * tip * 3.2;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildBoard(M) {
+  const g = new THREE.Group();
+  g.name = 'snowboard';
+  // eigenes Material (das Ski-Material ist ein Biege-Shader nur für Ski), Farbe = Ski-Farbe
+  const top = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.42, metalness: 0.05 });
+  g.userData.top = top;
+  const deck = new THREE.Mesh(boardGeometry(), top);
+  deck.castShadow = true;
+  g.add(deck);
+  // Belag (dunkel) knapp darunter
+  const base = new THREE.Mesh(boardGeometry(), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.6 }));
+  base.scale.set(1.002, 0.25, 1.002);
+  base.position.y = -0.004;
+  g.add(base);
+  for (const z of [-BOARD_BIND, BOARD_BIND]) {
+    const dark = g.userData.dark || (g.userData.dark = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.55 }));
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.02, 0.2), dark);
+    plate.position.set(0, 0.03, z);
+    g.add(plate);
+    // Highback hinten (Fersenseite) und Riemen über dem Schuh
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.17, 0.02), dark);
+    hb.position.set(0, 0.12, z);
+    hb.rotation.y = Math.PI / 2;
+    hb.position.x = -0.1;
+    g.add(hb);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.07), dark);
+    strap.position.set(0, 0.12, z);
+    g.add(strap);
+  }
+  return g;
+}
+
 export function buildRider(outfitData) {
   const fabric = fabricTexture();
   const cloth = (extra = {}) => new THREE.MeshPhysicalMaterial({
@@ -474,6 +544,11 @@ export function buildRider(outfitData) {
   }
   if (skiModel) fitSkis(rig);
   if (poleModel) fitPoles(rig);
+  // --- Snowboard (Locker → Gear): erst nach dem Modell anhängen (das räumt die
+  // Code-Teile am Körper weg). Hängt am Drehpunkt, liegt jedes Bild unter den Füssen (syncRig)
+  rig.board = buildBoard(M);
+  rig.board.visible = false;
+  pivot.add(rig.board);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -2540,11 +2615,45 @@ export function updateJoints(rig) {
   rig.pivot.updateMatrixWorld(true);
 }
 
+const _bA = new THREE.Vector3();
+const _bB = new THREE.Vector3();
+const _bD = new THREE.Vector3();
+const _bZ = new THREE.Vector3(0, 0, 1);
+const _bE = new THREE.Euler();
+/** Snowboard jedes Bild unter die Füsse: Mitte zwischen den Knöcheln, Länge entlang Fuss → Fuss */
+function placeBoard(rig) {
+  const b = rig.board;
+  if (!b || !b.visible) return;
+  if (rig.boardHeld) {
+    // Startseite/Locker: Board steht aufrecht neben dem Fahrer, rechte Hand oben am Board
+    rig.arms.R.hand.getWorldPosition(_bA);
+    rig.pivot.worldToLocal(_bA);
+    b.quaternion.setFromEuler(_bE.set(-Math.PI / 2, 0.35, 0, 'YXZ'));
+    b.position.set(_bA.x + 0.1, BOARD_LEN / 2 + 0.01 - PIVOT_Y, _bA.z + 0.04);
+    b.updateMatrixWorld(true);
+    return;
+  }
+  rig.legs.L.ankle.getWorldPosition(_bA);
+  rig.legs.R.ankle.getWorldPosition(_bB);
+  rig.pivot.worldToLocal(_bA);
+  rig.pivot.worldToLocal(_bB);
+  _bD.subVectors(_bB, _bA);
+  if (_bD.lengthSq() < 1e-6) return;
+  _bD.normalize();
+  // vorderer Fuss Richtung Nose (-z): Board zeigt immer von hinten nach vorne
+  if (_bD.z > 0) _bD.negate();
+  b.quaternion.setFromUnitVectors(_bZ, _bD.negate());
+  b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
+  b.position.y -= ANKLE_H + 0.035;
+  b.updateMatrixWorld(true);
+}
+
 /** Knochen des Modells auf die Gelenk-Gruppen setzen (nach jeder Pose aufrufen) */
 export function syncRig(rig) {
   const mdl = rig.model;
-  if (!mdl) { rig.root.updateMatrixWorld(true); return; }
+  if (!mdl) { rig.root.updateMatrixWorld(true); placeBoard(rig); return; }
   updateJoints(rig);
+  placeBoard(rig);
   // Eltern der obersten Knochen (Armatur, Modell-Wurzel) auf Stand bringen
   if (!mdl.tops) mdl.tops = [...new Set(mdl.bones.map((b) => b.bone.parent).filter((o) => !o.isBone))];
   for (const o of mdl.tops) o.updateWorldMatrix(true, false);
@@ -2570,8 +2679,19 @@ export function applyOutfit(rig, o) {
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   if (rig.skiWood) rig.skiWood.value = o.skis.design || (o.skis.wood ? 1 : 0);
   M.skin.color.setHex(o.skin.color);
-  // Stöcke abwählbar (Locker → Poles)
-  const poles = !(o.poles && o.poles.none);
+  // Ski oder Snowboard (Locker → Gear): Körper quer aufs Board, Ski und Stöcke aus
+  const isBoard = !!(o.gear && o.gear.id === 'board');
+  rig.isBoard = isBoard;
+  rig.goofy = !!(o.stance && o.stance.id === 'goofy');
+  if (rig.board) {
+    rig.board.visible = isBoard;
+    if (rig.board.userData.top) rig.board.userData.top.color.setHex(o.skis.color);
+  }
+  for (const k of ['L', 'R']) if (rig.legs[k].ski) rig.legs[k].ski.visible = !isBoard;
+  // Regular = linker Fuss vorne (Körper schaut nach rechts von der Fahrtrichtung)
+  rig.body.rotation.y = isBoard && !rig.boardHeld ? (rig.goofy ? 1 : -1) * Math.PI / 2 : 0;
+  // Stöcke abwählbar (Locker → Poles), mit Snowboard immer ohne
+  const poles = !(o.poles && o.poles.none) && !isBoard;
   rig.arms.L.pole.visible = poles;
   rig.arms.R.pole.visible = poles;
   rig.noPoles = !poles;   // Anschub ohne Stöcke: Arme bleiben ruhig
@@ -2781,6 +2901,7 @@ const GRABS_M = Object.fromEntries(Object.entries(GRABS).map(([k, g]) => [k, mir
 const WIND_TWIST = 0.85;
 const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
+const BOARD_SPREAD = 0.2; // Snowboard: breiter Stand (Füsse ~0.55 m auseinander)
 
 
 const _eSki = new THREE.Euler();
@@ -2800,7 +2921,8 @@ export function applyPose(rig, p) {
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   // Hocke nur so tief, wie das Knie im Skischuh mitmacht (Knie = 2 × Beugung):
   // sonst sitzt die Hüfte tiefer als das Bein reicht und die Ski stecken im Boden
-  const crouchBend = Math.min(0.15 + p.crouch * 0.95, KNEE_MAX / 2);
+  // Snowboard (fahrend): etwas tiefer in den Knien
+  const crouchBend = Math.min(0.15 + (p.crouch + (rig.isBoard && !rig.boardHeld ? 0.22 : 0)) * 0.95, KNEE_MAX / 2);
   const legAngle = crouchBend + p.tuckLegs * 0.7;
   const bend0 = Math.min(legAngle, 1.35);
   // Langes und kurzes Bein (Kurvenlage): legDiff = so viele Meter ist das
@@ -2835,7 +2957,7 @@ export function applyPose(rig, p) {
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
-    const spread = HIP_SPREAD + (p.stance || 0);
+    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard ? BOARD_SPREAD : 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
@@ -2863,6 +2985,13 @@ export function applyPose(rig, p) {
   rig.torso.rotation.set(-p.lean, p.twist, p.roll || 0);
   rig.head.rotation.x = p.lean * 0.6;
   rig.head.rotation.z = p.headRoll || 0;
+  // Snowboard: Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung
+  rig.head.rotation.y = 0;
+  if (rig.isBoard && !rig.boardHeld) {
+    const s = rig.goofy ? -1 : 1;
+    rig.torso.rotation.y += s * 0.32;
+    rig.head.rotation.y = s * 0.95;
+  }
 
   // Dicke Jacke: hängt der Arm nach unten (oder schwingt nach hinten), muss er
   // weit genug abgespreizt sein, sonst steckt er im Körper. Nach vorne
