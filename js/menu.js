@@ -903,6 +903,51 @@ export class Menu {
     this._partyLabels();
     this.stack = ['results'];
     this._show('results');
+    this._rsWall((this.root.querySelector('.rs__park') || {}).textContent || 'Steezers');
+    this._rsCount(q('res-score'), r.score, q('res-badge'), r.newBest);
+  }
+
+  /** Sponsorenwand hinter dem Fahrer (wie bei einem Contest) */
+  _rsWall(park) {
+    const wall = this.root.querySelector('#rs-wall');
+    if (!wall) return;
+    const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const items = [
+      '<img src="assets/logo/mark-white.png" alt="">',
+      '<b>STEEZERS</b>',
+      '<span>Style Open</span>',
+      `<b>${esc(park)}</b>`,
+      '<span>Season 26/27</span>',
+      '<img src="assets/logo/mark-white.png" alt="">',
+      '<b>STEEZERS</b>',
+      '<span>Freeski Tour</span>',
+    ];
+    let html = '';
+    for (let r = 0; r < 9; r++) {
+      html += `<div class="rs__wall-row${r % 2 ? ' is-odd' : ''}">`;
+      for (let c = 0; c < 9; c++) html += `<i>${items[(r * 3 + c) % items.length]}</i>`;
+      html += '</div>';
+    }
+    wall.innerHTML = html;
+  }
+
+  /** Punkte zählen hoch (Spannung wie beim Warten auf die Wertung) */
+  _rsCount(el, score, badge, newBest) {
+    cancelAnimationFrame(this._rsRaf);
+    const n = (v) => Math.round(v).toLocaleString('en-US');
+    const target = Math.max(0, Math.round(score || 0));
+    const t0 = performance.now() + 450;
+    const dur = Math.min(1600, 500 + target / 25);
+    if (badge) badge.hidden = true;
+    el.textContent = '0';
+    el.classList.remove('is-done');
+    const step = (now) => {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      el.textContent = n(target * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) this._rsRaf = requestAnimationFrame(step);
+      else { el.classList.add('is-done'); if (badge) badge.hidden = !newBest; }
+    };
+    this._rsRaf = requestAnimationFrame(step);
   }
 
   // ------------------------------------------------------------------------
