@@ -167,17 +167,18 @@ function renderPiece(ids, key) {
   const keep = [];
   const hideObj = (obj, show) => { if (obj) { keep.push([obj, obj.visible]); obj.visible = show; } };
   for (const S of ['L', 'R']) {
-    hideObj(rig.legs[S].ski, P.extra === 'skis');
+    hideObj(rig.legs[S].ski, P.extra === 'skis' && !rig.isBoard);
     hideObj(rig.arms[S].pole, false);
   }
   hideObj(rig.gaiter, false);
+  if (rig.board) hideObj(rig.board, P.extra === 'skis' && !!rig.isBoard);
   // alle anderen kleinen Teile (Brillen-/Stockreste, Bindungsteile …) aus –
   // nur der bemalte Fahrer und bei Ski die Ski bleiben (sonst Sprenkel in der Luft)
   rig.root.traverse((m) => {
     if (!m.isMesh || !m.visible) return;
     const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
     let onSki = false;
-    for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski) onSki = true;
+    for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski || o === rig.board) onSki = true;
     if (!rider && !(onSki && P.extra === 'skis')) hideObj(m, false);
   });
   hideObj(rig.cowHead, key === 'headwear' && o.headwear.type === 'cowhead');

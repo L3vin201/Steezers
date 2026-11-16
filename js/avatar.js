@@ -217,7 +217,7 @@ export class Avatar {
       C.cut.value.set(...(P && P.cut ? P.cut : [0, 0]));
     }
     for (const S of ['L', 'R']) {
-      rig.legs[S].ski.visible = !P || P.extra === 'skis';
+      rig.legs[S].ski.visible = !rig.isBoard && (!P || P.extra === 'skis');
       rig.arms[S].pole.visible = !P && !rig.noPoles;
     }
     if (rig.gaiter) {
@@ -231,11 +231,13 @@ export class Avatar {
       if (!m.isMesh) return;
       const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
       let onSki = false;
-      for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski) onSki = true;
+      for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski || o === rig.board) onSki = true;
       if (rider || onSki) return;
       if (P && m.userData.vis0 === undefined) { m.userData.vis0 = m.visible; m.visible = false; }
       else if (!P && m.userData.vis0 !== undefined) { m.visible = m.userData.vis0; m.userData.vis0 = undefined; }
     });
+    // Snowboard: nur ohne Teil-Ansicht oder bei Gear zeigen
+    if (rig.board) rig.board.visible = !!rig.isBoard && (!P || P.extra === 'skis');
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
     rig.root.traverse((m) => {
       if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
