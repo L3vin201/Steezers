@@ -293,3 +293,18 @@ export function boardArms(p) {
   const mix = (a, b) => a + (b - a) * k;
   return { ...p, lsx: mix(p.lsx, 0.1), lsz: mix(p.lsz, -0.5), lel: mix(p.lel, 0.35), rsx: mix(p.rsx, 0.1), rsz: mix(p.rsz, 0.5), rel: mix(p.rel, 0.35) };
 }
+
+// --------------------------------------------------------------------------
+// Anschieben ohne Stöcke (langsam, W): rhythmisch in die Knie federn, Oberkörper
+// drückt nach vorne, Arme schwingen mit – statt dem Stockschub der Skifahrer.
+// t = 0..1 (gleicher Takt wie der Stockschub, gleicher Schub in der Physik)
+// --------------------------------------------------------------------------
+export function boardPushPose(t, target) {
+  const s = Math.sin(t * Math.PI * 2);
+  const c = Math.cos(t * Math.PI * 2);
+  target.crouch = 0.42 + s * 0.14;
+  target.lean = 0.28 + Math.max(0, s) * 0.18;
+  target.lsx = 0.15 + c * 0.35; target.lsz = -0.45; target.lel = 0.4;
+  target.rsx = 0.15 - c * 0.35; target.rsz = 0.45; target.rel = 0.4;
+  target.poleOff = 0;
+}
