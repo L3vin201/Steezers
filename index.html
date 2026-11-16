@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126i"></script>
+  <script src="js/domain.js?v=20261126j"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126i">
-  <link rel="stylesheet" href="css/hud.css?v=20261126i">
-  <link rel="stylesheet" href="css/theme.css?v=20261126i">
+  <link rel="stylesheet" href="css/menu.css?v=20261126j">
+  <link rel="stylesheet" href="css/hud.css?v=20261126j">
+  <link rel="stylesheet" href="css/theme.css?v=20261126j">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -200,7 +200,6 @@
       <!-- Account: Kreis oben rechts neben den Freunden, öffnet das Account-Popup -->
       <button class="menu__item crew-btn acc-btn" data-action="account" id="acc-btn" aria-label="Account">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg>
-        <span class="acc-btn__av" id="acc-btn-av" hidden></span>
       </button>
       <!-- Freunde: Knopf oben rechts, öffnet die Liste (Anfragen, Suche, Freunde) -->
       <button class="menu__item crew-btn" data-action="fr-toggle" id="crew-btn" aria-label="Friends" aria-expanded="false">
@@ -503,8 +502,6 @@
               <button class="menu__item chip" data-action="acc-signout">Sign out</button>
               <button class="menu__item chip chip--danger" data-action="acc-delete">Delete account</button>
             </div>
-            <!-- Admin: Steez + Nachricht schicken (admin-gift.js, nur für Admins) -->
-            <div class="admg" id="adm-gift" hidden></div>
             <a class="acc__legal mono" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
           </div>
         </div>
@@ -832,6 +829,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126i"></script>
+  <script type="module" src="js/main.js?v=20261126j"></script>
 </body>
 </html>

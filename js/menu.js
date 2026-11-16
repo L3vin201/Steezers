@@ -1617,15 +1617,12 @@ export class Menu {
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }
 
-    // Account-Kreis oben rechts: eigener Kopf im Skin (ohne Konto: Symbol)
+    // Account-Kreis oben rechts: nur das Account-Symbol
     {
-      const av = this.root.querySelector('#acc-btn-av');
       const btn = this.root.querySelector('#acc-btn');
-      if (av && btn) {
-        av.hidden = !p;
+      if (btn) {
         btn.classList.toggle('is-in', Boolean(p));
         btn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
-        if (p) setPortrait(av, outfit.ids); else clearPortrait(av);
       }
     }
     // Untere Leiste
