@@ -1579,8 +1579,8 @@ function recolorMaterial(mat, mask) {
           c = mix(c, red, backMask(p));
           return c;
         }
-        // Kitty Lounge Pants (eigenes Design): pink, weisse Herzchen, dunkle
-        // Katzenköpfe mit spitzen Ohren, grossen weissen Augen und rosa Näschen
+        // Kitty Lounge Pants (eigenes Design): pink, helle Herzchen, weisse
+        // Katzenköpfe mit spitzen Ohren, grossen dunklen Augen und rosa Näschen
         vec3 kittyPants(vec3 p) {
           vec3 c = vec3(0.94, 0.16, 0.52);   // kräftiges Pink (nicht Rosa)
           float sx = p.x < 0.0 ? -1.0 : 1.0;
@@ -1591,22 +1591,23 @@ function recolorMaterial(mat, mask) {
           vec2 hq = (mod(uv + vec2(0.025, 0.0275), hc) - hc * 0.5) / 0.008;
           float hh = pow(hq.x * hq.x + hq.y * hq.y - 1.0, 3.0) - hq.x * hq.x * hq.y * hq.y * hq.y;
           c = mix(c, vec3(1.0, 0.62, 0.82), step(hh, 0.0) * 0.9);
-          // Katzenköpfe in versetzten Reihen
+          // Katzenköpfe in versetzten Reihen: weisses Gesicht, spitze Ohren mit
+          // rosa Innenseite, grosse dunkle Augen mit Glanzpunkt, rosa Näschen
           float row = floor(uv.y / 0.1);
           vec2 l = vec2(mod(uv.x + mod(row, 2.0) * 0.05, 0.1) - 0.05, mod(uv.y, 0.1) - 0.05);
-          vec3 fur = vec3(0.16, 0.13, 0.2);
+          vec3 fur = vec3(0.99, 0.97, 0.96);
           float head = step(length(l / vec2(0.028, 0.025)), 1.0);
-          // spitze Ohren (Dreiecke)
           vec2 el = vec2(abs(l.x) - 0.02, l.y - 0.018);
           float ear = step(0.0, el.y) * step(el.y, 0.02) * step(abs(el.x), 0.011 * (1.0 - el.y / 0.02));
+          float earIn = step(0.004, el.y) * step(el.y, 0.014) * step(abs(el.x), 0.005 * (1.0 - el.y / 0.02));
           c = mix(c, fur, max(head, ear));
-          // grosse weisse Augen mit Pupillen, rosa Näschen
-          vec2 eL = l - vec2(-0.011, 0.003), eR = l - vec2(0.011, 0.003);
-          float eye = step(min(length(eL), length(eR)), 0.0075);
-          c = mix(c, vec3(0.98, 0.97, 0.95), eye * head);
-          float pup = step(min(length(eL - vec2(0.0015, 0.001)), length(eR - vec2(0.0015, 0.001))), 0.0035);
-          c = mix(c, vec3(0.05, 0.04, 0.07), pup * head);
-          c = mix(c, vec3(1.0, 0.55, 0.68), step(length((l - vec2(0.0, -0.009)) / vec2(1.4, 1.0)), 0.003) * head);
+          c = mix(c, vec3(1.0, 0.6, 0.78), earIn);
+          vec2 eL = l - vec2(-0.011, 0.002), eR = l - vec2(0.011, 0.002);
+          float eye = step(min(length(eL / vec2(1.0, 1.25)), length(eR / vec2(1.0, 1.25))), 0.0055);
+          c = mix(c, vec3(0.1, 0.07, 0.14), eye * head);
+          float hi = step(min(length(eL - vec2(0.0018, 0.0022)), length(eR - vec2(0.0018, 0.0022))), 0.0016);
+          c = mix(c, vec3(1.0), hi * head);
+          c = mix(c, vec3(1.0, 0.45, 0.62), step(length((l - vec2(0.0, -0.008)) / vec2(1.4, 1.0)), 0.003) * head);
           return c;
         }
         vec3 l3vinPants(vec3 p) {

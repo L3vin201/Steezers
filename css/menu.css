@@ -3901,7 +3901,7 @@ button {
 .swatch--pat-l3vin { background: linear-gradient(90deg, transparent 46%, #c8120f 46% 54%, transparent 54%), #f2f1ec !important; }
 .swatch--pat-wood { background: repeating-linear-gradient(90deg, #b3601f 0 5px, #8f4615 5px 6px, #c9783a 6px 9px, #b3601f 9px 12px) !important; }
 .swatch--pat-parkrat { background: radial-gradient(circle at 50% 70%, #1b1b1d 0 22%, transparent 23%), #3a3a3d !important; }
-.swatch--pat-kitty { background: radial-gradient(circle at 50% 55%, #29213a 0 24%, transparent 25%), #ef2a86 !important; }
+.swatch--pat-kitty { background: radial-gradient(circle at 50% 55%, #fdf8f6 0 24%, transparent 25%), #ef2a86 !important; }
 .swatch--pat-nightglow { background: linear-gradient(160deg, transparent 44%, #00d9bf 44% 54%, transparent 54%), #101524 !important; }
 .swatch--pat-flames { background: radial-gradient(ellipse at 20% 50%, #ffb21a 0 22%, #e0300a 23% 44%, transparent 45%), #141518 !important; }
 
