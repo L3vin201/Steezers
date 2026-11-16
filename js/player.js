@@ -4853,20 +4853,22 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.7 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
+      target.crouch = Math.max(tuck ? 0.48 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = tuck ? 0.46 : RIDE_POSE.lean + ch * 0.3;
+      target.lean = tuck ? 0.55 : RIDE_POSE.lean + ch * 0.3;
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
       if (tuck) {
         // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
-        target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;
+        // Hände auf den Knien: Arme nach vorne unten, Ellbogen fast gestreckt
+        target.lsx = 0.62; target.rsx = 0.62; target.lsz = -0.12; target.rsz = 0.12; target.lel = 0.28; target.rel = 0.28;
         target.poleOff = -1.0;
       } else if (ch > 0) {
         target.lsx = lerp(target.lsx, 0.6, ch); target.rsx = lerp(target.rsx, 0.6, ch);
@@ -4923,6 +4925,11 @@ export class Player {
         target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
+      }
+      // Snowboard (normal, nicht switch): locker wie switch, nicht tief in den Knien (Wunsch des Besitzers)
+      if (this.rig.isBoard && !this.switch) {
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
       }
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
