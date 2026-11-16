@@ -48,6 +48,21 @@ export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 
+// Crew-Chat im Browser merken (keine Datenbank): nach einem Reload in derselben
+// Crew ist der Verlauf wieder da; eine andere Crew startet leer. Max. 12 h alt.
+const CHAT_KEY = 'steezers.crewchat.v1';
+const CHAT_MAX_AGE = 12 * 3600 * 1000;
+function loadChat(sessionId) {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAT_KEY) || 'null');
+    if (!d || d.id !== sessionId || Date.now() - (d.at || 0) > CHAT_MAX_AGE || !Array.isArray(d.msgs)) return [];
+    return d.msgs.filter((m) => m && typeof m.text === 'string' && m.id).slice(-40);
+  } catch (err) { return []; }
+}
+function saveChat(sessionId, msgs) {
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify({ id: sessionId, at: Date.now(), msgs: msgs.slice(-40) })); } catch (err) { /* privat / voll */ }
+}
+
 class PartyService {
   constructor() {
     this.session = null;        // Zeile aus party_sessions
@@ -142,7 +157,7 @@ class PartyService {
     this.best = 0;
     this.bestTrick = '';
     this._parkBests = new Map();   // Park → { best, bestTrick } in dieser Crew
-    this.chat = [];
+    this.chat = loadChat(row.id);   // nach einem Reload in derselben Crew ist der Verlauf wieder da
     this.state = 'lobby';
     this.members = [];
     this.riders.clear();
@@ -476,6 +491,7 @@ class PartyService {
   _addChat(m) {
     this.chat.push(m);
     if (this.chat.length > 40) this.chat.splice(0, this.chat.length - 40);
+    if (this.session) saveChat(this.session.id, this.chat);
     this._emit('chat');
   }
 

@@ -4265,6 +4265,7 @@ export class Player {
       this.railS = Math.max(0, s);
       this.railSpeed = along;
       this.railTime = 0;
+      this._railHopLandAt = -9;
       this.switch = false;          // auf der Rail steckt alles in railOrient
       this.railOrient = orient;
       this.railTarget = orient;
@@ -4392,6 +4393,7 @@ export class Player {
         this.railHopY = 0;
         this.railHopV = 0;
         this.landSquash = 0.35;
+        this._railHopLandAt = this.railTime;   // kurz danach am Ende: kein Extra-Stoss (sonst runter, wieder hoch)
         const pv = this._poseVel || (this._poseVel = {});
         pv.crouch = (pv.crouch || 0) + 2.5;   // Aufsetzen abfedern
         this.events.push({ type: 'railHopLand', kind: r.kind });
@@ -4446,14 +4448,10 @@ export class Player {
     // Kurz vor dem Ende (der Hüpfer würde erst hinter dem Ende landen):
     // richtig abspringen statt aufs Ende zurückfallen und gleich wieder
     // weggeworfen werden (das ruckelte: runter, wieder hoch)
-    let popOff = false;
-    if (released && !(this.railHopY > 0)) {
-      let rest = r.len - this.railS;
-      for (let n = r.next; n; n = n.next) rest += n.len;
-      const hopV = T.railHopUp + T.railPopCharge * this.charge;
-      const hopT = (2 * hopV) / T.gravity;
-      if (rest / Math.max(0.5, this.railSpeed) < hopT + 0.12) { popOff = true; hopOnRail = false; }
-    }
+    // Hotfix: nie mehr vorzeitig von der Rail abspringen (vorher: Schätzung, ob man
+    // hinter dem Ende landet – lag sie falsch, fiel man durch die gesperrte Rail).
+    // Ein Sprung bleibt auf der Rail; fliegt man dabei übers Ende, geht der Schwung mit.
+    const popOff = false;
 
     if (this.railS >= r.len && r.next) {
       // Knick: nahtlos aufs nächste Stück, Tempo entlang der neuen Richtung
@@ -4476,7 +4474,8 @@ export class Player {
     } else if (this.railS >= r.len) {
       const popped = c.jump && this.charge > 0.05;
       // mitten im Hüpfer übers Ende: Schwung einfach mitnehmen (kein Extra-Stoss)
-      this._leaveRail(this.railHopY > 0 ? 0 : T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+      const justLanded = this.railTime - (this._railHopLandAt ?? -9) < 0.2;
+      this._leaveRail(this.railHopY > 0 || (justLanded && !popped) ? 0 : T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
     } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
         // Pop auf der Rail: je länger geladen, desto höher – man landet wieder auf derselben Rail

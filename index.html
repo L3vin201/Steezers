@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261127f"></script>
+  <script src="js/domain.js?v=20261127j"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261127f">
-  <link rel="stylesheet" href="css/hud.css?v=20261127f">
-  <link rel="stylesheet" href="css/theme.css?v=20261127f">
+  <link rel="stylesheet" href="css/menu.css?v=20261127j">
+  <link rel="stylesheet" href="css/hud.css?v=20261127j">
+  <link rel="stylesheet" href="css/theme.css?v=20261127j">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -263,6 +263,22 @@
             <span class="hub-level__xp" id="hub-level-xp">Sign in to level up</span>
             <span class="hub-level__bar"><i id="hub-level-fill"></i></span>
           </span>
+          <span class="hub-level__steez mono" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
+        </div>
+        <!-- Startseite: Wochen-Rangliste und Tages-Shop (home-cards.js) -->
+        <div class="hc-row">
+          <button class="menu__item hc hc--weekly" data-action="boards">
+            <span class="hc__chip mono">Weekly</span>
+            <b class="hc__title">Top 3 win Steez</b>
+            <span class="hc__sub mono"><span class="sz-coin" aria-hidden="true">S</span>1000 · 500 · 250</span>
+            <span class="hc__foot mono">Ends in <b id="hc-week-left">—</b></span>
+          </button>
+          <button class="menu__item hc hc--shop" data-action="shop">
+            <span class="hc__img" aria-hidden="true"><img id="hc-shop-img" alt="" draggable="false"></span>
+            <span class="hc__chip mono">Daily shop</span>
+            <b class="hc__title" id="hc-shop-name">New gear</b>
+            <span class="hc__foot mono">New in <b id="hc-shop-left">—</b></span>
+          </button>
         </div>
         <button class="menu__item card card--park" data-action="parks" style="--i:0">
           <span class="card__scene" aria-hidden="true">
@@ -295,6 +311,7 @@
         </button>
 
         <button class="menu__item card card--ride" data-action="drive" style="--i:3">
+          <span class="hc-online mono" id="hc-online" hidden><i></i><b>0</b> riders online</span>
           <span class="card__title">Drop in</span>
           <span class="card__meta mono"><span id="hub-ride-sub">Ridgeline · Day</span> <span class="keycap">Enter</span></span>
           <span class="hand hand--send" aria-hidden="true">send it!</span>
@@ -874,7 +891,6 @@
       <div class="hud__balance" id="hud-balance">
         <span class="hud__balance-label mono">50-50</span>
         <span class="hud__balance-bar"><span class="hud__balance-track" id="hud-balance-track"></span></span>
-        <span class="hud__balance-keys mono"><b>A</b><b>D</b> swap · <b>W</b><b>S</b> press · <b>Space</b> hop · hold <b>Space</b> = pop off at the end</span>
       </div>
       <div class="hud__slide mono" id="hud-slide">Rail ahead: spin on with <b>A</b><b>D</b> in the air</div>
       <div class="hud__pop" id="hud-pop">
@@ -955,6 +971,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261127f"></script>
+  <script type="module" src="js/main.js?v=20261127j"></script>
 </body>
 </html>

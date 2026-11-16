@@ -227,6 +227,13 @@ const SCENES = {
     seq: [[1.1, C()], [0.5, C({ jump: true })], [Number(process.env.REL || 1.0), C({ jump: true })], [2.5, C()]],
     shots: 'every:0.25:side',
   },
+  // Rail (aktuelle Map): auf die lange Rail links und kurz vor dem Ende hüpfen
+  // (HOP=Sekunden bis zum Hüpfer) – darf nie durch die Rail fallen
+  railhopend: {
+    start: { d: 106, speed: 10, lane: -8 },
+    seq: [[Number(process.env.HOP || 5.0), C()], [0.2, C({ jump: true })], [3, C()]],
+    shots: 'every:0.25:side',
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },

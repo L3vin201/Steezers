@@ -1662,7 +1662,7 @@ export class Menu {
     {
       const L = levelInfo(p ? p.xp : 0);
       set('#hub-level-num', String(p ? L.level : 1));
-      set('#hub-level-xp', !p ? 'Sign in to level up' : L.max ? 'Max level' : `${fmtXp(L.into)} / ${fmtXp(L.need)} XP`);
+      set('#hub-level-xp', !p ? 'Sign in to level up' : L.max ? 'Max level' : `${fmtXp(L.need - L.into)} XP to level ${L.level + 1}`);
       const fill = this.root.querySelector('#hub-level-fill');
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }
