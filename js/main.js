@@ -25,6 +25,7 @@ import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { initSideMenu } from './side-menu.js';
+import { crewHome } from './crew-home.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
@@ -565,6 +566,7 @@ async function boot() {
     // eigene Profilseite: der eigene Fahrer mit Skin
     accAvatar = new Avatar(document.getElementById('acc-avatar'), { dist: 4.0, carry: true });
     accAvatar.setMood(MOODS[LINE.mood]);
+    crewHome.setMood(MOODS[LINE.mood]);
     profAvatar.setMood(MOODS[LINE.mood]);
     keyArt = new KeyArt(document.getElementById('loader-rider'));
     // Shop: Teil am eigenen Fahrer (Canvas wird beim Öffnen des Shops gebaut)
@@ -644,7 +646,7 @@ async function boot() {
 
   selectLine = (id, now = false) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
-    for (const r of [keyArt, avatar, lockerAvatar, profAvatar, accAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
+    for (const r of [keyArt, avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
@@ -905,7 +907,11 @@ async function boot() {
     } else {
       if (menuVillage) menuVillage.update(dt, camera);
       else menuCam.update(dt, camera, elapsed);
-      if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
+      if (menu.current === 'main' && !menu.inGame) {
+        // in einer Crew: alle Fahrer der Crew statt nur dem eigenen
+        if (crewHome.on) crewHome.render(dt);
+        else if (avatar) avatar.render(dt);
+      }
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
       if (accAvatar && menu.current === 'account' && auth.signedIn) accAvatar.render(dt);
@@ -1042,7 +1048,7 @@ async function boot() {
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
+  window.steezers = { crewHome, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
   homeNoteOnce(menu);
   weeklyRewardPopup(menu);
   giftPopup(menu);

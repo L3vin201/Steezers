@@ -4760,3 +4760,88 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 @media (max-height: 500px) and (orientation: landscape) { .sp__back { right: 64px; } }
 .ui .screen.sp.sp:not([hidden]) { top: 0 !important; }
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) { .sp__tab { grid-template-rows: auto; } }
+
+/* ==========================================================================
+   Adventskalender links im Hub (Wunsch des Besitzers): dunkle Karte im Stil
+   der Startseite, kleine Türchen, rotes Türchen 1, Countdown gross
+   ========================================================================== */
+.screen--main .hub .advent {
+  grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0;
+  display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .12) !important; border-radius: 8px;
+  background: #0e1118 !important; color: #fff;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85) !important;
+}
+.screen--main .hub .advent::before { /* rotes Band wie eine Geschenk-Schleife */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 108px; width: 6px; background: #c8202a; opacity: .9;
+}
+.advent__doors { flex: none; display: grid; grid-template-columns: repeat(4, 20px); grid-auto-rows: 16px; gap: 3px; }
+.advent__doors i {
+  display: grid; place-items: center; border-radius: 3px; font-style: normal;
+  font-family: var(--f-mono); font-size: 8px; font-weight: 600; color: rgba(255, 255, 255, .55);
+  background: #1a1f2b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
+}
+.advent__doors i.is-one { background: #c8202a; color: #fff; box-shadow: none; }
+.screen--main .hub .advent__text { display: grid; gap: 2px; padding-left: 10px; line-height: 1; }
+.screen--main .hub .advent__text b { font-size: 9px; letter-spacing: .18em; color: rgba(255, 255, 255, .55); }
+.screen--main .hub .advent__count { font-family: var(--f-display); font-style: italic; font-size: 1.7rem; letter-spacing: .01em; text-transform: uppercase; color: #fff; }
+.screen--main .hub .advent__sub { font-family: var(--f-mono) !important; font-style: normal !important; font-size: 10px !important; letter-spacing: .02em !important; color: rgba(255, 255, 255, .5); }
+.advent__note { position: absolute; right: 14px; top: 8px; transform: rotate(-6deg); font-size: 1.05rem; color: var(--hand-yellow, #ffd84a); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .hub .advent { padding: 6px 10px; gap: 10px; }
+  .advent__doors { grid-template-columns: repeat(6, 14px); grid-auto-rows: 12px; gap: 2px; }
+  .advent__doors i { font-size: 6px; }
+  .screen--main .hub .advent::before { left: 108px; }
+  .screen--main .hub .advent__count { font-size: 1.2rem; }
+  .advent__sub, .advent__note { display: none !important; }
+}
+
+/* ==========================================================================
+   Crew auf Home: alle Fahrer der Crew in ihren Skins (crew-home.js)
+   ========================================================================== */
+.crewshow {
+  position: absolute; z-index: 2; pointer-events: none;
+  left: calc(var(--gutter) + min(470px, 38vw) + 1vw); right: calc(var(--gutter) * 1.5 + clamp(260px, 24vw, 360px) + 1vw);
+  top: 12vh; bottom: 10px;
+}
+.crewshow[hidden] { display: none !important; }
+.crewshow canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.screen--main.has-crew .avatar { visibility: hidden; }
+.crewshow .lineup__tag {
+  padding: 5px 10px 6px; gap: 3px; border: 1px solid rgba(255, 255, 255, .16) !important; border-radius: 6px !important;
+  background: #0e1118 !important; color: #fff !important; box-shadow: 0 6px 16px rgba(0, 0, 0, .35) !important;
+}
+.crewshow .lineup__tag b { font-style: italic; font-size: 1.1rem; }
+.crewshow .lineup__tag span { font-size: 9px; letter-spacing: .04em; opacity: 1; color: rgba(255, 255, 255, .6); }
+.crewshow .lineup__tag.is-riding span { color: #7be3a4; }
+.crewshow .lineup__tag.is-me { background: #fff !important; color: #14171f !important; border-color: #14171f !important; }
+.crewshow .lineup__tag.is-me span { color: rgba(20, 23, 31, .6); }
+.crewshow .lineup__tag.is-small b { font-size: .9rem; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .crewshow { left: calc(min(470px, 54vw) + 8px); right: calc(36vw); top: 50px; bottom: 4px; }
+}
+.crewshow .lineup__tag.is-small { padding: 3px 7px 4px; }
+.crewshow .lineup__tag.is-small span { font-size: 8px; }
+
+/* Adventskalender: wieder rot (Wunsch des Besitzers), glänzend */
+.screen--main .hub .advent {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 45%, rgba(0, 0, 0, .12) 100%),
+    #b3202a !important;
+  border-color: rgba(255, 255, 255, .28) !important;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .45) !important;
+}
+.screen--main .hub .advent::before { background: #ffd84a; width: 5px; opacity: .95; }
+.screen--main .hub .advent::after { /* Glanz, der langsam drüberläuft */
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent);
+  transform: skewX(-18deg); animation: adventShine 5s ease-in-out infinite;
+}
+@keyframes adventShine { 0%, 55% { left: -40%; } 100% { left: 130%; } }
+.advent__doors i { background: rgba(0, 0, 0, .22); color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.advent__doors i.is-one { background: #fff; color: #b3202a; }
+.screen--main .hub .advent__text b, .screen--main .hub .advent__sub { color: rgba(255, 235, 220, .8) !important; }
+@media (prefers-reduced-motion: reduce) { .screen--main .hub .advent::after { animation: none; display: none; } }
+.crewshow, .crewshow__tags { overflow: visible !important; }
+.crewshow .lineup__tag.is-small { max-width: 120px; }
+.crewshow .lineup__tag.is-small b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
