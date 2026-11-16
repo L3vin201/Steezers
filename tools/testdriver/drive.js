@@ -240,6 +240,12 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [0.33, C({ grab: process.env.GRAB || 'mute' })], [1.6, C()]],
     shots: [[3.05, 'side'], [3.05, 'front'], [3.05, 'back'], [3.12, 'side']],
   },
+  // Anschieben: fast stehend W halten (Ski: Stockschub, Board: ohne Stöcke)
+  push: {
+    start: { d: 150, speed: 0.5, lane: 0 },
+    seq: [[2.4, C({ pitch: 1 })]],
+    shots: [[0.6, 'side'], [0.9, 'side'], [1.2, 'side'], [1.5, 'side']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },

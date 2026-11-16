@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -4835,7 +4835,10 @@ export class Player {
     const railHop = this.state === 'rail' && this.railHopY > 0;
     this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
-    if (this.state === 'ground' && this.poling) {
+    if (this.state === 'ground' && this.poling && this.rig.isBoard) {
+      // Snowboard: ohne Stöcke anschieben (snowboard.js)
+      boardPushPose(this.poleT, target);
+    } else if (this.state === 'ground' && this.poling) {
       polePose(this.poleT, target);
       // ohne Stöcke (Locker → Poles Off): gleicher Anschub, aber die Arme
       // bleiben ruhig in der Fahrhaltung (kein Stockschub ins Leere)
