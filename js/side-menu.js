@@ -25,7 +25,7 @@ export function initSideMenu() {
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (panel.hidden) open(); else close(); btn.blur(); });
   panel.querySelector('.side__x').addEventListener('click', (e) => { e.stopPropagation(); close(); });
   // Kachel gewählt → Menü öffnet die Seite, Leiste zu (nach dem Menü-Klick)
-  panel.addEventListener('click', (e) => { if (e.target.closest('.side__tile, .side__social')) setTimeout(close, 0); });
+  panel.addEventListener('click', (e) => { if (e.target.closest('.side__tile, .side__link, .side__social')) setTimeout(close, 0); });
   document.addEventListener('pointerdown', (e) => {
     if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close();
   });
