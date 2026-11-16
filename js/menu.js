@@ -1403,6 +1403,12 @@ export class Menu {
       return el;
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
+    // Outfit-Presets rechts unten neben dem Fahrer (Wunsch des Besitzers)
+    {
+      const pr = wrap.querySelector('.lk__presets');
+      const stage = this.screens.locker.querySelector('.locker-stage');
+      if (pr && stage) stage.appendChild(pr);
+    }
     const strip = wrap.querySelector('#lk-strip');
     for (const t of LOCKER_TABS) for (const part of t.parts) { const el = card(part); el.dataset.tab = t.id; strip.appendChild(el); }
     // Tabs (Wunsch des Besitzers): immer ein Teil offen, Farben direkt darunter
