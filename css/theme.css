@@ -4039,3 +4039,23 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 }
 /* Bestwert oben rechts als Chip (überlappt sonst den Park-Namen) */
 .acc__park em { top: 6px; bottom: auto; right: 6px; padding: 3px 7px 2px; border-radius: 4px; background: #f4f2ee; color: #111; font-size: 1rem; box-shadow: 2px 2px 0 rgba(4, 6, 10, .85); }
+
+/* Profilseite: grosser eigener Fahrer (3D, mit Skin), Pass als schräger Sticker */
+.acc__stage { display: none; }
+.screen--account.is-member .acc__right { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; min-height: 0; }
+.screen--account.is-member .acc__stage { display: block; position: absolute; inset: 0 0 60px 0; }
+.screen--account.is-member .acc__stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.screen--account.is-member .acc__stage canvas:active { cursor: grabbing; }
+.screen--account.is-member .pass { position: relative; z-index: 1; width: min(320px, 90%); transform: rotate(-4deg); box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; margin: 0 4% 6px 0; }
+.acc__note { flex-basis: 100%; margin-top: 2px; font-size: 20px; color: var(--hand-yellow, #ffd84a); transform: rotate(-2deg); transform-origin: left; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .pass { width: 220px; }
+  .acc__note { font-size: 15px; }
+}
+/* Mitglied: rechte Spalte über die ganze Höhe, Fahrer gross in der Mitte,
+   Pass kleiner unten rechts */
+.screen--account.is-member .acc { align-items: stretch; }
+.screen--account.is-member .acc__right { align-self: stretch; height: 100%; transform: none; gap: 0; }
+.screen--account.is-member .acc__stage { inset: 0 10% 0 0; }
+.screen--account.is-member .pass { width: min(270px, 70%); margin: 0 0 12px 0; }
+.screen--account.is-member .pass__name { font-size: clamp(1.8rem, 3vw, 2.6rem) !important; }

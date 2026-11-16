@@ -24,7 +24,7 @@ import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party } from './party.js';
-import { stats } from './stats.js';
+import { stats, favouritePark } from './stats.js';
 import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
 
@@ -1592,12 +1592,15 @@ export class Menu {
       scr.querySelector('#pass-xp').style.width = `${Math.max(3, lv.progress * 100)}%`;
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const n = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
+      const favId = favouritePark(stats.data);
+      const fav = favId ? (lineById(favId) || {}).name || '' : '';
       const since = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
       // Kopf: Level, Steez, Mitglied seit, E-Mail klein
       scr.querySelector('#acc-chips').innerHTML = `
         <span class="acc__chip acc__chip--lv">Level <b>${lv.level}</b></span>
         <span class="acc__chip"><span class="sz-coin" aria-hidden="true">S</span><b>${auth.steez == null ? '—' : n(auth.steez)}</b></span>
         ${since ? `<span class="acc__chip mono">Since ${since}</span>` : ''}
+        ${fav ? `<span class="hand acc__note">fav park: ${fav}</span>` : ''}
         <span class="acc__mail mono">${email}</span>`;
       // grosse Stat-Kacheln
       scr.querySelector('#acc-stats').innerHTML = this._statsHtml();
