@@ -5027,3 +5027,4 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 }
 .screen--main .hub > .hub-level { margin-top: 48px; }
 @media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
+.lk-card[hidden] { display: none !important; }

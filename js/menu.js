@@ -41,9 +41,9 @@ const LOCKER_PARTS = {
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', cut: 'pantsCut', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
   boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
-  skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
+  // Gear (Wunsch des Besitzers: ein Fenster): Ski oder Snowboard, Stand, Farbe/Muster
+  skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
   poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
-  gear: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis']] },
 };
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1356,7 +1356,6 @@ export class Menu {
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
     for (const part of ['helmet', 'goggles', 'gaiter', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
-    wrap.querySelector('#lk-gear').appendChild(card('gear'));
     wrap.querySelector('#lk-gear').appendChild(card('boots'));
     wrap.querySelector('#lk-gear').appendChild(card('skis'));
     wrap.querySelector('#lk-gear').appendChild(card('poles'));
@@ -1449,6 +1448,9 @@ export class Menu {
     home.hidden = !!this._lkEdit;
     edit.hidden = !this._lkEdit;
 
+    // Snowboard: keine Stöcke (Karte aus)
+    const board = outfit.ids.gear === 'board';
+    for (const card of scr.querySelectorAll('.lk-card[data-part="poles"]')) card.hidden = board;
     // Übersicht: Karten mit Bild, Name und Farbpunkt
     for (const card of scr.querySelectorAll('.lk-card')) {
       const c = LOCKER_PARTS[card.dataset.part];

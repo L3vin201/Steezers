@@ -325,31 +325,68 @@ const BOARD_W = 0.27;
 const BOARD_BIND = 0.27;   // Bindungen ± so weit von der Mitte
 
 function boardGeometry() {
+  // eigenes Netz: Oberseite, Unterseite und Kante in einem Stück (Gruppe 0 = Deck, 1 = Belag/Kante)
   const L = BOARD_LEN / 2;
   const W = BOARD_W / 2;
-  const r = W * 0.95;   // runde Enden
-  const sh = new THREE.Shape();
-  sh.moveTo(-W, -L + r);
-  sh.lineTo(-W, L - r);
-  sh.quadraticCurveTo(-W, L, 0, L);
-  sh.quadraticCurveTo(W, L, W, L - r);
-  sh.lineTo(W, -L + r);
-  sh.quadraticCurveTo(W, -L, 0, -L);
-  sh.quadraticCurveTo(-W, -L, -W, -L + r);
-  // Taillierung: in der Mitte etwas schmaler
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.006, bevelSegments: 2, curveSegments: 14, steps: 1 });
-  geo.rotateX(-Math.PI / 2);   // Form lag in xy → jetzt in xz, Dicke nach oben
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const az = Math.abs(v.z);
-    // Taillierung (Sidecut) und Nose/Tail hoch
-    v.x *= 1 - 0.07 * Math.cos((v.z / L) * Math.PI / 2);
-    const tip = Math.max(0, az - (L - 0.2));
-    v.y += tip * tip * 3.2;
-    pos.setXYZ(i, v.x, v.y, v.z);
+  const T = 0.016;           // Dicke
+  const R = W * 0.92;        // Rundung der Enden
+  const NZ = 72;
+  const NX = 10;
+  const width = (z) => {
+    const az = Math.abs(z);
+    const side = W * (1 - 0.055 * Math.cos((z / (L - R)) * Math.PI / 2));   // Taillierung
+    if (az <= L - R) return side;
+    const k = (az - (L - R)) / R;
+    return side * Math.sqrt(Math.max(0, 1 - k * k * k * k * 0.96));        // runde Spitze
+  };
+  const lift = (z) => {
+    const t = Math.max(0, Math.abs(z) - (L - 0.24)) / 0.24;
+    return t * t * 0.085;     // Nose/Tail sanft hoch
+  };
+  const pos = [];
+  const idxTop = [];
+  const idxBot = [];
+  const idxSide = [];
+  const ring = [];
+  // Ober- und Unterseite als Gitter
+  for (const top of [1, 0]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= NZ; i++) {
+      const z = -L + (2 * L * i) / NZ;
+      const w = Math.max(0.004, width(z));
+      for (let j = 0; j <= NX; j++) {
+        const x = -w + (2 * w * j) / NX;
+        pos.push(x, lift(z) + (top ? T : 0), z);
+      }
+    }
+    const list = top ? idxTop : idxBot;
+    for (let i = 0; i < NZ; i++) {
+      for (let j = 0; j < NX; j++) {
+        const a = base + i * (NX + 1) + j;
+        const b = a + NX + 1;
+        if (top) list.push(a, b, a + 1, b, b + 1, a + 1);
+        else list.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    ring.push(base);
   }
+  // Kante: linke und rechte Seite verbinden Ober- mit Unterseite
+  const [tb, bb] = ring;
+  for (let i = 0; i < NZ; i++) {
+    for (const j of [0, NX]) {
+      const t0 = tb + i * (NX + 1) + j;
+      const t1 = t0 + NX + 1;
+      const b0 = bb + i * (NX + 1) + j;
+      const b1 = b0 + NX + 1;
+      if (j === 0) idxSide.push(t0, b0, t1, t1, b0, b1);
+      else idxSide.push(t0, t1, b0, t1, b1, b0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex([...idxTop, ...idxBot, ...idxSide]);
+  geo.addGroup(0, idxTop.length, 0);
+  geo.addGroup(idxTop.length, idxBot.length + idxSide.length, 1);
   geo.computeVertexNormals();
   return geo;
 }
@@ -358,30 +395,38 @@ function buildBoard(M) {
   const g = new THREE.Group();
   g.name = 'snowboard';
   // eigenes Material (das Ski-Material ist ein Biege-Shader nur für Ski), Farbe = Ski-Farbe
-  const top = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.42, metalness: 0.05 });
+  const top = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.38, metalness: 0.04 });
+  const base = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.55, metalness: 0.15 });
   g.userData.top = top;
-  const deck = new THREE.Mesh(boardGeometry(), top);
+  const deck = new THREE.Mesh(boardGeometry(), [top, base]);
   deck.castShadow = true;
   g.add(deck);
-  // Belag (dunkel) knapp darunter
-  const base = new THREE.Mesh(boardGeometry(), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.6 }));
-  base.scale.set(1.002, 0.25, 1.002);
-  base.position.y = -0.004;
-  g.add(base);
+  // Bindungen: gerundete Platte, gebogenes Highback an der Ferse, zwei gebogene Riemen
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1c21, roughness: 0.5 });
+  const strapM = new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.6 });
+  const binds = new THREE.Group();   // bei Goofy gespiegelt (Ferse auf der anderen Seite)
+  g.userData.binds = binds;
+  g.add(binds);
+  const plateGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.016, 28);
+  plateGeo.scale(1.25, 1, 1);
+  const hbGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.17, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
+  const strapGeo = new THREE.TorusGeometry(0.07, 0.012, 8, 20, Math.PI);
   for (const z of [-BOARD_BIND, BOARD_BIND]) {
-    const dark = g.userData.dark || (g.userData.dark = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.55 }));
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.02, 0.2), dark);
-    plate.position.set(0, 0.03, z);
-    g.add(plate);
-    // Highback hinten (Fersenseite) und Riemen über dem Schuh
-    const hb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.17, 0.02), dark);
-    hb.position.set(0, 0.12, z);
-    hb.rotation.y = Math.PI / 2;
-    hb.position.x = -0.1;
-    g.add(hb);
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.07), dark);
-    strap.position.set(0, 0.12, z);
-    g.add(strap);
+    const plate = new THREE.Mesh(plateGeo, dark);
+    plate.position.set(0, 0.026, z);
+    binds.add(plate);
+    const hb = new THREE.Mesh(hbGeo, dark);
+    hb.material = dark;
+    hb.position.set(-0.035, 0.115, z);
+    hb.rotation.y = -Math.PI / 2;   // Rundung um die Ferse (Ferse bei -x)
+    hb.material.side = THREE.DoubleSide;
+    binds.add(hb);
+    for (const [x, y] of [[0.055, 0.075], [-0.005, 0.1]]) {
+      const st = new THREE.Mesh(strapGeo, strapM);
+      st.position.set(x, y, z);
+      st.rotation.y = Math.PI / 2;   // Bogen quer über den Schuh
+      binds.add(st);
+    }
   }
   return g;
 }
@@ -2686,6 +2731,8 @@ export function applyOutfit(rig, o) {
   if (rig.board) {
     rig.board.visible = isBoard;
     if (rig.board.userData.top) rig.board.userData.top.color.setHex(o.skis.color);
+    // Ferse: Regular schaut nach +x (Ferse −x), Goofy umgekehrt
+    if (rig.board.userData.binds) rig.board.userData.binds.scale.x = rig.goofy ? -1 : 1;
   }
   for (const k of ['L', 'R']) if (rig.legs[k].ski) rig.legs[k].ski.visible = !isBoard;
   // Regular = linker Fuss vorne (Körper schaut nach rechts von der Fahrtrichtung)
@@ -2957,7 +3004,7 @@ export function applyPose(rig, p) {
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
-    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard ? BOARD_SPREAD : 0);
+    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
