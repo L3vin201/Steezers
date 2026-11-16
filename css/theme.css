@@ -4008,3 +4008,121 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .admg__in--msg { grid-column: 1 / -1; }
 .admg__send { grid-column: 1 / -1; justify-content: center; }
 .admg__msg { margin: 8px 0 0; min-height: 1em; font-size: 11px; color: rgba(255, 255, 255, .75); }
+
+/* ==========================================================================
+   Profilseite (angemeldet): Chips oben, grosse Stat-Kacheln, Bestwerte pro
+   Park mit Foto; rechts ohne Werbe-Liste
+   ========================================================================== */
+.screen--account.is-member .perks { display: none; }
+.acc__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 16px; }
+.acc__chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 2px solid rgba(4, 6, 10, .9); border-radius: 6px; background: rgba(255, 255, 255, .08); color: #fff; font: 600 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
+.acc__chip b { font: italic 400 1.15rem/1 var(--f-display); letter-spacing: .02em; }
+.acc__chip--lv { background: #f4f2ee; color: #111; }
+.acc__chip .sz-coin { width: 1.05rem !important; height: 1.05rem !important; }
+.acc__mail { flex-basis: 100%; font-size: 10px; color: rgba(255, 255, 255, .45); text-transform: none; letter-spacing: .02em; }
+.screen--account.is-member .acc__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.screen--account.is-member .acc__stats > div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 10px 10px 9px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 6px; background: rgba(255, 255, 255, .05); }
+.screen--account.is-member .acc__stats dt { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+.screen--account.is-member .acc__stats dd { margin: 0; font: italic 400 1.6rem/1 var(--f-display); color: #fff; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc__sub { display: block; margin: 0 0 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.acc__parkgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.acc__park { position: relative; overflow: hidden; height: 84px; border: 2px solid rgba(4, 6, 10, .9); border-radius: 6px; background: #1a1f2b; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
+.acc__park img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .75; }
+.acc__park span { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 18px 9px 7px; background: linear-gradient(0deg, rgba(8, 10, 16, .92), transparent); }
+.acc__park i { font-size: 8px; font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.acc__park b { font: italic 400 1.05rem/1 var(--f-display); text-transform: uppercase; color: #fff; }
+.acc__park em { position: absolute; right: 8px; bottom: 7px; font: italic 400 1.3rem/1 var(--f-display); font-style: italic; color: #fff; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .acc__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .screen--account.is-member .acc__stats dd { font-size: 1.15rem; }
+  .acc__park { height: 64px; }
+}
+/* Bestwert oben rechts als Chip (überlappt sonst den Park-Namen) */
+.acc__park em { top: 6px; bottom: auto; right: 6px; padding: 3px 7px 2px; border-radius: 4px; background: #f4f2ee; color: #111; font-size: 1rem; box-shadow: 2px 2px 0 rgba(4, 6, 10, .85); }
+
+/* Profilseite: grosser eigener Fahrer (3D, mit Skin), Pass als schräger Sticker */
+.acc__stage { display: none; }
+.screen--account.is-member .acc__right { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; min-height: 0; }
+.screen--account.is-member .acc__stage { display: block; position: absolute; inset: 0 0 60px 0; }
+.screen--account.is-member .acc__stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.screen--account.is-member .acc__stage canvas:active { cursor: grabbing; }
+.screen--account.is-member .pass { position: relative; z-index: 1; width: min(320px, 90%); transform: rotate(-4deg); box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; margin: 0 4% 6px 0; }
+.acc__note { flex-basis: 100%; margin-top: 2px; font-size: 20px; color: var(--hand-yellow, #ffd84a); transform: rotate(-2deg); transform-origin: left; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .pass { width: 220px; }
+  .acc__note { font-size: 15px; }
+}
+/* Mitglied: rechte Spalte über die ganze Höhe, Fahrer gross in der Mitte,
+   Pass kleiner unten rechts */
+.screen--account.is-member .acc { align-items: stretch; }
+.screen--account.is-member .acc__right { align-self: stretch; height: 100%; transform: none; gap: 0; }
+.screen--account.is-member .acc__stage { inset: 0 10% 0 0; }
+.screen--account.is-member .pass { width: min(270px, 70%); margin: 0 0 12px 0; }
+.screen--account.is-member .pass__name { font-size: clamp(1.8rem, 3vw, 2.6rem) !important; }
+
+/* ==========================================================================
+   Account-Seite einfach (Wunsch des Besitzers): links schlanke Box mit Name,
+   Level, Steez und 4 Stats, rechts der eigene Fahrer gross – ohne Pass,
+   Park-Karten, Werbetext und Notiz
+   ========================================================================== */
+.screen--account.is-member .pass,
+.screen--account.is-member .perks,
+.screen--account.is-member #acc-parks,
+.screen--account.is-member .acc__note,
+.screen--account.is-member #acc-lead,
+.screen--account.is-member #acc-eyebrow { display: none !important; }
+.screen--account.is-member .acc { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: center; }
+.screen--account.is-member .acc__right { align-self: stretch; height: 100%; transform: none; }
+.screen--account.is-member .acc__stage { inset: 0; }
+.screen--account.is-member .acc__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.screen--account.is-member .acc__stats dd { font-size: 2rem; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .acc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .screen--account.is-member .acc__right { display: flex; }
+  .screen--account.is-member .acc__stats dd { font-size: 1.3rem; }
+}
+.screen--account.is-member::before { display: none; }   /* kein 'RIDER PASS'-Schriftzug mehr */
+
+/* ==========================================================================
+   Account als Popup (Kreis oben rechts neben den Freunden), Dock ohne Account
+   ========================================================================== */
+.dock__account { display: none !important; }
+.acc-btn { right: calc(var(--gutter) * 1.5 + 60px); overflow: hidden; }
+.acc-btn__av { position: absolute; inset: 0; border-radius: 50%; background-size: cover; background-position: center; }
+.acc-btn.is-in svg { opacity: 0; }
+@media (max-width: 760px) { .acc-btn { right: calc(var(--gutter) + 52px); } }
+@media (max-height: 500px) and (orientation: landscape) { .acc-btn { top: 8px !important; right: 106px !important; } }
+
+.screen--account.is-pop {
+  position: fixed; inset: 0; z-index: 58;
+  display: grid; place-items: center;
+  background: rgba(6, 9, 16, .72) !important;
+  animation: popFade .18s ease both;
+}
+.screen--account.is-pop::before { display: none; }
+.screen--account.is-pop .acc { position: relative; inset: auto; display: block; padding: 0; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.screen--account.is-pop .acc__right { display: none !important; }
+.screen--account.is-pop .acc__left {
+  position: relative;
+  padding: 30px 26px 20px !important;
+  border: 1px solid var(--pop-line) !important;
+  border-radius: 8px !important;
+  background: var(--pop-bg) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: var(--pop-shadow) !important;
+  animation: popIn .24s var(--ease-out) both;
+}
+.acc__close { display: none; }
+.screen--account.is-pop .acc__close {
+  display: grid; place-items: center; position: absolute; top: 10px; right: 10px; z-index: 2;
+  width: 32px; height: 32px; padding: 0; border: 1px solid var(--pop-line); border-radius: 6px;
+  background: transparent; color: rgba(255, 255, 255, .7); font-size: 14px; cursor: pointer;
+}
+.screen--account.is-pop .acc__close:hover, .screen--account.is-pop .acc__close:focus-visible { background: rgba(255, 255, 255, .1); color: #fff; outline: none; }
+.screen--account.is-pop .acc__title { font-size: clamp(2rem, 4vw, 2.8rem); padding-right: 36px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-pop .acc { width: min(560px, calc(100vw - 24px)); }
+  .screen--account.is-pop .acc__left { padding: 22px 18px 14px !important; }
+}
+.screen--account.is-pop .acc__close { border: 1px solid var(--pop-line) !important; box-shadow: none !important; }
+.screen--account.is-pop .acc__close::before { display: none !important; }

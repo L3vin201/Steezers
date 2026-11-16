@@ -550,6 +550,7 @@ async function boot() {
   let avatar = null;
   let lockerAvatar = null;
   let profAvatar = null;
+  let accAvatar = null;
   let shopAvatar = null;
   let shopTry = null;
   let keyArt = null;
@@ -559,6 +560,9 @@ async function boot() {
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
     menu.friendsView.avatar = profAvatar;
+    // eigene Profilseite: der eigene Fahrer mit Skin
+    accAvatar = new Avatar(document.getElementById('acc-avatar'), { dist: 4.0, carry: true });
+    accAvatar.setMood(MOODS[LINE.mood]);
     profAvatar.setMood(MOODS[LINE.mood]);
     keyArt = new KeyArt(document.getElementById('loader-rider'));
     // Shop: Teil am eigenen Fahrer (Canvas wird beim Öffnen des Shops gebaut)
@@ -629,7 +633,7 @@ async function boot() {
 
   selectLine = (id, now = false) => {
     // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
-    for (const r of [keyArt, avatar, lockerAvatar, profAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
+    for (const r of [keyArt, avatar, lockerAvatar, profAvatar, accAvatar]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
@@ -892,6 +896,7 @@ async function boot() {
       if (avatar && menu.current === 'main' && !menu.inGame) avatar.render(dt);
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
+      if (accAvatar && menu.current === 'account' && auth.signedIn) accAvatar.render(dt);
       // Shop verlassen: Fahrer-Renderer freigeben (ältere Handys erlauben nur
       // wenige 3D-Ansichten gleichzeitig, sonst bleiben Seiten leer)
       if (shopAvatar && menu.current !== 'shop') {
