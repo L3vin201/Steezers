@@ -203,7 +203,9 @@ const BOARD_NEUTRAL = { legDiff: 0, footL: 0, footR: 0, skiPL: 0, skiPR: 0, skiR
 /** Pose für das Board anpassen (vor dem Anwenden in applyPose) */
 export function boardPose(rig, p) {
   rig._boardTuck = p.tuckLegs || 0;
-  return { ...p, ...BOARD_NEUTRAL };
+  const q = { ...p, ...BOARD_NEUTRAL };
+  // ohne Grab: Arme locker wie ein Snowboarder (beim Grab setzt die IK den Arm)
+  return p.legDirect > 0 ? q : boardArms(q);
 }
 
 /** Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung */
@@ -227,4 +229,67 @@ export const BOARD_GRAB_NAMES = { mute: 'Indy', safety: 'Melon', japan: 'Method'
  */
 export function boardSpinSide(spinDir, goofy, isSwitch) {
   return (spinDir || 1) * (goofy ? -1 : 1) * (isSwitch ? -1 : 1) > 0 ? 'Frontside' : 'Backside';
+}
+
+// --------------------------------------------------------------------------
+// Grabs fürs Board: gleiche Tasten und Punkte wie bei Ski, aber die Hand greift
+// an die Board-Kante. Beide Knie gehen hoch, das Board bleibt unter dem Körper.
+// front = vordere Hand (Regular: links), sonst hintere Hand.
+// at: Greifpunkt auf dem Board – x: +1 Zehenkante / −1 Fersenkante / 0 Mitte,
+//     z: entlang dem Board (− Richtung Nose, + Richtung Tail), in Metern.
+// Beinwinkel in Grad wie bei den Ski-Grabs (player.js GRABS).
+// --------------------------------------------------------------------------
+const LEGS_UP = { hip: 112, knee: 140, abd: 4, rot: 0 };
+const BOARD_GRABS = {
+  // Indy: hintere Hand an die Zehenkante zwischen den Bindungen
+  mute: { front: false, at: { x: 1, z: 0.06 }, body: { crouch: 0.45, lean: 0.55, twist: 0.1 }, legs: LEGS_UP,
+    free: [{ sx: 0.2, sz: -1.25, el: 0.3 }, { sx: 0.7, sz: -1.1, el: 0.5 }, { sx: -0.3, sz: -1.2, el: 0.25 }] },
+  // Melon: vordere Hand an die Fersenkante zwischen den Bindungen
+  safety: { front: true, at: { x: -1, z: -0.05 }, body: { crouch: 0.45, lean: 0.35, twist: -0.12 }, legs: LEGS_UP,
+    free: [{ sx: 0.3, sz: 1.2, el: 0.35 }, { sx: 0.8, sz: 1.0, el: 0.5 }, { sx: -0.2, sz: 1.25, el: 0.25 }] },
+  // Method: vordere Hand an die Fersenkante, Körper leicht nach hinten durchgedrückt
+  japan: { front: true, at: { x: -1, z: -0.16 }, body: { crouch: 0.4, lean: 0.15, twist: -0.25, roll: 0.06 }, legs: { hip: 98, knee: 150, abd: 6, rot: 0 },
+    free: [{ sx: 0.9, sz: 1.1, el: 0.3 }, { sx: 1.3, sz: 0.8, el: 0.4 }, { sx: 0.5, sz: 1.3, el: 0.25 }] },
+  // Tail: hintere Hand ans Tail
+  tail: { front: false, at: { x: 0, z: 0.66 }, body: { crouch: 0.42, lean: 0.4, twist: 0.32 }, legs: { hip: 104, knee: 138, abd: 4, rot: 0 },
+    free: [{ sx: 1.0, sz: -0.6, el: 0.25 }, { sx: 1.3, sz: -0.9, el: 0.35 }, { sx: 0.6, sz: -1.1, el: 0.2 }] },
+  // Stalefish: hintere Hand hinter dem hinteren Bein an die Fersenkante
+  cross: { front: false, at: { x: -1, z: 0.3 }, body: { crouch: 0.45, lean: 0.3, twist: 0.22 }, legs: LEGS_UP,
+    free: [{ sx: 0.4, sz: -1.2, el: 0.3 }, { sx: 0.9, sz: -1.0, el: 0.45 }, { sx: 0.0, sz: -1.3, el: 0.25 }] },
+};
+
+/**
+ * Grab-Definition fürs Board im Format der Ski-Grabs (player.js), damit Pose
+ * und Hand-IK gleich laufen: hand/ski = Arm und Bein auf der Greifseite.
+ */
+export function boardGrabDef(grab, goofy) {
+  const B = BOARD_GRABS[grab];
+  if (!B) return null;
+  const frontSide = goofy ? 'R' : 'L';
+  const backSide = goofy ? 'L' : 'R';
+  const hand = B.front ? frontSide : backSide;
+  const leg = { hip: B.legs.hip, knee: B.legs.knee, abd: B.legs.abd, rot: B.legs.rot };
+  const free = B.free.map((f) => (hand === 'R'
+    ? { lsx: f.sx, lsz: -Math.abs(f.sz), lel: f.el }
+    : { rsx: f.sx, rsz: Math.abs(f.sz), rel: f.el }));
+  return {
+    board: B.at, hand, ski: hand, grip: { x: 0, z: 0 }, compact: 0.2,
+    body: { ...B.body, twist: (B.body.twist || 0) * (goofy ? -1 : 1) },
+    L: leg, R: leg,
+    tweak: { L: {}, R: {}, body: {} },
+    free,
+  };
+}
+
+/** Greifpunkt auf dem Board in Weltkoordinaten (für die Hand-IK) */
+export function boardGripPoint(rig, at, out) {
+  const toe = rig.goofy ? -1 : 1;   // Zehenkante: Regular +x im Board, Goofy −x
+  return out.set(at.x * toe * 0.125, 0.035, at.z).applyMatrix4(rig.board.matrixWorld);
+}
+
+/** Fahrhaltung: Arme locker seitlich statt vorgestreckt wie mit Stöcken */
+export function boardArms(p) {
+  const k = 0.65;
+  const mix = (a, b) => a + (b - a) * k;
+  return { ...p, lsx: mix(p.lsx, 0.1), lsz: mix(p.lsz, -0.5), lel: mix(p.lel, 0.35), rsx: mix(p.rsx, 0.1), rsz: mix(p.rsz, 0.5), rel: mix(p.rel, 0.35) };
 }

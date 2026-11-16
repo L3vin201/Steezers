@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -5425,14 +5425,16 @@ export class Player {
       this._grabVar = Math.floor(Math.random() * 3);
       this._grabTweakK = 0.8 + Math.random() * 0.45;
     }
-    const G = (this._grabMirror ? GRABS_M : GRABS)[this.grab];
+    // Snowboard: eigene Grabs (Hand an die Board-Kante), Hand fest je nach Stand
+    const board = this.rig.isBoard;
+    const G = board ? boardGrabDef(this.grab, this.rig.goofy) : (this._grabMirror ? GRABS_M : GRABS)[this.grab];
     this._grabDef = G;
     // Double Grab: die zweite Hand nimmt ihren Grab (bei gleicher Hand gespiegelt)
     let G2 = null;
     if (this.grab2) {
-      G2 = GRABS[this.grab2];
-      if (G2.hand === G.hand) G2 = GRABS_M[this.grab2];
-      if (G2.hand === G.hand) G2 = null;
+      G2 = board ? boardGrabDef(this.grab2, this.rig.goofy) : GRABS[this.grab2];
+      if (!board && G2.hand === G.hand) G2 = GRABS_M[this.grab2];
+      if (G2 && G2.hand === G.hand) G2 = null;
     }
     this._grabDef2 = G2;
     const t = this.grabTime;
@@ -5565,7 +5567,8 @@ export class Player {
       set(v);
       rig.torso.updateMatrixWorld(true);
       leg.hip.updateMatrixWorld(true);
-      target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+      if (G0.board) boardGripPoint(rig, G0.board, target);
+      else target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
       let e = grip.distanceToSquared(target) + clash();
       for (let i = 0; i < N; i++) e += REG[i] * (v[i] - pose[i]) ** 2;
@@ -5597,7 +5600,8 @@ export class Player {
     this._ikSol = v.slice();
     set(v);
     updateJoints(rig);
-    target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+    if (G0.board) boardGripPoint(rig, G0.board, target);
+    else target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
     this._ikErr = grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceTo(target);
     // weich einblenden
     const w = ease(this._ikW);
@@ -5628,7 +5632,8 @@ export class Player {
     updateJoints(rig);
     const target = this._ikT;
     const grip = this._ikG;
-    target.set(G0.grip.x * side, 0.04, G0.grip.z).applyMatrix4(ski.matrixWorld);
+    if (G0.board) boardGripPoint(rig, G0.board, target);
+    else target.set(G0.grip.x * side, 0.04, G0.grip.z).applyMatrix4(ski.matrixWorld);
     const err = (v) => {
       set(v);
       arm.shoulder.updateMatrixWorld(true);
