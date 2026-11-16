@@ -723,8 +723,8 @@ export class Lineup {
 // derselben Höhe wie beim Einzel-Fahrer).
 // ==========================================================================
 
-const STAGE_GAP = 0.95;   // Abstand der Fahrer (m)
-const STAGE_RISE = 0.5;   // hintere Reihe steht so viel höher (m)
+const STAGE_GAP = 0.85;   // Abstand der Fahrer (m)
+const STAGE_RISE = 0.72;  // hintere Reihe steht so viel höher (m) – nutzt den Platz oben
 
 export class CrewStage extends Avatar {
   constructor(canvas, labels) {
@@ -810,8 +810,8 @@ export class CrewStage extends Avatar {
     // Kamera wie beim Einzel-Fahrer (Abstand 4.2), nur weiter weg, wenn nicht alle passen
     const tv = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const wide = Math.max(this._front || 1, (this._back || 0) + (this._back && this._back === this._front ? 0.5 : 0));
-    const halfW = (wide - 1) * STAGE_GAP / 2 + 0.6;
-    const k = Math.max(this._back ? 1.3 : 1, halfW / (tv * this.camera.aspect) / 4.2);
+    const halfW = (wide - 1) * STAGE_GAP / 2 + 0.42;
+    const k = Math.max(this._back ? 1.38 : 1, halfW / (tv * this.camera.aspect) / 4.2);
     this.camera.position.set(0, 0.93 * k, 4.2 * k);
     this.camera.lookAt(0, 0.96 * k, 0);
     const v = this._v2 || (this._v2 = new THREE.Vector3());
