@@ -3457,7 +3457,8 @@ export class Player {
     // Kurvenlage als gedämpfte Feder (Körpergewicht): baut sich mit kurzer
     // Verzögerung auf, schwingt beim Kurvenwechsel ganz leicht über
     const leanGoal = THREE.MathUtils.clamp(-latAcc / g, -0.7, 0.7);
-    const LW = 11;
+    // kurz nach der Landung weicher (kein Einhaken in die Kurve)
+    const LW = lerp(5, 11, THREE.MathUtils.smoothstep(this._landAge ?? 9, 0, 0.5));
     this._leanVel = (this._leanVel || 0) + ((leanGoal - this.lean) * LW * LW - 2 * 0.72 * LW * (this._leanVel || 0)) * dt;
     this.lean += this._leanVel * dt;
     this.edge = damp(this.edge, -this.lean * 0.6, 10, dt);
@@ -3701,6 +3702,10 @@ export class Player {
   }
 
   _updateAir(dt, c) {
+    // Kurvenlage vom Absprung in der Luft weich auflösen (sonst kippt der Körper
+    // bei der Landung auf einmal in die alte Kurvenlage – Wunsch des Besitzers)
+    this.lean = damp(this.lean, 0, 2.5, dt);
+    this._leanVel = 0;
     const T = TUNING;
     this.sinceGround += dt;
     this.airTime += dt;
@@ -4011,7 +4016,9 @@ export class Player {
     this.grab = null;
     this.landSquash = Math.min(1, 0.3 + impact * 0.09);
     // Abfedern mit dem ganzen Körper (Wunsch des Besitzers): Feder bekommt einen Stoss nach unten
-    this._absV = (this._absV || 0) + Math.min(8, 2.6 + impact * 0.55);
+    // je härter, desto tiefer (auch kleine Pops federn sichtbar)
+    this._absV = (this._absV || 0) + Math.min(10, 2.2 + impact * 0.75);
+    this._landAge = 0;   // Haltung nach der Landung weich übernehmen (kein Einrasten)
     // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
     // weich wieder raus), Arme gehen kurz mit nach unten-vorne
     const pv = this._poseVel || (this._poseVel = {});
@@ -4798,12 +4805,15 @@ export class Player {
     const bt = this.state === 'ground' && this.butter ? this.butter : null;
     const butterPitch = bt ? bt.end * bt.press * TUNING.butterPitch : 0;
     q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
+    // angezeigte Kurvenlage (geglättet, in der Luft gegen 0) – springt bei der Landung nie
+    this._visLean = damp(this._visLean ?? 0, this.state === 'ground' ? this.lean * (this.switch ? -1 : 1) : 0, 9, dt);
     if (this.state === 'ground') {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1) * (rig.isBoard ? BOARD_LEAN : 1)));
+      // angezeigte Kurvenlage geglättet: springt nie (z. B. bei der Landung)
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
@@ -4830,7 +4840,8 @@ export class Player {
       const h = Math.min(dt, 1 / 30);
       const ab = this._abs || 0;
       let av = this._absV || 0;
-      av += (-120 * ab - 13 * av) * h;
+      // weicher und langsamer (Wunsch des Besitzers: vorher so schnell, dass man es kaum sah)
+      av += (-28 * ab - 8 * av) * h;
       this._abs = this.state === 'ground' ? THREE.MathUtils.clamp(ab + av * h, -0.2, 1) : 0;
       this._absV = this.state === 'ground' ? av : 0;
     }
@@ -4938,8 +4949,16 @@ export class Player {
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
       const ab = this._abs || 0;
       if (Math.abs(ab) > 0.005) {
-        target.crouch = Math.min(1.1, target.crouch + ab * 0.5);
-        target.lean += ab * 0.42;
+        target.crouch = Math.min(1.15, target.crouch + ab * 0.75);
+        target.lean += ab * 0.5;
+        // Ski gehen beim Einfedern etwas auseinander (Board: nur einfedern, dafür tiefer)
+        if (this.rig.isBoard) {
+          target.crouch = Math.min(1.2, target.crouch + Math.max(0, ab) * 0.45);
+          target.lean += Math.max(0, ab) * 0.2;
+        } else {
+          target.stance = (target.stance || 0) + Math.max(0, ab) * 0.34;
+          target.skiSplay = (target.skiSplay || 0) + Math.max(0, ab) * 0.09;
+        }
         target.lsx += ab * 0.35; target.rsx += ab * 0.35;
         target.lsz -= Math.max(0, ab) * 0.18; target.rsz += Math.max(0, ab) * 0.18;
         target.lel += Math.max(0, ab) * 0.2; target.rel += Math.max(0, ab) * 0.2;
@@ -5277,7 +5296,11 @@ export class Player {
       target.hipL = target.hipR = hip;
       target.kneeL = target.kneeR = knee;
     }
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : 12);
+    // nach der Landung: Beine und Körper gleiten weich aus der Luft-Haltung
+    // (vorher in ~80 ms – fühlte sich wie Einrasten an)
+    this._landAge = (this._landAge ?? 9) + dt;
+    const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
@@ -5383,9 +5406,12 @@ export class Player {
       } else for (const S of ['L', 'R']) {
         const ski = rig.legs[S].ski;
         if (ski.userData.free) continue;
-        for (const z of [-0.82, 0.82]) {
-          _skiPt.set(0, -0.02, z).applyMatrix4(ski.matrixWorld);
-          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.03);
+        // Spitze, Mitte und Ende: Belag höchstens 0.5 cm im Schnee (vorher 3 cm –
+        // die Ski sahen aus, als würden sie im Schnee stecken)
+        for (const z of [-0.82, 0, 0.82]) {
+          _skiPt.set(0, 0, z).applyMatrix4(ski.matrixWorld);
+          // echter Boden (auch Kicker/Boxen), nicht nur das Gelände
+          need = Math.max(need, this.groundAt(_skiPt.x, _skiPt.z, _skiPt.y + 0.5, this._tmp2) - _skiPt.y - 0.005);
         }
       }
       // sofort hoch, langsam wieder runter (kein Zittern)
