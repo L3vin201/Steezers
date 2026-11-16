@@ -1,51 +1,70 @@
 // ==========================================================================
 // music-ui.js – Musik-Popup (Wunsch des Besitzers)
 //
-// Im Menü: runder Knopf oben rechts links neben Friends. Beim Fahren: kleiner
-// Knopf unten rechts. Beide öffnen dasselbe Popup: jetzt läuft, Play/Pause,
-// nächster Song und Lautstärke (klein, ohne Songliste).
+// Im Menü: Knopf oben rechts links neben Friends. Beim Fahren: unten rechts
+// steht immer der laufende Song (Titel + Künstler), Klick öffnet das Popup.
+// Popup: kleiner Player – jetzt läuft, Fortschritt, Play/Pause, Skip, Lautstärke.
 // ==========================================================================
 
 import { soundtrack, TRACKS } from './soundtrack.js';
 import { settings } from './settings.js';
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
-const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/></svg>';
-const ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9-6.5zM16.5 5.5h2.5v13h-2.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z"/></svg>';
+const ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5v13l9-6.5zM16 5.5h2.5v13H16z"/></svg>';
+const ICON_VOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="f"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const EQ = '<span class="np__eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function initMusicUI() {
   const panel = document.getElementById('mus-panel');
-  const btns = [document.getElementById('mus-btn'), document.getElementById('mus-hud')].filter(Boolean);
+  const mbtn = document.getElementById('mus-btn');
+  const hbtn = document.getElementById('mus-hud');
+  const btns = [mbtn, hbtn].filter(Boolean);
   if (!panel || !TRACKS.length) { btns.forEach((b) => { b.hidden = true; }); return; }
 
   panel.innerHTML = `
-    <header class="crew-panel__head">
-      <h3 class="crew-panel__title">Music</h3>
-      <span class="crew-panel__count mono"></span>
-      <button class="crew-panel__close" type="button" aria-label="Close">✕</button>
-    </header>
-    <div class="mus__now">
-      <span class="np__eq" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="mus__meta"><b class="mus__title"></b><span class="mus__artist mono"></span></span>
-    </div>
+    <div class="mus__top">${EQ}<span class="mus__label mono">Now playing</span>
+      <button class="mus__x" type="button" aria-label="Close">✕</button></div>
+    <b class="mus__title"></b>
+    <span class="mus__artist mono"></span>
+    <div class="mus__bar"><i></i></div>
+    <div class="mus__time mono"><span class="mus__t0">0:00</span><span class="mus__t1">0:00</span></div>
     <div class="mus__ctrl">
+      <label class="mus__vol">${ICON_VOL}<input type="range" min="0" max="1" step="0.05" aria-label="Music volume"></label>
       <button class="mus__play" type="button" aria-label="Play / pause"></button>
       <button class="mus__next" type="button" aria-label="Next song">${ICON_NEXT}</button>
-      <label class="mus__vol mono">Vol<input type="range" min="0" max="1" step="0.05" aria-label="Music volume"></label>
-    </div>
-    <p class="mus__hint mono">M = on/off · N = next</p>`;
+    </div>`;
+  if (hbtn) hbtn.innerHTML = `${EQ}<span class="mus-hud__meta"><b></b><span class="mono"></span></span>`;
 
   const $ = (s) => panel.querySelector(s);
   const vol = $('.mus__vol input');
+  const audio = soundtrack.audio;
 
+  const on = () => soundtrack.enabled && soundtrack.started && !audio.paused;
   const paint = () => {
     const t = soundtrack.current;
-    const on = soundtrack.enabled && soundtrack.started;
-    panel.classList.toggle('is-off', !on);
-    $('.mus__title').textContent = !soundtrack.enabled ? 'Music off' : t ? t.title : 'Press play';
-    $('.mus__artist').textContent = t && soundtrack.enabled ? `${t.artist} · ${t.license}` : 'Tap play to start';
-    $('.mus__play').innerHTML = on ? ICON_PAUSE : ICON_PLAY;
+    const play = on();
+    const title = !soundtrack.enabled ? 'Music off' : t ? t.title : 'Press play';
+    const who = t && soundtrack.enabled ? `${t.artist} · ${t.license}` : 'Tap to start';
+    panel.classList.toggle('is-off', !play);
+    $('.mus__title').textContent = title;
+    $('.mus__artist').textContent = who;
+    $('.mus__play').innerHTML = play ? ICON_PAUSE : ICON_PLAY;
     vol.value = settings.get('music') ?? 0.6;
+    if (hbtn) {
+      hbtn.classList.toggle('is-off', !play);
+      hbtn.querySelector('b').textContent = title;
+      hbtn.querySelector('.mono').textContent = t && soundtrack.enabled ? t.artist : 'Music';
+    }
+    time();
+  };
+  const time = () => {
+    if (panel.hidden) return;
+    const d = audio.duration || 0;
+    $('.mus__bar i').style.transform = `scaleX(${d ? Math.min(1, audio.currentTime / d) : 0})`;
+    $('.mus__t0').textContent = mmss(audio.currentTime);
+    $('.mus__t1').textContent = mmss(d);
   };
 
   const open = (fromHud) => {
@@ -63,20 +82,27 @@ export function initMusicUI() {
 
   btns.forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (panel.hidden || panel.classList.contains('is-hud') !== (b.id === 'mus-hud')) open(b.id === 'mus-hud'); else close();
+    const hud = b === hbtn;
+    if (panel.hidden || panel.classList.contains('is-hud') !== hud) open(hud); else close();
     b.blur();
   }));
-  $('.crew-panel__close').addEventListener('click', (e) => { e.stopPropagation(); close(); });
+  $('.mus__x').addEventListener('click', (e) => { e.stopPropagation(); close(); });
   $('.mus__play').addEventListener('click', () => {
-    if (!soundtrack.enabled || !soundtrack.started) {
-      if (!soundtrack.enabled) soundtrack.toggle(); else soundtrack.start();
-    } else soundtrack.toggle();
+    if (!soundtrack.enabled) soundtrack.toggle();
+    else if (!soundtrack.started) soundtrack.start();
+    else if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
   });
   $('.mus__next').addEventListener('click', () => {
     if (!soundtrack.enabled) soundtrack.toggle();
     if (soundtrack.started) soundtrack.next(); else soundtrack.start();
   });
+  $('.mus__bar').addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (audio.duration) audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
+  });
   vol.addEventListener('input', () => settings.set('music', Number(vol.value)));
+
   // Klick daneben oder Esc schliesst
   document.addEventListener('pointerdown', (e) => {
     if (!panel.hidden && !panel.contains(e.target) && !btns.some((b) => b.contains(e.target))) close();
@@ -84,10 +110,14 @@ export function initMusicUI() {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
   }, true);
-  // HUD-Knopf weg (z. B. Rennen vorbei) → Popup im Spiel zu
   const hud = document.getElementById('hud');
   if (hud) new MutationObserver(() => { if (hud.hidden && panel.classList.contains('is-hud')) close(); }).observe(hud, { attributes: true, attributeFilter: ['hidden'] });
 
-  soundtrack.subscribe(() => { if (!panel.hidden) paint(); });
-  settings.subscribe(() => { if (!panel.hidden && document.activeElement !== vol) paint(); });
+  audio.addEventListener('timeupdate', time);
+  audio.addEventListener('loadedmetadata', time);
+  audio.addEventListener('play', paint);
+  audio.addEventListener('pause', paint);
+  soundtrack.subscribe(paint);
+  settings.subscribe(() => { if (document.activeElement !== vol) paint(); });
+  paint();
 }
