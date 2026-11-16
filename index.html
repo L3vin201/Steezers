@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126b"></script>
+  <script src="js/domain.js?v=20261126c"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126b">
-  <link rel="stylesheet" href="css/hud.css?v=20261126b">
-  <link rel="stylesheet" href="css/theme.css?v=20261126b">
+  <link rel="stylesheet" href="css/menu.css?v=20261126c">
+  <link rel="stylesheet" href="css/hud.css?v=20261126c">
+  <link rel="stylesheet" href="css/theme.css?v=20261126c">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -489,7 +489,9 @@
 
           <!-- Eingeloggt -->
           <div class="acc__member" id="acc-member" hidden>
+            <div class="acc__chips" id="acc-chips"></div>
             <dl class="acc__stats mono" id="acc-stats"></dl>
+            <div class="acc__parks" id="acc-parks"></div>
             <div class="acc__actions">
               <span class="acc__sync mono" id="acc-sync">Synced</span>
               <button class="menu__item chip" data-action="acc-signout">Sign out</button>
@@ -822,6 +824,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126b"></script>
+  <script type="module" src="js/main.js?v=20261126c"></script>
 </body>
 </html>

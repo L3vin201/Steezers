@@ -4008,3 +4008,34 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .admg__in--msg { grid-column: 1 / -1; }
 .admg__send { grid-column: 1 / -1; justify-content: center; }
 .admg__msg { margin: 8px 0 0; min-height: 1em; font-size: 11px; color: rgba(255, 255, 255, .75); }
+
+/* ==========================================================================
+   Profilseite (angemeldet): Chips oben, grosse Stat-Kacheln, Bestwerte pro
+   Park mit Foto; rechts ohne Werbe-Liste
+   ========================================================================== */
+.screen--account.is-member .perks { display: none; }
+.acc__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 16px; }
+.acc__chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 2px solid rgba(4, 6, 10, .9); border-radius: 6px; background: rgba(255, 255, 255, .08); color: #fff; font: 600 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
+.acc__chip b { font: italic 400 1.15rem/1 var(--f-display); letter-spacing: .02em; }
+.acc__chip--lv { background: #f4f2ee; color: #111; }
+.acc__chip .sz-coin { width: 1.05rem !important; height: 1.05rem !important; }
+.acc__mail { flex-basis: 100%; font-size: 10px; color: rgba(255, 255, 255, .45); text-transform: none; letter-spacing: .02em; }
+.screen--account.is-member .acc__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.screen--account.is-member .acc__stats > div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 10px 10px 9px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 6px; background: rgba(255, 255, 255, .05); }
+.screen--account.is-member .acc__stats dt { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+.screen--account.is-member .acc__stats dd { margin: 0; font: italic 400 1.6rem/1 var(--f-display); color: #fff; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc__sub { display: block; margin: 0 0 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.acc__parkgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.acc__park { position: relative; overflow: hidden; height: 84px; border: 2px solid rgba(4, 6, 10, .9); border-radius: 6px; background: #1a1f2b; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
+.acc__park img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .75; }
+.acc__park span { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 18px 9px 7px; background: linear-gradient(0deg, rgba(8, 10, 16, .92), transparent); }
+.acc__park i { font-size: 8px; font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.acc__park b { font: italic 400 1.05rem/1 var(--f-display); text-transform: uppercase; color: #fff; }
+.acc__park em { position: absolute; right: 8px; bottom: 7px; font: italic 400 1.3rem/1 var(--f-display); font-style: italic; color: #fff; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .acc__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .screen--account.is-member .acc__stats dd { font-size: 1.15rem; }
+  .acc__park { height: 64px; }
+}
+/* Bestwert oben rechts als Chip (überlappt sonst den Park-Namen) */
+.acc__park em { top: 6px; bottom: auto; right: 6px; padding: 3px 7px 2px; border-radius: 4px; background: #f4f2ee; color: #111; font-size: 1rem; box-shadow: 2px 2px 0 rgba(4, 6, 10, .85); }

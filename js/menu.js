@@ -1578,6 +1578,7 @@ export class Menu {
     scr.querySelector('#acc-guest').hidden = Boolean(p);
     scr.querySelector('#acc-member').hidden = !p;
     scr.querySelector('#acc-pass').classList.toggle('is-member', Boolean(p));
+    scr.classList.toggle('is-member', Boolean(p));
     set('#pass-stamp', p ? 'Member' : 'Guest');
     if (p) {
       set('#acc-eyebrow', 'Your account');
@@ -1589,9 +1590,23 @@ export class Menu {
       set('#pass-xptext', lv.max ? `Max level · ${fmtXp(lv.xp)} XP` : `${fmtXp(lv.into)} / ${fmtXp(lv.need)} XP to level ${lv.level + 1}`);
       set('#pass-since', new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }));
       scr.querySelector('#pass-xp').style.width = `${Math.max(3, lv.progress * 100)}%`;
-      const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div>${this._statsHtml()}${bests}`;
+      const n = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
+      const since = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+      // Kopf: Level, Steez, Mitglied seit, E-Mail klein
+      scr.querySelector('#acc-chips').innerHTML = `
+        <span class="acc__chip acc__chip--lv">Level <b>${lv.level}</b></span>
+        <span class="acc__chip"><span class="sz-coin" aria-hidden="true">S</span><b>${auth.steez == null ? '—' : n(auth.steez)}</b></span>
+        ${since ? `<span class="acc__chip mono">Since ${since}</span>` : ''}
+        <span class="acc__mail mono">${email}</span>`;
+      // grosse Stat-Kacheln
+      scr.querySelector('#acc-stats').innerHTML = this._statsHtml();
+      // Bestwert pro Park, mit Foto
+      scr.querySelector('#acc-parks').innerHTML = `<span class="acc__sub mono">Best runs</span><div class="acc__parkgrid">${LINES.map((l) => {
+        const photo = l.photo || parkPhoto(l.id);
+        const best = p.bests[l.id] || 0;
+        return `<div class="acc__park">${photo ? `<img src="${photo}" alt="" loading="lazy">` : ''}<span><i class="mono">Park ${l.num}</i><b>${l.name}</b><em>${best ? n(best) : '—'}</em></span></div>`;
+      }).join('')}</div>`;
     } else {
       set('#acc-eyebrow', 'Steezers account');
       set('#acc-title', 'Join the park');
