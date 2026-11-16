@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261125u"></script>
+  <script src="js/domain.js?v=20261125v"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261125u">
-  <link rel="stylesheet" href="css/hud.css?v=20261125u">
-  <link rel="stylesheet" href="css/theme.css?v=20261125u">
+  <link rel="stylesheet" href="css/menu.css?v=20261125v">
+  <link rel="stylesheet" href="css/hud.css?v=20261125v">
+  <link rel="stylesheet" href="css/theme.css?v=20261125v">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -299,6 +299,8 @@
         </div>
         <div class="showcase__side">
           <!-- Crew: Freunde, mit denen man gerade zusammen fährt (crew-ui.js) -->
+          <!-- Crew-Chat über der Crew-Karte (crew-chat.js) -->
+          <div class="cchat" id="crew-chat-home" aria-label="Crew chat" hidden></div>
           <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
           <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
           <div class="advent" id="advent" hidden>
@@ -721,6 +723,7 @@
       <div class="hud__live mono" id="hud-live"></div>
       <div class="hud__note mono" id="hud-note" role="status"></div>
       <div class="pboard" id="hud-party" hidden></div>
+      <div class="cchat cchat--hud" id="crew-chat-hud" aria-label="Crew chat" hidden></div>
       <div class="hud__trick" id="hud-trick" aria-live="polite">
         <span class="hud__trick-name" id="hud-trick-name"></span>
         <span class="hud__trick-meta mono">
@@ -817,6 +820,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261125u"></script>
+  <script type="module" src="js/main.js?v=20261125v"></script>
 </body>
 </html>
