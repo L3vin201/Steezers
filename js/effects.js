@@ -226,7 +226,7 @@ export class SnowSpray {
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
     // feiner Schneestaub an den Skienden: eigene, kleine und zarte Partikel
-    this.tail = fine ? new SnowSpray(scene, 900, { size: 0.13, opacity: 0.9, fine: false }) : null;
+    this.tail = fine ? new SnowSpray(scene, 1600, { size: 0.16, opacity: 0.9, fine: false }) : null;
   }
 
   /** count Partikel bei pos, Grundrichtung dir (m/s), Streuung spread */
@@ -254,9 +254,11 @@ export class SnowSpray {
     // gebauten Features (dort liegt der Fahrer über dem Gelände)
     const onSnow = !player.park || player.pos.y - player.park.heightAt(player.pos.x, -player.pos.z) < 0.08;
     if (this.tail && onSnow) {
-      const tk = Math.min(1, Math.max(0, (sp - 4) / 12));
-      // stehend kein Staub, ab ~3 m/s leicht, mit dem Tempo kräftiger
-      this._tailAcc = sp < 3 ? 0 : (this._tailAcc || 0) + (0.25 + tk) * 150 * dt;
+      // Schneefahne hinter den Ski (Wunsch des Besitzers): langsam kaum zu sehen,
+      // mit dem Tempo immer mehr – mehr Partikel, höher und breiter (bis ~90 km/h)
+      const tk = Math.min(1, Math.max(0, (sp - 3) / 22));
+      const k2 = tk * tk;
+      this._tailAcc = sp < 3 ? 0 : (this._tailAcc || 0) + (0.12 + tk * 0.9 + k2 * 1.6) * 150 * dt;
       if (this._tailAcc >= 1) {
         const n = Math.floor(this._tailAcc);
         this._tailAcc -= n;
@@ -264,9 +266,10 @@ export class SnowSpray {
         const f = this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
         const r = this._right.crossVectors(f, player.normal).normalize();
         for (let k = 0; k < n; k++) {
-          const at = player.pos.clone().addScaledVector(f, -0.85).addScaledVector(r, (k % 2 ? 0.13 : -0.13));
-          const dir = f.clone().multiplyScalar(sp * 0.35);   // bleibt fast an Ort und Stelle, Fahrer zieht davon
-          this.tail.emit(at, dir, 1, 0.35, 0.35 + tk * 0.45);
+          const at = player.pos.clone().addScaledVector(f, -0.85 - Math.random() * 0.1).addScaledVector(r, (k % 2 ? 0.13 : -0.13));
+          // bleibt fast an Ort und Stelle (Fahrer zieht davon), schnell etwas mitgerissen
+          const dir = f.clone().multiplyScalar(sp * (0.32 + tk * 0.12));
+          this.tail.emit(at, dir, 1, 0.3 + tk * 0.9, 0.3 + tk * 0.8 + k2 * 1.2);
         }
       }
     }

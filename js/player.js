@@ -3994,6 +3994,8 @@ export class Player {
     this.flipVel = 0;
     this.grab = null;
     this.landSquash = Math.min(1, 0.3 + impact * 0.09);
+    // Abfedern mit dem ganzen Körper (Wunsch des Besitzers): Feder bekommt einen Stoss nach unten
+    this._absV = (this._absV || 0) + Math.min(8, 2.6 + impact * 0.55);
     // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
     // weich wieder raus), Arme gehen kurz mit nach unten-vorne
     const pv = this._poseVel || (this._poseVel = {});
@@ -4373,8 +4375,8 @@ export class Player {
     this.railOrient += Math.sign(diff) * Math.min(Math.abs(diff), T.railTurnRate * dt);
     info.turned = Math.round(this._railSpun / Q);
 
-    // W/S halten: Nose-/Tail-Press
-    const pressIn = c.pitch > 0.3 ? 1 : c.pitch < -0.3 ? -1 : 0;
+    // W/S auf Rails, Tubes und Boxen: nichts (Wunsch des Besitzers – kein Nose-/Tail-Press mehr)
+    const pressIn = 0;
     this.railPress = damp(this.railPress, pressIn, 10, dt);
     if (pressIn > 0) info.nose += dt;
     if (pressIn < 0) info.tail += dt;
@@ -4805,6 +4807,15 @@ export class Player {
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
+    // Landungs-Feder: einfedern, dann leicht nachschwingend wieder aufrichten
+    {
+      const h = Math.min(dt, 1 / 30);
+      const ab = this._abs || 0;
+      let av = this._absV || 0;
+      av += (-120 * ab - 13 * av) * h;
+      this._abs = this.state === 'ground' ? THREE.MathUtils.clamp(ab + av * h, -0.2, 1) : 0;
+      this._absV = this.state === 'ground' ? av : 0;
+    }
     const railHop = this.state === 'rail' && this.railHopY > 0;
     this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
@@ -4893,6 +4904,16 @@ export class Player {
         target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
+      }
+      // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
+      // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
+      const ab = this._abs || 0;
+      if (Math.abs(ab) > 0.005) {
+        target.crouch = Math.min(1.1, target.crouch + ab * 0.5);
+        target.lean += ab * 0.42;
+        target.lsx += ab * 0.35; target.rsx += ab * 0.35;
+        target.lsz -= Math.max(0, ab) * 0.18; target.rsz += Math.max(0, ab) * 0.18;
+        target.lel += Math.max(0, ab) * 0.2; target.rel += Math.max(0, ab) * 0.2;
       }
       // --- Körper-Dynamik: der Körper reagiert auf die Kräfte, statt eine
       // feste Pose zu halten

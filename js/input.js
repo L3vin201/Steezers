@@ -28,7 +28,6 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Lipslide: come from the side, tails over the rail first', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Boxes', action: 'Pretzel: spin off against your spin on', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Rails & Boxes', action: 'Nose press / tail press (hold)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
   { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
   { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
@@ -46,8 +45,8 @@ export const BINDINGS = [
 // beiden vorkommen (z. B. E = Safety-Grab beim Fahren, Lift im Ziel).
 // --------------------------------------------------------------------------
 export const KEY_ACTIONS = [
-  { id: 'forward', group: 'Riding', ctx: 'ride', label: 'Accelerate · frontflip · nose press', def: ['KeyW', 'ArrowUp'] },
-  { id: 'back', group: 'Riding', ctx: 'ride', label: 'Brake · backflip · tail press', def: ['KeyS', 'ArrowDown'] },
+  { id: 'forward', group: 'Riding', ctx: 'ride', label: 'Accelerate · frontflip', def: ['KeyW', 'ArrowUp'] },
+  { id: 'back', group: 'Riding', ctx: 'ride', label: 'Brake · backflip', def: ['KeyS', 'ArrowDown'] },
   { id: 'left', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap left', def: ['KeyA', 'ArrowLeft'] },
   { id: 'right', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap right', def: ['KeyD', 'ArrowRight'] },
   { id: 'jump', group: 'Riding', ctx: 'ride', label: 'Charge jump (hold), pop (release)', def: ['Space', null] },
