@@ -52,6 +52,7 @@ class PartyService {
   constructor() {
     this.session = null;        // Zeile aus party_sessions
     this.members = [];          // [{ id, name, outfit, state, best, bestTrick, host }]
+    this.chat = [];             // Crew-Chat: [{ id, name, text, at }] (nur im Speicher, neue Crew = leer)
     this.riders = new Map();    // id → letzte Position/Pose
     this.best = 0;
     this.bestTrick = '';
@@ -141,6 +142,7 @@ class PartyService {
     this.best = 0;
     this.bestTrick = '';
     this._parkBests = new Map();   // Park → { best, bestTrick } in dieser Crew
+    this.chat = [];
     this.state = 'lobby';
     this.members = [];
     this.riders.clear();
@@ -173,6 +175,7 @@ class PartyService {
     ch.on('presence', { event: 'sync' }, () => { if (this._channel === ch) this._sync(); });
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => { if (this._channel === ch) this._onPos(payload); });
     ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
+    ch.on('broadcast', { event: 'chat' }, ({ payload }) => { if (this._channel === ch) this._onChat(payload); });
     ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
     this._channel = ch;
     let first = true;
@@ -427,6 +430,36 @@ class PartyService {
     const jit = Math.max(late, prev && prev.jit ? prev.jit * 0.92 : late);
     const sp = Math.max(span, prev && prev.span ? prev.span * 0.97 : span);
     this.riders.set(p.id, { id: p.id, park: p.park, ps: p.ps, buf, offset, jit, span: sp, delay: prev ? prev.delay : undefined, at: now });
+  }
+
+  // ------------------------------------------------------------------------
+  // Crew-Chat (Broadcast über den Crew-Kanal, keine Datenbank)
+  // ------------------------------------------------------------------------
+
+  /** Nachricht an die Crew. Rückgabe false = nicht gesendet (leer, zu schnell, keine Crew) */
+  sendChat(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!t || !this.active || !this._channel) return false;
+    const now = Date.now();
+    if (now - (this._chatAt || 0) < 800) return false;   // Rate-Limit
+    this._chatAt = now;
+    const msg = { id: auth.user.id, name: auth.profile ? auth.profile.username : 'Rider', text: t, at: now };
+    this._addChat(msg);   // eigene Nachricht lokal (broadcast.self ist aus)
+    this._channel.send({ type: 'broadcast', event: 'chat', payload: msg }).catch(() => {});
+    return true;
+  }
+
+  _onChat(p) {
+    if (!p || typeof p.text !== 'string' || !p.id) return;
+    // nur Mitglieder der Crew
+    if (!this.members.some((m) => m.id === p.id)) return;
+    this._addChat({ id: p.id, name: String(p.name || 'Rider').slice(0, 16), text: p.text.slice(0, 140), at: Date.now() });
+  }
+
+  _addChat(m) {
+    this.chat.push(m);
+    if (this.chat.length > 40) this.chat.splice(0, this.chat.length - 40);
+    this._emit('chat');
   }
 
   _onRun({ lineId, score, bestTrick }) {

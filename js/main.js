@@ -25,6 +25,7 @@ import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
+import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
@@ -342,6 +343,7 @@ async function boot() {
       game.start();
       // Crew: jeder fährt seinen Park – wer im gleichen Park ist, sieht die anderen
       party.setState('riding', LINE.id);
+      auth.setActivity({ act: 'riding', park: LINE.id });
       board.render();
       audio.setAmbience(0.05);
       // fertig geladen = alle Shader kompiliert und ein paar Bilder gezeichnet
@@ -356,6 +358,7 @@ async function boot() {
       game.paused = false;
       game.stop();
       party.setState('lobby', '');
+      auth.setActivity({ act: 'menu', park: '' });
       setMenuLook(true);
       frameCamera();
       audio.setAmbience(0);   // im Menü/Lobby still: kein Rauschen, das wie Fahren klingt
@@ -1000,6 +1003,22 @@ async function boot() {
   window.steezers = { game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
   homeNoteOnce(menu);
   weeklyRewardPopup(menu);
+  // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
+  const chatHome = new CrewChat(document.getElementById('crew-chat-home'), { visible: () => mode === 'menu' && !menu.inGame });
+  const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });
+  const chatRender = () => { chatHome.render(); chatHud.render(); };
+  party.subscribe(() => { auth.setActivity({ crew: party.active }); chatRender(); });
+  auth.setActivity({ crew: party.active });
+  // Modus wechselt (Menü ↔ Spiel): Sichtbarkeit nachführen
+  let chatMode = '';
+  setInterval(() => { const k = `${mode}|${menu.inGame}`; if (k !== chatMode) { chatMode = k; chatRender(); } }, 400);
+  // im Spiel: T = in den Crew-Chat schreiben
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = document.activeElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (mode === 'game' && menu.inGame && !game.paused && chatHud.focus()) e.preventDefault();
+  });
   setMenuLook(true);
 }
 

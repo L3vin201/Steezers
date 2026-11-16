@@ -3910,3 +3910,46 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    etwas Abstand nach unten (auf Höhe der Knöpfe links) */
 .screen--main .showcase__side { padding-bottom: 42px; }
 @media (max-height: 500px) and (orientation: landscape) { .screen--main .showcase__side { padding-bottom: 12px; } }
+
+/* ==========================================================================
+   Crew-Chat: dunkles Glas wie die Popups; zu = letzte Nachricht, auf = 5
+   ========================================================================== */
+.cchat {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--pop-line, rgba(255, 255, 255, .12));
+  border-radius: 8px;
+  background: rgba(14, 17, 24, .9);
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: #fff;
+}
+.cchat[hidden] { display: none; }
+.cchat__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; max-height: 1.6em; overflow: hidden; transition: max-height .25s var(--ease-out, ease-out); }
+.cchat.is-open .cchat__list { max-height: 9em; }
+.cchat.is-empty .cchat__list { display: none; }
+.cchat__list li { font-family: var(--f-text); font-size: 12.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: popFade .2s ease both; }
+.cchat.is-open .cchat__list li { white-space: normal; }
+.cchat__list b { margin-right: 6px; font: 600 10px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.cchat__list li.is-me b { color: #ffb02e; }
+.cchat__form { display: flex; gap: 6px; align-items: center; }
+.cchat__input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, .14); border-radius: 5px;
+  background: rgba(255, 255, 255, .06); color: #fff;
+  font-family: var(--f-text); font-size: 12.5px; outline: none;
+  user-select: text; -webkit-user-select: text;
+}
+.cchat__input::placeholder { color: rgba(255, 255, 255, .4); }
+.cchat__input:focus { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .1); }
+.cchat__send { height: 30px; padding: 0 10px; border: 2px solid rgba(4, 6, 10, .9); border-radius: 5px; background: #f4f2ee; color: #111; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); cursor: pointer; }
+.cchat__key { flex: none; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 4px; font-size: 10px; color: rgba(255, 255, 255, .7); }
+/* im Spiel: rechts unter dem Crew-Board, ohne Blur (Leistung) */
+.cchat--hud { position: absolute; right: var(--gutter); top: calc(var(--gutter) + 30px + 210px); width: 260px; background: rgba(14, 17, 24, .78); pointer-events: auto; }
+.cchat--hud:not(.is-open) .cchat__form { opacity: .55; }
+.cchat--hud .cchat__input { height: 26px; }
+#hud-party[hidden] + .cchat--hud { top: calc(var(--gutter) + 30px); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .cchat { padding: 6px 8px; }
+  .cchat--hud { width: 210px; top: auto; bottom: 70px; }
+  .cchat__list li { font-size: 11px; }
+}

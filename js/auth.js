@@ -45,6 +45,8 @@ class Auth {
     // Online-Status: wer gerade da ist (Realtime Presence, live) und wann
     // jemand zuletzt da war (profiles.last_seen, dazu lokal beim Verlassen)
     this.online = new Set();
+    this.onlineInfo = new Map();   // id → { act: 'menu'|'riding', park, crew } (was der Freund gerade macht)
+    this._activity = { act: 'menu', park: '', crew: false };
     this._leftAt = new Map();
     this._presenceFns = new Set();
     this._pingFns = new Set();
@@ -97,6 +99,17 @@ class Auth {
   /** Ist dieser Fahrer gerade online? */
   isOnline(id) { return this.online.has(id); }
 
+  /** Was macht ein Freund gerade? { act, park, crew } oder null */
+  activityOf(id) { return this.onlineInfo.get(id) || null; }
+
+  /** Eigene Aktivität für die Freunde (Menü / fährt Park X / in einer Crew) */
+  setActivity(patch) {
+    const next = { ...this._activity, ...patch };
+    if (next.act === this._activity.act && next.park === this._activity.park && next.crew === this._activity.crew) return;
+    this._activity = next;
+    if (this._presence && this._presenceOn) Promise.resolve(this._presence.track({ at: Date.now(), ...next })).catch(() => {});
+  }
+
   /** Zuletzt online (ms seit 1970) – lokal gesehenes Verlassen oder aus dem Profil */
   lastSeen(p) {
     const local = this._leftAt.get(p.id) || 0;
@@ -112,7 +125,12 @@ class Auth {
     this._presence = ch;
     const sync = () => {
       if (this._presence !== ch) return;
-      const now = new Set(Object.keys(ch.presenceState()));
+      const st = ch.presenceState();
+      const now = new Set(Object.keys(st));
+      this.onlineInfo = new Map(Object.entries(st).map(([id, metas]) => {
+        const m = (metas && metas[metas.length - 1]) || {};
+        return [id, { act: m.act || 'menu', park: m.park || '', crew: !!m.crew }];
+      }));
       for (const id of this.online) if (!now.has(id)) this._leftAt.set(id, Date.now());
       this.online = now;
       for (const fn of this._presenceFns) fn(this);
@@ -125,7 +143,7 @@ class Auth {
       for (const fn of this._pingFns) { try { fn(payload.kind, payload); } catch (err) { /* */ } }
     });
     ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED' && this._presence === ch) ch.track({ at: Date.now() });
+      if (status === 'SUBSCRIBED' && this._presence === ch) { this._presenceOn = true; ch.track({ at: Date.now(), ...this._activity }); }
     });
     // "zuletzt online": jede Minute und beim Verlassen in der Datenbank vermerken
     this._touchSeen();
@@ -142,7 +160,9 @@ class Auth {
     this._seenTimer = 0;
     if (this._presence && this.client) this.client.removeChannel(this._presence);
     this._presence = null;
+    this._presenceOn = false;
     this.online = new Set();
+    this.onlineInfo = new Map();
   }
 
   _touchSeen() {

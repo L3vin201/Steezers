@@ -49,7 +49,14 @@ function avatar(p, online = false) {
 
 /** "Online" oder "Seen 5 min ago" */
 function seen(p) {
-  if (auth.isOnline(p.id)) return 'Online';
+  if (auth.isOnline(p.id)) {
+    // was der Freund gerade macht: im Menü / fährt Park X / in einer Crew
+    const a = auth.activityOf(p.id);
+    if (!a) return 'Online';
+    const park = a.park ? (LINES.find((l) => l.id === a.park) || {}).name : '';
+    const where = a.act === 'riding' ? `Riding ${park || 'a park'}` : 'In menu';
+    return a.crew ? `${where} · in a crew` : where;
+  }
   const t = auth.lastSeen(p);
   if (!t) return 'Offline';
   const sec = Math.max(0, (Date.now() - t) / 1000);
