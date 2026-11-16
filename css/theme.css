@@ -3959,3 +3959,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .cchat.is-open .cchat__list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; padding-right: 4px; }
 .cchat.is-open .cchat__list li { animation: none; }
 .cchat__list li { flex: none; }   /* Zeilen nie zusammendrücken: lieber scrollen */
+
+/* Crew-Karte: gleicher harter Versatz-Schatten wie Chat und Adventskalender */
+.crewbar { box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08) !important; }
