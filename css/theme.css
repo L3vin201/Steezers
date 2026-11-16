@@ -4141,3 +4141,22 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 @media (max-height: 500px) and (orientation: landscape) {
   .screen--account.is-pop.is-member .acc { margin: 54px 12px 0 0; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 62px); }
 }
+
+/* Reihenfolge oben rechts: Account ganz rechts, Freunde links daneben */
+.acc-btn { right: calc(var(--gutter) * 1.5) !important; }
+.crew-btn:not(.acc-btn) { right: calc(var(--gutter) * 1.5 + 60px); }
+@media (max-width: 760px) {
+  .acc-btn { right: calc(var(--gutter) + 4px) !important; }
+  .crew-btn:not(.acc-btn) { right: calc(var(--gutter) + 52px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .acc-btn { right: 58px !important; }
+  .crew-btn:not(.acc-btn) { right: 106px !important; }
+}
+/* Freundesliste im gleichen Stil wie das Account-Popup */
+.crew-panel {
+  border: 1px solid var(--pop-line) !important;
+  border-radius: 8px !important;
+  background: var(--pop-bg) !important;
+  box-shadow: var(--pop-shadow) !important;
+}
