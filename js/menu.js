@@ -1322,10 +1322,10 @@ export class Menu {
     wrap.className = 'lk';
     wrap.innerHTML = `
       <div class="lk__home">
-        <div class="lk__head"><h3 class="lk__sec">Rider <small class="lk__count mono">6 pieces</small></h3><span class="lk__saved mono" id="lk-saved">Saved</span></div>
-        <div class="lk__grid lk__grid--3" id="lk-rider"></div>
-        <div class="lk__head"><h3 class="lk__sec">Gear <small class="lk__count mono">Skis or snowboard</small></h3></div>
-        <div class="lk__grid lk__grid--3" id="lk-gear"></div>
+        <div class="lk__head"><h3 class="lk__sec">Rider</h3><span class="lk__saved mono" id="lk-saved">Saved</span></div>
+        <div class="lk__grid lk__grid--4" id="lk-rider"></div>
+        <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
+        <div class="lk__grid lk__grid--4" id="lk-gear"></div>
         <div class="lk__actions">
           <button class="lk-random mono" type="button" data-action="random">Randomize</button>
           <button class="lk-random lk-redeem-btn mono" type="button" data-action="lk-redeem">Redeem code</button>
@@ -1448,9 +1448,6 @@ export class Menu {
     home.hidden = !!this._lkEdit;
     edit.hidden = !this._lkEdit;
 
-    // Namensschild unter dem Fahrer
-    const plate = scr.querySelector('#lk-plate-name');
-    if (plate) plate.textContent = auth.profile ? auth.profile.username : 'Guest';
     // Snowboard: keine Stöcke (Karte aus)
     const board = outfit.ids.gear === 'board';
     for (const card of scr.querySelectorAll('.lk-card[data-part="poles"]')) card.hidden = board;
