@@ -4171,3 +4171,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 /* ✕ bleibt oben sichtbar, auch wenn man im Popup scrollt */
 .screen--account.is-pop .acc__close { position: sticky; float: right; top: 0; margin: -18px -12px 0 0; }
 .screen--account.is-pop[hidden] { display: none !important; }
+
+/* Knöpfe oben rechts (Friends, Account): eckig mit kleinen Rundungen wie der Rest */
+.crew-btn { border-radius: 8px !important; }
