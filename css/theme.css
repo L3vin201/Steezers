@@ -4126,3 +4126,37 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 }
 .screen--account.is-pop .acc__close { border: 1px solid var(--pop-line) !important; box-shadow: none !important; }
 .screen--account.is-pop .acc__close::before { display: none !important; }
+
+/* Angemeldet: Account-Popup oben rechts unter dem Kreis (wie die Freundesliste);
+   Anmelden/Registrieren bleibt in der Mitte */
+.screen--account.is-pop.is-member { place-items: start end; background: rgba(6, 9, 16, .35) !important; }
+.screen--account.is-pop.is-member .acc {
+  margin: calc(clamp(16px, 3.2vh, 30px) + 60px) calc(var(--gutter) * 1.5) 0 0;
+  width: min(370px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - clamp(16px, 3.2vh, 30px) - 90px);
+}
+.screen--account.is-pop.is-member .acc__title { font-size: 2rem; }
+.screen--account.is-pop.is-member .acc__stats dd { font-size: 1.5rem; }
+@media (max-width: 760px) { .screen--account.is-pop.is-member .acc { margin: 56px calc(var(--gutter)) 0 0; width: min(330px, calc(100vw - 2 * var(--gutter))); } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-pop.is-member .acc { margin: 54px 12px 0 0; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 62px); }
+}
+
+/* Reihenfolge oben rechts: Account ganz rechts, Freunde links daneben */
+.acc-btn { right: calc(var(--gutter) * 1.5) !important; }
+.crew-btn:not(.acc-btn) { right: calc(var(--gutter) * 1.5 + 60px); }
+@media (max-width: 760px) {
+  .acc-btn { right: calc(var(--gutter) + 4px) !important; }
+  .crew-btn:not(.acc-btn) { right: calc(var(--gutter) + 52px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .acc-btn { right: 58px !important; }
+  .crew-btn:not(.acc-btn) { right: 106px !important; }
+}
+/* Freundesliste im gleichen Stil wie das Account-Popup */
+.crew-panel {
+  border: 1px solid var(--pop-line) !important;
+  border-radius: 8px !important;
+  background: var(--pop-bg) !important;
+  box-shadow: var(--pop-shadow) !important;
+}
