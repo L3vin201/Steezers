@@ -5027,3 +5027,31 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 }
 .screen--main .hub > .hub-level { margin-top: 48px; }
 @media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
+.lk-card[hidden] { display: none !important; }
+
+/* Locker mit Tabs (Head · Body · Gear) und Outfit-Presets – Kartengrösse wie bisher */
+.lk__tabs .seg__btn { min-width: 70px; }
+.lk__strip .lk-card { aspect-ratio: 4 / 3; }
+.lk-card.is-active { outline: 2px solid #fff; outline-offset: -2px; }
+.lk__edit { margin-top: 4px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .14); }
+.lk__edit-head .lk-back { display: none !important; }
+.lk__presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lk__presets-label { margin-right: 4px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .65; }
+.lk-preset { min-width: 34px; text-align: center; }
+.lk-preset.is-full { border-style: solid; font-weight: 700; }
+.lk-preset:not(.is-full) { border-style: dashed; opacity: .7; }
+.lk-preset.is-sel { box-shadow: 0 0 0 2px #fff; }
+.lk-preset.is-wearing { background: #fff; color: #14171f; }
+.lk-preset-save { margin-left: auto; }
+/* Outfit-Presets rechts unten auf der Bühne */
+.locker-stage .lk__presets {
+  position: absolute; right: calc(var(--gutter) + env(safe-area-inset-right)); bottom: 16px; z-index: 3;
+  padding: 8px 10px; gap: 6px; flex-wrap: nowrap;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; color: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+.locker-stage .lk__presets .lk-random { color: #fff; border-color: rgba(255, 255, 255, .25); }
+.locker-stage .lk__presets .lk-preset.is-wearing { background: #fff; color: #14171f; }
+.locker-stage .lk-preset-save { margin-left: 4px; }
+@media (max-height: 500px) and (orientation: landscape) { .locker-stage .lk__presets { bottom: 8px; right: 10px; padding: 5px 7px; } .locker-stage .lk__presets-label { display: none; } }
+.lk > .lk__actions { margin-top: 8px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .14); }

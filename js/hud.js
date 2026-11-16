@@ -6,6 +6,7 @@
 
 const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
 import { offAxisName } from './tricks.js';
+import { BOARD_GRAB_NAMES } from './snowboard.js';
 const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
 
 /** 12345 → "12,345" */
@@ -140,7 +141,9 @@ export class Hud {
         if (deg >= 180) parts.push(String(deg));
         if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
       }
-      if (player.grab) parts.push(GRAB_NAMES[player.grab] + (player.grab2 ? ` + ${GRAB_NAMES[player.grab2]}` : ''));
+      // Snowboard: Board-Namen (Indy, Melon …)
+      const GN = player.rig && player.rig.isBoard ? BOARD_GRAB_NAMES : GRAB_NAMES;
+      if (player.grab) parts.push(GN[player.grab] + (player.grab2 ? ` + ${GN[player.grab2]}` : ''));
       live = parts.join(' · ');
     } else if (player.state === 'ground' && player.butter && player.butter.time > 0.15) {
       // Butter live: Ende + bisher gedrehte Grad

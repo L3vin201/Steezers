@@ -26,6 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -474,6 +475,11 @@ export function buildRider(outfitData) {
   }
   if (skiModel) fitSkis(rig);
   if (poleModel) fitPoles(rig);
+  // --- Snowboard (Locker → Gear): erst nach dem Modell anhängen (das räumt die
+  // Code-Teile am Körper weg). Hängt am Drehpunkt, liegt jedes Bild unter den Füssen (syncRig)
+  rig.board = buildBoard(M);
+  rig.board.visible = false;
+  pivot.add(rig.board);
   if (outfitData) applyOutfit(rig, outfitData);
   return rig;
 }
@@ -2543,8 +2549,9 @@ export function updateJoints(rig) {
 /** Knochen des Modells auf die Gelenk-Gruppen setzen (nach jeder Pose aufrufen) */
 export function syncRig(rig) {
   const mdl = rig.model;
-  if (!mdl) { rig.root.updateMatrixWorld(true); return; }
+  if (!mdl) { rig.root.updateMatrixWorld(true); placeBoard(rig, ANKLE_H, PIVOT_Y); return; }
   updateJoints(rig);
+  placeBoard(rig, ANKLE_H, PIVOT_Y);
   // Eltern der obersten Knochen (Armatur, Modell-Wurzel) auf Stand bringen
   if (!mdl.tops) mdl.tops = [...new Set(mdl.bones.map((b) => b.bone.parent).filter((o) => !o.isBone))];
   for (const o of mdl.tops) o.updateWorldMatrix(true, false);
@@ -2570,8 +2577,10 @@ export function applyOutfit(rig, o) {
   if (rig.skiTint) rig.skiTint.setHex(o.skis.color);
   if (rig.skiWood) rig.skiWood.value = o.skis.design || (o.skis.wood ? 1 : 0);
   M.skin.color.setHex(o.skin.color);
-  // Stöcke abwählbar (Locker → Poles)
-  const poles = !(o.poles && o.poles.none);
+  // Ski oder Snowboard (Locker → Gear) – siehe snowboard.js
+  const isBoard = applyGear(rig, o);
+  // Stöcke abwählbar (Locker → Poles), mit Snowboard immer ohne
+  const poles = !(o.poles && o.poles.none) && !isBoard;
   rig.arms.L.pole.visible = poles;
   rig.arms.R.pole.visible = poles;
   rig.noPoles = !poles;   // Anschub ohne Stöcke: Arme bleiben ruhig
@@ -2797,10 +2806,14 @@ function setAnkle(leg) {
 }
 
 export function applyPose(rig, p) {
+  // Snowboard (fahrend): die Ski-Bewegungen der einzelnen Beine (kurzes/langes Bein,
+  // Schere, Ski aufkanten …) heben sonst Nose oder Tail an – beide Füsse bleiben gleich
+  if (rig.isBoard && !rig.boardHeld) p = boardPose(rig, p);
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   // Hocke nur so tief, wie das Knie im Skischuh mitmacht (Knie = 2 × Beugung):
   // sonst sitzt die Hüfte tiefer als das Bein reicht und die Ski stecken im Boden
-  const crouchBend = Math.min(0.15 + p.crouch * 0.95, KNEE_MAX / 2);
+  // Snowboard (fahrend): etwas tiefer in den Knien
+  const crouchBend = Math.min(0.15 + (p.crouch + (rig.isBoard && !rig.boardHeld ? BOARD_CROUCH : 0)) * 0.95, KNEE_MAX / 2);
   const legAngle = crouchBend + p.tuckLegs * 0.7;
   const bend0 = Math.min(legAngle, 1.35);
   // Langes und kurzes Bein (Kurvenlage): legDiff = so viele Meter ist das
@@ -2835,7 +2848,7 @@ export function applyPose(rig, p) {
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
-    const spread = HIP_SPREAD + (p.stance || 0);
+    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
@@ -2863,6 +2876,9 @@ export function applyPose(rig, p) {
   rig.torso.rotation.set(-p.lean, p.twist, p.roll || 0);
   rig.head.rotation.x = p.lean * 0.6;
   rig.head.rotation.z = p.headRoll || 0;
+  // Snowboard: Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung
+  rig.head.rotation.y = 0;
+  if (rig.isBoard && !rig.boardHeld) boardUpperBody(rig);
 
   // Dicke Jacke: hängt der Arm nach unten (oder schwingt nach hinten), muss er
   // weit genug abgespreizt sein, sonst steckt er im Körper. Nach vorne
@@ -4784,7 +4800,8 @@ export class Player {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
+      // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1) * (rig.isBoard ? BOARD_LEAN : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
@@ -4818,7 +4835,10 @@ export class Player {
     const railHop = this.state === 'rail' && this.railHopY > 0;
     this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
     let target = basePose();
-    if (this.state === 'ground' && this.poling) {
+    if (this.state === 'ground' && this.poling && this.rig.isBoard) {
+      // Snowboard: ohne Stöcke anschieben (snowboard.js)
+      boardPushPose(this.poleT, target);
+    } else if (this.state === 'ground' && this.poling) {
       polePose(this.poleT, target);
       // ohne Stöcke (Locker → Poles Off): gleicher Anschub, aber die Arme
       // bleiben ruhig in der Fahrhaltung (kein Stockschub ins Leere)
@@ -4833,20 +4853,22 @@ export class Player {
       const ch = ease(this.charge);
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
-      target.crouch = Math.max(tuck ? 0.7 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
+      target.crouch = Math.max(tuck ? 0.48 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = tuck ? 0.46 : RIDE_POSE.lean + ch * 0.3;
+      target.lean = tuck ? 0.55 : RIDE_POSE.lean + ch * 0.3;
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
       if (tuck) {
         // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
-        target.lsx = 0.32; target.rsx = 0.32; target.lsz = -0.22; target.rsz = 0.22; target.lel = 0.85; target.rel = 0.85;
+        // Hände auf den Knien: Arme nach vorne unten, Ellbogen fast gestreckt
+        target.lsx = 0.62; target.rsx = 0.62; target.lsz = -0.12; target.rsz = 0.12; target.lel = 0.28; target.rel = 0.28;
         target.poleOff = -1.0;
       } else if (ch > 0) {
         target.lsx = lerp(target.lsx, 0.6, ch); target.rsx = lerp(target.rsx, 0.6, ch);
@@ -4898,11 +4920,17 @@ export class Player {
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
       // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
       // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
-      if (this.switch) {
+      if (this.switch && !this.rig.isBoard) {
         target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
         target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
+      }
+      // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
+      // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
+      if (this.rig.isBoard) {
+        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.lean = 0.14 + (tuck ? 0.08 : 0) + ch * 0.45;
       }
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
@@ -5253,6 +5281,8 @@ export class Player {
     this._tidyPoles(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
+    // Snowboard: Kopf schaut immer in Fahrtrichtung – normal zur Nose, switch zum Tail
+    if (rig.isBoard && !rig.boardHeld) lookBack = boardLook(rig, this.switch);
     // Kopf schaut in die Kurve voraus
     if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
     // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
@@ -5408,14 +5438,16 @@ export class Player {
       this._grabVar = Math.floor(Math.random() * 3);
       this._grabTweakK = 0.8 + Math.random() * 0.45;
     }
-    const G = (this._grabMirror ? GRABS_M : GRABS)[this.grab];
+    // Snowboard: eigene Grabs (Hand an die Board-Kante), Hand fest je nach Stand
+    const board = this.rig.isBoard;
+    const G = board ? boardGrabDef(this.grab, this.rig.goofy) : (this._grabMirror ? GRABS_M : GRABS)[this.grab];
     this._grabDef = G;
     // Double Grab: die zweite Hand nimmt ihren Grab (bei gleicher Hand gespiegelt)
     let G2 = null;
     if (this.grab2) {
-      G2 = GRABS[this.grab2];
-      if (G2.hand === G.hand) G2 = GRABS_M[this.grab2];
-      if (G2.hand === G.hand) G2 = null;
+      G2 = board ? boardGrabDef(this.grab2, this.rig.goofy) : GRABS[this.grab2];
+      if (!board && G2.hand === G.hand) G2 = GRABS_M[this.grab2];
+      if (G2 && G2.hand === G.hand) G2 = null;
     }
     this._grabDef2 = G2;
     const t = this.grabTime;
@@ -5496,6 +5528,10 @@ export class Player {
     const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.4],
       [pose[3] - 0.3, pose[3] + 0.3], [pose[4] - 0.25, pose[4] + 0.25], [Math.max(-KNEE_MAX_GRAB, pose[5] - 0.3), Math.min(0, pose[5] + 0.3)],
       [Math.max(-1.25, pose[6] - 0.75), pose[6] + 0.15], [pose[7] - 0.35, pose[7] + 0.35], [pose[8] - 0.25, pose[8] + 0.25]];
+    // Snowboard: Bein nicht bewegen – das Board hängt an beiden Füssen, sonst
+    // wandert der Griffpunkt mit jedem Schritt mit (Zittern in der Luft)
+    // auch der Oberkörper bleibt (sonst zittert der Kopf mit, der am Oberkörper hängt) – nur der Arm greift
+    if (G0.board) for (const i of [3, 4, 5, 6, 7, 8]) LIM[i] = [pose[i], pose[i]];
     // Kein Ski durch ein Bein: Abstand Ski ↔ Bein-Achsen (Hose ~16 cm dick)
     const legs = ['L', 'R'].map((S) => ({ S, l: rig.legs[S] }));
     const J = { L: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
@@ -5544,11 +5580,12 @@ export class Player {
     // IK verändert nur Oberkörper (mit Armen) und das gegriffene Bein: nur diese
     // Teile neu rechnen (Becken und anderes Bein bleiben gleich)
     updateJoints(rig);
+    if (G0.board) boardGripPoint(rig, G0.board, target);   // Board bewegt sich in der Suche nicht
     const err = (v) => {
       set(v);
       rig.torso.updateMatrixWorld(true);
       leg.hip.updateMatrixWorld(true);
-      target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+      if (!G0.board) target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
       let e = grip.distanceToSquared(target) + clash();
       for (let i = 0; i < N; i++) e += REG[i] * (v[i] - pose[i]) ** 2;
@@ -5580,7 +5617,8 @@ export class Player {
     this._ikSol = v.slice();
     set(v);
     updateJoints(rig);
-    target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
+    if (G0.board) boardGripPoint(rig, G0.board, target);
+    else target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
     this._ikErr = grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceTo(target);
     // weich einblenden
     const w = ease(this._ikW);
@@ -5611,7 +5649,8 @@ export class Player {
     updateJoints(rig);
     const target = this._ikT;
     const grip = this._ikG;
-    target.set(G0.grip.x * side, 0.04, G0.grip.z).applyMatrix4(ski.matrixWorld);
+    if (G0.board) boardGripPoint(rig, G0.board, target);
+    else target.set(G0.grip.x * side, 0.04, G0.grip.z).applyMatrix4(ski.matrixWorld);
     const err = (v) => {
       set(v);
       arm.shoulder.updateMatrixWorld(true);

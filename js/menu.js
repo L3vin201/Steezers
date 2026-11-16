@@ -41,9 +41,24 @@ const LOCKER_PARTS = {
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', cut: 'pantsCut', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
   boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
-  skis: { label: 'Skis', frame: 'skis', sections: [['skis', 'Color', 'skis']] },
+  // Gear (Wunsch des Besitzers: ein Fenster): Ski oder Snowboard, Stand, Farbe/Muster
+  skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
   poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
 };
+// Locker-Tabs (Wunsch des Besitzers): wenige Karten pro Tab, Farben direkt darunter
+const LOCKER_TABS = [
+  { id: 'head', label: 'Head', parts: ['helmet', 'goggles', 'gaiter'] },
+  { id: 'body', label: 'Body', parts: ['jacket', 'gloves', 'pants'] },
+  { id: 'gear', label: 'Gear', parts: ['skis', 'boots', 'poles'] },
+];
+// Outfit-Presets: 3 Plätze, nur im Browser gespeichert
+const PRESET_KEY = 'steezers.outfitPresets.v1';
+function loadPresets() {
+  try { const a = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (err) { return []; }
+}
+function savePresets(a) {
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(a.slice(0, 3))); } catch (err) { /* privat / voll */ }
+}
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Beschriftung der Wipe-Fläche je Ziel
@@ -311,7 +326,6 @@ export class Menu {
       // Park-Auswahl der Party offen: nur das Popup schliessen
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       // Locker: offenes Teil schliessen, zurück zur Übersicht
-      if (this.current === 'locker' && this._lkEdit) { audio.play('back'); this._lockerClose(); return; }
       if (this.current === 'shop') {
         const sz = this.root.querySelector('#sz-root');
         const d = sz && sz.querySelector('.sz-detail');
@@ -429,6 +443,33 @@ export class Menu {
       if (el.dataset.fixed) { audio.play('tick'); return; }
       outfit.set(el.dataset.key, el.dataset.value);
       audio.play('tick');
+      return;
+    }
+    if (action === 'lk-tab') {
+      const t = LOCKER_TABS.find((x) => x.id === el.dataset.key);
+      if (!t) return;
+      this._lkTab = t.id;
+      const first = t.parts.find((pt) => { const c = this.screens.locker.querySelector(`.lk-card[data-part="${pt}"]`); return c && !c.hidden; }) || t.parts[0];
+      audio.play('tick');
+      this._lockerOpen(first);
+      return;
+    }
+    if (action === 'lk-preset' || action === 'lk-preset-save') {
+      const P = loadPresets();
+      if (action === 'lk-preset') this._lkSlot = +el.dataset.slot;
+      const i = this._lkSlot;
+      if (action === 'lk-preset-save' || !P[i]) {
+        P[i] = { ...outfit.ids };
+        savePresets(P);
+        audio.play('confirm');
+        this._renderLocker();
+        const sv = this.screens.locker.querySelector('#lk-saved');
+        if (sv) { sv.textContent = `Saved to ${i + 1}`; setTimeout(() => { sv.textContent = 'Saved'; }, 1600); }
+      } else {
+        outfit.replace(P[i]);
+        audio.play('confirm');
+        this._renderLocker();
+      }
       return;
     }
     if (action === 'lk-cut') {
@@ -1321,10 +1362,18 @@ export class Menu {
     wrap.className = 'lk';
     wrap.innerHTML = `
       <div class="lk__home">
-        <div class="lk__head"><h3 class="lk__sec">Rider</h3><span class="lk__saved mono" id="lk-saved">Saved</span></div>
-        <div class="lk__grid lk__grid--4" id="lk-rider"></div>
-        <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
-        <div class="lk__grid lk__grid--4" id="lk-gear"></div>
+        <div class="lk__head">
+          <div class="seg pk__seg lk__tabs" role="tablist" aria-label="Locker">${LOCKER_TABS.map((t) => `
+            <button class="menu__item seg__btn" type="button" data-action="lk-tab" data-key="${t.id}" role="tab">${t.label}</button>`).join('')}
+          </div>
+          <span class="lk__saved mono" id="lk-saved">Saved</span>
+        </div>
+        <div class="lk__grid lk__grid--4 lk__strip" id="lk-strip"></div>
+        <div class="lk__presets">
+          <span class="lk__presets-label mono">Outfits</span>
+          ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset mono" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
+          <button class="lk-random lk-preset-save mono" type="button" data-action="lk-preset-save" title="Save your outfit to the selected slot">Save</button>
+        </div>
         <div class="lk__actions">
           <button class="lk-random mono" type="button" data-action="random">Randomize</button>
           <button class="lk-random lk-redeem-btn mono" type="button" data-action="lk-redeem">Redeem code</button>
@@ -1354,11 +1403,20 @@ export class Menu {
       return el;
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
-    for (const part of ['helmet', 'goggles', 'gaiter', 'jacket', 'gloves', 'pants']) wrap.querySelector('#lk-rider').appendChild(card(part));
-    wrap.querySelector('#lk-gear').appendChild(card('boots'));
-    wrap.querySelector('#lk-gear').appendChild(card('skis'));
-    wrap.querySelector('#lk-gear').appendChild(card('poles'));
-    this._lkEdit = null;
+    // Randomize / Redeem code ganz unten (unter den Farben)
+    for (const el of [wrap.querySelector('.lk__actions'), wrap.querySelector('#lk-redeem')]) if (el) wrap.appendChild(el);
+    // Outfit-Presets rechts unten neben dem Fahrer (Wunsch des Besitzers)
+    {
+      const pr = wrap.querySelector('.lk__presets');
+      const stage = this.screens.locker.querySelector('.locker-stage');
+      if (pr && stage) stage.appendChild(pr);
+    }
+    const strip = wrap.querySelector('#lk-strip');
+    for (const t of LOCKER_TABS) for (const part of t.parts) { const el = card(part); el.dataset.tab = t.id; strip.appendChild(el); }
+    // Tabs (Wunsch des Besitzers): immer ein Teil offen, Farben direkt darunter
+    this._lkTab = LOCKER_TABS[0].id;
+    this._lkEdit = LOCKER_TABS[0].parts[0];
+    this._lkSlot = 0;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
   }
@@ -1444,9 +1502,27 @@ export class Menu {
     const ids = { ...outfit.ids };
     const home = scr.querySelector('.lk__home');
     const edit = scr.querySelector('.lk__edit');
-    home.hidden = !!this._lkEdit;
+    home.hidden = false;
     edit.hidden = !this._lkEdit;
+    for (const b of scr.querySelectorAll('[data-action="lk-tab"]')) b.classList.toggle('is-on', b.dataset.key === this._lkTab);
+    for (const c of scr.querySelectorAll('.lk-card')) c.classList.toggle('is-active', c.dataset.part === this._lkEdit);
+    // Outfit-Presets: belegt / gerade an
+    {
+      const P = loadPresets();
+      const now = JSON.stringify(outfit.ids);
+      for (const b of scr.querySelectorAll('.lk-preset')) {
+        const i = +b.dataset.slot;
+        b.classList.toggle('is-full', !!P[i]);
+        b.classList.toggle('is-sel', i === this._lkSlot);
+        b.classList.toggle('is-wearing', !!P[i] && JSON.stringify(P[i]) === now);
+      }
+    }
 
+    // Snowboard: keine Stöcke (Karte aus)
+    const board = outfit.ids.gear === 'board';
+    // nur die Karten des gewählten Tabs; Snowboard: keine Stöcke
+    for (const card of scr.querySelectorAll('.lk-card')) card.hidden = card.dataset.tab !== this._lkTab || (card.dataset.part === 'poles' && board);
+    if (board && this._lkEdit === 'poles') { this._lkEdit = 'skis'; this._lkBuilt = null; }
     // Übersicht: Karten mit Bild, Name und Farbpunkt
     for (const card of scr.querySelectorAll('.lk-card')) {
       const c = LOCKER_PARTS[card.dataset.part];
@@ -1479,7 +1555,7 @@ export class Menu {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
         return so.exclusive ? so : null;
       };
-      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
+      const builtKey = `${this._lkEdit}|${ids.gear}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
         // Jacke/Hose: Schalter Normal | Baggy oben (gleiche Stile für beide Schnitte)
@@ -1487,7 +1563,8 @@ export class Menu {
           <div class="seg pk__seg lk__cut" role="tablist" aria-label="Cut">${OUTFIT_OPTIONS[c.cut].options.map((o) => `
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
           </div>` : '';
-        body.innerHTML = cutSw + c.sections.map(([k, title, frame]) => {
+        // Snowboard-Stand nur, wenn Snowboard gewählt ist
+        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'stance' || ids.gear === 'board').map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `

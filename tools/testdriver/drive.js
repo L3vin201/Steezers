@@ -234,6 +234,42 @@ const SCENES = {
     seq: [[Number(process.env.HOP || 5.0), C()], [0.2, C({ jump: true })], [3, C()]],
     shots: 'every:0.25:side',
   },
+  // Kicker mit einem Grab (GRAB=mute|safety|japan|tail|cross), kurz gehalten, Bilder seitlich und von vorne
+  grab1: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.1, C()], [0.33, C({ grab: process.env.GRAB || 'mute' })], [1.6, C()]],
+    shots: [[3.05, 'side'], [3.05, 'front'], [3.05, 'back'], [3.12, 'side']],
+  },
+  // Anschieben: fast stehend W halten (Ski: Stockschub, Board: ohne Stöcke)
+  push: {
+    start: { d: 150, speed: 0.5, lane: 0 },
+    seq: [[2.4, C({ pitch: 1 })]],
+    shots: [[0.6, 'side'], [0.9, 'side'], [1.2, 'side'], [1.5, 'side']],
+  },
+  // Gas geben (W) bei Tempo: Tuck-Haltung (Ski: Hände auf die Knie)
+  tuck: {
+    start: { d: 120, speed: 10, lane: 0 },
+    seq: [[0.6, C()], [1.6, C({ pitch: 1 })]],
+    shots: [[0.4, 'side'], [1.6, 'side'], [1.6, 'front']],
+  },
+  // 180 und danach switch weiterfahren (Haltung und Blick switch)
+  switch180: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true, steer: 1 })], [0.25, C({ steer: 1 })], [2.6, C()]],
+    shots: [[2.2, 'side'], [2.2, 'chase'], [5.0, 'side'], [5.0, 'chase']],
+  },
+  // Fahren mit Kurven, dichte Bilder von der Seite (Arme beim Fahren prüfen)
+  armride: {
+    start: { d: 140, speed: 10, lane: 0 },
+    seq: [[0.5, C()], [0.6, C({ steer: -0.6 })], [0.6, C({ steer: 0.6 })], [0.4, C()]],
+    shots: 'every:0.15:front',
+  },
+  // Board/Ski von oben und schräg (Sitz der Schuhe in der Bindung)
+  feet: {
+    start: { d: 150, speed: 6, lane: 0 },
+    seq: [[0.8, C()]],
+    shots: [[0.6, 'top'], [0.6, 'side'], [0.6, 'front']],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
@@ -283,6 +319,14 @@ const SCENES = {
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste
   if (S.line || process.env.LINE) await page.evaluate((id) => window.steezers.menu.selectLine(id, true), S.line || process.env.LINE);
+  // Ski oder Snowboard testen: GEAR=board, STANCE=goofy
+  if (process.env.GEAR || process.env.STANCE) {
+    await page.evaluate(async ([g, st]) => {
+      const m = await import('/js/outfit.js');
+      if (g) m.outfit.set('gear', g);
+      if (st) m.outfit.set('stance', st);
+    }, [process.env.GEAR, process.env.STANCE]);
+  }
   await page.evaluate(() => window.steezers.menu.startGame());
   await page.waitForFunction(() => window.steezers.menu.inGame && !window.steezers.menu.busy, null, { timeout: 180000 });
   // Hauptschleife anhalten: ab jetzt wird nur noch von Hand gerechnet und gerendert
@@ -356,6 +400,8 @@ const SCENES = {
             return deep;
           })(),
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
+          ...(p.rig.board && p.rig.board.visible ? { bd: [...p.rig.board.position.toArray(), ...p.rig.board.quaternion.toArray()] } : {}),
+          ...(() => { const h = {}; for (const S of ['L', 'R']) { const v = p.rig.arms[S].hand.getWorldPosition(new p.pos.constructor()); p.rig.pivot.worldToLocal(v); h['h' + S] = [v.x, v.y, v.z]; } return h; })(),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
       t += DT;
@@ -424,6 +470,31 @@ const SCENES = {
       if (j > worst && b.state === a.state) { worst = j; at = b.t; }
     }
     console.log(`Figur: grösster Sprung pro Bild ${(worst * 100).toFixed(1)} cm (bei t=${at})`);
+  }
+  // Snowboard relativ zum Körper: grösster Sprung pro Bild (Lage in cm, Drehung in Grad)
+  if (log.some((r) => r.bd)) {
+    let wp = 0; let wa = 0; let atp = 0; let ata = 0;
+    for (let i = 1; i < log.length; i++) {
+      const a = log[i - 1].bd; const b = log[i].bd;
+      if (!a || !b) continue;
+      const dp = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const dot = Math.min(1, Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]));
+      const da = 2 * Math.acos(dot) * 180 / Math.PI;
+      if (dp > wp) { wp = dp; atp = log[i].t; }
+      if (da > wa) { wa = da; ata = log[i].t; }
+    }
+    console.log(`Board: grösster Sprung pro Bild ${(wp * 100).toFixed(1)} cm (t=${atp}), ${wa.toFixed(1)}° (t=${ata})`);
+  }
+  // Hände relativ zum Körper: grösster Sprung pro Bild (Zucken der Arme)
+  for (const S of ['L', 'R']) {
+    let worst = 0; let at = 0;
+    for (let i = 1; i < log.length; i++) {
+      const a = log[i - 1]['h' + S]; const b = log[i]['h' + S];
+      if (!a || !b) continue;
+      const j = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (j > worst) { worst = j; at = log[i].t; }
+    }
+    console.log(`Hand ${S}: grösster Sprung pro Bild ${(worst * 100).toFixed(1)} cm (bei t=${at})`);
   }
   {
     const g = log.filter((r) => r.state === 'ground' || r.state === 'rail');
