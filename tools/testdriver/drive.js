@@ -274,7 +274,7 @@ const SCENES = {
   landing: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.2, C()]],
-    shots: [3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.95, 4.1].map((t) => [t, 'side']).concat([[3.55, 'back']]),
+    shots: [3.3, 3.45, 3.6, 3.75, 3.9, 4.1, 4.3, 4.5].map((t) => [t, 'side']).concat([[3.55, 'back'], [3.75, 'back']]),
   },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {

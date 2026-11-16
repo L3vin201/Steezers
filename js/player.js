@@ -4832,7 +4832,7 @@ export class Player {
       const ab = this._abs || 0;
       let av = this._absV || 0;
       // weicher und langsamer (Wunsch des Besitzers: vorher so schnell, dass man es kaum sah)
-      av += (-45 * ab - 8.5 * av) * h;
+      av += (-28 * ab - 8 * av) * h;
       this._abs = this.state === 'ground' ? THREE.MathUtils.clamp(ab + av * h, -0.2, 1) : 0;
       this._absV = this.state === 'ground' ? av : 0;
     }
@@ -4947,8 +4947,8 @@ export class Player {
           target.crouch = Math.min(1.2, target.crouch + Math.max(0, ab) * 0.45);
           target.lean += Math.max(0, ab) * 0.2;
         } else {
-          target.stance = (target.stance || 0) + Math.max(0, ab) * 0.16;
-          target.skiSplay = (target.skiSplay || 0) + Math.max(0, ab) * 0.05;
+          target.stance = (target.stance || 0) + Math.max(0, ab) * 0.34;
+          target.skiSplay = (target.skiSplay || 0) + Math.max(0, ab) * 0.09;
         }
         target.lsx += ab * 0.35; target.rsx += ab * 0.35;
         target.lsz -= Math.max(0, ab) * 0.18; target.rsz += Math.max(0, ab) * 0.18;
