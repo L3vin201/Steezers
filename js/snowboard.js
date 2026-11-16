@@ -326,7 +326,9 @@ export function boardLook(rig, isSwitch) {
  */
 export function settleBoard(rig, gap, onGround, dt) {
   const drop = rig._boardDrop || 0;
-  let next = onGround ? drop - gap : drop * Math.exp(-dt * 8);
+  // weich (bei der Landung sprang das Board sonst ~10 cm in einem Bild); steckt
+  // das Board im Schnee, schneller hoch
+  let next = onGround ? drop - gap * (1 - Math.exp(-dt * (gap < -0.005 ? 40 : 11))) : drop * Math.exp(-dt * 8);
   next = Math.max(-0.35, Math.min(0.1, next));
   if (Math.abs(next - drop) < 1e-4) return false;
   rig._boardDrop = next;
