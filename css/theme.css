@@ -3970,3 +3970,32 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .crewbar__kick:hover, .crewbar__kick:focus-visible { border-color: #ff5a4e; color: #ff5a4e; outline: none; }
 .crewbar__m:has(.crewbar__kick) { grid-template-columns: 30px minmax(0, 1fr) auto; }
 .crewbar__kick { margin-left: 0; }
+
+/* Pistenkarte: Ride-Knopf gross wie "Drop in" (weiss, dicker dunkler Rand,
+   harter Versatz-Schatten, Display-Schrift), über die ganze Breite */
+.pkm-panel__btns { flex-wrap: wrap; }
+.ui .pkm-panel .pkm-panel__ride {
+  flex: 1 1 100%;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 0 20px !important;
+  border: 3px solid rgba(4, 6, 10, .95) !important;
+  border-radius: 8px !important;
+  background: #f4f2ee !important;
+  color: #111 !important;
+  font: italic 400 2rem/1 var(--f-display) !important;
+  letter-spacing: .02em !important;
+  text-transform: uppercase;
+  box-shadow: 5px 6px 0 rgba(4, 6, 10, .95), 0 14px 26px rgba(0, 0, 0, .4) !important;
+  transition: transform .12s, box-shadow .12s;
+}
+.ui .pkm-panel .pkm-panel__ride::after { content: '→'; font-style: normal; font-size: 1.6rem; }
+.ui .pkm-panel .pkm-panel__ride:hover, .ui .pkm-panel .pkm-panel__ride:focus-visible {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 7px 8px 0 rgba(4, 6, 10, .95), 0 18px 30px rgba(0, 0, 0, .45) !important;
+  outline: 3px solid var(--hand-yellow, #ffd84a); outline-offset: 3px;
+}
+.ui .pkm-panel .pkm-panel__ride:active { transform: translate(4px, 5px) !important; box-shadow: 1px 1px 0 rgba(4, 6, 10, .95) !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .ui .pkm-panel .pkm-panel__ride { min-height: 42px; font-size: 1.5rem !important; padding: 0 14px !important; }
+}

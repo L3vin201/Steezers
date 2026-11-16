@@ -1,0 +1,20 @@
+Prompt für die Pistenkarte im Cartoon-Stil (ChatGPT, ersetzt assets/parks/map.jpg).
+Gleiche Anordnung wie die bisherige Karte, damit die Punkte in js/parkmap.js passen.
+
+Create a wide 16:9 illustrated ski resort trail map for a video game menu background, in a bold CARTOON / sticker style.
+
+STYLE
+- Flat 2D cartoon illustration like a modern mobile game map or a sticker sheet: simple bold shapes, thick dark outlines (dark navy, almost black), flat colour fills with one simple shade, no realistic textures, no painted brushwork, no photo look, no 3D render.
+- Chunky and playful, slightly exaggerated shapes – but clean and calm, not childish.
+- Colours: crisp white snow with light blue shadows, deep navy outlines, dark green pine trees and grey-brown bare trees as simple rounded shapes, warm orange-pink sunset sky with flat bands, a few small accent colours only.
+- Hard offset drop shadows under objects (like stickers lifted off the paper).
+- Big calm snow areas, little detail, nothing cluttered.
+- ABSOLUTELY NO TEXT: no letters, numbers, labels, signs, logos, legend or frame.
+
+SCENE (keep exactly this layout)
+- Bird's-eye oblique view of one big snowy mountain with a few cartoon peaks behind it, a small village at the bottom centre-right.
+- LEFT, upper third: a ski run cutting down through a dense forest of simple bare trees, with 2–3 small cartoon snow jumps on it.
+- UPPER RIGHT: a wide open slope above the trees with 2–3 large cartoon snow jumps in a row, getting bigger downhill, and a chairlift line with little chairs running next to it down to the village.
+- LOWER MIDDLE: one long, simple glass ski hall building lying on the slope, with warm yellow light inside.
+- BOTTOM: a small cosy village (5–8 chalets, one church tower) and the chairlift station.
+- Leave clear empty snow around the three areas so labels can be placed on top later.
