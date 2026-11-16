@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126o"></script>
+  <script src="js/domain.js?v=20261126s"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126o">
-  <link rel="stylesheet" href="css/hud.css?v=20261126o">
-  <link rel="stylesheet" href="css/theme.css?v=20261126o">
+  <link rel="stylesheet" href="css/menu.css?v=20261126s">
+  <link rel="stylesheet" href="css/hud.css?v=20261126s">
+  <link rel="stylesheet" href="css/theme.css?v=20261126s">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -543,32 +543,57 @@
     </section>
 
     <!-- ============ PAUSE ============ -->
-    <section class="screen screen--sub screen--pause" data-screen="pause" aria-label="Pause" data-mark="Paused" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Paused</span></h2>
-      <div class="panel panel--sub panel--pause">
-        <div class="rows">
-          <button class="row row--action" data-action="resume" style="--i:0"><span class="row__num">01</span><span class="row__label">Resume</span></button>
-          <button class="row row--action" data-action="replay" style="--i:1"><span class="row__num">02</span><span class="row__label">Replay</span></button>
-          <button class="row row--action" data-action="restart" style="--i:2"><span class="row__num">03</span><span class="row__label">Restart</span></button>
-          <button class="row row--action" data-action="settings" style="--i:3"><span class="row__num">04</span><span class="row__label">Settings</span></button>
-          <button class="row row--action" data-action="controls" style="--i:4"><span class="row__num">05</span><span class="row__label">Controls</span></button>
-          <button class="row row--action" data-action="main" style="--i:5"><span class="row__num">06</span><span class="row__label">Main Menu</span></button>
+    <section class="screen screen--sub screen--pause pz" data-screen="pause" aria-label="Pause" data-mark="Paused" hidden>
+      <!-- Pause: Leiste rechts (Wunsch des Besitzers), Spiel bleibt links sichtbar -->
+      <div class="pz__sheet">
+        <header class="pz__head">
+          <span class="pz__kicker mono"><i class="pz__dot"></i>Run paused</span>
+          <h2 class="pz__title">Paused</h2>
+          <span class="pz__park mono js-line-name">Ridgeline</span>
+        </header>
+
+        <div class="pz__run" aria-label="This run">
+          <div class="pz__score"><span class="mono">Style</span><b id="run-score">0</b></div>
+          <dl class="pz__stats mono">
+            <div><dt>Combo</dt><dd id="run-combo">—</dd></div>
+            <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
+            <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
+            <div><dt>Best</dt><dd id="run-best">0</dd></div>
+          </dl>
+          <div class="pz__best mono"><span>Best trick</span><b id="run-besttrick">—</b></div>
         </div>
-        <footer class="panel__foot mono">
-          <span><b>↑↓</b> Select</span><span><b>Enter</b> OK</span><span><b>Esc</b> Resume</span>
-        </footer>
+
+        <button class="menu__item pz__resume" data-action="resume">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <span>Resume</span><kbd class="mono">Esc</kbd>
+        </button>
+
+        <div class="pz__grid">
+          <button class="menu__item pz__tile" data-action="replay">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/><path d="M10.5 9v6l4.5-3z" class="f"/></svg>
+            <b>Replay</b><span class="mono">Watch &amp; export</span>
+          </button>
+          <button class="menu__item pz__tile" data-action="restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5v4h-4"/></svg>
+            <b>Restart</b><span class="mono">From the top</span>
+          </button>
+          <button class="menu__item pz__tile" data-action="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+            <b>Settings</b><span class="mono">Sound &amp; graphics</span>
+          </button>
+          <button class="menu__item pz__tile" data-action="controls">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" class="f"/><circle cx="17.8" cy="13.8" r=".9" class="f"/></svg>
+            <b>Controls</b><span class="mono">Keys &amp; pad</span>
+          </button>
+        </div>
+
+        <button class="menu__item pz__leave" data-action="main">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.5v15H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg>
+          <span class="row__label">Main Menu</span><span class="pz__leave-sub mono">Leave run</span>
+        </button>
+
+        <footer class="pz__foot mono"><span><b>↑↓</b> Select</span><span><b>Enter</b> OK</span><span><b>Esc</b> Resume</span></footer>
       </div>
-      <aside class="runcard" aria-label="This run">
-        <div class="runcard__head mono"><span>This run</span><span class="js-line-name">Ridgeline</span></div>
-        <div class="runcard__score"><span class="mono">Style</span><b id="run-score">0</b></div>
-        <dl class="runcard__grid mono">
-          <div><dt>Combo</dt><dd id="run-combo">—</dd></div>
-          <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
-          <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
-          <div><dt>Best</dt><dd id="run-best">0</dd></div>
-        </dl>
-        <div class="runcard__best mono"><span>Best trick</span><b id="run-besttrick">—</b></div>
-      </aside>
       <!-- Admin (nur Besitzer): teleportieren, siehe js/admin.js -->
       <aside class="adm" id="adm" aria-label="Admin" hidden></aside>
     </section>
@@ -839,6 +864,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126o"></script>
+  <script type="module" src="js/main.js?v=20261126s"></script>
 </body>
 </html>

@@ -11,7 +11,12 @@
 import { settings } from './settings.js';
 
 /** { file, title, artist, license } – file relativ zu assets/music/ */
-export const TRACKS = [
+// Musik an/aus für alle (Wunsch des Besitzers: vorerst aus). Auf true setzen,
+// dann sind Songs, Musik-Knopf und Player sofort wieder da.
+export const MUSIC_ENABLED = false;
+
+/** Alle Songs (bleiben gespeichert, auch wenn die Musik aus ist) */
+export const ALL_TRACKS = [
   { file: 'chill-lofi.mp3', title: 'Chill Lofi', artist: 'omfgdude', license: 'CC0' },
   { file: 'funky-lofi-jam.mp3', title: 'Funky Hip Hop Lofi Jam', artist: 'omfgdude', license: 'CC0' },
   { file: 'lofi-hip-hop.mp3', title: 'Lofi Hip Hop', artist: 'omfgdude', license: 'CC0' },
@@ -24,6 +29,8 @@ export const TRACKS = [
   { file: 'since-2am.mp3', title: 'Since 2 A.M.', artist: 'TAD', license: 'CC0' },
   { file: 'happy-lofi-day.mp3', title: 'Happy Lofi Day', artist: 'Tarush Singhal', license: 'CC0' },
 ];
+
+export const TRACKS = MUSIC_ENABLED ? ALL_TRACKS : [];
 
 class Soundtrack {
   constructor() {
