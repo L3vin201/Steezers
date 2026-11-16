@@ -24,7 +24,7 @@ import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party } from './party.js';
-import { stats } from './stats.js';
+import { stats, favouritePark } from './stats.js';
 import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
 
@@ -546,7 +546,12 @@ export class Menu {
         audio.play('tick');
         boardsAction(action, el, this.root.querySelector('#lb-root'));
         break;
+      case 'acc-close':
+        this.closeAccount();
+        break;
       case 'account':
+        this.openAccount();
+        break;
       case 'boards':
       case 'shop':
       case 'news':
@@ -673,6 +678,7 @@ export class Menu {
   // ------------------------------------------------------------------------
 
   async open(name) {
+    if (name === 'account') { this.openAccount(); return; }
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
@@ -688,8 +694,39 @@ export class Menu {
     return this.open('parks');
   }
 
+  /** Account als Popup (Kreis oben rechts): liegt über der aktuellen Seite */
+  openAccount() {
+    const el = this.screens.account;
+    if (!el || this.inGame) return;
+    if (this.friendsView) this.friendsView.close();
+    if (!this._accBound) {
+      this._accBound = true;
+      // Klick neben das Popup oder Esc: zu
+      el.addEventListener('pointerdown', (e) => { if (e.target === el) this.closeAccount(); });
+      window.addEventListener('keydown', (e) => {
+        if (this._accOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.closeAccount(); }
+      }, true);
+    }
+    el.classList.add('is-pop');
+    el.hidden = false;
+    this._accOpen = true;
+    audio.play('confirm');
+    this._renderAccount();
+    const f = el.querySelector('#acc-member:not([hidden]) .acc__close, input[name="username"], .acc__close');
+    if (f) setTimeout(() => f.focus({ preventScroll: true }), 50);
+  }
+
+  closeAccount() {
+    const el = this.screens.account;
+    if (!el || !this._accOpen) return;
+    this._accOpen = false;
+    el.hidden = true;
+    audio.play('back');
+  }
+
   /** Tab der unteren Leiste öffnen: Home, Locker oder Settings liegen direkt über dem Hauptmenü */
   async openTab(name) {
+    if (name === 'account') { this.openAccount(); return; }
     if (this.busy || this.inGame || this.current === name || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
@@ -1562,6 +1599,17 @@ export class Menu {
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }
 
+    // Account-Kreis oben rechts: eigener Kopf im Skin (ohne Konto: Symbol)
+    {
+      const av = this.root.querySelector('#acc-btn-av');
+      const btn = this.root.querySelector('#acc-btn');
+      if (av && btn) {
+        av.hidden = !p;
+        btn.classList.toggle('is-in', Boolean(p));
+        btn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
+        if (p) setPortrait(av, outfit.ids); else clearPortrait(av);
+      }
+    }
     // Untere Leiste
     const dockBtn = this.root.querySelector('.dock__account');
     dockBtn.classList.toggle('is-in', Boolean(p));
@@ -1578,6 +1626,7 @@ export class Menu {
     scr.querySelector('#acc-guest').hidden = Boolean(p);
     scr.querySelector('#acc-member').hidden = !p;
     scr.querySelector('#acc-pass').classList.toggle('is-member', Boolean(p));
+    scr.classList.toggle('is-member', Boolean(p));
     set('#pass-stamp', p ? 'Member' : 'Guest');
     if (p) {
       set('#acc-eyebrow', 'Your account');
@@ -1589,9 +1638,30 @@ export class Menu {
       set('#pass-xptext', lv.max ? `Max level · ${fmtXp(lv.xp)} XP` : `${fmtXp(lv.into)} / ${fmtXp(lv.need)} XP to level ${lv.level + 1}`);
       set('#pass-since', new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }));
       scr.querySelector('#pass-xp').style.width = `${Math.max(3, lv.progress * 100)}%`;
-      const bests = LINES.map((l) => `<div><dt>Best · ${l.name}</dt><dd>${(p.bests[l.id] || 0).toLocaleString('en-US')}</dd></div>`).join('');
       const email = String(auth.user.email || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      scr.querySelector('#acc-stats').innerHTML = `<div><dt>Email</dt><dd>${email}</dd></div>${this._statsHtml()}${bests}`;
+      const n = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
+      const favId = favouritePark(stats.data);
+      const fav = favId ? (lineById(favId) || {}).name || '' : '';
+      const since = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+      // Kopf: Level, Steez, Mitglied seit, E-Mail klein
+      scr.querySelector('#acc-chips').innerHTML = `
+        <span class="acc__chip acc__chip--lv">Level <b>${lv.level}</b></span>
+        <span class="acc__chip"><span class="sz-coin" aria-hidden="true">S</span><b>${auth.steez == null ? '—' : n(auth.steez)}</b></span>
+        ${since ? `<span class="acc__chip mono">Since ${since}</span>` : ''}
+        ${fav ? `<span class="hand acc__note">fav park: ${fav}</span>` : ''}
+        <span class="acc__mail mono">${email}</span>`;
+      // grosse Stat-Kacheln
+      // nur ein paar Stats (Wunsch des Besitzers: einfache Seite)
+      const sd = stats.data;
+      scr.querySelector('#acc-stats').innerHTML = [
+        ['Runs', n(sd.runs)], ['Best run', n(sd.bestRun)], ['Top speed', `${n(sd.topSpeed)} km/h`], ['Airtime', `${n(sd.airTime)} s`],
+      ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+      // Bestwert pro Park, mit Foto
+      scr.querySelector('#acc-parks').innerHTML = `<span class="acc__sub mono">Best runs</span><div class="acc__parkgrid">${LINES.map((l) => {
+        const photo = l.photo || parkPhoto(l.id);
+        const best = p.bests[l.id] || 0;
+        return `<div class="acc__park">${photo ? `<img src="${photo}" alt="" loading="lazy">` : ''}<span><i class="mono">Park ${l.num}</i><b>${l.name}</b><em>${best ? n(best) : '—'}</em></span></div>`;
+      }).join('')}</div>`;
     } else {
       set('#acc-eyebrow', 'Steezers account');
       set('#acc-title', 'Join the park');
