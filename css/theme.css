@@ -4283,3 +4283,4 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Musik aus (MUSIC_ENABLED = false): Knöpfe ganz weg */
 .mus-btn[hidden], .mus-hud[hidden], .np:empty { display: none !important; }
+.mus-panel[hidden] { display: none !important; }
