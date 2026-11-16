@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -4789,6 +4789,8 @@ export class Player {
     const butterYaw = this.state === 'ground' && this.butter ? this.butter.yaw : 0;
     const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + butterYaw + (onRail ? this.railOrient : 0);
 
+    // Snowboard: am Boden (oder auf der Rail) liegt das Board auf – siehe placeBoard
+    rig.boardGround = this.state === 'ground' || (this.state === 'rail' && !(this.railHopY > 0));
     const q = rig.pivot.quaternion;
     q.copy(qAlign);
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
@@ -5304,6 +5306,16 @@ export class Player {
       rig.head.rotation.y = this._headYaw;
       syncRig(rig);
     }
+    // Snowboard: Board liegt am Boden auf dem Schnee (snowboard.js)
+    if (rig.isBoard && rig.board && rig.board.visible) {
+      let gap = 0;
+      if (rig.boardGround && this.state === 'ground') {
+        const w = this._bgW || (this._bgW = new THREE.Vector3());
+        w.set(0, 0, 0).applyMatrix4(rig.board.matrixWorld);
+        gap = w.y - this.groundAt(w.x, w.z, w.y + 0.5, this._bgG || (this._bgG = new THREE.Vector3()));
+      }
+      if (settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt)) syncRig(rig);
+    }
     // Ski biegen sich: beim Butter das belastete Ende (liegt flach auf dem
     // Schnee, der Schuh ist oben), bei der Landung beide Enden (Mitte gedrückt)
     {
@@ -5361,7 +5373,14 @@ export class Player {
     updateJoints(rig);
     if (this.state === 'ground' && !bt) {   // Butter setzt die Höhe selbst
       let need = 0;
-      for (const S of ['L', 'R']) {
+      if (rig.isBoard && rig.board && rig.board.visible) {
+        // Snowboard: Nose und Tail (die unsichtbaren Ski zählen nicht – die hoben
+        // den Fahrer in Kurven bis 20 cm an, das Board schwebte)
+        for (const z of [-0.62, 0.62]) {
+          _skiPt.set(0, 0, z).applyMatrix4(rig.board.matrixWorld);
+          need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.02);
+        }
+      } else for (const S of ['L', 'R']) {
         const ski = rig.legs[S].ski;
         if (ski.userData.free) continue;
         for (const z of [-0.82, 0.82]) {
