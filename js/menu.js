@@ -546,7 +546,12 @@ export class Menu {
         audio.play('tick');
         boardsAction(action, el, this.root.querySelector('#lb-root'));
         break;
+      case 'acc-close':
+        this.closeAccount();
+        break;
       case 'account':
+        this.openAccount();
+        break;
       case 'boards':
       case 'shop':
       case 'news':
@@ -673,6 +678,7 @@ export class Menu {
   // ------------------------------------------------------------------------
 
   async open(name) {
+    if (name === 'account') { this.openAccount(); return; }
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
@@ -688,8 +694,39 @@ export class Menu {
     return this.open('parks');
   }
 
+  /** Account als Popup (Kreis oben rechts): liegt über der aktuellen Seite */
+  openAccount() {
+    const el = this.screens.account;
+    if (!el || this.inGame) return;
+    if (this.friendsView) this.friendsView.close();
+    if (!this._accBound) {
+      this._accBound = true;
+      // Klick neben das Popup oder Esc: zu
+      el.addEventListener('pointerdown', (e) => { if (e.target === el) this.closeAccount(); });
+      window.addEventListener('keydown', (e) => {
+        if (this._accOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.closeAccount(); }
+      }, true);
+    }
+    el.classList.add('is-pop');
+    el.hidden = false;
+    this._accOpen = true;
+    audio.play('confirm');
+    this._renderAccount();
+    const f = el.querySelector('#acc-member:not([hidden]) .acc__close, input[name="username"], .acc__close');
+    if (f) setTimeout(() => f.focus({ preventScroll: true }), 50);
+  }
+
+  closeAccount() {
+    const el = this.screens.account;
+    if (!el || !this._accOpen) return;
+    this._accOpen = false;
+    el.hidden = true;
+    audio.play('back');
+  }
+
   /** Tab der unteren Leiste öffnen: Home, Locker oder Settings liegen direkt über dem Hauptmenü */
   async openTab(name) {
+    if (name === 'account') { this.openAccount(); return; }
     if (this.busy || this.inGame || this.current === name || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
@@ -1562,6 +1599,17 @@ export class Menu {
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }
 
+    // Account-Kreis oben rechts: eigener Kopf im Skin (ohne Konto: Symbol)
+    {
+      const av = this.root.querySelector('#acc-btn-av');
+      const btn = this.root.querySelector('#acc-btn');
+      if (av && btn) {
+        av.hidden = !p;
+        btn.classList.toggle('is-in', Boolean(p));
+        btn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
+        if (p) setPortrait(av, outfit.ids); else clearPortrait(av);
+      }
+    }
     // Untere Leiste
     const dockBtn = this.root.querySelector('.dock__account');
     dockBtn.classList.toggle('is-in', Boolean(p));
