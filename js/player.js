@@ -3457,7 +3457,8 @@ export class Player {
     // Kurvenlage als gedämpfte Feder (Körpergewicht): baut sich mit kurzer
     // Verzögerung auf, schwingt beim Kurvenwechsel ganz leicht über
     const leanGoal = THREE.MathUtils.clamp(-latAcc / g, -0.7, 0.7);
-    const LW = 11;
+    // kurz nach der Landung weicher (kein Einhaken in die Kurve)
+    const LW = lerp(5, 11, THREE.MathUtils.smoothstep(this._landAge ?? 9, 0, 0.5));
     this._leanVel = (this._leanVel || 0) + ((leanGoal - this.lean) * LW * LW - 2 * 0.72 * LW * (this._leanVel || 0)) * dt;
     this.lean += this._leanVel * dt;
     this.edge = damp(this.edge, -this.lean * 0.6, 10, dt);
@@ -3701,6 +3702,10 @@ export class Player {
   }
 
   _updateAir(dt, c) {
+    // Kurvenlage vom Absprung in der Luft weich auflösen (sonst kippt der Körper
+    // bei der Landung auf einmal in die alte Kurvenlage – Wunsch des Besitzers)
+    this.lean = damp(this.lean, 0, 2.5, dt);
+    this._leanVel = 0;
     const T = TUNING;
     this.sinceGround += dt;
     this.airTime += dt;
@@ -4800,12 +4805,15 @@ export class Player {
     const bt = this.state === 'ground' && this.butter ? this.butter : null;
     const butterPitch = bt ? bt.end * bt.press * TUNING.butterPitch : 0;
     q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
+    // angezeigte Kurvenlage (geglättet, in der Luft gegen 0) – springt bei der Landung nie
+    this._visLean = damp(this._visLean ?? 0, this.state === 'ground' ? this.lean * (this.switch ? -1 : 1) : 0, 9, dt);
     if (this.state === 'ground') {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1) * (rig.isBoard ? BOARD_LEAN : 1)));
+      // angezeigte Kurvenlage geglättet: springt nie (z. B. bei der Landung)
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende

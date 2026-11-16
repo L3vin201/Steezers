@@ -276,6 +276,12 @@ const SCENES = {
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.2, C()]],
     shots: [3.3, 3.45, 3.6, 3.75, 3.9, 4.1, 4.3, 4.5].map((t) => [t, 'side']).concat([[3.55, 'back'], [3.75, 'back']]),
   },
+  // Landung mit Lenken (A gehalten während Sprung und Landung): Kippen/Einhaken prüfen
+  landsteer: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.5, C()], [1.6, C({ steer: -0.7 })]],
+    shots: [3.3, 3.4, 3.5, 3.6, 3.7].map((t) => [t, 'back']),
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
@@ -408,6 +414,7 @@ const SCENES = {
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           bgap: p.rig.board && p.rig.board.visible && p.state === 'ground' ? [-0.6, 0, 0.6].map((z) => { const V = p.pos.constructor; const w = new V(0, 0, z).applyMatrix4(p.rig.board.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); return +((w.y - g) * 100).toFixed(1); }) : null,
           sgap: !(p.rig.board && p.rig.board.visible) && p.state === 'ground' ? [-0.7, 0, 0.7].map((z) => { const V = p.pos.constructor; let m = 9; for (const S of ['L', 'R']) { const w = new V(0, 0, z).applyMatrix4(p.rig.legs[S].ski.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); m = Math.min(m, w.y - g); } return +(m * 100).toFixed(1); }) : null,
+          pq: p.rig.pivot.quaternion.toArray().map((x) => +x.toFixed(4)),
           ikErr: p.grab ? +(p._ikErr || 0).toFixed(3) : null,
           ...(p.rig.board && p.rig.board.visible ? { bd: [...p.rig.board.position.toArray(), ...p.rig.board.quaternion.toArray()] } : {}),
           ...(() => { const h = {}; for (const S of ['L', 'R']) { const v = p.rig.arms[S].hand.getWorldPosition(new p.pos.constructor()); p.rig.pivot.worldToLocal(v); h['h' + S] = [v.x, v.y, v.z]; } return h; })(),
