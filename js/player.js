@@ -4013,6 +4013,7 @@ export class Player {
     // Abfedern mit dem ganzen Körper (Wunsch des Besitzers): Feder bekommt einen Stoss nach unten
     // je härter, desto tiefer (auch kleine Pops federn sichtbar)
     this._absV = (this._absV || 0) + Math.min(10, 2.2 + impact * 0.75);
+    this._landAge = 0;   // Haltung nach der Landung weich übernehmen (kein Einrasten)
     // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
     // weich wieder raus), Arme gehen kurz mit nach unten-vorne
     const pv = this._poseVel || (this._poseVel = {});
@@ -5287,7 +5288,11 @@ export class Player {
       target.hipL = target.hipR = hip;
       target.kneeL = target.kneeR = knee;
     }
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : 12);
+    // nach der Landung: Beine und Körper gleiten weich aus der Luft-Haltung
+    // (vorher in ~80 ms – fühlte sich wie Einrasten an)
+    this._landAge = (this._landAge ?? 9) + dt;
+    const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
