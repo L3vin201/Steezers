@@ -5012,3 +5012,16 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .hc__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% !important; }
   .hc--shop .hc__title { max-width: 64% !important; }
 }
+/* Home links: oben Advent + Weekly/Daily shop, Lücke, dann Level, Locker, Drop in – alles etwas kleiner */
+.screen--main .hub { transform: scale(.86) !important; transform-origin: left bottom; }
+.screen--main .hub > .advent { order: 1; }
+.screen--main .hub > .hc-row { order: 2; }
+.screen--main .hub > .hub-level { order: 3; margin-top: 22px; }
+.screen--main .hub > .card--park { order: 4; }
+.screen--main .hub > .card--locker { order: 5; }
+.screen--main .hub > .card--ride { order: 6; }
+.screen--main .hub > .hub__chips { order: 7; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--main .hub { transform: none !important; }
+  .screen--main .hub > .hub-level { margin-top: 10px; }
+}
