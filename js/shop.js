@@ -36,6 +36,7 @@ const FALLBACK = {
     { item: 'headwear:parkrat', price: 600, rarity: 'rare', set_id: 'parkrat' },
     { item: 'jacketPrint:nightglow', price: 1000, rarity: 'epic', set_id: 'nightglow' },
     { item: 'pantsPrint:nightglow', price: 1000, rarity: 'epic', set_id: 'nightglow' },
+    { item: 'pantsPrint:kitty', price: 400, rarity: 'rare', set_id: null },
     { item: 'skis:flames', price: 600, rarity: 'rare', set_id: null },
     { item: 'skis:logo', price: 600, rarity: 'rare', set_id: null },
   ],
