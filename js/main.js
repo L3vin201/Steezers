@@ -551,6 +551,7 @@ async function boot() {
   let lockerAvatar = null;
   let profAvatar = null;
   let accAvatar = null;
+  let resAvatar = null;   // Ergebnis-Screen: eigener Fahrer vor der Sponsorenwand (erst beim ersten Ergebnis gebaut)
   let shopAvatar = null;
   let shopTry = null;
   let keyArt = null;
@@ -587,6 +588,15 @@ async function boot() {
   } catch (err) {
     avatar = null;
   }
+
+  // Ergebnis-Screen: eigener Fahrer vor der Sponsorenwand (erst beim ersten Ergebnis gebaut)
+  const renderResults = (dt) => {
+    if (menu.current !== 'results') return;
+    if (resAvatar === null) {
+      try { resAvatar = new Avatar(document.getElementById('res-avatar'), { dist: 4.0, carry: true }); resAvatar.setMood(MOODS[LINE.mood]); } catch { resAvatar = false; }
+    }
+    if (resAvatar) resAvatar.render(dt);
+  };
 
   // Umgebungslicht vom Himmel: hellt Schatten im Schnee hellblau auf (wie echt),
   // Metall (Rails) spiegelt den Himmel deutlich
@@ -888,6 +898,7 @@ async function boot() {
         party.tick(dt, game);
         remotes.update(dt);
       } else if (remotes.list.size) remotes.clear();
+      if (!game.replay.active) renderResults(dt);
       focus = game.replay.active ? game.replay.focus : game.focus;
       fade = game.replay.active ? 0 : game.fade;
     } else {
@@ -897,6 +908,7 @@ async function boot() {
       if (lockerAvatar && menu.current === 'locker') lockerAvatar.render(dt);
       if (profAvatar && menu.current === 'profile') profAvatar.render(dt);
       if (accAvatar && menu.current === 'account' && auth.signedIn) accAvatar.render(dt);
+      renderResults(dt);
       // Shop verlassen: Fahrer-Renderer freigeben (ältere Handys erlauben nur
       // wenige 3D-Ansichten gleichzeitig, sonst bleiben Seiten leer)
       if (shopAvatar && menu.current !== 'shop') {

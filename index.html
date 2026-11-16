@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126t"></script>
+  <script src="js/domain.js?v=20261126u"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126t">
-  <link rel="stylesheet" href="css/hud.css?v=20261126t">
-  <link rel="stylesheet" href="css/theme.css?v=20261126t">
+  <link rel="stylesheet" href="css/menu.css?v=20261126u">
+  <link rel="stylesheet" href="css/hud.css?v=20261126u">
+  <link rel="stylesheet" href="css/theme.css?v=20261126u">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -599,25 +599,45 @@
     </section>
 
     <!-- ============ ERGEBNIS NACH DEM RUN ============ -->
-    <section class="screen screen--sub screen--results" data-screen="results" aria-label="Run results" data-mark="Results" hidden>
-      <h2 class="subtitle"><span class="subtitle__clip">Run complete</span></h2>
-      <div class="panel panel--sub panel--results">
-        <div class="result">
-          <div class="result__head mono"><span class="js-line-name">Ridgeline</span><span>Personal best <b id="res-best">0</b></span></div>
-          <div class="result__top">
-            <div class="result__score">
-              <span class="mono">Total score</span>
-              <b id="res-score">0</b>
-              <span class="result__badge mono" id="res-badge" hidden>↗ New personal best</span>
-            </div>
-            <ul class="result__break" id="res-break"></ul>
-          </div>
-          <dl class="result__grid">
-            <div><dt class="mono">Run time</dt><dd id="res-time">0:00</dd></div>
-            <div><dt class="mono">Top speed</dt><dd><span id="res-speed">0</span><small>km/h</small></dd></div>
-            <div><dt class="mono">Airtime</dt><dd><span id="res-air">0.0</span><small>s</small></dd></div>
-            <div><dt class="mono">Landed</dt><dd><span id="res-jumps">0</span><small>jumps</small></dd></div>
-          </dl>
+    <section class="screen screen--sub screen--results rs" data-screen="results" aria-label="Run results" data-mark="Results" hidden>
+      <!-- Ergebnis wie bei einem Contest: Sponsorenwand, Fahrer davor, Anzeigetafel rechts -->
+      <div class="rs__wall" id="rs-wall" aria-hidden="true"></div>
+      <div class="rs__floor" aria-hidden="true"></div>
+      <canvas class="rs__rider" id="res-avatar" aria-label="Your rider"></canvas>
+
+      <header class="rs__head">
+        <span class="rs__kicker mono"><i></i>Run complete</span>
+        <h2 class="rs__park js-line-name">Ridgeline</h2>
+        <span class="rs__pb mono">Personal best <b id="res-best">0</b></span>
+      </header>
+
+      <!-- Trick-Liste -->
+      <aside class="rs__tricks" aria-label="All tricks">
+        <div class="rs__tricks-head mono"><span>Trick list</span><span id="res-count">0</span></div>
+        <ol class="rs__list mono" id="res-list"></ol>
+        <div class="rs__tricks-total mono"><span>Total</span><b id="res-total">0</b></div>
+      </aside>
+
+      <!-- Anzeigetafel -->
+      <div class="rs__board">
+        <div class="rs__score">
+          <span class="rs__label mono">Score</span>
+          <b id="res-score">0</b>
+          <span class="rs__badge mono" id="res-badge" hidden>New personal best</span>
+        </div>
+        <ul class="rs__break" id="res-break"></ul>
+        <dl class="rs__grid">
+          <div><dt class="mono">Run time</dt><dd id="res-time">0:00</dd></div>
+          <div><dt class="mono">Top speed</dt><dd><span id="res-speed">0</span><small>km/h</small></dd></div>
+          <div><dt class="mono">Airtime</dt><dd><span id="res-air">0.0</span><small>s</small></dd></div>
+          <div><dt class="mono">Landed</dt><dd><span id="res-jumps">0</span><small>jumps</small></dd></div>
+        </dl>
+        <div class="rs__best"><span class="mono">Best trick</span><b id="res-besttrick">—</b><em class="mono" id="res-bestpts"></em></div>
+        <dl class="rs__mini mono">
+          <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>
+          <div><dt>Crashes</dt><dd id="res-falls">0</dd></div>
+          <div><dt>Max combo</dt><dd id="res-combo">×1</dd></div>
+        </dl>
           <!-- Level & XP aus diesem Run (wird nach dem Speichern gefüllt) -->
           <div class="result__xp" id="res-xp">
             <div class="result__xp-head mono">
@@ -629,25 +649,21 @@
             <div class="result__lvup mono" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></div>
             <div class="result__steez mono" id="res-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b id="res-steez-n">+0</b> Steez<em id="res-steez-parts"></em></div>
           </div>
-          <div class="result__best"><span class="mono">Best trick</span><b id="res-besttrick">—</b><em id="res-bestpts"></em></div>
-          <dl class="result__mini mono">
-            <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>
-            <div><dt>Crashes</dt><dd id="res-falls">0</dd></div>
-            <div><dt>Max combo</dt><dd id="res-combo">×1</dd></div>
-          </dl>
-        </div>
-        <div class="rows rows--tail result__actions">
-          <button class="row row--action row--primary" data-action="again" style="--i:0"><span class="row__num">01</span><span class="row__label">Ride again</span><span class="row__sub mono">Take the lift up</span></button>
-          <button class="row row--action" data-action="replay" style="--i:1"><span class="row__num">02</span><span class="row__label">Watch replay</span></button>
-          <button class="row row--action" data-action="main" style="--i:2"><span class="row__num">03</span><span class="row__label">Main Menu</span></button>
+        <div class="rs__actions">
+          <button class="menu__item rs__again" data-action="again">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            <span>Ride again</span><span class="rs__again-sub mono">Take the lift up</span>
+          </button>
+          <button class="menu__item rs__btn" data-action="replay">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/><path d="M10.5 9v6l4.5-3z" class="f"/></svg>
+            <b>Replay</b>
+          </button>
+          <button class="menu__item rs__btn rs__btn--leave" data-action="main">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.5v15H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg>
+            <b class="row__label">Main Menu</b>
+          </button>
         </div>
       </div>
-      <!-- Trick-Liste als Kassenzettel -->
-      <aside class="receipt" aria-label="All tricks">
-        <div class="receipt__head mono"><span>Trick list</span><span id="res-count">0</span></div>
-        <ol class="receipt__list mono" id="res-list"></ol>
-        <div class="receipt__total mono"><span>Total</span><b id="res-total">0</b></div>
-      </aside>
     </section>
 
     <!-- ============ LOCKER ============ -->
@@ -864,6 +880,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126t"></script>
+  <script type="module" src="js/main.js?v=20261126u"></script>
 </body>
 </html>
