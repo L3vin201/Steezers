@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126h"></script>
+  <script src="js/domain.js?v=20261126k"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126h">
-  <link rel="stylesheet" href="css/hud.css?v=20261126h">
-  <link rel="stylesheet" href="css/theme.css?v=20261126h">
+  <link rel="stylesheet" href="css/menu.css?v=20261126k">
+  <link rel="stylesheet" href="css/hud.css?v=20261126k">
+  <link rel="stylesheet" href="css/theme.css?v=20261126k">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -200,7 +200,10 @@
       <!-- Account: Kreis oben rechts neben den Freunden, öffnet das Account-Popup -->
       <button class="menu__item crew-btn acc-btn" data-action="account" id="acc-btn" aria-label="Account">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg>
-        <span class="acc-btn__av" id="acc-btn-av" hidden></span>
+      </button>
+      <!-- Musik: Knopf links neben den Freunden, öffnet das Musik-Popup (music-ui.js) -->
+      <button class="menu__item crew-btn mus-btn" type="button" id="mus-btn" aria-label="Music" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
       </button>
       <!-- Freunde: Knopf oben rechts, öffnet die Liste (Anfragen, Suche, Freunde) -->
       <button class="menu__item crew-btn" data-action="fr-toggle" id="crew-btn" aria-label="Friends" aria-expanded="false">
@@ -456,7 +459,7 @@
       </div>
     </section>
 
-    <section class="screen screen--account" data-screen="account" aria-label="Account" hidden>
+    <section class="screen screen--account is-pop" data-screen="account" aria-label="Account" hidden>
       <div class="acc">
         <div class="acc__left">
           <button class="menu__item acc__close" data-action="acc-close" aria-label="Close">✕</button>
@@ -503,8 +506,6 @@
               <button class="menu__item chip" data-action="acc-signout">Sign out</button>
               <button class="menu__item chip chip--danger" data-action="acc-delete">Delete account</button>
             </div>
-            <!-- Admin: Steez + Nachricht schicken (admin-gift.js, nur für Admins) -->
-            <div class="admg" id="adm-gift" hidden></div>
             <a class="acc__legal mono" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
           </div>
         </div>
@@ -720,6 +721,9 @@
       <span class="np__meta"><b class="np__title"></b><span class="np__artist mono"></span></span>
     </div>
 
+    <!-- Musik-Popup (Menü: oben rechts, beim Fahren: unten rechts) -->
+    <aside class="crew-panel mus-panel" id="mus-panel" aria-label="Music" hidden></aside>
+
     <!-- ============ HUD ============ -->
     <div class="hud" id="hud" hidden>
       <div class="hud__score">
@@ -736,6 +740,9 @@
       <div class="hud__note mono" id="hud-note" role="status"></div>
       <div class="pboard" id="hud-party" hidden></div>
       <div class="cchat cchat--hud" id="crew-chat-hud" aria-label="Crew chat" hidden></div>
+      <button class="mus-hud" type="button" id="mus-hud" aria-label="Music" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
+      </button>
       <div class="hud__trick" id="hud-trick" aria-live="polite">
         <span class="hud__trick-name" id="hud-trick-name"></span>
         <span class="hud__trick-meta mono">
@@ -832,6 +839,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126h"></script>
+  <script type="module" src="js/main.js?v=20261126k"></script>
 </body>
 </html>

@@ -23,10 +23,10 @@ import { audio } from './audio.js';
 import { auth } from './auth.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
+import { initMusicUI } from './music-ui.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
-import { initAdminGift } from './admin-gift.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
@@ -1016,6 +1016,7 @@ async function boot() {
     npTimer = setTimeout(() => npEl.classList.remove('is-on'), 5000);
   };
   soundtrack.subscribe(() => showNow());
+  initMusicUI();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {
@@ -1031,7 +1032,6 @@ async function boot() {
   homeNoteOnce(menu);
   weeklyRewardPopup(menu);
   giftPopup(menu);
-  initAdminGift();
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
   const chatHome = new CrewChat(document.getElementById('crew-chat-home'), { visible: () => mode === 'menu' && !menu.inGame });
   const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });
