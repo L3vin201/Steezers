@@ -5028,3 +5028,64 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .screen--main .hub > .hub-level { margin-top: 48px; }
 @media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
 .lk-card[hidden] { display: none !important; }
+
+/* ==========================================================================
+   Locker (neu, Wunsch des Besitzers): mehr rausholen – dunkles Panel,
+   grössere Karten (3 pro Reihe), Aktionen unten fest, Fahrer auf Podest
+   ========================================================================== */
+.screen--locker .panel--locker { background: #0e1118 !important; border: 1px solid rgba(255, 255, 255, .1) !important; border-radius: 8px !important; box-shadow: 0 24px 60px rgba(0, 0, 0, .35) !important; }
+.screen--locker .lk { max-height: calc(100dvh - 210px); padding: 14px 16px 0; gap: 10px; }
+.screen--locker .lk__sec { display: flex; align-items: baseline; gap: 10px; font-style: italic; font-size: 1.7rem; color: #fff; }
+.lk__count { font-family: var(--f-mono); font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .45); }
+.lk__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.screen--locker .lk-card {
+  aspect-ratio: 4 / 4.2; border: 1px solid rgba(255, 255, 255, .1) !important; border-radius: 8px !important;
+  background: radial-gradient(110% 80% at 50% 25%, #232937 0%, #151a24 70%) !important; box-shadow: none !important; color: #fff !important;
+  transition: transform .15s var(--ease-out), border-color .15s linear;
+}
+.screen--locker .lk-card:hover, .screen--locker .lk-card:focus-visible { transform: translateY(-3px); border-color: rgba(255, 255, 255, .45) !important; outline: none; }
+.screen--locker .lk-card.is-active { border: 2px solid #fff !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .6) !important; }
+.screen--locker .lk-card__img { inset: 0 0 26% 0; }
+.screen--locker .lk-card__text { padding: 18px 11px 9px; background: linear-gradient(180deg, rgba(21, 26, 36, 0) 0%, rgba(21, 26, 36, .96) 42%) !important; }
+.screen--locker .lk-card__label { color: rgba(255, 255, 255, .55); opacity: 1; }
+.screen--locker .lk-card__name { font-style: italic; font-size: 1.15rem; color: #fff; }
+.screen--locker .lk-card__dot { top: 9px; right: 9px; border-color: #0e1118; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); }
+/* Aktionen immer sichtbar unten im Panel */
+.screen--locker .lk__actions {
+  position: sticky; bottom: 0; z-index: 2; margin: 4px -16px 0; padding: 12px 16px 14px; gap: 10px;
+  background: #0e1118; border-top: 1px solid rgba(255, 255, 255, .08);
+}
+.screen--locker .lk__actions .lk-random {
+  padding: 9px 16px; border-radius: 8px; font-size: 11px; letter-spacing: .1em;
+  border: 1px solid rgba(255, 255, 255, .2); background: transparent; color: #fff;
+}
+.screen--locker .lk__actions .lk-random[data-action="random"] { border: 2px solid #14171f; background: #fff; color: #14171f; box-shadow: 3px 3px 0 rgba(0, 0, 0, .6); }
+.screen--locker .lk__actions .lk-random:hover, .screen--locker .lk__actions .lk-random:focus-visible { border-color: #fff; outline: none; }
+.screen--locker .lk__redeem { padding-bottom: 12px; }
+/* Fahrer auf einem Schnee-Podest mit Namensschild */
+.locker-stage__floor {
+  position: absolute; left: 50%; bottom: 7%; width: min(420px, 60%); height: 70px; transform: translateX(-50%);
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(235, 240, 248, .55), rgba(235, 240, 248, .12) 70%, transparent);
+  pointer-events: none;
+}
+.locker-stage__plate {
+  position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 2;
+  display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-radius: 6px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .14); color: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+}
+.locker-stage__plate .mono { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.locker-stage__plate b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.2rem; text-transform: uppercase; }
+.screen--locker .locker-stage__hint { bottom: 18px; border-radius: 5px; background: rgba(14, 17, 24, .9); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .lk__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .screen--locker .lk { max-height: calc(100dvh - 90px); }
+  .screen--locker .lk-card { aspect-ratio: 4 / 3.2; }
+  .screen--locker .lk-card__name { font-size: .9rem; }
+  .locker-stage__plate { bottom: 40px; padding: 4px 10px; } .locker-stage__plate b { font-size: .95rem; }
+  .lk__count { display: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--locker .panel--locker { top: 52px !important; max-height: calc(100dvh - 60px) !important; }
+  .screen--locker .lk { max-height: calc(100dvh - 120px); padding-top: 10px; }
+  .screen--locker .lk__sec { font-size: 1.3rem; }
+}
