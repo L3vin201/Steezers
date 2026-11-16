@@ -4280,3 +4280,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 /* das alte "jetzt läuft"-Kärtchen braucht es beim Fahren nicht mehr */
 .is-playing .np { display: none !important; }
 @media (max-height: 500px) and (orientation: landscape) { .mus-hud { height: 38px; max-width: 220px; } }
+
+/* Musik aus (MUSIC_ENABLED = false): Knöpfe ganz weg */
+.mus-btn[hidden], .mus-hud[hidden], .np:empty { display: none !important; }
