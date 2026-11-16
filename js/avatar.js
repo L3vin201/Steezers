@@ -261,6 +261,9 @@ export class Avatar {
    */
   _setupCarry() {
     const rig = this.rig;
+    // Snowboard: Fahrer schaut zur Kamera und hält das Board aufrecht (statt quer darauf zu stehen)
+    rig.boardHeld = true;
+    rig.body.rotation.y = 0;
     this.carrySkis = ['L', 'R'].map((S) => {
       const ski = rig.legs[S].ski;
       if (ski.parent) ski.parent.remove(ski);

@@ -283,6 +283,14 @@ const SCENES = {
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste
   if (S.line || process.env.LINE) await page.evaluate((id) => window.steezers.menu.selectLine(id, true), S.line || process.env.LINE);
+  // Ski oder Snowboard testen: GEAR=board, STANCE=goofy
+  if (process.env.GEAR || process.env.STANCE) {
+    await page.evaluate(async ([g, st]) => {
+      const m = await import('/js/outfit.js');
+      if (g) m.outfit.set('gear', g);
+      if (st) m.outfit.set('stance', st);
+    }, [process.env.GEAR, process.env.STANCE]);
+  }
   await page.evaluate(() => window.steezers.menu.startGame());
   await page.waitForFunction(() => window.steezers.menu.inGame && !window.steezers.menu.busy, null, { timeout: 180000 });
   // Hauptschleife anhalten: ab jetzt wird nur noch von Hand gerechnet und gerendert
