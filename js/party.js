@@ -176,6 +176,7 @@ class PartyService {
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => { if (this._channel === ch) this._onPos(payload); });
     ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
     ch.on('broadcast', { event: 'chat' }, ({ payload }) => { if (this._channel === ch) this._onChat(payload); });
+    ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (this._channel === ch) this._onKick(payload); });
     ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
     this._channel = ch;
     let first = true;
@@ -447,6 +448,22 @@ class PartyService {
     this._addChat(msg);   // eigene Nachricht lokal (broadcast.self ist aus)
     this._channel.send({ type: 'broadcast', event: 'chat', payload: msg }).catch(() => {});
     return true;
+  }
+
+  /** Host: Mitglied aus der Crew werfen (Einladung löschen + Nachricht an ihn) */
+  async kick(id) {
+    if (!this.isHost || !this.active || !id || id === this.myId) return false;
+    auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', id).then(() => {}, () => {});
+    try { await this._channel.send({ type: 'broadcast', event: 'kick', payload: { id, by: this.myId } }); } catch (err) { return false; }
+    this.members = this.members.filter((m) => m.id !== id);
+    this._emit('members');
+    return true;
+  }
+
+  _onKick(p) {
+    // nur der Host darf werfen, und nur mich betrifft es
+    if (!p || !this.session || p.by !== this.session.host || p.id !== this.myId) return;
+    this.leave().then(() => this._emit('kicked'));
   }
 
   _onChat(p) {
