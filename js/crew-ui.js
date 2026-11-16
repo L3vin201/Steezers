@@ -47,7 +47,11 @@ export class CrewBar {
     this.menu = menu;
     this.el = document.getElementById('crewbar');
     this.watch = new InviteWatcher(menu);
-    party.subscribe(() => this.render());
+    party.subscribe((what) => {
+      this.render();
+      // vom Host aus der Crew geworfen: kurz Bescheid geben
+      if (what === 'kicked') this.menu.confirm('You left the crew', { sub: 'The host removed you from the crew. You can keep riding solo or join another crew.', ok: 'OK', no: 'Close' });
+    });
     auth.subscribe(() => this.render());
     this.render();
   }
@@ -82,7 +86,7 @@ export class CrewBar {
     }
     const me = party.myId;
     const list = [...party.members].sort((a, b) => (b.id === me) - (a.id === me) || a.name.localeCompare(b.name));
-    const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit]));
+    const key = JSON.stringify([party.isHost, list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit, !!m.host])]);
     if (key === this._key && el.classList.contains('is-live')) return;
     this._key = key;
     el.classList.add('is-live');
@@ -99,13 +103,14 @@ export class CrewBar {
         return `
         <li class="crewbar__m${m.away ? ' is-away' : ''}${m.park && m.state !== 'lobby' ? ' is-riding' : ''}">
           <span class="fr-avatar crewbar__av"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(m.outfit || {}))}">${esc((m.name || '?')[0])}</span>
-          <span class="crewbar__txt"><b>${esc(m.name)}${m.id === me ? ' <i class="mono">you</i>' : ''}</b><span class="mono">${esc(where(m))}${together ? ' · with you' : ''}</span></span>
+          <span class="crewbar__txt"><b>${esc(m.name)}${m.host ? ' <em class="crewbar__host mono">Host</em>' : ''}${m.id === me ? ' <i class="mono">you</i>' : ''}</b><span class="mono">${esc(where(m))}${together ? ' · with you' : ''}</span></span>
+          ${party.isHost && m.id !== me ? `<button class="menu__item crewbar__kick mono" data-action="cr-kick" data-id="${esc(m.id)}" data-name="${esc(m.name)}" title="Remove from crew" aria-label="Remove ${esc(m.name)} from the crew">Kick</button>` : ''}
         </li>`;
       }).join('')}</ul>
       ${list.length < PARTY_MAX ? '<button class="menu__item chip chip--small crewbar__btn" data-action="cr-invite">+ Invite</button>' : ''}`;
   }
 
-  async action(action) {
+  async action(action, el) {
     if (action === 'cr-invite') {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
       const fv = this.menu.friendsView;
@@ -114,6 +119,12 @@ export class CrewBar {
     }
     if (action === 'cr-signin') {
       this.menu.openTab('account');
+      return true;
+    }
+    if (action === 'cr-kick') {
+      const name = (el && el.dataset.name) || 'this rider';
+      const ok = await this.menu.confirm(`Kick ${name}?`, { ok: 'Kick', sub: `${name} leaves the crew. You can invite them again later.` });
+      if (ok) { await party.kick(el.dataset.id); this._key = ''; this.render(); }
       return true;
     }
     if (action === 'cr-leave') {

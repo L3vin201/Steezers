@@ -3962,3 +3962,11 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Crew-Karte: gleicher harter Versatz-Schatten wie Chat und Adventskalender */
 .crewbar { box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08) !important; }
+
+/* Crew-Karte: Host-Chip und Kick-Knopf (nur der Host sieht ihn) */
+.crewbar__host { margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #f4f2ee; color: #111 !important; font-style: normal; font-size: 8px !important; letter-spacing: .1em; vertical-align: 2px; }
+.crewbar__m { position: relative; }
+.crewbar__kick { margin-left: auto; padding: 3px 7px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 4px; background: transparent; color: rgba(255, 255, 255, .6); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.crewbar__kick:hover, .crewbar__kick:focus-visible { border-color: #ff5a4e; color: #ff5a4e; outline: none; }
+.crewbar__m:has(.crewbar__kick) { grid-template-columns: 30px minmax(0, 1fr) auto; }
+.crewbar__kick { margin-left: 0; }
