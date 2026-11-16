@@ -854,3 +854,6 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
 .replay__savemenu { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 17, 24, .94); border: 1px solid rgba(255, 255, 255, .12); }
 .replay__saverow { display: flex; align-items: center; gap: 6px; }
 .replay__savelbl { width: 56px; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+
+/* Hotfix (Wunsch des Besitzers): auf der Rail keine Leiste und keine Tasten unten, nur der Trick-Name */
+.hud__balance-bar, .hud__balance-keys { display: none !important; }
