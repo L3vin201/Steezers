@@ -32,6 +32,15 @@ function friendly(err) {
   return m;
 }
 
+/** Anonyme ID für Gäste im Online-Kanal (pro Tab, kein Name, keine Datenbank) */
+function guestId() {
+  try {
+    let id = sessionStorage.getItem('steezers.guest');
+    if (!id) { id = `guest-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('steezers.guest', id); }
+    return id;
+  } catch (err) { return `guest-${Math.random().toString(36).slice(2, 10)}`; }
+}
+
 class Auth {
   constructor() {
     this.client = null;
@@ -99,6 +108,13 @@ class Auth {
   /** Ist dieser Fahrer gerade online? */
   isOnline(id) { return this.online.has(id); }
 
+  /** Wie viele fahren gerade (alle, auch Gäste) */
+  get ridingNow() {
+    let n = 0;
+    for (const a of this.onlineInfo.values()) if (a.act === 'riding') n++;
+    return n;
+  }
+
   /** Was macht ein Freund gerade? { act, park, crew } oder null */
   activityOf(id) { return this.onlineInfo.get(id) || null; }
 
@@ -119,8 +135,10 @@ class Auth {
 
   _startPresence() {
     this._stopPresence();
-    if (!this.client || !this.user) return;
-    const me = this.user.id;
+    if (!this.client) return;
+    // Gäste sind anonym dabei (zufällige ID pro Tab, ohne Namen): so sieht jeder,
+    // wie viele gerade fahren ("X riding now"), und fahrende Gäste zählen mit
+    const me = this.user ? this.user.id : guestId();
     const ch = this.client.channel('online', { config: { presence: { key: me } } });
     this._presence = ch;
     const sync = () => {
@@ -145,6 +163,7 @@ class Auth {
     ch.subscribe((status) => {
       if (status === 'SUBSCRIBED' && this._presence === ch) { this._presenceOn = true; ch.track({ at: Date.now(), ...this._activity }); }
     });
+    if (!this.user) return;   // Gäste: kein "zuletzt online" in der Datenbank
     // "zuletzt online": jede Minute und beim Verlassen in der Datenbank vermerken
     this._touchSeen();
     this._seenTimer = setInterval(() => this._touchSeen(), 60000);
@@ -252,7 +271,7 @@ class Auth {
     this.user = user;
     this.profile = null;
     if (!user) {
-      this._stopPresence();
+      this._startPresence();   // als Gast anonym im Online-Kanal (Zähler "riding now")
       outfit.setOwned([]);   // Gäste haben keine exklusiven Teile
       this.steez = null;
       this.status = 'guest';
