@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261126x"></script>
+  <script src="js/domain.js?v=20261126y"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,9 +101,9 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261126x">
-  <link rel="stylesheet" href="css/hud.css?v=20261126x">
-  <link rel="stylesheet" href="css/theme.css?v=20261126x">
+  <link rel="stylesheet" href="css/menu.css?v=20261126y">
+  <link rel="stylesheet" href="css/hud.css?v=20261126y">
+  <link rel="stylesheet" href="css/theme.css?v=20261126y">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -278,6 +278,16 @@
       <!-- Hub: Karten links unten. Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
       <nav class="menu hub" aria-label="Main menu">
         <!-- Level: Stufe und Fortschritt (ohne Konto: Hinweis) -->
+        <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
+        <div class="advent" id="advent" hidden>
+          <span class="advent__doors" aria-hidden="true"><i>7</i><i>18</i><i class=is-one>1</i><i>12</i><i>3</i><i>22</i><i>9</i><i>15</i><i>5</i><i>20</i><i>11</i><i>24</i></span>
+          <span class="advent__text">
+            <b class="mono">Advent calendar</b>
+            <span class="advent__count" id="advent-count">in — days</span>
+            <span class="advent__sub mono">24 doors · daily drops from Dec 1</span>
+          </span>
+          <span class="hand advent__note" aria-hidden="true">soon!</span>
+        </div>
         <div class="hub-level" id="hub-level">
           <span class="hub-level__lv"><small>Level</small><b id="hub-level-num">1</b></span>
           <span class="hub-level__info">
@@ -334,6 +344,11 @@
       </p>
 
       <!-- Avatar (eigener Renderer, bleibt scharf) + Lift-Ticket -->
+      <!-- Crew auf Home: alle Fahrer der Crew in ihren Skins, mit Name und Aktivität (crew-home.js) -->
+      <div class="crewshow" id="crewshow" hidden>
+        <canvas id="crew-lineup" aria-label="Your crew"></canvas>
+        <div class="lineup__tags crewshow__tags" id="crew-lineup-tags"></div>
+      </div>
       <div class="showcase">
         <div class="avatar">
           <canvas id="avatar" aria-label="Your rider"></canvas>
@@ -346,13 +361,6 @@
           <!-- Crew-Chat über der Crew-Karte (crew-chat.js) -->
           <div class="cchat" id="crew-chat-home" aria-label="Crew chat" hidden></div>
           <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
-          <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
-          <div class="advent" id="advent" hidden>
-            <span class="advent__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="13" rx="2"/><path d="M3.5 11h17M12 7v13M12 7c-1.5-3.5-5.5-3.5-5 0M12 7c1.5-3.5 5.5-3.5 5 0"/></svg>
-            </span>
-            <span class="advent__text"><b class="mono">Advent calendar</b><span id="advent-count">in — days</span></span>
-          </div>
         </div>
       </div>
 
@@ -925,6 +933,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261126x"></script>
+  <script type="module" src="js/main.js?v=20261126y"></script>
 </body>
 </html>
