@@ -111,7 +111,9 @@ export function createPost(renderer, scene, camera) {
   return {
     /** Grafikstufe: 'low' | 'mid' | 'high' */
     setQuality(level) {
-      on = level !== 'low';
+      // 'off' = ganz ohne Nachbearbeitung, 'lite' = Farbstimmung ohne Bloom (Performance)
+      on = level !== 'off';
+      bloom.enabled = level !== 'lite';
       // GTAO aus: machte Mulden und Ecken im Schnee schmutzig-dunkel und
       // malte auf Distanz dunkle Rechtecke über die Berge
       gtao.enabled = false;
