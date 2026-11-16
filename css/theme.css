@@ -139,7 +139,7 @@
 .screen--main .chip {
   border: 0;
   border-radius: 10px;
-  background: rgba(14, 17, 24, .86);   /* dichter: heller Schnee dahinter */
+  background: #0e1118;   /* dichter: heller Schnee dahinter */
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   color: #fff;
@@ -187,7 +187,7 @@
 /* gleiches dunkles Glas wie Locker/Controls (etwas dichter, weil hier
    heller blauer Schnee dahinter liegt und es sonst blau wirkt) */
 .dock {
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-top: 0;
@@ -334,7 +334,7 @@ body.has-menu-bg .screen--builder {
    Objekte (Locker-Kacheln, Ticket, Rider-Pass, Park-Karten) bleiben hell.
    -------------------------------------------------------------------------- */
 :root {
-  --dg-bg: rgba(14, 18, 28, .74);
+  --dg-bg: #0e1118;
   --dg-line: rgba(255, 255, 255, .13);
   --dg-dim: rgba(255, 255, 255, .6);
 }
@@ -641,7 +641,7 @@ body.has-menu-bg .screen--builder {
     align-items: center;
     border: 1px solid rgba(255, 255, 255, .12);
     border-radius: 999px;
-    background: rgba(12, 16, 26, .62);
+    background: #0e1118;
     box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
   }
   .dock__nav { align-items: center; gap: 2px; }
@@ -843,7 +843,7 @@ body.has-menu-bg .screen--builder {
 
 /* Letzte helle Flächen: Vorteile-Liste, Vergleichskopf, Tafel-Köpfe, Trickliste dunkel */
 .perks li {
-  background: rgba(14, 18, 28, .62) !important;
+  background: #0e1118 !important;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border: 1px solid var(--dg-line) !important;
@@ -979,7 +979,7 @@ body.has-menu-bg .screen--builder {
   padding: 5px 12px 6px !important;
   border: 1px solid rgba(255, 255, 255, .18) !important;
   border-radius: 999px !important;
-  background: rgba(12, 16, 26, .7) !important;
+  background: #0e1118 !important;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: #fff;
@@ -1236,7 +1236,7 @@ body.has-menu-bg .screen--builder {
 .crew-ghost s { position: absolute; left: 16px; bottom: 16px; width: 36%; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .22); }
 .crew-gate__card {
   position: relative; width: min(440px, 100%); padding: 26px 28px 24px; border-radius: 20px;
-  background: rgba(14, 18, 28, .9); border: 1px solid var(--dg-line);
+  background: #0e1118; border: 1px solid var(--dg-line);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 }
@@ -1699,7 +1699,7 @@ body.has-menu-bg .screen--builder {
   border: 1px solid var(--dg-line, rgba(255, 255, 255, .12));
   border-top: 4px solid var(--signal, var(--signal));
   border-radius: 18px;
-  background: rgba(14, 18, 28, .94);
+  background: #0e1118;
   box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
   color: #fff;
   animation: crewPop .3s var(--ease-out, ease-out) both;
@@ -1877,7 +1877,7 @@ body.has-menu-bg .screen--builder {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .1);
@@ -1917,7 +1917,7 @@ body.has-menu-bg .screen--builder {
   overflow: hidden;
   border: 1px solid var(--dg-line);
   border-radius: 18px;
-  background: rgba(14, 18, 28, .92);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
@@ -2030,7 +2030,7 @@ button.crew-row:hover, button.crew-row:focus-visible { background: rgba(255, 255
 .prof__vs {
   border: 1px solid var(--dg-line) !important;
   border-radius: 16px !important;
-  background: rgba(14, 18, 28, .78) !important;
+  background: #0e1118 !important;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow: var(--lift) !important;
@@ -2272,7 +2272,7 @@ canvas.pol__img { background: #e9edf3; }
 .pk-note__close {
   position: absolute; z-index: 4; top: 8px; right: 0; width: 38px; height: 38px; padding: 0 !important;
   display: grid; place-items: center; border: 0; border-radius: 50%;
-  background: rgba(14, 17, 24, .9); color: #fff; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
+  background: #0e1118; color: #fff; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
 }
 .pk-note__close:hover, .pk-note__close:focus-visible { background: #fff; color: #14171f; outline: none; }
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
@@ -2632,7 +2632,7 @@ canvas.pol__img { background: #e9edf3; }
 .screen--main .ticket__big { position: relative; }
 /* Parks: keine Holzwand mehr – das dunkle Glas wie überall */
 .pk-wall {
-  background: rgba(14, 18, 28, .62) !important;
+  background: #0e1118 !important;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   border: 1px solid var(--dg-line);
@@ -2805,7 +2805,7 @@ canvas.pol__img { background: #e9edf3; }
 .sz-wallet {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 14px 7px 7px;
-  background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff;
@@ -2828,7 +2828,7 @@ canvas.pol__img { background: #e9edf3; }
 .sz-block { margin-top: 22px; }
 .sz-sec { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; color: #fff; }
 .sz-sec h3 { margin: 0; font-family: var(--f-display); font-style: italic; text-transform: uppercase; font-size: 2rem; font-weight: 400; line-height: 1; text-shadow: 3px 3px 0 rgba(0, 0, 0, .35); }
-.sz-chip { display: inline-flex; gap: 6px; padding: 5px 10px; border-radius: 4px; background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); font-size: 11px; color: rgba(255, 255, 255, .7); }
+.sz-chip { display: inline-flex; gap: 6px; padding: 5px 10px; border-radius: 4px; background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); font-size: 11px; color: rgba(255, 255, 255, .7); }
 .sz-chip b { color: var(--hand-yellow, #ffd84a); font-weight: 600; }
 
 /* Featured: grosses Banner */
@@ -2892,7 +2892,7 @@ canvas.pol__img { background: #e9edf3; }
   position: relative; display: flex; flex-direction: column; overflow: hidden;
   padding: 0; text-align: left; font: inherit; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff;
@@ -2961,7 +2961,7 @@ canvas.pol__img { background: #e9edf3; }
 .sz-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .sz-tab {
   padding: 6px 12px; border: 1px solid var(--dg-line); border-radius: 4px;
-  background: rgba(14, 18, 28, .6); color: rgba(255, 255, 255, .75);
+  background: #0e1118; color: rgba(255, 255, 255, .75);
   font-family: var(--f-mono, 'IBM Plex Mono', monospace); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer;
 }
 .sz-tab:hover { color: #fff; border-color: rgba(255, 255, 255, .35); }
@@ -3055,7 +3055,7 @@ canvas.pol__img { background: #e9edf3; }
   position: absolute; top: 50%; transform: translateY(-50%);
   display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
-  background: rgba(14, 17, 24, .86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  background: #0e1118; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff; cursor: pointer; pointer-events: auto;
   transition: background .15s, border-color .15s, transform .15s;
@@ -3082,7 +3082,7 @@ canvas.pol__img { background: #e9edf3; }
 .lb-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .lb-search {
   width: 100%; padding: 10px 12px; font-size: 12px; color: #fff;
-  background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); outline: none;
 }
 .lb-search:focus { border-color: rgba(255, 255, 255, .4); }
@@ -3090,7 +3090,7 @@ canvas.pol__img { background: #e9edf3; }
 .lb-park {
   position: relative; display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 12px;
   padding: 8px; text-align: left; font: inherit; color: #fff; cursor: pointer;
-  background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
   animation: szIn .3s var(--ease-out, ease) both calc(var(--i, 0) * 40ms);
@@ -3107,7 +3107,7 @@ canvas.pol__img { background: #e9edf3; }
 
 .lb-board {
   position: relative; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
-  background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
   color: #fff;
@@ -3190,7 +3190,7 @@ canvas.pol__img { background: #e9edf3; }
   padding: 10px 12px 12px;
   border: 1px solid rgba(255, 255, 255, .12);
   border-radius: 8px;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .35);
@@ -3251,7 +3251,7 @@ canvas.pol__img { background: #e9edf3; }
   padding: 10px 12px 8px;
   border: 1px solid rgba(255, 255, 255, .12);
   border-radius: 8px;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .35);
@@ -3323,7 +3323,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .pkm__title {
   margin: 0; padding: 6px 14px 5px;
   font: italic 400 26px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; color: #fff;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
@@ -3352,7 +3352,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .ui .pkm-spot__box {
   display: grid; justify-items: start; gap: 3px;
   padding: 9px 13px 10px !important; text-align: left; color: #fff; cursor: pointer;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 24px rgba(0, 0, 0, .3);
@@ -3379,7 +3379,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .pkm-panel {
   position: absolute; left: 22px; bottom: 22px; width: min(380px, calc(100% - 44px));
   padding: 14px 16px 16px; color: #fff;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 16px 34px rgba(0, 0, 0, .35);
@@ -3440,7 +3440,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .pkl__grid > .cm-empty { grid-column: 1 / -1; justify-self: center; margin: 40px auto; max-width: 420px; text-align: center; }
 .pkc {
   display: flex; flex-direction: column; overflow: hidden; color: #fff;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 24px rgba(0, 0, 0, .25);
@@ -3466,7 +3466,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 /* Detail- und Rangliste-Fenster: dunkles Glas statt Zettel */
 .ui .pk-pop__box.pkd {
   position: relative; color: #fff;
-  background: rgba(14, 17, 24, .92);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 50px rgba(0, 0, 0, .45);
@@ -3475,18 +3475,18 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   width: min(820px, calc(100vw - 2 * var(--gutter))) !important;
   padding: 0 !important;
   border: 1px solid rgba(255, 255, 255, .12) !important;
-  background: rgba(14, 17, 24, .92) !important;
+  background: #0e1118 !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 50px rgba(0, 0, 0, .45) !important;
   -webkit-backdrop-filter: blur(14px) !important; backdrop-filter: blur(14px) !important;
   overflow: hidden !important;
 }
 #pk-detail .pkd .pk-pop__body, .pkd .pk-pop__body { display: block; padding: 18px !important; overflow-y: auto !important; }
-.ui .pk-pop__box.pkd { background: rgba(14, 17, 24, .92) !important; }
+.ui .pk-pop__box.pkd { background: #0e1118 !important; }
 /* weisse Knöpfe auch in den Fenstern (dort ist --snow dunkel) */
 .ui .pkd .chip, .ui .pkc .chip { background: #f4f2ee; color: #16181c; }
 .ui .pkd__close {
   position: absolute; top: 10px; right: 10px; z-index: 2; width: 30px; height: 30px; padding: 0 !important;
-  border: 0; border-radius: 6px; background: rgba(14, 17, 24, .6); color: rgba(255, 255, 255, .8); font-size: 14px; cursor: pointer;
+  border: 0; border-radius: 6px; background: #0e1118; color: rgba(255, 255, 255, .8); font-size: 14px; cursor: pointer;
 }
 .ui .pkd__close::before { display: none !important; }
 .ui .pkd__close:hover, .ui .pkd__close:focus-visible { background: rgba(255, 255, 255, .15); color: #fff; outline: none; }
@@ -3535,7 +3535,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   position: absolute; right: var(--gutter); bottom: calc(var(--gutter) * .8); z-index: 3;
   width: clamp(240px, 22vw, 320px); max-height: min(46vh, 420px);
   display: flex; flex-direction: column; color: #fff;
-  background: rgba(14, 17, 24, .86);
+  background: #0e1118;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
@@ -3574,7 +3574,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .mnav {
     position: absolute; z-index: 40; top: 8px; right: 10px; width: 40px; height: 40px;
     display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff;
-    background: rgba(14, 17, 24, .86); border: 1px solid rgba(255, 255, 255, .12); border-radius: 50%;
+    background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 50%;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
   }
   .mnav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -3742,7 +3742,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    und die Park-Popups.
    ========================================================================== */
 :root {
-  --pop-bg: rgba(14, 17, 24, .97);
+  --pop-bg: #0e1118;
   --pop-line: rgba(255, 255, 255, .12);
   --pop-shadow: 6px 8px 0 rgba(4, 6, 10, .9), 0 24px 60px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .1);
 }
@@ -3919,7 +3919,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   padding: 8px 10px;
   border: 1px solid var(--pop-line, rgba(255, 255, 255, .12));
   border-radius: 8px;
-  background: rgba(14, 17, 24, .9);
+  background: #0e1118;
   box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
   color: #fff;
 }
@@ -4183,7 +4183,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 6px); z-index: 4;
   width: 42px; height: 42px; padding: 0; display: grid; place-items: center;
   border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%;
-  background: rgba(14, 17, 24, .8); color: #fff; cursor: pointer; pointer-events: auto;
+  background: #0e1118; color: #fff; cursor: pointer; pointer-events: auto;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
 }
 .mus-hud svg { width: 20px; height: 20px; }
@@ -4197,7 +4197,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   position: fixed; top: auto !important; right: var(--gutter) !important; bottom: calc(var(--gutter) + 58px) !important;
   max-height: calc(100dvh - 140px);
   /* kein Blur über dem 3D-Bild (Leistung) */
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(14, 17, 24, .95) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0e1118 !important;
 }
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) { .mus-panel:not(.is-hud) { right: calc(var(--gutter) + 4px) !important; top: 56px !important; } }
 .mus__now { display: flex; align-items: center; gap: 12px; padding: 4px 20px 12px; }
@@ -4295,7 +4295,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   display: flex; flex-direction: column; gap: 14px;
   padding: calc(26px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 24px;
   overflow-y: auto; scrollbar-width: thin;
-  background: rgba(14, 17, 24, .96);
+  background: #0e1118;
   border-left: 1px solid rgba(255, 255, 255, .12);
   box-shadow: -24px 0 60px rgba(0, 0, 0, .35), inset 1px 0 0 rgba(255, 255, 255, .06);
   color: #fff;
@@ -4433,7 +4433,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   position: absolute; z-index: 2; left: calc(var(--gutter) + env(safe-area-inset-left)); bottom: calc(var(--gutter) * .8);
   width: clamp(230px, 20vw, 290px); max-height: 40%;
   display: flex; flex-direction: column;
-  background: rgba(14, 17, 24, .94); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
+  background: #0e1118; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .07);
 }
 .rs__tricks-head, .rs__tricks-total { display: flex; justify-content: space-between; padding: 9px 12px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
@@ -4453,7 +4453,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   display: flex; flex-direction: column; gap: 12px;
   padding: calc(22px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 24px;
   overflow-y: auto; scrollbar-width: thin;
-  background: rgba(14, 17, 24, .97); border-left: 1px solid rgba(255, 255, 255, .12);
+  background: #0e1118; border-left: 1px solid rgba(255, 255, 255, .12);
   box-shadow: -24px 0 60px rgba(0, 0, 0, .35), inset 1px 0 0 rgba(255, 255, 255, .06);
   animation: pzIn .35s var(--ease-out) both;
 }
@@ -4583,7 +4583,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   display: flex; flex-direction: column; gap: 14px;
   padding: calc(22px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 22px;
   overflow-y: auto; scrollbar-width: thin; color: #fff;
-  background: rgba(14, 17, 24, .97); border-left: 1px solid rgba(255, 255, 255, .12);
+  background: #0e1118; border-left: 1px solid rgba(255, 255, 255, .12);
   box-shadow: -24px 0 60px rgba(0, 0, 0, .35), inset 1px 0 0 rgba(255, 255, 255, .06);
 }
 .side[hidden] { display: none !important; }
