@@ -4059,3 +4059,26 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .screen--account.is-member .acc__stage { inset: 0 10% 0 0; }
 .screen--account.is-member .pass { width: min(270px, 70%); margin: 0 0 12px 0; }
 .screen--account.is-member .pass__name { font-size: clamp(1.8rem, 3vw, 2.6rem) !important; }
+
+/* ==========================================================================
+   Account-Seite einfach (Wunsch des Besitzers): links schlanke Box mit Name,
+   Level, Steez und 4 Stats, rechts der eigene Fahrer gross – ohne Pass,
+   Park-Karten, Werbetext und Notiz
+   ========================================================================== */
+.screen--account.is-member .pass,
+.screen--account.is-member .perks,
+.screen--account.is-member #acc-parks,
+.screen--account.is-member .acc__note,
+.screen--account.is-member #acc-lead,
+.screen--account.is-member #acc-eyebrow { display: none !important; }
+.screen--account.is-member .acc { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: center; }
+.screen--account.is-member .acc__right { align-self: stretch; height: 100%; transform: none; }
+.screen--account.is-member .acc__stage { inset: 0; }
+.screen--account.is-member .acc__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.screen--account.is-member .acc__stats dd { font-size: 2rem; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-member .acc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .screen--account.is-member .acc__right { display: flex; }
+  .screen--account.is-member .acc__stats dd { font-size: 1.3rem; }
+}
+.screen--account.is-member::before { display: none; }   /* kein 'RIDER PASS'-Schriftzug mehr */

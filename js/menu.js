@@ -1603,7 +1603,11 @@ export class Menu {
         ${fav ? `<span class="hand acc__note">fav park: ${fav}</span>` : ''}
         <span class="acc__mail mono">${email}</span>`;
       // grosse Stat-Kacheln
-      scr.querySelector('#acc-stats').innerHTML = this._statsHtml();
+      // nur ein paar Stats (Wunsch des Besitzers: einfache Seite)
+      const sd = stats.data;
+      scr.querySelector('#acc-stats').innerHTML = [
+        ['Runs', n(sd.runs)], ['Best run', n(sd.bestRun)], ['Top speed', `${n(sd.topSpeed)} km/h`], ['Airtime', `${n(sd.airTime)} s`],
+      ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
       // Bestwert pro Park, mit Foto
       scr.querySelector('#acc-parks').innerHTML = `<span class="acc__sub mono">Best runs</span><div class="acc__parkgrid">${LINES.map((l) => {
         const photo = l.photo || parkPhoto(l.id);
