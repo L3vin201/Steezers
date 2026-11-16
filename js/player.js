@@ -2683,13 +2683,16 @@ function placeBoard(rig) {
   rig.pivot.worldToLocal(_bA);
   rig.pivot.worldToLocal(_bB);
   _bD.subVectors(_bB, _bA);
+  _bD.y = 0;   // in Längsrichtung immer flach (sonst hebt sich Nose/Tail)
   if (_bD.lengthSq() < 1e-6) return;
   _bD.normalize();
   // vorderer Fuss Richtung Nose (-z): Board zeigt immer von hinten nach vorne
   if (_bD.z > 0) _bD.negate();
   b.quaternion.setFromUnitVectors(_bZ, _bD.negate());
   b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
-  b.position.y -= ANKLE_H + 0.035;
+  b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - 0.035;
+  // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
+  b.position.x += (rig.goofy ? -1 : 1) * 0.055;
   b.updateMatrixWorld(true);
 }
 
@@ -2964,7 +2967,14 @@ function setAnkle(leg) {
   if (leg.qSki) leg.ankle.quaternion.multiply(leg.qSki);
 }
 
+const BOARD_NEUTRAL = { legDiff: 0, footL: 0, footR: 0, skiPL: 0, skiPR: 0, skiRL: 0, skiRR: 0, skiYL: 0, skiYR: 0, skiSplay: 0, cross: 0, skiPitch: 0, edge: 0 };
 export function applyPose(rig, p) {
+  // Snowboard (fahrend): die Ski-Bewegungen der einzelnen Beine (kurzes/langes Bein,
+  // Schere, Ski aufkanten …) heben sonst Nose oder Tail an – beide Füsse bleiben gleich
+  if (rig.isBoard && !rig.boardHeld) {
+    rig._boardTuck = p.tuckLegs || 0;
+    p = { ...p, ...BOARD_NEUTRAL };
+  }
   // Beine: Oberschenkel vor, Unterschenkel zurück, Ski bleiben parallel
   // Hocke nur so tief, wie das Knie im Skischuh mitmacht (Knie = 2 × Beugung):
   // sonst sitzt die Hüfte tiefer als das Bein reicht und die Ski stecken im Boden
@@ -4960,7 +4970,8 @@ export class Player {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1)));
+      // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this.lean * (this.switch ? -1 : 1) * (rig.isBoard ? 0.5 : 1)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende

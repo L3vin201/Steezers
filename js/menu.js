@@ -1483,7 +1483,7 @@ export class Menu {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
         return so.exclusive ? so : null;
       };
-      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
+      const builtKey = `${this._lkEdit}|${ids.gear}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
         // Jacke/Hose: Schalter Normal | Baggy oben (gleiche Stile für beide Schnitte)
@@ -1491,7 +1491,8 @@ export class Menu {
           <div class="seg pk__seg lk__cut" role="tablist" aria-label="Cut">${OUTFIT_OPTIONS[c.cut].options.map((o) => `
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
           </div>` : '';
-        body.innerHTML = cutSw + c.sections.map(([k, title, frame]) => {
+        // Snowboard-Stand nur, wenn Snowboard gewählt ist
+        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'stance' || ids.gear === 'board').map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `
