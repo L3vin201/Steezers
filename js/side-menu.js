@@ -22,17 +22,21 @@ export function initSideMenu() {
     panel.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
   };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (panel.hidden) open(); else close(); btn.blur(); });
+  const toggle = () => { if (panel.hidden) open(); else close(); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(); btn.blur(); });
+  // Handy: Menü-Knopf auf den anderen Seiten (#mnav) öffnet dasselbe Menü
+  window.addEventListener('steezers:side-toggle', toggle);
+  const mnav = document.getElementById('mnav');
   panel.querySelector('.side__x').addEventListener('click', (e) => { e.stopPropagation(); close(); });
   // Kachel gewählt → Menü öffnet die Seite, Leiste zu (nach dem Menü-Klick)
-  panel.addEventListener('click', (e) => { if (e.target.closest('.side__tile, .side__social')) setTimeout(close, 0); });
+  panel.addEventListener('click', (e) => { if (e.target.closest('.side__tile, .side__link, .side__social')) setTimeout(close, 0); });
   document.addEventListener('pointerdown', (e) => {
-    if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close();
+    if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && !(mnav && mnav.contains(e.target))) close();
   });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
   }, true);
-  // Home verlassen (z. B. Drop in) → zu
-  const home = panel.closest('[data-screen]');
-  if (home) new MutationObserver(() => { if (home.hidden) close(); }).observe(home, { attributes: true, attributeFilter: ['hidden'] });
+  // Fahrt beginnt (Drop in) → zu
+  const ui = panel.closest('.ui');
+  if (ui) new MutationObserver(() => { if (ui.classList.contains('is-playing')) close(); }).observe(ui, { attributes: true, attributeFilter: ['class'] });
 }

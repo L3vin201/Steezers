@@ -106,7 +106,8 @@ export class Menu {
       const btn = root.querySelector('#mnav');
       const dock = root.querySelector('.dock');
       const set = (open) => { root.classList.toggle('is-nav-open', open); if (btn) btn.setAttribute('aria-expanded', String(open)); };
-      if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); set(!root.classList.contains('is-nav-open')); });
+      // öffnet jetzt das Seitenmenü (side-menu.js) statt der alten Leiste
+      if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); set(false); window.dispatchEvent(new CustomEvent('steezers:side-toggle')); });
       if (dock) dock.addEventListener('click', (e) => { if (e.target.closest('.dock__tab')) set(false); });
       document.addEventListener('pointerdown', (e) => { if (root.classList.contains('is-nav-open') && !e.target.closest('.dock, #mnav')) set(false); });
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('is-nav-open')) { e.stopImmediatePropagation(); set(false); } }, true);
@@ -1900,7 +1901,7 @@ export class Menu {
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, carve, speed up, brake', 'Left stick'], ['Charge jump (hold), pop (release)', 'Pop']]],
         ['Air', [['Spin', 'Stick ←→'], ['Front- / backflip', 'Stick ↑↓'], ['Grabs (hold)', 'Mute · Safety · Japan · Tail · Cross']]],
-        ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Nose / tail press', 'Stick ↑↓'], ['Hop on the rail', 'Pop'], ['Pop off at the end', 'Hold Pop']]],
+        ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Pop'], ['Pop off at the end', 'Hold Pop']]],
         ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺'], ['Skip the lift ride', 'Skip']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;

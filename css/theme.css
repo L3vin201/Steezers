@@ -4867,7 +4867,8 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    ========================================================================== */
 @media (max-height: 500px) and (orientation: landscape) {
   /* nur noch ein Menü-Knopf: das alte Handy-Menü (Leiste zum Aufklappen) ist im Seitenmenü */
-  #mnav { display: none !important; }
+  /* auf Home gibt es den ☰-Knopf oben rechts, auf allen anderen Seiten den Menü-Knopf */
+  .ui:has(.screen--main:not([hidden])) #mnav, .ui.is-playing #mnav, .ui.is-paused #mnav { display: none !important; }
   .side__grid--mobile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .side__grid--mobile .side__tile:last-child { grid-column: 1 / -1; }
   .crew-btn { top: calc(10px + env(safe-area-inset-top)) !important; width: 40px !important; height: 40px !important; }
@@ -4908,3 +4909,44 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .side__tile b { font-size: .92rem !important; }
 }
 @media (max-height: 500px) and (orientation: landscape) { .side__grid--mobile .side__tile b { white-space: normal !important; overflow: visible !important; } }
+
+/* Seitenmenü auf dem Handy: oben "Go to" (Punkte der unteren Leiste) als schlanke Liste, darunter "Menu" */
+.side__only-m { display: none; }
+.side__nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.side__link {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; color: #fff; text-align: left;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 7px; background: #161b26;
+  transition: background .15s linear, border-color .15s linear;
+}
+.side__link svg { flex: none; width: 18px; height: 18px; }
+.side__link b { flex: 1; min-width: 0; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.05rem; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side__link i { font-style: normal; color: rgba(255, 255, 255, .4); }
+.side__link:hover, .side__link:focus-visible { background: #1d2330; border-color: rgba(255, 255, 255, .4); outline: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .side__only-m { display: block; }
+  .side__nav.side__only-m { display: grid; }
+  .side { gap: 8px !important; }
+  .side__label { margin-top: 4px; }
+  .side__head { margin-bottom: 2px; }
+  /* Menü-Abschnitt kompakter: Kacheln wie Liste, ohne Untertitel */
+  .side__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 6px !important; }
+  .side__tile { padding: 7px 10px !important; grid-template-rows: auto !important; }
+  .side__tile svg { width: 16px !important; height: 16px !important; padding: 5px !important; }
+  .side__tile > .mono { display: none !important; }
+  .side__foot { padding-top: 8px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .side__link i { display: none; }
+  .side__link b, .side__tile b { font-size: .98rem !important; }
+  .side__tile { display: flex !important; align-items: center !important; gap: 10px !important; border-radius: 7px !important; }
+  .side__tile svg { padding: 0 !important; background: none !important; width: 18px !important; height: 18px !important; }
+}
+
+/* Handy: Menü-Knopf auf den anderen Seiten im gleichen Stil wie die Knöpfe auf Home */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mnav { top: calc(10px + env(safe-area-inset-top)) !important; right: calc(12px + env(safe-area-inset-right)) !important; width: 40px !important; height: 40px !important;
+    border-radius: 8px !important; background: #0e1118 !important; border: 0 !important; box-shadow: 0 6px 16px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .1) !important; }
+  .ui.is-nav-open .dock { display: none !important; }
+  .ui:has(.screen--main:not([hidden])) .side__link--home { display: none; }
+  .ui:not(:has(.screen--main:not([hidden]))) .side__nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
