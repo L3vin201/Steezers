@@ -23,6 +23,7 @@ import { audio } from './audio.js';
 import { auth } from './auth.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
+import { initMusicUI } from './music-ui.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { CrewChat } from './crew-chat.js';
@@ -1015,6 +1016,7 @@ async function boot() {
     npTimer = setTimeout(() => npEl.classList.remove('is-on'), 5000);
   };
   soundtrack.subscribe(() => showNow());
+  initMusicUI();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {

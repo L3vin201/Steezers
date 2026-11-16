@@ -11,7 +11,19 @@
 import { settings } from './settings.js';
 
 /** { file, title, artist, license } – file relativ zu assets/music/ */
-export const TRACKS = [];
+export const TRACKS = [
+  { file: 'chill-lofi.mp3', title: 'Chill Lofi', artist: 'omfgdude', license: 'CC0' },
+  { file: 'funky-lofi-jam.mp3', title: 'Funky Hip Hop Lofi Jam', artist: 'omfgdude', license: 'CC0' },
+  { file: 'lofi-hip-hop.mp3', title: 'Lofi Hip Hop', artist: 'omfgdude', license: 'CC0' },
+  { file: 'gods-notebook.mp3', title: 'Japanese Lofi HipHop', artist: 'pickentcode', license: 'CC0' },
+  { file: 'november-snow.mp3', title: 'November Snow', artist: 'cynicmusic', license: 'CC0' },
+  { file: 'midnight-cruiser.mp3', title: 'Midnight Cruiser', artist: 'Zane Little Music', license: 'CC0' },
+  { file: 'drive.mp3', title: 'Drive', artist: 'Zane Little Music', license: 'CC0' },
+  { file: 'mocha-frapp.mp3', title: 'Mocha Frapp', artist: 'Pro Sensory', license: 'CC0' },
+  { file: 'the-rush.mp3', title: 'The Rush', artist: 'tebruno99', license: 'CC0' },
+  { file: 'since-2am.mp3', title: 'Since 2 A.M.', artist: 'TAD', license: 'CC0' },
+  { file: 'happy-lofi-day.mp3', title: 'Happy Lofi Day', artist: 'Tarush Singhal', license: 'CC0' },
+];
 
 class Soundtrack {
   constructor() {
@@ -67,6 +79,18 @@ class Soundtrack {
     this._applyVolume();
     if (this.enabled) this.audio.play().catch(() => {});
     this._emit(true);
+  }
+
+  /** Bestimmten Song spielen (Musik-Popup), danach geht der Shuffle weiter */
+  play(i) {
+    if (!TRACKS[i]) return;
+    if (!this.enabled) settings.set('musicOn', true);
+    this.started = true;
+    if (!this.order.length) this._shuffle();
+    const at = this.order.indexOf(i);
+    if (at >= 0) { this.order.splice(at, 1); if (at <= this.index) this.index--; }
+    this.order.splice(this.index + 1, 0, i);
+    this.next();
   }
 
   /** M: Musik an/aus (wird gespeichert) */
