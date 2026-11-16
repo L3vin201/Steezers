@@ -3,7 +3,7 @@
 //
 // Weekly: Zeit bis zum Reset (Sonntag 20:00 Schweizer Zeit) und Gewinne.
 // Daily shop: Bild und Name des heutigen Top-Teils, Zeit bis zur neuen Auswahl.
-// Level: Steez-Stand. Drop in: wie viele Fahrer gerade online sind.
+// Level: Steez-Stand. Drop in: wie viele gerade fahren ("X riding now", auch für Gäste).
 // ==========================================================================
 
 import { auth } from './auth.js';
@@ -61,8 +61,9 @@ export function initHomeCards() {
       if (show) steez.querySelector('b').textContent = num(auth.steez);
     }
     if (online) {
-      const n = auth.signedIn && auth.online ? auth.online.size : 0;
-      online.hidden = n < 2;
+      // wie viele gerade fahren (auch für Gäste sichtbar)
+      const n = auth.ridingNow || 0;
+      online.hidden = n < 1;
       online.querySelector('b').textContent = String(n);
     }
   };
