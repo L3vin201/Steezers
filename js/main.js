@@ -30,6 +30,7 @@ import { initHomeCards } from './home-cards.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
+import { lodge } from './lodge.js';
 import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
@@ -957,6 +958,8 @@ async function boot() {
       } else if (remotes.list.size) remotes.clear();
       if (!game.replay.active) renderResults(dt);
       crewGame.tick();
+      // Lodge: beim Fahren oben rechts, im Pausenmenü oben links (Unterseiten der Pause: weg)
+      lodge.sync(menu.busy || game.replay.active ? '' : game.paused ? (menu.current === 'pause' ? 'pause' : '') : menu.inGame ? 'game' : '');
       focus = game.replay.active ? game.replay.focus : game.focus;
       fade = game.replay.active ? 0 : game.fade;
     } else {
@@ -972,6 +975,7 @@ async function boot() {
       if (accAvatar && menu.current === 'account' && auth.signedIn) accAvatar.render(dt);
       renderResults(dt);
       crewGame.tick();
+      lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy && !menu.introRunning ? 'home' : '');
       // Shop verlassen: Fahrer-Renderer freigeben (ältere Handys erlauben nur
       // wenige 3D-Ansichten gleichzeitig, sonst bleiben Seiten leer)
       if (shopAvatar && menu.current !== 'shop') {
@@ -1094,6 +1098,7 @@ async function boot() {
   };
   soundtrack.subscribe(() => showNow());
   initMusicUI();
+  lodge.init(menu);
   initSideMenu();
   initHomeCards();
   const kick = () => soundtrack.start();
