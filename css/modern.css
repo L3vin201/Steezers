@@ -31,6 +31,7 @@
    Schrift: kleine Texte ruhig (Inter), grosse Titel Anton kursiv
    -------------------------------------------------------------------------- */
 .ui .screen .mono:not(.card .mono):not(.hub-level .mono), .ui .screen .mono:not(.card .mono):not(.hub-level .mono) *,
+.ui .side .mono, .ui .side .mono *,
 .ui .lodge-wrap .mono, .ui .crew-panel .mono, .ui .confirm .mono {
   font-family: var(--m-text) !important; text-transform: none !important; letter-spacing: 0 !important;
 }
@@ -129,6 +130,43 @@
 /* Park-Färbung von Home bis ganz unten (die Leiste hat keinen Hintergrund mehr) */
 .ui.ui .screen--main::before { bottom: calc(-1 * var(--info-h, 56px)); }
 
+/* --------------------------------------------------------------------------
+   Einheitlich (Wunsch des Besitzers): Schatten NUR auf Knöpfen.
+   Flächen, Panels und Popups: volle Fläche, feiner Rand, kein Schatten.
+   -------------------------------------------------------------------------- */
+.ui.ui .sp__card, .ui.ui .sz-wallet, .ui.ui .crew-panel, .ui.ui .lodge, .ui.ui .side, .ui.ui .mus-panel,
+.ui.ui .pz__sheet, .ui.ui .pz__run, .ui.ui .rs__board, .ui.ui .rs__tricks, .ui.ui .invite, .ui.ui .cchat,
+.ui.ui .confirm .confirm__box, .ui.ui .screen--account .acc, .ui.ui .crewbar, .ui.ui .vs {
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.ui.ui .sp__card, .ui.ui .sz-wallet, .ui.ui .pz__run, .ui.ui .rs__tricks {
+  background: #10131b !important; border: 1px solid rgba(255, 255, 255, .08) !important; border-radius: var(--m-r) !important;
+}
+.ui.ui .side, .ui.ui .pz__sheet, .ui.ui .rs__board { background: #0e1118 !important; }
+
+/* Knöpfe in Menü, Pause und Zusammenfassung: wie die Home-Knöpfe */
+.ui.ui .pz__tile, .ui.ui .pz__leave, .ui.ui .side__tile, .ui.ui .rs__btn {
+  position: relative; isolation: isolate;
+  background: #141822 !important; border: var(--m-edge) !important; border-radius: var(--m-r) !important;
+  box-shadow: var(--m-hard-sm), var(--m-light) !important;
+  transition: transform .15s, box-shadow .15s !important;
+}
+.ui.ui .pz__resume, .ui.ui .rs__again {
+  background: #f4f2ee !important; color: #0d1016 !important; border: var(--m-edge) !important; border-radius: var(--m-r) !important;
+  box-shadow: var(--m-hard), inset 0 1px 0 #fff !important;
+}
+.ui.ui .pz__resume *, .ui.ui .rs__again * { color: #0d1016 !important; }
+.ui.ui .pz__tile:hover, .ui.ui .pz__leave:hover, .ui.ui .side__tile:hover, .ui.ui .rs__btn:hover,
+.ui.ui .pz__tile.is-focus, .ui.ui .side__tile.is-focus, .ui.ui .pz__resume:hover, .ui.ui .rs__again:hover { transform: translate(-1px, -2px); }
+.ui.ui .pz__tile:active, .ui.ui .pz__leave:active, .ui.ui .side__tile:active, .ui.ui .rs__btn:active,
+.ui.ui .pz__resume:active, .ui.ui .rs__again:active { transform: translate(3px, 4px); box-shadow: none !important; }
+.ui.ui .pz__leave, .ui.ui .rs__btn--leave { border-color: rgba(4, 6, 10, .9) !important; }
+.ui.ui .pz__tile b, .ui.ui .side__tile b, .ui.ui .rs__btn b, .ui.ui .pz__leave .row__label, .ui.ui .rs__again > span:first-of-type, .ui.ui .pz__resume > span {
+  font-family: var(--m-head) !important; font-style: italic !important; font-weight: 400 !important; text-transform: uppercase !important;
+}
+
+
 /* Grafik Low: kein Blur (schwache Geräte) */
 html.q-low .ui.ui .advent, html.q-low .ui.ui .hc,
 html.q-low .ui.ui .sp__tab, html.q-low .ui.ui .sp__card, html.q-low .ui.ui .sz-card, html.q-low .ui.ui .sz-set,
@@ -141,3 +179,24 @@ html.q-low .ui.ui .sz-wallet, html.q-low .ui.ui .dock { -webkit-backdrop-filter:
 }
 .ui.ui .avatar__plate { background: #141822 !important; }
 .ui.ui .hub-level__steez, .ui.ui .advent__icon { opacity: 1 !important; }
+
+/* --------------------------------------------------------------------------
+   Keine Schatten mehr (Wunsch des Besitzers): weder auf Knöpfen noch auf
+   Flächen, Popups, Leiste oder Text – überall im Menü. Das HUD bleibt.
+   -------------------------------------------------------------------------- */
+.ui.ui .screen, .ui.ui .screen *, .ui.ui .screen *::before, .ui.ui .screen *::after,
+.ui.ui .side, .ui.ui .side *, .ui.ui .dock, .ui.ui .dock *,
+.ui.ui .crew-btn, .ui.ui .crew-btn *, .ui.ui .crew-panel, .ui.ui .crew-panel *,
+.ui.ui .lodge-wrap, .ui.ui .lodge-wrap *, .ui.ui .lodge-wrap *::before, .ui.ui .mus-panel, .ui.ui .mus-panel *,
+.ui.ui .confirm, .ui.ui .confirm *, .ui.ui .invite, .ui.ui .invite *, .ui.ui .cg-pop, .ui.ui .cg-pop * {
+  box-shadow: none !important; text-shadow: none !important;
+}
+/* Seiten-Hintergrund bis unter die Leiste: die Leiste bekommt die gleiche Tönung wie die offene Seite */
+body.has-menu-bg .ui.ui:has(> .screen--sub:not([hidden]):not(.screen--pause):not(.screen--results):not(.screen--settings):not(.screen--controls)) .dock,
+body.has-menu-bg .ui.ui:has(> .screen--parks:not([hidden])) .dock, body.has-menu-bg .ui.ui:has(> .screen--news:not([hidden])) .dock,
+body.has-menu-bg .ui.ui:has(> .screen--boards:not([hidden])) .dock, body.has-menu-bg .ui.ui:has(> .screen--friends:not([hidden])) .dock,
+body.has-menu-bg .ui.ui:has(> .screen--party:not([hidden])) .dock, body.has-menu-bg .ui.ui:has(> .screen--builder:not([hidden])) .dock,
+body.has-menu-bg .ui.ui:has(> .screen--shop:not([hidden])) .dock { background: rgba(8, 14, 30, .42) !important; }
+body .ui.ui.ui:has(> [data-screen="settings"]:not([hidden])) .dock, body .ui.ui.ui:has(> [data-screen="controls"]:not([hidden])) .dock { background: #0b0e15 !important; }
+.ui.ui .hc:active, .ui.ui .pz__tile:active, .ui.ui .side__tile:active, .ui.ui .rs__btn:active,
+.ui.ui .pz__resume:active, .ui.ui .rs__again:active { transform: translateY(1px) !important; }
