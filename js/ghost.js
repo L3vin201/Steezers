@@ -21,6 +21,7 @@ import { settings } from './settings.js';
 import { party } from './party.js';
 import { auth } from './auth.js';
 import { LINE, heightAt } from './park.js';
+import { loadBest } from './tricks.js';
 
 const RATE = 15;                 // Bilder pro Sekunde
 const MAX_SEC = 240;             // länger wird nicht aufgenommen
@@ -198,6 +199,10 @@ class Ghost {
     if (!rec || rec.n < RATE * 3 || !lineId || !(score > 0)) return;
     const have = this.data && this.park === lineId ? this.data.head.score : await this._bestScore(lineId);
     if (score <= (have || 0)) return;
+    // Bestwert von früher (vor den Replays, ohne gespeichertes Replay): ein
+    // schlechterer Run wird nie zum Best-Run-Replay
+    const best = Math.max((auth.profile && auth.profile.bests && auth.profile.bests[lineId]) || 0, loadBest(lineId) || 0);
+    if (score < best) return;
     const head = { park: lineId, score, outfit: { ...outfit.ids }, at: Date.now(), name: auth.profile ? auth.profile.username : '' };
     const bytes = await encode(rec, head);
     // ab dem nächsten Run fährt der neue Bestwert mit
