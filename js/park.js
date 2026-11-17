@@ -16,6 +16,7 @@ import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
 import { buildHall } from './hall.js';
+import { buildCity } from './city.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -272,7 +273,7 @@ export function setLine(def) {
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
-    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null,
     corduroy: def.corduroy !== false,
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
@@ -547,6 +548,10 @@ export function heightAt(x, d) {
   for (const is of LINE.islands || []) {
     const dist = Math.hypot(u - is.x, d - is.d);
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
+  }
+  if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
+    // City Air: neben der Rampe die Strasse, LINE.city.drop Meter tiefer (Gerüst)
+    return base0 - (LINE.city.drop ?? 6) * smooth(0, 1.2, a);
   }
   if (a > 0 && LINE.hall) {
     // Skihalle: neben der Piste flacher Boden bis zur Wand (keine Hügel), weit
@@ -3551,6 +3556,7 @@ export function buildPark(scene, quality) {
   let trees = null;
   let lift = null;
   let hall = null;
+  let city = null;
   let q = quality;
   const park = {};
 
@@ -3605,12 +3611,15 @@ export function buildPark(scene, quality) {
     // Skihalle um die Piste (LINE.hall)
     hall = LINE.hall ? buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (hall) root.add(hall.group);
+    // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
+    city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (city) root.add(city.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
-    root.add(buildRocks(lift));
+    if (!LINE.city) root.add(buildRocks(lift));
     root.add(buildPoles(lift));
     if (LINE.laneSigns) root.add(buildLaneSigns(LINE.laneSigns));
     lampSpots = [];
@@ -3646,7 +3655,7 @@ export function buildPark(scene, quality) {
 
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0);
   Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

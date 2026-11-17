@@ -394,25 +394,27 @@ export const LINES = [
     ],
   },
   {
-    // Big Air (Plan des Besitzers): nur ein riesiger Kicker (XXXXXL), bei Tag.
-    // Start oben vom Turm, steiler Anlauf, Absprung ~10.5 m, lange steile
-    // Landung, Auslauf ins Ziel mit Tribüne, Lift direkt wieder hoch.
+    // City Air (Plan des Besitzers): City Big Air in einer modernen Schweizer
+    // Stadt, nachts mit hohen Flutlichtmasten. Nur ein XXXXXL-Kicker auf einem
+    // Stahlgerüst, Start vom Turm, lange Landung, Tribünen, Lift wieder hoch.
     id: 'bigair',
     num: '04',
-    name: 'Big Air',
-    mood: 'day',
-    style: 'Big air',
+    name: 'City Air',
+    mood: 'night',
+    style: 'City big air',
     level: 'Pro',
-    alt: 2720,
-    desc: 'One run, one jump: drop in from the start tower, hit the biggest kicker on the mountain and stomp it in front of the stands. Go big.',
+    alt: 1600,
+    desc: 'A big air in the middle of the city: drop in from the scaffold tower under the floodlights, hit the biggest kicker in Steezers and stomp it in front of the crowd. Go big.',
     width: 40,
     slope: 0.2,
     curve: [],
     sides: 'open',
+    treeDensity: 0.001,
     lift: -1,
     inrun: [12, 250, 0.55],
     finish: 560,
     end: 660,
+    city: { from: -60, to: 720, drop: 6 },
     features: [
       kicker('k1', '01', 'Big Air Kicker', 'TITAN', 310, 0),
     ],
