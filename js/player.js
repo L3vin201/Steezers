@@ -2791,7 +2791,12 @@ const GRABS_M = Object.fromEntries(Object.entries(GRABS).map(([k, g]) => [k, mir
 // Ellbogen, Stöcke
 // Eindrehen vor dem Pop: Schultern gegen die Drehrichtung (Vorzeichen der Torso-Drehung)
 const WIND_TWIST = 0.85;
-const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
+// Freestyle-Haltung (Wunsch des Besitzers: wie ein Freestyler, nicht wie ein
+// Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
+// Ellbogen leicht gebeugt, Stöcke nach hinten
+const RIDE_POSE = { lean: 0.34, sx: 0.28, sz: 0.34, el: 0.48, pole: -1.15 };
+// Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
+const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
@@ -4828,7 +4833,7 @@ export class Player {
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
       // angezeigte Kurvenlage geglättet: springt nie (z. B. bei der Landung)
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : 1)));
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : SKI_LEAN_VIS)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
@@ -4882,7 +4887,8 @@ export class Player {
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
-      target.crouch = Math.max(tuck ? 0.48 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
+      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
@@ -4985,19 +4991,20 @@ export class Player {
       // innen, Oberkörper und Kopf bleiben ruhiger (nicht wie ein Brett)
       // halber Abstand der Füsse (Hüftbreite + Spreizung)
       const footW = (this.rig.legs.R.hip.position.x - this.rig.legs.L.hip.position.x) / 2 + (this.rig.legLen || 0.88) * Math.sin(HIP_SPREAD);
-      target.legDiff = footW * Math.sin(leanL);
-      target.roll = -leanL * 0.42;
-      target.headRoll = -leanL * 0.38;
+      // Freestyle: wenig Angulation, Oberkörper ruhig und fast aufrecht, Kopf waagrecht
+      target.legDiff = footW * Math.sin(leanL * SKI_LEAN_VIS) * 0.8;
+      target.roll = -leanL * 0.2;
+      target.headRoll = -leanL * 0.32;
       // Einfedern in Mulden/Kicker-Radius, Strecken über Kuppen
       const load = THREE.MathUtils.clamp((this._load || 0) / TUNING.gravity, -0.6, 1.6);
-      target.crouch += load * (load > 0 ? 0.32 : 0.22);
+      target.crouch += load * (load > 0 ? 0.2 : 0.16);   // Freestyle: weniger tief einfedern
       target.lean += load * 0.08;
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
       // Schultern hängen der Drehung der Ski nach (Ober-/Unterkörper getrennt),
       // der Kopf schaut in die Kurve
       const yr = this._yawRate || 0;
-      target.twist += THREE.MathUtils.clamp(-yr * 0.2, -0.38, 0.38);
+      target.twist += THREE.MathUtils.clamp(-yr * 0.1, -0.24, 0.24);   // Freestyle: Schultern ruhiger, kaum Gegendrehung
       // Schnee-Vibration bei Tempo (sehr leicht, unregelmässig)
       const vib = Math.min(1, Math.max(0, this.speed - 4) / 14);
       if (vib > 0) {
