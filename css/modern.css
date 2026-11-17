@@ -354,3 +354,6 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 .lg-solo__title { font: italic 400 1.45rem/1 var(--m-head); text-transform: uppercase; }
 .lg-solo__hint { max-width: 250px; margin: 8px 0 16px; font: 500 12.5px/1.5 var(--m-text); color: rgba(255, 255, 255, .6); }
 .lg-solo__btns { display: flex; gap: 6px; align-self: stretch; }
+/* Hotfix: Lodge-Knopf ohne farbige Crew-Punkte, nur die Zahl für Neues – in Rot */
+.lodge-btn__dots { display: none !important; }
+.ui.ui .lodge-btn__n { background: #ff3b30 !important; color: #fff !important; }
