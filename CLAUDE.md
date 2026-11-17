@@ -72,6 +72,17 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
+## Neues Design (Wunsch des Besitzers, `css/modern.css`)
+
+- Gilt vor den älteren Regeln unten. Kleine Texte in **Inter** (Satzschreibung,
+  keine Mono-Grossbuchstaben), grosse Titel weiter **Anton kursiv**.
+- Knöpfe/Karten: dunkler Rand + harter Versatz-Schatten wie bisher, dazu
+  getöntes Glas, feine Körnung, Lichtkante oben, weicher (farbiger) Schatten,
+  Ecken ca. 10–12 px.
+- Home links: jede Karte hat ihre eigene Farbe (getöntes Glas, sparsame Verläufe
+  sind hier erlaubt). Dock: schwebende Leiste unten in der Mitte.
+- Lodge-Knopf weiss mit schwarzem Text und Schatten (kein Gelb).
+
 ## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
 
 - Neue Seiten, Karten, Popups usw. **immer im Design, das es schon gibt** –

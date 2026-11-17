@@ -5071,3 +5071,369 @@ body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14,
   .screen--account.is-pop.is-member .acc__stats dd { font-size: 1.15rem !important; }
   .screen--account.is-pop.is-member .acc__title { font-size: 1.6rem !important; }
 }
+
+/* ==========================================================================
+   Crew-Games (Score Battle): Einladung wie die Crew-Einladung, nur grösser;
+   Popups wie Bestätigen; Uhr + Countdown im Spiel (ohne backdrop-filter)
+   ========================================================================== */
+.crewbar__btns { display: flex; gap: 6px; }
+.crewbar__btns .crewbar__btn { flex: 1 1 0; min-width: 0; }
+
+.invite.cg-inv {
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  gap: 16px;
+  width: min(580px, calc(100vw - 2 * var(--gutter)));
+  padding: 18px 20px;
+  border-radius: 8px;
+  box-shadow: var(--pop-shadow) !important;
+  z-index: 45;
+}
+.cg-inv .cg-inv__av { width: 68px; height: 68px; border-radius: 8px; font-size: 1.7rem; font-style: italic; }
+.cg-inv .invite__eyebrow { font-size: 10px; }
+.cg-inv .cg-inv__text { font-size: 1.9rem; font-style: italic; white-space: normal; line-height: .95; }
+.cg-inv .cg-inv__meta { font-size: 11px; margin-top: 3px; }
+.cg-inv__count { align-self: flex-start; margin-top: 7px; padding: 3px 8px; border-radius: 4px; background: var(--signal); color: #111; font-size: 10px; font-weight: 600; letter-spacing: .04em; }
+.cg-inv__count:empty { display: none; }
+.cg-inv .invite__btns .chip { min-width: 112px; }
+.cg-inv kbd { margin-left: 6px; font-size: 9px; opacity: .55; }
+/* im Spiel: oben in der Mitte (unter der Uhr), mit Knöpfen */
+.invite.cg-inv.in-game {
+  left: 50%;
+  right: auto;
+  top: calc(var(--gutter) + 8px);
+  bottom: auto;
+  background: rgba(14, 17, 24, .92) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  transform: translateX(-50%);
+  animation: inviteDrop .35s var(--ease-out) both;
+}
+
+.cg-pop .cg-pop__box { width: min(520px, calc(100vw - 32px)); }
+.cg-set { display: grid; gap: 8px; margin-top: 18px; }
+.cg-set__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 6px; background: rgba(255, 255, 255, .04); }
+.cg-set__row > .mono { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.cg-set__row > b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.15rem; text-transform: uppercase; color: #fff; }
+.cg-set__durs { display: flex; gap: 6px; }
+.cg-dur { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 5px; background: transparent; color: #fff; font: 400 1rem/1 var(--f-display); font-style: italic; text-transform: uppercase; cursor: pointer; }
+.cg-dur:hover { border-color: #fff; }
+.cg-dur.is-on { background: #f4f2ee; border-color: #f4f2ee; color: #111; }
+
+.cg-res { margin: 18px 0 0; padding: 0; list-style: none; }
+.cg-res li { display: grid; grid-template-columns: 18px 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.cg-res li:first-child { border-top: 0; }
+.cg-res__rank { font-size: 11px; color: rgba(255, 255, 255, .45); }
+.cg-res .cg-res__av.fr-avatar { width: 32px; height: 32px; font-size: 1rem; }
+.cg-res__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-display); font-style: italic; font-size: 1.2rem; text-transform: uppercase; color: #fff; }
+.cg-res__name i { font-style: normal; font-size: 9px; color: rgba(255, 255, 255, .5); vertical-align: 3px; }
+.cg-res b { font-family: var(--f-display); font-weight: 400; font-size: 1.35rem; color: #fff; }
+.cg-res li.is-top { padding: 12px 4px; }
+.cg-res li.is-top .cg-res__rank { color: var(--signal); font-weight: 600; }
+.cg-res li.is-top .cg-res__name, .cg-res li.is-top b { font-size: 1.7rem; }
+.cg-res li.is-top b { color: var(--signal); }
+
+.cg-clock {
+  position: absolute;
+  left: 50%;
+  top: var(--gutter);
+  z-index: 6;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 16px 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  background: rgba(14, 17, 24, .86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .35);
+  color: #fff;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.cg-clock[hidden] { display: none; }
+.cg-clock__label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.cg-clock__time { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.9rem; line-height: 1; }
+.cg-clock__me { font-size: 11px; color: rgba(255, 255, 255, .8); }
+.cg-clock.is-hurry .cg-clock__time { color: #ff6b5a; }
+
+.cg-big {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  z-index: 7;
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: clamp(5rem, 14vw, 10rem);
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 6px 7px 0 rgba(4, 6, 10, .85);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cg-big[hidden] { display: none; }
+.cg-big.is-in { animation: cgPop .45s var(--ease-out) both; }
+.cg-big--small { top: 26%; font-size: clamp(3rem, 8vw, 5.5rem); }
+.cg-big--note { top: 22%; font-size: clamp(1.4rem, 3vw, 2.2rem); }
+@keyframes cgPop { from { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } }
+
+@media (max-width: 720px), (max-height: 500px) {
+  .invite.cg-inv { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }
+  .cg-inv .cg-inv__av { width: 44px; height: 44px; font-size: 1.1rem; }
+  .cg-inv .cg-inv__text { font-size: 1.2rem; }
+  .cg-inv .invite__btns .chip { min-width: 0; }
+  .cg-inv kbd { display: none; }
+  .cg-clock { padding: 5px 12px; gap: 8px; }
+  .cg-clock__time { font-size: 1.4rem; }
+}
+
+/* ==========================================================================
+   Crew-Karte mit Reitern: Crew · Chat · Feed · Board (gleiche Höhe, kein Springen)
+   ========================================================================== */
+.crewbar.is-live .crewbar__tabs { margin: 2px 0 8px; }
+.crewbar__tabs .seg__btn { position: relative; font-size: 11px; padding: 5px 2px; }
+.crewbar__tabs .crew-tabs__n[hidden] { display: none; }
+.crewbar__body { display: flex; flex-direction: column; height: 236px; min-height: 0; }
+.crewbar__body > .crewbar__list { flex: 1 1 auto; max-height: none; min-height: 0; margin-bottom: 8px; }
+.crewbar__body > .crewbar__btns { flex: none; }
+.crewbar__empty { margin: 6px 0; font-size: 10px; line-height: 1.5; letter-spacing: .03em; color: rgba(255, 255, 255, .55); list-style: none; }
+
+.crewbar__msgs, .crewbar__feed, .crewbar__rank {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+.crewbar__msgs { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.crewbar__msgs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; font-family: var(--f-text); font-size: 12.5px; line-height: 1.35; }
+.crewbar__msgs li b { grid-column: 1; font: 600 9.5px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.crewbar__msgs li.is-me b { color: #ffb02e; }
+.crewbar__msgs li span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.crewbar__msgs li time, .crewbar__feed li time { grid-column: 2; grid-row: 1; font-size: 9px; color: rgba(255, 255, 255, .38); }
+.crewbar__form { flex: none; }
+
+.crewbar__feed li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .07); font-family: var(--f-text); font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, .82); }
+.crewbar__feed li:first-child { border-top: 0; padding-top: 0; }
+.crewbar__feed li time { grid-column: 1; padding-top: 2px; }
+.crewbar__feed li b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: .95rem; text-transform: uppercase; color: #fff; }
+.crewbar__feed li.is-me b { color: #ffb02e; }
+
+.crewbar__bseg { display: flex; gap: 4px; margin-bottom: 8px; }
+.crewbar__bseg button { flex: 1; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 4px; background: transparent; color: rgba(255, 255, 255, .65); font: 600 9px/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.crewbar__bseg button::before { display: none !important; }
+.crewbar__bseg button.is-on { background: #f4f2ee; border-color: #f4f2ee; color: #111; }
+.crewbar__rank { display: flex; flex-direction: column; gap: 6px; }
+.crewbar__rank li { display: grid; grid-template-columns: 12px 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.crewbar__rk { font-size: 10px; color: rgba(255, 255, 255, .45); }
+.crewbar__rank strong { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.2rem; color: #fff; }
+.crewbar__rank li.is-top .crewbar__rk { color: var(--signal); font-weight: 600; }
+.crewbar__rank li.is-top strong { color: var(--signal); }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .crewbar__body { height: 132px; }
+  .crewbar__tabs .seg__btn { padding: 3px 2px; font-size: 10px; }
+}
+.crewbar__tabs.crew-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.crewbar__tabs .seg__btn { min-width: 0; gap: 4px; padding: 5px 2px !important; font-size: 10.5px !important; letter-spacing: .04em; }
+.crewbar__feed li b { margin-right: 3px; }
+
+/* ==========================================================================
+   Karte unten rechts (immer da): Crew-Bereiche + Musik-Streifen.
+   Bereiche wechseln über eine schmale Icon-Leiste am rechten Rand.
+   ========================================================================== */
+.sidecard {
+  display: flex; flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  background: #0e1118;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: #fff;
+  overflow: hidden;
+}
+.screen--main .showcase__side > .sidecard { width: auto; min-width: 0; margin: 0; }
+.sidecard > .crewbar {
+  width: auto !important; min-width: 0; margin: 0;
+  border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* in einer Crew: Inhalt links, Icon-Leiste rechts */
+.crewbar.is-live { display: grid; grid-template-columns: minmax(0, 1fr) 36px; grid-template-rows: auto minmax(0, 1fr); column-gap: 10px; padding-right: 8px; }
+.crewbar.is-live .crewbar__head { grid-column: 1; grid-row: 1; }
+.crewbar.is-live .crewbar__body { grid-column: 1; grid-row: 2; height: 228px; }
+.crewbar__rail {
+  grid-column: 2; grid-row: 1 / span 2;
+  display: flex; flex-direction: column; gap: 6px;
+  padding-left: 8px; margin: -2px 0;
+  border-left: 1px solid rgba(255, 255, 255, .08);
+}
+.crewbar__ico {
+  position: relative; display: grid; place-items: center;
+  width: 30px; height: 30px; padding: 0 !important;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: rgba(255, 255, 255, .55); cursor: pointer;
+  transition: color .12s, background .12s, border-color .12s, transform .12s;
+}
+.crewbar__ico::before { display: none !important; }
+.crewbar__ico svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.crewbar__ico:hover, .crewbar__ico:focus-visible { color: #fff; border-color: rgba(255, 255, 255, .25); outline: none; }
+.crewbar__ico.is-on { background: #f4f2ee; border: 2px solid rgba(4, 6, 10, .9); color: #111; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.crewbar__n { position: absolute; top: -5px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--signal); color: #111; font-size: 8.5px; font-weight: 600; line-height: 15px; text-align: center; }
+.crewbar__n[hidden] { display: none; }
+
+/* Musik-Streifen unten in der Karte */
+.mus-strip { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 10px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03); }
+.mus-strip[hidden] { display: none; }
+.mus-strip__now { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: #fff; text-align: left; cursor: pointer; }
+.mus-strip__now:hover, .mus-strip__now[aria-expanded="true"] { background: rgba(255, 255, 255, .07); }
+.mus-strip .np__eq { height: 12px; gap: 2px; flex: none; }
+.mus-strip .np__eq i { width: 3px; }
+.mus-strip.is-off .np__eq i { animation: none; background: #b9b4aa; }
+.mus-strip .mus-hud__meta b { font-size: .92rem; }
+.mus-strip__btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
+.mus-strip__btn:hover, .mus-strip__btn:focus-visible { border-color: #fff; outline: none; }
+.mus-strip__play { background: #f4f2ee; border: 2px solid rgba(4, 6, 10, .9); color: #111; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.mus-strip__btn svg { width: 15px; height: 15px; fill: currentColor; }
+/* Home: altes "Jetzt läuft"-Kärtchen nicht mehr nötig */
+.np { display: none !important; }
+.mus-panel.is-card { position: fixed; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .crewbar.is-live .crewbar__body { height: 124px; }
+  .crewbar__rail { gap: 3px; }
+  .crewbar__ico { width: 26px; height: 26px; }
+  .crewbar.is-live { grid-template-columns: minmax(0, 1fr) 32px; }
+  .mus-strip { padding: 4px 6px; }
+  .mus-strip__btn { width: 26px; height: 26px; }
+}
+.mus-strip .mus-hud__meta b, .mus-hud__meta b { padding-right: 3px; }
+/* Musik-Popup über der Karte: kompakt, so breit wie die Karte */
+.mus-panel.is-card.crew-panel { padding: 10px 12px 12px; }
+.mus-panel.is-card .mus__top { margin-bottom: 6px; }
+.mus-panel.is-card .mus__title { font-size: 1.1rem; }
+.mus-panel.is-card .mus__artist { font-size: 9px; }
+.mus-panel.is-card .mus__bar { margin: 9px 0 4px; height: 3px; }
+.mus-panel.is-card .mus__ctrl { margin-top: 8px; gap: 8px; }
+.mus-panel.is-card .mus__play { width: 34px; height: 34px; }
+.mus-panel.is-card .mus__next { width: 30px; height: 30px; }
+.mus-panel.is-card .mus__play svg { width: 16px; height: 16px; }
+.mus-panel.is-card .mus__next svg { width: 14px; height: 14px; }
+
+/* ==========================================================================
+   Lodge (lodge.js): kleiner Knopf oben rechts, Panel klappt darunter auf.
+   Home: links neben Friends. Beim Fahren: ganz oben rechts (Crew-Board und
+   HUD-Chat rutschen darunter). Warmer Akzent sparsam: Icon, aktiver Bereich,
+   Lichtkante oben, Musik-Balken.
+   ========================================================================== */
+:root { --lodge: #ffb02e; --lodge-ink: #1a1206; }
+.lodge-wrap[hidden] { display: none !important; }
+.lodge-btn {
+  position: fixed; z-index: 30;
+  top: clamp(16px, 3.2vh, 30px);
+  right: calc(var(--gutter) * 1.5 + 180px);
+  height: 50px; padding: 0 16px 0 13px;
+  display: flex; align-items: center; gap: 8px;
+  border: 0; border-radius: 8px;
+  background: #0e1118;
+  box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  color: #fff; cursor: pointer;
+  transition: transform .2s var(--ease-out), box-shadow .2s ease;
+}
+.lodge-btn:hover, .lodge-btn:focus-visible, .lodge-btn[aria-expanded="true"] { transform: translateY(-2px); box-shadow: var(--lift), 0 0 0 2px var(--lodge); outline: none; }
+.lodge-btn svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lodge-btn__ico { flex: none; width: 22px; height: 22px; color: var(--lodge); }
+.lodge-btn__label { font-family: var(--f-display); font-style: italic; font-size: 1.2rem; line-height: 1; text-transform: uppercase; padding-right: 2px; }
+.lodge-btn__status { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.lodge-btn__status:empty { display: none; }
+.lodge-btn__n { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--lodge); color: var(--lodge-ink); font-size: 10px; font-weight: 700; }
+.lodge-btn__n[hidden] { display: none; }
+.lodge-btn__chev { flex: none; width: 14px; height: 14px; margin-left: -2px; opacity: .55; transition: transform .2s; }
+.lodge-btn[aria-expanded="true"] .lodge-btn__chev { transform: rotate(180deg); }
+
+.lodge {
+  position: fixed; z-index: 30;
+  top: calc(clamp(16px, 3.2vh, 30px) + 60px);
+  right: calc(var(--gutter) * 1.5 + 180px);
+  width: min(340px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 120px);
+  overflow: hidden;
+  border: 1px solid var(--pop-line); border-radius: 8px;
+  background: var(--pop-bg, #0e1118);
+  box-shadow: var(--pop-shadow), inset 0 3px 0 var(--lodge);
+  color: #fff;
+}
+.lodge[hidden] { display: none; }
+.lodge.is-in { animation: crewPanelIn .22s var(--ease-out) both; }
+.lodge .sidecard { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.lodge .crewbar { padding-top: 12px; }
+/* Akzente */
+.lodge .crewbar__ico.is-on { background: var(--lodge); color: var(--lodge-ink); }
+.lodge .crewbar__n { background: var(--lodge); color: var(--lodge-ink); }
+.lodge .crewbar__rank li.is-top .crewbar__rk, .lodge .crewbar__rank li.is-top strong { color: var(--lodge); }
+.lodge .crewbar__msgs li.is-me b, .lodge .crewbar__feed li.is-me b { color: var(--lodge); }
+.lodge .mus-strip .np__eq i { background: var(--lodge); }
+.lodge .mus-strip.is-off .np__eq i { background: #b9b4aa; }
+.lodge .mus-strip { background: rgba(255, 176, 46, .06); border-top-color: rgba(255, 176, 46, .18); }
+
+/* beim Fahren: ganz oben rechts, kleiner, ohne Blur; Board + Chat darunter */
+.lodge-wrap.in-game .lodge-btn { top: var(--gutter); right: var(--gutter); height: 40px; padding: 0 12px 0 10px; }
+.lodge-wrap.in-game .lodge-btn__ico { width: 19px; height: 19px; }
+.lodge-wrap.in-game .lodge-btn__label { font-size: 1rem; }
+.lodge-wrap.in-game .lodge { top: calc(var(--gutter) + 48px); right: var(--gutter); width: min(310px, calc(100vw - 2 * var(--gutter))); }
+.lodge-wrap.in-game [data-action="cr-invite"] { display: none; }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party.pboard { top: calc(var(--gutter) + 52px); }
+body:has(.lodge-wrap.in-game:not([hidden])) .cchat--hud { top: calc(var(--gutter) + 52px + 210px); }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { top: calc(var(--gutter) + 52px); }
+/* Lodge offen beim Fahren: Board + Chat rechts ausblenden (liegen darunter) */
+body:has(.lodge-wrap.in-game .lodge:not([hidden])) #hud-party,
+body:has(.lodge-wrap.in-game .lodge:not([hidden])) .cchat--hud { visibility: hidden; }
+
+@media (max-width: 760px) {
+  .lodge-btn { right: calc(var(--gutter) + 148px); height: 40px; width: 40px; padding: 0; justify-content: center; }
+  .lodge-btn__label, .lodge-btn__status, .lodge-btn__chev { display: none; }
+  .lodge-btn__n { position: absolute; top: -5px; right: -5px; }
+  .lodge { top: 56px; right: var(--gutter); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .lodge-btn { top: 8px; right: 202px; height: 40px; }
+  .lodge { top: 54px; right: 12px; max-height: calc(100dvh - 62px); overflow-y: auto; }
+  .lodge-wrap.in-game .lodge-btn { top: 8px; right: 12px; }
+  .lodge-wrap.in-game .lodge { top: 54px; right: 12px; }
+}
+.lodge-wrap { pointer-events: auto; }
+.lodge-wrap .lodge-btn, .lodge-wrap .lodge { pointer-events: auto; }
+/* Pausenmenü: Lodge oben links */
+.lodge-wrap.in-pause .lodge-btn { top: var(--gutter); right: auto; left: var(--gutter); }
+.lodge-wrap.in-pause .lodge { top: calc(var(--gutter) + 60px); right: auto; left: var(--gutter); }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .lodge-wrap.in-pause .lodge-btn { top: 8px; left: 12px; right: auto; }
+  .lodge-wrap.in-pause .lodge { top: 54px; left: 12px; right: auto; }
+}
+/* Knöpfe im Lodge-Panel (liegt ausserhalb der Seiten): Haus-Knöpfe */
+.lodge .crewbar__btn {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 34px; padding: 0 12px !important;
+  border: 2px solid rgba(255, 255, 255, .28) !important; border-radius: 6px !important;
+  background: transparent !important; color: #fff !important; box-shadow: none !important;
+  font: 400 1rem/1 var(--f-display) !important; font-style: italic !important; letter-spacing: .02em; text-transform: uppercase;
+  cursor: pointer;
+}
+.lodge .crewbar__btn::before { display: none !important; }
+.lodge .crewbar__btn:hover, .lodge .crewbar__btn:focus-visible { border-color: #fff !important; outline: none; }
+.lodge .crewbar__btn.chip--ok { background: #f4f2ee !important; color: #111 !important; border-color: rgba(4, 6, 10, .9) !important; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9) !important; }
+.lodge-wrap.in-pause [data-action="cr-invite"] { display: none; }
+/* Lodge in Weiss (Wunsch des Besitzers): Knopf weiss mit schwarzem Versatz-Schatten und Text */
+:root { --lodge: #f4f2ee; --lodge-ink: #111; }
+.lodge-btn {
+  background: #f4f2ee; color: #111;
+  border: 2px solid rgba(4, 6, 10, .9);
+  box-shadow: 3px 4px 0 rgba(4, 6, 10, .9);
+}
+.lodge-btn:hover, .lodge-btn:focus-visible, .lodge-btn[aria-expanded="true"] { transform: translate(-1px, -1px); box-shadow: 4px 5px 0 rgba(4, 6, 10, .9), 0 0 0 2px #fff; }
+.lodge-btn:active { transform: translate(3px, 4px); box-shadow: none; }
+.lodge-btn__ico { color: #111; }
+.lodge-btn__status { color: rgba(17, 17, 17, .6); }
+.lodge-btn__chev { opacity: .7; }
+.lodge-btn__n { background: #111; color: #fff; }
+.crew-panel.lodge, .lodge { box-shadow: var(--pop-shadow); }
+.lodge .mus-strip { background: rgba(255, 255, 255, .03); border-top-color: rgba(255, 255, 255, .1); }
+.lodge .crewbar__ico.is-on { border-color: rgba(4, 6, 10, .9); box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.lodge .crewbar__n { background: #f4f2ee; color: #111; }
+.lodge .crewbar__msgs li.is-me b, .lodge .crewbar__feed li.is-me b { color: #fff; }
+.lodge .crewbar__rank li.is-top .crewbar__rk, .lodge .crewbar__rank li.is-top strong { color: #fff; }

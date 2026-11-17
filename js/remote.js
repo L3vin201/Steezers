@@ -345,6 +345,24 @@ export class PartyBoard {
   render() {
     const el = this.el;
     if (!el) return;
+    // Crew-Game (Score Battle): Live-Rangliste statt bester Run
+    const b = party.active && party.battle;
+    if (b && b.show) {
+      el.hidden = false;
+      const key = JSON.stringify(['cg', b.rows.map((r) => [r.id, r.name, r.s, r.outfit])]);
+      if (key === this._key) return;
+      this._key = key;
+      el.innerHTML = `
+        <div class="pboard__head mono"><span>${esc(b.title)}</span><span>Points</span></div>
+        <ol class="pboard__list mono">${b.rows.map((m, i) => `
+          <li class="${m.id === party.myId ? 'is-me' : ''} is-riding">
+            <span class="pboard__rank">${i + 1}</span>
+            <span class="fr-avatar pboard__av" data-outfit="${esc(JSON.stringify(m.outfit || {}))}">${esc((m.name || '?')[0])}</span>
+            <span class="pboard__name">${esc(m.name)}${m.id === party.myId ? '<i>you</i>' : ''}</span>
+            <b>${num(m.s)}</b>
+          </li>`).join('')}</ol>`;
+      return;
+    }
     if (!party.active || !this.isPartyRide()) { el.hidden = true; this._key = ''; return; }
     el.hidden = false;
     // nur die Crew-Mitglieder, die gerade im gleichen Park fahren
