@@ -489,6 +489,7 @@ export class Menu {
     }
     if (action === 'lk-redeem') {
       audio.play('tick');
+      if (this.needLogin()) return;
       this._lockerRedeemToggle();
       return;
     }
@@ -568,15 +569,7 @@ export class Menu {
         break;
       case 'builder':
         // Parks bauen nur mit Konto (Parks gehören dir und lassen sich teilen)
-        if (!auth.signedIn) {
-          this.confirm('Sign in to build parks', {
-            sub: auth.configured ? 'Your parks are saved to your account and you can share them with everyone.' : 'Accounts are switching on soon.',
-            ok: auth.configured ? 'Sign in' : 'OK',
-          }).then((yes) => {
-            if (yes && auth.configured) { this._setAccMode('signin'); this.openTab('account'); }
-          });
-          break;
-        }
+        if (this.needLogin()) break;
         this.open('builder');
         break;
       case 'community':
@@ -1170,6 +1163,18 @@ export class Menu {
     audio.play('confirm');
     if (restart && this.opts.onRestart) this.opts.onRestart();
     if (this.opts.onResume) this.opts.onResume();
+  }
+
+  /**
+   * Braucht ein Konto (Wunsch des Besitzers): Gast kommt direkt auf die
+   * Anmelde-Seite statt auf einen Hinweis. Rückgabe true = umgeleitet.
+   */
+  needLogin() {
+    if (auth.signedIn) return false;
+    if (!auth.configured) { this.confirm('Accounts are switching on soon', { ok: 'OK', no: 'Close' }); return true; }
+    if (this.friendsView && this.friendsView.isOpen) this.friendsView.close();
+    this.openTab('account');
+    return true;
   }
 
   /** Aus dem Spiel (bzw. der Pause) zurück ins Hauptmenü */
