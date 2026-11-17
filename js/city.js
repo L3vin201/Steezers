@@ -108,6 +108,29 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     crowd: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     led: new THREE.MeshStandardMaterial({ color: 0x0b0d12, emissive: 0x9fb8ff, emissiveIntensity: 1.6 }),
   };
+  // Banden: weiss mit schwarzer Schrift, abwechselnd schwarz mit weisser
+  const bandTex = (bg, fg) => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 96);
+    g.fillStyle = fg; g.font = 'italic 900 58px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('STEEZERS', 256, 52);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  };
+  M.bandW = new THREE.MeshStandardMaterial({ map: bandTex('#f4f2ee', '#111111'), roughness: 0.6, emissive: 0x333333 });
+  M.bandB = new THREE.MeshStandardMaterial({ map: bandTex('#121418', '#f4f2ee'), roughness: 0.6, emissive: 0x222222 });
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,248,230,1)'); gr.addColorStop(0.25, 'rgba(255,240,210,.35)'); gr.addColorStop(1, 'rgba(255,235,200,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 });
+  const spots = [];
+
   FACADES.forEach((col, i) => {
     const [t, te] = facadeTextures(col, 100 + i);
     M[`fac${i}`] = new THREE.MeshStandardMaterial({ map: t, emissiveMap: te, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.85 });
@@ -138,7 +161,7 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   // --- Gerüst an beiden Rampenrändern (Stützen, Riegel, Banner) --------------
   const BAY = 3;
   const lip = (LINE.features.find((f) => f.type === 'kicker') || {}).lip ?? 0;
-  for (let d = Math.max(from, 4); d < Math.min(to, LINE.finish - 4); d += BAY) {
+  for (let d = Math.max(from, 4); d < Math.min(to, LINE.end - 2); d += BAY) {
     for (const s of [-1, 1]) {
       const half = halfAt(d);
       const x = centerX(d) + s * (half + 0.25);
@@ -147,7 +170,9 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       const H = Math.max(0.5, top - bot);
       box('steel', 0.18, H + 1.2, 0.18, x, bot + (H + 1.2) / 2, -d);              // Stütze (bis Geländer)
       for (let y = bot + 2; y < top - 0.4; y += 2.2) box('steel', 0.08, 0.08, BAY, x, y, -(d + BAY / 2)); // Riegel
-      box('steel', 0.06, 0.06, BAY, x, top + 1.1, -(d + BAY / 2));                // Geländer
+      // feste Banden oben am Rand (abwechselnd weiss / schwarz)
+      const bx = centerX(d + BAY / 2) + s * (half - 0.05);
+      box(Math.round(d / BAY) % 2 ? 'bandW' : 'bandB', 0.12, 1.1, BAY - 0.04, bx, heightAt(bx - s * 0.3, d + BAY / 2) + 0.55, -(d + BAY / 2));
       // Banner (Steezers schwarz/weiss) an jedem zweiten Feld
       if (Math.round(d / BAY) % 2 === 0 && H > 1.6) {
         const bh = Math.min(2.2, H - 0.8);
@@ -172,9 +197,9 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
 
   // --- Flutlichtmasten an der Rampe (hoch, Licht auf die Rampe) --------------
   const MAST = 30;
-  for (let d = 10; d < LINE.finish - 10; d += 42) {
+  for (let d = 6; d < LINE.end - 10; d += 30) {
     for (const s of [-1, 1]) {
-      if (s === side && d > LINE.finish - 120) continue;  // Lift unten frei
+      if (s === side && d > LINE.finish - 40) continue;  // Lift unten frei
       const half = halfAt(d);
       const u = s * (half + 9);
       const x = centerX(d) + u;
@@ -193,6 +218,15 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       head.position.set(x, y0 + MAST + 1, -d);
       head.lookAt(centerX(d + 20), baseHeight(d + 20), -(d + 20));
       group.add(head);
+      const glow = new THREE.Sprite(glowMat);
+      glow.position.copy(head.position);
+      glow.scale.set(5, 5, 1);
+      group.add(glow);
+      // Lichtkegel auf der Rampe (Shader im Gelände, wie bei den Laternen)
+      for (const k of [8, 20]) {
+        const sx = centerX(d + k) + s * halfAt(d + k) * 0.3;
+        spots.push(new THREE.Vector3(sx, heightAt(sx, d + k), -(d + k)));
+      }
     }
   }
 
@@ -217,13 +251,47 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       }
     }
   }
+  // Viele Zuschauer im Ziel: Streifen am Rand (nicht Lift-Seite) und quer hinten
+  {
+    const s = -side;
+    for (let d = LINE.finish - 15; d < LINE.end - 4; d += 0.9) {
+      const half = halfAt(d);
+      for (let a = half - 6; a < half - 0.6; a += 0.75) {
+        if (r() < 0.2) continue;
+        const x = centerX(d) + s * a + (r() - 0.5) * 0.3;
+        crowd.push([x, heightAt(x, d) + 0.85, -d, COLS[Math.floor(r() * COLS.length)], 1.7]);
+      }
+    }
+    // innere Bande vor den Zuschauern
+    for (let d = LINE.finish - 15; d < LINE.end - 4; d += BAY) {
+      const bx = centerX(d + BAY / 2) + s * (halfAt(d) - 6.4);
+      box(Math.round(d / BAY) % 2 ? 'bandB' : 'bandW', 0.12, 1.1, BAY - 0.04, bx, heightAt(bx, d + BAY / 2) + 0.55, -(d + BAY / 2));
+    }
+    // hinten quer (Lift-Station links frei lassen)
+    for (let d = LINE.end - 7; d < LINE.end - 1; d += 0.9) {
+      const half = halfAt(d);
+      for (let u = -2; u < half - 0.6; u += 0.75) {
+        if (r() < 0.2) continue;
+        const x = centerX(d) + s * u;
+        crowd.push([x, heightAt(x, d) + 0.85, -d, COLS[Math.floor(r() * COLS.length)], 1.7]);
+      }
+    }
+    for (let u = -2; u < halfAt(LINE.end - 8) - 6.4; u += BAY) {
+      const d = LINE.end - 8;
+      box('bandW', BAY - 0.04, 1.1, 0.12, centerX(d) + s * (u + BAY / 2), heightAt(centerX(d) + s * u, d) + 0.55, -d);
+    }
+  }
   if (crowd.length) {
     const g = new THREE.BoxGeometry(0.45, 0.9, 0.35);
     const mesh = new THREE.InstancedMesh(g, M.crowd, crowd.length);
     const m = new THREE.Matrix4();
     const col = new THREE.Color();
-    crowd.forEach(([x, y, z, c], i) => {
-      m.makeTranslation(x, y, z);
+    const sc = new THREE.Vector3();
+    const qq = new THREE.Quaternion();
+    const pp = new THREE.Vector3();
+    crowd.forEach(([x, y, z, c, hgt], i) => {
+      sc.set(1, (hgt || 0.9) / 0.9, 1);
+      m.compose(pp.set(x, y, z), qq, sc);
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, col.setHex(c));
     });
@@ -286,10 +354,11 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   /** Fahrer am Gerüstrand: bleibt auf der Rampe (fällt nicht auf die Strasse) */
   function collide(pos, vel) {
     const d = -pos.z;
-    if (d < Math.max(from, 4) || d > LINE.finish - 4) return 0;
+    if (d < Math.max(from, 4) || d > LINE.end) return 0;
     const u = pos.x - centerX(d);
     const s = Math.sign(u) || 1;
-    const lim = halfAt(d) - 0.5;
+    // im Ziel: auf der Zuschauer-Seite schon vor der inneren Bande
+    const lim = halfAt(d) - (d > LINE.finish - 15 && s === -side ? 6.9 : 0.5);
     if (Math.abs(u) <= lim) return 0;
     pos.x = centerX(d) + s * lim;
     const vn = vel.x * s;
@@ -297,5 +366,5 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     return 0;
   }
 
-  return { group, collide };
+  return { group, collide, spots };
 }

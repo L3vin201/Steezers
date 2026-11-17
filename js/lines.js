@@ -120,7 +120,7 @@ export const K = {
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
   // Big Air (Park 04): XXXXXL – gleiche Kicker-Form, nur grösser (Absprung ~10.5 m)
-  TITAN: { height: 10.5, length: 26, width: 24, landing: 200, speed: 24, landSlope: 0.76, knuckle: 9, curve: 1.45, maxSpeed: 26 },
+  TITAN: { height: 10.5, length: 26, width: 24, landing: 160, speed: 24, landSlope: 0.76, knuckle: 9, curve: 1.45, maxSpeed: 26 },
 };
 export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -412,9 +412,11 @@ export const LINES = [
     treeDensity: 0.001,
     lift: -1,
     inrun: [12, 250, 0.55],
-    finish: 560,
-    end: 660,
-    city: { from: -60, to: 720, drop: 6 },
+    finish: 490,
+    end: 570,
+    city: { from: -60, to: 640, drop: 6 },
+    noArch: true,          // kein Zielbogen, dafür Zuschauer
+    lampStrength: 0.5,     // helles Flutlicht auf der Rampe
     features: [
       kicker('k1', '01', 'Big Air Kicker', 'TITAN', 310, 0),
     ],

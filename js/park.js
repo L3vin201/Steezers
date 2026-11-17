@@ -273,7 +273,7 @@ export function setLine(def) {
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
-    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
@@ -3527,7 +3527,7 @@ const POOL_R2 = 520;          // Grösse eines Lichtkegels (wie im Shader)
 /** Nächste Lichtkegel zur Kamera in die Uniforms (weich ein- und ausgeblendet) */
 function updateLampPools(cam) {
   if (!lampSpots.length || !cam) return;
-  const strength = MOODS[LINE.mood].sky.moon ? 0.2 : 0.16;
+  const strength = LINE.lampStrength ?? (MOODS[LINE.mood].sky.moon ? 0.2 : 0.16);
   const sorted = lampSpots
     .map((p) => ({ p, d: Math.sqrt((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2) }))
     .sort((a, b) => a.d - b.d);
@@ -3620,10 +3620,12 @@ export function buildPark(scene, quality) {
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
     if (!LINE.city) root.add(buildRocks(lift));
-    root.add(buildPoles(lift));
+    if (!LINE.city) root.add(buildPoles(lift));
     if (LINE.laneSigns) root.add(buildLaneSigns(LINE.laneSigns));
     lampSpots = [];
-    if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
+    if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
+    // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
+    if (city) lampSpots = city.spots;
     lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
     lampLight.intensity = 0;
     if (MOODS[LINE.mood].lamps) root.add(lampLight);
