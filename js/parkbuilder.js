@@ -238,12 +238,36 @@ export function cleanSpec(raw) {
 // Eigene Parks lokal speichern
 // --------------------------------------------------------------------------
 
-const MY_KEY = 'steezers.myparks.v1';
+// Eigene Parks pro Konto im Browser (mehrere Konten auf einem Gerät mischen
+// sich nicht). Ohne Konto bzw. alte Einträge: Schlüssel ohne Konto-ID.
+const MY_BASE = 'steezers.myparks.v1';
+let owner = null;
+const myKey = () => (owner ? `${MY_BASE}.${owner}` : MY_BASE);
+
+/**
+ * Konto für die eigenen Parks setzen (beim Öffnen des Builders). Parks unter
+ * dem alten Schlüssel ohne Konto (vor diesem Update gebaut) übernimmt das
+ * erste Konto, das den Builder öffnet.
+ */
+export function setParksOwner(uid) {
+  owner = uid || null;
+  if (!owner) return;
+  try {
+    const legacy = localStorage.getItem(MY_BASE);
+    if (legacy) {
+      const mineNow = JSON.parse(localStorage.getItem(myKey()) || '[]');
+      const old = JSON.parse(legacy);
+      const ids = new Set(mineNow.map((p) => p.id));
+      localStorage.setItem(myKey(), JSON.stringify([...mineNow, ...(Array.isArray(old) ? old : []).filter((p) => p && !ids.has(p.id))].slice(0, 30)));
+      localStorage.removeItem(MY_BASE);
+    }
+  } catch (err) { /* privat / voll */ }
+}
 const SEL_KEY = 'steezers.customline.v1';
 
 export function loadMyParks() {
   try {
-    const list = JSON.parse(localStorage.getItem(MY_KEY) || '[]');
+    const list = JSON.parse(localStorage.getItem(myKey()) || '[]');
     return Array.isArray(list) ? list.map(cleanSpec).filter(Boolean) : [];
   } catch (err) {
     return [];
@@ -257,7 +281,7 @@ export function saveMyPark(spec, { touch = true } = {}) {
   const list = loadMyParks().filter((p) => p.id !== spec.id);
   list.unshift(spec);
   list.sort((a, b) => (b.at || 0) - (a.at || 0));
-  try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0, MY_MAX))); } catch (err) { /* nur diese Sitzung */ }
+  try { localStorage.setItem(myKey(), JSON.stringify(list.slice(0, MY_MAX))); } catch (err) { /* nur diese Sitzung */ }
 }
 
 /** Liste aus dem Backend mit der lokalen zusammenführen (neuere Fassung gewinnt) */
@@ -270,13 +294,13 @@ export function mergeMyParks(remote) {
     if (!l || (c.at || 0) > (l.at || 0)) map.set(c.id, c);
   }
   const list = [...map.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, MY_MAX);
-  try { localStorage.setItem(MY_KEY, JSON.stringify(list)); } catch (err) { /* */ }
+  try { localStorage.setItem(myKey(), JSON.stringify(list)); } catch (err) { /* */ }
   return list;
 }
 
 export function deleteMyPark(id) {
   const list = loadMyParks().filter((p) => p.id !== id);
-  try { localStorage.setItem(MY_KEY, JSON.stringify(list)); } catch (err) { /* */ }
+  try { localStorage.setItem(myKey(), JSON.stringify(list)); } catch (err) { /* */ }
 }
 
 /** Gewählten eigenen / Community-Park merken (damit er nach dem Neuladen noch da ist) */
