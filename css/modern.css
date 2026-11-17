@@ -14,7 +14,7 @@
 
 :root {
   --m-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --m-head: 'Anton', Impact, sans-serif;
+  --m-head: 'Knewave', 'Anton', Impact, sans-serif;   /* Handschrift-Pinsel (Wunsch des Besitzers) */
   --m-line: rgba(255, 255, 255, .08);
   --m-surface: #141822;          /* nichts durchsichtig (Wunsch des Besitzers) */
   --m-surface-strong: #0e1118;
@@ -357,3 +357,56 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 /* Hotfix: Lodge-Knopf ohne farbige Crew-Punkte, nur die Zahl für Neues – in Rot */
 .lodge-btn__dots { display: none !important; }
 .ui.ui .lodge-btn__n { background: #ff3b30 !important; color: #fff !important; }
+
+/* ==========================================================================
+   Schrift Knewave (Wunsch des Besitzers): alle grossen Titel, Knöpfe und die
+   Leiste unten im Menü. Das HUD beim Fahren bleibt bei Anton.
+   Knewave ist von sich aus schräg → kein künstliches Kursiv dazu.
+   ========================================================================== */
+.ui { --f-display: 'Knewave', 'Anton', Impact, sans-serif; font-synthesis: none; }
+.ui .hud, #hud { --f-display: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-synthesis: weight style; }
+.ui .hud *, #hud * { --m-head: 'Anton', Impact, sans-serif; }
+
+/* ==========================================================================
+   Locker neu (Wunsch des Besitzers): keine Box, keine Tabs. Links Rider + Gear
+   als Kacheln (3 pro Reihe), daneben die Farben/Stile des gewählten Teils,
+   der Fahrer rechts. Mehr Platz, alles auf einen Blick.
+   ========================================================================== */
+@media (min-width: 761px) and (min-height: 501px) {
+  .ui.ui .panel--locker {
+    width: min(560px, 44vw) !important; background: none !important; border: 0 !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  .ui.ui .panel--locker > .panel__foot { display: none; }
+  .ui.ui .locker-stage { left: min(560px, 44vw); }
+  .ui.ui .panel--locker .lk { padding: 4px 6px 8px 2px; max-height: calc(100dvh - 200px); overflow-y: auto; scrollbar-width: thin; }
+}
+.ui.ui .lk__actions.is-off, .ui.ui #lk-redeem.is-off { display: none !important; }
+.ui.ui .lk__home { display: flex; flex-direction: column; gap: 10px; }
+.ui.ui .lk__head { margin: 6px 0 0; }
+.ui.ui .lk__sec { font: 400 1.9rem/1 var(--m-head) !important; color: #fff; }
+.ui.ui .lk__grid--3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ui.ui .lk-card { border: 2px solid rgba(4, 6, 10, .9) !important; border-radius: 12px !important; background: #151925 !important; }
+.ui.ui .lk-card.is-active { border-color: #fff !important; background: #1b2030 !important; }
+.ui.ui .lk-card__label { font: 600 10.5px/1.2 var(--m-text) !important; text-transform: uppercase !important; letter-spacing: .06em !important; color: rgba(255, 255, 255, .55) !important; }
+.ui.ui .lk-card__name { font: 400 1.05rem/1.05 var(--m-head) !important; color: #fff; }
+.lk__gear { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lk-gear {
+  height: 48px; padding: 0 !important; border: 2px solid rgba(255, 255, 255, .22); border-radius: 12px; background: #10131b;
+  color: #fff; font: 400 1.3rem/1 var(--m-head); text-transform: uppercase; cursor: pointer;
+}
+.lk-gear::before { display: none !important; }
+.lk-gear:hover, .lk-gear:focus-visible { border-color: #fff; outline: none; }
+.lk-gear.is-on { background: #f4f2ee; color: #111; border-color: rgba(4, 6, 10, .9); }
+/* Farben/Stile rechts daneben: ohne Box, Titel gross */
+.ui.ui .lk__edit { background: none !important; border: 0 !important; }
+.ui.ui .lk__edit .lk__edit-head .lk-back {
+  display: inline-flex !important; align-items: center; height: 34px; padding: 0 14px !important; margin-bottom: 10px; border: 2px solid rgba(4, 6, 10, .9);
+  border-radius: 10px; background: #f4f2ee; color: #111; font: 400 1rem/1 var(--m-head) !important; text-transform: uppercase; cursor: pointer;
+}
+.ui.ui .lk__edit-head { display: flex; flex-direction: column; align-items: flex-start; }
+.ui.ui .lk__edit-name { font: 400 1.9rem/1 var(--m-head) !important; }
+.lk-gear { display: flex; align-items: center; justify-content: center; text-align: center; }
+.ui.ui .screen--locker::before { display: none !important; }
+.ui.ui .locker-stage__hint { left: 50%; bottom: 74px; }
+.ui.ui .lk__home[hidden], .ui.ui .lk__edit[hidden] { display: none !important; }
