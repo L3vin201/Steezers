@@ -1,22 +1,23 @@
 Prompt für die Pistenkarte (ChatGPT, Bild assets/parks/map.jpg).
-Neuer Park: diesen Prompt nehmen und den Park als weiteren Punkt beschreiben,
-dann in js/parkmap.js seine Lage eintragen.
+Neuer Park: diesen Prompt nehmen und den Park als weiteren Bereich beschreiben,
+dann in js/parkmap.js seine Lage eintragen (und ?v= beim Bild hochzählen).
 
-Create a wide 16:9 illustrated ski resort trail map (piste map) for a full-screen video game menu background.
+Create a wide 16:9 illustrated map of a fictional ski mountain, used as a full-screen background in a video game menu where you pick a park.
 
 STYLE
-- Like a high-quality painted Alpine trail map poster (the classic hand-painted resort maps): realistic mountain shapes, believable snow, forests and shadows, painted look – not cartoony, not 3D render, not photo.
-- Calm winter colours: white snow, soft blue-grey shadows, dark green-brown forests, warm late-afternoon light from the right.
-- Clean: big calm snow surfaces, little detail, nothing cluttered.
+- Bold graphic screen-print / risograph poster look: flat shapes, clean hand-cut edges, a limited palette of 5–6 colours, visible fine paper grain and slight print misregistration.
+- Stylised and playful, NOT realistic, NOT a 3D render, NOT a photo – but also not cartoony or childish. Think of a skate/snowboard brand poster made by a human illustrator.
+- No glossy gradients, no glow effects, no lens flares, no tiny meaningless details, no fantasy elements. Every object is simple and readable from far away.
+- Colours: deep night-blue sky and shadows, off-white snow, one warm accent (orange) and one cool accent (bright blue), dark pine green. Blue hour: the sky is dark, lights in the city and the hall are warm.
 - ABSOLUTELY NO TEXT: no letters, numbers, labels, signs, logos, legend or frame.
 
 SCENE
-- Bird's-eye oblique view of one big snowy mountain with peaks behind it, a small village at the bottom.
-- Three areas on the mountain, far apart from each other, each only HINTED at – no detailed parks, no many small objects. Think of how real trail maps show a terrain park: a few small, simple white shapes on a slope.
-
-1. LEFT: a ski run cutting through a dense forest of bare deciduous trees. On the run only 2–3 small, simple snow jumps, seen from far away.
-2. UPPER RIGHT: a wide open slope above the tree line with 2–3 large, simple snow jumps in a row, getting bigger toward the bottom, and a thin chairlift line next to it.
-3. LOWER MIDDLE: one long, simple glass ski hall building running down the slope, softly lit from inside. Clean shape, no visible details inside.
-
-- At the bottom: a small alpine village with a few chalets and a lift station, thin lift lines going up the mountain.
-- Plenty of empty snow next to each of the three areas (space for label boxes).
+- Slightly elevated oblique view of one big mountain, a few simple peaks behind it, a small town at the bottom.
+- Four areas, clearly separated, each shown as a few simple bold shapes (no detailed parks):
+  1. LEFT: a ski run cutting through a dense pine forest, 2–3 small snow jumps on it.
+  2. UPPER RIGHT: a wide open slope above the tree line with 2–3 big snow jumps in a row and a thin chairlift line.
+  3. LOWER MIDDLE: one long glass ski hall running down the slope, warm light inside, simple shape.
+  4. TOP MIDDLE / LEFT OF CENTER: a city big air – one huge ramp on a tall dark scaffold rising above a cluster of town houses with lit windows, two or three tall floodlight masts.
+- At the bottom: a small town with simple houses and warm windows, thin lift lines going up the mountain.
+- Plenty of calm empty snow next to each of the four areas (space for label boxes).
+- Calm composition, lots of negative space, nothing cluttered.
