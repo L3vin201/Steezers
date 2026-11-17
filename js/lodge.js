@@ -88,6 +88,17 @@ class Lodge {
     if (el && el.textContent !== t) el.textContent = t;
   }
 
+  /** kleine farbige Punkte am Knopf: die anderen Fahrer der Crew (Jackenfarbe) */
+  setDots(colors) {
+    const el = document.getElementById('lodge-dots');
+    if (!el) return;
+    const key = colors.slice(0, 5).join();
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    el.innerHTML = colors.slice(0, 5).map((c) => `<i style="--c:${c}"></i>`).join('');
+    el.hidden = !colors.length;
+  }
+
   /** Zahl am Knopf (ungelesene Chat-/Activity-Meldungen) */
   setUnread(n) {
     const b = document.getElementById('lodge-n');
