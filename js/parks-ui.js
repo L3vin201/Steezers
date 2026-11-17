@@ -446,7 +446,7 @@ export class ParksView {
           <span class="pk-pop__kicker mono"><i>Leaderboard</i>Best run per rider</span>
           <h3 class="pk-pop__title">${esc(d.name)}</h3>
         </div>
-        <button class="menu__item chip chip--small" data-action="pk-close">Close</button>
+        <button class="menu__item pop-x" data-action="pk-close" aria-label="Close">✕</button>
       </header>
       <ol class="pk-rank pk-rank--big mono" id="pk-board-list"><li class="pk-rank__empty">Loading …</li></ol>
       <p class="pk-pop__you mono" id="pk-board-you"></p>`;

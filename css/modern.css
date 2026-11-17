@@ -671,3 +671,66 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .ui.ui:has(> .screen--parks:not([hidden])) #mnav { display: none !important; }
 .ui.ui .screen--parks .pkm__head { padding-right: 0 !important; right: 22px !important; }
 @media (max-width: 900px), (max-height: 500px) { .ui.ui .screen--parks .pkm__head { left: calc(var(--sa-l, 0px) + 12px) !important; right: calc(var(--sa-r, 0px) + 12px) !important; } }
+
+/* ==========================================================================
+   Popups im neuen Stil (Wunsch des Besitzers): volle dunkle Fläche, dunkler
+   Rand, Ecken 12 px, feine Körnung, keine Schatten. Kleine Texte in Inter
+   (Satzschreibung), Knöpfe dunkel mit Rand, Hauptknopf weiss, Ecken 10 px.
+   Gilt für: Bestätigen/Belohnung, Crew-Game, Crew-Einladung, Park-Details,
+   Rangliste, Login/Account.
+   ========================================================================== */
+:root {
+  --pop2-bg: #11141b;
+  --pop2-edge: 2px solid #04060a;
+  --pop2-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --pop2-btn: #232836;
+}
+.ui.ui .confirm .confirm__box, .ui.ui .invite, .ui.ui .pk-pop__box, .ui.ui .screen--account.is-pop .acc {
+  background: var(--pop2-grain) 0 0 / 160px, var(--pop2-bg) !important;
+  border: var(--pop2-edge) !important; border-radius: 12px !important;
+  box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+/* Marke oben im Bestätigen-Fenster: Inter statt Mono-Grossbuchstaben */
+.ui.ui .confirm .confirm__box::before {
+  font: 600 12px/14px var(--f-text, Inter, sans-serif) !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: rgba(255, 255, 255, .6) !important;
+}
+.ui.ui .confirm .confirm__text { text-shadow: none !important; }
+/* kleine Angaben: Inter, Satzschreibung */
+.ui.ui .invite__eyebrow, .ui.ui .pkd__kind, .ui.ui .pk-pop__kicker, .ui.ui .confirm__reward .mono {
+  font-family: var(--f-text, Inter, sans-serif) !important; letter-spacing: 0 !important; text-transform: none !important;
+  font-size: 12px !important; color: rgba(255, 255, 255, .62) !important;
+}
+/* Knöpfe in Popups */
+.ui.ui .confirm .confirm__btn, .ui.ui .invite__btns .chip, .ui.ui .pk-pop .pk-go, .ui.ui .pk-pop__btns .chip {
+  border-radius: 10px !important; border: var(--pop2-edge) !important; box-shadow: none !important;
+  background: var(--pop2-btn) !important; color: #fff !important;
+  transition: transform .15s ease, background .15s ease !important;
+}
+.ui.ui .confirm .confirm__btn--yes, .ui.ui .invite__btns .chip--ok, .ui.ui .pk-pop .pk-go {
+  background: #f4f2ee !important; color: #0d1016 !important;
+}
+.ui.ui .confirm .confirm__btn:hover, .ui.ui .confirm .confirm__btn:focus-visible,
+.ui.ui .invite__btns .chip:hover, .ui.ui .pk-pop .pk-go:hover, .ui.ui .pk-pop .pk-go:focus-visible {
+  transform: translateY(-1px) !important; box-shadow: none !important; outline: none;
+}
+.ui.ui .confirm .confirm__btn:not(.confirm__btn--yes):hover, .ui.ui .invite__btns .chip:not(.chip--ok):hover { background: #2c3242 !important; }
+.ui.ui .confirm .confirm__btn:active, .ui.ui .invite__btns .chip:active, .ui.ui .pk-pop .pk-go:active { transform: translateY(1px) !important; }
+/* Schliessen-Knöpfe (✕) */
+.ui.ui .pkd__close, .ui.ui .screen--account.is-pop .acc__close, .ui.ui .pop-x {
+  width: 36px !important; height: 36px !important; padding: 0 !important; display: grid !important; place-items: center !important;
+  border-radius: 10px !important; border: var(--pop2-edge) !important; box-shadow: none !important;
+  background: var(--pop2-btn) !important; color: #fff !important; font: 600 14px/1 var(--f-text, Inter, sans-serif) !important;
+}
+.ui.ui .pkd__close:hover, .ui.ui .screen--account.is-pop .acc__close:hover, .ui.ui .pop-x:hover,
+.ui.ui .pkd__close:focus-visible, .ui.ui .screen--account.is-pop .acc__close:focus-visible, .ui.ui .pop-x:focus-visible { background: #2c3242 !important; outline: none; }
+/* Umschalter im Login (Create account / Sign in): eckiger statt Pille */
+.ui.ui .screen--account.is-pop .acc .seg { border-radius: 12px !important; border: var(--pop2-edge) !important; background: #0b0d12 !important; box-shadow: none !important; }
+.ui.ui .screen--account.is-pop .acc .seg__btn { border-radius: 9px !important; box-shadow: none !important; }
+/* Eingabefelder in Popups */
+.ui.ui .screen--account.is-pop .field__input, .ui.ui .pk-pop .field__input {
+  border-radius: 10px !important; border: var(--pop2-edge) !important; background: #0b0d12 !important; box-shadow: none !important;
+}
+/* Bild in den Park-Details: gleiche Ecken */
+.ui.ui .pkd__img { border-radius: 8px !important; border: var(--pop2-edge) !important; }
+.ui.ui .pop-x::before, .ui.ui .pop-x::after { display: none !important; }
