@@ -44,6 +44,27 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-17-city-air',
+    date: '2026-11-17',
+    title: 'New park: City Air',
+    text: 'A big air in the middle of the city: drop in from the scaffold tower under the floodlights, hit the biggest kicker in Steezers and land in front of the crowd.',
+    new: [
+      'One XXXXXL kicker with a long table – no speed limit, go as big as you can',
+      'A tall scaffold ramp above a Swiss city at night, lights all the way to the horizon',
+      'The finish is a square full of fans, with houses all around',
+      'Take the glass elevator up the scaffold to ride again',
+    ],
+  },
+  {
+    id: 'u-2026-11-17-park-map',
+    date: '2026-11-17',
+    title: 'New park map',
+    changed: [
+      'A fresh, bright map when you hit Drop in',
+      'No bar at the bottom anymore – just a Back button top left',
+    ],
+  },
+  {
     id: 'u-2026-11-15-glasshouse',
     date: '2026-11-15',
     title: 'New park: Glasshouse',
@@ -278,6 +299,12 @@ export const UPDATES = [
 
 export const FIXES = [
   {
+    date: '2026-11-17',
+    items: [
+      'A worse run no longer replaces your best run replay',
+    ],
+  },
+  {
     date: '2026-11-15',
     items: [
       'Riding sideways into the wall of a platform or kicker no longer teleports you on top',
@@ -449,7 +476,7 @@ const VIEWS = {
       <header class="nw-notes__head">
         <span class="nw-post__meta mono">${i === 0 ? '<b>Latest</b>' : ''}${esc(fmtDate(u.date))}</span>
         <h3 class="nw-notes__title">${esc(u.title)}</h3>
-        <p class="nw-notes__text">${esc(u.text)}</p>
+        ${u.text ? `<p class="nw-notes__text">${esc(u.text)}</p>` : ''}
       </header>
       <div class="nw-notes__cols">
         ${list('new', 'New', u.new)}
