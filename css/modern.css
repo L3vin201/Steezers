@@ -474,3 +474,6 @@ body.has-menu-bg .ui.ui .screen--shop {
 .ui.ui .dock { border: 0 !important; box-shadow: none !important; }
 .ui.ui .dock::before, .ui.ui .dock::after { display: none !important; }
 .ui.ui .dock .dock__soon { padding: 3px 7px !important; border-radius: 5px !important; font-size: 10px !important; line-height: 1 !important; display: inline-block !important; background: #f4f2ee !important; color: #111 !important; opacity: 1 !important; }
+/* „Soon“ klein oben rechts am Wort (keine Lücke zu Locker) */
+.ui.ui .dock .dock__tab--soon { position: relative; }
+.ui.ui .dock .dock__soon { position: absolute; top: 2px; right: -8px; margin: 0 !important; padding: 2px 5px !important; font-size: 8px !important; transform: rotate(6deg); }
