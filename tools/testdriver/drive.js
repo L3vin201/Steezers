@@ -288,6 +288,12 @@ const SCENES = {
     seq: [[1.2, C()]],
     shots: [[1.0, 'chase'], [1.0, 'side']],
   },
+  // kurzer Tipp auf A in der Luft (TAP=Sekunden), wie weit dreht er?
+  tap: {
+    start: { d: 150, speed: 13, lane: 0 },
+    seq: [[2.4, C()], [0.3, C({ jump: true })], [0.15, C()], [Number(process.env.TAP || 0.1), C({ steer: -1 })], [2.0, C()]],
+    shots: [],
+  },
   // Rail: Pop auf der Rail mit Mute-Grab
   railgrab: {
     start: { d: 296, speed: 9, lane: -11 },
