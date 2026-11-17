@@ -449,6 +449,12 @@ export class Menu {
       audio.play('tick');
       return;
     }
+    if (action === 'lk-gear') {
+      outfit.set('gear', el.dataset.value);
+      this._lkBuilt = null;
+      this._renderLocker(true);
+      return;
+    }
     if (action === 'lk-tab') {
       const t = LOCKER_TABS.find((x) => x.id === el.dataset.key);
       if (!t) return;
@@ -1368,12 +1374,16 @@ export class Menu {
     wrap.innerHTML = `
       <div class="lk__home">
         <div class="lk__head">
-          <div class="seg pk__seg lk__tabs" role="tablist" aria-label="Locker">${LOCKER_TABS.map((t) => `
-            <button class="menu__item seg__btn" type="button" data-action="lk-tab" data-key="${t.id}" role="tab">${t.label}</button>`).join('')}
-          </div>
+          <h3 class="lk__sec">Rider</h3>
           <span class="lk__saved mono" id="lk-saved">Saved</span>
         </div>
-        <div class="lk__grid lk__grid--4 lk__strip" id="lk-strip"></div>
+        <div class="lk__grid lk__grid--3 lk__strip" id="lk-strip-rider"></div>
+        <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
+        <div class="lk__gear" role="tablist" aria-label="Ski or snowboard">
+          <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="ski" role="tab">Skis</button>
+          <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="board" role="tab">Snowboard</button>
+        </div>
+        <div class="lk__grid lk__grid--3 lk__strip" id="lk-strip-gear"></div>
         <div class="lk__presets">
           <span class="lk__presets-label mono">Outfits</span>
           ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset mono" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
@@ -1416,11 +1426,14 @@ export class Menu {
       const stage = this.screens.locker.querySelector('.locker-stage');
       if (pr && stage) stage.appendChild(pr);
     }
-    const strip = wrap.querySelector('#lk-strip');
-    for (const t of LOCKER_TABS) for (const part of t.parts) { const el = card(part); el.dataset.tab = t.id; strip.appendChild(el); }
+    // keine Tabs mehr (Wunsch des Besitzers): Rider (Kopf + Körper) und Gear untereinander
+    for (const t of LOCKER_TABS) {
+      const strip = wrap.querySelector(t.id === 'gear' ? '#lk-strip-gear' : '#lk-strip-rider');
+      for (const part of t.parts) { const el = card(part); el.dataset.tab = t.id; strip.appendChild(el); }
+    }
     // Tabs (Wunsch des Besitzers): immer ein Teil offen, Farben direkt darunter
     this._lkTab = LOCKER_TABS[0].id;
-    this._lkEdit = LOCKER_TABS[0].parts[0];
+    this._lkEdit = null;   // Start: Übersicht aller Teile
     this._lkSlot = 0;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
@@ -1481,6 +1494,9 @@ export class Menu {
     this._renderLocker();
     const first = this.screens.locker.querySelector('.lk-opt.is-on') || this.screens.locker.querySelector('.lk-opt');
     this._focus(first, true);
+    // Details beginnen oben (mit „← All“ sichtbar)
+    const lk = this.screens.locker.querySelector('.lk');
+    if (lk) requestAnimationFrame(() => { lk.scrollTop = 0; });
   }
 
   _lockerClose() {
@@ -1507,8 +1523,10 @@ export class Menu {
     const ids = { ...outfit.ids };
     const home = scr.querySelector('.lk__home');
     const edit = scr.querySelector('.lk__edit');
-    home.hidden = false;
+    // Teil offen: Übersicht weg, Details an derselben Stelle (Zurück mit „← All“)
+    home.hidden = !!this._lkEdit;
     edit.hidden = !this._lkEdit;
+    for (const el of scr.querySelectorAll('.lk__actions, #lk-redeem')) el.classList.toggle('is-off', !!this._lkEdit);
     for (const b of scr.querySelectorAll('[data-action="lk-tab"]')) b.classList.toggle('is-on', b.dataset.key === this._lkTab);
     for (const c of scr.querySelectorAll('.lk-card')) c.classList.toggle('is-active', c.dataset.part === this._lkEdit);
     // Outfit-Presets: belegt / gerade an
@@ -1526,7 +1544,8 @@ export class Menu {
     // Snowboard: keine Stöcke (Karte aus)
     const board = outfit.ids.gear === 'board';
     // nur die Karten des gewählten Tabs; Snowboard: keine Stöcke
-    for (const card of scr.querySelectorAll('.lk-card')) card.hidden = card.dataset.tab !== this._lkTab || (card.dataset.part === 'poles' && board);
+    for (const card of scr.querySelectorAll('.lk-card')) card.hidden = card.dataset.part === 'poles' && board;
+    for (const b of scr.querySelectorAll('.lk-gear')) b.classList.toggle('is-on', b.dataset.value === (board ? 'board' : 'ski'));
     if (board && this._lkEdit === 'poles') { this._lkEdit = 'skis'; this._lkBuilt = null; }
     // Übersicht: Karten mit Bild, Name und Farbpunkt
     for (const card of scr.querySelectorAll('.lk-card')) {
@@ -1540,6 +1559,11 @@ export class Menu {
         if (so.exclusive) name = so.name;
         else if (so.kind) name = `${so.name} · ${name}`;
         if (!so.exclusive && c.cut && outfit.ids[c.cut] === 'baggy') name = `Baggy · ${name}`;
+      }
+      if (card.dataset.part === 'skis') {
+        card.querySelector('.lk-card__label').textContent = board ? 'Snowboard' : 'Skis';
+        const so = OUTFIT_OPTIONS.skis.options[outfit.index('skis')];
+        name = so ? so.name : name;
       }
       card.querySelector('.lk-card__name').textContent = name;
       const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
@@ -1569,7 +1593,7 @@ export class Menu {
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
           </div>` : '';
         // Snowboard-Stand nur, wenn Snowboard gewählt ist
-        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'stance' || ids.gear === 'board').map(([k, title, frame]) => {
+        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'gear' && (k !== 'stance' || ids.gear === 'board')).map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `
