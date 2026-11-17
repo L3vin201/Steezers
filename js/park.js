@@ -549,6 +549,12 @@ export function heightAt(x, d) {
     const dist = Math.hypot(u - is.x, d - is.d);
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
   }
+  if (LINE.city && d > LINE.end + 8) {
+    // City Air: hinter dem Zielplatz geht es auf Strassenhöhe weiter
+    const g = Math.min(base0, cityGround(LINE, baseHeight, d));
+    const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
+    return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
+  }
   if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
     // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
     // auf der Lift-Seite ein Deck auf Rampenhöhe für den Lift
@@ -1206,7 +1212,7 @@ function buildTerrain(mats) {
   if (LINE.city) {
     for (let i = 0; i < pos.count; i++) {
       const d = -pos.getZ(i);
-      if (Math.abs(pos.getX(i) - centerX(d)) < halfAt(d)) continue;
+      if (Math.abs(pos.getX(i) - centerX(d)) < halfAt(d) && d < LINE.end + 1) continue;   // hinter dem Ziel: Strassen
       const k = smooth(0.2, 1.2, baseHeight(d) - pos.getY(i));
       if (!k) continue;
       colors[i * 3] += (0.075 - colors[i * 3]) * k;
