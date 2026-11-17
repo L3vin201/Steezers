@@ -8,12 +8,13 @@ STYLE
 - Bold graphic screen-print / risograph poster look: flat shapes, clean hand-cut edges, a limited palette of 5–6 colours, visible fine paper grain and slight print misregistration.
 - Stylised and playful, NOT realistic, NOT a 3D render, NOT a photo – but also not cartoony or childish. Think of a skate/snowboard brand poster made by a human illustrator.
 - No glossy gradients, no glow effects, no lens flares, no tiny meaningless details, no fantasy elements. Every object is simple and readable from far away.
-- Colours: deep night-blue sky and shadows, off-white snow, one warm accent (orange) and one cool accent (bright blue), dark pine green. Blue hour: the sky is dark, lights in the city and the hall are warm.
+- BRIGHT AND WHITE overall: a clear, bright winter day. Lots of clean warm-white snow, a pale light sky, soft light grey shadows. NOT bluish, NOT dark, NOT night.
+- Colours: warm white snow, light grey shadows, dark pine green for forests, one warm accent (orange/red) and one small dark accent (charcoal) for buildings and lifts. Blue only very sparingly.
 - ABSOLUTELY NO TEXT: no letters, numbers, labels, signs, logos, legend or frame.
 
 SCENE
 - Slightly elevated oblique view of one big mountain, a few simple peaks behind it, a small town at the bottom.
-- Four areas, clearly separated, each shown as a few simple bold shapes (no detailed parks):
+- Seen from further away: the four park areas are SMALL on the mountain, with lots of open white snow around them:
   1. LEFT: a ski run cutting through a dense pine forest, 2–3 small snow jumps on it.
   2. UPPER RIGHT: a wide open slope above the tree line with 2–3 big snow jumps in a row and a thin chairlift line.
   3. LOWER MIDDLE: one long glass ski hall running down the slope, warm light inside, simple shape.
