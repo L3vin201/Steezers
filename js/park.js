@@ -16,7 +16,7 @@ import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
 import { buildHall } from './hall.js';
-import { buildCity } from './city.js';
+import { buildCity, cityGround, cityShelf } from './city.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -550,8 +550,11 @@ export function heightAt(x, d) {
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
   }
   if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
-    // City Air: neben der Rampe die Strasse, LINE.city.drop Meter tiefer (Gerüst)
-    return base0 - (LINE.city.drop ?? 6) * smooth(0, 1.2, a);
+    // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
+    // auf der Lift-Seite ein Deck auf Rampenhöhe für den Lift
+    const sh = cityShelf(LINE, Math.sign(u) || 1);
+    if (a <= sh) return base0;
+    return base0 + (Math.min(base0, cityGround(LINE, baseHeight, d)) - base0) * smooth(sh, sh + 1.2, a);
   }
   if (a > 0 && LINE.hall) {
     // Skihalle: neben der Piste flacher Boden bis zur Wand (keine Hügel), weit
@@ -1196,6 +1199,20 @@ function buildTerrain(mats) {
       colors[i * 3] = cc.r;
       colors[i * 3 + 1] = cc.g;
       colors[i * 3 + 2] = cc.b;
+    }
+  }
+  // City Air: neben der Rampe Strasse (Asphalt) statt Schnee, auch die
+  // Seitenwand des Gerüsts dunkel
+  if (LINE.city) {
+    for (let i = 0; i < pos.count; i++) {
+      const d = -pos.getZ(i);
+      if (Math.abs(pos.getX(i) - centerX(d)) < halfAt(d)) continue;
+      const k = smooth(0.2, 1.2, baseHeight(d) - pos.getY(i));
+      if (!k) continue;
+      colors[i * 3] += (0.075 - colors[i * 3]) * k;
+      colors[i * 3 + 1] += (0.08 - colors[i * 3 + 1]) * k;
+      colors[i * 3 + 2] += (0.095 - colors[i * 3 + 2]) * k;
+      pisteMask[i] = 0;
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3580,7 +3597,7 @@ export function buildPark(scene, quality) {
     rails.length = 0;
 
     root.add(buildTerrain(mats));
-    root.add(buildMountains());
+    if (!LINE.city) root.add(buildMountains());
 
     for (const f of LINE.features) {
       let built;
