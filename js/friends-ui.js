@@ -117,6 +117,8 @@ export class FriendsView {
   get isOpen() { return !this.$('#crew-panel').hidden; }
 
   open() {
+    // Gast: direkt zur Anmeldung statt leerer Freundesliste
+    if (!auth.signedIn && auth.configured && this.menu.needLogin) { this.menu.needLogin(); return; }
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'friends' }));
     const p = this.$('#crew-panel');
     p.hidden = false;

@@ -393,6 +393,8 @@ export async function shopBuy(root, menu, audio) {
   const btn = root.querySelector('.js-sz-buy');
   const mode = btn ? btn.dataset.mode : 'buy';
   const after = root.querySelector('.js-sz-after');
+  // Kaufen braucht ein Konto: Gast direkt zur Anmeldung
+  if (mode !== 'wear' && menu.needLogin && menu.needLogin()) return;
   if (mode === 'wear') {
     for (const it of c.items) { const [k, id] = split(it); outfit.set(k, id); }
     audio.play('confirm');
