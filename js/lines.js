@@ -93,10 +93,10 @@ Object.defineProperty(MOODS, 'city', {
   value: {
     label: 'City night',
     sky: { top: 0x03060f, mid: 0x0c1428, horizon: 0x3a3442, bottom: 0x141622, glow: 0xffc7a0, stars: 0.5, moon: 1, clouds: 0 },
-    sun: { dir: [-20, 30, -80], color: 0xb4c4ff, intensity: 0.3 },
-    hemi: { sky: 0x3f5490, ground: 0x2a2630, intensity: 1.3 },
+    sun: { dir: [-35, 22, -80], color: 0xc4d0ff, intensity: 0.75 },   // Mondlicht von schräg vorne: Rillen gut sichtbar
+    hemi: { sky: 0x3f5490, ground: 0x2a2630, intensity: 0.95 },
     fog: { color: 0x1a1c28, near: 160, far: 1100 },
-    exposure: 1.5,
+    exposure: 1.36,
     lamps: true,
     ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
   },
@@ -136,7 +136,8 @@ export const K = {
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
   // Big Air (Park 04): XXXXXL – gleiche Kicker-Form, nur grösser (Absprung ~10.5 m)
-  TITAN: { height: 10.5, length: 26, width: 24, landing: 160, speed: 24, landSlope: 0.76, knuckle: 9, curve: 1.45, maxSpeed: 26 },
+  // City Air: kein Tempolimit, langer Table (gap 40 m) – man fliegt weit (Wunsch des Besitzers)
+  TITAN: { height: 10.5, length: 26, width: 24, landing: 160, speed: 30, landSlope: 0.76, knuckle: 9, curve: 1.45, gap: 40 },
 };
 export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -428,11 +429,12 @@ export const LINES = [
     treeDensity: 0,
     lift: -1,
     inrun: [12, 250, 0.55],
-    finish: 446,          // ×1.35 → 602 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
-    end: 486,
-    city: { from: -160, to: 1000, keep: 0.85, shelf: 22 },
+    finish: 463,          // ×1.35 → 625 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
+    end: 503,
+    city: { from: -160, to: 1000, keep: 0.85 },
+    liftType: 'elevator',  // statt Sessellift: Aufzug seitlich am Gerüst beim Start
     noArch: true,          // kein Zielbogen, dafür Zuschauer
-    lampStrength: 0.5,     // helles Flutlicht auf der Rampe
+    lampStrength: 0.42,    // Flutlicht auf der Rampe (nicht überbelichtet)
     features: [
       kicker('k1', '01', 'Big Air Kicker', 'TITAN', 310, 0),
     ],

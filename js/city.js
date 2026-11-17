@@ -149,6 +149,7 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const BAY = 3;
+  const SCRIM = 2.6;      // Netz so weit aussen, dass es die steile Geländekante ganz verdeckt
   /** Bande (1.3 m, 3 m lang) dem Gefälle nach, Höhe gemessen bei xs */
   const band = (k, xs, x, dm) => {
     const y0 = heightAt(xs, dm - BAY / 2), y1 = heightAt(xs, dm + BAY / 2);
@@ -169,6 +170,7 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 3.2 }),
     streetLamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffc985, emissiveIntensity: 2.6 }),
     seat: new THREE.MeshStandardMaterial({ color: 0x30343c, roughness: 0.8 }),
+    scrim: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.95, side: THREE.DoubleSide }),
     crowd: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
     led: new THREE.MeshStandardMaterial({ color: 0x0b0d12, emissive: 0x2a3f8a, emissiveIntensity: 1.2 }),
   };
@@ -203,35 +205,51 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   const spots = [];
 
   // --- Stadtboden weit draussen (ausserhalb des Geländes) --------------------
-  const farY = (d, a) => ground(Math.max(from, Math.min(to, d))) - 0.6 - Math.max(0, a - 240) * 0.05;
+  // Nur ausserhalb des Geländes (Gelände: |u| < LINE.half + 260, d −150 … end + 300),
+  // sonst läge er über einer tiefer gegrabenen Landung (schwarze Fläche)
+  const farY = (d, a) => ground(Math.max(from, Math.min(to, d))) - 0.6 - Math.max(0, a - 300) * 0.05;
   {
-    const NX = 40, NZ = 40, A = 2200, D0 = from - 1200, D1 = to + 1400;
-    const g = new THREE.PlaneGeometry(1, 1, NX, NZ);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i) * 2 * A;
-      const d = D0 + (p.getY(i) + 0.5) * (D1 - D0);
-      p.setXYZ(i, centerX(Math.max(from, Math.min(to, d))) + u, farY(d, Math.abs(u)), -d);
-    }
-    g.computeVertexNormals();
-    const n = g.attributes.normal;
-    for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 1, side: THREE.DoubleSide }));
-    mesh.frustumCulled = false;
-    group.add(mesh);
+    const IN = LINE.half + 255, A = 2200, D0 = from - 1200, D1 = to + 1400;
+    const T0 = -150 + 5, T1 = LINE.end + 300 - 5;
+    const farMat = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 1, side: THREE.DoubleSide });
+    const strip = (u0, u1, d0, d1, nu, nd) => {
+      const g = new THREE.PlaneGeometry(1, 1, nu, nd);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const u = u0 + (p.getX(i) + 0.5) * (u1 - u0);
+        const d = d0 + (p.getY(i) + 0.5) * (d1 - d0);
+        p.setXYZ(i, centerX(Math.max(from, Math.min(to, d))) + u, farY(d, Math.abs(u)), -d);
+      }
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, farMat);
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    };
+    strip(-A, -IN, D0, D1, 20, 40);
+    strip(IN, A, D0, D1, 20, 40);
+    strip(-IN, IN, D0, T0, 6, 12);
+    strip(-IN, IN, T1, D1, 6, 12);
   }
 
   // --- Gerüst unter der Rampe + Banden oben ----------------------------------
-  for (let d = 0; d < LINE.end - 1; d += BAY) {
+  const D0 = -150;        // Anfang des Geländes (hinter dem Start)
+  {
+    // Netz quer hinten am Startplateau
+    const y0 = ground(D0) - 0.2, y1 = baseHeight(D0) - 0.12;
+    const hw = halfAt(D0) + SCRIM;
+    const xc = centerX(D0);
+    box('scrim', hw * 2, y1 - y0, 0.1, xc, (y0 + y1) / 2, -D0);
+  }
+  for (let d = D0; d < LINE.end - 1; d += BAY) {
     const dm = d + BAY / 2;
     const n = Math.round(d / BAY);
     for (const s of [-1, 1]) {
       const half = halfAt(d);
       // Banden 1.3 m (abwechselnd weiss / schwarz) – überall von Start bis Ziel
       const bx = centerX(dm) + s * (halfAt(dm) - 0.08);
-      band(n % 2 ? 'bandW' : 'bandB', bx - s * 0.4, bx, dm);
+      if (d >= 0) band(n % 2 ? 'bandW' : 'bandB', bx - s * 0.4, bx, dm);
       // Gerüst aussen (Lift-Seite: aussen am Deck)
-      const ux = half + shelf(s) + 0.3;
+      const ux = half + shelf(s) + SCRIM + 0.3;
       const x = centerX(d) + s * ux;
       const top = baseHeight(d) - 0.3;
       const bot = ground(d);
@@ -244,6 +262,21 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       }
       // Querträger unter der Rampe
       if (n % 4 === 0 && s > 0) box('dark', halfAt(d) * 2 + shelf(1) + shelf(-1) + 0.6, 0.35, 0.35, centerX(d) + (shelf(1) - shelf(-1)) / 2, top - 0.5, -d);
+    }
+    // dunkles Netz aussen am Gerüst (verdeckt die Seitenwand der Rampe)
+    for (const s of [-1, 1]) {
+      const d1 = d + BAY;
+      const p = (dd, top) => {
+        const x = centerX(dd) + s * (halfAt(dd) + shelf(s) + SCRIM);
+        return [x, top ? baseHeight(dd) - 0.12 : ground(dd) - 0.2, -dd];
+      };
+      if (baseHeight(d) - ground(d) < 0.6) continue;
+      const P = [...p(d, false), ...p(d1, false), ...p(d1, true), ...p(d, false), ...p(d1, true), ...p(d, true)];
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2));
+      g.computeVertexNormals();
+      add('scrim', g);
     }
     // innere Stützen (unter der Pistenmitte), alle 12 m
     if (n % 4 === 0) {
@@ -263,7 +296,6 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   // --- Flutlichtmasten an der Rampe: 20 m über der Rampe ---------------------
   for (let d = 6; d < LINE.finish; d += 30) {
     for (const s of [-1, 1]) {
-      if (s === side && d > LINE.finish - 50) continue;  // Lift unten frei
       const x = centerX(d) + s * (halfAt(d) + shelf(s) + 6);
       const y0 = ground(d);
       const yTop = baseHeight(d) + 20;
@@ -299,20 +331,33 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   // Seite); dahinter füllen sie den ganzen Zielraum bis zum Rand
   const fanFrom = LINE.finish - 4;
   const fanU = LINE.half + 0.4;           // Lage der Bande (quer zur Pistenmitte)
-  {
-    const s = -side;
-    for (let d = fanFrom + 0.5; d < LINE.end - 1; d += 0.75) {
+  const fanBack = LINE.end - 8;           // Bande quer hinten (Ende des Auslaufs)
+  const fan = (x, d, s) => person(x, heightAt(x, d) - 0.05, -d - (r() - 0.5) * 0.2, s);
+  for (const s of [-1, 1]) {
+    // Seiten: von der Bande bis an den Rand des Zielplatzes
+    for (let d = fanFrom + 0.5; d < LINE.end + 8; d += 0.75) {
       const half = halfAt(d);
       for (let a = fanU + 0.55; a < half - 0.5; a += 0.68) {
         if (r() < 0.1 + 0.5 * smooth(fanU + 6, half, a)) continue;   // hinten lockerer
-        const x = centerX(d) + s * a + (r() - 0.5) * 0.2;
-        person(x, heightAt(x, d) - 0.05, -d - (r() - 0.5) * 0.2, -s * Math.PI / 2 + (r() - 0.5) * 0.8);
+        fan(centerX(d) + s * a + (r() - 0.5) * 0.2, d, -s * Math.PI / 2 + (r() - 0.5) * 0.8);
       }
     }
-    for (let d = fanFrom; d < LINE.end - 1; d += BAY) {
-      const dm = d + BAY / 2;
+    for (let d = fanFrom; d < fanBack - 0.5; d += BAY) {
+      const dm = Math.min(d + BAY / 2, fanBack - BAY / 2);
       const bx = centerX(dm) + s * fanU;
       band(Math.round(d / BAY) % 2 ? 'bandB' : 'bandW', bx - s * 0.4, bx, dm);
+    }
+  }
+  // quer hinten: Bande über die ganze Breite, dahinter Zuschauer
+  for (let u = -fanU; u < fanU - 0.1; u += BAY) {
+    const w = Math.min(BAY, fanU - u);
+    const x = centerX(fanBack) + u + w / 2;
+    box(Math.round(u / BAY) % 2 ? 'bandB' : 'bandW', w - 0.04, 1.3, 0.14, x, heightAt(x, fanBack) + 0.6, -fanBack);
+  }
+  for (let d = fanBack + 0.6; d < LINE.end + 8; d += 0.72) {
+    for (let u = -fanU + 0.3; u < fanU - 0.3; u += 0.68) {
+      if (r() < 0.1 + 0.4 * smooth(fanBack + 4, LINE.end + 8, d)) continue;
+      fan(centerX(d) + u + (r() - 0.5) * 0.2, d, Math.PI + (r() - 0.5) * 0.8);
     }
   }
   // Tribüne gegenüber dem Lift entlang der Landung (auf der Strasse)
@@ -324,7 +369,7 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       const topY = baseHeight(d) - 1.5;
       const rows = Math.max(0, Math.min(16, Math.floor((topY - y0) / 0.6)));
       for (let row = 0; row < rows; row++) {
-        const x = centerX(d) + s * (half + 1.6 + row * 0.9);
+        const x = centerX(d) + s * (half + SCRIM + 0.9 + row * 0.9);
         const hy = y0 + 0.6 + row * 0.6;
         box('seat', 0.9, hy - y0, 6, x, (hy + y0) / 2, -(d + 3));
         for (let k = 0; k < 6; k++) if (r() > 0.25) person(x, hy, -(d + 0.5 + k), -s * Math.PI / 2 + (r() - 0.5) * 0.6);
@@ -352,9 +397,9 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   {
     const d = LINE.finish + 8;
     const s = -side;
-    const x = centerX(d) + s * (halfAt(d) + 8);
+    const x = centerX(d) + s * (halfAt(d) + 3);
     const y0 = ground(d);
-    box('dark', 0.6, 15, 0.6, x - s * 0, y0 + 7.5, -(d - 7));
+    box('dark', 0.6, 15, 0.6, x, y0 + 7.5, -(d - 7));
     box('dark', 0.6, 15, 0.6, x, y0 + 7.5, -(d + 7));
     box('led', 0.4, 8, 15, x, y0 + 15, -d);
   }
@@ -399,7 +444,7 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
             const dep = 10 + r() * 7;
             if (d + dep > dB + BLOCK - STREET + 2) break;
             const u = s * (halfAt(d) + a0 + (back ? deep - w / 2 : w / 2 + 1));
-            const nearFinish = d > LINE.finish - 30 && d < LINE.end + 40 && a0 < 40;
+            const nearFinish = (d > LINE.finish - 30 && a0 < 40) || d > LINE.end + 8;   // hinter dem Ziel: eigene Blöcke
             if (!nearFinish && r() > 0.08) {
               const floors = 3 + Math.floor(r() * 4);
               house(centerX(d) + u, d + dep / 2, w, dep, floors);
@@ -407,6 +452,33 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
             d += dep + 1 + r() * 3;
           }
         }
+      }
+    }
+  }
+  // Zielraum rundum geschlossen: Häuser dicht an beiden Seiten, dahinter geht
+  // die Stadt in Blöcken weiter (wie ein Platz mitten in der Stadt)
+  {
+    const row = (s, d0, d1, gap) => {
+      let d = d0;
+      while (d < d1) {
+        const dep = 11 + r() * 6, w = 12 + r() * 5;
+        const u = s * (halfAt(d + dep / 2) + gap + w / 2);
+        house(centerX(d) + u, d + dep / 2, w, dep, 4 + Math.floor(r() * 3));
+        d += dep + 0.4;
+      }
+    };
+    row(-side, LINE.finish - 6, LINE.end + 2, 7);   // Zuschauer-Seite
+    row(side, LINE.finish - 6, LINE.end + 2, 4);
+    // hinter dem Auslauf: Blöcke (je 2 × 2 Häuser), dazwischen Strassen
+    const hw = halfAt(LINE.end) + 290;
+    for (let dB = LINE.end + 22; dB < to - 20; dB += 44) {
+      for (let uB = -hw; uB < hw; uB += 46) {
+        for (const [du, dd] of [[0, 0], [17, 0], [0, 15], [17, 15]]) {
+          if (r() < 0.08) continue;
+          const w = 13 + r() * 3, dep = 12 + r() * 2;
+          house(centerX(dB) + uB + du + w / 2, dB + dd + dep / 2, w, dep, 3 + Math.floor(r() * 4));
+        }
+        lamps.push([centerX(dB) + uB - 4, ground(dB - 4), -(dB - 4)]);
       }
     }
   }
@@ -457,12 +529,18 @@ export function buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     if (d < 0 || d > LINE.end) return 0;
     const u = pos.x - centerX(d);
     const s = Math.sign(u) || 1;
-    const lim = d > fanFrom && s === -side ? Math.min(halfAt(d) - 0.6, fanU - 0.4) : halfAt(d) - 0.6;
-    if (Math.abs(u) <= lim) return 0;
+    let hit = 0;
+    // Bande quer hinten: dort ist Schluss
+    if (d > fanBack - 0.6) {
+      pos.z = -(fanBack - 0.6);
+      if (vel.z < 0) vel.z = 0;            // nach dem Ziel: anhalten, kein Sturz
+    }
+    const lim = d > fanFrom ? Math.min(halfAt(d) - 0.6, fanU - 0.4) : halfAt(d) - 0.6;
+    if (Math.abs(u) <= lim) return hit;
     pos.x = centerX(d) + s * lim;
     const vn = vel.x * s;
-    if (vn > 0) { vel.x -= s * vn; vel.z *= 0.92; return vn; }
-    return 0;
+    if (vn > 0) { vel.x -= s * vn; vel.z *= 0.92; return Math.max(hit, vn); }
+    return hit;
   }
 
   return { group, collide, spots };
