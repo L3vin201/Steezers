@@ -1,172 +1,269 @@
 // ==========================================================================
-// builder-ui.js – Park Builder: Name → Stimmung → Hang → Bauen
+// builder-ui.js – Park Builder (neu, Wunsch des Besitzers: cleaner, mehr Spass)
 //
-// Bauen: Draufsicht der Piste (oben Start, unten Ziel) mit drei Spuren.
-// Feature in der Palette wählen, auf die Piste klicken – Absprung, Rampe
-// und Landung sind automatisch dabei. Rot = passt hier nicht (mit Grund),
-// beim Absetzen rutscht es auf die nächste freie Stelle.
-// Gewähltes Feature: ziehen, Pfeiltasten (↑↓ 5 m, ←→ Spur), Länge ±, Entf.
+// 1. Your parks: Karten mit Vorschau, Edit / Ride / Löschen, „+ New park“
+// 2. Setup (eine Seite): Name, Stimmung, Hang – Vorschau live daneben
+// 3. Bauen: Draufsicht der Piste, Palette links, Auswahl rechts.
+//    Alles wird automatisch gespeichert (Browser + Backend, Tabelle my_parks),
+//    Rückgängig/Wiederholen (Ctrl+Z / Ctrl+Y), „Surprise me“ füllt den Park,
+//    „Test ride“ fährt ihn sofort.
+// Feature wählen, auf die Piste klicken – Absprung, Rampe und Landung sind
+// dabei. Rot = passt hier nicht (mit Grund), beim Absetzen rutscht es auf die
+// nächste freie Stelle. Gewählt: ziehen, Pfeiltasten, Länge ±, D = Kopie, Entf.
 // ==========================================================================
 
-import { MOODS, lineById } from './lines.js';
+import { MOODS, lineById, K } from './lines.js';
 import {
   SHAPES, SHAPE_KEYS, CATALOG, GROUPS, laneX, footprint, fit, nearestFree, snap,
   toLine, newSpec, saveMyPark, loadMyParks, deleteMyPark, rememberSelected, centerOf,
+  mergeMyParks, drawPreview, MY_MAX,
 } from './parkbuilder.js';
-import { K } from './lines.js';
 import { auth } from './auth.js';
 import { drawRun, drawFeature } from './featuredraw.js';
 import { audio } from './audio.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const isKicker = (k) => k.startsWith('kicker');
+const ago = (at) => {
+  if (!at) return '';
+  const s = Math.max(0, (Date.now() - at) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+};
+const GROUP_ICON = {
+  Kickers: '<path d="M2 20 Q 10 20 13 9 L 17 9 L 22 20 Z"/>',
+  Rails: '<path d="M3 10 L 21 10 M 7 10 L 6 20 M 17 10 L 18 20" fill="none" stroke-width="2.4"/>',
+  Boxes: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M7 13 L 6 20 M 17 13 L 18 20" fill="none" stroke-width="2"/>',
+  Tubes: '<rect x="2" y="8" width="20" height="7" rx="3.5"/>',
+};
+const UNDO_MAX = 60;
+
+/* ---------- Backend: eigene Parks (Tabelle my_parks) ---------- */
+const remote = {
+  ok: () => !!(auth.signedIn && auth.client && auth.user),
+  async list() {
+    if (!remote.ok()) return null;
+    try {
+      const { data, error } = await auth.client.from('my_parks').select('id, spec, updated_at').eq('owner', auth.user.id).limit(MY_MAX);
+      if (error) return null;
+      return (data || []).map((r) => ({ ...r.spec, id: r.id, at: (r.spec && r.spec.at) || Date.parse(r.updated_at) || 0 }));
+    } catch (err) { return null; }
+  },
+  async save(spec) {
+    if (!remote.ok()) return false;
+    try {
+      const { error } = await auth.client.from('my_parks').upsert({ owner: auth.user.id, id: spec.id, spec, updated_at: new Date().toISOString() });
+      return !error;
+    } catch (err) { return false; }
+  },
+  async remove(id) {
+    if (!remote.ok()) return;
+    try { await auth.client.from('my_parks').delete().eq('owner', auth.user.id).eq('id', id); } catch (err) { /* */ }
+  },
+};
 
 export class BuilderView {
   constructor(screen, menu) {
     this.el = screen;
     this.menu = menu;
     this.spec = null;
-    this.step = 'start';
+    this.step = 'start';      // start | setup | build
     this.group = 'Kickers';
-    this.tool = null;          // Katalog-Schlüssel beim Platzieren
-    this.sel = null;           // gewähltes Feature
-    this.ghost = null;         // Vorschau beim Platzieren / Ziehen
+    this.tool = null;
+    this.sel = null;
+    this.ghost = null;
     this.drag = null;
     this.msg = '';
     this._msgTimer = 0;
+    this.undo = [];
+    this.redo = [];
+    this.saveState = 'saved'; // saved | saving | local
+    this._saveT = 0;
+    this._synced = false;
   }
 
   $(sel) { return this.el.querySelector(sel); }
 
   /** Beim Öffnen des Screens */
   refresh() {
+    const st = this.$('#pb-steps');
+    if (st) st.hidden = true;
     if (!this.spec || this.step === 'start') this._goStart();
     else this.render();
   }
 
-  _goStart() {
-    this.step = loadMyParks().length ? 'start' : 'name';
-    if (this.step === 'name') this.spec = newSpec('');
+  async _goStart() {
+    this.step = 'start';
+    this.spec = null;
+    this.sel = null;
+    this.tool = null;
+    this.render();
+    // einmal pro Besuch: Parks aus dem Backend holen und zusammenführen
+    const list = await remote.list();
+    if (list) {
+      const local = loadMyParks();
+      mergeMyParks(list);
+      // nur lokal vorhandene (z. B. vor dem Anmelden gebaut) nach oben laden
+      for (const p of local) if (!list.some((r) => r.id === p.id)) remote.save(p);
+      if (this.step === 'start') this.render();
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Speichern: automatisch nach jeder Änderung (kurz verzögert)
+  // ------------------------------------------------------------------------
+  _changed() {
+    if (!this.spec) return;
+    saveMyPark(this.spec);   // sofort im Browser – nichts geht verloren
+    toLine(this.spec);
+    this.saveState = 'saving';
+    this._paintSave();
+    clearTimeout(this._saveT);
+    this._saveT = setTimeout(async () => {
+      const ok = await remote.save(this.spec);
+      this.saveState = ok ? 'saved' : remote.ok() ? 'local' : 'local';
+      this._paintSave();
+    }, 700);
+  }
+
+  _paintSave() {
+    const el = this.$('#pb-save');
+    if (!el) return;
+    const t = this.saveState === 'saving' ? 'Saving …' : this.saveState === 'saved' && remote.ok() ? 'Saved to your account' : 'Saved on this device';
+    el.textContent = t;
+    el.dataset.state = this.saveState;
+  }
+
+  /** Zustand für Rückgängig merken (vor einer Änderung) */
+  _snap() {
+    this.undo.push(JSON.stringify(this.spec.features));
+    if (this.undo.length > UNDO_MAX) this.undo.shift();
+    this.redo = [];
+  }
+
+  _undo(back = true) {
+    const from = back ? this.undo : this.redo;
+    const to = back ? this.redo : this.undo;
+    if (!from.length) return;
+    to.push(JSON.stringify(this.spec.features));
+    this.spec.features = JSON.parse(from.pop());
+    this.sel = null;
+    audio.play('tick');
+    this._changed();
     this.render();
   }
 
   // ------------------------------------------------------------------------
-  // Darstellung je Schritt
+  // Darstellung
   // ------------------------------------------------------------------------
-
   render() {
     const body = this.$('#pb-body');
     this.el.dataset.step = this.step;
-    const steps = ['name', 'mood', 'shape', 'build'];
-    const si = steps.indexOf(this.step);
-    this.$('#pb-steps').innerHTML = steps.map((s, i) => `<span class="pb-step${i === si ? ' is-on' : ''}${i < si ? ' is-done' : ''}">${i + 1} ${['Name', 'Mood', 'Slope', 'Build'][i]}</span>`).join('');
-    this.$('#pb-steps').hidden = si < 0;
-
     if (this.step === 'start') body.innerHTML = this._startHtml();
-    else if (this.step === 'name') body.innerHTML = this._nameHtml();
-    else if (this.step === 'mood') body.innerHTML = this._moodHtml();
-    else if (this.step === 'shape') body.innerHTML = this._shapeHtml();
+    else if (this.step === 'setup') body.innerHTML = this._setupHtml();
     else body.innerHTML = this._buildHtml();
-
-    if (this.step === 'name') {
+    if (this.step === 'start') this._previews();
+    if (this.step === 'setup') {
       const inp = this.$('#pb-name');
-      inp.focus();
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.action('pb-name-next'); } });
+      inp.addEventListener('input', () => { this.spec.name = inp.value.slice(0, 28); this._setupPreview(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.action('pb-go'); } });
+      if (!this.spec.name) setTimeout(() => inp.focus(), 30);
+      this._setupPreview();
     }
-    if (this.step === 'build') this._setupCanvas();
+    if (this.step === 'build') { this._setupCanvas(); this._paintSave(); }
   }
 
   _startHtml() {
     const parks = loadMyParks();
     return `
-      <div class="pb-panel">
-        <span class="acc__eyebrow mono">Park Builder</span>
-        <h2 class="acc__title">Your parks</h2>
-        <button class="menu__item card card--ride card--small" data-action="pb-new">
-          <span class="card__title">New park</span><span class="card__meta mono">Name · mood · slope · build</span>
-        </button>
-        <ul class="pb-list">
-          ${parks.map((p) => `
-          <li class="pb-row">
-            <span class="pb-row__dot" style="--a:${MOODS[p.mood].ui.a};--b:${MOODS[p.mood].ui.b}"></span>
-            <span><b class="pb-row__name">${esc(p.name)}</b><span class="pb-row__meta mono">${SHAPES[p.shape].label} · ${MOODS[p.mood].label} · ${p.features.length} features</span></span>
-            <span class="pb-row__btns">
-              <button class="menu__item chip chip--small chip--ok" data-action="pb-edit" data-id="${esc(p.id)}">Edit</button>
-              <button class="menu__item chip chip--small" data-action="pb-ride" data-id="${esc(p.id)}">Ride</button>
-              <button class="menu__item chip chip--small" data-action="pb-delete" data-id="${esc(p.id)}">✕</button>
-            </span>
-          </li>`).join('')}
-        </ul>
-      </div>`;
-  }
-
-  _nameHtml() {
+      <div class="pbx">
+        <header class="pbx-head">
+          <div><h2 class="pbx-title">Park Builder</h2>
+          <p class="pbx-sub">Build your own line, ride it, share it. Everything saves on its own${remote.ok() ? ' – in your account' : ''}.</p></div>
+        </header>
+        <div class="pbx-grid">
+          <button class="menu__item pbx-new" data-action="pb-new">
+            <span class="pbx-new__plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>New park</b><span>Pick a slope and start building</span>
+          </button>
+          ${parks.map((p, i) => {
+    const m = MOODS[p.mood] || MOODS.day;
     return `
-      <div class="pb-panel pb-panel--narrow">
-        <span class="acc__eyebrow mono">Step 1 of 4</span>
-        <h2 class="acc__title">Name your park</h2>
-        <input class="pb-input" id="pb-name" maxlength="28" placeholder="e.g. Sunset Laps" value="${esc(this.spec.name)}" autocomplete="off" spellcheck="false">
-        <p class="pb-msg mono" id="pb-msg">${esc(this.msg)}</p>
-        <div class="pb-nav">
-          <button class="menu__item chip" data-action="pb-cancel">Cancel</button>
-          <button class="menu__item chip chip--ok" data-action="pb-name-next">Next</button>
+          <article class="pbx-card" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
+            <button class="menu__item pbx-card__pic" data-action="pb-edit" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}"><canvas data-prev="${esc(p.id)}"></canvas>${p.shared ? '<span class="pbx-chip">Shared</span>' : ''}</button>
+            <div class="pbx-card__body">
+              <b class="pbx-card__name">${esc(p.name)}</b>
+              <span class="pbx-card__meta">${SHAPES[p.shape].label} · ${m.label} · ${p.features.length} feature${p.features.length === 1 ? '' : 's'}${p.at ? ` · ${ago(p.at)}` : ''}</span>
+              <div class="pbx-card__btns">
+                <button class="menu__item pbx-btn" data-action="pb-edit" data-id="${esc(p.id)}">Edit</button>
+                <button class="menu__item pbx-btn pbx-btn--line" data-action="pb-ride" data-id="${esc(p.id)}"${p.features.length ? '' : ' disabled'}>Ride</button>
+                <button class="menu__item pbx-btn pbx-btn--icon" data-action="pb-delete" data-id="${esc(p.id)}" title="Delete" aria-label="Delete ${esc(p.name)}">✕</button>
+              </div>
+            </div>
+          </article>`;
+  }).join('')}
         </div>
       </div>`;
   }
 
-  _moodHtml() {
-    return `
-      <div class="pb-panel">
-        <span class="acc__eyebrow mono">Step 2 of 4</span>
-        <h2 class="acc__title">Pick the mood</h2>
-        <div class="pb-cards">
-          ${Object.entries(MOODS).map(([k, m]) => `
-          <button class="menu__item pb-card${this.spec.mood === k ? ' is-on' : ''}" data-action="pb-mood" data-key="${k}"
-            style="--a:${m.ui.a};--b:${m.ui.b};--c:${m.ui.c};--ink:${m.ui.ink}">
-            <span class="pb-card__sky"><i></i></span><b>${m.label}</b>
-          </button>`).join('')}
-        </div>
-        <div class="pb-nav">
-          <button class="menu__item chip" data-action="pb-back">Back</button>
-          <button class="menu__item chip chip--ok" data-action="pb-next">Next</button>
-        </div>
-      </div>`;
+  _previews() {
+    const parks = loadMyParks();
+    for (const cv of this.el.querySelectorAll('canvas[data-prev]')) {
+      const p = parks.find((x) => x.id === cv.dataset.prev);
+      if (p) drawPreview(cv, p, MOODS[p.mood] || MOODS.day).catch(() => {});
+    }
   }
 
-  _shapeHtml() {
+  _setupHtml() {
+    const s = this.spec;
     const svg = (key) => {
-      const s = SHAPES[key];
+      const sh = SHAPES[key];
       const H = 120;
       const W = 70;
       const pts = [];
       for (let i = 0; i <= 40; i++) {
-        const d = (i / 40) * s.length;
-        pts.push([W / 2 + centerOf(s, d) * 0.55, (d / s.length) * H]);
+        const d = (i / 40) * sh.length;
+        pts.push([W / 2 + centerOf(sh, d) * 0.55, (d / sh.length) * H]);
       }
-      const half = s.width * 0.55 / 2;
+      const half = sh.width * 0.55 / 2;
       const left = pts.map(([x, y]) => `${(x - half).toFixed(1)},${y.toFixed(1)}`).join(' ');
       const right = pts.slice().reverse().map(([x, y]) => `${(x + half).toFixed(1)},${y.toFixed(1)}`).join(' ');
-      return `<svg viewBox="-20 -4 110 128" aria-hidden="true"><polygon points="${left} ${right}" /><polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" /></svg>`;
+      return `<svg viewBox="-20 -4 110 128" aria-hidden="true"><polygon points="${left} ${right}" /></svg>`;
     };
     return `
-      <div class="pb-panel">
-        <span class="acc__eyebrow mono">Step 3 of 4</span>
-        <h2 class="acc__title">Choose the slope</h2>
-        <div class="pb-cards pb-cards--shape">
-          ${SHAPE_KEYS.map((k) => {
-    const s = SHAPES[k];
+      <div class="pbx pbx-setup">
+        <div class="pbx-setup__form">
+          <button class="menu__item pbx-back" data-action="${this._fromBuild ? 'pb-tobuild' : 'pb-home'}">← ${this._fromBuild ? 'Back to building' : 'Your parks'}</button>
+          <h2 class="pbx-title">${this._fromBuild ? 'Park settings' : 'New park'}</h2>
+          <label class="pbx-label">Name</label>
+          <input class="pbx-input" id="pb-name" maxlength="28" placeholder="e.g. Sunset Laps" value="${esc(s.name)}" autocomplete="off" spellcheck="false">
+          <label class="pbx-label">Mood</label>
+          <div class="pbx-moods">${Object.entries(MOODS).map(([k, m]) => `
+            <button class="menu__item pbx-mood${s.mood === k ? ' is-on' : ''}" data-action="pb-mood" data-key="${k}" style="--a:${m.ui.a};--b:${m.ui.b}" title="${m.label}"><i></i><span>${m.label}</span></button>`).join('')}
+          </div>
+          <label class="pbx-label">Slope</label>
+          <div class="pbx-shapes">${SHAPE_KEYS.map((k) => {
+    const sh = SHAPES[k];
     return `
-          <button class="menu__item pb-card pb-card--shape${this.spec.shape === k ? ' is-on' : ''}" data-action="pb-shape" data-key="${k}">
-            ${svg(k)}<b>${s.label}</b><span class="mono">${s.length} m · ${s.width} m wide · ${Math.round(Math.atan(s.slope) * 180 / Math.PI)}°</span><span class="pb-card__desc">${s.desc}</span>
-          </button>`;
+            <button class="menu__item pbx-shape${s.shape === k ? ' is-on' : ''}" data-action="pb-shape" data-key="${k}" title="${esc(sh.desc)}">
+              ${svg(k)}<b>${sh.label}</b><span>${sh.length} m · ${Math.round(Math.atan(sh.slope) * 180 / Math.PI)}°</span>
+            </button>`;
   }).join('')}
+          </div>
+          <p class="pbx-desc">${esc(SHAPES[s.shape].desc)}${s.features.length && this._fromBuild ? ' Features that no longer fit on a new slope are removed.' : ''}</p>
+          <p class="pbx-msg" id="pb-msg">${esc(this.msg)}</p>
+          <button class="menu__item pbx-cta" data-action="pb-go">${this._fromBuild ? 'Save & keep building' : 'Start building'} →</button>
         </div>
-        ${this.spec.features.length ? '<p class="pb-msg mono">Features that no longer fit on the new slope are removed.</p>' : ''}
-        <div class="pb-nav">
-          <button class="menu__item chip" data-action="pb-back">Back</button>
-          <button class="menu__item chip chip--ok" data-action="pb-next">Start building</button>
-        </div>
+        <div class="pbx-setup__prev"><canvas id="pb-setup-prev"></canvas><span class="pbx-setup__name">${esc(s.name || 'Your park')}</span></div>
       </div>`;
+  }
+
+  _setupPreview() {
+    const cv = this.$('#pb-setup-prev');
+    if (cv) drawPreview(cv, this.spec, MOODS[this.spec.mood] || MOODS.day).catch(() => {});
+    const n = this.$('.pbx-setup__name');
+    if (n) n.textContent = this.spec.name || 'Your park';
   }
 
   _buildHtml() {
@@ -174,44 +271,57 @@ export class BuilderView {
     const sel = this.sel;
     const c = sel ? CATALOG[sel.k] : null;
     const shape = SHAPES[this.spec.shape];
+    const counts = { Kickers: 0, Rails: 0, Boxes: 0, Tubes: 0 };
+    for (const f of this.spec.features) counts[CATALOG[f.k].group]++;
     return `
-      <div class="pb-build">
-        <aside class="pb-palette">
-          <div class="pb-tabs">${GROUPS.map((g) => `<button class="menu__item pb-tab${g === this.group ? ' is-on' : ''}" data-action="pb-group" data-key="${g}">${g}</button>`).join('')}</div>
-          <div class="pb-tools">
-            ${items.map(([k, it]) => `<button class="menu__item pb-tool${this.tool === k ? ' is-on' : ''}" data-action="pb-tool" data-key="${k}">${this._icon(k)}<span>${it.label}</span></button>`).join('')}
+      <div class="pbx-build">
+        <header class="pbx-bar">
+          <button class="menu__item pbx-back" data-action="pb-home">← Your parks</button>
+          <button class="menu__item pbx-bar__name" data-action="pb-setup" title="Name, mood and slope">${esc(this.spec.name)} <i>✎</i></button>
+          <span class="pbx-bar__meta">${MOODS[this.spec.mood].label} · ${shape.label} · ${shape.length} m</span>
+          <span class="pbx-save" id="pb-save" data-state="saved"></span>
+          <span class="pbx-bar__sp"></span>
+          <button class="menu__item pbx-ico" data-action="pb-undo" title="Undo (Ctrl+Z)"${this.undo.length ? '' : ' disabled'}>↶</button>
+          <button class="menu__item pbx-ico" data-action="pb-redo" title="Redo (Ctrl+Y)"${this.redo.length ? '' : ' disabled'}>↷</button>
+          <button class="menu__item pbx-btn pbx-btn--line" data-action="pb-surprise" title="Fill the park with random features">🎲 Surprise me</button>
+          <button class="menu__item pbx-btn pbx-btn--line" data-action="pb-publish">${this.spec.shared ? 'Update shared' : 'Share'}</button>
+          <button class="menu__item pbx-cta pbx-cta--sm" data-action="pb-test"${this.spec.features.length ? '' : ' disabled'}>▶ Test ride</button>
+        </header>
+        <aside class="pbx-palette">
+          <div class="pbx-groups">${GROUPS.map((g) => `
+            <button class="menu__item pbx-group${g === this.group ? ' is-on' : ''}" data-action="pb-group" data-key="${g}"><svg viewBox="0 0 24 24" aria-hidden="true">${GROUP_ICON[g]}</svg><span>${g}</span><em>${counts[g] || ''}</em></button>`).join('')}
           </div>
-          <p class="pb-hint mono">${this.tool ? 'Click on the run to place it. Esc to stop.' : 'Pick a feature, then click on the run. Kickers, ramps and landings are built in.'}</p>
+          <div class="pbx-tools">
+            ${items.map(([k, it]) => `<button class="menu__item pbx-tool${this.tool === k ? ' is-on' : ''}" data-action="pb-tool" data-key="${k}">${this._icon(k)}<span>${it.label}</span></button>`).join('')}
+          </div>
+          <p class="pbx-hint">${this.tool ? 'Click on the run to place it · Esc to stop' : 'Pick a feature, then click on the run. Ramps and landings are built in.'}</p>
         </aside>
-        <div class="pb-canvas-wrap" id="pb-wrap"><canvas id="pb-canvas"></canvas></div>
-        <aside class="pb-side">
-          <div class="pb-head">
-            <b class="pb-head__name">${esc(this.spec.name)}</b>
-            <span class="mono">${MOODS[this.spec.mood].label} · ${shape.label} · ${shape.length} m</span>
-            <button class="menu__item chip chip--small" data-action="pb-setup">Change name / mood / slope</button>
-          </div>
-          <div class="pb-selected">
-            ${sel ? `
-              <b>${c.label}</b>
-              <span class="mono">${['Left', 'Center', 'Right'][sel.lane + 1]} lane · at ${sel.d} m${isKicker(sel.k) ? '' : ` · ${sel.len} m long`}</span>
-              <div class="pb-row__btns">
-                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="-1">Left lane</button>
-                <button class="menu__item chip chip--small" data-action="pb-lane" data-key="1">Right lane</button>
-                ${isKicker(sel.k) ? '' : `<button class="menu__item chip chip--small" data-action="pb-len" data-key="-2">Shorter</button><button class="menu__item chip chip--small" data-action="pb-len" data-key="2">Longer</button>`}
-                <button class="menu__item chip chip--small" data-action="pb-remove">Delete</button>
-              </div>
-              <span class="pb-hint mono">Drag it, or use the arrow keys · Del</span>`
-    : `<span class="pb-hint mono">${this.spec.features.length} features placed. Click one to move, resize or delete it.</span>`}
-          </div>
-          <p class="pb-msg mono" id="pb-msg">${esc(this.msg)}</p>
-          <div class="pb-actions">
-            <button class="menu__item card card--ride card--small" data-action="pb-test"${this.spec.features.length ? '' : ' disabled'}>
-              <span class="card__title">Test ride</span><span class="card__meta mono">Drop in and try it</span>
-            </button>
-            <button class="menu__item chip chip--ok" data-action="pb-save">Save</button>
-            <button class="menu__item chip" data-action="pb-publish">Share with community</button>
-            <button class="menu__item chip" data-action="pb-done">Done</button>
-          </div>
+        <div class="pbx-canvas" id="pb-wrap"><canvas id="pb-canvas"></canvas></div>
+        <aside class="pbx-side">
+          ${sel ? `
+          <div class="pbx-sel">
+            <span class="pbx-label">Selected</span>
+            <b class="pbx-sel__name">${c.label}</b>
+            <span class="pbx-sel__meta">${['Left', 'Center', 'Right'][sel.lane + 1]} lane · ${sel.d} m${isKicker(sel.k) ? '' : ` · ${sel.len} m long`}</span>
+            <div class="pbx-sel__row"><span>Lane</span>
+              <button class="menu__item pbx-ico" data-action="pb-lane" data-key="-1" title="Left (←)">◀</button>
+              <button class="menu__item pbx-ico" data-action="pb-lane" data-key="1" title="Right (→)">▶</button></div>
+            ${isKicker(sel.k) ? '' : `<div class="pbx-sel__row"><span>Length</span>
+              <button class="menu__item pbx-ico" data-action="pb-len" data-key="-2" title="Shorter">−</button>
+              <button class="menu__item pbx-ico" data-action="pb-len" data-key="2" title="Longer">+</button></div>`}
+            <div class="pbx-sel__row">
+              <button class="menu__item pbx-btn pbx-btn--line" data-action="pb-dup" title="Duplicate (D)">Duplicate</button>
+              <button class="menu__item pbx-btn pbx-btn--danger" data-action="pb-remove" title="Delete (Del)">Delete</button>
+            </div>
+            <p class="pbx-hint">Drag it on the run · ↑↓ move · ←→ lane</p>
+          </div>` : `
+          <div class="pbx-stats">
+            <span class="pbx-label">Your park</span>
+            <b class="pbx-stats__n">${this.spec.features.length}<span> features</span></b>
+            <ul>${GROUPS.map((g) => `<li><span>${g}</span><b>${counts[g]}</b></li>`).join('')}</ul>
+            <p class="pbx-hint">${this.spec.features.length ? 'Click a feature to move, resize or delete it.' : 'Empty run – place your first kicker, or hit 🎲 Surprise me.'}</p>
+          </div>`}
+          <p class="pbx-msg" id="pb-msg">${esc(this.msg)}</p>
         </aside>
       </div>`;
   }
@@ -327,9 +437,11 @@ export class BuilderView {
         if (!placed) { this._say(`${fit(this.spec, item)} – no free spot in this lane.`); audio.play('deny'); return; }
         this._say('Moved to the nearest free spot.');
       }
+      this._snap();
       this.spec.features.push(placed);
       this.sel = placed;
       audio.play('confirm');
+      this._changed();
       this.render();
       return;
     }
@@ -352,7 +464,7 @@ export class BuilderView {
     if (g) {
       let target = g.item;
       if (g.why) target = nearestFree(this.spec, g.item, it);
-      if (target) { it.d = target.d; it.lane = target.lane; audio.play('tick'); }
+      if (target && (target.d !== it.d || target.lane !== it.lane)) { this._snap(); it.d = target.d; it.lane = target.lane; audio.play('tick'); this._changed(); }
       else { this._say('No free spot there.'); audio.play('deny'); }
     }
     this.render();
@@ -442,11 +554,16 @@ export class BuilderView {
   // ------------------------------------------------------------------------
   key(e) {
     if (this.el.hidden || this.step !== 'build') return false;
+    const t = document.activeElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return false;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { this._undo(!e.shiftKey); return true; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) { this._undo(false); return true; }
     if (e.key === 'Escape' && (this.tool || this.sel)) {
       this.tool = null; this.ghost = null; this.sel = null; this.render(); return true;
     }
     const s = this.sel;
     if (!s) return false;
+    if (e.key === 'd' || e.key === 'D') { this.action('pb-dup'); return true; }
     let next = null;
     if (e.key === 'ArrowUp') next = { ...s, d: s.d - 5 };
     else if (e.key === 'ArrowDown') next = { ...s, d: s.d + 5 };
@@ -455,8 +572,27 @@ export class BuilderView {
     else if (e.key === 'Delete' || e.key === 'Backspace') { this.action('pb-remove'); return true; }
     else return false;
     const why = fit(this.spec, next, s);
-    if (why) { this._say(why); audio.play('deny'); } else { Object.assign(s, next); audio.play('tick'); this.render(); }
+    if (why) { this._say(why); audio.play('deny'); } else { this._snap(); Object.assign(s, next); audio.play('tick'); this._changed(); this.render(); }
     return true;
+  }
+
+  /** Zufällige Features verteilen (bestehende bleiben) */
+  _surprise() {
+    const shape = SHAPES[this.spec.shape];
+    const keys = Object.keys(CATALOG);
+    let placed = 0;
+    let d = 70;
+    while (d < shape.length - 80) {
+      const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 2));
+      for (const lane of lanes) {
+        const k = keys[Math.floor(Math.random() * keys.length)];
+        const c = CATALOG[k];
+        const item = { k, d: snap(d + Math.random() * 10), lane, ...(isKicker(k) ? {} : { len: c.len }) };
+        if (!fit(this.spec, item)) { this.spec.features.push(item); placed++; }
+      }
+      d += 45 + Math.random() * 40;
+    }
+    return placed;
   }
 
   // ------------------------------------------------------------------------
@@ -466,60 +602,74 @@ export class BuilderView {
     const key = el && el.dataset.key;
     const id = el && el.dataset.id;
     switch (action) {
-      case 'pb-new':
-        this.spec = newSpec('');
-        this.step = 'name'; this.sel = null; this.tool = null; this._scroll = 0;
+      case 'pb-new': {
+        const n = loadMyParks().length + 1;
+        if (n > MY_MAX) { this.menu.confirm('Park limit reached', { sub: `You can keep up to ${MY_MAX} parks. Delete one to build a new one.`, ok: 'OK', no: 'Close' }); return; }
+        this.spec = newSpec(`My park ${n}`);
+        this._fromBuild = false;
+        this.step = 'setup'; this.sel = null; this.tool = null; this._scroll = 0; this.undo = []; this.redo = [];
         break;
+      }
       case 'pb-edit':
-        this.spec = loadMyParks().find((p) => p.id === id) || newSpec('');
-        this.step = 'build'; this.sel = null; this.tool = null; this._scroll = 0;
+        this.spec = loadMyParks().find((p) => p.id === id) || null;
+        if (!this.spec) return;
+        this.step = 'build'; this.sel = null; this.tool = null; this._scroll = 0; this.undo = []; this.redo = [];
+        this.saveState = 'saved';
         break;
       case 'pb-delete': {
         const park = loadMyParks().find((p) => p.id === id);
-        const ok = await this.menu.confirm(`Delete "${park ? park.name : 'this park'}"?`, { sub: 'It is also removed from the community. This cannot be undone.' });
+        const ok = await this.menu.confirm(`Delete "${park ? park.name : 'this park'}"?`, { sub: park && park.shared ? 'It is also removed from the community. This cannot be undone.' : 'This cannot be undone.' });
         if (!ok) return;
         deleteMyPark(id);
+        remote.remove(id);
         if (auth.signedIn) auth.unpublishPark(id);
         break;
       }
       case 'pb-ride': {
         const spec = loadMyParks().find((p) => p.id === id);
-        if (spec) this._ride(spec, false);
+        if (spec && spec.features.length) this._ride(spec, false);
         return;
       }
-      case 'pb-cancel':
-        this.menu.back();
+      case 'pb-home':
+        if (this.spec && this.step !== 'start' && (this.step === 'build' || this._fromBuild)) this._changed();
+        this._goStart();
         return;
-      case 'pb-name-next': {
-        const name = (this.$('#pb-name').value || '').trim();
-        if (name.length < 2) { this.msg = 'Give your park a name (at least 2 letters).'; break; }
-        this.spec.name = name.slice(0, 28);
-        this.msg = '';
-        this.step = 'mood';
-        break;
-      }
-      case 'pb-mood': this.spec.mood = key; break;
+      case 'pb-mood': this.spec.mood = key; if (this._fromBuild) this._changed(); break;
       case 'pb-shape': {
+        if (this.spec.shape === key) return;
+        this._snap();
         this.spec.shape = key;
-        // Features, die auf dem neuen Hang nicht mehr passen, fallen weg
         const keep = [];
         const tmp = { ...this.spec, features: keep };
         for (const f of this.spec.features) if (!fit(tmp, f)) keep.push(f);
         this.spec.features = keep;
+        if (this._fromBuild) this._changed();
         break;
       }
-      case 'pb-next': this.step = this.step === 'mood' ? 'shape' : 'build'; break;
-      case 'pb-back': this.step = this.step === 'shape' ? 'mood' : 'name'; break;
-      case 'pb-setup': this.step = 'name'; this.tool = null; this.sel = null; break;
+      case 'pb-go': {
+        const inp = this.$('#pb-name');
+        const name = ((inp && inp.value) || this.spec.name || '').trim();
+        if (name.length < 2) { this.msg = 'Give your park a name (at least 2 letters).'; break; }
+        this.spec.name = name.slice(0, 28);
+        this.msg = '';
+        this.step = 'build';
+        this._changed();
+        break;
+      }
+      case 'pb-tobuild': this.step = 'build'; break;
+      case 'pb-setup': this._fromBuild = true; this.step = 'setup'; this.tool = null; this.sel = null; break;
       case 'pb-group': this.group = key; this.tool = null; break;
       case 'pb-tool': this.tool = this.tool === key ? null : key; this.sel = null; break;
+      case 'pb-undo': this._undo(true); return;
+      case 'pb-redo': this._undo(false); return;
       case 'pb-lane': {
         const s = this.sel;
         if (!s) return;
         const next = { ...s, lane: Math.max(-1, Math.min(1, s.lane + Number(key))) };
+        if (next.lane === s.lane) return;
         const why = fit(this.spec, next, s);
         if (why) { this._say(why); audio.play('deny'); return; }
-        s.lane = next.lane;
+        this._snap(); s.lane = next.lane; this._changed();
         break;
       }
       case 'pb-len': {
@@ -527,39 +677,49 @@ export class BuilderView {
         if (!s) return;
         const c = CATALOG[s.k];
         const next = { ...s, len: Math.max(c.min, Math.min(c.max, s.len + Number(key))) };
+        if (next.len === s.len) return;
         const why = fit(this.spec, next, s);
         if (why) { this._say(why); audio.play('deny'); return; }
-        s.len = next.len;
+        this._snap(); s.len = next.len; this._changed();
+        break;
+      }
+      case 'pb-dup': {
+        const s = this.sel;
+        if (!s) return;
+        const copy = nearestFree(this.spec, { ...s, d: snap(s.d + (isKicker(s.k) ? 60 : s.len + 20)) });
+        if (!copy) { this._say('No free spot for a copy.'); audio.play('deny'); return; }
+        this._snap(); this.spec.features.push(copy); this.sel = copy; audio.play('confirm'); this._changed();
         break;
       }
       case 'pb-remove':
-        if (this.sel) this.spec.features = this.spec.features.filter((f) => f !== this.sel);
+        if (!this.sel) return;
+        this._snap();
+        this.spec.features = this.spec.features.filter((f) => f !== this.sel);
         this.sel = null;
+        this._changed();
         break;
-      case 'pb-save':
-        saveMyPark(this.spec);
-        toLine(this.spec);
-        this._say('Saved.');
-        return;
+      case 'pb-surprise': {
+        this._snap();
+        const n = this._surprise();
+        if (!n) { this.undo.pop(); this._say('The run is already full.'); audio.play('deny'); return; }
+        audio.play('confirm');
+        this._say(`Added ${n} feature${n === 1 ? '' : 's'} – Ctrl+Z to undo.`);
+        this._changed();
+        break;
+      }
       case 'pb-publish': {
-        saveMyPark(this.spec);
-        if (!auth.signedIn) { this._say('Sign in (Account) to share your park with everyone.'); return; }
+        if (this.menu.needLogin && this.menu.needLogin()) return;
         if (this.spec.features.length < 3) { this._say('Place at least 3 features before sharing.'); return; }
         this._say('Sharing …');
         const r = await auth.publishPark(this.spec);
+        if (r.ok) { this.spec.shared = true; this._changed(); }
         this._say(r.ok ? 'Shared! Everyone can ride it under Community parks.' : r.error);
-        return;
+        break;
       }
       case 'pb-test':
         if (!this.spec.features.length) return;
-        saveMyPark(this.spec);
+        this._changed();
         this._ride(this.spec, true);
-        return;
-      case 'pb-done':
-        saveMyPark(this.spec);
-        this.step = 'start';
-        this.spec = null;
-        this._goStart();
         return;
       default:
         return;

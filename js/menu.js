@@ -8,6 +8,7 @@
 import { renderNews, newsAction } from './news.js';
 import { renderShop, shopAction, shopBuy } from './shop.js';
 import { renderBoards, boardsAction } from './boards-ui.js';
+import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
@@ -606,7 +607,15 @@ export class Menu {
         // Kreis oben rechts: auf/zu
         if (this.screens.account && !this.screens.account.hidden) this.closeAccount(); else this.openAccount();
         break;
+      case 'rp-watch':
+        if (el && el.dataset.id) window.dispatchEvent(new CustomEvent('steezers:watch', { detail: el.dataset.id }));
+        break;
+      case 'rp-ride':
+        // Replays: Park starten, der Ghost fährt mit
+        if (el && el.dataset.id) { this.selectLine(el.dataset.id, true); this.startGame(); }
+        break;
       case 'boards':
+      case 'replays':
       case 'shop':
       case 'news':
       case 'party':
@@ -1216,10 +1225,11 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' || name === 'shop' || name === 'boards' ? name : 'home';
+    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' || name === 'shop' || name === 'boards' || name === 'replays' ? name : 'home';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'));
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
+    if (name === 'replays') renderReplays(el.querySelector('#rp-root'));
     if (name === 'party') this.partyView.refresh();
     if (name !== 'main' && this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();
