@@ -411,7 +411,7 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
    ========================================================================== */
 @media (max-height: 500px) and (orientation: landscape) {
   /* Unterseiten: Inhalt neben der Notch und links vom Menü-Knopf (☰ oben rechts) */
-  .ui.ui > .screen:not(.screen--main):not(.screen--pause):not(.screen--results):not(.screen--account) {
+  .ui.ui > .screen:not(.screen--main):not(.screen--pause):not(.screen--results):not(.screen--account):not(.screen--parks) {
     left: calc(var(--sa-l, 0px) * .6) !important;
     right: calc(var(--sa-r, 0px) + 58px) !important;
   }
@@ -662,3 +662,12 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
   .pbx-tools { grid-template-columns: 1fr; }
 }
 .pbx-new__plus svg { width: 26px; height: 26px; fill: none; stroke: #111; stroke-width: 3; stroke-linecap: round; }
+
+/* Park-Karte (Drop in): ohne Leiste unten, dafür Back-Knopf oben links (Wunsch des Besitzers) */
+.ui.ui:has(> .screen--parks:not([hidden])) .dock { display: none !important; }
+.ui.ui .pkm__left { display: flex; align-items: center; gap: 10px; }
+.ui.ui .pkm__back { position: static; padding: 8px 14px; }
+.ui.ui > .screen--parks:not([hidden]) { inset: 0 !important; width: auto !important; max-width: none !important; margin: 0 !important; }   /* Karte bis ganz unten (keine Leiste) */
+.ui.ui:has(> .screen--parks:not([hidden])) #mnav { display: none !important; }
+.ui.ui .screen--parks .pkm__head { padding-right: 0 !important; right: 22px !important; }
+@media (max-width: 900px), (max-height: 500px) { .ui.ui .screen--parks .pkm__head { left: calc(var(--sa-l, 0px) + 12px) !important; right: calc(var(--sa-r, 0px) + 12px) !important; } }
