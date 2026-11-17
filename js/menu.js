@@ -116,6 +116,10 @@ export class Menu {
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
     this.crewBar = new CrewBar(this);
+    // ein anderes Popup geht auf (Lodge, Friends, Menü, Musik) → Account-Popup zu
+    window.addEventListener('steezers:popup', (e) => {
+      if (e.detail !== 'account' && this.screens.account && !this.screens.account.hidden && this.screens.account.classList.contains('is-pop')) this.closeAccount();
+    });
     // Handy quer: Menü-Knopf klappt die Leiste als Menü auf
     {
       const btn = root.querySelector('#mnav');
@@ -753,6 +757,7 @@ export class Menu {
   openAccount() {
     const el = this.screens.account;
     if (!el || this.inGame) return;
+    window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'account' }));
     if (this.friendsView) this.friendsView.close();
     this._bindAccPop();
     el.classList.add('is-pop');

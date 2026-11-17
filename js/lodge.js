@@ -24,6 +24,8 @@ class Lodge {
       if (this.el.contains(t) || this.btn.contains(t) || t.closest('#mus-panel, .confirm, .cg-pop')) return;
       this.close();
     });
+    // ein anderes Popup geht auf (Friends, Menü, Account, Musik) → Lodge zu
+    window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'lodge') this.close(); });
     window.addEventListener('keydown', (e) => {
       if (!this.isOpen || e.code !== 'Escape') return;
       if (document.getElementById('confirm') && !document.getElementById('confirm').hidden) return;
@@ -56,6 +58,7 @@ class Lodge {
     if (!this.el) return;
     const fv = this.menu && this.menu.friendsView;
     if (fv && fv.isOpen) fv.close();
+    window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'lodge' }));
     this.el.hidden = false;
     this.el.classList.remove('is-in');
     void this.el.offsetWidth;

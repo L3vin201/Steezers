@@ -80,7 +80,9 @@ export function initMusicUI() {
     $('.mus__t1').textContent = mmss(d);
   };
 
+  window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'music') close(); });
   const open = (fromHud) => {
+    window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'music' }));
     panel.classList.toggle('is-hud', fromHud);
     // Home: Popup direkt über der Karte unten rechts
     panel.classList.toggle('is-card', !fromHud && !!strip);
