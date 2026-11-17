@@ -77,10 +77,12 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Gilt vor den älteren Regeln unten. Kleine Texte in **Inter** (Satzschreibung,
   keine Mono-Grossbuchstaben), grosse Titel weiter **Anton kursiv**.
 - Knöpfe/Karten: dunkler Rand + harter Versatz-Schatten wie bisher, dazu
-  getöntes Glas, feine Körnung, Lichtkante oben, weicher (farbiger) Schatten,
+  volle Farbfläche, feine Körnung, Lichtkante oben, weicher (farbiger) Schatten,
   Ecken ca. 10–12 px.
-- Home links: jede Karte hat ihre eigene Farbe (getöntes Glas, sparsame Verläufe
-  sind hier erlaubt). Dock: schwebende Leiste unten in der Mitte.
+- Nichts durchsichtig: volle Flächen, kein Glas/Blur.
+- Home links: Advent, Weekly und Daily shop mit eigener Farbe (sparsame Verläufe
+  erlaubt). **Drop in, Locker und Level bleiben wie früher.**
+- Dock (Leiste unten): wie früher, aber ohne Hintergrund.
 - Lodge-Knopf weiss mit schwarzem Text und Schatten (kein Gelb).
 
 ## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
