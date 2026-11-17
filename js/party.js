@@ -75,6 +75,8 @@ class PartyService {
     this.myPark = '';           // Park, in dem ich gerade fahre ('' = im Menü)
     this.ended = null;          // { board, reason } wenn die Session vorbei ist
     this.listeners = new Set();
+    this._cgFns = new Set();     // Crew-Games (crew-game.js)
+    this.battle = null;          // laufendes Crew-Game fürs Live-Board im HUD
     this._channel = null;
     this._sendT = 0;
     this._hostSeen = 0;
@@ -191,6 +193,7 @@ class PartyService {
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => { if (this._channel === ch) this._onPos(payload); });
     ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
     ch.on('broadcast', { event: 'chat' }, ({ payload }) => { if (this._channel === ch) this._onChat(payload); });
+    ch.on('broadcast', { event: 'cg' }, ({ payload }) => { if (this._channel === ch && payload) for (const fn of this._cgFns) fn(payload); });
     ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (this._channel === ch) this._onKick(payload); });
     ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
     this._channel = ch;
@@ -462,6 +465,14 @@ class PartyService {
     const msg = { id: auth.user.id, name: auth.profile ? auth.profile.username : 'Rider', text: t, at: now };
     this._addChat(msg);   // eigene Nachricht lokal (broadcast.self ist aus)
     this._channel.send({ type: 'broadcast', event: 'chat', payload: msg }).catch(() => {});
+    return true;
+  }
+
+  /** Crew-Games: Nachrichten empfangen / senden (Broadcast 'cg', keine Datenbank) */
+  onGame(fn) { this._cgFns.add(fn); return () => this._cgFns.delete(fn); }
+  sendGame(payload) {
+    if (!this.active || !this._channel) return false;
+    this._channel.send({ type: 'broadcast', event: 'cg', payload: { ...payload, by: this.myId } }).catch(() => {});
     return true;
   }
 

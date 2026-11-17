@@ -15,6 +15,7 @@ import { auth } from './auth.js';
 import { party, PARTY_MAX } from './party.js';
 import { lineById } from './lines.js';
 import { OUTFIT_OPTIONS } from './outfit.js';
+import { crewGame } from './crew-game.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
@@ -86,7 +87,7 @@ export class CrewBar {
     }
     const me = party.myId;
     const list = [...party.members].sort((a, b) => (b.id === me) - (a.id === me) || a.name.localeCompare(b.name));
-    const key = JSON.stringify([party.isHost, list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit, !!m.host])]);
+    const key = JSON.stringify([party.isHost, crewGame.running, list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit, !!m.host])]);
     if (key === this._key && el.classList.contains('is-live')) return;
     this._key = key;
     el.classList.add('is-live');
@@ -107,7 +108,10 @@ export class CrewBar {
           ${party.isHost && m.id !== me ? `<button class="menu__item crewbar__kick mono" data-action="cr-kick" data-id="${esc(m.id)}" data-name="${esc(m.name)}" title="Remove from crew" aria-label="Remove ${esc(m.name)} from the crew">Kick</button>` : ''}
         </li>`;
       }).join('')}</ul>
-      ${list.length < PARTY_MAX ? '<button class="menu__item chip chip--small crewbar__btn" data-action="cr-invite">+ Invite</button>' : ''}`;
+      <div class="crewbar__btns">
+        ${party.isHost && list.length > 1 ? `<button class="menu__item chip chip--small chip--ok crewbar__btn crewbar__game" data-action="cr-game">${crewGame.running ? 'Stop battle' : 'Crew game'}</button>` : ''}
+        ${list.length < PARTY_MAX ? '<button class="menu__item chip chip--small crewbar__btn" data-action="cr-invite">+ Invite</button>' : ''}
+      </div>`;
   }
 
   async action(action, el) {
@@ -115,6 +119,14 @@ export class CrewBar {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
       const fv = this.menu.friendsView;
       if (fv && !fv.isOpen) fv.open();
+      return true;
+    }
+    if (action === 'cr-game') {
+      if (crewGame.running) {
+        const ok = await this.menu.confirm('Stop the battle?', { ok: 'Stop', sub: 'The Score Battle ends for everyone.' });
+        if (ok) crewGame._hostCancel();
+      } else crewGame.openSetup();
+      this._key = ''; this.render();
       return true;
     }
     if (action === 'cr-signin') {
