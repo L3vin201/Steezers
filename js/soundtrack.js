@@ -11,9 +11,9 @@
 import { settings } from './settings.js';
 
 /** { file, title, artist, license } – file relativ zu assets/music/ */
-// Musik an/aus für alle (Wunsch des Besitzers: vorerst aus). Auf true setzen,
-// dann sind Songs, Musik-Knopf und Player sofort wieder da.
-export const MUSIC_ENABLED = false;
+// Musik an/aus für alle (Wunsch des Besitzers: wieder an, Player unten rechts in der Karte). Auf false setzen,
+// dann sind Songs, Musik-Streifen und Player weg.
+export const MUSIC_ENABLED = true;
 
 /** Alle Songs (bleiben gespeichert, auch wenn die Musik aus ist) */
 export const ALL_TRACKS = [

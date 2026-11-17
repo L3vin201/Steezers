@@ -19,7 +19,13 @@ import { crewGame } from './crew-game.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
-const TABS = [['crew', 'Crew'], ['chat', 'Chat'], ['feed', 'Feed'], ['board', 'Board']];
+// Bereiche der Karte: schmale Icon-Leiste am rechten Rand (statt Reitern oben)
+const TABS = [
+  ['crew', 'Crew', '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3c2.9-.4 5.1 1.3 5.6 4.4"/>'],
+  ['chat', 'Chat', '<path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/>'],
+  ['feed', 'Activity', '<path d="M3 12.5h4l2.5-6 5 11 2.5-5h4"/>'],
+  ['board', 'Board', '<path d="M8 4.5h8v4.5a4 4 0 0 1-8 0zM8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13v3.5M8.5 19.5h7"/>'],
+];
 const TAB_KEY = 'steezers.crewtab.v1';
 /** "now" / "5m" / "2h" / "3d" */
 function ago(at) {
@@ -132,10 +138,11 @@ export class CrewBar {
           <span class="crewbar__count mono"></span>
           <button class="menu__item crewbar__leave mono" data-action="cr-leave">Leave</button>
         </div>
-        <div class="seg crew-tabs crewbar__tabs" role="tablist">${TABS.map(([id, label]) => `
-          <button class="menu__item seg__btn" role="tab" data-action="cr-tab" data-tab="${id}">${label}<span class="crew-tabs__n" hidden></span></button>`).join('')}
-        </div>
-        <div class="crewbar__body"></div>`;
+        <div class="crewbar__body"></div>
+        <nav class="crewbar__rail" role="tablist" aria-label="Crew">${TABS.map(([id, label, icon]) => `
+          <button class="menu__item crewbar__ico" role="tab" data-action="cr-tab" data-tab="${id}" title="${label}" aria-label="${label}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span class="crewbar__n mono" hidden></span></button>`).join('')}
+        </nav>`;
       this._key = '';
       this._bodyTab = '';
     }
@@ -143,11 +150,12 @@ export class CrewBar {
     const tab = this.tab;
     // gesehene Nachrichten merken (offener Reiter)
     if (tab === 'chat' || tab === 'feed') this._seen[tab] = Date.now();
-    for (const b of el.querySelectorAll('.crewbar__tabs .seg__btn')) {
+    el.querySelector('.crewbar__title').textContent = (TABS.find(([id]) => id === tab) || TABS[0])[1];
+    for (const b of el.querySelectorAll('.crewbar__rail .crewbar__ico')) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
-      const n = b.querySelector('.crew-tabs__n');
+      const n = b.querySelector('.crewbar__n');
       const k = b.dataset.tab;
       const cnt = (k === 'chat' || k === 'feed') && !on ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
       n.hidden = !cnt;

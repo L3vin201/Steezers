@@ -5233,3 +5233,73 @@ body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14,
 .crewbar__tabs.crew-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 .crewbar__tabs .seg__btn { min-width: 0; gap: 4px; padding: 5px 2px !important; font-size: 10.5px !important; letter-spacing: .04em; }
 .crewbar__feed li b { margin-right: 3px; }
+
+/* ==========================================================================
+   Karte unten rechts (immer da): Crew-Bereiche + Musik-Streifen.
+   Bereiche wechseln über eine schmale Icon-Leiste am rechten Rand.
+   ========================================================================== */
+.sidecard {
+  display: flex; flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  background: #0e1118;
+  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: #fff;
+  overflow: hidden;
+}
+.screen--main .showcase__side > .sidecard { width: auto; min-width: 0; margin: 0; }
+.sidecard > .crewbar {
+  width: auto !important; min-width: 0; margin: 0;
+  border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* in einer Crew: Inhalt links, Icon-Leiste rechts */
+.crewbar.is-live { display: grid; grid-template-columns: minmax(0, 1fr) 36px; grid-template-rows: auto minmax(0, 1fr); column-gap: 10px; padding-right: 8px; }
+.crewbar.is-live .crewbar__head { grid-column: 1; grid-row: 1; }
+.crewbar.is-live .crewbar__body { grid-column: 1; grid-row: 2; height: 228px; }
+.crewbar__rail {
+  grid-column: 2; grid-row: 1 / span 2;
+  display: flex; flex-direction: column; gap: 6px;
+  padding-left: 8px; margin: -2px 0;
+  border-left: 1px solid rgba(255, 255, 255, .08);
+}
+.crewbar__ico {
+  position: relative; display: grid; place-items: center;
+  width: 30px; height: 30px; padding: 0 !important;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: rgba(255, 255, 255, .55); cursor: pointer;
+  transition: color .12s, background .12s, border-color .12s, transform .12s;
+}
+.crewbar__ico::before { display: none !important; }
+.crewbar__ico svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.crewbar__ico:hover, .crewbar__ico:focus-visible { color: #fff; border-color: rgba(255, 255, 255, .25); outline: none; }
+.crewbar__ico.is-on { background: #f4f2ee; border: 2px solid rgba(4, 6, 10, .9); color: #111; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.crewbar__n { position: absolute; top: -5px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--signal); color: #111; font-size: 8.5px; font-weight: 600; line-height: 15px; text-align: center; }
+.crewbar__n[hidden] { display: none; }
+
+/* Musik-Streifen unten in der Karte */
+.mus-strip { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 10px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03); }
+.mus-strip[hidden] { display: none; }
+.mus-strip__now { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: #fff; text-align: left; cursor: pointer; }
+.mus-strip__now:hover, .mus-strip__now[aria-expanded="true"] { background: rgba(255, 255, 255, .07); }
+.mus-strip .np__eq { height: 12px; gap: 2px; flex: none; }
+.mus-strip .np__eq i { width: 3px; }
+.mus-strip.is-off .np__eq i { animation: none; background: #b9b4aa; }
+.mus-strip .mus-hud__meta b { font-size: .92rem; }
+.mus-strip__btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
+.mus-strip__btn:hover, .mus-strip__btn:focus-visible { border-color: #fff; outline: none; }
+.mus-strip__play { background: #f4f2ee; border: 2px solid rgba(4, 6, 10, .9); color: #111; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.mus-strip__btn svg { width: 15px; height: 15px; fill: currentColor; }
+/* Home: altes "Jetzt läuft"-Kärtchen nicht mehr nötig */
+.np { display: none !important; }
+.mus-panel.is-card { position: fixed; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .crewbar.is-live .crewbar__body { height: 124px; }
+  .crewbar__rail { gap: 3px; }
+  .crewbar__ico { width: 26px; height: 26px; }
+  .crewbar.is-live { grid-template-columns: minmax(0, 1fr) 32px; }
+  .mus-strip { padding: 4px 6px; }
+  .mus-strip__btn { width: 26px; height: 26px; }
+}
+.mus-strip .mus-hud__meta b, .mus-hud__meta b { padding-right: 3px; }
