@@ -348,8 +348,10 @@ export class CrewBar {
     }
     if (action === 'cr-invite') {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
+      // Lodge zuerst zu, sonst liegt die Freundesliste dahinter
+      lodge.close();
       const fv = this.menu.friendsView;
-      if (fv && !fv.isOpen) fv.open();
+      if (fv && !fv.isOpen) setTimeout(() => fv.open(), 0);
       return true;
     }
     if (action === 'cr-game') {

@@ -200,3 +200,16 @@ body.has-menu-bg .ui.ui:has(> .screen--shop:not([hidden])) .dock { background: r
 body .ui.ui.ui:has(> [data-screen="settings"]:not([hidden])) .dock, body .ui.ui.ui:has(> [data-screen="controls"]:not([hidden])) .dock { background: #0b0e15 !important; }
 .ui.ui .hc:active, .ui.ui .pz__tile:active, .ui.ui .side__tile:active, .ui.ui .rs__btn:active,
 .ui.ui .pz__resume:active, .ui.ui .rs__again:active { transform: translateY(1px) !important; }
+
+/* Hotfix: Namensschilder der Crew auf Home – Status passt immer hinein */
+.ui.ui .crewshow .lineup__tag, .ui.ui .crewshow .lineup__tag.is-small { max-width: 200px; }
+.ui.ui .crewshow .lineup__tag span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Hotfix: leere Chat-/Activity-Liste in der Lodge: ruhiger Hinweis in der Mitte */
+.ui.ui .crewbar__feed li.crewbar__empty, .ui.ui .crewbar__msgs li.crewbar__empty {
+  display: flex; align-items: center; justify-content: center; height: 100%; min-height: 120px;
+  padding: 0 18px; border: 0; text-align: center;
+  font: 500 12px/1.5 var(--m-text) !important; color: rgba(255, 255, 255, .5) !important;
+  text-transform: none !important; letter-spacing: 0 !important;
+}
+.ui.ui .crewbar__feed:has(.crewbar__empty), .ui.ui .crewbar__msgs:has(.crewbar__empty) { display: flex; flex-direction: column; justify-content: center; }
