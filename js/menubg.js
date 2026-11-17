@@ -3,7 +3,7 @@
 //
 // Ein Bild (Abendstimmung), unabhängig vom gewählten Park:
 //   assets/bg/<Satz>/home.jpg   (z. B. assets/bg/default/home.jpg)
-// Wenn es beim Spieler dunkel ist (19–6 Uhr Ortszeit): night.jpg (Skidorf bei Nacht).
+// Zurzeit immer night.jpg (Skidorf bei Nacht); mit ALWAYS_NIGHT = false nur 19–6 Uhr Ortszeit.
 // Für eine Saison (z. B. Weihnachten) einen neuen Ordner anlegen und unten
 // BG_SET umstellen. Fehlt das Bild, bleibt das 3D-Dorf im Hintergrund.
 // ==========================================================================
@@ -40,7 +40,9 @@ function ensureEl() {
 /** Ist es beim Spieler dunkel? (Ortszeit 19:00–5:59) */
 let bgNight = null;
 let bgTimer = 0;
-const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
+// Wunsch des Besitzers: das Nachtbild immer zeigen (auf false = nur 19–6 Uhr)
+const ALWAYS_NIGHT = true;
+const isNight = () => { if (ALWAYS_NIGHT) return true; const h = new Date().getHours(); return h >= 19 || h < 6; };
 
 /** Hintergrundbild laden (beim Start, danach jede Minute prüfen: Tag ↔ Nacht) */
 export async function setMenuBg() {
