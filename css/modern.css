@@ -16,8 +16,8 @@
   --m-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --m-head: 'Anton', Impact, sans-serif;
   --m-line: rgba(255, 255, 255, .08);
-  --m-surface: rgba(14, 17, 24, .62);
-  --m-surface-strong: rgba(14, 17, 24, .8);
+  --m-surface: #141822;          /* nichts durchsichtig (Wunsch des Besitzers) */
+  --m-surface-strong: #0e1118;
   --m-edge: 2px solid rgba(4, 6, 10, .9);
   --m-hard: 4px 5px 0 rgba(4, 6, 10, .88);
   --m-hard-sm: 3px 4px 0 rgba(4, 6, 10, .88);
@@ -92,20 +92,20 @@
    Home links: jede Karte mit eigener Farbe (getöntes Glas) + farbiger Schatten
    -------------------------------------------------------------------------- */
 .ui.ui .screen--main .hub { gap: 12px !important; }
-.ui.ui .advent { background: rgba(229, 62, 70, .88) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(229, 62, 70, .28), var(--m-light) !important; }
+.ui.ui .advent { background: #d93a42 !important; box-shadow: var(--m-hard), 0 14px 34px rgba(229, 62, 70, .28), var(--m-light) !important; }
 .ui.ui .advent__icon { background: #fff !important; border-radius: 10px !important; color: #d6303a !important; }
 .ui.ui .advent__icon * { color: #d6303a !important; stroke: #d6303a !important; }
 .ui.ui .advent b.mono, .ui.ui .advent__side { color: rgba(255, 255, 255, .85) !important; }
 .ui.ui .advent__count { font-size: 1.35rem !important; color: #fff !important; }
-.ui.ui .hc--weekly { background: linear-gradient(160deg, rgba(255, 176, 46, .38), rgba(255, 176, 46, .12)), rgba(14, 17, 24, .55) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(255, 160, 40, .18), var(--m-light) !important; }
+.ui.ui .hc--weekly { background: linear-gradient(160deg, #6b4b1c, #2e261a) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(255, 160, 40, .18), var(--m-light) !important; }
 .ui.ui .hc--weekly .hc__chip { background: #ffb02e !important; color: #1a1206 !important; }
-.ui.ui .hc--shop { background: linear-gradient(160deg, rgba(236, 72, 153, .36), rgba(139, 92, 246, .16)), rgba(14, 17, 24, .55) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(236, 72, 153, .2), var(--m-light) !important; }
+.ui.ui .hc--shop { background: linear-gradient(160deg, #6a2650, #2f2042) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(236, 72, 153, .2), var(--m-light) !important; }
 .ui.ui .hc--shop .hc__chip { background: #f472b6 !important; color: #2a0a1a !important; }
 .ui.ui .hc__title { font-size: 1.15rem !important; line-height: 1.05 !important; }
-.ui.ui .hub-level { background: linear-gradient(160deg, rgba(124, 92, 255, .55), rgba(124, 92, 255, .25)), rgba(14, 17, 24, .5) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(124, 92, 255, .25), var(--m-light) !important; }
+.ui.ui .hub-level { background: linear-gradient(160deg, #5642b8, #30286e) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(124, 92, 255, .25), var(--m-light) !important; }
 .ui.ui .hub-level__bar { background: rgba(255, 255, 255, .14) !important; border-radius: 99px !important; height: 6px !important; }
 .ui.ui .hub-level__bar i { background: #fff !important; border-radius: 99px !important; }
-.ui.ui .screen--main .card--locker { background: linear-gradient(160deg, rgba(45, 212, 191, .32), rgba(56, 189, 248, .12)), rgba(14, 17, 24, .55) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(45, 212, 191, .18), var(--m-light) !important; }
+.ui.ui .screen--main .card--locker { background: linear-gradient(160deg, #1d6560, #18323f) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(45, 212, 191, .18), var(--m-light) !important; }
 .ui.ui .screen--main .card--locker .card__title { font-size: 1.7rem !important; }
 /* Drop in: weiss, gross, mit schwarzem Pfeil-Knopf */
 .ui.ui .screen--main .card--ride {
@@ -167,3 +167,12 @@
 html.q-low .ui.ui .advent, html.q-low .ui.ui .hc, html.q-low .ui.ui .hub-level, html.q-low .ui.ui .screen--main .card,
 html.q-low .ui.ui .sp__tab, html.q-low .ui.ui .sp__card, html.q-low .ui.ui .sz-card, html.q-low .ui.ui .sz-set,
 html.q-low .ui.ui .sz-wallet, html.q-low .ui.ui .dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* nichts durchsichtig: kein Blur nötig, volle Flächen */
+.ui.ui .advent, .ui.ui .hc, .ui.ui .hub-level, .ui.ui .screen--main .card, .ui.ui .sp__tab, .ui.ui .sp__card,
+.ui.ui .sz-card, .ui.ui .sz-set, .ui.ui .sz-wallet, .ui.ui .sp__back, .ui.ui .dock, .ui.ui .crew-btn, .ui.ui .avatar__plate {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.ui.ui .dock { background: #0e1118 !important; }
+.ui.ui .avatar__plate { background: #141822 !important; }
+.ui.ui .hub-level__steez, .ui.ui .advent__icon { opacity: 1 !important; }
