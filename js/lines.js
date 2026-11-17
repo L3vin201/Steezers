@@ -119,6 +119,8 @@ export const K = {
   XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 17 },
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
+  // Big Air (Park 04): XXXXXL – gleiche Kicker-Form, nur grösser (Absprung ~10.5 m)
+  TITAN: { height: 10.5, length: 26, width: 24, landing: 200, speed: 24, landSlope: 0.76, knuckle: 9, curve: 1.45, maxSpeed: 26 },
 };
 export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -389,6 +391,30 @@ export const LINES = [
       kicker('k4', '19', 'Twin Kicker XL', 'XL', 850, 10, { noHill: true }),
       kicker('k5', '20', 'Twin Kicker XXL', 'XXL', 985, -11, { hillX: 0, hillWiden: 11 }),
       kicker('k6', '21', 'Twin Kicker XXL', 'XXL', 985, 11, { noHill: true }),
+    ],
+  },
+  {
+    // Big Air (Plan des Besitzers): nur ein riesiger Kicker (XXXXXL), bei Tag.
+    // Start oben vom Turm, steiler Anlauf, Absprung ~10.5 m, lange steile
+    // Landung, Auslauf ins Ziel mit Tribüne, Lift direkt wieder hoch.
+    id: 'bigair',
+    num: '04',
+    name: 'Big Air',
+    mood: 'day',
+    style: 'Big air',
+    level: 'Pro',
+    alt: 2720,
+    desc: 'One run, one jump: drop in from the start tower, hit the biggest kicker on the mountain and stomp it in front of the stands. Go big.',
+    width: 40,
+    slope: 0.2,
+    curve: [],
+    sides: 'open',
+    lift: -1,
+    inrun: [12, 250, 0.55],
+    finish: 560,
+    end: 660,
+    features: [
+      kicker('k1', '01', 'Big Air Kicker', 'TITAN', 310, 0),
     ],
   },
 ];

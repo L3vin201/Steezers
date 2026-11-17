@@ -18,5 +18,6 @@ export const PARK_MAP = {
     timberline: { x: 21.5, y: 37 },   // Waldabfahrt links, kleine Kicker
     skyline: { x: 70.5, y: 29, below: true },   // offener Hang rechts oben, grosse Kicker (Kästchen darunter)
     glasshouse: { x: 59, y: 59 },     // Glashalle in der Mitte
+    bigair: { x: 44, y: 22 },         // Big Air: grosse Schanze oben in der Mitte
   },
 };
