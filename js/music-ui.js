@@ -83,8 +83,9 @@ export function initMusicUI() {
       panel.style.setProperty('top', 'auto', 'important');
       panel.style.setProperty('bottom', `${Math.round(window.innerHeight - r.top + 10)}px`, 'important');
       panel.style.setProperty('right', `${Math.round(window.innerWidth - r.right)}px`, 'important');
+      panel.style.setProperty('width', `${Math.round(r.width)}px`, 'important');
     } else {
-      panel.style.removeProperty('top'); panel.style.removeProperty('bottom'); panel.style.removeProperty('right');
+      ['top', 'bottom', 'right', 'width'].forEach((k) => panel.style.removeProperty(k));
     }
     panel.hidden = false;
     panel.classList.remove('is-in'); void panel.offsetWidth; panel.classList.add('is-in');

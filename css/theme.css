@@ -5303,3 +5303,14 @@ body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14,
   .mus-strip__btn { width: 26px; height: 26px; }
 }
 .mus-strip .mus-hud__meta b, .mus-hud__meta b { padding-right: 3px; }
+/* Musik-Popup über der Karte: kompakt, so breit wie die Karte */
+.mus-panel.is-card.crew-panel { padding: 10px 12px 12px; }
+.mus-panel.is-card .mus__top { margin-bottom: 6px; }
+.mus-panel.is-card .mus__title { font-size: 1.1rem; }
+.mus-panel.is-card .mus__artist { font-size: 9px; }
+.mus-panel.is-card .mus__bar { margin: 9px 0 4px; height: 3px; }
+.mus-panel.is-card .mus__ctrl { margin-top: 8px; gap: 8px; }
+.mus-panel.is-card .mus__play { width: 34px; height: 34px; }
+.mus-panel.is-card .mus__next { width: 30px; height: 30px; }
+.mus-panel.is-card .mus__play svg { width: 16px; height: 16px; }
+.mus-panel.is-card .mus__next svg { width: 14px; height: 14px; }
