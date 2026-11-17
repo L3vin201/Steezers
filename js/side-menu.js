@@ -11,6 +11,7 @@ export function initSideMenu() {
   const panel = document.getElementById('side-panel');
   if (!btn || !panel) return;
   const open = () => {
+    window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'side' }));
     panel.hidden = false;
     panel.classList.remove('is-in'); void panel.offsetWidth; panel.classList.add('is-in');
     btn.setAttribute('aria-expanded', 'true');
@@ -23,6 +24,7 @@ export function initSideMenu() {
     btn.setAttribute('aria-expanded', 'false');
   };
   const toggle = () => { if (panel.hidden) open(); else close(); };
+  window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'side') close(); });
   btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(); btn.blur(); });
   // Handy: Menü-Knopf auf den anderen Seiten (#mnav) öffnet dasselbe Menü
   window.addEventListener('steezers:side-toggle', toggle);

@@ -75,7 +75,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 ## Neues Design (Wunsch des Besitzers, `css/modern.css`)
 
 - Gilt vor den älteren Regeln unten. Kleine Texte in **Inter** (Satzschreibung,
-  keine Mono-Grossbuchstaben), grosse Titel weiter **Anton kursiv**.
+  keine Mono-Grossbuchstaben), grosse Titel, Knöpfe und Leiste in **Knewave**
+  (Pinsel-Handschrift). Das HUD beim Fahren bleibt bei Anton.
 - **Keine Schatten** im Menü (weder Knöpfe noch Flächen, Popups oder Text).
   Knöpfe/Karten: dunkler Rand, volle Farbfläche, feine Körnung, Ecken ca. 10–12 px.
 - Seitenmenü, Pause und Zusammenfassung im gleichen Stil (Knöpfe dunkel mit Rand,

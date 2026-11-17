@@ -14,7 +14,7 @@
 
 :root {
   --m-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --m-head: 'Anton', Impact, sans-serif;
+  --m-head: 'Knewave', 'Anton', Impact, sans-serif;   /* Handschrift-Pinsel (Wunsch des Besitzers) */
   --m-line: rgba(255, 255, 255, .08);
   --m-surface: #141822;          /* nichts durchsichtig (Wunsch des Besitzers) */
   --m-surface-strong: #0e1118;
@@ -345,3 +345,24 @@ body .ui.ui.ui:has(> [data-screen="settings"]:not([hidden])) .dock, body .ui.ui.
 .lg-face { border: 2px solid rgba(255, 255, 255, .22); }
 /* Pause: offene Lodge (oben links) nicht über dem Admin-Teleport-Fenster */
 body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
+/* Hotfix: zugeklappte Lodge wirklich weg (display:flex oben überschrieb [hidden]) */
+.ui.ui .lodge[hidden] { display: none !important; }
+/* Lodge ohne Crew: ruhige Karte in der Mitte (Icon, Titel, Satz, Knopf) */
+.lg-solo { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 20px 18px; }
+.lg-solo__ico { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%; background: #151925; border: 1px solid rgba(255, 255, 255, .1); }
+.lg-solo__ico svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lg-solo__title { font: italic 400 1.45rem/1 var(--m-head); text-transform: uppercase; }
+.lg-solo__hint { max-width: 250px; margin: 8px 0 16px; font: 500 12.5px/1.5 var(--m-text); color: rgba(255, 255, 255, .6); }
+.lg-solo__btns { display: flex; gap: 6px; align-self: stretch; }
+/* Hotfix: Lodge-Knopf ohne farbige Crew-Punkte, nur die Zahl für Neues – in Rot */
+.lodge-btn__dots { display: none !important; }
+.ui.ui .lodge-btn__n { background: #ff3b30 !important; color: #fff !important; }
+
+/* ==========================================================================
+   Schrift Knewave (Wunsch des Besitzers): alle grossen Titel, Knöpfe und die
+   Leiste unten im Menü. Das HUD beim Fahren bleibt bei Anton.
+   Knewave ist von sich aus schräg → kein künstliches Kursiv dazu.
+   ========================================================================== */
+.ui { --f-display: 'Knewave', 'Anton', Impact, sans-serif; font-synthesis: none; }
+.ui .hud, #hud { --f-display: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-synthesis: weight style; }
+.ui .hud *, #hud * { --m-head: 'Anton', Impact, sans-serif; }
