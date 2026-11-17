@@ -56,12 +56,14 @@ function loadChat(sessionId) {
   try {
     const d = JSON.parse(localStorage.getItem(CHAT_KEY) || 'null');
     if (!d || d.id !== sessionId || Date.now() - (d.at || 0) > CHAT_MAX_AGE || !Array.isArray(d.msgs)) return [];
-    return d.msgs.filter((m) => m && typeof m.text === 'string' && m.id).slice(-40);
+    return d.msgs.filter((m) => m && typeof m.text === 'string' && m.id).slice(-CHAT_KEEP);
   } catch (err) { return []; }
 }
 function saveChat(sessionId, msgs) {
-  try { localStorage.setItem(CHAT_KEY, JSON.stringify({ id: sessionId, at: Date.now(), msgs: msgs.slice(-40) })); } catch (err) { /* privat / voll */ }
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify({ id: sessionId, at: Date.now(), msgs: msgs.slice(-CHAT_KEEP) })); } catch (err) { /* privat / voll */ }
 }
+const CHAT_KEEP = 80;   // Chat + Feed zusammen
+const msgId = () => uuid();
 
 class PartyService {
   constructor() {
@@ -130,6 +132,7 @@ class PartyService {
     const { error } = await auth.client.from('party_sessions').insert(row);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Party is not set up yet (run supabase/schema.sql).' : error.message };
     await this._enter(row);
+    this.postFeed('started the crew');
     return { ok: true };
   }
 
@@ -148,6 +151,7 @@ class PartyService {
       this._emit('left');
       return { ok: false, error: `This party is full (${PARTY_MAX}/${PARTY_MAX}).` };
     }
+    this.postFeed('joined the crew');
     return { ok: true };
   }
 
@@ -180,6 +184,25 @@ class PartyService {
     }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ id: row.id })); } catch (err) { /* */ }
     this._emit('joined');
+    this._loadHistory(row.id);
+  }
+
+  /** Chat + Feed der Crew aus der Datenbank (neues Gerät / Reload). Ohne Tabelle: nur lokal. */
+  async _loadHistory(sid) {
+    try {
+      const { data, error } = await auth.client.from('crew_messages')
+        .select('id,user_id,name,kind,body,created_at').eq('session_id', sid)
+        .order('created_at', { ascending: false }).limit(CHAT_KEEP);
+      if (error || !data || !this.session || this.session.id !== sid) return;
+      for (const r of data) {
+        if (this.chat.some((m) => m.mid === r.id)) continue;
+        this.chat.push({ mid: r.id, id: r.user_id, name: r.name || 'Rider', kind: r.kind === 'feed' ? 'feed' : 'chat', text: r.body, at: Date.parse(r.created_at) || Date.now() });
+      }
+      this.chat.sort((a, b) => a.at - b.at);
+      if (this.chat.length > CHAT_KEEP) this.chat.splice(0, this.chat.length - CHAT_KEEP);
+      saveChat(sid, this.chat);
+      this._emit('chat');
+    } catch (err) { /* offline */ }
   }
 
   /**
@@ -456,17 +479,25 @@ class PartyService {
   // ------------------------------------------------------------------------
 
   /** Nachricht an die Crew. Rückgabe false = nicht gesendet (leer, zu schnell, keine Crew) */
-  sendChat(text) {
-    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  sendChat(text, kind = 'chat') {
+    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, kind === 'feed' ? 200 : 140);
     if (!t || !this.active || !this._channel) return false;
     const now = Date.now();
-    if (now - (this._chatAt || 0) < 800) return false;   // Rate-Limit
-    this._chatAt = now;
-    const msg = { id: auth.user.id, name: auth.profile ? auth.profile.username : 'Rider', text: t, at: now };
+    if (kind === 'chat') {
+      if (now - (this._chatAt || 0) < 800) return false;   // Rate-Limit
+      this._chatAt = now;
+    }
+    const msg = { mid: msgId(), id: auth.user.id, name: auth.profile ? auth.profile.username : 'Rider', kind, text: t, at: now };
     this._addChat(msg);   // eigene Nachricht lokal (broadcast.self ist aus)
     this._channel.send({ type: 'broadcast', event: 'chat', payload: msg }).catch(() => {});
+    // Verlauf in der Datenbank (andere Geräte, Reload); fehlt die Tabelle: egal
+    auth.client.from('crew_messages').insert({ id: msg.mid, session_id: this.session.id, user_id: msg.id, name: String(msg.name).slice(0, 24), kind, body: t })
+      .then(() => {}, () => {});
     return true;
   }
+
+  /** Feed: automatische Meldung an die Crew ("joined the crew", neuer Bestwert …) */
+  postFeed(text) { return this.sendChat(text, 'feed'); }
 
   /** Crew-Games: Nachrichten empfangen / senden (Broadcast 'cg', keine Datenbank) */
   onGame(fn) { this._cgFns.add(fn); return () => this._cgFns.delete(fn); }
@@ -496,12 +527,13 @@ class PartyService {
     if (!p || typeof p.text !== 'string' || !p.id) return;
     // nur Mitglieder der Crew
     if (!this.members.some((m) => m.id === p.id)) return;
-    this._addChat({ id: p.id, name: String(p.name || 'Rider').slice(0, 16), text: p.text.slice(0, 140), at: Date.now() });
+    if (p.mid && this.chat.some((m) => m.mid === p.mid)) return;
+    this._addChat({ mid: p.mid || msgId(), id: p.id, name: String(p.name || 'Rider').slice(0, 16), kind: p.kind === 'feed' ? 'feed' : 'chat', text: p.text.slice(0, 200), at: Date.now() });
   }
 
   _addChat(m) {
     this.chat.push(m);
-    if (this.chat.length > 40) this.chat.splice(0, this.chat.length - 40);
+    if (this.chat.length > CHAT_KEEP) this.chat.splice(0, this.chat.length - CHAT_KEEP);
     if (this.session) saveChat(this.session.id, this.chat);
     this._emit('chat');
   }
@@ -516,6 +548,7 @@ class PartyService {
       this._parkBests.set(lineId, { best: score, bestTrick: this.bestTrick });
       this._track();
       this._emit('best');
+      if (score >= 500) this.postFeed(`new best run on ${lineById(lineId).name}: ${Math.round(score).toLocaleString('en-US')}${this.bestTrick ? ` · ${this.bestTrick}` : ''}`);
     }
   }
 
@@ -573,6 +606,7 @@ class PartyService {
   async leave() {
     if (!this.session) return;
     const alone = !this.members.some((m) => m.id !== this.myId && !m.away);
+    if (!alone) this.postFeed('left the crew');
     // eigene Einladung löschen (sonst taucht die Crew wieder als Einladung auf)
     if (!this.isHost) auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', auth.user.id).then(() => {}, () => {});
     if (this.isHost && alone) {

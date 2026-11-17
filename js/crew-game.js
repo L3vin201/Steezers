@@ -27,7 +27,8 @@ const SEND_EVERY = 1000;         // ms
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const gidNew = () => Math.random().toString(36).slice(2, 10);
+const gidNew = () => (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 const myName = () => (auth.profile && auth.profile.username) || 'Rider';
 
 function parkName(id) {
@@ -188,6 +189,7 @@ class CrewGame {
     const msg = { t: 'start', gid: gidNew(), park, spec, dur: dur * 60000, in: LEAD, name: myName() };
     if (!party.sendGame(msg)) return;
     this._newGame(msg, party.myId);
+    party.postFeed(`started a Score Battle · ${parkName(park)} · ${dur} min`);
     this._join();
   }
 
@@ -369,6 +371,13 @@ class CrewGame {
       const me = g.scores.get(party.myId);
       const s = me ? me.s : 0;
       party.sendGame({ t: 'score', gid: g.gid, name: myName(), outfit: { ...outfit.ids }, s, fin: 1 });
+      // Ergebnis in die Datenbank (Board: Siege in dieser Crew); fehlt die Tabelle: egal
+      if (party.session) {
+        auth.client.from('crew_battle_results').insert({
+          battle_id: g.gid, session_id: party.session.id, user_id: party.myId, name: myName().slice(0, 24),
+          mode: 'score', park: String(g.park).slice(0, 80), dur_s: Math.round(g.dur / 1000), score: s,
+        }).then(() => party._emit('battles'), () => {});
+      }
       this._count('TIME', true);
       party.battle = null;
       party._emit('battle');
@@ -399,6 +408,11 @@ class CrewGame {
     const meWin = win && win.id === party.myId;
     const tie = rows.length > 1 && rows[1].s === win.s;
     const title = !win ? 'Time' : tie ? 'It\'s a tie' : meWin ? 'You win' : `${win.name} wins`;
+    // Host meldet den Sieger einmal im Feed
+    if (party.isHost && win && !g.posted) {
+      g.posted = true;
+      party.postFeed(tie ? `Score Battle ended in a tie · ${num(win.s)}` : `${win.name} won the Score Battle · ${num(win.s)}`);
+    }
     this._setPop(`
       <p class="confirm__text">${esc(title)}</p>
       <p class="confirm__sub">Score Battle · ${esc(parkName(g.park))} · ${Math.round(g.dur / 60000)} min</p>

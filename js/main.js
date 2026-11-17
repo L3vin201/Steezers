@@ -1112,9 +1112,8 @@ async function boot() {
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
-  const chatHome = new CrewChat(document.getElementById('crew-chat-home'), { visible: () => mode === 'menu' && !menu.inGame });
   const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });
-  const chatRender = () => { chatHome.render(); chatHud.render(); };
+  const chatRender = () => chatHud.render();   // Home: Chat steht in der Crew-Karte (Reiter Chat)
   party.subscribe(() => { auth.setActivity({ crew: party.active }); chatRender(); });
   auth.setActivity({ crew: party.active });
   // Modus wechselt (Menü ↔ Spiel): Sichtbarkeit nachführen

@@ -5185,3 +5185,51 @@ body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14,
   .cg-clock { padding: 5px 12px; gap: 8px; }
   .cg-clock__time { font-size: 1.4rem; }
 }
+
+/* ==========================================================================
+   Crew-Karte mit Reitern: Crew · Chat · Feed · Board (gleiche Höhe, kein Springen)
+   ========================================================================== */
+.crewbar.is-live .crewbar__tabs { margin: 2px 0 8px; }
+.crewbar__tabs .seg__btn { position: relative; font-size: 11px; padding: 5px 2px; }
+.crewbar__tabs .crew-tabs__n[hidden] { display: none; }
+.crewbar__body { display: flex; flex-direction: column; height: 236px; min-height: 0; }
+.crewbar__body > .crewbar__list { flex: 1 1 auto; max-height: none; min-height: 0; margin-bottom: 8px; }
+.crewbar__body > .crewbar__btns { flex: none; }
+.crewbar__empty { margin: 6px 0; font-size: 10px; line-height: 1.5; letter-spacing: .03em; color: rgba(255, 255, 255, .55); list-style: none; }
+
+.crewbar__msgs, .crewbar__feed, .crewbar__rank {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+.crewbar__msgs { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.crewbar__msgs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; font-family: var(--f-text); font-size: 12.5px; line-height: 1.35; }
+.crewbar__msgs li b { grid-column: 1; font: 600 9.5px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.crewbar__msgs li.is-me b { color: #ffb02e; }
+.crewbar__msgs li span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.crewbar__msgs li time, .crewbar__feed li time { grid-column: 2; grid-row: 1; font-size: 9px; color: rgba(255, 255, 255, .38); }
+.crewbar__form { flex: none; }
+
+.crewbar__feed li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .07); font-family: var(--f-text); font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, .82); }
+.crewbar__feed li:first-child { border-top: 0; padding-top: 0; }
+.crewbar__feed li time { grid-column: 1; padding-top: 2px; }
+.crewbar__feed li b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: .95rem; text-transform: uppercase; color: #fff; }
+.crewbar__feed li.is-me b { color: #ffb02e; }
+
+.crewbar__bseg { display: flex; gap: 4px; margin-bottom: 8px; }
+.crewbar__bseg button { flex: 1; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 4px; background: transparent; color: rgba(255, 255, 255, .65); font: 600 9px/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.crewbar__bseg button::before { display: none !important; }
+.crewbar__bseg button.is-on { background: #f4f2ee; border-color: #f4f2ee; color: #111; }
+.crewbar__rank { display: flex; flex-direction: column; gap: 6px; }
+.crewbar__rank li { display: grid; grid-template-columns: 12px 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.crewbar__rk { font-size: 10px; color: rgba(255, 255, 255, .45); }
+.crewbar__rank strong { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.2rem; color: #fff; }
+.crewbar__rank li.is-top .crewbar__rk { color: var(--signal); font-weight: 600; }
+.crewbar__rank li.is-top strong { color: var(--signal); }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .crewbar__body { height: 132px; }
+  .crewbar__tabs .seg__btn { padding: 3px 2px; font-size: 10px; }
+}
+.crewbar__tabs.crew-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.crewbar__tabs .seg__btn { min-width: 0; gap: 4px; padding: 5px 2px !important; font-size: 10.5px !important; letter-spacing: .04em; }
+.crewbar__feed li b { margin-right: 3px; }

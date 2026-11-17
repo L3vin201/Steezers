@@ -52,7 +52,7 @@ export class CrewChat {
       if (this._pinned && !this.el.contains(e.target)) { this._pinned = false; this._paint(); }
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this._pinned) { this._pinned = false; this._paint(); } });
-    party.subscribe((what) => { if (what === 'chat') this._bump(); this.render(); });
+    party.subscribe((what) => { if (what === 'chat' && this._lastKind() === 'chat') this._bump(); this.render(); });
     auth.subscribe(() => this.render());
     this.render();
   }
@@ -75,6 +75,10 @@ export class CrewChat {
 
   get typing() { return !!this.inp && document.activeElement === this.inp; }
 
+  /** nur echte Chat-Nachrichten (der Feed steht auf der Crew-Karte) */
+  _msgs() { return party.chat.filter((m) => m.kind !== 'feed'); }
+  _lastKind() { const m = party.chat[party.chat.length - 1]; return m ? m.kind || 'chat' : ''; }
+
   _bump() {
     this._openUntil = Date.now() + OPEN_MS;
     clearTimeout(this._closeT);
@@ -85,10 +89,11 @@ export class CrewChat {
     const open = this._pinned || this.typing || Date.now() < (this._openUntil || 0);
     // offen: ganzer Verlauf (5 Zeilen sichtbar, nach oben scrollbar); zu: nur die letzte
     const atBottom = this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 8;
-    const msgs = party.chat.slice(open ? 0 : -1);
+    const all = this._msgs();
+    const msgs = all.slice(open ? 0 : -1);
     const me = party.myId;
     this.el.classList.toggle('is-open', open);
-    this.el.classList.toggle('is-empty', !party.chat.length);
+    this.el.classList.toggle('is-empty', !all.length);
     this.list.innerHTML = msgs.map((m) => `
       <li class="${m.id === me ? 'is-me' : ''}"><b>${esc(m.name)}</b><span>${esc(m.text)}</span></li>`).join('');
     // unten bleiben, ausser man hat selbst hochgescrollt

@@ -256,6 +256,55 @@ create policy "remove invite" on public.party_invites for delete using (
 );
 
 -- ==========================================================================
+-- Crew: Chat + Feed und Score-Battle-Ergebnisse (nur neue Tabellen)
+-- Lesen/schreiben dürfen nur Mitglieder der Crew (Host oder eingeladen).
+-- Live kommt alles weiter über den Kanal "party:<id>"; hier liegt der Verlauf.
+-- ==========================================================================
+create or replace function public.crew_member(sid uuid, uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.party_hosted_by(sid, uid) or public.party_invited(sid, uid);
+$$;
+
+create table if not exists public.crew_messages (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.party_sessions on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  name text not null default '' check (char_length(name) <= 24),
+  kind text not null default 'chat' check (kind in ('chat', 'feed')),
+  body text not null check (char_length(body) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists crew_messages_session on public.crew_messages (session_id, created_at desc);
+alter table public.crew_messages enable row level security;
+drop policy if exists "crew reads messages" on public.crew_messages;
+create policy "crew reads messages" on public.crew_messages for select using (public.crew_member(session_id, auth.uid()));
+drop policy if exists "crew writes messages" on public.crew_messages;
+create policy "crew writes messages" on public.crew_messages for insert with check (
+  auth.uid() = user_id and public.crew_member(session_id, auth.uid())
+);
+
+create table if not exists public.crew_battle_results (
+  battle_id uuid not null,
+  session_id uuid not null references public.party_sessions on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  name text not null default '' check (char_length(name) <= 24),
+  mode text not null default 'score' check (char_length(mode) <= 16),
+  park text not null default '' check (char_length(park) <= 80),
+  dur_s int not null default 180 check (dur_s between 30 and 900),
+  score int not null default 0 check (score between -100000 and 10000000),
+  created_at timestamptz not null default now(),
+  primary key (battle_id, user_id)
+);
+create index if not exists crew_battle_results_session on public.crew_battle_results (session_id, created_at desc);
+alter table public.crew_battle_results enable row level security;
+drop policy if exists "crew reads battles" on public.crew_battle_results;
+create policy "crew reads battles" on public.crew_battle_results for select using (public.crew_member(session_id, auth.uid()));
+drop policy if exists "crew writes own result" on public.crew_battle_results;
+create policy "crew writes own result" on public.crew_battle_results for insert with check (
+  auth.uid() = user_id and public.crew_member(session_id, auth.uid())
+);
+
+-- ==========================================================================
 -- Rangliste pro Park: bester Run jedes Fahrers (aus profiles.bests)
 -- Funktioniert für offizielle und Community-Parks (Park-ID als Schlüssel).
 -- ==========================================================================
