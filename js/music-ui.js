@@ -21,11 +21,12 @@ export function initMusicUI() {
   const strip = document.getElementById('mus-strip');   // Home: Streifen unten in der Karte rechts
   const hbtn = document.getElementById('mus-hud');
   if (strip) strip.innerHTML = `
-    <button class="mus-strip__now" type="button" aria-label="Music" aria-expanded="false">${EQ}<span class="mus-hud__meta"><b></b><span class="mono"></span></span></button>
+    <span class="mus-strip__cov" aria-hidden="true">${EQ}</span>
+    <span class="mus-strip__meta"><b></b><span class="mono"></span><i class="mus-strip__bar"><i></i></i></span>
     <button class="mus-strip__btn mus-strip__play" type="button" aria-label="Play / pause"></button>
     <button class="mus-strip__btn mus-strip__next" type="button" aria-label="Next song">${ICON_NEXT}</button>`;
-  const mbtn = strip ? strip.querySelector('.mus-strip__now') : null;
-  const btns = [mbtn, hbtn].filter(Boolean);
+  // Lodge: Musik ganz im Streifen (kein extra Popup mehr); Popup nur beim Fahren über den HUD-Knopf
+  const btns = [hbtn].filter(Boolean);
   if (!panel || !TRACKS.length) { btns.forEach((b) => { b.hidden = true; }); if (strip) strip.hidden = true; return; }
 
   panel.innerHTML = `
@@ -67,6 +68,11 @@ export function initMusicUI() {
     time();
   };
   const time = () => {
+    if (strip) {
+      const d0 = audio.duration || 0;
+      const bar = strip.querySelector('.mus-strip__bar i');
+      if (bar) bar.style.transform = `scaleX(${d0 ? Math.min(1, audio.currentTime / d0) : 0})`;
+    }
     if (panel.hidden) return;
     const d = audio.duration || 0;
     $('.mus__bar i').style.transform = `scaleX(${d ? Math.min(1, audio.currentTime / d) : 0})`;

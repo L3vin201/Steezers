@@ -28,6 +28,12 @@ const TABS = [
   ['board', 'Board', '<path d="M8 4.5h8v4.5a4 4 0 0 1-8 0zM8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13v3.5M8.5 19.5h7"/>'],
 ];
 const TAB_KEY = 'steezers.crewtab.v1';
+const FEED_ICONS = {
+  join: '<circle cx="10" cy="8" r="3.4"/><path d="M3.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4M18 8v6M15 11h6"/>',
+  left: '<circle cx="10" cy="8" r="3.4"/><path d="M3.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4M15 11h6"/>',
+  best: '<path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
+  battle: '<path d="M8 4.5h8v4.5a4 4 0 0 1-8 0zM8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13v3.5M8.5 19.5h7"/>',
+};
 /** "now" / "5m" / "2h" / "3d" */
 function ago(at) {
   const s = Math.max(0, (Date.now() - (at || 0)) / 1000);
@@ -104,22 +110,24 @@ export class CrewBar {
     if (!auth.signedIn) {
       this._soloKey = '';
       lodge.setUnread(0);
+      lodge.setDots([]);
       lodge.setStatus('');
       // nicht angemeldet: Karte trotzdem zeigen, mit Weg zum Anmelden
       this._key = '';
       el.classList.remove('is-live');
       el.innerHTML = `
-        <div class="crewbar__head">
-          <span class="crewbar__title">Crew</span>
-          <span class="crewbar__count mono">Ride with friends</span>
-        </div>
-        <p class="crewbar__hint mono">Sign in to add friends, build a crew and ride the same park together.</p>
-        <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-signin">Sign in</button>`;
+
+        <div class="lg-solo">
+          <div class="lg-h"><b>Crew</b><span>Ride with friends</span></div>
+          <p class="lg-hint">Sign in to add friends, build a crew and ride the same park together.</p>
+          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-signin">Sign in</button></div>
+        </div>`;
       return;
     }
     // allein = keine Crew; eingeladen = warten, bis jemand annimmt
     if (!party.isCrew) {
       lodge.setUnread(0);
+      lodge.setDots([]);
       lodge.setStatus(party.waiting ? 'Invite sent' : '');
       const wasLive = el.classList.contains('is-live');
       el.classList.remove('is-live');
@@ -127,21 +135,18 @@ export class CrewBar {
       if (this._soloKey === key && !wasLive && el.innerHTML) return;
       this._soloKey = key;
       el.innerHTML = party.waiting ? `
-        <div class="crewbar__head">
-          <span class="crewbar__title">Crew</span>
-          <span class="crewbar__count mono">Invite sent</span>
-        </div>
-        <p class="crewbar__hint mono">Your crew starts as soon as a friend joins. Until then you ride solo.</p>
-        <div class="crewbar__btns">
-          <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-invite">+ Invite more</button>
-          <button class="menu__item chip chip--small crewbar__btn" data-action="cr-cancel">Cancel</button>
+
+        <div class="lg-solo">
+          <div class="lg-h"><b>Crew</b><span>Invite sent</span></div>
+          <p class="lg-hint">Your crew starts as soon as a friend joins. Until then you ride solo.</p>
+          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite more</button><button class="menu__item lg-btn lg-btn--wide lg-btn--ghost" data-action="cr-cancel">Cancel</button></div>
         </div>` : `
-        <div class="crewbar__head">
-          <span class="crewbar__title">Crew</span>
-          <span class="crewbar__count mono">Ride with friends</span>
-        </div>
-        <p class="crewbar__hint mono">Invite a friend. When they join, you're a crew and ride the same park together.</p>
-        <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-invite">+ Invite friends</button>`;
+
+        <div class="lg-solo">
+          <div class="lg-h"><b>Crew</b><span>Ride with friends</span></div>
+          <p class="lg-hint">Invite a friend. When they join, you're a crew and ride the same park together.</p>
+          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite friends</button></div>
+        </div>`;
       return;
     }
     this._soloKey = '';
@@ -155,45 +160,37 @@ export class CrewBar {
   _live() {
     const el = this.el;
     const me = party.myId;
-    const list = [...party.members].sort((a, b) => (b.id === me) - (a.id === me) || a.name.localeCompare(b.name));
+    const list = [...party.members].sort((a, b) => (b.id === me) - (a.id === me) || (b.host - a.host) || a.name.localeCompare(b.name));
     if (!el.classList.contains('is-live') || this._sid !== party.session.id) {
-      // neue Crew: Gerüst einmal bauen
+      // neue Crew: Gerüst einmal bauen (Tabs oben, Inhalt darunter)
       this._sid = party.session.id;
       this._seen = this._seen && this._seen.sid === this._sid ? this._seen : { sid: this._sid, chat: Date.now(), feed: Date.now() };
       el.classList.add('is-live');
       el.innerHTML = `
-        <div class="crewbar__head">
-          <span class="crewbar__title">Crew</span>
-          <span class="crewbar__count mono"></span>
-          <button class="menu__item crewbar__leave mono" data-action="cr-leave">Leave</button>
-        </div>
-        <div class="crewbar__body"></div>
-        <nav class="crewbar__rail" role="tablist" aria-label="Crew">${TABS.map(([id, label, icon]) => `
-          <button class="menu__item crewbar__ico" role="tab" data-action="cr-tab" data-tab="${id}" title="${label}" aria-label="${label}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span class="crewbar__n mono" hidden></span></button>`).join('')}
-        </nav>`;
+        <nav class="lg-tabs" role="tablist" aria-label="Lodge">${TABS.map(([id, label, icon]) => `
+          <button class="menu__item lg-tab" role="tab" data-action="cr-tab" data-tab="${id}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span><i class="lg-tab__dot" hidden></i></button>`).join('')}
+        </nav>
+        <div class="crewbar__body lg-body"></div>`;
       this._key = '';
       this._bodyTab = '';
     }
-    el.querySelector('.crewbar__count').textContent = `${list.length}/${PARTY_MAX}`;
     const tab = this.tab;
-    // gesehene Nachrichten merken (offener Reiter)
+    // gesehene Nachrichten merken (offener Tab)
     if ((tab === 'chat' || tab === 'feed') && lodge.isOpen) this._seen[tab] = Date.now();
     let unread = 0;
-    el.querySelector('.crewbar__title').textContent = (TABS.find(([id]) => id === tab) || TABS[0])[1];
-    for (const b of el.querySelectorAll('.crewbar__rail .crewbar__ico')) {
+    for (const b of el.querySelectorAll('.lg-tab')) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
-      const n = b.querySelector('.crewbar__n');
       const k = b.dataset.tab;
       const cnt = (k === 'chat' || k === 'feed') && !(on && lodge.isOpen) ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
       unread += cnt;
-      n.hidden = !cnt;
-      n.textContent = cnt > 9 ? '9+' : String(cnt);
+      b.querySelector('.lg-tab__dot').hidden = !cnt;
     }
     lodge.setUnread(unread);
-    lodge.setStatus(`Crew ${list.length}`);
+    lodge.setStatus('');
+    lodge.setDots(list.filter((m) => m.id !== me).map((m) => jacketColor(m.outfit) || '#8a93a8'));
     const body = el.querySelector('.crewbar__body');
     body.dataset.tab = tab;
     if (tab === 'crew') this._crewTab(body, list);
@@ -209,48 +206,60 @@ export class CrewBar {
     try { localStorage.setItem(TAB_KEY, this._tab); } catch (err) { /* */ }
   }
 
+  /** Kopf mit Buchstaben in der Jackenfarbe, grüner Punkt = da */
+  _face(m, cls = '') {
+    const col = jacketColor(m.outfit);
+    return `<span class="lg-face ${cls}${m.away ? '' : ' is-on'}"${col ? ` style="--c:${col}"` : ''}>${esc((m.name || '?')[0])}</span>`;
+  }
+
   _crewTab(body, list) {
     const me = party.myId;
-    const key = JSON.stringify(['crew', party.isHost, crewGame.running, list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit, !!m.host])]);
+    const inGame = this.menu.inGame;
+    const key = JSON.stringify(['crew', party.isHost, crewGame.running, inGame, party.myPark, list.map((m) => [m.id, m.name, m.state, m.park, !!m.away, m.outfit, !!m.host])]);
     if (key === this._key && this._bodyTab === 'crew') return;
     this._key = key;
-    const here = party.myPark && party.state !== 'lobby' ? party.myPark : '';
+    const riding = list.filter((m) => m.park && m.state !== 'lobby' && !m.away).length;
+    const here = inGame ? party.myPark : '';
     body.innerHTML = `
-      <ul class="crewbar__list">${list.map((m) => {
-        const col = jacketColor(m.outfit);
+      <div class="lg-h"><b>Your crew</b><span>${riding} riding · <button class="menu__item lg-link" data-action="cr-leave">Leave</button></span></div>
+      <ul class="lg-list">${list.map((m) => {
+        const canRide = m.id !== me && m.park && m.state !== 'lobby' && !m.away && m.park !== here;
         const together = here && m.id !== me && m.park === here && m.state !== 'lobby';
         return `
-        <li class="crewbar__m${m.away ? ' is-away' : ''}${m.park && m.state !== 'lobby' ? ' is-riding' : ''}">
-          <span class="fr-avatar crewbar__av"${col ? ` style="--av:${col}"` : ''} data-outfit="${esc(JSON.stringify(m.outfit || {}))}">${esc((m.name || '?')[0])}</span>
-          <span class="crewbar__txt"><b>${esc(m.name)}${m.host ? ' <em class="crewbar__host mono">Host</em>' : ''}${m.id === me ? ' <i class="mono">you</i>' : ''}</b><span class="mono">${esc(where(m))}${together ? ' · with you' : ''}</span></span>
-          ${party.isHost && m.id !== me ? `<button class="menu__item crewbar__kick mono" data-action="cr-kick" data-id="${esc(m.id)}" data-name="${esc(m.name)}" title="Remove from crew" aria-label="Remove ${esc(m.name)} from the crew">Kick</button>` : ''}
+        <li class="lg-rider${m.id === me ? ' is-me' : ''}">
+          ${this._face(m)}
+          <span class="lg-rider__txt"><b>${esc(m.name)}${m.id === me ? ' <i>you</i>' : ''}</b>
+            <span class="${m.park && m.state !== 'lobby' ? 'is-riding' : ''}">${m.host ? 'Host · ' : ''}${esc(where(m))}${together ? ' · with you' : ''}</span></span>
+          ${canRide ? `<button class="menu__item lg-btn" data-action="cr-ride" data-park="${esc(m.park)}">Ride with</button>`
+            : party.isHost && m.id !== me ? `<button class="menu__item lg-btn lg-btn--ghost" data-action="cr-kick" data-id="${esc(m.id)}" data-name="${esc(m.name)}">Kick</button>` : ''}
         </li>`;
       }).join('')}</ul>
-      <div class="crewbar__btns">
-        ${party.isHost && list.length > 1 ? `<button class="menu__item chip chip--small chip--ok crewbar__btn crewbar__game" data-action="cr-game">${crewGame.running ? 'Stop battle' : 'Crew game'}</button>` : ''}
-        ${list.length < PARTY_MAX ? '<button class="menu__item chip chip--small crewbar__btn" data-action="cr-invite">+ Invite</button>' : ''}
+      <div class="lg-foot">
+        ${party.isHost && list.length > 1 ? `<button class="menu__item lg-btn lg-btn--wide" data-action="cr-game">${crewGame.running ? 'Stop battle' : 'Crew game'}</button>` : ''}
+        ${list.length < PARTY_MAX && !inGame ? '<button class="menu__item lg-btn lg-btn--wide lg-btn--ghost" data-action="cr-invite">+ Invite</button>' : ''}
       </div>`;
   }
 
   _chatTab(body) {
     if (this._bodyTab !== 'chat') {
       body.innerHTML = `
-        <ol class="crewbar__msgs" aria-live="polite"></ol>
-        <form class="cchat__form crewbar__form" autocomplete="off">
-          <input class="cchat__input" type="text" maxlength="140" enterkeyhint="send" placeholder="Chat with your crew …" aria-label="Crew chat">
-          <button class="cchat__send mono" type="submit">Send</button>
+        <ol class="lg-chat" aria-live="polite"></ol>
+        <form class="lg-input crewbar__form" autocomplete="off">
+          <input class="cchat__input" type="text" maxlength="140" enterkeyhint="send" placeholder="Message your crew …" aria-label="Crew chat">
+          <button class="lg-btn" type="submit">Send</button>
         </form>`;
       this._key = '';
     }
     const msgs = party.chat.filter((m) => (m.kind || 'chat') === 'chat');
-    const key = JSON.stringify(['chat', msgs.length, msgs.length ? msgs[msgs.length - 1].mid || msgs[msgs.length - 1].at : 0]);
+    const key = JSON.stringify(['chat', msgs.length, msgs.length ? msgs[msgs.length - 1].mid || msgs[msgs.length - 1].at : 0, Math.floor(Date.now() / 60000)]);
     if (key === this._key) return;
     this._key = key;
-    const ol = body.querySelector('.crewbar__msgs');
+    const ol = body.querySelector('.lg-chat');
     const me = party.myId;
-    ol.innerHTML = msgs.length ? msgs.map((m) => `
-      <li class="${m.id === me ? 'is-me' : ''}"><b>${esc(m.name)}</b><span>${esc(m.text)}</span><time class="mono">${ago(m.at)}</time></li>`).join('')
-      : '<li class="crewbar__empty mono">No messages yet. Say hi to your crew.</li>';
+    ol.innerHTML = msgs.length ? msgs.map((m) => m.id === me
+      ? `<li class="lg-msg is-me">${esc(m.text)}</li>`
+      : `<li class="lg-msg"><small>${esc(m.name)} · ${ago(m.at)}</small>${esc(m.text)}</li>`).join('')
+      : '<li class="lg-empty">No messages yet. Say hi to your crew.</li>';
     ol.scrollTop = ol.scrollHeight;
   }
 
@@ -259,11 +268,13 @@ export class CrewBar {
     const key = JSON.stringify(['feed', items.length, items.length ? items[0].mid || items[0].at : 0, Math.floor(Date.now() / 60000)]);
     if (key === this._key && this._bodyTab === 'feed') return;
     this._key = key;
-    body.innerHTML = `<ol class="crewbar__feed">${items.length ? items.map((m) => {
+    const icon = (t) => (/won|battle/i.test(t) ? FEED_ICONS.battle : /best run/i.test(t) ? FEED_ICONS.best : /left/i.test(t) ? FEED_ICONS.left : FEED_ICONS.join);
+    body.innerHTML = `<ol class="lg-feed">${items.length ? items.map((m) => {
       // "joined the crew" → mit Namen; ganze Sätze ("Jakob won …") ohne
       const own = /^[a-z]/.test(m.text);
-      return `<li${m.id === party.myId ? ' class="is-me"' : ''}><time class="mono">${ago(m.at)}</time><span>${own ? `<b>${esc(m.name)}</b> ` : ''}${esc(m.text)}</span></li>`;
-    }).join('') : '<li class="crewbar__empty mono">Crew activity shows up here: joins, new best runs, battle results.</li>'}</ol>`;
+      return `<li><span class="lg-feed__ico"><svg viewBox="0 0 24 24" aria-hidden="true">${icon(m.text)}</svg></span>
+        <span class="lg-feed__txt">${own ? `<b>${esc(m.name)}</b> ` : ''}${esc(m.text)}</span><time>${ago(m.at)}</time></li>`;
+    }).join('') : '<li class="lg-empty">Crew activity shows up here: joins, new best runs, battle results.</li>'}</ol>`;
   }
 
   _boardTab(body, list) {
@@ -275,32 +286,33 @@ export class CrewBar {
       const ids = new Set([...list.map((m) => m.id), ...b.played.keys()]);
       rows = [...ids].map((id) => {
         const m = list.find((x) => x.id === id);
-        return { id, name: m ? m.name : b.names.get(id) || 'Rider', outfit: m && m.outfit, v: b.wins.get(id) || 0, sub: `${b.played.get(id) || 0} played` };
+        return { id, name: m ? m.name : b.names.get(id) || 'Rider', outfit: m && m.outfit, v: b.wins.get(id) || 0 };
       }).sort((a, c) => (c.v - a.v) || a.name.localeCompare(c.name));
     } else {
-      rows = list.map((m) => ({ id: m.id, name: m.name, outfit: m.outfit, v: m.id === party.myId ? party.best : m.best || 0, sub: (m.id === party.myId ? party.bestTrick : m.bestTrick) || (m.park ? parkName(m.park) : '') }))
+      rows = list.map((m) => ({ id: m.id, name: m.name, outfit: m.outfit, v: m.id === party.myId ? party.best : m.best || 0 }))
         .sort((a, c) => (c.v - a.v) || a.name.localeCompare(c.name));
     }
     const none = mode === 'wins' && !(this._battles && this._battles.count);
-    const key = JSON.stringify(['board', mode, none, rows.map((r) => [r.id, r.name, r.v, r.sub])]);
+    const key = JSON.stringify(['board', mode, none, rows.map((r) => [r.id, r.name, r.v])]);
     if (key === this._key && this._bodyTab === 'board') return;
     this._key = key;
+    const val = (r) => (mode === 'wins' ? `${r.v} ${r.v === 1 ? 'win' : 'wins'}` : r.v ? Math.round(r.v).toLocaleString('en-US') : '—');
+    const top = rows.slice(0, 3);
+    // Podium: 2 · 1 · 3
+    const order = [top[1], top[0], top[2]].map((r, i) => (r ? { r, place: [2, 1, 3][i] } : null)).filter(Boolean);
     body.innerHTML = `
-      <div class="crewbar__bseg">
+      <div class="lg-seg">
         <button class="menu__item${mode === 'wins' ? ' is-on' : ''}" data-action="cr-board" data-b="wins">Battle wins</button>
         <button class="menu__item${mode === 'best' ? ' is-on' : ''}" data-action="cr-board" data-b="best">Best run</button>
       </div>
-      ${none ? `<p class="crewbar__empty mono">No battles yet. ${party.isHost ? 'Start one with Crew game.' : 'The host starts one with Crew game.'}</p>` : ''}
-      <ol class="crewbar__rank">${none ? '' : rows.map((r, i) => {
-        const col = jacketColor(r.outfit);
-        return `
-        <li class="${r.id === party.myId ? 'is-me' : ''}${i === 0 && r.v > 0 ? ' is-top' : ''}">
-          <span class="crewbar__rk mono">${i + 1}</span>
-          <span class="fr-avatar crewbar__av"${col ? ` style="--av:${col}"` : ''}>${esc((r.name || '?')[0])}</span>
-          <span class="crewbar__txt"><b>${esc(r.name)}${r.id === party.myId ? ' <i class="mono">you</i>' : ''}</b><span class="mono">${esc(r.sub)}</span></span>
-          <strong>${mode === 'wins' ? r.v : r.v ? Math.round(r.v).toLocaleString('en-US') : '—'}</strong>
-        </li>`;
-      }).join('')}</ol>`;
+      ${none ? `<p class="lg-empty">No battles yet. ${party.isHost ? 'Start one with Crew game.' : 'The host starts one with Crew game.'}</p>` : `
+      <div class="lg-podium">${order.map(({ r, place }) => `
+        <div class="lg-pod lg-pod--${place}${r.id === party.myId ? ' is-me' : ''}">
+          ${this._face({ ...r, away: true })}
+          <b>${esc(r.name)}</b><span>${val(r)}</span><i>${place}</i>
+        </div>`).join('')}</div>
+      ${rows.length > 3 ? `<ol class="lg-rank">${rows.slice(3).map((r, i) => `
+        <li${r.id === party.myId ? ' class="is-me"' : ''}><em>${i + 4}</em>${this._face({ ...r, away: true })}<b>${esc(r.name)}</b><strong>${val(r)}</strong></li>`).join('')}</ol>` : ''}`}`;
   }
 
   /** Battle-Siege dieser Crew aus der Datenbank */
@@ -339,6 +351,18 @@ export class CrewBar {
       if (this.tab === 'chat') { const i = this.el.querySelector('.crewbar__form input'); if (i && !document.body.classList.contains('has-touch-ui')) i.focus({ preventScroll: true }); }
       return true;
     }
+    if (action === 'cr-ride') {
+      // zum Fahrer in seinen Park (Menü: direkt starten; im Spiel: Park wechseln)
+      const park = el && el.dataset.park;
+      if (!park) return true;
+      lodge.close();
+      const m = this.menu;
+      if (m.inGame && m.sceneLineId === park) return true;
+      if (m.inGame) await m.exitGame();
+      m.selectLine(park, true);
+      m.startGame();
+      return true;
+    }
     if (action === 'cr-board') {
       this._board = el.dataset.b === 'best' ? 'best' : 'wins';
       if (this._board === 'wins') this._battlesFor = '';
@@ -348,8 +372,10 @@ export class CrewBar {
     }
     if (action === 'cr-invite') {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
+      // Lodge zuerst zu, sonst liegt die Freundesliste dahinter
+      lodge.close();
       const fv = this.menu.friendsView;
-      if (fv && !fv.isOpen) fv.open();
+      if (fv && !fv.isOpen) setTimeout(() => fv.open(), 0);
       return true;
     }
     if (action === 'cr-game') {

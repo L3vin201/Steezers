@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261130d"></script>
+  <script src="js/domain.js?v=20261130i"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,10 +101,10 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130d">
-  <link rel="stylesheet" href="css/hud.css?v=20261130d">
-  <link rel="stylesheet" href="css/theme.css?v=20261130d">
-  <link rel="stylesheet" href="css/modern.css?v=20261130d">
+  <link rel="stylesheet" href="css/menu.css?v=20261130i">
+  <link rel="stylesheet" href="css/hud.css?v=20261130i">
+  <link rel="stylesheet" href="css/theme.css?v=20261130i">
+  <link rel="stylesheet" href="css/modern.css?v=20261130i">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -854,6 +854,7 @@
       <button class="lodge-btn" type="button" id="lodge-btn" aria-label="Lodge" aria-expanded="false" aria-controls="lodge">
         <svg class="lodge-btn__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5h4v5"/><path d="M16 6.2V3.8h2v4"/></svg>
         <span class="lodge-btn__label">Lodge</span>
+        <span class="lodge-btn__dots" id="lodge-dots" hidden></span>
         <span class="lodge-btn__status mono" id="lodge-status"></span>
         <span class="lodge-btn__n mono" id="lodge-n" hidden></span>
         <svg class="lodge-btn__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg>
@@ -983,6 +984,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261130d"></script>
+  <script type="module" src="js/main.js?v=20261130i"></script>
 </body>
 </html>

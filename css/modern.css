@@ -200,3 +200,148 @@ body.has-menu-bg .ui.ui:has(> .screen--shop:not([hidden])) .dock { background: r
 body .ui.ui.ui:has(> [data-screen="settings"]:not([hidden])) .dock, body .ui.ui.ui:has(> [data-screen="controls"]:not([hidden])) .dock { background: #0b0e15 !important; }
 .ui.ui .hc:active, .ui.ui .pz__tile:active, .ui.ui .side__tile:active, .ui.ui .rs__btn:active,
 .ui.ui .pz__resume:active, .ui.ui .rs__again:active { transform: translateY(1px) !important; }
+
+/* Hotfix: Namensschilder der Crew auf Home – Status passt immer hinein */
+.ui.ui .crewshow .lineup__tag, .ui.ui .crewshow .lineup__tag.is-small { max-width: 200px; }
+.ui.ui .crewshow .lineup__tag span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Hotfix: leere Chat-/Activity-Liste in der Lodge: ruhiger Hinweis in der Mitte */
+.ui.ui .crewbar__feed li.crewbar__empty, .ui.ui .crewbar__msgs li.crewbar__empty {
+  display: flex; align-items: center; justify-content: center; height: 100%; min-height: 120px;
+  padding: 0 18px; border: 0; text-align: center;
+  font: 500 12px/1.5 var(--m-text) !important; color: rgba(255, 255, 255, .5) !important;
+  text-transform: none !important; letter-spacing: 0 !important;
+}
+.ui.ui .crewbar__feed:has(.crewbar__empty), .ui.ui .crewbar__msgs:has(.crewbar__empty) { display: flex; flex-direction: column; justify-content: center; }
+
+/* ==========================================================================
+   Lodge v2 (Skizze vom Besitzer abgenommen): Tabs oben mit Text, Fahrer-Zeilen
+   mit „Ride with“, Chat-Blasen, Activity mit Icons, Podium, Musik-Fuss.
+   Kompakt (beim Fahren soll man noch etwas sehen), nichts überlappt.
+   ========================================================================== */
+.ui.ui .lodge { width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 110px); display: flex; flex-direction: column; }
+.ui.ui .lodge-wrap.in-game .lodge { width: min(340px, calc(100vw - 24px)); }
+.ui.ui .lodge .sidecard { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ui.ui .lodge .crewbar { padding: 0 !important; min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.ui.ui .lodge .crewbar.is-live { display: flex; }
+/* Lodge-Knopf: Punkte = die anderen Fahrer */
+.lodge-btn__dots { display: flex; padding-left: 4px; }
+.lodge-btn__dots[hidden] { display: none; }
+.lodge-btn__dots i { width: 16px; height: 16px; margin-left: -5px; border-radius: 50%; border: 2px solid #f4f2ee; background: var(--c, #8a93a8); }
+.lodge-btn__status:empty { display: none; }
+
+/* Tabs */
+.lg-tabs { display: flex; gap: 3px; padding: 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); flex: none; }
+.lg-tab {
+  flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; gap: 5px;
+  height: 32px; padding: 0 4px !important; border: 2px solid transparent; border-radius: 8px; background: transparent;
+  color: rgba(255, 255, 255, .58); font: 600 12px/1 var(--m-text); cursor: pointer; white-space: nowrap;
+}
+.lg-tab::before { display: none !important; }
+.lg-tab svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lg-tab span { overflow: hidden; text-overflow: ellipsis; }
+.lg-tab:hover, .lg-tab:focus-visible { color: #fff; outline: none; }
+.lg-tab.is-on { background: #f4f2ee; color: #111; border-color: rgba(4, 6, 10, .9); }
+.lg-tab__dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4e; }
+.lg-tab__dot[hidden] { display: none; }
+
+/* Inhalt */
+.ui.ui .lodge .lg-body, .ui.ui .lodge .crewbar__body { height: auto !important; min-height: 0; flex: 1 1 auto; display: block; padding: 10px 12px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.lg-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 8px; }
+.lg-h b { font: italic 400 1.25rem/1 var(--m-head); text-transform: uppercase; }
+.lg-h > span { font: 500 11px/1 var(--m-text); color: rgba(255, 255, 255, .55); white-space: nowrap; }
+.lg-link { padding: 0 !important; border: 0; background: none; color: rgba(255, 255, 255, .55); font: 500 11px/1 var(--m-text); cursor: pointer; }
+.lg-link::before { display: none !important; }
+.lg-link:hover, .lg-link:focus-visible { color: #fff; text-decoration: underline; outline: none; }
+.lg-hint { margin: 0 2px 12px; font: 500 12.5px/1.5 var(--m-text); color: rgba(255, 255, 255, .62); }
+.lg-empty { list-style: none; margin: 18px 6px; text-align: center; font: 500 12px/1.5 var(--m-text); color: rgba(255, 255, 255, .5); }
+
+/* Köpfe */
+.lg-face { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c, #8a93a8); color: #111; font: italic 400 15px/1 var(--m-head); text-transform: uppercase; }
+.lg-face.is-on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #39d27f; border: 2px solid #151925; }
+
+/* Knöpfe in der Lodge */
+.lg-btn {
+  flex: none; height: 30px; padding: 0 11px !important; border: 2px solid rgba(4, 6, 10, .9); border-radius: 8px;
+  background: #f4f2ee; color: #111; font: italic 400 .92rem/1 var(--m-head); text-transform: uppercase; white-space: nowrap; cursor: pointer;
+}
+.lg-btn::before { display: none !important; }
+.lg-btn:hover, .lg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.lg-btn--ghost { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .28); }
+.lg-btn--wide { flex: 1 1 0; height: 34px; }
+.lg-foot { display: flex; gap: 6px; margin-top: 10px; }
+
+/* Crew */
+.lg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lg-rider { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: #151925; border: 1px solid rgba(255, 255, 255, .08); }
+.lg-rider__txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lg-rider__txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 400 1rem/1.05 var(--m-head); text-transform: uppercase; }
+.lg-rider__txt b i { font: 500 10px var(--m-text); font-style: normal; text-transform: none; color: rgba(255, 255, 255, .5); margin-left: 4px; }
+.lg-rider__txt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px/1.2 var(--m-text); color: rgba(255, 255, 255, .55); }
+.lg-rider__txt > span.is-riding { color: #5fdc95; }
+
+/* Chat */
+.lg-chat { list-style: none; margin: 0; padding: 0 2px 0 0; display: flex; flex-direction: column; gap: 6px; height: 210px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.lg-chat > :first-child { margin-top: auto; }
+.lg-msg { flex: none; max-width: 80%; align-self: flex-start; padding: 7px 10px; border-radius: 12px; background: #151925; border: 1px solid rgba(255, 255, 255, .08); font: 500 13px/1.35 var(--m-text); overflow-wrap: anywhere; }
+.lg-msg small { display: block; margin-bottom: 2px; font: 700 10px/1.2 var(--m-text); color: rgba(255, 255, 255, .5); text-transform: uppercase; letter-spacing: .03em; }
+.lg-msg.is-me { align-self: flex-end; background: #f4f2ee; color: #111; border-color: #f4f2ee; }
+.lg-chat .lg-empty { margin: auto 0; }
+.lg-input { display: flex; gap: 6px; margin-top: 10px; }
+.lg-input .cchat__input { flex: 1; min-width: 0; height: 34px; border-radius: 9px; }
+.lg-input .lg-btn { height: 34px; }
+
+/* Activity */
+.lg-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lg-feed li:not(.lg-empty) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.lg-feed li:first-child { border-top: 0; }
+.lg-feed__ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #151925; border: 1px solid rgba(255, 255, 255, .08); }
+.lg-feed__ico svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lg-feed__txt { min-width: 0; font: 500 12.5px/1.35 var(--m-text); color: rgba(255, 255, 255, .85); overflow-wrap: anywhere; }
+.lg-feed__txt b { font: italic 400 .95rem var(--m-head); text-transform: uppercase; color: #fff; }
+.lg-feed time { font: 500 10.5px var(--m-text); color: rgba(255, 255, 255, .4); white-space: nowrap; }
+
+/* Board */
+.lg-seg { display: flex; gap: 4px; margin-bottom: 10px; }
+.lg-seg button { flex: 1; height: 28px; padding: 0 !important; border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px; background: transparent; color: rgba(255, 255, 255, .6); font: 600 11.5px var(--m-text); cursor: pointer; }
+.lg-seg button::before { display: none !important; }
+.lg-seg button.is-on { background: #f4f2ee; color: #111; border: 2px solid rgba(4, 6, 10, .9); }
+.lg-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin: 2px 0 8px; }
+.lg-pod { flex: 0 1 96px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lg-pod .lg-face { width: 38px; height: 38px; margin-bottom: 6px; }
+.lg-pod b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 400 .9rem/1.1 var(--m-head); text-transform: uppercase; }
+.lg-pod > span { font: 600 11.5px var(--m-text); color: rgba(255, 255, 255, .55); }
+.lg-pod i { align-self: stretch; display: block; margin-top: 6px; padding-top: 6px; border-radius: 8px 8px 0 0; background: #151925; border: 1px solid rgba(255, 255, 255, .08); border-bottom: 0; font: italic 400 1.35rem/1 var(--m-head); font-style: italic; color: #fff; }
+.lg-pod--1 i { height: 60px; background: #f4f2ee; color: #111; border-color: #f4f2ee; }
+.lg-pod--2 i { height: 42px; }
+.lg-pod--3 i { height: 30px; }
+.lg-pod.is-me b { text-decoration: underline; text-underline-offset: 3px; }
+.lg-rank { list-style: none; margin: 0; padding: 0; }
+.lg-rank li { display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 2px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.lg-rank em { font: 600 11px var(--m-text); font-style: normal; color: rgba(255, 255, 255, .45); }
+.lg-rank .lg-face { width: 26px; height: 26px; font-size: 12px; }
+.lg-rank b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 400 .95rem var(--m-head); text-transform: uppercase; }
+.lg-rank strong { font: italic 400 1rem var(--m-head); white-space: nowrap; }
+
+/* Musik-Fuss */
+.ui.ui .lodge .mus-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid rgba(255, 255, 255, .08); background: #0b0e14 !important; }
+.mus-strip__cov { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f4f2ee; }
+.mus-strip__cov .np__eq i { background: #111 !important; }
+.mus-strip.is-off .mus-strip__cov .np__eq i { animation: none; background: #8a8f9c !important; }
+.mus-strip__meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mus-strip__meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 3px; font: italic 400 .92rem/1.1 var(--m-head); text-transform: uppercase; }
+.mus-strip__meta .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10.5px var(--m-text) !important; color: rgba(255, 255, 255, .55); }
+.mus-strip__bar { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.mus-strip__bar i { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
+.ui.ui .lodge .mus-strip__btn { width: 30px; height: 30px; border-radius: 8px; }
+
+@media (max-height: 560px) {
+  .lg-chat { height: 140px; }
+  .ui.ui .lodge .lg-body { padding: 8px 10px 10px; }
+}
+.lg-h > span { display: inline-flex; align-items: center; gap: 4px; }
+.lg-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.lg-seg button { display: flex; align-items: center; justify-content: center; text-align: center; }
+.lg-face { border: 2px solid rgba(255, 255, 255, .22); }
+/* Pause: offene Lodge (oben links) nicht über dem Admin-Teleport-Fenster */
+body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }

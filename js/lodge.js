@@ -65,6 +65,15 @@ class Lodge {
     if (this.menu && this.menu.crewBar) { this.menu.crewBar._key = ''; this.menu.crewBar.render(); }
   }
 
+  /** Lodge öffnen und gleich einen Bereich zeigen (z. B. T beim Fahren → Chat) */
+  openTab(tab) {
+    if (!this.wrap || this.wrap.hidden) return;
+    if (!this.isOpen) this.open();
+    const cb = this.menu && this.menu.crewBar;
+    if (cb) cb.action('cr-tab', { dataset: { tab } });
+    if (tab === 'chat') setTimeout(() => { const i = this.el.querySelector('.crewbar__form input'); if (i) i.focus({ preventScroll: true }); }, 30);
+  }
+
   close() {
     if (!this.el || this.el.hidden) return;
     const a = document.activeElement;
@@ -77,6 +86,17 @@ class Lodge {
   setStatus(t) {
     const el = document.getElementById('lodge-status');
     if (el && el.textContent !== t) el.textContent = t;
+  }
+
+  /** kleine farbige Punkte am Knopf: die anderen Fahrer der Crew (Jackenfarbe) */
+  setDots(colors) {
+    const el = document.getElementById('lodge-dots');
+    if (!el) return;
+    const key = colors.slice(0, 5).join();
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    el.innerHTML = colors.slice(0, 5).map((c) => `<i style="--c:${c}"></i>`).join('');
+    el.hidden = !colors.length;
   }
 
   /** Zahl am Knopf (ungelesene Chat-/Activity-Meldungen) */
