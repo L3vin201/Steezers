@@ -410,3 +410,39 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 .ui.ui .screen--locker::before { display: none !important; }
 .ui.ui .locker-stage__hint { left: 50%; bottom: 74px; }
 .ui.ui .lk__home[hidden], .ui.ui .lk__edit[hidden] { display: none !important; }
+
+/* ==========================================================================
+   Handy quer (Überarbeitung): nichts unter dem Menü-Knopf, Seitenränder,
+   Lodge in der Reihe der Knöpfe oben, neue Schrift etwas kleiner
+   ========================================================================== */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Unterseiten: Inhalt neben der Notch und links vom Menü-Knopf (☰ oben rechts) */
+  .ui.ui > .screen:not(.screen--main):not(.screen--pause):not(.screen--results):not(.screen--account) {
+    left: calc(var(--sa-l, 0px) * .6) !important;
+    right: calc(var(--sa-r, 0px) + 58px) !important;
+  }
+  /* Lodge-Knopf in der Reihe der Knöpfe oben (links von Friends) */
+  .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
+    top: 24px; right: calc(150px + var(--sa-r, 0px));
+    height: 40px; width: auto; padding: 0 10px;
+  }
+  .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__label { display: inline; font-size: 1rem; }
+  .lodge-wrap .lodge-btn__chev, .lodge-wrap .lodge-btn__status { display: none; }
+  .lodge-wrap:not(.in-game):not(.in-pause) .lodge { top: 72px; right: calc(12px + var(--sa-r, 0px)); max-height: calc(100dvh - 80px); overflow-y: auto; }
+  .lodge-wrap.in-game .lodge-btn { top: 8px; right: calc(12px + var(--sa-r, 0px)); }
+  .lodge-wrap.in-game .lodge { top: 54px; right: calc(12px + var(--sa-r, 0px)); max-height: calc(100dvh - 62px); overflow-y: auto; }
+  .lodge-wrap.in-pause .lodge-btn { left: calc(12px + var(--sa-l, 0px)); }
+  .lodge-wrap.in-pause .lodge { left: calc(12px + var(--sa-l, 0px)); max-height: calc(100dvh - 62px); overflow-y: auto; }
+  .lg-chat { height: 120px; }
+  /* Knewave ist breit: grosse Titel etwas kleiner, damit nichts abschneidet */
+  .ui.ui .hc__title { font-size: .95rem !important; }
+  .ui.ui .screen--main .card--ride .card__title { font-size: 2rem !important; }
+  .ui.ui .lk__sec { font-size: 1.4rem !important; }
+  .ui.ui .lk__edit-name { font-size: 1.4rem !important; }
+  /* Locker: Kacheln kleiner, Details mit 5 Farben pro Reihe */
+  .ui.ui .panel--locker { width: min(470px, 56vw) !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+  .ui.ui .locker-stage { left: min(470px, 56vw); }
+  .ui.ui .lk__grid--3 { gap: 6px; }
+  .ui.ui .lk-card__name { font-size: .85rem !important; }
+  .lk-gear { height: 36px; font-size: 1.05rem; }
+}
