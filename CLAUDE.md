@@ -87,7 +87,17 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Home links: Advent, Weekly und Daily shop mit eigener Farbe (sparsame Verläufe
   erlaubt). **Drop in, Locker und Level bleiben wie früher.**
 - Dock (Leiste unten): wie früher, aber ohne Hintergrund.
-- Lodge-Knopf weiss mit schwarzem Text und Schatten (kein Gelb).
+- Lodge-Knopf weiss mit schwarzem Text, nur rote Zahl für Neues (keine farbigen Punkte).
+- **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben (Home neben
+  Friends, beim Fahren oben rechts, Pause oben links), Panel mit Tabs Crew ·
+  Chat · Activity · Board und Musik-Fuss. Kompakt (beim Fahren soll man noch
+  etwas sehen). Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
+  Popups schliessen sich gegenseitig (Event `steezers:popup`).
+- **Locker**: ohne Box und ohne Tabs. Rider + Gear als Kacheln (3 pro Reihe),
+  Skis/Snowboard als grosse Knöpfe; Teil anklicken → Übersicht weg, Details an
+  derselben Stelle, „← All“ zurück. Kein Mann/Frau.
+- Menü-Hintergrund: immer das Nachtbild `assets/bg/default/night.jpg`
+  (`ALWAYS_NIGHT` in `js/menubg.js`).
 
 ## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
 
@@ -136,8 +146,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Item-Codes** (z. B. Freischalt-Codes) nie ins Repo schreiben, nur im Chat geben.
 - Force-Push geht nicht (wird blockiert): nur normale Pushes, Zweig bei Bedarf
   neu von `origin/dev` bzw. `origin/main` aufsetzen.
-- **Crew-Chat** (`js/crew-chat.js`): ohne Datenbank, Broadcast `chat` im Crew-Kanal
-  (`party.sendChat`, `party.chat` nur im Speicher). Feld über der Crew-Karte (Home)
-  und im Spiel rechts (`#crew-chat-hud`), im Spiel Taste T, Esc zurück.
+- **Crew nur zu zweit:** allein = keine Crew; Einladen erstellt die Crew erst,
+  wenn jemand annimmt; wer allein übrig bleibt, ist automatisch raus (`party.isCrew`).
+- **Crew-Chat/Activity:** live per Broadcast `chat` im Crew-Kanal, gespeichert in
+  `crew_messages`; Score-Battle (`js/crew-game.js`, Broadcast `cg`), Ergebnisse in
+  `crew_battle_results`. Steht alles in der Lodge.
 - **Online-Status mit Aktivität:** `auth.setActivity({ act, park, crew })` im
   `online`-Kanal (Presence), Freundesliste zeigt „In menu / Riding X · in a crew“.
