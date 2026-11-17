@@ -428,15 +428,15 @@ export const LINES = [
     sides: 'open',
     treeDensity: 0,
     lift: -1,
-    inrun: [12, 230, 0.55],   // Anlauf etwas kürzer (Wunsch des Besitzers)
-    finish: 443,          // ×1.35 → 598 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
-    end: 483,
+    inrun: [12, 215, 0.55],   // Anlauf etwas kürzer (Wunsch des Besitzers)
+    finish: 428,          // ×1.35 → 578 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
+    end: 468,
     city: { from: -160, to: 1000, keep: 0.85 },
     liftType: 'elevator',  // statt Sessellift: Aufzug seitlich am Gerüst beim Start
     noArch: true,          // kein Zielbogen, dafür Zuschauer
     lampStrength: 0.42,    // Flutlicht auf der Rampe (nicht überbelichtet)
     features: [
-      kicker('k1', '01', 'Big Air Kicker', 'TITAN', 290, 0),
+      kicker('k1', '01', 'Big Air Kicker', 'TITAN', 275, 0),
     ],
   },
 ];
