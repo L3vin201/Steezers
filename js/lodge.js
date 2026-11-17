@@ -65,6 +65,15 @@ class Lodge {
     if (this.menu && this.menu.crewBar) { this.menu.crewBar._key = ''; this.menu.crewBar.render(); }
   }
 
+  /** Lodge öffnen und gleich einen Bereich zeigen (z. B. T beim Fahren → Chat) */
+  openTab(tab) {
+    if (!this.wrap || this.wrap.hidden) return;
+    if (!this.isOpen) this.open();
+    const cb = this.menu && this.menu.crewBar;
+    if (cb) cb.action('cr-tab', { dataset: { tab } });
+    if (tab === 'chat') setTimeout(() => { const i = this.el.querySelector('.crewbar__form input'); if (i) i.focus({ preventScroll: true }); }, 30);
+  }
+
   close() {
     if (!this.el || this.el.hidden) return;
     const a = document.activeElement;

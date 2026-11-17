@@ -1117,7 +1117,8 @@ async function boot() {
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
-  const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });
+  // Chat-Feld beim Fahren weg (Wunsch des Besitzers): der Chat steht in der Lodge, T öffnet ihn
+  const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => false });
   const chatRender = () => chatHud.render();   // Home: Chat steht in der Crew-Karte (Reiter Chat)
   party.subscribe(() => { auth.setActivity({ crew: party.isCrew }); chatRender(); });
   auth.setActivity({ crew: party.isCrew });
@@ -1129,7 +1130,7 @@ async function boot() {
     if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = document.activeElement;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-    if (mode === 'game' && menu.inGame && !game.paused && chatHud.focus()) e.preventDefault();
+    if (mode === 'game' && menu.inGame && !game.paused && party.isCrew) { e.preventDefault(); lodge.openTab('chat'); }
   });
   setMenuLook(true);
 }
