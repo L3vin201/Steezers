@@ -102,6 +102,7 @@ export class CrewBar {
     if (!el) return;
     el.hidden = false;
     if (!auth.signedIn) {
+      this._soloKey = '';
       lodge.setUnread(0);
       lodge.setStatus('');
       // nicht angemeldet: Karte trotzdem zeigen, mit Weg zum Anmelden
@@ -116,19 +117,34 @@ export class CrewBar {
         <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-signin">Sign in</button>`;
       return;
     }
-    if (!party.active) {
+    // allein = keine Crew; eingeladen = warten, bis jemand annimmt
+    if (!party.isCrew) {
       lodge.setUnread(0);
-      lodge.setStatus('');
+      lodge.setStatus(party.waiting ? 'Invite sent' : '');
+      const wasLive = el.classList.contains('is-live');
       el.classList.remove('is-live');
-      el.innerHTML = `
+      const key = party.waiting ? 'wait' : 'none';
+      if (this._soloKey === key && !wasLive && el.innerHTML) return;
+      this._soloKey = key;
+      el.innerHTML = party.waiting ? `
+        <div class="crewbar__head">
+          <span class="crewbar__title">Crew</span>
+          <span class="crewbar__count mono">Invite sent</span>
+        </div>
+        <p class="crewbar__hint mono">Your crew starts as soon as a friend joins. Until then you ride solo.</p>
+        <div class="crewbar__btns">
+          <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-invite">+ Invite more</button>
+          <button class="menu__item chip chip--small crewbar__btn" data-action="cr-cancel">Cancel</button>
+        </div>` : `
         <div class="crewbar__head">
           <span class="crewbar__title">Crew</span>
           <span class="crewbar__count mono">Ride with friends</span>
         </div>
-        <p class="crewbar__hint mono">Invite friends, then everyone drops in. Same park = same slope.</p>
+        <p class="crewbar__hint mono">Invite a friend. When they join, you're a crew and ride the same park together.</p>
         <button class="menu__item chip chip--small chip--ok crewbar__btn" data-action="cr-invite">+ Invite friends</button>`;
       return;
     }
+    this._soloKey = '';
     this._live();
   }
 
@@ -348,6 +364,12 @@ export class CrewBar {
       this.menu.openTab('account');
       return true;
     }
+    if (action === 'cr-cancel') {
+      // Einladung zurückziehen: es gibt noch keine Crew, einfach still raus
+      await party.leave();
+      this.render();
+      return true;
+    }
     if (action === 'cr-kick') {
       const name = (el && el.dataset.name) || 'this rider';
       const ok = await this.menu.confirm(`Kick ${name}?`, { ok: 'Kick', sub: `${name} leaves the crew. You can invite them again later.` });
@@ -463,7 +485,8 @@ class InviteWatcher {
 
   /** Einer Crew beitreten (fragt, wenn man schon in einer ist) */
   async _enter(s) {
-    if (party.active) {
+    if (party.active && !party.isCrew) await party.leave();   // nur eingeladen, noch keine Crew
+    if (party.isCrew) {
       const ok = await this.menu.confirm('Switch crew?', { ok: 'Switch', sub: `You leave your current crew and join ${s.host_name || 'your friend'}'s.` });
       if (!ok) return { ok: false, cancel: true };
       await party.leave();

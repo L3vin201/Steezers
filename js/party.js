@@ -42,6 +42,11 @@ const STALE = 60000;            // ms: ohne Lebenszeichen vom Host gilt die Sess
 const GRACE = 12000;            // ms: kurz weg (Verbindung wackelt) → noch nicht aus der Lobby werfen
 const RETRACK = 30000;          // ms: eigene Anwesenheit regelmässig neu melden
 const SAVE_KEY = 'steezers.party.v1'; // aktuelle Session (nach dem Neuladen wieder beitreten)
+// Allein = keine Crew (Wunsch des Besitzers): wer nach dem Zusammenfahren allein
+// übrig bleibt, verlässt die Crew automatisch. Wer eingeladen hat, wartet ohne
+// Crew, bis jemand annimmt; wer beitritt und niemanden antrifft, geht wieder.
+const ALONE_MS = 4000;          // ms allein (nach GRACE), dann Crew weg
+const EMPTY_MS = 12000;         // ms nach dem Beitreten: niemand da → wieder raus
 const INVITE_TTL = 6 * 3600e3; // ms: so lange gilt eine Crew-Einladung
 export const PARTY_MAX = 8;     // mehr Fahrer passen nicht in die Lobby
 
@@ -92,6 +97,10 @@ class PartyService {
   }
 
   get active() { return !!this.session && !this.ended; }
+  /** Wirklich in einer Crew: mindestens ein anderer Fahrer ist da */
+  get isCrew() { return this.active && this.members.some((m) => m.id !== this.myId); }
+  /** Eingeladen, aber noch niemand angenommen (zählt nicht als Crew) */
+  get waiting() { return this.active && !this.isCrew && !!this._mine && !this._hadCrew; }
   get isHost() { return !!(this.session && auth.user && this.session.host === auth.user.id); }
   get myId() { return auth.user ? auth.user.id : null; }
   get parkId() { return this.myPark || null; }
@@ -131,8 +140,7 @@ class PartyService {
     await auth.client.from('party_sessions').update({ status: 'ended' }).eq('host', auth.user.id).eq('status', 'open').then(() => {}, () => {});
     const { error } = await auth.client.from('party_sessions').insert(row);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Party is not set up yet (run supabase/schema.sql).' : error.message };
-    await this._enter(row);
-    this.postFeed('started the crew');
+    await this._enter(row, { mine: true });
     return { ok: true };
   }
 
@@ -155,8 +163,11 @@ class PartyService {
     return { ok: true };
   }
 
-  async _enter(row) {
+  async _enter(row, { mine = false, had = false } = {}) {
     this._joined = Date.now();
+    this._mine = mine;
+    this._hadCrew = had;
+    this._aloneSince = 0;
     await this._close();
     this.session = row;
     this.ended = null;
@@ -182,7 +193,7 @@ class PartyService {
       this._heartbeat();
       this._beatTimer = setInterval(() => this._heartbeat(), HEARTBEAT);
     }
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ id: row.id })); } catch (err) { /* */ }
+    this._save();
     this._emit('joined');
     this._loadHistory(row.id);
   }
@@ -217,6 +228,12 @@ class PartyService {
     ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
     ch.on('broadcast', { event: 'chat' }, ({ payload }) => { if (this._channel === ch) this._onChat(payload); });
     ch.on('broadcast', { event: 'cg' }, ({ payload }) => { if (this._channel === ch && payload) for (const fn of this._cgFns) fn(payload); });
+    ch.on('broadcast', { event: 'bye' }, ({ payload }) => {
+      // jemand hat die Crew verlassen: sofort weg (nicht erst nach GRACE)
+      if (this._channel !== ch || !payload || !payload.id || !this._seen) return;
+      this._seen.delete(payload.id);
+      this._sync();
+    });
     ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (this._channel === ch) this._onKick(payload); });
     ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
     this._channel = ch;
@@ -271,13 +288,38 @@ class PartyService {
       const { data } = await auth.client.from('party_sessions').select('*').eq('id', saved.id);
       const row = data && data[0];
       // Crew: offen = wieder beitreten (es gibt keinen Host, der sie am Leben hält)
-      if (row && row.status === 'open' && !this.session) await this._enter(row);
+      if (row && row.status === 'open' && !this.session) await this._enter(row, { mine: !!saved.mine, had: !!saved.had });
       else this._forget();
     } catch (err) {
       this._forget();
     } finally {
       this._resuming = false;
     }
+  }
+
+  _save() {
+    if (!this.session) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ id: this.session.id, mine: !!this._mine, had: !!this._hadCrew })); } catch (err) { /* */ }
+  }
+
+  /** Allein übrig? Dann ist man in keiner Crew mehr (automatisch raus). */
+  _checkAlone() {
+    if (!this.active || this._leavingAlone) return;
+    const others = this.members.some((m) => m.id !== this.myId);
+    if (others) {
+      this._aloneSince = 0;
+      if (!this._hadCrew) { this._hadCrew = true; this._save(); }
+      return;
+    }
+    const now = Date.now();
+    // Eingeladen und am Warten: bleibt (unsichtbar), bis jemand annimmt
+    if (!this._hadCrew && this._mine) return;
+    // gerade beigetreten / neu geladen: kurz warten, bis die anderen gemeldet sind
+    if (now - (this._joined || 0) < EMPTY_MS) return;
+    if (!this._aloneSince) { this._aloneSince = now; return; }
+    if (now - this._aloneSince < ALONE_MS) return;
+    this._leavingAlone = true;
+    this.leave().finally(() => { this._leavingAlone = false; });
   }
 
   _forget() {
@@ -346,6 +388,7 @@ class PartyService {
     }
     // Wer weg ist, verschwindet von der Piste
     for (const id of [...this.riders.keys()]) if (!list.some((m) => m.id === id)) this.riders.delete(id);
+    this._checkAlone();
     // nur melden, wenn sich etwas geändert hat (sonst zeichnet die Lobby ständig neu)
     const key = JSON.stringify(list.map((m) => [m.id, m.name, m.state, m.park, m.best, m.bestTrick, m.host, !!m.away, m.outfit]));
     if (key === this._membersKey) return;
@@ -607,6 +650,7 @@ class PartyService {
     if (!this.session) return;
     const alone = !this.members.some((m) => m.id !== this.myId && !m.away);
     if (!alone) this.postFeed('left the crew');
+    if (this._channel) this._channel.send({ type: 'broadcast', event: 'bye', payload: { id: this.myId } }).catch(() => {});
     // eigene Einladung löschen (sonst taucht die Crew wieder als Einladung auf)
     if (!this.isHost) auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', auth.user.id).then(() => {}, () => {});
     if (this.isHost && alone) {

@@ -60,7 +60,7 @@ export class CrewChat {
   /** Feld sichtbar? (Crew aktiv und am richtigen Ort) */
   render() {
     if (!this.el) return;
-    const on = !!(party.active && auth.signedIn && this.visible());
+    const on = !!(party.isCrew && auth.signedIn && this.visible());
     this.el.hidden = !on;
     if (!on) { if (document.activeElement === this.inp) this.inp.blur(); return; }
     this._paint();

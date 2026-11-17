@@ -362,7 +362,7 @@ async function boot() {
     touchState,
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
-      auth.track(party.active ? 'party_ride' : 'run_start');
+      auth.track(party.isCrew ? 'party_ride' : 'run_start');
       if (lineId) selectLine(lineId, true);
       mode = 'game';
       setMenuLook(false);
@@ -1119,8 +1119,8 @@ async function boot() {
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board
   const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => mode === 'game' && menu.inGame });
   const chatRender = () => chatHud.render();   // Home: Chat steht in der Crew-Karte (Reiter Chat)
-  party.subscribe(() => { auth.setActivity({ crew: party.active }); chatRender(); });
-  auth.setActivity({ crew: party.active });
+  party.subscribe(() => { auth.setActivity({ crew: party.isCrew }); chatRender(); });
+  auth.setActivity({ crew: party.isCrew });
   // Modus wechselt (Menü ↔ Spiel): Sichtbarkeit nachführen
   let chatMode = '';
   setInterval(() => { const k = `${mode}|${menu.inGame}`; if (k !== chatMode) { chatMode = k; chatRender(); } }, 400);
