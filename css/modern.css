@@ -14,7 +14,7 @@
 
 :root {
   --m-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --m-head: 'Anton', Impact, sans-serif;
+  --m-head: 'Knewave', 'Anton', Impact, sans-serif;   /* Handschrift-Pinsel (Wunsch des Besitzers) */
   --m-line: rgba(255, 255, 255, .08);
   --m-surface: #141822;          /* nichts durchsichtig (Wunsch des Besitzers) */
   --m-surface-strong: #0e1118;
@@ -357,3 +357,12 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 /* Hotfix: Lodge-Knopf ohne farbige Crew-Punkte, nur die Zahl für Neues – in Rot */
 .lodge-btn__dots { display: none !important; }
 .ui.ui .lodge-btn__n { background: #ff3b30 !important; color: #fff !important; }
+
+/* ==========================================================================
+   Schrift Knewave (Wunsch des Besitzers): alle grossen Titel, Knöpfe und die
+   Leiste unten im Menü. Das HUD beim Fahren bleibt bei Anton.
+   Knewave ist von sich aus schräg → kein künstliches Kursiv dazu.
+   ========================================================================== */
+.ui { --f-display: 'Knewave', 'Anton', Impact, sans-serif; font-synthesis: none; }
+.ui .hud, #hud { --f-display: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-synthesis: weight style; }
+.ui .hud *, #hud * { --m-head: 'Anton', Impact, sans-serif; }
