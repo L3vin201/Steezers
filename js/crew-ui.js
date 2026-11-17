@@ -16,6 +16,7 @@ import { party, PARTY_MAX } from './party.js';
 import { lineById } from './lines.js';
 import { OUTFIT_OPTIONS } from './outfit.js';
 import { crewGame } from './crew-game.js';
+import { lodge } from './lodge.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const POLL = 20000; // ms – sparsam: Supabase-Gratisplan
@@ -106,6 +107,7 @@ export class CrewBar {
       return;
     }
     if (!party.active) {
+      lodge.setUnread(0);
       el.classList.remove('is-live');
       el.innerHTML = `
         <div class="crewbar__head">
@@ -149,7 +151,8 @@ export class CrewBar {
     el.querySelector('.crewbar__count').textContent = `${list.length}/${PARTY_MAX}`;
     const tab = this.tab;
     // gesehene Nachrichten merken (offener Reiter)
-    if (tab === 'chat' || tab === 'feed') this._seen[tab] = Date.now();
+    if ((tab === 'chat' || tab === 'feed') && lodge.isOpen) this._seen[tab] = Date.now();
+    let unread = 0;
     el.querySelector('.crewbar__title').textContent = (TABS.find(([id]) => id === tab) || TABS[0])[1];
     for (const b of el.querySelectorAll('.crewbar__rail .crewbar__ico')) {
       const on = b.dataset.tab === tab;
@@ -157,10 +160,12 @@ export class CrewBar {
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       const n = b.querySelector('.crewbar__n');
       const k = b.dataset.tab;
-      const cnt = (k === 'chat' || k === 'feed') && !on ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
+      const cnt = (k === 'chat' || k === 'feed') && !(on && lodge.isOpen) ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
+      unread += cnt;
       n.hidden = !cnt;
       n.textContent = cnt > 9 ? '9+' : String(cnt);
     }
+    lodge.setUnread(unread);
     const body = el.querySelector('.crewbar__body');
     body.dataset.tab = tab;
     if (tab === 'crew') this._crewTab(body, list);

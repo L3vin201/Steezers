@@ -5314,3 +5314,50 @@ body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14,
 .mus-panel.is-card .mus__next { width: 30px; height: 30px; }
 .mus-panel.is-card .mus__play svg { width: 16px; height: 16px; }
 .mus-panel.is-card .mus__next svg { width: 14px; height: 14px; }
+
+/* ==========================================================================
+   Lodge (oben rechts, links neben Friends): Knopf mit Namen, Panel klappt
+   nach unten auf. Warmer Akzent (Hütte, Feuer) sparsam: Icon, aktiver
+   Bereich, Lichtkante oben, Musik-Balken.
+   ========================================================================== */
+:root { --lodge: #ffb02e; --lodge-ink: #1a1206; }
+.crew-btn.lodge-btn {
+  width: auto !important; padding: 0 16px 0 13px !important;
+  display: flex; align-items: center; gap: 8px;
+  border-radius: 8px !important;
+}
+.lodge-btn svg { flex: none; width: 22px; height: 22px; color: var(--lodge); }
+.lodge-btn__label { font-family: var(--f-display); font-style: italic; font-size: 1.15rem; line-height: 1; text-transform: uppercase; letter-spacing: .01em; }
+.lodge-btn .crew-btn__req { background: var(--lodge); color: var(--lodge-ink); }
+.crew-btn.lodge-btn:hover, .crew-btn.lodge-btn:focus-visible, .crew-btn.lodge-btn[aria-expanded="true"] { box-shadow: var(--lift), 0 0 0 2px var(--lodge) !important; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .crew-btn.lodge-btn { padding: 0 !important; width: 40px !important; justify-content: center; }
+  .lodge-btn__label { display: none; }
+}
+
+.crew-panel.lodge {
+  bottom: auto !important;
+  right: calc(var(--gutter) * 1.5);
+  width: min(340px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 120px);
+  overflow: hidden;
+  box-shadow: var(--pop-shadow), inset 0 3px 0 var(--lodge) !important;
+}
+.lodge__head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 14px; }
+.lodge__title { flex: 1; margin: 0; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.7rem; line-height: 1; text-transform: uppercase; color: #fff; }
+.lodge__title::before { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 8px 5px 0; border-radius: 2px; background: var(--lodge); transform: rotate(45deg); }
+.lodge .lodge__x { position: static; width: 28px; height: 28px; }
+/* die Karte im Panel: ohne eigenen Rahmen */
+.lodge .sidecard { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.lodge .crewbar { padding-top: 6px; }
+/* Akzente */
+.lodge .crewbar__ico.is-on { background: var(--lodge); color: var(--lodge-ink); }
+.lodge .crewbar__n { background: var(--lodge); color: var(--lodge-ink); }
+.lodge .crewbar__rank li.is-top .crewbar__rk, .lodge .crewbar__rank li.is-top strong { color: var(--lodge); }
+.lodge .crewbar__msgs li.is-me b, .lodge .crewbar__feed li.is-me b { color: var(--lodge); }
+.lodge .mus-strip .np__eq i { background: var(--lodge); }
+.lodge .mus-strip.is-off .np__eq i { background: #b9b4aa; }
+.lodge .mus-strip { background: rgba(255, 176, 46, .06); border-top-color: rgba(255, 176, 46, .18); }
+@media (max-width: 760px) {
+  .crew-panel.lodge { top: 56px; right: var(--gutter); }
+}

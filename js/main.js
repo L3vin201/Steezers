@@ -30,6 +30,7 @@ import { initHomeCards } from './home-cards.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
+import { lodge } from './lodge.js';
 import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
@@ -1094,6 +1095,7 @@ async function boot() {
   };
   soundtrack.subscribe(() => showNow());
   initMusicUI();
+  lodge.init(menu);
   initSideMenu();
   initHomeCards();
   const kick = () => soundtrack.start();

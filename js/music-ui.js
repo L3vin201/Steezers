@@ -79,10 +79,12 @@ export function initMusicUI() {
     // Home: Popup direkt über der Karte unten rechts
     panel.classList.toggle('is-card', !fromHud && !!strip);
     if (!fromHud && strip) {
-      const r = (strip.closest('.sidecard') || strip).getBoundingClientRect();
-      panel.style.setProperty('top', 'auto', 'important');
-      panel.style.setProperty('bottom', `${Math.round(window.innerHeight - r.top + 10)}px`, 'important');
-      panel.style.setProperty('right', `${Math.round(window.innerWidth - r.right)}px`, 'important');
+      // Lodge oben: Player direkt unter dem Panel
+      const r = (strip.closest('.lodge') || strip.closest('.sidecard') || strip).getBoundingClientRect();
+      const below = r.bottom + 8 + 170 < window.innerHeight;   // sonst links daneben
+      panel.style.setProperty('top', `${Math.round(below ? r.bottom + 8 : Math.max(8, r.bottom - 170))}px`, 'important');
+      panel.style.setProperty('bottom', 'auto', 'important');
+      panel.style.setProperty('right', `${Math.round(below ? window.innerWidth - r.right : window.innerWidth - r.left + 8)}px`, 'important');
       panel.style.setProperty('width', `${Math.round(r.width)}px`, 'important');
     } else {
       ['top', 'bottom', 'right', 'width'].forEach((k) => panel.style.removeProperty(k));
