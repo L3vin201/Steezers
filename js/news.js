@@ -22,13 +22,6 @@ export const ANNOUNCEMENTS = [
     text: 'Switch between skis and snowboard in the Locker (Gear), choose Regular or Goofy. Same speed, same jumps, same points – only the tricks get snowboard names: Indy, Melon, Method, Stalefish, Frontside/Backside spins. Plus a cleaner Locker with tabs and 3 outfit slots.',
   },
   {
-    id: 'shop-open',
-    date: '2026-11-13',
-    tag: 'New',
-    title: 'The Shop is open',
-    text: 'Earn Steez with every run – for your style points, at the finish, for your first run of the day and for every level up – and spend them in the new Shop. Everyone starts with 500 Steez.',
-  },
-  {
     id: 'release-1-0',
     kind: 'release',
     tag: 'Official release',
