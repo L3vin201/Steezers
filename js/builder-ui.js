@@ -16,7 +16,7 @@ import { MOODS, lineById, K } from './lines.js';
 import {
   SHAPES, SHAPE_KEYS, CATALOG, GROUPS, laneX, footprint, fit, nearestFree, snap,
   toLine, newSpec, saveMyPark, loadMyParks, deleteMyPark, rememberSelected, centerOf,
-  mergeMyParks, drawPreview, MY_MAX,
+  mergeMyParks, drawPreview, MY_MAX, setParksOwner,
 } from './parkbuilder.js';
 import { auth } from './auth.js';
 import { drawRun, drawFeature } from './featuredraw.js';
@@ -82,6 +82,8 @@ export class BuilderView {
     this.saveState = 'saved'; // saved | saving | local
     this._saveT = 0;
     this._synced = false;
+    // eigene Parks gehören dem angemeldeten Konto (auch für „My parks“ in der Parkliste)
+    auth.subscribe(() => setParksOwner(auth.user ? auth.user.id : null));
   }
 
   $(sel) { return this.el.querySelector(sel); }
@@ -95,6 +97,7 @@ export class BuilderView {
   }
 
   async _goStart() {
+    setParksOwner(auth.user ? auth.user.id : null);
     this.step = 'start';
     this.spec = null;
     this.sel = null;

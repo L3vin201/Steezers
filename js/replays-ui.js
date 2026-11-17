@@ -53,7 +53,7 @@ export async function renderReplays(root) {
           <div class="rp-card__best">${best ? `<b>${num(best)}</b>` : ''}<span>${best ? `Your best${g && g.at ? ` · ${ago(g.at)}` : ''}` : 'No finished run yet'}</span></div>
           <div class="rp-btns">
             ${g ? `<button class="menu__item rp-btn" data-action="rp-watch" data-id="${esc(l.id)}">▶ Watch replay</button>` : ''}
-            <button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">${g ? 'Ride' : 'Ride now'}</button>
+            ${g ? '' : `<button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">Ride now</button>`}
           </div>
         </div>
       </article>`;

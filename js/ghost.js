@@ -59,6 +59,21 @@ async function idbGet(key) {
     } catch (err) { resolve(null); }
   });
 }
+/** Lokaler Eintrag gehört dem aktuellen Spieler? (Gast-Runs gehören jedem, bis sie übernommen sind) */
+const mine = (l) => !!(l && l.bytes && (!l.uid || l.uid === (auth.user ? auth.user.id : null)));
+
+async function idbKeys() {
+  const d = await db();
+  if (!d) return [];
+  return new Promise((resolve) => {
+    try {
+      const r = d.transaction('g').objectStore('g').getAllKeys();
+      r.onsuccess = () => resolve(r.result || []);
+      r.onerror = () => resolve([]);
+    } catch (err) { resolve([]); }
+  });
+}
+
 async function idbSet(key, val) {
   const d = await db();
   if (!d) return;
@@ -141,7 +156,8 @@ class Ghost {
       const uid = auth.user ? auth.user.id : null;
       if (uid === this._uid) return;
       this._uid = uid;
-      if (uid && this.park) this.park = '';   // nächstes Bild: neu laden (mit Backend)
+      if (uid) this._syncUp();                // Gast-Runs ins Konto übernehmen
+      if (this.park) this.park = '';          // nächstes Bild: neu laden (mit/ohne Backend)
     });
   }
 
@@ -187,7 +203,7 @@ class Ghost {
     // ab dem nächsten Run fährt der neue Bestwert mit
     const d = await decode(bytes);
     if (d && LINE.id === lineId) { this.data = d; this._buildRig(); }
-    idbSet(lineId, { score, bytes, at: Date.now() });
+    idbSet(lineId, { score, bytes, at: Date.now(), uid: auth.user ? auth.user.id : null });
     if (auth.signedIn && auth.client && auth.user) {
       try {
         await auth.client.storage.from(BUCKET).upload(`${auth.user.id}/${encodeURIComponent(lineId)}.bin`, new Blob([bytes], { type: 'application/octet-stream' }), { upsert: true, contentType: 'application/octet-stream' });
@@ -203,7 +219,7 @@ class Ghost {
     const out = new Map();
     for (const p of parks) {
       const l = await idbGet(p);
-      if (l && l.bytes) out.set(p, { score: l.score, at: l.at || 0 });
+      if (mine(l)) out.set(p, { score: l.score, at: l.at || 0 });
     }
     if (auth.signedIn && auth.client && auth.user) {
       try {
@@ -219,7 +235,37 @@ class Ghost {
 
   async _bestScore(park) {
     const l = await idbGet(park);
-    return l ? l.score : 0;
+    return mine(l) ? l.score : 0;
+  }
+
+  /**
+   * Nach dem Anmelden: Runs, die als Gast (oder offline) gefahren wurden,
+   * ins Konto übernehmen – wenn das Konto dort keinen besseren hat.
+   */
+  async _syncUp() {
+    if (!auth.signedIn || !auth.client || !auth.user) return;
+    const uid = auth.user.id;
+    for (const park of await idbKeys()) {
+      const l = await idbGet(park);
+      if (!l || !l.bytes || (l.uid && l.uid !== uid)) continue;
+      const path = `${uid}/${encodeURIComponent(park)}.bin`;
+      let better = true;
+      try {
+        const { data: blob, error } = await auth.client.storage.from(BUCKET).download(path);
+        if (!error && blob) {
+          const r = await decode(new Uint8Array(await blob.arrayBuffer()));
+          if (r && r.head.score >= l.score) better = false;
+        }
+      } catch (err) { /* nicht da */ }
+      if (better) {
+        try {
+          const { error } = await auth.client.storage.from(BUCKET).upload(path, new Blob([l.bytes], { type: 'application/octet-stream' }), { upsert: true, contentType: 'application/octet-stream' });
+          if (error) continue;
+        } catch (err) { continue; }
+      }
+      // gehört jetzt diesem Konto (anderes Konto auf dem Gerät sieht ihn nicht)
+      idbSet(park, { ...l, uid });
+    }
   }
 
   // ---------- Laden ----------
@@ -235,7 +281,7 @@ class Ghost {
   async _fetch(park) {
     let d = null;
     const l = await idbGet(park);
-    if (l && l.bytes) d = await decode(l.bytes);
+    if (mine(l)) d = await decode(l.bytes);
     // angemeldet: Backend fragen (anderes Gerät, besserer Run)
     if (auth.signedIn && auth.client && auth.user) {
       try {
@@ -243,7 +289,7 @@ class Ghost {
         if (!error && blob) {
           const bytes = new Uint8Array(await blob.arrayBuffer());
           const r = await decode(bytes);
-          if (r && (!d || r.head.score > d.head.score)) { d = r; idbSet(park, { score: r.head.score, bytes }); }
+          if (r && (!d || r.head.score > d.head.score)) { d = r; idbSet(park, { score: r.head.score, bytes, at: r.head.at || Date.now(), uid: auth.user.id }); }
         }
       } catch (err) { /* offline */ }
     }
