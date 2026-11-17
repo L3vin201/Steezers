@@ -370,6 +370,11 @@ export class CrewBar {
       this.render();
       return true;
     }
+    if (action === 'cr-invite' && !auth.signedIn) {
+      lodge.close();
+      this.menu.needLogin();
+      return true;
+    }
     if (action === 'cr-invite') {
       // Freundesliste öffnen – dort hat jeder Freund "+ Crew"
       // Lodge zuerst zu, sonst liegt die Freundesliste dahinter
@@ -387,7 +392,8 @@ export class CrewBar {
       return true;
     }
     if (action === 'cr-signin') {
-      this.menu.openTab('account');
+      lodge.close();
+      this.menu.needLogin();
       return true;
     }
     if (action === 'cr-cancel') {
