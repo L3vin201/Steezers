@@ -16,7 +16,7 @@ const DEFAULTS = {
   camAngle: 0.5,      // 0..1 flach (Horizont, Tempo) … steil (Überblick)
   mouseSens: 0.5,     // 0..1 Umschauen mit gehaltener rechter Maustaste
   showFps: false,
-  ghost: true,        // eigener Bestwert als Ghost im Park
+  ghost: false,       // eigener Bestwert als Ghost im Park (Standard aus, Wunsch: Watch replay statt Ghost)
 };
 
 // Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)

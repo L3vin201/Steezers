@@ -20,7 +20,7 @@ import { captureRig, JOINT_POS, nameTag, disposeTag } from './remote.js';
 import { settings } from './settings.js';
 import { party } from './party.js';
 import { auth } from './auth.js';
-import { LINE } from './park.js';
+import { LINE, heightAt } from './park.js';
 
 const RATE = 15;                 // Bilder pro Sekunde
 const MAX_SEC = 240;             // länger wird nicht aufgenommen
@@ -225,6 +225,14 @@ class Ghost {
   // ---------- Laden ----------
   async _load(park) {
     this._loading = park;
+    const d = await this._fetch(park);
+    if (this._loading !== park) return;
+    this.data = d;
+    this._buildRig();
+  }
+
+  /** Ghost eines Parks holen: Browser, angemeldet auch Backend (besserer gewinnt) */
+  async _fetch(park) {
     let d = null;
     const l = await idbGet(park);
     if (l && l.bytes) d = await decode(l.bytes);
@@ -239,9 +247,35 @@ class Ghost {
         }
       } catch (err) { /* offline */ }
     }
-    if (this._loading !== park) return;
-    this.data = d;
-    this._buildRig();
+    return d;
+  }
+
+  /**
+   * Bestwert als Replay abspielbar machen (Seite Replays → Watch replay):
+   * jede Ghost-Haltung auf den eigenen Fahrer legen und in den Replay-Puffer
+   * schreiben. Danach game.replay.start(). Rückgabe false = kein Run da.
+   */
+  async toReplay(game, park) {
+    const d = this.data && this.park === park ? this.data : await this._fetch(park);
+    if (!d || !game || !game.replay) return false;
+    this.hide();
+    const rig = game.player.rig;
+    const joints = jointsOf(rig);
+    const rp = game.replay;
+    rp.clear();
+    const { f, head } = d;
+    let px = f[1], pz = f[3];
+    for (let i = 0; i < head.n; i++) {
+      const t = f[i * F32];
+      this._applyPose(rig, joints, d, t);
+      const x = rig.root.position.x, y = rig.root.position.y, z = rig.root.position.z;
+      const speed = i ? Math.hypot(x - px, z - pz) * RATE : 0;
+      px = x; pz = z;
+      let air = false;
+      try { air = y - heightAt(x, -z) > 0.45; } catch (err) { /* egal */ }
+      rp.pushFrame(t, speed, air ? 1 : 0);
+    }
+    return rp.canPlay;
   }
 
   _buildRig() {
@@ -310,16 +344,25 @@ class Ghost {
       this._lastT = game.runTime;
     } else if (game.tricks && game.tricks.noScore) this.rec = null;
     // Abspielen
-    const show = running && this.rig && this.data && settings.get('ghost') !== false && !party.isCrew;
+    const show = running && this.rig && this.data && settings.get('ghost') === true && !party.isCrew;
     if (!show) { if (this.rig) this.rig.root.visible = false; return; }
     this._pose(game.runTime);
   }
 
   _pose(t) {
-    const { f, q, head } = this.data;
+    const { f, head } = this.data;
+    if (t > f[(head.n - 1) * F32] + 0.3) { this.rig.root.visible = false; return; }
+    this._applyPose(this.rig, this.joints, this.data, t);
+    this.rig.root.visible = true;
+  }
+
+  /** Ghost ausblenden (z. B. während ein Replay läuft) */
+  hide() { if (this.rig) this.rig.root.visible = false; }
+
+  /** Haltung zur Run-Zeit t auf einen Fahrer legen */
+  _applyPose(rig, joints, data, t) {
+    const { f, q, head } = data;
     const n = head.n;
-    const rig = this.rig;
-    if (t > f[(n - 1) * F32] + 0.3) { rig.root.visible = false; return; }
     // Bild suchen (gleichmässig ~1/15 s: direkt schätzen, dann nachrücken)
     let i = Math.max(0, Math.min(n - 2, Math.floor(t * RATE)));
     while (i > 0 && f[i * F32] > t) i--;
@@ -348,12 +391,11 @@ class Ghost {
     let qo = 4;
     let fo = 7;
     for (let j = 0; j < NJ; j++) {
-      const [o, withPos] = this.joints[j];
+      const [o, withPos] = joints[j];
       slq(o.quaternion, qo);
       qo += 4;
       if (withPos) { o.position.set(L(fo), L(fo + 1), L(fo + 2)); fo += 3; }
     }
-    rig.root.visible = true;
     syncRig(rig);
   }
 }

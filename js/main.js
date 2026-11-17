@@ -565,6 +565,24 @@ async function boot() {
   crewGame.init(menu, game);
   // Ghost: eigener Bestwert fährt mit (js/ghost.js)
   ghost.init(scene, renderer, camera);
+  // Replays-Seite → „Watch replay“: Park laden, Bestwert als Replay abspielen,
+  // danach zurück auf die Replays-Seite
+  window.addEventListener('steezers:watch', async (e) => {
+    const park = e.detail;
+    if (!park || menu.busy) return;
+    menu.selectLine(park, true);
+    await menu.startGame();
+    game.paused = true;
+    const ok = await ghost.toReplay(game, park);
+    if (!ok) { game.paused = false; menu.confirm('No replay yet', { sub: 'Finish a run in this park first – your best run is saved as a replay.', ok: 'OK', no: 'Close' }); return; }
+    auth.track('replay');
+    menu.replaying = true;
+    game.replay.start(async () => {
+      menu.replaying = false;
+      await menu.exitGame();
+      menu.openTab('replays');
+    });
+  });
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
@@ -932,6 +950,7 @@ async function boot() {
     let fade;
     if (mode === 'game') {
       if (game.replay.active) {
+        ghost.hide();
         if (!(vexport && vexport.active) || exportStep) game.replay.update(dt, camera);
       } else if (!game.paused) {
         const controls = input.gameControls();

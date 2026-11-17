@@ -22,7 +22,7 @@ const ago = (at) => {
 };
 
 const SOON = [
-  ['Watch full replays', 'Every best run with all cameras, slow-mo and video export.'],
+  ['Your top 3', 'Keep your three best runs in every park, not only the best one.'],
   ['Save your clips', 'Keep your favourite runs, not only the best one.'],
   ['Race friends', 'Ride against the ghost of a friend.'],
   ['Chase #1', 'Take on the ghost of the top rider of each park.'],
@@ -45,20 +45,23 @@ export async function renderReplays(root) {
     return `
       <article class="rp-card" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
         <div class="rp-card__img">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : ''}
-          <span class="rp-chip${g ? ' is-on' : ''}">${g ? 'Ghost ready' : 'No ghost yet'}</span>
+          <span class="rp-chip${g ? ' is-on' : ''}">${g ? 'Replay saved' : 'No replay yet'}</span>
         </div>
         <div class="rp-card__body">
           <span class="rp-card__park">Park ${l.num} · ${esc(l.style)}</span>
           <h3 class="rp-card__name">${esc(l.name)}</h3>
           <div class="rp-card__best">${best ? `<b>${num(best)}</b>` : ''}<span>${best ? `Your best${g && g.at ? ` · ${ago(g.at)}` : ''}` : 'No finished run yet'}</span></div>
-          <button class="menu__item rp-btn${g ? '' : ' rp-btn--ghost'}" data-action="rp-ride" data-id="${esc(l.id)}">${g ? 'Ride vs ghost' : 'Ride now'}</button>
+          <div class="rp-btns">
+            ${g ? `<button class="menu__item rp-btn" data-action="rp-watch" data-id="${esc(l.id)}">▶ Watch replay</button>` : ''}
+            <button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">${g ? 'Ride' : 'Ride now'}</button>
+          </div>
         </div>
       </article>`;
   }).join('');
   root.innerHTML = `
     <header class="rp-head">
       <h2 class="rp-title">Replays</h2>
-      <p class="rp-sub">Your best run in every park. Beat it and your new best becomes the ghost${auth.signedIn ? ' – saved to your account' : ' – sign in to keep it on every device'}.</p>
+      <p class="rp-sub">Your best run in every park, saved as a replay. Beat it and the new one replaces it${auth.signedIn ? ' – saved to your account' : ' – sign in to keep it on every device'}.</p>
     </header>
     <div class="rp-grid">${cards}</div>
     <section class="rp-soon">

@@ -607,6 +607,9 @@ export class Menu {
         // Kreis oben rechts: auf/zu
         if (this.screens.account && !this.screens.account.hidden) this.closeAccount(); else this.openAccount();
         break;
+      case 'rp-watch':
+        if (el && el.dataset.id) window.dispatchEvent(new CustomEvent('steezers:watch', { detail: el.dataset.id }));
+        break;
       case 'rp-ride':
         // Replays: Park starten, der Ghost fährt mit
         if (el && el.dataset.id) { this.selectLine(el.dataset.id, true); this.startGame(); }

@@ -518,3 +518,7 @@ body.has-menu-bg .ui.ui:has(> .screen--replays:not([hidden])) .dock { background
   .rp-card__img { height: 80px; }
   .rp-title { font-size: 2.2rem; }
 }
+.rp-btns { display: flex; gap: 8px; }
+.rp-btns .rp-btn { flex: 1 1 auto; }
+.rp-btns .rp-btn--ghost { flex: 0 0 auto; padding: 0 16px !important; }
+.rp-btn { white-space: nowrap; font-size: 1rem; }

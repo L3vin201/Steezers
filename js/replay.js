@@ -125,6 +125,38 @@ export class Replay {
     this.count = Math.min(this.count + 1, MAX_FRAMES);
   }
 
+  /**
+   * Ein Bild von aussen schreiben (Ghost → Replay): aktuelle Haltung des
+   * Fahrers mit eigener Zeit, Tempo und Zustand (0 Boden, 1 Luft)
+   */
+  pushFrame(simT, speed, state) {
+    if (!this.nodes || this.player.rig.root !== this.nodes[0]) this._setup();
+    if (this.count >= MAX_FRAMES) return;
+    const b = this.buf;
+    let i = this.head * this.stride;
+    for (const n of this.nodes) {
+      let p = n.position;
+      let q = n.quaternion;
+      if (this._world.has(n)) {
+        n.updateWorldMatrix(true, false);
+        n.matrixWorld.decompose(_p, _q, _v);
+        p = _p;
+        q = _q;
+      }
+      b[i++] = p.x; b[i++] = p.y; b[i++] = p.z;
+      b[i++] = q.x; b[i++] = q.y; b[i++] = q.z; b[i++] = q.w;
+    }
+    b[i++] = speed;
+    b[i++] = state === 1 ? 1 : 0;
+    b[i++] = state;
+    b[i++] = 0;
+    b[i++] = simT;
+    this._simT = simT;
+    this._lastT = simT;
+    this.head = (this.head + 1) % MAX_FRAMES;
+    this.count = Math.min(this.count + 1, MAX_FRAMES);
+  }
+
   /** Index im Puffer für Bild k (0 = ältestes) */
   _slot(k) {
     const first = (this.head - this.count + MAX_FRAMES) % MAX_FRAMES;
