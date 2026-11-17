@@ -327,6 +327,27 @@ create policy "ghosts delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'ghosts' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ==========================================================================
+-- Park Builder: eigene Parks im Konto (automatisch gespeichert, max. 30).
+-- Nur der Besitzer sieht und ändert sie. Teilen läuft weiter über community_parks.
+-- ==========================================================================
+create table if not exists public.my_parks (
+  owner uuid not null default auth.uid() references public.profiles on delete cascade,
+  id text not null check (char_length(id) <= 64),
+  spec jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (owner, id)
+);
+alter table public.my_parks enable row level security;
+drop policy if exists "own parks read" on public.my_parks;
+create policy "own parks read" on public.my_parks for select using (auth.uid() = owner);
+drop policy if exists "own parks insert" on public.my_parks;
+create policy "own parks insert" on public.my_parks for insert with check (auth.uid() = owner);
+drop policy if exists "own parks update" on public.my_parks;
+create policy "own parks update" on public.my_parks for update using (auth.uid() = owner) with check (auth.uid() = owner);
+drop policy if exists "own parks delete" on public.my_parks;
+create policy "own parks delete" on public.my_parks for delete using (auth.uid() = owner);
+
+-- ==========================================================================
 -- Rangliste pro Park: bester Run jedes Fahrers (aus profiles.bests)
 -- Funktioniert für offizielle und Community-Parks (Park-ID als Schlüssel).
 -- ==========================================================================

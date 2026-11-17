@@ -215,6 +215,8 @@ export function cleanSpec(raw) {
     shape: SHAPES[raw.shape] ? raw.shape : 'classic',
     author: String(raw.author || '').slice(0, 24),
     features: [],
+    at: Number(raw.at) || 0,          // zuletzt geändert (ms) – neuere Fassung gewinnt beim Abgleich
+    shared: !!raw.shared,
     v: 1,
   };
   const list = (Array.isArray(raw.features) ? raw.features.slice(0, 60) : []).filter((f) => f && CATALOG[f.k]);
@@ -248,10 +250,28 @@ export function loadMyParks() {
   }
 }
 
-export function saveMyPark(spec) {
+export const MY_MAX = 30;
+
+export function saveMyPark(spec, { touch = true } = {}) {
+  if (touch) spec.at = Date.now();
   const list = loadMyParks().filter((p) => p.id !== spec.id);
   list.unshift(spec);
-  try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0, 30))); } catch (err) { /* nur diese Sitzung */ }
+  list.sort((a, b) => (b.at || 0) - (a.at || 0));
+  try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0, MY_MAX))); } catch (err) { /* nur diese Sitzung */ }
+}
+
+/** Liste aus dem Backend mit der lokalen zusammenführen (neuere Fassung gewinnt) */
+export function mergeMyParks(remote) {
+  const map = new Map(loadMyParks().map((p) => [p.id, p]));
+  for (const r of remote) {
+    const c = cleanSpec(r);
+    if (!c) continue;
+    const l = map.get(c.id);
+    if (!l || (c.at || 0) > (l.at || 0)) map.set(c.id, c);
+  }
+  const list = [...map.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, MY_MAX);
+  try { localStorage.setItem(MY_KEY, JSON.stringify(list)); } catch (err) { /* */ }
+  return list;
 }
 
 export function deleteMyPark(id) {
