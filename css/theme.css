@@ -5058,3 +5058,16 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Shop: Hintergrund gleich leicht abgedunkelt wie die anderen Seiten */
 body.has-menu-bg .screen--shop { background: linear-gradient(135deg, rgba(8, 14, 30, .62) 0%, rgba(8, 14, 30, .3) 100%); }
+
+/* Account-Popup (angemeldet) wieder in der Mitte wie Anmelden/Registrieren (Wunsch des Besitzers) */
+.screen--account.is-pop.is-member { place-items: center !important; background: rgba(6, 9, 16, .55) !important; }
+.screen--account.is-pop.is-member .acc { margin: 0 !important; width: min(440px, calc(100vw - 24px)) !important; max-height: calc(100dvh - 32px) !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-pop.is-member .acc { max-height: calc(100dvh - 16px) !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .screen--account.is-pop.is-member .acc { width: min(560px, calc(100vw - 24px)) !important; }
+  .screen--account.is-pop.is-member .acc__stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; margin-bottom: 10px !important; }
+  .screen--account.is-pop.is-member .acc__stats dd { font-size: 1.15rem !important; }
+  .screen--account.is-pop.is-member .acc__title { font-size: 1.6rem !important; }
+}

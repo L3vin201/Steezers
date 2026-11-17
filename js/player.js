@@ -62,7 +62,7 @@ export const TUNING = {
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
   spinMax: 7.3,         // rad/s (~420°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
-  spinAccel: 34,        // wie schnell die Drehung anläuft (knackig)
+  spinAccel: 24,        // wie schnell die Drehung anläuft (vorher 34: ein kurzer Tipp gab fast eine halbe Drehung)
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
   stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
@@ -4283,7 +4283,9 @@ export class Player {
       // knapp über der Oberkante: die letzten Zentimeter fallen (kein Hinunterziehen),
       // knapp darunter: weich hoch statt springen
       this.railHopY = wasAir && dy > 0 ? dy : 0;
-      this.railHopV = this.railHopY ? Math.min(0, this.vel.y) : 0;
+      // Fallen relativ zur Rail (auf einer abfallenden Rail fällt die Rail mit –
+      // sonst wurde man doppelt nach unten gezogen)
+      this.railHopV = this.railHopY ? Math.min(0, this.vel.y - r.dir.y * along) : 0;
       this._railSnapY = Math.min(0, dy);
       this.railS = Math.max(0, s);
       this.railSpeed = along;
@@ -4412,6 +4414,16 @@ export class Player {
     if (this.railHopY > 0 || this.railHopV > 0) {
       this.railHopV -= T.gravity * dt;
       this.railHopY += this.railHopV * dt;
+      // Hüpfer, der erst auf den letzten Zentimetern landen würde: nicht nochmal
+      // einrasten (zog einen kurz zurück auf die Rail und warf einen gleich wieder
+      // ab), sondern mit dem Schwung übers Ende weiterfliegen
+      let restLen = r.len - this.railS;
+      for (let n = r.next; n; n = n.next) restLen += n.len;
+      if (this.railHopY <= 0 && restLen < Math.max(0.6, this.railSpeed * 0.12)) {
+        this.railHopY = 0.001;
+        this._leaveRail(0, true);
+        return;
+      }
       if (this.railHopY <= 0) {
         this.railHopY = 0;
         this.railHopV = 0;
