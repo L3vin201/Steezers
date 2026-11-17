@@ -345,3 +345,5 @@ body .ui.ui.ui:has(> [data-screen="settings"]:not([hidden])) .dock, body .ui.ui.
 .lg-face { border: 2px solid rgba(255, 255, 255, .22); }
 /* Pause: offene Lodge (oben links) nicht über dem Admin-Teleport-Fenster */
 body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
+/* Hotfix: zugeklappte Lodge wirklich weg (display:flex oben überschrieb [hidden]) */
+.ui.ui .lodge[hidden] { display: none !important; }
