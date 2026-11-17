@@ -104,6 +104,8 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
   const H = 9;                        // lichte Höhe
   const gy = heightAt(cx, dF);
 
+  // --- Zielbogen (nicht bei LINE.noArch, z. B. City Air) --------------------
+  if (!LINE.noArch) {
   // --- Zielbogen: zwei Gitterstützen + Querträger mit Banner -----------------
   for (const sx of [-1, 1]) {
     const x = cx + sx * span / 2;
@@ -138,6 +140,8 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
     group.add(b);
   }
 
+  }
+
   // --- Ziellinie: Schachbrett quer über die Piste, Farbstreifen davor/danach --
   const strip = (mat, d0, depth, w, lift) => {
     const segs = Math.max(8, Math.round(w / 1.5));
@@ -161,6 +165,7 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
   // breite Bögen im Auslauf (gesprüht)
   for (const off of [14, 22]) parts.dye.push(strip(null, dF + off, 0.5, half * 1.6, 0.04));
 
+  if (!LINE.noArch) {
   // --- Netze mit Pfosten und Fahnen links und rechts --------------------------
   const r = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   for (const sx of [-1, 1]) {
@@ -198,6 +203,8 @@ export function buildFinishArena({ LINE, heightAt, centerX, halfAt }) {
         parts[(i / 5) % 2 < 1 ? 'accent' : 'white'].push(fg);
       }
     }
+  }
+
   }
 
   // --- Anzeigetafel neben dem Auslauf ----------------------------------------

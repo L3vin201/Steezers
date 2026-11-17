@@ -86,6 +86,22 @@ Object.defineProperty(MOODS, 'hall', {
   },
 });
 
+// City Air: Nacht über der Stadt – warmer Lichtschein am Horizont, weite Sicht
+// (wenig Nebel), Flutlicht auf der Rampe. Nicht aufzählbar (nur für City Air).
+Object.defineProperty(MOODS, 'city', {
+  enumerable: false,
+  value: {
+    label: 'City night',
+    sky: { top: 0x03060f, mid: 0x0c1428, horizon: 0x3a3442, bottom: 0x141622, glow: 0xffc7a0, stars: 0.5, moon: 1, clouds: 0 },
+    sun: { dir: [-35, 22, -80], color: 0xc4d0ff, intensity: 0.75 },   // Mondlicht von schräg vorne: Rillen gut sichtbar
+    hemi: { sky: 0x3f5490, ground: 0x2a2630, intensity: 0.95 },
+    fog: { color: 0x1a1c28, near: 160, far: 1100 },
+    exposure: 1.36,
+    lamps: true,
+    ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
+  },
+});
+
 // Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
 // Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
@@ -119,6 +135,9 @@ export const K = {
   XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 17 },
   MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
   GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
+  // Big Air (Park 04): XXXXXL – gleiche Kicker-Form, nur grösser (Absprung ~10.5 m)
+  // City Air: kein Tempolimit, langer Table (gap 40 m) – man fliegt weit (Wunsch des Besitzers)
+  TITAN: { height: 10.5, length: 26, width: 24, landing: 160, speed: 30, landSlope: 0.76, knuckle: 9, curve: 1.45, gap: 40 },
 };
 export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
@@ -389,6 +408,35 @@ export const LINES = [
       kicker('k4', '19', 'Twin Kicker XL', 'XL', 850, 10, { noHill: true }),
       kicker('k5', '20', 'Twin Kicker XXL', 'XXL', 985, -11, { hillX: 0, hillWiden: 11 }),
       kicker('k6', '21', 'Twin Kicker XXL', 'XXL', 985, 11, { noHill: true }),
+    ],
+  },
+  {
+    // City Air (Plan des Besitzers): City Big Air in einer modernen Schweizer
+    // Stadt, nachts mit hohen Flutlichtmasten. Nur ein XXXXXL-Kicker auf einem
+    // Stahlgerüst, Start vom Turm, lange Landung, Tribünen, Lift wieder hoch.
+    id: 'bigair',
+    num: '04',
+    name: 'City Air',
+    mood: 'city',
+    style: 'City big air',
+    level: 'Pro',
+    alt: 1600,
+    desc: 'A big air in the middle of the city: drop in from the scaffold tower under the floodlights, hit the biggest kicker in Steezers and stomp it in front of the crowd. Go big.',
+    width: 40,
+    slope: 0.2,
+    curve: [],
+    sides: 'open',
+    treeDensity: 0,
+    lift: -1,
+    inrun: [12, 215, 0.55],   // Anlauf etwas kürzer (Wunsch des Besitzers)
+    finish: 428,          // ×1.35 → 578 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
+    end: 468,
+    city: { from: -160, to: 1000, keep: 0.85 },
+    liftType: 'elevator',  // statt Sessellift: Aufzug seitlich am Gerüst beim Start
+    noArch: true,          // kein Zielbogen, dafür Zuschauer
+    lampStrength: 0.42,    // Flutlicht auf der Rampe (nicht überbelichtet)
+    features: [
+      kicker('k1', '01', 'Big Air Kicker', 'TITAN', 275, 0),
     ],
   },
 ];

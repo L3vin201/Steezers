@@ -19,7 +19,7 @@ const LAYOUTS = {
   eisbach: { base: 'containers', top: 'shack' },
   bigsky: { base: 'lodge', top: 'deck' },
   mondhorn: { base: 'cabins', top: 'observatory' },
-  bigair: { base: 'stands', top: 'tower' },
+  bigair: { base: null, top: 'tower' },          // City Air: Ziel ist ein Platz mit Zuschauern rundum (city.js)
   timberline: { base: 'cabins', top: 'hut' },   // Wald-Run: Holzhütten im Ziel, Hütte am Start
   skyline: { base: 'stands', top: 'tower' },     // Big-Air-Park: Tribüne im Ziel, Startturm mit Startbogen
   glasshouse: { base: null, top: null },          // Skihalle: alles steht in der Halle (hall.js)

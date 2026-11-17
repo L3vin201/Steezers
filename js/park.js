@@ -16,6 +16,7 @@ import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { DECID_VARIANTS, decidGeometry, decidLowGeometry, decidMaterials } from './decidtrees.js';
 import { buildHall } from './hall.js';
+import { buildCity, cityGround, cityShelf } from './city.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -272,7 +273,7 @@ export function setLine(def) {
     liftType: def.liftType || 'chair', inrun: def.inrun || null, dividers: def.dividers || null,
     steeps: def.steeps || null, islands: def.islands || null, wide: def.wide || null, laneSigns: def.laneSigns || null,
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
-    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null,
+    treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
@@ -547,6 +548,19 @@ export function heightAt(x, d) {
   for (const is of LINE.islands || []) {
     const dist = Math.hypot(u - is.x, d - is.d);
     if (dist < is.r + 3) h = Math.max(h, base0 + 0.9 * (1 - smooth(is.r - 1, is.r + 3, dist)));
+  }
+  if (LINE.city && d > LINE.end + 8) {
+    // City Air: hinter dem Zielplatz geht es auf Strassenhöhe weiter
+    const g = Math.min(base0, cityGround(LINE, baseHeight, d));
+    const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
+    return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
+  }
+  if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
+    // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
+    // auf der Lift-Seite ein Deck auf Rampenhöhe für den Lift
+    const sh = cityShelf(LINE, Math.sign(u) || 1);
+    if (a <= sh) return base0;
+    return base0 + (Math.min(base0, cityGround(LINE, baseHeight, d)) - base0) * smooth(sh, sh + 1.2, a);
   }
   if (a > 0 && LINE.hall) {
     // Skihalle: neben der Piste flacher Boden bis zur Wand (keine Hügel), weit
@@ -1191,6 +1205,20 @@ function buildTerrain(mats) {
       colors[i * 3] = cc.r;
       colors[i * 3 + 1] = cc.g;
       colors[i * 3 + 2] = cc.b;
+    }
+  }
+  // City Air: neben der Rampe Strasse (Asphalt) statt Schnee, auch die
+  // Seitenwand des Gerüsts dunkel
+  if (LINE.city) {
+    for (let i = 0; i < pos.count; i++) {
+      const d = -pos.getZ(i);
+      if (Math.abs(pos.getX(i) - centerX(d)) < halfAt(d) && d < LINE.end + 1) continue;   // hinter dem Ziel: Strassen
+      const k = smooth(0.2, 1.2, baseHeight(d) - pos.getY(i));
+      if (!k) continue;
+      colors[i * 3] += (0.075 - colors[i * 3]) * k;
+      colors[i * 3 + 1] += (0.08 - colors[i * 3 + 1]) * k;
+      colors[i * 3 + 2] += (0.095 - colors[i * 3 + 2]) * k;
+      pisteMask[i] = 0;
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3522,7 +3550,7 @@ const POOL_R2 = 520;          // Grösse eines Lichtkegels (wie im Shader)
 /** Nächste Lichtkegel zur Kamera in die Uniforms (weich ein- und ausgeblendet) */
 function updateLampPools(cam) {
   if (!lampSpots.length || !cam) return;
-  const strength = MOODS[LINE.mood].sky.moon ? 0.2 : 0.16;
+  const strength = LINE.lampStrength ?? (MOODS[LINE.mood].sky.moon ? 0.2 : 0.16);
   const sorted = lampSpots
     .map((p) => ({ p, d: Math.sqrt((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2) }))
     .sort((a, b) => a.d - b.d);
@@ -3551,6 +3579,7 @@ export function buildPark(scene, quality) {
   let trees = null;
   let lift = null;
   let hall = null;
+  let city = null;
   let q = quality;
   const park = {};
 
@@ -3574,7 +3603,7 @@ export function buildPark(scene, quality) {
     rails.length = 0;
 
     root.add(buildTerrain(mats));
-    root.add(buildMountains());
+    if (!LINE.city) root.add(buildMountains());
 
     for (const f of LINE.features) {
       let built;
@@ -3605,16 +3634,21 @@ export function buildPark(scene, quality) {
     // Skihalle um die Piste (LINE.hall)
     hall = LINE.hall ? buildHall({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (hall) root.add(hall.group);
+    // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
+    city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (city) root.add(city.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
     trees = buildTrees(mats, 3200, lift);
     root.add(trees);
-    root.add(buildRocks(lift));
-    root.add(buildPoles(lift));
+    if (!LINE.city) root.add(buildRocks(lift));
+    if (!LINE.city) root.add(buildPoles(lift));
     if (LINE.laneSigns) root.add(buildLaneSigns(LINE.laneSigns));
     lampSpots = [];
-    if (MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
+    if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
+    // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
+    if (city) lampSpots = city.spots;
     lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
     lampLight.intensity = 0;
     if (MOODS[LINE.mood].lamps) root.add(lampLight);
@@ -3646,7 +3680,7 @@ export function buildPark(scene, quality) {
 
   build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0);
   Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

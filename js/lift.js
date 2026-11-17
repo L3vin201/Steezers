@@ -147,6 +147,7 @@ function buildZone(center, R, accent, heightAt, toward) {
  * @param {{ heightAt, centerX, halfAt, LINE, mats }} ctx
  */
 export function buildLift({ heightAt, centerX, halfAt, LINE }) {
+  if (LINE.liftType === 'elevator') return buildElevator({ heightAt, centerX, halfAt, LINE });
   const group = new THREE.Group();
   const side = LINE.lift >= 0 ? 1 : -1;
   // Schlepplift: ein Seil auf beiden Seiten eines schlanken Masts, Bügel
@@ -560,5 +561,112 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     hang: HANG,
     type: TBAR ? 'tbar' : 'chair',
     debug: { base, top, up, towers: posts.length, posts },
+  };
+}
+
+// ==========================================================================
+// Aufzug (City Air): Glaskabine fährt seitlich am Gerüst beim Start hoch.
+// Gleiche Schnittstelle wie der Sessellift (game.js: frameAt, setRide,
+// makeChair …). Die Kabine des Spielers ist der "Sessel".
+// ==========================================================================
+function buildElevator({ heightAt, centerX, halfAt, LINE }) {
+  const group = new THREE.Group();
+  group.name = 'elevator';
+  const side = LINE.lift >= 0 ? 1 : -1;
+  const D = 8;                                   // Lage am Gerüst (Distanz bergab)
+  const x = centerX(D) + side * (halfAt(D) + 4.8);
+  const z = -D;
+  const yTop = heightAt(centerX(D) + side * (halfAt(D) - 1), D);
+  const yBot = heightAt(x + side * 4, D);
+  const H = yTop - yBot;
+  const W = 3.2;                                 // Schacht innen
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2a2d34, roughness: 0.5, metalness: 0.6 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4e8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const light = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d6, emissiveIntensity: 2.4 });
+  const accent = new THREE.MeshStandardMaterial({ color: new THREE.Color(MOODS[LINE.mood].ui.a), roughness: 0.6 });
+  const parts = [];
+  const bx = (w, h, d, px, py, pz) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(px, py, pz); parts.push(g); };
+  // Schacht: vier Eckstützen, Ringe alle 3 m, oben ein Dach
+  const h2 = W / 2 + 0.15;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bx(0.24, H + 4, 0.24, x + sx * h2, yBot + (H + 4) / 2, z + sz * h2);
+  for (let y = yBot + 3; y < yTop + 4; y += 3) {
+    bx(W + 0.5, 0.14, 0.14, x, y, z - h2);
+    bx(W + 0.5, 0.14, 0.14, x, y, z + h2);
+    bx(0.14, 0.14, W + 0.5, x + side * h2, y, z);
+  }
+  bx(W + 0.8, 0.35, W + 0.8, x, yTop + 4.1, z);
+  // Steg oben vom Schacht auf die Rampe
+  bx(5, 0.25, W, x - side * (h2 + 2.4), yTop - 0.15, z);
+  const frame = new THREE.Mesh(mergeGeometries(parts.map((g) => g.toNonIndexed())), steel);
+  frame.castShadow = true;
+  group.add(frame);
+  // Glas aussen am Schacht (drei Seiten, zur Rampe offen)
+  for (const [w, d, px, pz] of [[W + 0.3, 0.04, 0, -h2], [W + 0.3, 0.04, 0, h2], [0.04, W + 0.3, side * h2, 0]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, H + 4, d), glass);
+    m.position.set(x + px, yBot + (H + 4) / 2, z + pz);
+    m.renderOrder = 2;
+    group.add(m);
+  }
+  // Schild am Schacht
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, W), accent);
+  sign.position.set(x + side * (h2 + 0.1), yTop + 2.6, z);
+  group.add(sign);
+
+  /** Kabine: Boden, Dach mit Licht, Glaswände, Geländer */
+  function makeCabin() {
+    const c = new THREE.Group();
+    const cw = W - 0.2;
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.2, cw), steel); fl.position.y = -0.1; c.add(fl);
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.2, cw), steel); rf.position.y = 2.7; c.add(rf);
+    const lt = new THREE.Mesh(new THREE.BoxGeometry(cw * 0.6, 0.05, cw * 0.6), light); lt.position.y = 2.58; c.add(lt);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.1), steel);
+      p.position.set(sx * cw / 2, 1.3, sz * cw / 2); c.add(p);
+    }
+    for (const [w, d, px, pz] of [[cw, 0.03, 0, -cw / 2], [cw, 0.03, 0, cw / 2], [0.03, cw, cw / 2, 0], [0.03, cw, -cw / 2, 0]]) {
+      const g = new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, d), glass);
+      g.position.set(px, 1.3, pz); g.renderOrder = 3; c.add(g);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.05), 0.06, Math.max(d, 0.05)), steel);
+      r.position.set(px, 1.0, pz); c.add(r);
+    }
+    return c;
+  }
+  // geparkte Kabine (oben); beim Fahren fährt die Kabine des Spielers
+  const parked = makeCabin();
+  parked.position.set(x, yTop, z);
+  group.add(parked);
+
+  const floorY = (u) => yBot + 0.15 + (yTop - yBot - 0.15) * Math.min(1, Math.max(0, u));
+  const frm = { pos: new THREE.Vector3(), dir: new THREE.Vector3(side, 0, 0), outward: new THREE.Vector3(0, 0, 1), yaw: side * Math.PI / 2 };
+  function frameAt(u) { frm.pos.set(x, floorY(u), z); return frm; }
+  function rideAt(u, out) { return out.copy(frameAt(u).pos); }
+  function setRide(u) { parked.visible = u === null; }
+  function near(px, d, r = 0) { return Math.hypot(px - x, d - D) < W + r; }
+  const zone = new THREE.Vector3(x, yBot, z);
+  const posts = [{ p: new THREE.Vector2(x, D) }, { p: new THREE.Vector2(x, D + 0.1) }];
+
+  return {
+    group,
+    update() {},
+    near,
+    rideAt,
+    frameAt,
+    setRide,
+    zone,
+    zoneRadius: 0,
+    basePos: new THREE.Vector3(x, yBot, z),
+    topPos: new THREE.Vector3(x, yTop, z),
+    rideLength: H,
+    makeChair: makeCabin,
+    hang: 0,
+    type: 'elevator',
+    rideTime: Math.max(8, Math.min(14, H / 3)),
+    // Kamera: p/l = [entlang Blickrichtung, quer, hoch] relativ zum Fahrer
+    shots: [
+      { p: [-0.9, 0.5, 0.9], l: [12, -1, -3] },      // über die Schulter auf die Stadt
+      { p: [7, 1.5, 0.6], l: [-1, 0, 0.2] },         // von aussen auf die Kabine
+      { p: [10, -12, 6], l: [0, 0, -1] },            // weit, schräg: Schacht und Rampe
+    ],
+    debug: { base: null, top: null, up: [], towers: 0, posts },
   };
 }

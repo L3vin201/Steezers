@@ -342,7 +342,7 @@ export class Game {
     const lift = this.park.lift;
     this.phase = 'lift';
     this.liftT = 0;
-    this.liftDur = THREE.MathUtils.clamp(lift.rideLength / 46, 18, 28);
+    this.liftDur = lift.rideTime || THREE.MathUtils.clamp(lift.rideLength / 46, 18, 28);
     this._skipLock = 0.6; // derselbe Tastendruck soll nicht gleich überspringen
     this.player.enterLift();
     audio.ride(null);
@@ -376,9 +376,13 @@ export class Game {
     this.liftChair.position.copy(grip);
     this.liftChair.rotation.y = fr.yaw;
     // leichtes Schaukeln
-    this.liftChair.rotation.x = Math.sin(this.liftT * 1.4) * 0.03;
+    this.liftChair.rotation.x = lift.type === 'elevator' ? 0 : Math.sin(this.liftT * 1.4) * 0.03;
     let seat;
-    if (lift.type === 'tbar') {
+    if (lift.type === 'elevator') {
+      // Aufzug: steht in der Kabine, schaut auf die Stadt
+      this.player.tbarAt(grip, this._up.set(0, 1, 0).clone(), fr.yaw, this.liftT, null);
+      seat = grip.clone().add(this._up.set(0, 1, 0));
+    } else if (lift.type === 'tbar') {
       // Schlepplift: Fahrer steht auf einer Hälfte des T-Bügels – Bügel hinter
       // den Oberschenkeln, die innere Hand hält die Stange
       const fx = grip.x + fr.dir.x * 0.14 + fr.outward.x * 0.3;
@@ -398,20 +402,21 @@ export class Game {
     // Kamera: fest am Sessel (kein Nachziehen), mehrere Einstellungen.
     // Wechselt alle paar Sekunden selbst, mit C / Y von Hand; weicher Übergang.
     const cam = this._liftCam;
+    const SH = lift.shots || LIFT_SHOTS;
     cam.t += dt;
-    if (c.cam) { cam.shot = (cam.shot + 1) % LIFT_SHOTS.length; cam.t = 0; cam.blend = 0; }
-    else if (cam.t > LIFT_SHOT_TIME) { cam.shot = (cam.shot + 1) % LIFT_SHOTS.length; cam.t = 0; cam.blend = 0; }
+    if (c.cam) { cam.shot = (cam.shot + 1) % SH.length; cam.t = 0; cam.blend = 0; }
+    else if (cam.t > LIFT_SHOT_TIME) { cam.shot = (cam.shot + 1) % SH.length; cam.t = 0; cam.blend = 0; }
     cam.blend = Math.min(1, cam.blend + dt / 0.8);
     const shotPos = (i, out) => {
-      const o = LIFT_SHOTS[i];
+      const o = SH[i];
       return out.copy(seat).addScaledVector(fr.dir, o.p[0]).addScaledVector(fr.outward, o.p[1]).add(this._up.set(0, o.p[2], 0));
     };
     const shotLook = (i, out) => {
-      const o = LIFT_SHOTS[i];
+      const o = SH[i];
       return out.copy(seat).addScaledVector(fr.dir, o.l[0]).addScaledVector(fr.outward, o.l[1]).add(this._up.set(0, o.l[2], 0));
     };
     const kb = cam.blend * cam.blend * (3 - 2 * cam.blend);
-    const prev = (cam.shot + LIFT_SHOTS.length - 1) % LIFT_SHOTS.length;
+    const prev = (cam.shot + SH.length - 1) % SH.length;
     shotPos(cam.shot, cam.pos);
     shotLook(cam.shot, cam.look);
     if (kb < 1 && cam.init) {
