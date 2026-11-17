@@ -16,6 +16,7 @@ const DEFAULTS = {
   camAngle: 0.5,      // 0..1 flach (Horizont, Tempo) … steil (Überblick)
   mouseSens: 0.5,     // 0..1 Umschauen mit gehaltener rechter Maustaste
   showFps: false,
+  ghost: true,        // eigener Bestwert als Ghost im Park
 };
 
 // Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)
@@ -29,6 +30,7 @@ export const SETTINGS_SCHEMA = [
   { key: 'camDistance', cat: 'camera', desc: 'How far the camera follows behind you', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
   { key: 'camAngle', cat: 'camera', desc: 'Look down on the run or more from behind', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
   { key: 'mouseSens', cat: 'camera', desc: 'Speed when you look around with the right mouse button', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
+  { key: 'ghost', cat: 'graphics', desc: 'Your best run rides along as a see-through ghost', label: 'Ghost', type: 'toggle' },
   { key: 'showFps', cat: 'graphics', desc: 'Show frames per second while riding', label: 'FPS counter', type: 'toggle' },
 ];
 

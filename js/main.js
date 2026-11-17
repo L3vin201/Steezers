@@ -31,6 +31,7 @@ import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
 import { lodge } from './lodge.js';
+import { ghost } from './ghost.js';
 import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
@@ -562,6 +563,8 @@ async function boot() {
   const board = new PartyBoard(document.getElementById('hud-party'), () => party.active && party.members.some((m) => m.id !== party.myId && m.park && m.park === party.myPark));
   // Crew-Games (Score Battle): Host startet auf der Crew-Karte
   crewGame.init(menu, game);
+  // Ghost: eigener Bestwert fährt mit (js/ghost.js)
+  ghost.init(scene, renderer, camera);
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)
   let avatar = null;
@@ -946,6 +949,7 @@ async function boot() {
           }
           game.audible = menu.inGame;
           game.update(dt, camera, controls);
+          ghost.tick(dt, game);
         }
       }
       // Party: eigene Position senden (auch in der Pause, sonst verschwindet man), andere zeigen
@@ -1112,7 +1116,7 @@ async function boot() {
   window.addEventListener('blur', autoPause);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
-  window.steezers = { crewHome, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
+  window.steezers = { crewHome, ghost, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
   // homeNoteOnce(menu);   // Hinweis "Timberline got an update" nicht mehr nötig (Wunsch des Besitzers)
   weeklyRewardPopup(menu);
   giftPopup(menu);

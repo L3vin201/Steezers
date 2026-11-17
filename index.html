@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261201n"></script>
+  <script src="js/domain.js?v=20261201q"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -101,10 +101,10 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261201n">
-  <link rel="stylesheet" href="css/hud.css?v=20261201n">
-  <link rel="stylesheet" href="css/theme.css?v=20261201n">
-  <link rel="stylesheet" href="css/modern.css?v=20261201n">
+  <link rel="stylesheet" href="css/menu.css?v=20261201q">
+  <link rel="stylesheet" href="css/hud.css?v=20261201q">
+  <link rel="stylesheet" href="css/theme.css?v=20261201q">
+  <link rel="stylesheet" href="css/modern.css?v=20261201q">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -408,6 +408,11 @@
     </section>
 
     <!-- ============ LEADERBOARDS (siehe js/boards-ui.js) ============ -->
+    <!-- ============ REPLAYS (replays-ui.js): beste Runs pro Park + Ghost ============ -->
+    <section class="screen screen--replays" data-screen="replays" aria-label="Replays" hidden>
+      <div class="rp" id="rp-root"></div>
+    </section>
+
     <section class="screen screen--boards" data-screen="boards" aria-label="Leaderboards" hidden>
       <div class="cm" id="lb-root"></div>
     </section>
@@ -805,6 +810,7 @@
         <span class="dock__tab dock__tab--soon" aria-disabled="true" title="Ranked is coming soon">Ranked<em class="dock__soon">Soon</em></span>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="boards">Leaderboards</button>
+        <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="shop">Shop</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
@@ -985,6 +991,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261201n"></script>
+  <script type="module" src="js/main.js?v=20261201q"></script>
 </body>
 </html>

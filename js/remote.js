@@ -33,6 +33,9 @@ function joints(rig) {
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
+/** Welche Gelenke in captureRig() eine Position mitliefern (gleiche Reihenfolge wie joints()) */
+export const JOINT_POS = [true, false, false, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true];
+
 /** Eigener Fahrer → flaches Array (für den Versand) */
 export function captureRig(rig) {
   const arr = [];
@@ -239,7 +242,7 @@ class Remote {
 }
 
 /** Namensschild: Sprite mit Canvas-Text, bleibt immer lesbar */
-function nameTag(rawName) {
+export function nameTag(rawName) {
   const name = String(rawName || '').toUpperCase();
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
@@ -268,7 +271,7 @@ function nameTag(rawName) {
   return s;
 }
 
-function disposeTag(s) {
+export function disposeTag(s) {
   s.material.map.dispose();
   s.material.dispose();
 }
