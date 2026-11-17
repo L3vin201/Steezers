@@ -18,10 +18,15 @@ const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(
 
 export function initMusicUI() {
   const panel = document.getElementById('mus-panel');
-  const mbtn = document.getElementById('mus-btn');
+  const strip = document.getElementById('mus-strip');   // Home: Streifen unten in der Karte rechts
   const hbtn = document.getElementById('mus-hud');
+  if (strip) strip.innerHTML = `
+    <button class="mus-strip__now" type="button" aria-label="Music" aria-expanded="false">${EQ}<span class="mus-hud__meta"><b></b><span class="mono"></span></span></button>
+    <button class="mus-strip__btn mus-strip__play" type="button" aria-label="Play / pause"></button>
+    <button class="mus-strip__btn mus-strip__next" type="button" aria-label="Next song">${ICON_NEXT}</button>`;
+  const mbtn = strip ? strip.querySelector('.mus-strip__now') : null;
   const btns = [mbtn, hbtn].filter(Boolean);
-  if (!panel || !TRACKS.length) { btns.forEach((b) => { b.hidden = true; }); return; }
+  if (!panel || !TRACKS.length) { btns.forEach((b) => { b.hidden = true; }); if (strip) strip.hidden = true; return; }
 
   panel.innerHTML = `
     <div class="mus__top">${EQ}<span class="mus__label mono">Now playing</span>
@@ -52,11 +57,13 @@ export function initMusicUI() {
     $('.mus__artist').textContent = who;
     $('.mus__play').innerHTML = play ? ICON_PAUSE : ICON_PLAY;
     vol.value = settings.get('music') ?? 0.6;
-    if (hbtn) {
-      hbtn.classList.toggle('is-off', !play);
-      hbtn.querySelector('b').textContent = title;
-      hbtn.querySelector('.mono').textContent = t && soundtrack.enabled ? t.artist : 'Music';
+    for (const b of [hbtn, strip]) {
+      if (!b) continue;
+      b.classList.toggle('is-off', !play);
+      b.querySelector('b').textContent = title;
+      b.querySelector('.mono').textContent = t && soundtrack.enabled ? t.artist : 'Music';
     }
+    if (strip) strip.querySelector('.mus-strip__play').innerHTML = play ? ICON_PAUSE : ICON_PLAY;
     time();
   };
   const time = () => {
@@ -69,6 +76,19 @@ export function initMusicUI() {
 
   const open = (fromHud) => {
     panel.classList.toggle('is-hud', fromHud);
+    // Home: Popup direkt über der Karte unten rechts
+    panel.classList.toggle('is-card', !fromHud && !!strip);
+    if (!fromHud && strip) {
+      // Lodge oben: Player direkt unter dem Panel
+      const r = (strip.closest('.lodge') || strip.closest('.sidecard') || strip).getBoundingClientRect();
+      const below = r.bottom + 8 + 170 < window.innerHeight;   // sonst links daneben
+      panel.style.setProperty('top', `${Math.round(below ? r.bottom + 8 : Math.max(8, r.bottom - 170))}px`, 'important');
+      panel.style.setProperty('bottom', 'auto', 'important');
+      panel.style.setProperty('right', `${Math.round(below ? window.innerWidth - r.right : window.innerWidth - r.left + 8)}px`, 'important');
+      panel.style.setProperty('width', `${Math.round(r.width)}px`, 'important');
+    } else {
+      ['top', 'bottom', 'right', 'width'].forEach((k) => panel.style.removeProperty(k));
+    }
     panel.hidden = false;
     panel.classList.remove('is-in'); void panel.offsetWidth; panel.classList.add('is-in');
     btns.forEach((b) => b.setAttribute('aria-expanded', 'true'));
@@ -87,16 +107,22 @@ export function initMusicUI() {
     b.blur();
   }));
   $('.mus__x').addEventListener('click', (e) => { e.stopPropagation(); close(); });
-  $('.mus__play').addEventListener('click', () => {
+  const playPause = () => {
     if (!soundtrack.enabled) soundtrack.toggle();
     else if (!soundtrack.started) soundtrack.start();
     else if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
-  });
-  $('.mus__next').addEventListener('click', () => {
+  };
+  const next = () => {
     if (!soundtrack.enabled) soundtrack.toggle();
     if (soundtrack.started) soundtrack.next(); else soundtrack.start();
-  });
+  };
+  $('.mus__play').addEventListener('click', playPause);
+  $('.mus__next').addEventListener('click', next);
+  if (strip) {
+    strip.querySelector('.mus-strip__play').addEventListener('click', (e) => { e.stopPropagation(); playPause(); e.currentTarget.blur(); });
+    strip.querySelector('.mus-strip__next').addEventListener('click', (e) => { e.stopPropagation(); next(); e.currentTarget.blur(); });
+  }
   $('.mus__bar').addEventListener('click', (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     if (audio.duration) audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
@@ -105,7 +131,7 @@ export function initMusicUI() {
 
   // Klick daneben oder Esc schliesst
   document.addEventListener('pointerdown', (e) => {
-    if (!panel.hidden && !panel.contains(e.target) && !btns.some((b) => b.contains(e.target))) close();
+    if (!panel.hidden && !panel.contains(e.target) && !btns.some((b) => b.contains(e.target)) && !(strip && strip.contains(e.target))) close();
   });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); }

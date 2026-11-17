@@ -72,6 +72,22 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
+## Neues Design (Wunsch des Besitzers, `css/modern.css`)
+
+- Gilt vor den älteren Regeln unten. Kleine Texte in **Inter** (Satzschreibung,
+  keine Mono-Grossbuchstaben), grosse Titel weiter **Anton kursiv**.
+- **Keine Schatten** im Menü (weder Knöpfe noch Flächen, Popups oder Text).
+  Knöpfe/Karten: dunkler Rand, volle Farbfläche, feine Körnung, Ecken ca. 10–12 px.
+- Seitenmenü, Pause und Zusammenfassung im gleichen Stil (Knöpfe dunkel mit Rand,
+  Hauptknopf Resume / Ride again weiss).
+- Leiste unten ohne eigenen Hintergrund: sie bekommt die Tönung der offenen Seite,
+  damit der Übergang sauber ist.
+- Nichts durchsichtig: volle Flächen, kein Glas/Blur.
+- Home links: Advent, Weekly und Daily shop mit eigener Farbe (sparsame Verläufe
+  erlaubt). **Drop in, Locker und Level bleiben wie früher.**
+- Dock (Leiste unten): wie früher, aber ohne Hintergrund.
+- Lodge-Knopf weiss mit schwarzem Text und Schatten (kein Gelb).
+
 ## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
 
 - Neue Seiten, Karten, Popups usw. **immer im Design, das es schon gibt** –

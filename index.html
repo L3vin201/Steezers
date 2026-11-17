@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261129d"></script>
+  <script src="js/domain.js?v=20261130d"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -97,13 +97,14 @@
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261129d">
-  <link rel="stylesheet" href="css/hud.css?v=20261129d">
-  <link rel="stylesheet" href="css/theme.css?v=20261129d">
+  <link rel="stylesheet" href="css/menu.css?v=20261130d">
+  <link rel="stylesheet" href="css/hud.css?v=20261130d">
+  <link rel="stylesheet" href="css/theme.css?v=20261130d">
+  <link rel="stylesheet" href="css/modern.css?v=20261130d">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -204,10 +205,6 @@
       <!-- Account: Kreis oben rechts neben den Freunden, öffnet das Account-Popup -->
       <button class="menu__item crew-btn acc-btn" data-action="account" id="acc-btn" aria-label="Account">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg>
-      </button>
-      <!-- Musik: Knopf links neben den Freunden, öffnet das Musik-Popup (music-ui.js) -->
-      <button class="menu__item crew-btn mus-btn" type="button" id="mus-btn" aria-label="Music" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
       </button>
       <!-- Freunde: Knopf oben rechts, öffnet die Liste (Anfragen, Suche, Freunde) -->
       <button class="menu__item crew-btn" data-action="fr-toggle" id="crew-btn" aria-label="Friends" aria-expanded="false">
@@ -344,9 +341,6 @@
         </div>
         <div class="showcase__side">
           <!-- Crew: Freunde, mit denen man gerade zusammen fährt (crew-ui.js) -->
-          <!-- Crew-Chat über der Crew-Karte (crew-chat.js) -->
-          <div class="cchat" id="crew-chat-home" aria-label="Crew chat" hidden></div>
-          <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
         </div>
       </div>
 
@@ -853,6 +847,25 @@
       <span class="np__meta"><b class="np__title"></b><span class="np__artist mono"></span></span>
     </div>
 
+    <!-- ============ LODGE (lodge.js) ============
+         Leiste oben rechts (Home und beim Fahren), klappt nach unten auf:
+         Crew · Chat · Activity · Board (crew-ui.js) und Musik (music-ui.js) -->
+    <div class="lodge-wrap" id="lodge-wrap" hidden>
+      <button class="lodge-btn" type="button" id="lodge-btn" aria-label="Lodge" aria-expanded="false" aria-controls="lodge">
+        <svg class="lodge-btn__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5h4v5"/><path d="M16 6.2V3.8h2v4"/></svg>
+        <span class="lodge-btn__label">Lodge</span>
+        <span class="lodge-btn__status mono" id="lodge-status"></span>
+        <span class="lodge-btn__n mono" id="lodge-n" hidden></span>
+        <svg class="lodge-btn__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg>
+      </button>
+      <aside class="lodge" id="lodge" aria-label="Lodge" hidden>
+        <div class="sidecard" id="sidecard">
+          <div class="crewbar" id="crewbar" aria-label="Crew" hidden></div>
+          <div class="mus-strip" id="mus-strip" aria-label="Music"></div>
+        </div>
+      </aside>
+    </div>
+
     <!-- Musik-Popup (Menü: oben rechts, beim Fahren: unten rechts) -->
     <aside class="crew-panel mus-panel" id="mus-panel" aria-label="Music" hidden></aside>
 
@@ -970,6 +983,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261129d"></script>
+  <script type="module" src="js/main.js?v=20261130d"></script>
 </body>
 </html>
