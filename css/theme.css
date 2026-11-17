@@ -5418,3 +5418,22 @@ body:has(.lodge-wrap.in-game .lodge:not([hidden])) .cchat--hud { visibility: hid
 .lodge .crewbar__btn:hover, .lodge .crewbar__btn:focus-visible { border-color: #fff !important; outline: none; }
 .lodge .crewbar__btn.chip--ok { background: #f4f2ee !important; color: #111 !important; border-color: rgba(4, 6, 10, .9) !important; box-shadow: 2px 3px 0 rgba(4, 6, 10, .9) !important; }
 .lodge-wrap.in-pause [data-action="cr-invite"] { display: none; }
+/* Lodge in Weiss (Wunsch des Besitzers): Knopf weiss mit schwarzem Versatz-Schatten und Text */
+:root { --lodge: #f4f2ee; --lodge-ink: #111; }
+.lodge-btn {
+  background: #f4f2ee; color: #111;
+  border: 2px solid rgba(4, 6, 10, .9);
+  box-shadow: 3px 4px 0 rgba(4, 6, 10, .9);
+}
+.lodge-btn:hover, .lodge-btn:focus-visible, .lodge-btn[aria-expanded="true"] { transform: translate(-1px, -1px); box-shadow: 4px 5px 0 rgba(4, 6, 10, .9), 0 0 0 2px #fff; }
+.lodge-btn:active { transform: translate(3px, 4px); box-shadow: none; }
+.lodge-btn__ico { color: #111; }
+.lodge-btn__status { color: rgba(17, 17, 17, .6); }
+.lodge-btn__chev { opacity: .7; }
+.lodge-btn__n { background: #111; color: #fff; }
+.crew-panel.lodge, .lodge { box-shadow: var(--pop-shadow); }
+.lodge .mus-strip { background: rgba(255, 255, 255, .03); border-top-color: rgba(255, 255, 255, .1); }
+.lodge .crewbar__ico.is-on { border-color: rgba(4, 6, 10, .9); box-shadow: 2px 3px 0 rgba(4, 6, 10, .9); }
+.lodge .crewbar__n { background: #f4f2ee; color: #111; }
+.lodge .crewbar__msgs li.is-me b, .lodge .crewbar__feed li.is-me b { color: #fff; }
+.lodge .crewbar__rank li.is-top .crewbar__rk, .lodge .crewbar__rank li.is-top strong { color: #fff; }
