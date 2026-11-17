@@ -98,6 +98,8 @@ export class FriendsView {
     // Anfragen und Online-Zahl für den Knopf: regelmässig nachladen
     setInterval(() => { if (auth.signedIn && !document.hidden && this.menu.current === 'main') this.refresh(); }, 60000);
     stats.subscribe(() => { if (this.selected && this.menu.current === 'profile') this._renderVs(); });
+    // ein anderes Popup geht auf → Freundesliste zu
+    window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'friends' && this.isOpen) this.close(); });
     // Klick neben die Liste schliesst sie
     document.addEventListener('pointerdown', (e) => {
       if (!this.isOpen) return;
@@ -115,6 +117,7 @@ export class FriendsView {
   get isOpen() { return !this.$('#crew-panel').hidden; }
 
   open() {
+    window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'friends' }));
     const p = this.$('#crew-panel');
     p.hidden = false;
     p.classList.remove('is-in');

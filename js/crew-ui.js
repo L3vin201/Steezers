@@ -116,11 +116,11 @@ export class CrewBar {
       this._key = '';
       el.classList.remove('is-live');
       el.innerHTML = `
-
         <div class="lg-solo">
-          <div class="lg-h"><b>Crew</b><span>Ride with friends</span></div>
-          <p class="lg-hint">Sign in to add friends, build a crew and ride the same park together.</p>
-          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-signin">Sign in</button></div>
+          <span class="lg-solo__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3c2.9-.4 5.1 1.3 5.6 4.4"/></svg></span>
+          <b class="lg-solo__title">Ride with friends</b>
+          <p class="lg-solo__hint">Sign in to build a crew and ride the same park together.</p>
+          <div class="lg-solo__btns"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-signin">Sign in</button></div>
         </div>`;
       return;
     }
@@ -135,17 +135,17 @@ export class CrewBar {
       if (this._soloKey === key && !wasLive && el.innerHTML) return;
       this._soloKey = key;
       el.innerHTML = party.waiting ? `
-
         <div class="lg-solo">
-          <div class="lg-h"><b>Crew</b><span>Invite sent</span></div>
-          <p class="lg-hint">Your crew starts as soon as a friend joins. Until then you ride solo.</p>
-          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite more</button><button class="menu__item lg-btn lg-btn--wide lg-btn--ghost" data-action="cr-cancel">Cancel</button></div>
+          <span class="lg-solo__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <b class="lg-solo__title">Invite sent</b>
+          <p class="lg-solo__hint">Your crew starts as soon as a friend joins. Until then you ride solo.</p>
+          <div class="lg-solo__btns"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite more</button><button class="menu__item lg-btn lg-btn--wide lg-btn--ghost" data-action="cr-cancel">Cancel</button></div>
         </div>` : `
-
         <div class="lg-solo">
-          <div class="lg-h"><b>Crew</b><span>Ride with friends</span></div>
-          <p class="lg-hint">Invite a friend. When they join, you're a crew and ride the same park together.</p>
-          <div class="lg-foot"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite friends</button></div>
+          <span class="lg-solo__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3c2.9-.4 5.1 1.3 5.6 4.4"/></svg></span>
+          <b class="lg-solo__title">No crew yet</b>
+          <p class="lg-solo__hint">Invite a friend. When they join, you ride the same park together.</p>
+          <div class="lg-solo__btns"><button class="menu__item lg-btn lg-btn--wide" data-action="cr-invite">+ Invite friends</button></div>
         </div>`;
       return;
     }
