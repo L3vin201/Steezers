@@ -4818,7 +4818,12 @@ export class Player {
     }
 
     // Bremsen: Ski quer zur Fahrt (Hockey-Stop)
-    const skidYaw = this.braking * 1.15 * (this.lean >= 0 ? 1 : -1);
+    // Seite beim Bremsbeginn festlegen und behalten (vorher folgte sie der
+    // Kurvenlage: geradeaus schwankt die um 0 → Ski sprangen auf die andere Seite)
+    if (this.braking < 0.02) this._brakeSide = 0;
+    else if (!this._brakeSide) this._brakeSide = Math.abs(this.lean) > 0.08 ? Math.sign(this.lean) : (this._lastBrakeSide || 1);
+    if (this._brakeSide) this._lastBrakeSide = this._brakeSide;
+    const skidYaw = this.braking * 1.15 * (this._brakeSide || this._lastBrakeSide || 1);
     // Eindrehen beim Laden: Hüfte und Ski drehen schon etwas in die Drehrichtung
     const windYaw = this.state === 'ground' ? -(this._wind || 0) * ease(this.charge) * 0.22 : 0;
     const butterYaw = this.state === 'ground' && this.butter ? this.butter.yaw : 0;
