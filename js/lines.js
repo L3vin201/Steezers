@@ -151,7 +151,7 @@ export const bank = (id, start, length, side = 'auto', height = 3) => ({ id, typ
 // Kante (lip) eine senkrechte Felswand (height m, aus Felsblöcken). Die Landung
 // ist der steile Hang dahinter (Gelände-Kicker an derselben Kante oder steeps).
 export const cliff = (id, num, name, lip, x, height, extra = {}) => ({ id, type: 'deck', num, name, start: lip - 6, length: 6, x, height,
-  width: 6, ramp: Math.round(height * 7.5), sharp: true, noFence: true, cliff: true, ...extra });
+  width: 6, ramp: Math.round(height * 7.5), sharp: true, noFence: true, cliff: true, keepSlope: true, ...extra });   // keepSlope: Steilhang unter der Kante bleibt
 // Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
 export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
 // Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
