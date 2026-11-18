@@ -97,6 +97,54 @@ const SCENES = {
     seq: [[5, C()]],
     shots: 'every:0.5:side',
   },
+  // Timberline (Neubau): Long Rail (x -8, Start 114.8) über den Step, gerade drauf
+  rail1: {
+    start: { d: 98, speed: 11, lane: -8 },
+    seq: [[Number(process.env.DUR || 7), C()]],
+    shots: 'every:0.25:side',
+  },
+  // gleiche Rail, aber 0.5 m daneben angefahren (Einrasten von der Seite)
+  rail1off: {
+    start: { d: 98, speed: 11, lane: -8.5 },
+    seq: [[7, C()]],
+    shots: 'every:0.25:chase',
+  },
+  // Long Tube (x 8, Start 114.8)
+  tube1: {
+    start: { d: 98, speed: 11, lane: 8 },
+    seq: [[7, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Transfer A → B (x -9.5, 729 / 752)
+  transfer: {
+    start: { d: 712, speed: 11, lane: -9.5 },
+    seq: [[6, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Down Rail → Gap → Kink Rail (x -9.5, 475 / 506)
+  downkink: {
+    start: { d: 458, speed: 11, lane: -9.5 },
+    seq: [[6, C()]],
+    shots: 'every:0.25:side',
+  },
+  // Long Rail: am Ende Leertaste gehalten = Pop vom Ende
+  rail1end: {
+    start: { d: 98, speed: 11, lane: -8 },
+    seq: [[5.6, C()], [0.8, C({ jump: true })], [1.2, C()]],
+    shots: 'every:0.2:side',
+  },
+  // Long Rail: in der Luft kurz D = 90 On (Boardslide), am Ende wieder raus
+  rail1spin: {
+    start: { d: 98, speed: 11, lane: -8 },
+    seq: [[1.4, C()], [0.22, C({ steer: 1 })], [5.4, C()]],
+    shots: 'every:0.25:chase',
+  },
+  // Long Rail mit Hüpfer auf der Rail und Pop am Ende
+  rail1pop: {
+    start: { d: 98, speed: 11, lane: -8 },
+    seq: [[2.6, C()], [0.3, C({ jump: true })], [1.4, C()], [0.5, C({ jump: true })], [3, C()]],
+    shots: 'every:0.25:side',
+  },
   // Eindrehen: Pop laden und dabei D halten (Bilder von oben und von hinten)
   windup: {
     start: { d: 290, speed: 10, lane: 10 },
@@ -435,6 +483,8 @@ const SCENES = {
             }
             return deep;
           })(),
+          ...(() => { const w = p.rig.pivot.getWorldPosition(new p.pos.constructor()); return { wx: w.x, wy: w.y, wz: w.z }; })(),
+          rlat: p.state === 'rail' && p.rail ? (() => { const r = p.rail; const V = p.pos.constructor; const a = new V().subVectors(p.pos, r.a); const sx = a.dot(r.dir); const q = r.a.clone().addScaledVector(r.dir, sx); return [+(p.pos.x - q.x).toFixed(3), +(p.pos.y - q.y).toFixed(3), +(p.pos.z - q.z).toFixed(3)]; })() : null,
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           bgap: p.rig.board && p.rig.board.visible && p.state === 'ground' ? [-0.6, 0, 0.6].map((z) => { const V = p.pos.constructor; const w = new V(0, 0, z).applyMatrix4(p.rig.board.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); return +((w.y - g) * 100).toFixed(1); }) : null,
           sgap: !(p.rig.board && p.rig.board.visible) && p.state === 'ground' ? [-0.7, 0, 0.7].map((z) => { const V = p.pos.constructor; let m = 9; for (const S of ['L', 'R']) { const w = new V(0, 0, z).applyMatrix4(p.rig.legs[S].ski.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); m = Math.min(m, w.y - g); } return +(m * 100).toFixed(1); }) : null,
@@ -545,6 +595,26 @@ const SCENES = {
     const a = log.filter((r) => r.state === 'air');
     const worstA = a.reduce((m, r) => (r.skiDepth > m.skiDepth ? r : m), { skiDepth: 0, t: 0 });
     console.log(`Ski im Boden: tiefstens ${(worst.skiDepth * 100).toFixed(1)} cm (bei t=${worst.t}), in der Luft ${(worstA.skiDepth * 100).toFixed(1)} cm (bei t=${worstA.t})`);
+  }
+  // Übergänge (Einrasten, Ende, Landung): Ruck des sichtbaren Körpers (Pivot in
+  // Weltkoordinaten) in den Bildern rund um den Wechsel – Bewegung pro Bild
+  // minus das, was die Geschwindigkeit erklärt (cm)
+  {
+    const jerk = (i) => { const a = log[i - 1]; const b = log[i]; return Math.hypot(b.wx - a.wx - b.vx * DT, b.wy - a.wy - b.vyy * DT, b.wz - a.wz - b.vz * DT) * 100; };
+    const out = [];
+    for (let i = 1; i < log.length; i++) {
+      if (log[i].state === log[i - 1].state) continue;
+      let m = 0; let at = i;
+      for (let k = Math.max(1, i - 2); k <= Math.min(log.length - 1, i + 8); k++) { const j = jerk(k); if (j > m) { m = j; at = k; } }
+      out.push(`${log[i - 1].state}→${log[i].state} t=${log[i].t} Ruck ${m.toFixed(1)} cm (Bild ${at - i >= 0 ? '+' : ''}${at - i})`);
+    }
+    if (out.length) console.log('Übergänge:\n  ' + out.join('\n  '));
+    // Einrasten: wie weit ist man beim ersten Rail-Bild neben/unter der Linie
+    const firstRail = log.findIndex((r) => r.state === 'rail');
+    if (firstRail > 0 && log[firstRail].rlat) {
+      const r0 = log[firstRail - 1];
+      console.log(`Einrasten bei d=${log[firstRail].d}: Lage vorher x=${r0.x} y=${r0.y}, Rest zur Linie (x,y,z) ${log[firstRail].rlat.join(', ')} m`);
+    }
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);

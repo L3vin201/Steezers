@@ -202,6 +202,11 @@ export class ChaseCamera {
     if (player.state === 'air') {
       const hv = Math.max(4, Math.hypot(player.vel.x, player.vel.z));
       tilt = Math.atan(player.vel.y / hv) * 0.45;
+    } else if (player.state === 'rail' && player.rail) {
+      // auf der Rail: Gefälle der Rail (nicht des Hangs darunter) – sonst knickt
+      // die Kamera beim Einrasten und am Ende
+      const d = player.rail.dir;
+      tilt = Math.atan2(d.y, Math.max(0.2, Math.hypot(d.x, d.z))) * 0.7;
     } else {
       const ax = player.pos.x + this.dir.x * 4, az = player.pos.z + this.dir.z * 4;
       const bx = player.pos.x - this.dir.x * 2, bz = player.pos.z - this.dir.z * 2;
