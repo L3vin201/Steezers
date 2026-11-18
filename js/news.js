@@ -44,6 +44,18 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-18-smoother-riding',
+    date: '2026-11-18',
+    title: 'Smoother riding',
+    changed: [
+      'Your rider moves looser: arms and body swing with every turn, landing and jump',
+      'Freestyle stance instead of a racing tuck',
+      'Relaxed arms in the air – they swing with your spins',
+      'Cleaner rails: no more pull onto the rail, no bump at the end',
+      'New look for all popups',
+    ],
+  },
+  {
     id: 'u-2026-11-17-city-air',
     date: '2026-11-17',
     title: 'New park: City Air',
@@ -298,6 +310,12 @@ export const UPDATES = [
 ];
 
 export const FIXES = [
+  {
+    date: '2026-11-18',
+    items: [
+      'Replays and ghosts work again in City Air',
+    ],
+  },
   {
     date: '2026-11-17',
     items: [
