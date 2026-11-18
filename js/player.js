@@ -5802,7 +5802,8 @@ export class Player {
     const trick = this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5;
     // auf der Rail genauso (Wunsch des Besitzers)
     const want = air || this.state === 'rail' ? 1 : 0;
-    this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 9 : 7, dt);
+    // schnell einblenden (sonst stehen die Stöcke beim Pop kurz als V / durch den Körper)
+    this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 18 : 8, dt);
     const w = ease(this._poleTidyW);
     if (w < 0.01) return;
     const rig = this.rig;
@@ -5811,7 +5812,9 @@ export class Player {
     const _d = this._ptD || (this._ptD = new THREE.Vector3());
     const DOWN = this._ptDown || (this._ptDown = new THREE.Vector3(0, -1, 0));
     rig.root.updateMatrixWorld(true);
-    rig.root.getWorldQuaternion(_q2);
+    // Richtung im Oberkörper (nicht in der Fahrtrichtung): so zeigen die Stöcke
+    // auch switch, in Drehungen und mit Shifty immer gleich nach hinten
+    rig.torso.getWorldQuaternion(_q2);
     const grabHands = new Set();
     if (this.grab && this._grabDef) grabHands.add(this._grabDef.hand);
     if (this.grab2 && this._grabDef2) grabHands.add(this._grabDef2.hand);
