@@ -5798,9 +5798,10 @@ export class Player {
    */
   _tidyPoles(dt) {
     const air = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
-    // In der Luft immer (Wunsch des Besitzers): Stöcke zeigen nach hinten, nie in den Boden
+    // In der Luft und auf Rails immer (Wunsch des Besitzers): Stöcke zeigen nach hinten, nie in den Boden
     const trick = this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5;
-    const want = air ? 1 : 0;
+    // auf der Rail genauso (Wunsch des Besitzers)
+    const want = air || this.state === 'rail' ? 1 : 0;
     this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 9 : 7, dt);
     const w = ease(this._poleTidyW);
     if (w < 0.01) return;
