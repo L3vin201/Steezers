@@ -4285,8 +4285,10 @@ export class Player {
         const off = ((this.pos.x - px) * nx + (this.pos.z - pz) * nz) / nl;
         const lim = Math.max(0, w / 2 - 0.45);
         this.railOff = r.kind === 'box' && w > 2 ? Math.max(-lim, Math.min(lim, off)) : 0;
-        // seitlicher Rest: weich auf die Linie gleiten statt hinzuspringen
+        // seitlicher Rest: weich auf die Linie gleiten statt hinzuspringen –
+        // als Feder, die mit der eigenen Seitwärtsbewegung startet (kein Ruck)
         this._railSnap = off - this.railOff;
+        this._railSnapV = THREE.MathUtils.clamp((this.vel.x * nx + this.vel.z * nz) / nl, -3, 3);
       }
       // knapp über der Oberkante: die letzten Zentimeter fallen (kein Hinunterziehen),
       // knapp darunter: weich hoch statt springen
@@ -4295,7 +4297,7 @@ export class Player {
       // sonst wurde man doppelt nach unten gezogen)
       this.railHopV = this.railHopY ? Math.min(0, this.vel.y - r.dir.y * along) : 0;
       this._railSnapY = Math.min(0, dy);
-      this.railS = Math.max(0, s);
+      this.railS = s;   // genau dort, wo man ist (auch knapp vor dem Anfang) – kein Vorschieben
       this.railSpeed = along;
       this.railTime = 0;
       this._railHopLandAt = -9;
@@ -4470,7 +4472,11 @@ export class Player {
     // in ~0.3 s auf die Linie (nicht sofort hinspringen)
     if (this._railSnap || this._railSnapY) {
       const k = Math.exp(-8 * dt);
-      this._railSnap = Math.abs(this._railSnap * k) < 0.004 ? 0 : this._railSnap * k;
+      // seitlich: kritisch gedämpfte Feder (startet mit der Seitwärtsbewegung)
+      const w = 11;
+      this._railSnapV = (this._railSnapV || 0) + (-w * w * this._railSnap - 2 * w * (this._railSnapV || 0)) * dt;
+      this._railSnap += this._railSnapV * dt;
+      if (Math.abs(this._railSnap) < 0.003 && Math.abs(this._railSnapV) < 0.05) { this._railSnap = 0; this._railSnapV = 0; }
       this._railSnapY = Math.abs(this._railSnapY * k) < 0.004 ? 0 : this._railSnapY * k;
       const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
       this.pos.x += (-r.dir.z / nl) * this._railSnap;
@@ -4517,8 +4523,9 @@ export class Player {
     } else if (this.railS >= r.len) {
       const popped = c.jump && this.charge > 0.05;
       // mitten im Hüpfer übers Ende: Schwung einfach mitnehmen (kein Extra-Stoss)
-      const justLanded = this.railTime - (this._railHopLandAt ?? -9) < 0.2;
-      this._leaveRail(this.railHopY > 0 || (justLanded && !popped) ? 0 : T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+      // Ende ohne Sprungtaste: einfach weiterfahren (kein Stoss nach oben – der
+      // wirkte wie ein kurzer Hopser/Ruck am Ende, Wunsch des Besitzers)
+      this._leaveRail(this.railHopY > 0 || !popped ? 0 : T.railHop + T.popBase + T.popCharge * this.charge, true);
     } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
         // Pop auf der Rail: je länger geladen, desto höher – man landet wieder auf derselben Rail
@@ -4555,6 +4562,7 @@ export class Player {
     this.railHopY = 0;
     this.railHopV = 0;
     this._railSnap = 0;
+    this._railSnapV = 0;
     this._railSnapY = 0;
     this.rail = null;
     this.railInfo = null;
@@ -4888,7 +4896,7 @@ export class Player {
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
-      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 1.05, this.landSquash);
+      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 0.9, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
@@ -4955,7 +4963,7 @@ export class Player {
       // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
       // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
       if (this.switch && !this.rig.isBoard) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 0.9, this.landSquash);
         target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
@@ -4963,7 +4971,7 @@ export class Player {
       // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
       // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
       if (this.rig.isBoard) {
-        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 1.05, this.landSquash);
+        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 0.9, this.landSquash);
         target.lean = 0.14 + (tuck ? 0.08 : 0) + ch * 0.45;
       }
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
@@ -5177,9 +5185,10 @@ export class Player {
       // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
       const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
       if (spinK > 0) {
-        target.lsz = lerp(target.lsz, -0.15, spinK); target.rsz = lerp(target.rsz, 0.15, spinK);
-        target.lsx = lerp(target.lsx, 0.45, spinK);  target.rsx = lerp(target.rsx, 0.45, spinK);
-        target.lel = lerp(0.6, 1.0, spinK);          target.rel = lerp(0.6, 1.0, spinK);
+        // Arme locker leicht weg vom Körper (nicht steif angezogen, Wunsch des Besitzers)
+        target.lsz = lerp(target.lsz, -0.48, spinK); target.rsz = lerp(target.rsz, 0.48, spinK);
+        target.lsx = lerp(target.lsx, 0.38, spinK);  target.rsx = lerp(target.rsx, 0.38, spinK);
+        target.lel = lerp(target.lel, 0.6, spinK);   target.rel = lerp(target.rel, 0.6, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = Math.max(target.tuckLegs, 0.5 * spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
@@ -5200,10 +5209,11 @@ export class Player {
         // nie zweimal gleich (Zufalls-Phase pro Sprung)
         const k = calm * Math.min(1, t * 3);
         const big = Math.min(1, 0.55 + t * 0.35);   // längere Flüge: mehr Ausgleich
-        target.lsx += (Math.sin(t * 2.1 + 1.1) * 0.12 + wobble(t, sd) * 0.42 * big) * k;
-        target.rsx += (Math.sin(t * 2.1 + 2.4) * 0.12 + wobble(t, sd + 7.3) * 0.42 * big) * k;
-        target.lsz -= (0.18 + Math.abs(wobble(t, sd + 3.1, 0.8)) * 0.4 * big) * k;
-        target.rsz += (0.18 + Math.abs(wobble(t, sd + 5.9, 0.8)) * 0.4 * big) * k;
+        // Arme ruhig (Wunsch des Besitzers: nicht hochreissen), nur leichtes Ausgleichen
+        target.lsx += (Math.sin(t * 2.1 + 1.1) * 0.04 + wobble(t, sd) * 0.1 * big) * k;
+        target.rsx += (Math.sin(t * 2.1 + 2.4) * 0.04 + wobble(t, sd + 7.3) * 0.1 * big) * k;
+        target.lsz -= (0.12 + Math.abs(wobble(t, sd + 3.1, 0.8)) * 0.12 * big) * k;
+        target.rsz += (0.12 + Math.abs(wobble(t, sd + 5.9, 0.8)) * 0.12 * big) * k;
         target.lel += wobble(t, sd + 11.2, 1.3) * 0.25 * k;
         target.rel += wobble(t, sd + 13.7, 1.3) * 0.25 * k;
         target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 1.1) * 0.025 * k;
@@ -5267,8 +5277,8 @@ export class Player {
           target.legBack = lerp(target.legBack, 0, cork);
           target.skiPitch = lerp(target.skiPitch, 0, cork);
           target.lsx = lerp(target.lsx, 0.75, cork); target.rsx = lerp(target.rsx, 0.7, cork);
-          target.lsz = lerp(target.lsz, -0.3, cork); target.rsz = lerp(target.rsz, 0.3, cork);
-          target.lel = lerp(target.lel, 1.15, cork); target.rel = lerp(target.rel, 1.1, cork);
+          target.lsz = lerp(target.lsz, -0.45, cork); target.rsz = lerp(target.rsz, 0.45, cork);   // locker, nicht angezogen
+          target.lel = lerp(target.lel, 0.7, cork); target.rel = lerp(target.rel, 0.7, cork);
           target.poleOff = lerp(target.poleOff, -1.3, cork);
         }
       }
@@ -5278,7 +5288,7 @@ export class Player {
         target.crouch = lerp(target.crouch, 0.02, k);
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
-        target.lsx = lerp(target.lsx, 1.4, k); target.rsx = lerp(target.rsx, 1.4, k);
+        target.lsx = lerp(target.lsx, 0.6, k); target.rsx = lerp(target.rsx, 0.6, k);   // Arme gehen nur leicht mit vor
       }
       // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
       {
@@ -5288,7 +5298,7 @@ export class Player {
         // Steigen: gestreckt, Arme gehen mit hoch; Fallen: Körper öffnet sich
         const rise = THREE.MathUtils.clamp(this.vel.y / 5, -1, 1);
         target.crouch -= Math.max(0, rise) * 0.1 * k;
-        target.lsx += Math.max(0, rise) * 0.18 * k; target.rsx += Math.max(0, rise) * 0.18 * k;
+        target.lsx += Math.max(0, rise) * 0.04 * k; target.rsx += Math.max(0, rise) * 0.04 * k;
         target.lsz -= Math.max(0, -rise) * 0.12 * k; target.rsz += Math.max(0, -rise) * 0.12 * k;
         // Ski arbeiten einzeln: Spitzen, Füsse vor/zurück, leichtes Spreizen
         target.skiPL += (wobble(t, sd, 1.4) * 0.09 + rise * 0.06) * k;
@@ -5311,6 +5321,13 @@ export class Player {
         // Knien (aufrecht) wirkt schon wenig sehr stark – sonst zuckt ein Bein hoch
         const gbAir = 0.15 + Math.max(0, target.crouch) * 0.95;
         target.legDiff *= THREE.MathUtils.clamp(Math.sin(gbAir) / 0.55, 0.25, 1);
+      }
+      // Arme schwingen mit der Drehung mit (wie bei echten Freestylern): bei einem
+      // Spin geht ein Arm leicht vor, der andere zurück, beide bleiben auf Brusthöhe
+      {
+        const sv = THREE.MathUtils.clamp(this.spinVel / 6, -1, 1);
+        target.lsx += sv * 0.22; target.rsx -= sv * 0.22;
+        target.lsz -= Math.abs(sv) * 0.1; target.rsz += Math.abs(sv) * 0.1;
       }
       if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken

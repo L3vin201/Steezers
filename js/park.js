@@ -2434,7 +2434,8 @@ function buildRail(f, mats) {
       rampDye(group, f, mats, d0 - S.gap - S.len, S.len, f.launch ? 3.2 : 2.4, (t) => stepTop(f, S, d0 - S.gap - S.len, t));
     }
     // seitlicher Fangbereich: die Füsse müssen wirklich über der Rail sein
-    lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.72 : 0.6, 0, k));
+    // Einrasten nur, wenn man wirklich über der Rail ist (sonst wirkt es wie ein Magnet)
+    lines.push(...pieceLines(f, piece, tube ? 'tube' : 'rail', tube ? 0.62 : 0.42, 0, k));
   });
   return { group, colliders, rails: lines };
 }
