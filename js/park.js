@@ -3573,7 +3573,7 @@ function updateLampPools(cam) {
  * Park bauen. load(line) baut alles für eine andere Line neu; colliders und
  * rails bleiben dieselben Arrays (Spieler und Spiel halten Referenzen).
  */
-export function buildPark(scene, quality) {
+export function buildPark(scene, quality, { defer = false } = {}) {
   const colliders = [];
   const rails = [];
   let root = null;
@@ -3660,10 +3660,12 @@ export function buildPark(scene, quality) {
 
   function setQuality(quality2) {
     q = quality2;
+    if (!trees) return;   // noch nicht gebaut (defer): beim Bauen gesetzt
     trees.userData.setLimit(Math.min(Math.round(q.trees * (LINE.sides === 'forest' ? 9 : 3.5) * (LINE.treeScale || 1)), trees.userData.max));
   }
 
   function update(dt, elapsed, camPos) {
+    if (!root) return;
     if (trees && trees.userData.lod) trees.userData.lod(camPos);
     lift.update(dt);
     if (village) village.update(dt);
@@ -3679,9 +3681,13 @@ export function buildPark(scene, quality) {
     build();
   }
 
-  build();
+  // defer: erst mit load() bauen (schwache Geräte: Seite schneller im Menü,
+  // der Park wird erst beim Drop in hinter dem Ladebildschirm gebraucht)
+  if (!defer) build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
   const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, hall ? hall.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0);
-  Object.assign(park, { get root() { return root; }, heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
+  // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
+  Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
+  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }
