@@ -857,10 +857,8 @@ export class Menu {
   /** Ladebildschirm mit der gewählten Line beschriften */
   _fillLoader(lineId = this.lineId) {
     const line = lineById(lineId);
-    const mood = MOODS[line.mood];
-    const who = line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`;
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
-    this.loaderEl.querySelector('#loader-line').textContent = [who, mood && mood.label, line.level].filter(Boolean).join(' · ');
+    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} features`;
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
@@ -877,6 +875,7 @@ export class Menu {
     fill.style.animation = 'none';
     void fill.offsetWidth;
     fill.style.animation = '';
+    this.loaderEl.classList.remove('is-done');
   }
 
   /**
@@ -900,7 +899,7 @@ export class Menu {
       void fill.offsetWidth;
       fill.style.transition = 'transform .3s ease-out';
       fill.style.transform = 'scaleX(1)';
-      setTimeout(resolve, 320);
+      setTimeout(() => { this.loaderEl.classList.add('is-done'); resolve(); }, 320);
     }));
   }
 

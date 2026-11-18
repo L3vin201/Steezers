@@ -922,14 +922,16 @@
       </svg>
       <canvas id="loader-rider"></canvas>
     </div>
-    <!-- Minimal (Wunsch des Besitzers): Logo, Parkname, eine Zeile, dünner Balken, Tipp -->
-    <div class="ld">
-      <img class="ld__logo" src="assets/logo/mark-white.png" alt="">
-      <h2 class="ld__title" id="loader-name">Timberline</h2>
-      <p class="ld__sub" id="loader-line">Park 01</p>
-      <div class="ld__bar"><span class="ld__fill" id="loader-fill"></span></div>
+    <img class="loader__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
+    <!-- ohne Kopfzeile und ohne Stimmung (Wunsch des Besitzers) -->
+    <div class="loader__main">
+      <h2 class="loader__title" id="loader-name">Timberline</h2>
+      <p class="loader__sub mono" id="loader-line">Park 01</p>
     </div>
-    <p class="ld__tip" id="loader-tip"></p>
+    <div class="loader__foot">
+      <div class="loader__bar"><span class="loader__fill" id="loader-fill"></span></div>
+      <p class="loader__tip"><b class="mono">Tip</b> <span id="loader-tip"></span></p>
+    </div>
   </div>
 
   <!-- Wipe-Übergang -->
