@@ -153,3 +153,20 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `crew_battle_results`. Steht alles in der Lodge.
 - **Online-Status mit Aktivität:** `auth.setActivity({ act, park, crew })` im
   `online`-Kanal (Presence), Freundesliste zeigt „In menu / Riding X · in a crew“.
+- **Fahrer-Darstellung (Wunsch des Besitzers):** locker und lebendig wie ein
+  Freestyler, nie wie ein Rennfahrer. Arme/Oberkörper federn weicher nach (Trägheit
+  in `_blendPose`, bleibt so), aufrechte Freestyle-Haltung (`RIDE_POSE`,
+  `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
+- **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
+  Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
+  Test-Fahrer-Szenen fürs neue Timberline: `rail1`, `rail1off`, `tube1`, `transfer`,
+  `rail1pop`, `rail1end`, `rail1spin`, `downkink`, `freeturn`; die Ausgabe zeigt den
+  Ruck bei jedem Übergang (Einrasten, Ende, Landung). Alte Szenen `rails`,
+  `railhold`, `railend`, `railhopend` treffen seit dem Neubau keine Rail mehr.
+- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
+  umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
+
+## Als Nächstes (Wunsch des Besitzers)
+
+- **Grosses Physik-Update.** Vor dem Umsetzen mit dem Besitzer planen, was genau
+  (Fahrgefühl, Tempo, Kurven, Sprünge, Landungen, Rails …), dann mit dem Test-Fahrer prüfen.
