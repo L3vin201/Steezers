@@ -149,11 +149,11 @@ class Remote {
 
   setName(name, paused = this.ghost) {
     this.name = name;
-    name = paused ? `${name} · ${paused}` : name;
-    if (this.tag.userData.name === name) return;
+    const key = `${String(name || '').trim() || 'Rider'}|${paused ? String(paused).trim() : ''}`;
+    if (this.tag.userData.name === key) return;
     this.rig.root.remove(this.tag);
     disposeTag(this.tag);
-    this.tag = nameTag(name);
+    this.tag = nameTag(name, paused || '');
     this.rig.root.add(this.tag);
   }
 
@@ -241,34 +241,74 @@ class Remote {
   }
 }
 
-/** Namensschild: Sprite mit Canvas-Text, bleibt immer lesbar */
-export function nameTag(rawName) {
-  const name = String(rawName || '').toUpperCase();
+/**
+ * Namensschild über Mitspielern und dem Ghost (Wunsch des Besitzers: schöner).
+ * Abgerundetes dunkles Schild mit feinem Rand und kleiner Spitze zum Fahrer,
+ * Name in Inter fett, Zusatz (z. B. "Paused", "Your best") klein und grau.
+ * Doppelte Auflösung (scharf) und immer gleich gross auf dem Bildschirm
+ * (sizeAttenuation aus), damit es nah wie fern lesbar bleibt.
+ */
+export function nameTag(rawName, sub = '') {
+  const name = String(rawName || '').trim() || 'Rider';
+  const extra = String(sub || '').trim();
+  const S = 2;                                   // Auflösung
+  const H = 46 * S, R = 12 * S, PAD = 16 * S, TIP = 8 * S, DOT = 5 * S;
+  const fName = `700 ${22 * S}px Inter, system-ui, sans-serif`;
+  const fSub = `500 ${16 * S}px Inter, system-ui, sans-serif`;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const font = '600 44px "IBM Plex Mono", monospace';
-  ctx.font = font;
-  const w = Math.ceil(ctx.measureText(name).width) + 44;
+  ctx.font = fName;
+  const wName = ctx.measureText(name).width;
+  ctx.font = fSub;
+  const wSub = extra ? ctx.measureText(extra).width + 10 * S : 0;
+  const w = Math.ceil(PAD + DOT * 2 + 8 * S + wName + wSub + PAD);
   c.width = w;
-  c.height = 72;
-  ctx.font = font;
-  ctx.fillStyle = '#141414';
-  ctx.fillRect(0, 0, w, 72);
-  ctx.fillStyle = '#ff4f1f';
-  ctx.fillRect(0, 64, w, 8);
-  ctx.fillStyle = '#f4f1ea';
+  c.height = H + TIP;
+  // Schild mit Spitze unten (zeigt auf den Fahrer)
+  ctx.beginPath();
+  ctx.moveTo(R, 0);
+  ctx.arcTo(w, 0, w, H, R);
+  ctx.arcTo(w, H, 0, H, R);
+  ctx.lineTo(w / 2 + TIP, H);
+  ctx.lineTo(w / 2, H + TIP);
+  ctx.lineTo(w / 2 - TIP, H);
+  ctx.arcTo(0, H, 0, 0, R);
+  ctx.arcTo(0, 0, w, 0, R);
+  ctx.closePath();
+  ctx.fillStyle = '#0e1118';
+  ctx.fill();
+  ctx.lineWidth = 2 * S;
+  ctx.strokeStyle = 'rgba(255, 255, 255, .22)';
+  ctx.stroke();
+  // Punkt: Ghost / Pause grau, Mitspieler orange
+  const dim = !!extra;
+  ctx.fillStyle = dim ? '#8b93a3' : '#ff5a1f';
+  ctx.beginPath();
+  ctx.arc(PAD + DOT, H / 2, DOT, 0, Math.PI * 2);
+  ctx.fill();
   ctx.textBaseline = 'middle';
-  ctx.fillText(name, 22, 34);
+  let x = PAD + DOT * 2 + 8 * S;
+  ctx.font = fName;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(name, x, H / 2 + S);
+  if (extra) {
+    x += wName + 10 * S;
+    ctx.font = fSub;
+    ctx.fillStyle = '#9aa3b2';
+    ctx.fillText(extra, x, H / 2 + S);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false, toneMapped: false });
-  const s = new THREE.Sprite(mat);
-  const h = 0.26;
-  s.scale.set(h * (w / 72), h, 1);
-  s.position.set(0, 2.25, 0);
-  s.renderOrder = 10;
-  s.userData.name = rawName;
-  return s;
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false, toneMapped: false, sizeAttenuation: false });
+  const spr = new THREE.Sprite(mat);
+  const h = 0.042;                               // Höhe als Anteil der Bildschirmhöhe
+  spr.scale.set(h * (c.width / c.height), h, 1);
+  spr.center.set(0.5, 0);                        // Spitze sitzt über dem Kopf
+  spr.position.set(0, 2.05, 0);
+  spr.renderOrder = 10;
+  spr.userData.name = `${name}|${extra}`;
+  return spr;
 }
 
 export function disposeTag(s) {
