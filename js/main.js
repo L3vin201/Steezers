@@ -36,6 +36,7 @@ import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
+import { holdPortraits } from './portrait.js';
 import { initAdvent } from './advent.js';
 import { levelInfo, fmtXp } from './xp.js';
 
@@ -245,7 +246,9 @@ function createRenderer() {
 
 // Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
 const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
+let booted = false;
 const bootDone = (onLeave) => {
+  booted = true;
   if (window.bootDone) window.bootDone(onLeave);
   else if (onLeave) onLeave();
 };
@@ -374,6 +377,9 @@ async function boot() {
       auth.setActivity({ act: 'riding', park: LINE.id });
       board.render();
       audio.setAmbience(0.05);
+      // Park erst hier vorwärmen (hinter dem Ladebildschirm), nicht beim Start
+      // der Seite: im Menü steht das Dorf, der Park wird dort nicht gebraucht
+      if (warmedDef !== shownDef) warmPark();
       // fertig geladen = alle Shader kompiliert und ein paar Bilder gezeichnet
       // (dabei landen auch Texturen und Geometrie auf der Grafikkarte)
       return (async () => {
@@ -406,6 +412,10 @@ async function boot() {
       else menu.openPause(game.stats());
     })),
   });
+
+  // Vorschaubilder (Shop, Locker, Profil) erst nach dem Start rendern und nie
+  // während Intro, Ladebildschirm oder Fahrt – sonst hängt es auf schwachen Geräten
+  holdPortraits(() => !booted || menu.introRunning || menu.busy || menu.inGame);
 
   const renderer = createRenderer();
   if (!renderer) {
@@ -490,6 +500,7 @@ async function boot() {
 
   // Gespeicherte Line zuerst setzen, damit der Park gleich richtig gebaut wird
   let shownDef = lineById(loadLineId());
+  let warmedDef = null;   // für welchen Park warmPark zuletzt lief
   setLine(shownDef);
   // Rail-Modell (Stützen, Endkappen) vor dem Park laden; ohne Modell: gebaute Ständer
   await loadRailModel().catch((err) => console.warn('Rail model not loaded, using fallback', err));
@@ -654,6 +665,7 @@ async function boot() {
    */
   const warmPark = () => {
     if (!park.root) return;
+    warmedDef = shownDef;
     const saved = [];
     // ganze Szene (Park, Fahrer, Ski, Schnee, Himmel): im Menü ist vieles versteckt
     scene.traverse((o) => {
@@ -1078,9 +1090,10 @@ async function boot() {
   // Shader vorab übersetzen und ein paar Bilder rendern, solange der
   // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
   // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
-  // Park schon jetzt einmal auf die Grafikkarte laden (alles, nicht nur was
-  // die Kamera sieht) – sonst hängt der Klick auf "Ride" auf schwachen Geräten
-  warmPark();
+  // Ohne Menü-Dorf ist der Park im Menü zu sehen: dann schon jetzt vorwärmen.
+  // Mit Dorf erst beim Drop in (hinter dem Ladebildschirm) – die Seite ist so
+  // auf schwachen Geräten deutlich schneller im Menü.
+  if (!menuVillage) warmPark();
   if (menuVillage) menuVillage.update(0, camera);
   else menuCam.update(0, camera, 0);
   if (renderer.compile) renderer.compile(scene, camera);

@@ -28,6 +28,28 @@ const WEAK = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemor
 
 const keyOf = (ids = {}) => OUTFIT_KEYS.map((k) => ids[k] || '').join('|');
 
+// Nicht rendern, solange das Spiel startet, geladen wird oder läuft (jedes Bild
+// kostet auf schwachen Geräten spürbar Zeit – Ruckler nach dem Drop-in).
+// main.js setzt die Bedingung; bis dahin (Start der Seite) wird gewartet.
+let holdFn = () => true;
+export function holdPortraits(fn) { holdFn = fn; }
+const free = () => new Promise((resolve) => {
+  const check = () => {
+    let hold = false;
+    try { hold = holdFn(); } catch (err) { hold = false; }
+    if (hold) setTimeout(check, 400); else resolve();
+  };
+  check();
+});
+
+// Bild als Blob-URL statt PNG-data-URL: das PNG wird im Hintergrund kodiert
+// (toDataURL hält die Seite pro Bild bis zu einer Sekunde an). Das Bild wird
+// sofort nach dem Zeichnen abgegriffen, darum bleibt es korrekt.
+const grab = (canvas) => new Promise((resolve) => {
+  if (!canvas.toBlob) { resolve(canvas.toDataURL('image/png')); return; }
+  canvas.toBlob((b) => resolve(b ? URL.createObjectURL(b) : null), 'image/png');
+});
+
 /** Warten, bis das Fahrermodell geladen ist (sonst würde der Ersatz-Fahrer gezeichnet) */
 function modelsReady() {
   return new Promise((resolve) => {
@@ -88,7 +110,7 @@ function render(ids) {
   camera.lookAt(head.x, head.y + 0.1, head.z);
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
-  return renderer.domElement.toDataURL('image/png');
+  return grab(renderer.domElement);
 }
 
 // --------------------------------------------------------------------------
@@ -202,7 +224,7 @@ function renderPiece(ids, key) {
   camera.position.set(v.x + Math.sin(P.yaw) * P.dist * zoom, v.y + P.dy + up, v.z + Math.cos(P.yaw) * P.dist * zoom);
   camera.lookAt(v.x, v.y + P.ly + up, v.z);
   renderer.render(partStage.scene, camera);
-  const url = renderer.domElement.toDataURL('image/png');
+  const url = grab(renderer.domElement);
   // zurück auf den Normalzustand
   for (const [obj, vis] of keep) obj.visible = vis;
   if (only) only.value.set(0, 0, 0, 0);
@@ -255,7 +277,7 @@ function renderPart(ids, part) {
   camera.lookAt(v.x, v.y + f.ly + up, v.z);
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
-  return renderer.domElement.toDataURL('image/png');
+  return grab(renderer.domElement);
 }
 
 /** Vorschaubild eines Teils im Outfit (Promise<dataURL|null>) */
@@ -264,7 +286,7 @@ export function partPreview(ids = {}, part) {
   const key = `${part}:${keyOf(ids)}`;
   if (!partCache.has(key)) {
     if (partCache.size > 240) partCache.delete(partCache.keys().next().value);
-    const job = queue.then(modelsReady).then(() => {
+    const job = queue.then(modelsReady).then(free).then(() => {
       try { return renderPart(ids, part); } catch (err) {
         console.warn('Locker preview failed', part, err);
         partStage = null;
@@ -284,7 +306,7 @@ export function portrait(ids = {}) {
   const key = keyOf(ids);
   if (!cache.has(key)) {
     // nacheinander rendern (ein gemeinsamer Fahrer)
-    const job = queue.then(modelsReady).then(() => {
+    const job = queue.then(modelsReady).then(free).then(() => {
       try { return render(ids); } catch (err) { return null; }
     });
     queue = job.catch(() => {}).then(breather);
