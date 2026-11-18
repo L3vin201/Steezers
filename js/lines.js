@@ -455,6 +455,8 @@ export const LINES = [
     width: 30,
     slope: 0.22,
     curve: [],          // ganz gerade: lange, gerade Anfahrten
+    crispWalls: true,   // Wände von Hügeln und Erhöhungen bis zum Boden kantig
+    roundTables: true,  // Tisch und Landung als ein glatter Hügel (Tisch steigt leicht an)
     sides: 'open',
     lift: -1,
     finish: 600,

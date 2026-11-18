@@ -275,6 +275,8 @@ export function setLine(def) {
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
     treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
+    crisp: !!def.crispWalls,
+    roundTables: !!def.roundTables,   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -313,6 +315,10 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
 const KICKER_HILL_SLOPE = 0.35; // Kicker-Hügel: steile, kantige Seitenwände (Wunsch des Besitzers), kein langer Auslauf
+// crispWalls (Wunsch des Besitzers): Wände bis ganz unten kantig – fast senkrecht,
+// kleine scharfe Kante oben, unten kein Fuss (statt runder Schulter und Auslauf)
+const CRISP_SLOPE = 0.1;   // Wand: horizontal pro m Höhe
+const wallSlope = (s0) => (LINE.crisp ? CRISP_SLOPE : s0);
 const kickerApron = () => 0.1; // Tisch so breit wie die Rampe (neben der Rampe nichts)
 const KICKER_FLANK = 0.12; // Wände des Absprungs und des Tisches: fast senkrecht, kantig (horizontal pro m)
 
@@ -389,8 +395,11 @@ function deckTop(f, u, d) {
   else if (d <= d1) t = f.height + kick;
 
   else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
-  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
-  return t - side / (f.sharp ? PAD_WALL : MOUND_SLOPE);
+  // crisp: das grobe sichtbare Gelände bleibt innerhalb der Wände (sonst zieht
+  // das ~1-m-Raster einen schrägen Auslauf nach aussen)
+  const inset = LINE.crisp && f.sharp && TERRAIN_VIS ? 0.8 : 0;
+  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2 + inset);
+  return t - side / (f.sharp ? wallSlope(PAD_WALL) : MOUND_SLOPE) - (inset ? 0.08 : 0);
 }
 
 /**
@@ -449,11 +458,11 @@ function featureHeight(x, d, base) {
       c += lift;
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
-      const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
+      const out = Math.max(hr * wallSlope(KICKER_HILL_SLOPE), 0.06);
       // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
       // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
       const inset = TERRAIN_VIS ? 0.8 : 0;
-      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
+      const side = c - edgeDrop(LINE.crisp ? CRISP_EDGE : SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
@@ -1289,6 +1298,7 @@ function buildTerrain(mats) {
 
 // Profil der Seitenwände gebauter Features: [nach aussen (× spread), nach unten (× Höhe)]
 const SHARP_EDGE = [[0, 0], [0.15, 0.012], [0.3, 0.05], [0.55, 0.3], [0.8, 0.6], [1, 0.88], [1.4, 1.0], [2.2, 1.04]];
+const CRISP_EDGE = [[0, 0], [0.12, 0.03], [0.3, 0.16], [1, 1.0], [1.5, 1.02]];
 const SOFT_EDGE = [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
 /** Höhe der Seitenwand: wie viel (Anteil der Höhe) ist man out × spread neben der Kante gefallen */
 function edgeDrop(P, x) {
@@ -1303,7 +1313,7 @@ function edgeDrop(P, x) {
   return 2;
 }
 
-function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false }) {
+function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false, crisp = false }) {
   // x: fester Wert oder Funktion von d (folgt der Pistenmitte)
   const xAt = typeof x === 'function' ? x : () => x;
   const slices = [];
@@ -1359,10 +1369,10 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
       // eine kleine Rundung in den Boden
       // runde Schulter, flachere Flanke, langer weicher Fuss ins Gelände
       // sharp: kantig geschnitten (Park-Kicker) – schmale Kante oben, gerade Wand, kurzer Fuss
-      const P = sharp ? SHARP_EDGE : SOFT_EDGE;
+      const P = crisp ? CRISP_EDGE : sharp ? SHARP_EDGE : SOFT_EDGE;
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
-        const out = Math.max(sl.spread, sharp ? 0.06 : 0.25);
+        const out = Math.max(sl.spread, crisp ? 0.03 : sharp ? 0.06 : 0.25);
         return side < 0
           ? [sl.xl - P[k][0] * out, sl.top - P[k][1] * h, sl.z]
           : [sl.xr + P[k][0] * out, sl.top - P[k][1] * h, sl.z];
@@ -1573,6 +1583,24 @@ function kickerHill(f, d) {
   const dT = f.lip + Math.max(f.hip ? 0 : kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K * (f.hip ? 0.55 : 1));
   // hinterer Teil des Tisches leicht rund (Wölbung), damit er ohne Knick in
   // die Landung übergeht: flach bis r0, dann sanft bis zur Neigung TABLE_EDGE
+  if (LINE.roundTables) {
+    // Wunsch des Besitzers: Tisch und Landung als EIN glatter Hügel – hinter der
+    // Kante steigt der Tisch leicht an (Kuppe), dann wird es stetig steiler bis
+    // zur Landeneigung, ohne Knick. Neigung s(k) = -RISE + (land + RISE)·(k/K)³
+    // (k = Abstand zur Kante), Höhe = Integral davon; danach gerade Landung.
+    // Hoch 3: lange fast eben, die Rundung liegt hinten – die Landung bleibt
+    // ungefähr dort, wo sie mit dem flachen Tisch war.
+    const RISE = 0.08;
+    const kn = f.knuckle || Math.max(KNUCKLE, 1.5 + f.height * 0.9);
+    const sl = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
+    const land = Math.max(0.52, sl + 0.34);
+    const K = (dT - f.lip) + kn;
+    const k = d - f.lip;
+    const y = k <= K
+      ? yT + RISE * k - (land + RISE) * (k ** 4) / (4 * K ** 3)
+      : yT + RISE * K - (land + RISE) * K / 4 - land * (k - K);
+    return y > baseHeight(d) ? y : -Infinity;
+  }
   const r0 = f.lip + (dT - f.lip) * (1 - TABLE_ROUND);
   const rl = Math.max(0.1, dT - r0);
   if (d <= r0) return yT;
@@ -1799,8 +1827,9 @@ function kickerMound(f, mats, colliders) {
       return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.01;
     },
     colorFn: () => FEATURE_SNOW,
-    sideSlope: KICKER_HILL_SLOPE,
+    sideSlope: wallSlope(KICKER_HILL_SLOPE),
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
+    crisp: LINE.crisp,
   }), mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
@@ -1882,8 +1911,9 @@ function buildDeck(f, mats) {
     profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
     colorFn: () => FEATURE_SNOW,
     // sharp: gekantete Erhöhung (steile Wände, scharfe Kante oben)
-    sideSlope: f.sharp ? PAD_WALL : MOUND_SLOPE,
+    sideSlope: f.sharp ? wallSlope(PAD_WALL) : MOUND_SLOPE,
     sharp: !!f.sharp,
+    crisp: LINE.crisp && !!f.sharp,
   }), mats.shaped);
   deck.castShadow = true;
   deck.receiveShadow = true;
