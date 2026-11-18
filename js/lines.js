@@ -205,9 +205,11 @@ export const LINES = [
     // Hohe, schmale grüne Fichten, mittelbreite Piste, keine Bäume auf der Piste.
     width: 38,
     slope: 0.22,
-    // leichte Kurven auf der ganzen Strecke, aber nur in den freien Stücken
-    // zwischen den Abschnitten: Anlauf, Feature und ganze Landung bleiben gerade
-    curve: [[16, 560, 0.6], [5, 240, 2.2]],
+    // sichtbare Kurven (Wunsch des Besitzers): jeder Abschnitt läuft abwechselnd
+    // leicht schräg nach links / rechts (zigzag), in den freien Stücken dazwischen
+    // biegt die Piste ab; Anlauf, Feature und ganze Landung bleiben gerade
+    curve: [],
+    zigzag: 0.2,
     straightLandings: true,
     sides: 'forest',
     treeKind: 'spruce',
@@ -227,11 +229,14 @@ export const LINES = [
       rail('r1', '02', 'Platform Rail', 112, 34, 7, { ...MEGA_FAT, onDeck: true,
         profile: [[0, 3.1], [0.53, 3.1], [1, 0.8]] }),
       // --- 2 Kicker-Reihe: links kleiner Kicker auf eine Erhöhung mit grosser
-      // Rail (Step-up) | Mitte grösserer Kicker L | rechts kleiner Kicker ohne Hügel
-      kicker('k2', '03', 'Small Kicker', 'S', 330, 14, { terrain: true }),
-      kicker('k3', '04', 'Step-up Rail', 'S', 330, -13.5, { stepUp: { deck: 26, up: 0.6 } }),
-      rail('r2', '05', 'Step-up Rail', 337, 22, -13.5, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
-      kicker('k4', '06', 'Big Kicker', 'L', 330, 0.5),
+      // Rail (Step-up, etwas vor der Reihe: kein steiler Hang unter der
+      // Plattform, kurze Abfahrt am Ende) | Mitte grösserer Kicker L | rechts
+      // kleiner Kicker ohne Hügel
+      kicker('k3', '04', 'Step-up Rail', 'S', 300, -13.5, { stepUp: { deck: 30, up: 0.6 } }),
+      // Rail auf der Plattform, endet mit der Plattform
+      rail('r2', '05', 'Step-up Rail', 306.7, 18.5, -13.5, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
+      kicker('k2', '03', 'Small Kicker', 'S', 345, 14, { terrain: true }),
+      kicker('k4', '06', 'Big Kicker', 'L', 345, 0.5),
       // --- 3 drei breite Erhöhungen mit verschiedenen Rails
       deck('p2', 460, 34, -13, PAD),
       rail('r3', '07', 'Down Flat Down', 464.5, 27, -13, { ...MEGA_FAT, padH: PAD_H,

@@ -105,11 +105,26 @@ function computeCenter() {
     else merged.push([...z]);
   }
   // Jede Zone ist eine Gerade (Sehne der Kurve); der Zielbereich läuft gerade aus
-  const segs = merged.map(([a, b]) => {
+  let segs = merged.map(([a, b]) => {
     const xa = rawCenter(a);
     const xb = b > LINE.finish ? xa : rawCenter(b);
     return { a, b, xa, m: (xb - xa) / (b - a) };
   });
+  if (LINE.zigzag) {
+    // zigzag (Wunsch des Besitzers: sichtbare Kurven): jeder gerade Abschnitt
+    // läuft abwechselnd schräg nach links / rechts (Neigung ±zigzag, bei langen
+    // Abschnitten weniger, damit die Piste nicht weit abdriftet). Dazwischen
+    // biegt die Piste in den freien Stücken sichtbar ab. Erster Abschnitt und
+    // Zielbereich gerade.
+    let prev = null;
+    segs = merged.map(([a, b], k) => {
+      const len = b - a;
+      const m = b > LINE.finish || k === 0 ? 0 : (k % 2 ? 1 : -1) * LINE.zigzag * Math.min(1, 180 / len);
+      const xa = prev ? prev.xa + prev.m * (prev.b - prev.a) + (a - prev.b) * (prev.m + m) / 2 : 0;
+      prev = { a, b, xa, m };
+      return prev;
+    });
+  }
   const lineAt = (sg, d) => sg.xa + sg.m * (d - sg.a);
   // Hermite-Übergang (Lage + Richtung stimmen an beiden Enden)
   const hermite = (d0, x0, m0, d1, x1, m1, d) => {
@@ -196,9 +211,12 @@ function slopeAt(d) {
         // Schanze: steile Landung, die über eine lange Strecke weich in den
         // Auslauf übergeht (bei hohem Tempo kein Knick)
         s = mix(s, f.landSlope, win(d, f.lip + 2.5, f.lip + f.landing * 0.45, 2.5, f.landing * 0.55));
-      } else {
+      } else if (!f.stepUp) {
         s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
       }
+      // Step-up: man landet auf der Plattform – kein steiler Hang dahinter
+      // (sonst steht die Plattform am Ende hoch über dem Hang und braucht
+      // eine riesige Landung; Wunsch des Besitzers)
     } else if (!f.keepSlope) {
       // Jibs: Gelände darum herum ruhig (ausser keepSlope: z. B. Tube in einer Landung)
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
@@ -281,7 +299,8 @@ export function setLine(def) {
     crisp: !!def.crispWalls,
     roundTables: !!def.roundTables,
     straightTo: def.straightTo ?? null,
-    straightLandings: !!def.straightLandings,   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
+    straightLandings: !!def.straightLandings,
+    zigzag: def.zigzag || 0,   // sichtbare Kurven: gerade Abschnitte abwechselnd schräg (Neigung)   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
     treeKind: def.treeKind || null,       // 'spruce': hohe, schmale grüne Fichten (Timberline)   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
