@@ -92,6 +92,7 @@ function computeCenter() {
     ? [f.lip - f.length - 48 - f.height * 6, f.lip + kickerGap(f) + 10]
     : [f.start - 42, f.start + f.length + 8]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
+  if (LINE.straightTo != null) zones.push([-400, LINE.straightTo]);
   zones.sort((a, b) => a[0] - b[0]);
   // Zonen mit kurzer Lücke zusammenlegen: für eine Kurve braucht es Platz
   const GAP = 34;
@@ -276,7 +277,9 @@ export function setLine(def) {
     treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
-    roundTables: !!def.roundTables,   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
+    roundTables: !!def.roundTables,
+    straightTo: def.straightTo ?? null,   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
+    treeKind: def.treeKind || null,       // 'spruce': hohe, schmale grüne Fichten (Timberline)   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -2492,6 +2495,13 @@ function canvasTexture(w, h, draw) {
  * Ein dunkler Kern füllt die Mitte, damit der Baum von weitem dicht wirkt.
  * Drei Varianten (schlank, voll, stark verschneit).
  */
+// Hohe, schmale Fichten (Timberline, Wunsch des Besitzers: grüne Waldbäume, nicht breit, aber hoch)
+export const SPRUCE_VARIANTS = [
+  { seed: 211, tiers: 17, rad: 1.15, step: 0.6, spike: 1.15, snow: 0 },   // schlanke Fichte
+  { seed: 233, tiers: 15, rad: 1.3, step: 0.62, spike: 1.0, snow: 0 },    // etwas vollere Fichte
+  { seed: 257, tiers: 16, rad: 1.2, step: 0.6, spike: 1.05, snow: 1 },    // leicht verschneit
+];
+
 export const TREE_VARIANTS = [
   { seed: 77, tiers: 12, rad: 1.6, step: 0.56, spike: 1.0, snow: 0 },   // schlanke Fichte
   { seed: 91, tiers: 10, rad: 2.05, step: 0.62, spike: 0.8, snow: 0 },  // volle Tanne
@@ -2698,9 +2708,11 @@ function buildTrees(mats, max, lift) {
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
   // Wald (Timberline): kahle Laubbäume statt Tannen (Wunsch des Besitzers)
-  const decid = LINE.sides === 'forest';
-  const VARS = decid ? DECID_VARIANTS : TREE_VARIANTS;
-  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : TREE_VARIANTS.map((v) => treeGeometry(v));
+  // treeKind 'spruce': hohe, schmale Fichten statt kahler Laubbäume (Timberline neu)
+  const spruce = LINE.treeKind === 'spruce';
+  const decid = LINE.sides === 'forest' && !spruce;
+  const VARS = decid ? DECID_VARIANTS : spruce ? SPRUCE_VARIANTS : TREE_VARIANTS;
+  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : VARS.map((v) => treeGeometry(v));
   const geo = geos[0];
   const variant = new Uint8Array(max);
   const tier = new Float32Array(max);   // Reihenfolge bei weniger Bäumen (Qualität): kleiner = wichtiger
@@ -2740,14 +2752,16 @@ function buildTrees(mats, max, lift) {
     tier[i] = t + r() * (t >= 2 && t < 3 ? 0.08 : 0.999);   // Wald: nach Abstand zur Piste, kaum gemischt
     p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
-    s.set(sc, sc * (0.85 + r() * 0.4), sc);
+    // Fichten: schmal und hoch
+    if (spruce) s.set(sc * 0.85, sc * (1.2 + r() * 0.45), sc * 0.85);
+    else s.set(sc, sc * (0.85 + r() * 0.4), sc);
     mesh.setMatrixAt(i, m.compose(p, q, s));
     // leicht unterschiedliches Grün je Baum (kühler/wärmer, heller/dunkler)
     tint.setRGB(0.95 + r() * 0.1, 1, 0.92 + r() * 0.12).multiplyScalar(0.86 + r() * 0.24);
     mesh.setColorAt(i, tint);
     // hoch oben eher verschneite Bäume, unten mehr volle Tannen
     const rise = heightAt(x, d) - baseHeight(d);
-    variant[i] = r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;
+    variant[i] = spruce ? (r() < 0.12 + rise / 120 ? 2 : r() < 0.55 ? 0 : 1) : r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;   // Fichten: meist grün
     i++;
   };
   // Bauminseln auf der Strecke (man fährt links oder rechts vorbei)

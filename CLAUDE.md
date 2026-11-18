@@ -13,15 +13,18 @@ hier steht, was für alle Sitzungen gilt.
 
 ## Timberline (Waldrun) – Wünsche des Besitzers
 
-Gilt nur für diese Map, nicht für alle:
-dichter, breiter Wald neben der Strecke, Bauminseln auf der Strecke (mit
-Kollision), viele verschiedene Rails und Kicker, wechselnde Steilheit mit
-Drops, saubere Rail-zu-Rail-Transfers.
-Seit dem Neubau **im Gelände gebaut**: keine Kicker-Hügel, Absprünge an
-natürlichen Kanten (`kicker(..., { terrain: true })`), die Landung ist der lange
-Steilhang dahinter. Fast immer drei Sachen nebeneinander (x -8 / 0 / 8), immer
-Gefälle (Tempo und Flow), mehrere kleine Bauminseln statt einer Reihe.
-Weitere Kicker-Bausteine: `spine`, `stepUp`, `hip` (Absprung bleibt das Modell).
+Gilt nur für diese Map, nicht für alle. Neu gebaut am 18.11.2026 nach dem Plan
+des Besitzers: **wenige, grosse Features**, drei Spuren (links / Mitte / rechts),
+immer Gefälle, alles flüssig mit Tempo, lange gerade Anfahrten, keine Bäume
+auf der Piste, mittelbreite Piste, **hohe schmale grüne Fichten** (`treeKind:
+'spruce'`), Kurven nur im Finale (`straightTo`). Formen: Wände kantig bis zum
+Boden (`crispWalls`), Tisch und Landung als ein glatter Hügel (`roundTables`).
+Ablauf: (1) Kicker M | grosse Plattform mit Rail | frei · (2) Step-up auf
+Plattform mit grosser Rail | Kicker L | kleiner Kicker ohne Hügel · (3) drei
+breite Erhöhungen mit verschiedenen Rails · (4) kleiner Kicker | Pop-up auf
+lange Rail bis an die Kante | kleiner Kicker · (5) Kicker M mit langer Tube in
+der Landung · (6) Finale: drei Doppelkicker XL hintereinander.
+„Kicker ohne Hügel“ = Gelände-Kicker (`terrain: true`).
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
