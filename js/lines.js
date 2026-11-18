@@ -232,9 +232,10 @@ export const LINES = [
       // Rail (Step-up, etwas vor der Reihe: kein steiler Hang unter der
       // Plattform, kurze Abfahrt am Ende) | Mitte grösserer Kicker L | rechts
       // kleiner Kicker ohne Hügel
-      kicker('k3', '04', 'Step-up Rail', 'S', 300, -13.5, { stepUp: { deck: 30, up: 0.6 } }),
-      // Rail auf der Plattform, endet mit der Plattform
-      rail('r2', '05', 'Step-up Rail', 306.7, 18.5, -13.5, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
+      // Absprung grösser (M) und breiter, Plattform weiter hinten (Wunsch des Besitzers)
+      kicker('k3', '04', 'Step-up Rail', 'M', 300, -13.5, { rampWide: 1.3, stepUp: { gap: 7.5, deck: 34, up: 0.5 } }),
+      // Rail auf dem hinteren Teil der Plattform (man landet davor), endet mit der Plattform
+      rail('r2', '05', 'Step-up Rail', 314.1, 16.3, -13.5, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
       kicker('k2', '03', 'Small Kicker', 'S', 345, 14, { terrain: true }),
       kicker('k4', '06', 'Big Kicker', 'L', 345, 0.5),
       // --- 3 drei breite Erhöhungen mit verschiedenen Rails
