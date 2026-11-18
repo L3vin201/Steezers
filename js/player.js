@@ -2638,6 +2638,9 @@ const LEG_KEYS = ['hip', 'knee', 'abd', 'rot', 'yaw', 'rollS', 'pitch'];
 const SKI_KEYS = ['skiP', 'skiR', 'skiY', 'foot'];
 const SKI_POSE_KEYS = [...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
 const SKI_MOVE = 1.6;   // Stärke der Einzelbewegungen der Ski auf Rails/Tubes
+// Lockerer Körper: diese Werte federn weicher nach (siehe _blendPose)
+const ARM_POSE_KEYS = new Set(['lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'poleOff']);
+const TORSO_POSE_KEYS = new Set(['lean', 'twist', 'roll', 'headRoll']);
 const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', 'rsx', 'rsz', 'rel', 'legBack', 'skiSplay', 'poleOff', 'edge', 'skiPitch', 'cross', 'stance', 'roll', 'legDiff', 'headRoll',
   'legDirect', ...LEG_KEYS.map((k) => k + 'L'), ...LEG_KEYS.map((k) => k + 'R'), ...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
 // So weit lässt sich ein Knie im Skischuh beugen (rad, ~132°); bei Grabs
@@ -2788,7 +2791,12 @@ const GRABS_M = Object.fromEntries(Object.entries(GRABS).map(([k, g]) => [k, mir
 // Ellbogen, Stöcke
 // Eindrehen vor dem Pop: Schultern gegen die Drehrichtung (Vorzeichen der Torso-Drehung)
 const WIND_TWIST = 0.85;
-const RIDE_POSE = { lean: 0.52, sx: 0.5, sz: 0.2, el: 0.32, pole: -1.2 };
+// Freestyle-Haltung (Wunsch des Besitzers: wie ein Freestyler, nicht wie ein
+// Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
+// Ellbogen leicht gebeugt, Stöcke nach hinten
+const RIDE_POSE = { lean: 0.34, sx: 0.28, sz: 0.34, el: 0.48, pole: -1.15 };
+// Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
+const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
@@ -4825,7 +4833,7 @@ export class Player {
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       // Snowboard: Kurvenlage geht direkt auf die Kante des Boards → weniger stark kippen
       // angezeigte Kurvenlage geglättet: springt nie (z. B. bei der Landung)
-      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : 1)));
+      q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : SKI_LEAN_VIS)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
@@ -4879,7 +4887,8 @@ export class Player {
       // Freestyle-Haltung: locker in den Knien, Hüfte über den Füssen, Hände
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
-      target.crouch = Math.max(tuck ? 0.48 : 0.6 + Math.abs(this.lean) * 0.3, ch * 1.05, this.landSquash);
+      // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
+      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 1.05, this.landSquash);
       const sq = this.landSquash;
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
@@ -4982,19 +4991,20 @@ export class Player {
       // innen, Oberkörper und Kopf bleiben ruhiger (nicht wie ein Brett)
       // halber Abstand der Füsse (Hüftbreite + Spreizung)
       const footW = (this.rig.legs.R.hip.position.x - this.rig.legs.L.hip.position.x) / 2 + (this.rig.legLen || 0.88) * Math.sin(HIP_SPREAD);
-      target.legDiff = footW * Math.sin(leanL);
-      target.roll = -leanL * 0.42;
-      target.headRoll = -leanL * 0.38;
+      // Freestyle: wenig Angulation, Oberkörper ruhig und fast aufrecht, Kopf waagrecht
+      target.legDiff = footW * Math.sin(leanL * SKI_LEAN_VIS) * 0.8;
+      target.roll = -leanL * 0.2;
+      target.headRoll = -leanL * 0.32;
       // Einfedern in Mulden/Kicker-Radius, Strecken über Kuppen
       const load = THREE.MathUtils.clamp((this._load || 0) / TUNING.gravity, -0.6, 1.6);
-      target.crouch += load * (load > 0 ? 0.32 : 0.22);
+      target.crouch += load * (load > 0 ? 0.2 : 0.16);   // Freestyle: weniger tief einfedern
       target.lean += load * 0.08;
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
       // Schultern hängen der Drehung der Ski nach (Ober-/Unterkörper getrennt),
       // der Kopf schaut in die Kurve
       const yr = this._yawRate || 0;
-      target.twist += THREE.MathUtils.clamp(-yr * 0.2, -0.38, 0.38);
+      target.twist += THREE.MathUtils.clamp(-yr * 0.1, -0.24, 0.24);   // Freestyle: Schultern ruhiger, kaum Gegendrehung
       // Schnee-Vibration bei Tempo (sehr leicht, unregelmässig)
       const vib = Math.min(1, Math.max(0, this.speed - 4) / 14);
       if (vib > 0) {
@@ -5002,6 +5012,19 @@ export class Player {
         target.crouch += (Math.sin(tt * 13.1) * 0.5 + Math.sin(tt * 21.7 + 1.3) * 0.3 + Math.sin(tt * 7.3 + 2.1) * 0.6) * 0.018 * vib;
         target.lsx += Math.sin(tt * 9.1 + 0.4) * 0.03 * vib;
         target.rsx += Math.sin(tt * 8.3 + 2.0) * 0.03 * vib;
+      }
+      // Locker stehen (Wunsch des Besitzers): leichtes Atmen und Wiegen, die
+      // Arme schwingen ganz leicht, der Kopf schaut sich um – nie ganz still
+      {
+        const tt = performance.now() / 1000;
+        target.lean += Math.sin(tt * 1.15) * 0.018;
+        target.crouch += Math.sin(tt * 1.15 + 0.6) * 0.02;
+        target.lsx += Math.sin(tt * 1.4 + 0.3) * 0.04;
+        target.rsx += Math.sin(tt * 1.27 + 1.9) * 0.04;
+        target.lel += Math.sin(tt * 1.1 + 2.2) * 0.05;
+        target.rel += Math.sin(tt * 0.97 + 0.8) * 0.05;
+        target.twist += Math.sin(tt * 0.53 + 1.0) * 0.03;
+        target.headRoll = (target.headRoll || 0) + Math.sin(tt * 0.41 + 2.7) * 0.04;
       }
       // Arme balancieren mit: äusserer Arm geht in der Kurve weiter raus und hoch
       const armK = THREE.MathUtils.clamp(leanL / 0.5, -1, 1);
@@ -5915,12 +5938,43 @@ export class Player {
     const zeta = 0.82;              // leicht unterdämpft: kaum sichtbares Nachfedern
     const steps = dt > 1 / 50 ? 3 : dt > 1 / 90 ? 2 : 1;
     const h = Math.min(dt, 0.06) / steps;
+    // Lockerer Körper (Wunsch des Besitzers): Arme und Oberkörper federn
+    // weicher und schwingen etwas nach, Beine und Ski bleiben genau (Boden).
+    // Bei Grabs und beim Anschieben straff, damit die Hände treffen.
+    const loose = this.grab || this.poling || this.state === 'crash' ? 0 : 1;
+    // Trägheit: der Körper wird beschleunigt, Arme und Oberkörper hängen nach
+    // (Landung: Arme sacken nach; Schwung: Arme pendeln aus der Kurve;
+    // Bremsen: Oberkörper kippt vor). Nur Darstellung, Physik unverändert.
+    if (loose && dt > 0) {
+      const pv = this._inVel || (this._inVel = this.vel.clone());
+      const dvx = this.vel.x - pv.x, dvy = this.vel.y - pv.y, dvz = this.vel.z - pv.z;
+      pv.copy(this.vel);
+      const hs = Math.sin(this.heading || 0), hc = Math.cos(this.heading || 0);
+      const dir = this.switch ? -1 : 1;
+      const cl = (x) => THREE.MathUtils.clamp(x, -4, 4);
+      const fwd = cl((-hs * dvx - hc * dvz) * dir);
+      const side = cl((hc * dvx - hs * dvz) * dir);
+      const up = cl(dvy);
+      v.crouch = (v.crouch || 0) + Math.max(0, up) * 0.45;
+      v.lsx = (v.lsx || 0) - up * 0.8 - fwd * 0.35;
+      v.rsx = (v.rsx || 0) - up * 0.8 - fwd * 0.35;
+      v.lsz = (v.lsz || 0) - side * 0.55 - Math.max(0, up) * 0.25;
+      v.rsz = (v.rsz || 0) - side * 0.55 + Math.max(0, up) * 0.25;
+      v.lel = (v.lel || 0) + Math.abs(up) * 0.3;
+      v.rel = (v.rel || 0) + Math.abs(up) * 0.3;
+      v.lean = (v.lean || 0) - fwd * 0.25 + Math.max(0, up) * 0.12;
+      v.twist = (v.twist || 0) - side * 0.12;
+      v.headRoll = (v.headRoll || 0) + side * 0.15;
+    } else if (this._inVel) this._inVel.copy(this.vel);
     for (const k of POSE_KEYS) {
       const goal = target[k] ?? 0;
       let x = p[k];
       let vel = v[k] || 0;
+      let wk = w, zk = zeta;
+      if (loose && ARM_POSE_KEYS.has(k)) { wk = w * 0.62; zk = 0.5; }
+      else if (loose && TORSO_POSE_KEYS.has(k)) { wk = w * 0.78; zk = 0.62; }
       for (let i = 0; i < steps; i++) {
-        vel += (w * w * (goal - x) - 2 * zeta * w * vel) * h;
+        vel += (wk * wk * (goal - x) - 2 * zk * wk * vel) * h;
         x += vel * h;
       }
       p[k] = x;

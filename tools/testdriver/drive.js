@@ -31,6 +31,12 @@ const SCENES = {
     seq: [[0.6, C()], [1.4, C({ steer: -1 })], [1.4, C({ steer: 1 })], [1.0, C()]],
     shots: [[0.5, 'front'], [1.2, 'front'], [1.8, 'front'], [2.6, 'front'], [3.4, 'front'], [1.8, 'chase'], [3.4, 'chase'], [1.8, 'side']],
   },
+  // Schwünge wie ein Freestyler: von hinten, vorne und seitlich
+  freeturn: {
+    start: { d: 290, speed: 13, lane: 0 },
+    seq: [[0.5, C()], [1.6, C({ steer: -1 })], [1.6, C({ steer: 1 })], [1.6, C({ steer: -0.5 })]],
+    shots: [[0.4, 'front'], [1.2, 'back'], [1.6, 'front'], [2.0, 'side'], [2.8, 'back'], [3.3, 'front'], [3.6, 'side'], [4.9, 'front']],
+  },
   // grosser Kicker mit Ollie an der Kante
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },

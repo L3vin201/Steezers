@@ -22,6 +22,7 @@ import { party } from './party.js';
 import { auth } from './auth.js';
 import { LINE, heightAt } from './park.js';
 import { loadBest } from './tricks.js';
+import { lineById } from './lines.js';
 
 const RATE = 15;                 // Bilder pro Sekunde
 const MAX_SEC = 240;             // länger wird nicht aufgenommen
@@ -128,6 +129,20 @@ async function decode(bytes) {
   } catch (err) { return null; }
 }
 
+/**
+ * Veraltet? Gespeichert wird im Ziel, das letzte Bild liegt also beim Ziel des
+ * Parks. Wurde der Park seither umgebaut (Ziel verschoben, z. B. City Air),
+ * passt der Run nicht mehr zum Gelände: nicht mehr zeigen, der nächste Run
+ * im Ziel ersetzt ihn (auch mit weniger Punkten).
+ */
+function stale(d, park) {
+  if (!d || !d.head || !d.head.n) return true;
+  const line = park === LINE.id ? LINE : lineById(park);
+  if (!line || line.id !== park || !(line.finish > 0)) return false;
+  const dLast = -d.f[(d.head.n - 1) * F32 + 3];
+  return Math.abs(dLast - line.finish) > 8;
+}
+
 // --------------------------------------------------------------------------
 // Ghost
 // --------------------------------------------------------------------------
@@ -144,6 +159,7 @@ class Ghost {
     this.rig = null;
     this._next = 0;
     this._loading = '';
+    this._staleRemote = new Set();   // Parks, deren Datei im Backend veraltet ist
   }
 
   init(scene, renderer, camera) {
@@ -197,12 +213,14 @@ class Ghost {
     const rec = this.rec;
     this.rec = null;
     if (!rec || rec.n < RATE * 3 || !lineId || !(score > 0)) return;
-    const have = this.data && this.park === lineId ? this.data.head.score : await this._bestScore(lineId);
-    if (score <= (have || 0)) return;
+    const prev = await this._localState(lineId);
+    const have = this.data && this.park === lineId ? this.data.head.score : prev.score;
+    if (!prev.stale && score <= (have || 0)) return;
     // Bestwert von früher (vor den Replays, ohne gespeichertes Replay): ein
-    // schlechterer Run wird nie zum Best-Run-Replay
+    // schlechterer Run wird nie zum Best-Run-Replay. Ausnahme: der gespeicherte
+    // Run ist veraltet (Park umgebaut) – dann zählt der neue.
     const best = Math.max((auth.profile && auth.profile.bests && auth.profile.bests[lineId]) || 0, loadBest(lineId) || 0);
-    if (score < best) return;
+    if (!prev.stale && score < best) return;
     const head = { park: lineId, score, outfit: { ...outfit.ids }, at: Date.now(), name: auth.profile ? auth.profile.username : '' };
     const bytes = await encode(rec, head);
     // ab dem nächsten Run fährt der neue Bestwert mit
@@ -224,23 +242,26 @@ class Ghost {
     const out = new Map();
     for (const p of parks) {
       const l = await idbGet(p);
-      if (mine(l)) out.set(p, { score: l.score, at: l.at || 0 });
+      if (mine(l) && !stale(await decode(l.bytes), p)) out.set(p, { score: l.score, at: l.at || 0 });
     }
     if (auth.signedIn && auth.client && auth.user) {
       try {
         const { data } = await auth.client.storage.from(BUCKET).list(auth.user.id, { limit: 100 });
         for (const f of data || []) {
           const p = decodeURIComponent(String(f.name || '').replace(/\.bin$/, ''));
-          if (parks.includes(p) && !out.has(p)) out.set(p, { score: 0, at: Date.parse(f.updated_at || f.created_at || '') || 0 });
+          if (parks.includes(p) && !out.has(p) && !this._staleRemote.has(p)) out.set(p, { score: 0, at: Date.parse(f.updated_at || f.created_at || '') || 0 });
         }
       } catch (err) { /* offline / kein Bucket */ }
     }
     return out;
   }
 
-  async _bestScore(park) {
+  /** Lokaler Run eines Parks: Punkte und ob er veraltet ist (Park umgebaut) */
+  async _localState(park) {
     const l = await idbGet(park);
-    return mine(l) ? l.score : 0;
+    if (!mine(l)) return { score: 0, stale: false };
+    const isStale = stale(await decode(l.bytes), park);
+    return { score: isStale ? 0 : l.score, stale: isStale };
   }
 
   /**
@@ -287,6 +308,7 @@ class Ghost {
     let d = null;
     const l = await idbGet(park);
     if (mine(l)) d = await decode(l.bytes);
+    if (stale(d, park)) d = null;
     // angemeldet: Backend fragen (anderes Gerät, besserer Run)
     if (auth.signedIn && auth.client && auth.user) {
       try {
@@ -294,7 +316,9 @@ class Ghost {
         if (!error && blob) {
           const bytes = new Uint8Array(await blob.arrayBuffer());
           const r = await decode(bytes);
-          if (r && (!d || r.head.score > d.head.score)) { d = r; idbSet(park, { score: r.head.score, bytes, at: r.head.at || Date.now(), uid: auth.user.id }); }
+          if (r && stale(r, park)) this._staleRemote.add(park);
+          else if (r) this._staleRemote.delete(park);
+          if (r && !stale(r, park) && (!d || r.head.score > d.head.score)) { d = r; idbSet(park, { score: r.head.score, bytes, at: r.head.at || Date.now(), uid: auth.user.id }); }
         }
       } catch (err) { /* offline */ }
     }
