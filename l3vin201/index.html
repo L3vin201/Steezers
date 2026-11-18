@@ -5,51 +5,74 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Steezers · l3vin201</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF4F1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23F2EFE8'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e1118'/%3E%3Crect x='0' y='24' width='32' height='8' fill='%23FF5A1F'/%3E%3Cpath d='M9 6h14v4H13v3h10v9H9v-4h10v-3H9z' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Knewave&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script type="importmap">
   { "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm" } }
   </script>
   <style>
-    :root { --snow: #F2EFE8; --ink: #111111; --signal: #FF4F1F; --mute: #8a857b; }
+    /* Gleicher Stil wie das Spiel (css/modern.css): dunkle volle Flächen,
+       dunkler Rand, keine Schatten, nichts durchsichtig, Knewave + Inter */
+    :root {
+      --bg: #0e1118; --card: #161a22; --card2: #1c212b; --edge: #2a2f3a;
+      --text: #ffffff; --mute: #8b93a3; --accent: #ff5a1f; --good: #3ccf7a; --bad: #ff6b6b;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--snow); color: var(--ink); font: 14px/1.5 'IBM Plex Mono', ui-monospace, Menlo, monospace; }
-    main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
-    .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
-    .top a { color: inherit; }
-    h1 { margin: 18px 0 4px; font: 400 clamp(48px, 9vw, 92px)/.9 Anton, Impact, sans-serif; text-transform: uppercase; }
-    h2 { margin: 34px 0 10px; font: 400 22px/1 Anton, Impact, sans-serif; text-transform: uppercase; letter-spacing: .01em; }
-    h2::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; background: var(--signal); vertical-align: 2px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 64px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--mute); font-size: 13px; }
+    .top a { color: var(--text); text-decoration: none; border: 1px solid var(--edge); background: var(--card); padding: 6px 12px; border-radius: 10px; }
+    .top a:hover { border-color: #3a4150; }
+    h1 { margin: 18px 0 2px; font: 400 clamp(44px, 8vw, 72px)/1 Knewave, Inter, sans-serif; }
+    h2 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 36px 0 12px; font: 400 26px/1.1 Knewave, Inter, sans-serif; }
+    h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--mute); }
     .sub { margin: 0; color: var(--mute); }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-    .tile { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 12px 14px; box-shadow: 3px 3px 0 var(--ink); }
-    .tile span { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
-    .tile b { display: block; margin-top: 4px; font: 400 40px/1 Anton, Impact, sans-serif; font-variant-numeric: tabular-nums; }
-    .tile small { display: block; margin-top: 4px; font-size: 11px; color: var(--mute); }
-    .tile--hot { background: var(--ink); color: var(--snow); box-shadow: 3px 3px 0 var(--signal); }
-    .tile--hot span, .tile--hot small { color: #b9b4aa; }
-    .chart { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 14px 14px 8px; }
-    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tile { border: 1px solid var(--edge); border-radius: 12px; background: var(--card); padding: 12px 14px; min-width: 0; }
+    .tile span { display: block; font-size: 12px; color: var(--mute); }
+    .tile b { display: block; margin-top: 2px; font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .tile small { display: block; margin-top: 2px; font-size: 12px; color: var(--mute); }
+    .tile--hot { background: var(--accent); border-color: #ff7a47; }
+    .tile--hot span, .tile--hot small { color: #ffe3d6; }
+    .up { color: var(--good); } .down { color: var(--bad); }
+    .tile--hot .up, .tile--hot .down { color: #fff; font-weight: 600; }
+    .card { border: 1px solid var(--edge); border-radius: 12px; background: var(--card); padding: 14px; min-width: 0; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--mute); }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     svg { display: block; width: 100%; height: auto; }
-    .bar:hover { opacity: .75; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-    th, td { padding: 6px 8px; border-bottom: 1px solid #ddd6ca; text-align: right; }
+    svg text { font-family: Inter, system-ui, sans-serif; }
+    .bar { cursor: default; }
+    .bar:hover rect { opacity: .8; }
+    .tip { position: fixed; z-index: 10; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: #fff; color: #0e1118; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .tip[hidden] { display: none; }
+    .tbl { overflow: auto; max-height: 420px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--edge); text-align: right; white-space: nowrap; }
     th:first-child, td:first-child { text-align: left; }
-    th { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); font-weight: 500; }
-    .note { border: 2px solid var(--ink); border-radius: 10px; padding: 16px; background: #fff; }
-    .note b { color: var(--signal); }
-    .seg { display: inline-flex; gap: 4px; padding: 3px; border: 1.5px solid var(--ink); border-radius: 999px; }
-    .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-    .seg button.is-on { background: var(--ink); color: var(--snow); }
-    .tbl { max-height: 360px; overflow: auto; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+    th { position: sticky; top: 0; background: var(--card2); font-size: 12px; color: var(--mute); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .pill { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: var(--card2); border: 1px solid var(--edge); font-size: 11px; color: var(--mute); }
+    .hbar { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 44px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+    .hbar__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hbar__track { display: block; height: 10px; border-radius: 4px; background: var(--card2); overflow: hidden; }
+    .hbar__fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+    .hbar__fill--c { background: #8b93a3; }
+    .hbar__n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .note { border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px; background: var(--card); color: var(--mute); }
+    .note b { color: var(--text); }
+    .seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); font-family: Inter, sans-serif; }
+    .seg button { border: 0; background: transparent; color: var(--mute); padding: 5px 12px; border-radius: 8px; font: 600 12px Inter, sans-serif; cursor: pointer; }
+    .seg button.is-on { background: #fff; color: #0e1118; }
     .gift { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .gift input { font: inherit; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; width: 150px; }
-    .gift .gift__msg { flex: 1 1 260px; }
-    .gift button { font: inherit; text-transform: uppercase; letter-spacing: .1em; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 8px; background: var(--ink); color: var(--snow); cursor: pointer; box-shadow: 3px 3px 0 var(--signal); }
+    .gift input { font: inherit; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card2); color: var(--text); width: 150px; }
+    .gift .gift__msg { flex: 1 1 240px; }
+    .gift button { font: 400 16px Knewave, Inter, sans-serif; padding: 8px 18px; border: 1px solid #fff; border-radius: 10px; background: #fff; color: #0e1118; cursor: pointer; }
     .gift__out { flex-basis: 100%; margin: 0; color: var(--mute); }
+    .muted { color: var(--mute); }
+    @media (max-width: 520px) { .tile b { font-size: 24px; } h2 { font-size: 22px; } }
   </style>
 </head>
 <body>
@@ -60,7 +83,7 @@
   <div id="app"></div>
   <section id="gift" hidden>
     <h2>Send Steez</h2>
-    <form class="note gift" autocomplete="off">
+    <form class="card gift" autocomplete="off">
       <input name="user" type="text" maxlength="16" placeholder="Rider name" required>
       <input name="amount" type="number" min="1" max="100000" step="1" placeholder="Steez" required>
       <input name="msg" type="text" maxlength="200" placeholder="Message (shown as “From Steezers”)" class="gift__msg">
@@ -69,14 +92,19 @@
     </form>
   </section>
 </main>
+<div class="tip" id="tip" hidden></div>
 <script type="module">
   import { createClient } from '@supabase/supabase-js';
   import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/js/config.js';
+  import { LINES } from '/js/lines.js';
 
   const app = document.getElementById('app');
   const sub = document.getElementById('sub');
+  const tipEl = document.getElementById('tip');
   const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const say = (html) => { app.innerHTML = `<div class="note">${html}</div>`; };
+  const PARK_NAME = Object.fromEntries(LINES.map((l) => [l.id, l.name]));
   let days = 30;
 
   if (!SUPABASE_URL) {
@@ -94,15 +122,18 @@
   }
 
   async function load(client) {
-    const { data, error } = await client.rpc('stats_overview', { p_days: days });
-    if (error) {
+    const [ov, pk] = await Promise.all([
+      client.rpc('stats_overview', { p_days: days }),
+      client.rpc('stats_parks'),
+    ]);
+    if (ov.error) {
       sub.textContent = '';
-      say(/allowed/i.test(error.message)
+      say(/allowed/i.test(ov.error.message)
         ? 'This account is not an admin. Add it to the <b>admins</b> table in Supabase.'
-        : `Could not load stats: ${error.message}. Did you run the new part of <b>supabase/schema.sql</b>?`);
+        : `Could not load stats: ${esc(ov.error.message)}. Did you run <b>supabase/schema.sql</b>?`);
       return;
     }
-    render(client, data);
+    render(client, ov.data, pk.error ? null : pk.data, pk.error);
     initGift(client);
   }
 
@@ -127,39 +158,39 @@
     });
   }
 
-  function render(client, d) {
-    // Tage der Reihe nach, auch ohne Einträge
+  function render(client, d, P, pErr) {
+    // Tage der Reihe nach (UTC wie in der Datenbank), auch ohne Einträge
     const list = [];
-    const today = new Date();
-    for (let i = days - 1; i >= 0; i--) {
-      const t = new Date(today); t.setDate(today.getDate() - i);
-      list.push(t.toISOString().slice(0, 10));
-    }
+    const now = Date.now();
+    for (let i = days - 1; i >= 0; i--) list.push(new Date(now - i * 86400000).toISOString().slice(0, 10));
     const by = {};
     for (const r of d.daily) (by[r.day] = by[r.day] || {})[r.metric] = Number(r.value);
     for (const r of d.accounts_new) (by[r.day] = by[r.day] || {}).signup = Number(r.value);
     const get = (day, m) => (by[day] && by[day][m]) || 0;
     const sum = (m) => list.reduce((a, day) => a + get(day, m), 0);
+    const runs = (day) => get(day, 'run_start') + get(day, 'party_ride');
     const t0 = list[list.length - 1];
     const t1 = list[list.length - 2];
-    const delta = (m) => {
-      const a = get(t0, m), b = get(t1, m);
-      return b ? `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}% vs yesterday` : 'yesterday 0';
+    const delta = (a, b) => {
+      if (!b) return a ? '<span class="up">new today</span>' : 'yesterday 0';
+      const p = Math.round(((a - b) / b) * 100);
+      return `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p}%</span> vs yesterday`;
     };
-    sub.textContent = `Updated ${new Date().toLocaleTimeString()} · counts are anonymous, per day`;
+    sub.textContent = `Updated ${new Date().toLocaleTimeString()} · anonymous counts per day (UTC) · since 18 Nov: every run counts as started (also restarts), phones once per player and day`;
 
-    const tile = (label, value, small, hot) => `<div class="tile${hot ? ' tile--hot' : ''}"><span>${label}</span><b>${fmt(value)}</b>${small ? `<small>${small}</small>` : ''}</div>`;
-    const finishRate = sum('run_start') ? Math.round((sum('run_finish') / (sum('run_start') + sum('party_ride'))) * 100) : 0;
+    const tile = (label, value, small, hot) => `<div class="tile${hot ? ' tile--hot' : ''}"><span>${label}</span><b>${typeof value === 'number' ? fmt(value) : value}</b>${small ? `<small>${small}</small>` : ''}</div>`;
+    const started = sum('run_start') + sum('party_ride');
+    const finishRate = started ? Math.round((sum('run_finish') / started) * 100) : 0;
 
     app.innerHTML = `
       <h2>Today</h2>
       <div class="tiles">
-        ${tile('Players today', get(t0, 'visitor'), delta('visitor'), true)}
+        ${tile('Players today', get(t0, 'visitor'), delta(get(t0, 'visitor'), get(t1, 'visitor')), true)}
         ${tile('New players', get(t0, 'new_visitor'), 'first visit ever')}
         ${tile('Visits', get(t0, 'visit'), 'page loads')}
-        ${tile('Runs started', get(t0, 'run_start') + get(t0, 'party_ride'), `${fmt(get(t0, 'party_ride'))} in parties`)}
-        ${tile('Runs finished', get(t0, 'run_finish'))}
-        ${tile('On a phone', get(t0, 'mobile'), 'saw "play on a computer"')}
+        ${tile('Runs started', runs(t0), `${fmt(get(t0, 'party_ride'))} in a crew`)}
+        ${tile('Runs finished', get(t0, 'run_finish'), delta(get(t0, 'run_finish'), get(t1, 'run_finish')))}
+        ${tile('On a phone', get(t0, 'mobile'), 'players on a phone')}
         ${tile('New accounts', get(t0, 'signup'))}
       </div>
 
@@ -167,52 +198,125 @@
       <div class="tiles">
         ${tile('Players', sum('visitor'), 'sum of daily players')}
         ${tile('New players', sum('new_visitor'))}
-        ${tile('Runs started', sum('run_start') + sum('party_ride'))}
-        ${tile('Finish rate', finishRate, '% of runs reach the finish')}
+        ${tile('Runs started', started)}
+        ${tile('Finish rate', `${finishRate}%`, 'of runs reach the finish')}
         ${tile('Replays watched', sum('replay'))}
-        ${tile('On a phone', sum('mobile'))}
+        ${tile('On a phone', sum('mobile'), 'sum of daily players')}
+        ${tile('New accounts', sum('signup'))}
       </div>
-      <div class="chart" style="margin-top:12px">
-        <div class="legend"><span><i style="background:var(--ink)"></i>Players</span><span><i style="background:var(--signal)"></i>New players</span></div>
-        ${chart(list, list.map((day) => get(day, 'visitor')), list.map((day) => get(day, 'new_visitor')))}
+      <div class="grid2" style="margin-top:10px">
+        <div class="card">
+          <h3>Players per day</h3>
+          <div class="legend"><span><i style="background:#ffffff"></i>Players</span><span><i style="background:var(--accent)"></i>of them new</span></div>
+          ${chart(list, list.map((day) => get(day, 'visitor')), list.map((day) => get(day, 'new_visitor')), (day, a, b) => `${day} · ${fmt(a)} players, ${fmt(b)} new`)}
+        </div>
+        <div class="card">
+          <h3>Runs per day</h3>
+          <div class="legend"><span><i style="background:#ffffff"></i>Started</span><span><i style="background:var(--accent)"></i>Finished</span></div>
+          ${chart(list, list.map(runs), list.map((day) => get(day, 'run_finish')), (day, a, b) => `${day} · ${fmt(a)} started, ${fmt(b)} finished`)}
+        </div>
       </div>
+
+      ${parksHtml(P, pErr)}
 
       <h2>All time</h2>
       <div class="tiles">
         ${tile('Accounts', d.accounts)}
         ${tile('Community parks', d.parks)}
         ${tile('Friendships', d.friendships)}
-        ${tile('Parties open now', d.parties_live)}
+        ${tile('Crews open now', d.parties_live)}
       </div>
 
       <h2>Per day</h2>
       <div class="tbl"><table>
-        <thead><tr><th>Day</th><th>Players</th><th>New</th><th>Visits</th><th>Runs</th><th>Finished</th><th>Party</th><th>Phone</th><th>Accounts</th></tr></thead>
+        <thead><tr><th>Day</th><th>Players</th><th>New</th><th>Visits</th><th>Runs</th><th>Finished</th><th>Crew</th><th>Phone</th><th>Accounts</th></tr></thead>
         <tbody>${list.slice().reverse().map((day) => `<tr><td>${day}</td><td>${fmt(get(day, 'visitor'))}</td><td>${fmt(get(day, 'new_visitor'))}</td><td>${fmt(get(day, 'visit'))}</td><td>${fmt(get(day, 'run_start'))}</td><td>${fmt(get(day, 'run_finish'))}</td><td>${fmt(get(day, 'party_ride'))}</td><td>${fmt(get(day, 'mobile'))}</td><td>${fmt(get(day, 'signup'))}</td></tr>`).join('')}</tbody>
       </table></div>`;
 
     for (const b of app.querySelectorAll('#range button')) {
       b.addEventListener('click', () => { days = Number(b.dataset.d); load(client); });
     }
+    // Tooltip für die Säulen (Tag und Zahlen)
+    for (const g of app.querySelectorAll('.bar')) {
+      g.addEventListener('pointerenter', () => { tipEl.textContent = g.dataset.tip; tipEl.hidden = false; });
+      g.addEventListener('pointermove', (e) => {
+        const x = Math.min(e.clientX + 12, window.innerWidth - tipEl.offsetWidth - 8);
+        tipEl.style.left = `${Math.max(8, x)}px`; tipEl.style.top = `${e.clientY - 36}px`;
+      });
+      g.addEventListener('pointerleave', () => { tipEl.hidden = true; });
+    }
   }
 
-  // Säulen: Spieler pro Tag, darin der Anteil neuer Spieler
-  function chart(daysList, total, fresh) {
-    const W = 1000, H = 220, pad = 26;
+  // ---- Parks & Runs (stats_parks) --------------------------------------
+  function parksHtml(P, err) {
+    if (!P) {
+      return `<h2>Parks</h2><div class="note">Park stats are not set up yet. Run <b>supabase/stats_parks.sql</b> in the Supabase SQL editor.${err ? ` <span class="muted">(${esc(err.message)})</span>` : ''}</div>`;
+    }
+    const official = P.parks.filter((p) => !p.community && PARK_NAME[p.park]);
+    const community = P.parks.filter((p) => p.community);
+    const nameOf = (p) => (p.community ? esc(p.name || p.park) : esc(PARK_NAME[p.park] || p.park));
+    const maxR = Math.max(1, ...official.map((p) => p.riders), ...community.slice(0, 8).map((p) => p.riders));
+    const hbar = (p) => `<div class="hbar"><span class="hbar__name" title="${nameOf(p)}">${nameOf(p)}</span><span class="hbar__track"><span class="hbar__fill${p.community ? ' hbar__fill--c' : ''}" style="width:${(p.riders / maxR) * 100}%"></span></span><span class="hbar__n">${fmt(p.riders)}</span></div>`;
+
+    // Weekly-Teilnahme: Wochen × offizielle Parks
+    const weeks = [...new Set(P.weeks.map((w) => w.week))].sort().reverse();
+    const wParks = LINES.map((l) => l.id).filter((id) => P.weeks.some((w) => w.park === id));
+    const wv = (week, park) => (P.weeks.find((w) => w.week === week && w.park === park) || {}).riders || 0;
+
+    return `
+      <h2>Parks</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Riders with a best run</h3>
+          ${official.length ? official.map(hbar).join('') : '<p class="muted">No runs yet.</p>'}
+          ${community.length ? `<h3 style="margin-top:14px">Top community parks</h3>${community.slice(0, 8).map(hbar).join('')}` : ''}
+        </div>
+        <div class="card">
+          <h3>This week (since ${esc(P.week)})</h3>
+          <div class="tbl" style="border:0;max-height:none"><table>
+            <thead><tr><th>Park</th><th>Riders</th><th>Leader</th><th>Score</th></tr></thead>
+            <tbody>${official.map((p) => `<tr><td>${nameOf(p)}</td><td>${fmt(p.week_riders)}</td><td>${p.week_top_name ? esc(p.week_top_name) : '<span class="muted">–</span>'}</td><td>${p.week_top ? fmt(p.week_top) : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="tbl"><table>
+          <thead><tr><th>Park</th><th>Riders</th><th>Best ever</th><th>by</th></tr></thead>
+          <tbody>${[...official, ...community].map((p) => `<tr><td>${nameOf(p)}${p.community ? '<span class="pill">community</span>' : ''}</td><td>${fmt(p.riders)}</td><td>${fmt(p.top)}</td><td>${esc(p.top_name || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No runs yet.</td></tr>'}</tbody>
+        </table></div>
+        <div class="tbl"><table>
+          <thead><tr><th>Weekly</th>${wParks.map((id) => `<th>${esc(PARK_NAME[id] || id)}</th>`).join('')}</tr></thead>
+          <tbody>${weeks.map((w) => `<tr><td>${esc(w)}</td>${wParks.map((id) => `<td>${fmt(wv(w, id))}</td>`).join('')}</tr>`).join('') || '<tr><td class="muted">No weekly runs yet.</td></tr>'}</tbody>
+        </table></div>
+      </div>
+
+      <h2>New community parks</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Park</th><th>By</th><th>Features</th><th>Created</th></tr></thead>
+        <tbody>${P.community_new.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.author)}</td><td>${fmt(c.features)}</td><td>${esc(String(c.created_at).slice(0, 10))}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No community parks yet.</td></tr>'}</tbody>
+      </table></div>`;
+  }
+
+  // Säulen: Wert pro Tag, darin ein Teilwert (z. B. neue Spieler), mit Tooltip
+  function chart(daysList, total, part, tipText) {
+    const W = 1000, H = 300, padL = 52, padB = 34;
     const max = Math.max(1, ...total);
-    const bw = (W - pad) / daysList.length;
-    const y = (v) => H - 20 - (v / max) * (H - 40);
-    const ticks = [0, Math.round(max / 2), max];
-    let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Players per day">`;
-    for (const t of ticks) out += `<line x1="${pad}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#e7e1d6"/><text x="0" y="${y(t) + 4}" font-size="11" fill="#8a857b">${t}</text>`;
+    const n = daysList.length;
+    const bw = (W - padL) / n;
+    const y = (v) => H - padB - (v / max) * (H - padB - 12);
+    const ticks = [0, Math.round(max / 2), max].filter((t, i, a) => a.indexOf(t) === i);
+    const every = Math.ceil(n / 6);   // höchstens ~6 Beschriftungen, auch bei 90 Tagen
+    let out = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+    for (const t of ticks) out += `<line x1="${padL}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#2a2f3a"/><text x="0" y="${y(t) + 7}" font-size="22" fill="#8b93a3">${t}</text>`;
     daysList.forEach((day, i) => {
-      const x = pad + i * bw + bw * 0.15;
-      const w = bw * 0.7;
-      out += `<rect class="bar" x="${x}" y="${y(total[i])}" width="${w}" height="${H - 20 - y(total[i])}" rx="2" fill="#111"><title>Steezers · l3vin201</title></rect>`;
-      if (fresh[i]) out += `<rect x="${x}" y="${y(fresh[i])}" width="${w}" height="${H - 20 - y(fresh[i])}" rx="2" fill="#FF4F1F" pointer-events="none"/>`;
-      if (daysList.length <= 31 && (i % Math.ceil(daysList.length / 10) === 0 || i === daysList.length - 1)) {
-        out += `<text x="${x + w / 2}" y="${H - 4}" font-size="10" fill="#8a857b" text-anchor="middle">${day.slice(5)}</text>`;
-      }
+      const x = padL + i * bw + bw * 0.14;
+      const w = Math.max(1, bw * 0.72);
+      out += `<g class="bar" data-tip="${esc(tipText(day, total[i], part[i]))}"><rect x="${padL + i * bw}" y="0" width="${bw}" height="${H - padB}" fill="transparent"/>`;
+      if (total[i]) out += `<rect x="${x}" y="${y(total[i])}" width="${w}" height="${H - padB - y(total[i])}" rx="2" fill="#ffffff"/>`;
+      if (part[i]) out += `<rect x="${x}" y="${y(Math.min(part[i], max))}" width="${w}" height="${H - padB - y(Math.min(part[i], max))}" rx="2" fill="#ff5a1f"/>`;
+      out += '</g>';
+      if (i % every === 0 || i === n - 1) out += `<text x="${i === n - 1 ? W : x + w / 2}" y="${H - 6}" font-size="22" fill="#8b93a3" text-anchor="${i === n - 1 ? 'end' : 'middle'}">${day.slice(5)}</text>`;
     });
     return out + '</svg>';
   }

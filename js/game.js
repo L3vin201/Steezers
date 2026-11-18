@@ -167,6 +167,7 @@ export class Game {
     // neuer Run, während der alte noch lief (R halten): alter Run zählt als abgebrochen
     if (this.phase === 'run') this._reportRun(false);
     this._xpSent = false;
+    window.dispatchEvent(new CustomEvent('steezers:runStart'));   // Zähler "Runs started" (main.js)
     stats.jump();
     this._endLift();
     this.phase = 'run';

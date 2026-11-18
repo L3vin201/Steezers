@@ -94,6 +94,9 @@ async function fontsReady() {
 const unlockAudio = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('steezers:run', () => auth.track('run_finish'));
+// jeder Run zählt (auch Neustart mit R und neuer Run nach dem Lift) – vorher
+// nur der Drop in, darum war die Finish-Rate zu hoch (bis über 100 %)
+window.addEventListener('steezers:runStart', () => auth.track(party.isCrew ? 'party_ride' : 'run_start'));
 window.addEventListener('keydown', unlockAudio);
 audio.setVolumes(settings.get('master'), settings.get('sfx'));
 
@@ -265,9 +268,10 @@ function countVisit() {
         localStorage.setItem('steezers.seen.first', today);
         auth.track('new_visitor');
       }
+      // Handy: einmal pro Spieler und Tag (vorher bei jedem Neuladen)
+      if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) auth.track('mobile');
     }
   } catch (err) { /* Speicher gesperrt: nur der Besuch zählt */ }
-  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) auth.track('mobile');
 }
 
 /**
@@ -366,7 +370,6 @@ async function boot() {
     touchState,
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
-      auth.track(party.isCrew ? 'party_ride' : 'run_start');
       // Park beim ersten Drop in bauen (beim Seitenstart nur aufgeschoben)
       selectLine(lineId || shownDef.id, true);
       mode = 'game';
