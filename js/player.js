@@ -516,7 +516,7 @@ function floatGeometry(mesh) {
  * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
  * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
  */
-const POLE_LEN = 1.05; // etwas kürzer: wirkte zu lang
+const POLE_LEN = 0.95; // kürzer (Wunsch des Besitzers): wirkte zu lang
 const POLE_GRIP_R = 0.024; // Griff-Radius: was weiter weg liegt, ist Schlaufe
 export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
@@ -5800,8 +5800,10 @@ export class Player {
     const air = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     // In der Luft und auf Rails immer (Wunsch des Besitzers): Stöcke zeigen nach hinten, nie in den Boden
     const trick = this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5;
-    // auf der Rail genauso (Wunsch des Besitzers)
-    const want = air || this.state === 'rail' ? 1 : 0;
+    // auf der Rail und am Boden genauso (Wunsch des Besitzers: immer die gleiche
+    // Stellung) – nur beim Anschieben mit den Stöcken und im Sturz nicht
+    const ground = this.state === 'ground' && !this.poling;
+    const want = air || this.state === 'rail' || ground ? 1 : 0;
     // schnell einblenden (sonst stehen die Stöcke beim Pop kurz als V / durch den Körper)
     this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 18 : 8, dt);
     const w = ease(this._poleTidyW);
@@ -5823,8 +5825,9 @@ export class Player {
       const side = S === 'R' ? 1 : -1;
       // Richtung im Körper: +z = nach hinten (Skienden), -y = unten, x = aussen
       if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
-      else if (trick) _d.set(side * 0.4, -0.25, 0.88);
-      else _d.set(side * 0.32, 0.22, 0.92);   // gerader Sprung: nach hinten, leicht hoch und aussen (von hinten gut sichtbar)
+      else if (trick) _d.set(side * 0.14, -0.25, 0.95);
+      else if (this.state === 'ground') _d.set(side * 0.12, -0.62, 0.78);   // am Boden: nach hinten-unten, nah am Körper
+      else _d.set(side * 0.1, 0.2, 0.97);   // gerader Sprung: nach hinten, leicht hoch, kaum nach aussen (Wunsch des Besitzers)
       _d.normalize().applyQuaternion(_q2);
       // Welt-Lage des Stocks: seine Achse (-y) zeigt nach _d …
       _q.setFromUnitVectors(DOWN, _d);
