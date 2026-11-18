@@ -88,8 +88,10 @@ function rawCenter(d) {
  */
 function computeCenter() {
   // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
+  // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
+  // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
   const zones = LINE.features.filter((f) => f.type !== 'bank' && !f.log).map((f) => (f.type === 'kicker'
-    ? [f.lip - f.length - 48 - f.height * 6, f.lip + kickerGap(f) + 10]
+    ? [f.lip - f.length - 48 - f.height * 6, f.lip + Math.max(kickerGap(f) + 10, LINE.straightLandings ? (f.landing || 0) * 1.15 + 8 : 0)]
     : [f.start - 42, f.start + f.length + 8]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
   if (LINE.straightTo != null) zones.push([-400, LINE.straightTo]);
@@ -278,7 +280,8 @@ export function setLine(def) {
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
     roundTables: !!def.roundTables,
-    straightTo: def.straightTo ?? null,   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
+    straightTo: def.straightTo ?? null,
+    straightLandings: !!def.straightLandings,   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
     treeKind: def.treeKind || null,       // 'spruce': hohe, schmale grüne Fichten (Timberline)   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln

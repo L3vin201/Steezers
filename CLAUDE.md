@@ -17,7 +17,9 @@ Gilt nur für diese Map, nicht für alle. Neu gebaut am 18.11.2026 nach dem Plan
 des Besitzers: **wenige, grosse Features**, drei Spuren (links / Mitte / rechts),
 immer Gefälle, alles flüssig mit Tempo, lange gerade Anfahrten, keine Bäume
 auf der Piste, mittelbreite Piste, **hohe schmale grüne Fichten** (`treeKind:
-'spruce'`), Kurven nur im Finale (`straightTo`). Formen: Wände kantig bis zum
+'spruce'`). **Genug Abstand** zwischen den Abschnitten (~80–100 m frei),
+**leichte Kurven** dort, aber **nichts in den Kurven**: Anlauf, Feature und
+ganze Landung gerade (`straightLandings`). Formen: Wände kantig bis zum
 Boden (`crispWalls`), Tisch und Landung als ein glatter Hügel (`roundTables`).
 Ablauf: (1) Kicker M | grosse Plattform mit Rail | frei · (2) Step-up auf
 Plattform mit grosser Rail | Kicker L | kleiner Kicker ohne Hügel · (3) drei
