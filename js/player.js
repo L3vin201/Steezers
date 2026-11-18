@@ -5182,16 +5182,18 @@ export class Player {
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
       // und Landung ohne grosse Armbewegung ineinander übergehen
-      target.lsx = 0.34; target.rsx = 0.3; target.lsz = -0.38; target.rsz = 0.4;
-      target.lel = 0.5; target.rel = 0.46;
-      target.poleOff = -0.85;
+      // Update (Besitzer): etwas Abstand zum Oberkörper, aber nicht nach aussen
+      // gestreckt – Hände zeigen nach unten, Stöcke nach hinten
+      target.lsx = 0.16; target.rsx = 0.14; target.lsz = -0.5; target.rsz = 0.52;
+      target.lel = 0.3; target.rel = 0.28;
+      target.poleOff = -1.2;
       // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
       const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
       if (spinK > 0) {
         // Arme locker leicht weg vom Körper (nicht steif angezogen, Wunsch des Besitzers)
-        target.lsz = lerp(target.lsz, -0.34, spinK); target.rsz = lerp(target.rsz, 0.34, spinK);
-        target.lsx = lerp(target.lsx, 0.34, spinK);  target.rsx = lerp(target.rsx, 0.34, spinK);
-        target.lel = lerp(target.lel, 0.45, spinK);  target.rel = lerp(target.rel, 0.45, spinK);
+        target.lsz = lerp(target.lsz, -0.46, spinK); target.rsz = lerp(target.rsz, 0.46, spinK);
+        target.lsx = lerp(target.lsx, 0.2, spinK);   target.rsx = lerp(target.rsx, 0.2, spinK);
+        target.lel = lerp(target.lel, 0.32, spinK);  target.rel = lerp(target.rel, 0.32, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = Math.max(target.tuckLegs, 0.5 * spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
@@ -5239,8 +5241,8 @@ export class Player {
       // strecken sich schon Richtung Landung
       const opening = THREE.MathUtils.clamp(-spinAcc * Math.sign(this.spinVel || 1) / 25, 0, 1) * Math.min(1, Math.abs(this.spinVel) / 2);
       if (opening > 0.01) {
-        target.lsz = lerp(target.lsz, -0.48, opening); target.rsz = lerp(target.rsz, 0.48, opening);
-        target.lsx = lerp(target.lsx, 0.42, opening); target.rsx = lerp(target.rsx, 0.42, opening);
+        target.lsz = lerp(target.lsz, -0.56, opening); target.rsz = lerp(target.rsz, 0.56, opening);
+        target.lsx = lerp(target.lsx, 0.26, opening); target.rsx = lerp(target.rsx, 0.26, opening);
         target.tuckLegs = lerp(target.tuckLegs, 0.35, opening * 0.6);
       }
       // Flip als Layout: der ganze Körper biegt sich wie eine Banane nach hinten
@@ -5342,7 +5344,7 @@ export class Player {
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
       if (prep > 0.001) {
-        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.36, rsx: 0.36, lsz: -0.4, rsz: 0.4, lel: 0.52, rel: 0.52, poleOff: -0.8, twist: target.twist * 0.3, edge: 0 };
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0 };
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }
