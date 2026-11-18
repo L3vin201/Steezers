@@ -14,14 +14,20 @@ hier steht, was für alle Sitzungen gilt.
 ## Timberline (Waldrun) – Wünsche des Besitzers
 
 Gilt nur für diese Map, nicht für alle:
-dichter, breiter Wald neben der Strecke, Bauminseln auf der Strecke (mit
-Kollision), viele verschiedene Rails und Kicker, wechselnde Steilheit mit
+dichter, breiter Wald neben der Strecke, viele verschiedene Rails und Kicker, wechselnde Steilheit mit
 Drops, saubere Rail-zu-Rail-Transfers.
 Seit dem Neubau **im Gelände gebaut**: keine Kicker-Hügel, Absprünge an
 natürlichen Kanten (`kicker(..., { terrain: true })`), die Landung ist der lange
 Steilhang dahinter. Fast immer drei Sachen nebeneinander (x -8 / 0 / 8), immer
-Gefälle (Tempo und Flow), mehrere kleine Bauminseln statt einer Reihe.
+Gefälle (Tempo und Flow).
 Weitere Kicker-Bausteine: `spine`, `stepUp`, `hip` (Absprung bleibt das Modell).
+Umbau 18.11.2026 (Wunsch des Besitzers): **keine Bäume mehr auf der Piste**
+(keine Bauminseln), **lieber wenige grosse, kreative Features** als viele kleine
+(z. B. Kicker auf Gap-Rail, Rail ins Nichts an einer Kante, Cross-Hip),
+**Felsen & Cliffs** (`cliff(...)` in `lines.js`: Felsband mit senkrechter
+Felswand, Landung = Steilhang), Felsen am Pistenrand an Kanten (`edgeRocks`),
+Piste lebendiger (`pisteLife`: Flecken, Ski-Spuren). Bremsen darf ein Feature
+ruhig auch mal.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
