@@ -17,6 +17,14 @@ import { loadBest, storeBest } from './tricks.js';
 import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
 
+// Outfit-Änderung noch nicht beim Server angekommen (Wert = Benutzer-ID)
+const OUTFIT_DIRTY = 'steezers.outfit.dirty';
+
+// RPC ohne Ausnahme: Netzfehler kommen als { error } zurück (supabase-js-Builder haben kein .catch)
+const safeRpc = async (client, fn, args) => {
+  try { return await client.rpc(fn, args); } catch (err) { return { data: null, error: err }; }
+};
+
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
 // Fehlermeldungen von Supabase in kurze, verständliche Sätze übersetzen
@@ -221,8 +229,12 @@ class Auth {
     // Änderungen im Locker und neue Bestwerte online speichern
     outfit.subscribe(() => {
       if (!this.signedIn || this._applying) return;
+      // noch nicht gespeichert merken: geht das Speichern verloren (Tab zu,
+      // kein Netz), lädt der nächste Login das lokale Outfit hoch, statt es
+      // mit dem alten Stand vom Server zu überschreiben
+      try { localStorage.setItem(OUTFIT_DIRTY, this.user.id); } catch (err) { /* */ }
       clearTimeout(this._outfitTimer);
-      this._outfitTimer = setTimeout(() => this._update({ outfit: { ...outfit.ids } }), 800);
+      this._outfitTimer = setTimeout(() => this._saveOutfit(), 800);
     });
     // Tastenbelegung: mit dem Konto auf allen Geräten gleich
     input.onKeys((keys, fromAccount) => {
@@ -239,7 +251,16 @@ class Auth {
       const wait = Math.max(3000, 60000 - (Date.now() - (this._statsAt || 0)));
       this._statsTimer = setTimeout(() => this._flushStats(), wait);
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this._flushStats(); });
+    // Tab geht in den Hintergrund / wird geschlossen: alles Offene sofort senden
+    const flushAll = () => {
+      if (this._outfitTimer) { clearTimeout(this._outfitTimer); this._outfitTimer = 0; this._saveOutfit(); }
+      if (this._keysTimer) { clearTimeout(this._keysTimer); this._keysTimer = 0; this._saveKeys(); }
+      this._flushStats();
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else this._retryPending(); });
+    window.addEventListener('pagehide', flushAll);
+    // wieder online: fehlgeschlagene Profil-Änderungen nachholen
+    window.addEventListener('online', () => this._retryPending());
     // Wochen-Rangliste: jeder fertige Run zählt (der Server behält den besten der Woche)
     window.addEventListener('steezers:run', (e) => {
       if (!this.signedIn) return;
@@ -375,7 +396,13 @@ class Auth {
   async _claimRunSteez({ score, finished }) {
     const send = (detail) => window.dispatchEvent(new CustomEvent('steezers:steez', { detail: { finished, ...detail } }));
     try {
-      const { data, error } = await this.client.rpc('claim_run_steez', { p_score: Math.max(0, Math.round(score)), p_finished: !!finished });
+      const args = { p_score: Math.max(0, Math.round(score)), p_finished: !!finished };
+      let { data, error } = await safeRpc(this.client, 'claim_run_steez', args);
+      // Netz weg: einmal nachfassen (doppelt sperrt der Server mit 'too_soon')
+      if (error || !data) {
+        await new Promise((r) => setTimeout(r, 3000));
+        ({ data, error } = await safeRpc(this.client, 'claim_run_steez', args));
+      }
       if (error || !data) throw error || new Error('no data');
       this.steez = data.balance;
       this._emit();
@@ -430,7 +457,12 @@ class Auth {
     if (!this.signedIn || this._keysOff) return;
     const { error } = await this.client.from('user_settings')
       .upsert({ id: this.user.id, keys: input.keymap, updated_at: new Date().toISOString() });
-    if (error) { this._keysOff = true; console.warn('Key layout not saved (run the user_settings SQL)', error); }
+    if (!error) return;
+    // nur abschalten, wenn die Tabelle fehlt – ein Netzfehler darf das Speichern
+    // nicht für die ganze Sitzung stoppen (später nochmal versuchen)
+    if (/relation|does not exist|schema cache/i.test(error.message || '')) this._keysOff = true;
+    else { clearTimeout(this._keysTimer); this._keysTimer = setTimeout(() => this._saveKeys(), 15000); }
+    console.warn('Key layout not saved', error);
   }
 
   /** Beim Einloggen: Belegung vom Konto übernehmen, sonst die eigene hochladen */
@@ -446,7 +478,12 @@ class Auth {
   async _merge() {
     const p = this.profile;
     const patch = {};
-    if (p.outfit && Object.keys(p.outfit).length) {
+    let dirty = false;
+    try { dirty = localStorage.getItem(OUTFIT_DIRTY) === this.user.id; } catch (err) { /* */ }
+    if (dirty) {
+      // letzte Änderung im Locker kam nicht mehr an: lokales Outfit gilt
+      patch.outfit = { ...outfit.ids };
+    } else if (p.outfit && Object.keys(p.outfit).length) {
       this._applying = true;
       outfit.replace(p.outfit);
       this._applying = false;
@@ -465,7 +502,7 @@ class Auth {
       }
     }
     if (upload) patch.bests = bests;
-    if (Object.keys(patch).length) await this._update(patch);
+    if (Object.keys(patch).length && await this._update(patch) && patch.outfit) this._outfitSaved();
     try { await this._loadKeys(); } catch (err) { console.warn('Key layout not synced', err); }
 
     // Statistiken zusammenführen (lokal + Account) und zurückschreiben
@@ -669,7 +706,14 @@ class Auth {
     if (!this.signedIn) { send({ guest: true }); return; }
     const before = this.profile.xp || 0;
     try {
-      const { data, error } = await this.client.rpc('award_run_xp', { p_score: Math.max(0, Math.round(score)), p_finished: !!finished, p_new_best: !!newBest });
+      const args = { p_score: Math.max(0, Math.round(score)), p_finished: !!finished, p_new_best: !!newBest };
+      let { data, error } = await safeRpc(this.client, 'award_run_xp', args);
+      // Netz weg: einmal nachfassen (kam der erste Versuch doch an, sperrt der
+      // Server doppelte XP mit 'too_soon')
+      if (error || !data) {
+        await new Promise((r) => setTimeout(r, 3000));
+        ({ data, error } = await safeRpc(this.client, 'award_run_xp', args));
+      }
       if (error || !data) throw error || new Error('no data');
       this.profile.xp = data.xp;
       this._emit();
@@ -681,12 +725,49 @@ class Auth {
     this._claimRunSteez({ score, finished });
   }
 
+  /**
+   * Eigenes Profil ändern. Schlägt es fehl (z. B. kurz kein Netz), wird es
+   * nach 2 s und 6 s nochmal versucht und sonst beim nächsten "online" bzw.
+   * Tab-Wechsel nachgeholt. Rückgabe: true = gespeichert.
+   */
   async _update(patch) {
-    if (!this.signedIn) return;
+    if (!this.signedIn) return false;
     Object.assign(this.profile, patch);
-    const { error } = await this.client.from('profiles').update(patch).eq('id', this.user.id);
-    if (error) console.warn('Profile update failed', error);
     this._emit();
+    const uid = this.user.id;
+    for (const wait of [0, 2000, 6000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      if (!this.signedIn || this.user.id !== uid) return false;
+      try {
+        const { error } = await this.client.from('profiles').update(patch).eq('id', uid);
+        if (!error) return true;
+        console.warn('Profile update failed', error);
+      } catch (err) { console.warn('Profile update failed', err); }
+    }
+    // später nachholen (neuere Werte gewinnen)
+    this._pending = { ...(this._pending || {}), ...patch };
+    return false;
+  }
+
+  async _retryPending() {
+    if (!this._pending || !this.signedIn || this._retrying) return;
+    this._retrying = true;
+    const patch = this._pending;
+    this._pending = null;
+    const ok = await this._update(patch);
+    if (ok && patch.outfit) this._outfitSaved();
+    this._retrying = false;
+  }
+
+  /** Outfit sofort speichern (Timer aus dem Locker) */
+  async _saveOutfit() {
+    this._outfitTimer = 0;
+    if (!this.signedIn) return;
+    if (await this._update({ outfit: { ...outfit.ids } })) this._outfitSaved();
+  }
+
+  _outfitSaved() {
+    try { localStorage.removeItem(OUTFIT_DIRTY); } catch (err) { /* */ }
   }
 
   /** Ist der Name noch frei? (null = unbekannt, z. B. offline) */

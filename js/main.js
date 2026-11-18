@@ -1013,7 +1013,7 @@ async function boot() {
       if (accAvatar && menu.current === 'account' && auth.signedIn) accAvatar.render(dt);
       renderResults(dt);
       crewGame.tick();
-      lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy && !menu.introRunning ? 'home' : '');
+      lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');   // auch im Intro (blendet mit ein)
       // Shop verlassen: Fahrer-Renderer freigeben (ältere Handys erlauben nur
       // wenige 3D-Ansichten gleichzeitig, sonst bleiben Seiten leer)
       if (shopAvatar && menu.current !== 'shop') {
@@ -1138,6 +1138,8 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
+  // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
+  lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initSideMenu();
   initHomeCards();
   const kick = () => soundtrack.start();
