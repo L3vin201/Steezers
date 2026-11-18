@@ -13,21 +13,20 @@ hier steht, was für alle Sitzungen gilt.
 
 ## Timberline (Waldrun) – Wünsche des Besitzers
 
-Gilt nur für diese Map, nicht für alle:
-dichter, breiter Wald neben der Strecke, viele verschiedene Rails und Kicker, wechselnde Steilheit mit
-Drops, saubere Rail-zu-Rail-Transfers.
-Seit dem Neubau **im Gelände gebaut**: keine Kicker-Hügel, Absprünge an
-natürlichen Kanten (`kicker(..., { terrain: true })`), die Landung ist der lange
-Steilhang dahinter. Fast immer drei Sachen nebeneinander (x -8 / 0 / 8), immer
-Gefälle (Tempo und Flow).
-Weitere Kicker-Bausteine: `spine`, `stepUp`, `hip` (Absprung bleibt das Modell).
-Umbau 18.11.2026 (Wunsch des Besitzers): **keine Bäume mehr auf der Piste**
-(keine Bauminseln), **lieber wenige grosse, kreative Features** als viele kleine
-(z. B. Kicker auf Gap-Rail, Rail ins Nichts an einer Kante, Cross-Hip),
-**Felsen & Cliffs** (`cliff(...)` in `lines.js`: Felsband mit senkrechter
-Felswand, Landung = Steilhang), Felsen am Pistenrand an Kanten (`edgeRocks`),
-Piste lebendiger (`pisteLife`: Flecken, Ski-Spuren). Bremsen darf ein Feature
-ruhig auch mal.
+Gilt nur für diese Map, nicht für alle. Neu gebaut am 18.11.2026 nach dem Plan
+des Besitzers: **wenige, grosse Features**, drei Spuren (links / Mitte / rechts),
+immer Gefälle, alles flüssig mit Tempo, lange gerade Anfahrten, keine Bäume
+auf der Piste, mittelbreite Piste, **hohe schmale grüne Fichten** (`treeKind:
+'spruce'`). **Genug Abstand** zwischen den Abschnitten (~80–100 m frei),
+**leichte Kurven** dort, aber **nichts in den Kurven**: Anlauf, Feature und
+ganze Landung gerade (`straightLandings`). Formen: Wände kantig bis zum
+Boden (`crispWalls`), Tisch und Landung als ein glatter Hügel (`roundTables`).
+Ablauf: (1) Kicker M | grosse Plattform mit Rail | frei · (2) Step-up auf
+Plattform mit grosser Rail | Kicker L | kleiner Kicker ohne Hügel · (3) drei
+breite Erhöhungen mit verschiedenen Rails · (4) kleiner Kicker | Pop-up auf
+lange Rail bis an die Kante | kleiner Kicker · (5) Kicker M mit langer Tube in
+der Landung · (6) Finale: drei Doppelkicker XL hintereinander.
+„Kicker ohne Hügel“ = Gelände-Kicker (`terrain: true`).
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 

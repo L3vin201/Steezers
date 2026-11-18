@@ -19,5 +19,6 @@ export const PARK_MAP = {
     skyline: { x: 66.5, y: 36, below: true },   // offener Hang rechts oben, Kicker in einer Reihe (Kästchen darunter)
     glasshouse: { x: 55.5, y: 63 },   // Glashalle in der Mitte
     bigair: { x: 47, y: 19 },         // City Air: Schanze auf dem Gerüst oben (Kästchen darüber im Himmel)
+    shapelab: { x: 36, y: 74 },       // Test-Park (nur Test-Link): unten links im Tal
   },
 };

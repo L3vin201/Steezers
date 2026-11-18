@@ -88,10 +88,13 @@ function rawCenter(d) {
  */
 function computeCenter() {
   // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
+  // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
+  // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
   const zones = LINE.features.filter((f) => f.type !== 'bank' && !f.log).map((f) => (f.type === 'kicker'
-    ? [f.lip - f.length - 48 - f.height * 6, f.lip + kickerGap(f) + 10]
+    ? [f.lip - f.length - 48 - f.height * 6, f.lip + Math.max(kickerGap(f) + 10, LINE.straightLandings ? (f.landing || 0) * 1.15 + 8 : 0)]
     : [f.start - 42, f.start + f.length + 8]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
+  if (LINE.straightTo != null) zones.push([-400, LINE.straightTo]);
   zones.sort((a, b) => a[0] - b[0]);
   // Zonen mit kurzer Lücke zusammenlegen: für eine Kurve braucht es Platz
   const GAP = 34;
@@ -102,11 +105,26 @@ function computeCenter() {
     else merged.push([...z]);
   }
   // Jede Zone ist eine Gerade (Sehne der Kurve); der Zielbereich läuft gerade aus
-  const segs = merged.map(([a, b]) => {
+  let segs = merged.map(([a, b]) => {
     const xa = rawCenter(a);
     const xb = b > LINE.finish ? xa : rawCenter(b);
     return { a, b, xa, m: (xb - xa) / (b - a) };
   });
+  if (LINE.zigzag) {
+    // zigzag (Wunsch des Besitzers: sichtbare Kurven): jeder gerade Abschnitt
+    // läuft abwechselnd schräg nach links / rechts (Neigung ±zigzag, bei langen
+    // Abschnitten weniger, damit die Piste nicht weit abdriftet). Dazwischen
+    // biegt die Piste in den freien Stücken sichtbar ab. Erster Abschnitt und
+    // Zielbereich gerade.
+    let prev = null;
+    segs = merged.map(([a, b], k) => {
+      const len = b - a;
+      const m = b > LINE.finish || k === 0 ? 0 : (k % 2 ? 1 : -1) * LINE.zigzag * Math.min(1, 180 / len);
+      const xa = prev ? prev.xa + prev.m * (prev.b - prev.a) + (a - prev.b) * (prev.m + m) / 2 : 0;
+      prev = { a, b, xa, m };
+      return prev;
+    });
+  }
   const lineAt = (sg, d) => sg.xa + sg.m * (d - sg.a);
   // Hermite-Übergang (Lage + Richtung stimmen an beiden Enden)
   const hermite = (d0, x0, m0, d1, x1, m1, d) => {
@@ -174,9 +192,7 @@ function slopeAt(d) {
   // Schanze: langer, steiler Anlauf vom Startturm
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
   // eigene Abschnitte: flacher oder steiler (Drops), weich ein- und auslaufend
-  // [von, bis, Gefälle, Übergang, Übergang am Ende (optional)]: z. B. kurz an
-  // einer Cliff-Kante, lang auslaufend unten (wie die Landung eines Gelände-Kickers)
-  for (const [a, b, sl, e = 10, e2 = e] of LINE.steeps || []) s = mix(s, sl, win(d, a, b, e, e2));
+  for (const [a, b, sl, e = 10] of LINE.steeps || []) s = mix(s, sl, win(d, a, b, e, e));
 
   for (const f of LINE.features) {
     if (f.type === 'kicker') {
@@ -195,9 +211,12 @@ function slopeAt(d) {
         // Schanze: steile Landung, die über eine lange Strecke weich in den
         // Auslauf übergeht (bei hohem Tempo kein Knick)
         s = mix(s, f.landSlope, win(d, f.lip + 2.5, f.lip + f.landing * 0.45, 2.5, f.landing * 0.55));
-      } else {
+      } else if (!f.stepUp) {
         s = mix(s, 0.5, win(d, f.lip + 2.5, f.lip + f.landing, 2.5, 14));
       }
+      // Step-up: man landet auf der Plattform – kein steiler Hang dahinter
+      // (sonst steht die Plattform am Ende hoch über dem Hang und braucht
+      // eine riesige Landung; Wunsch des Besitzers)
     } else if (!f.keepSlope) {
       // Jibs: Gelände darum herum ruhig (ausser keepSlope: z. B. Tube in einer Landung)
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
@@ -277,8 +296,12 @@ export function setLine(def) {
     street: def.street || null, contest: def.contest || null, festival: def.festival || null,
     treeDensity: def.treeDensity ?? 1, treeNear: def.treeNear ?? null, hall: def.hall || null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
-    pisteLife: !!def.pisteLife,
-    edgeRocks: !!def.edgeRocks,   // Felsen am Pistenrand an den Geländekanten   // Piste lebendiger: helle/kühle Flecken und Ski-Spuren (Timberline)
+    crisp: !!def.crispWalls,
+    roundTables: !!def.roundTables,
+    straightTo: def.straightTo ?? null,
+    straightLandings: !!def.straightLandings,
+    zigzag: def.zigzag || 0,   // sichtbare Kurven: gerade Abschnitte abwechselnd schräg (Neigung)   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
+    treeKind: def.treeKind || null,       // 'spruce': hohe, schmale grüne Fichten (Timberline)   // Tisch + Landung als ein glatter Hügel (zuerst im Shape Lab)   // Wände von Hügeln/Erhöhungen bis zum Boden kantig (zuerst im Shape Lab)
     treeScale: def.treeScale || 1,   // längere Map (stretchLine): gleich dichter Wald, also mehr Bäume
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
@@ -317,6 +340,10 @@ const SIDE_SLOPE = 0.6;    // Seitenwände: horizontal pro Meter Höhe (steil ge
 // Flanken; neben dem Kicker fällt die Front des Hügels steil zur Anfahrt ab.
 const MOUND_SLOPE = 1.5;   // Flanken von Tisch und Landung (horizontal pro m) – weich, wie geshapt
 const KICKER_HILL_SLOPE = 0.35; // Kicker-Hügel: steile, kantige Seitenwände (Wunsch des Besitzers), kein langer Auslauf
+// crispWalls (Wunsch des Besitzers): Wände bis ganz unten kantig – fast senkrecht,
+// kleine scharfe Kante oben, unten kein Fuss (statt runder Schulter und Auslauf)
+const CRISP_SLOPE = 0.1;   // Wand: horizontal pro m Höhe
+const wallSlope = (s0) => (LINE.crisp ? CRISP_SLOPE : s0);
 const kickerApron = () => 0.1; // Tisch so breit wie die Rampe (neben der Rampe nichts)
 const KICKER_FLANK = 0.12; // Wände des Absprungs und des Tisches: fast senkrecht, kantig (horizontal pro m)
 
@@ -393,8 +420,11 @@ function deckTop(f, u, d) {
   else if (d <= d1) t = f.height + kick;
 
   else t = f.height - (d - d1) * f.height / deckBack(f);   // steile Kante hinten
-  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2);
-  return t - side / (f.sharp ? PAD_WALL : MOUND_SLOPE);
+  // crisp: das grobe sichtbare Gelände bleibt innerhalb der Wände (sonst zieht
+  // das ~1-m-Raster einen schrägen Auslauf nach aussen)
+  const inset = LINE.crisp && f.sharp && TERRAIN_VIS ? 0.8 : 0;
+  const side = Math.max(0, Math.abs(u - f.x) - f.width / 2 + inset);
+  return t - side / (f.sharp ? wallSlope(PAD_WALL) : MOUND_SLOPE) - (inset ? 0.08 : 0);
 }
 
 /**
@@ -453,11 +483,11 @@ function featureHeight(x, d, base) {
       c += lift;
       // Seitenwand genau wie das sichtbare Modell (scharfe Kante, dann Flanke)
       const hr = Math.max(0, c - base);
-      const out = Math.max(hr * KICKER_HILL_SLOPE, 0.06);
+      const out = Math.max(hr * wallSlope(KICKER_HILL_SLOPE), 0.06);
       // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
       // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
       const inset = TERRAIN_VIS ? 0.8 : 0;
-      const side = c - edgeDrop(SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
+      const side = c - edgeDrop(LINE.crisp ? CRISP_EDGE : SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
@@ -651,7 +681,7 @@ export function snowBumpTexture() {
  * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
  * Rillen/Glitzern entstehen im Shader aus der Weltposition.
  */
-export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true, life = false } = {}) {
+export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: corduroy || shaped ? 0.5 : 0.62,   // gepresster Schnee glänzt in der Sonne, nicht nass
@@ -661,7 +691,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
     bumpScale: 0.9,
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
-  mat.customProgramCacheKey = () => (corduroy ? (life ? 'snow-corduroy-life' : 'snow-corduroy') : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
+  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
   // Rillen-Relief: auf der präparierten Piste und – genau gleich – auf
   // gebautem Schnee (Kicker, Hügel, Rampen), sofern die Line Rillen hat
   const cord = corduroy || (shaped && ridges);
@@ -689,27 +719,6 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float laneV = fract(sin(lane * 91.7) * 4375.85);
           float lp = fract(vPisteU / 4.8);
           diffuseColor.rgb *= 1.0 - piste * (0.025 * laneV - 0.012);
-          ${life ? `
-          // lebendige Piste (Wunsch des Besitzers): grosse, weiche Flecken –
-          // frischer heller Schnee und kühlere, vom Wind gepresste Stellen –
-          // und geschwungene Ski-Spuren von früheren Fahrern
-          float big = 0.5 * sin(w.x * 0.045 + w.z * 0.031) + 0.5 * sin(w.z * 0.017 - w.x * 0.07 + 1.7);
-          float cool = smoothstep(0.25, 0.85, 0.5 * sin(w.z * 0.052 + w.x * 0.11 + 0.4) + 0.5 * sin(w.z * 0.023 - 2.1));
-          diffuseColor.rgb *= 1.0 + piste * big * 0.04;
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.9, 0.95, 1.04), piste * cool * 0.55);
-          float tracks = 0.0;
-          for (int i = 0; i < 6; i++) {
-            float fi = float(i);
-            // jede Spur gibt es nur stückweise (mal da, mal nicht)
-            float seg = floor((w.z + fi * 23.0) / 41.0);
-            float on = step(0.4, fract(sin(seg * 12.9 + fi * 78.2) * 43758.5));
-            float u0 = (fi - 2.5) * 4.1 + 1.6 * sin(fi * 7.1);
-            float u = u0 + 2.4 * sin(w.z * 0.085 + fi * 2.3) + 0.7 * sin(w.z * 0.21 + fi);
-            float dist = min(abs(vPisteU - u), abs(vPisteU - u - 0.2));
-            tracks = max(tracks, on * (1.0 - smoothstep(0.025, 0.07, dist)));
-          }
-          diffuseColor.rgb *= 1.0 - piste * tracks * 0.1;
-          ` : ''}
           ` : ''}
           ${shaped ? `
           // gebauter Schnee: feine Rillen der Pistenmaschine (längs der Fahrt),
@@ -1112,7 +1121,7 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   return {
-    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, life: LINE.pisteLife })),   // corduroy: false = ohne Rillen
+    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
@@ -1314,6 +1323,7 @@ function buildTerrain(mats) {
 
 // Profil der Seitenwände gebauter Features: [nach aussen (× spread), nach unten (× Höhe)]
 const SHARP_EDGE = [[0, 0], [0.15, 0.012], [0.3, 0.05], [0.55, 0.3], [0.8, 0.6], [1, 0.88], [1.4, 1.0], [2.2, 1.04]];
+const CRISP_EDGE = [[0, 0], [0.12, 0.03], [0.3, 0.16], [1, 1.0], [1.5, 1.02]];
 const SOFT_EDGE = [[0, 0], [0.05, 0.015], [0.14, 0.06], [0.28, 0.16], [0.5, 0.36], [0.78, 0.66], [1.02, 0.88], [1.28, 0.98], [1.6, 1.03]];
 /** Höhe der Seitenwand: wie viel (Anteil der Höhe) ist man out × spread neben der Kante gefallen */
 function edgeDrop(P, x) {
@@ -1328,7 +1338,7 @@ function edgeDrop(P, x) {
   return 2;
 }
 
-function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false }) {
+function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false, crisp = false }) {
   // x: fester Wert oder Funktion von d (folgt der Pistenmitte)
   const xAt = typeof x === 'function' ? x : () => x;
   const slices = [];
@@ -1384,10 +1394,10 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
       // eine kleine Rundung in den Boden
       // runde Schulter, flachere Flanke, langer weicher Fuss ins Gelände
       // sharp: kantig geschnitten (Park-Kicker) – schmale Kante oben, gerade Wand, kurzer Fuss
-      const P = sharp ? SHARP_EDGE : SOFT_EDGE;
+      const P = crisp ? CRISP_EDGE : sharp ? SHARP_EDGE : SOFT_EDGE;
       const at = (sl, side, k) => {
         const h = sl.top - sl.bottom;
-        const out = Math.max(sl.spread, sharp ? 0.06 : 0.25);
+        const out = Math.max(sl.spread, crisp ? 0.03 : sharp ? 0.06 : 0.25);
         return side < 0
           ? [sl.xl - P[k][0] * out, sl.top - P[k][1] * h, sl.z]
           : [sl.xr + P[k][0] * out, sl.top - P[k][1] * h, sl.z];
@@ -1521,6 +1531,8 @@ function buildKicker(f, mats) {
  * Das Modell ist auch die feste Fläche für die Physik.
  */
 const KICKER_RAMP_WIDE = 1.4;   // Absprung etwas breiter (der Hügel bleibt gleich breit, Platz daneben bleibt)
+// pro Kicker noch breiter: f.rampWide (z. B. 1.3) – nur Breite, Form bleibt (erlaubt laut Besitzer)
+const rampWide = (f) => KICKER_RAMP_WIDE * (f.rampWide || 1);
 const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung steht ganz darauf
 const KICKER_TABLE_K = 1.3;   // Tischlänge (Faktor): länger = man landet weiter oben in der Landung
 const TABLE_ROUND = 0.4;      // hinterer Anteil des Tisches, der sich rund zur Landung neigt
@@ -1598,6 +1610,24 @@ function kickerHill(f, d) {
   const dT = f.lip + Math.max(f.hip ? 0 : kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K * (f.hip ? 0.55 : 1));
   // hinterer Teil des Tisches leicht rund (Wölbung), damit er ohne Knick in
   // die Landung übergeht: flach bis r0, dann sanft bis zur Neigung TABLE_EDGE
+  if (LINE.roundTables) {
+    // Wunsch des Besitzers: Tisch und Landung als EIN glatter Hügel – hinter der
+    // Kante steigt der Tisch leicht an (Kuppe), dann wird es stetig steiler bis
+    // zur Landeneigung, ohne Knick. Neigung s(k) = -RISE + (land + RISE)·(k/K)³
+    // (k = Abstand zur Kante), Höhe = Integral davon; danach gerade Landung.
+    // Hoch 3: lange fast eben, die Rundung liegt hinten – die Landung bleibt
+    // ungefähr dort, wo sie mit dem flachen Tisch war.
+    const RISE = 0.08;
+    const kn = f.knuckle || Math.max(KNUCKLE, 1.5 + f.height * 0.9);
+    const sl = Math.max(0, baseHeight(dT) - baseHeight(dT + 1));
+    const land = Math.max(0.52, sl + 0.34);
+    const K = (dT - f.lip) + kn;
+    const k = d - f.lip;
+    const y = k <= K
+      ? yT + RISE * k - (land + RISE) * (k ** 4) / (4 * K ** 3)
+      : yT + RISE * K - (land + RISE) * K / 4 - land * (k - K);
+    return y > baseHeight(d) ? y : -Infinity;
+  }
   const r0 = f.lip + (dT - f.lip) * (1 - TABLE_ROUND);
   const rl = Math.max(0.1, dT - r0);
   if (d <= r0) return yT;
@@ -1677,7 +1707,7 @@ export function kickerLandEnd(f) {
 /** halbe Breite des Hügels: nur etwas breiter als der Absprung (der steht ganz darauf) */
 function kickerHillHalf(f) {
   const K = KICKER_MOUND;
-  const rampHalf = K.rampHalf * kickerRampScale(f) * KICKER_RAMP_WIDE;   // Absprung, wie gebaut
+  const rampHalf = K.rampHalf * kickerRampScale(f) * rampWide(f);   // Absprung, wie gebaut
   return rampHalf * 1.5 + 1.8;   // etwas breiter (Wunsch des Besitzers), Wände bleiben steil
 }
 
@@ -1729,7 +1759,7 @@ function kickerMound(f, mats, colliders) {
       const z = SP.getZ(i + k);
       // flaches Stück an der Kante weg, Rampe länger (flachere Kante)
       const d = z < K.lipFrontZ ? f.lip : f.lip + (K.lipFrontZ - z) * sc * KICKER_RAMP_STRETCH;
-      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc * KICKER_RAMP_WIDE;
+      const x = centerX(d) + f.x + (SP.getX(i + k) - K.cx) * sc * rampWide(f);
       const y = kickerHillY(f, d) + (SP.getY(i + k) - K.y0) * sc - 0.03;   // steht ganz auf dem Hügel
       pos.push(x, y, -d);
     }
@@ -1824,8 +1854,9 @@ function kickerMound(f, mats, colliders) {
       return c === -Infinity ? 0 : Math.max(0, c - baseHeight(d)) + 0.01;
     },
     colorFn: () => FEATURE_SNOW,
-    sideSlope: KICKER_HILL_SLOPE,
+    sideSlope: wallSlope(KICKER_HILL_SLOPE),
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
+    crisp: LINE.crisp,
   }), mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
@@ -1907,13 +1938,13 @@ function buildDeck(f, mats) {
     profileFn: (t) => Math.max(0, deckTop(f, f.x, d0 + t * L)) + 0.04,
     colorFn: () => FEATURE_SNOW,
     // sharp: gekantete Erhöhung (steile Wände, scharfe Kante oben)
-    sideSlope: f.sharp ? PAD_WALL : MOUND_SLOPE,
+    sideSlope: f.sharp ? wallSlope(PAD_WALL) : MOUND_SLOPE,
     sharp: !!f.sharp,
+    crisp: LINE.crisp && !!f.sharp,
   }), mats.shaped);
   deck.castShadow = true;
   deck.receiveShadow = true;
   group.add(deck);
-  if (f.cliff) group.add(cliffRocks(f));
   // Absprung-Kante: blaue Shaper-Linie wie bei den Kickern
   // (über der Schneefläche der Erhöhung, die selbst 4 cm über dem Gelände liegt – sonst verschwindet die Linie aus der Nähe)
   if (f.kick) {
@@ -1965,60 +1996,6 @@ function buildDeck(f, mats) {
     group.add(fence);
   }
   return { group, colliders: [] };
-}
-
-/**
- * Cliff (deck mit cliff: true): senkrechte Felswand hinten und an den Seiten,
- * aus verschneiten Felsblöcken (eine InstancedMesh pro Cliff). Nur Optik –
- * die Physik ist die Erhöhung selbst (deckTop).
- */
-let CLIFF_ROCK = null;
-function cliffRocks(f) {
-  if (!CLIFF_ROCK) {
-    CLIFF_ROCK = {
-      geo: new THREE.DodecahedronGeometry(1, 0),
-      mat: new THREE.MeshStandardMaterial({ color: 0x5b5f61, roughness: 0.95, flatShading: true }),
-    };
-  }
-  const r = rng(Math.round(f.start * 13 + f.x * 7) + 5);
-  const list = [];
-  const d1 = f.start + f.length;
-  const H = f.height;
-  const put = (d, v, y, s, sy) => list.push([centerX(d) + f.x + v, y, -d, s, sy]);
-  // Wand hinten: zwei Reihen Blöcke, Oberkante knapp unter der Schneekante
-  for (let v = -f.width / 2 + 0.4; v <= f.width / 2 - 0.3; v += 0.9 + r() * 0.5) {
-    const top = baseHeight(d1) + H;
-    const s1 = H * (0.3 + r() * 0.12);
-    put(d1 + H * 0.12 + r() * 0.25, v, top - s1 * 0.75 - 0.08, s1, 0.75);
-    const s2 = H * (0.28 + r() * 0.12);
-    put(d1 + H * 0.22 + r() * 0.3, v + 0.4, baseHeight(d1 + H * 0.25) + s2 * 0.3, s2, 0.8);
-  }
-  // Seitenwände: so hoch wie die Erhöhung an der Stelle
-  const d0 = f.start - (f.ramp || DECK_RAMP);
-  for (const sx of [-1, 1]) {
-    for (let d = d0 + (d1 - d0) * 0.35; d <= d1; d += 0.9 + r() * 0.5) {
-      const t = deckTop(f, f.x, d);
-      if (t < 0.9) continue;
-      // zwei Reihen in der Wand (Wand: oben bündig, unten PAD_WALL weiter aussen)
-      for (const k of [0.68, 0.28]) {
-        const s = Math.min(1.0, t * (0.26 + r() * 0.1));
-        const y = Math.min(baseHeight(d) + t * k, baseHeight(d) + t - s * 0.7 - 0.06);
-        put(d + (r() - 0.5) * 0.4, sx * (f.width / 2 + t * PAD_WALL * (1 - k) + s * 0.1), y, s, 0.85);
-      }
-    }
-  }
-  const mesh = new THREE.InstancedMesh(CLIFF_ROCK.geo, CLIFF_ROCK.mat, list.length);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  list.forEach(([x, y, z, s, sy], i) => {
-    q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
-    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * (0.9 + r() * 0.3), s * sy, s * (0.8 + r() * 0.3)));
-    mesh.setMatrixAt(i, m);
-  });
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 /**
@@ -2542,6 +2519,13 @@ function canvasTexture(w, h, draw) {
  * Ein dunkler Kern füllt die Mitte, damit der Baum von weitem dicht wirkt.
  * Drei Varianten (schlank, voll, stark verschneit).
  */
+// Hohe, schmale Fichten (Timberline, Wunsch des Besitzers: grüne Waldbäume, nicht breit, aber hoch)
+export const SPRUCE_VARIANTS = [
+  { seed: 211, tiers: 17, rad: 1.15, step: 0.6, spike: 1.15, snow: 0 },   // schlanke Fichte
+  { seed: 233, tiers: 15, rad: 1.3, step: 0.62, spike: 1.0, snow: 0 },    // etwas vollere Fichte
+  { seed: 257, tiers: 16, rad: 1.2, step: 0.6, spike: 1.05, snow: 1 },    // leicht verschneit
+];
+
 export const TREE_VARIANTS = [
   { seed: 77, tiers: 12, rad: 1.6, step: 0.56, spike: 1.0, snow: 0 },   // schlanke Fichte
   { seed: 91, tiers: 10, rad: 2.05, step: 0.62, spike: 0.8, snow: 0 },  // volle Tanne
@@ -2748,9 +2732,11 @@ function buildTrees(mats, max, lift) {
   // auf den Hügeln neben der Piste. Bei 'trees' mehr und näher, bei 'open'
   // nur wenige. Lift-Schneise, Start und Zielbereich bleiben frei.
   // Wald (Timberline): kahle Laubbäume statt Tannen (Wunsch des Besitzers)
-  const decid = LINE.sides === 'forest';
-  const VARS = decid ? DECID_VARIANTS : TREE_VARIANTS;
-  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : TREE_VARIANTS.map((v) => treeGeometry(v));
+  // treeKind 'spruce': hohe, schmale Fichten statt kahler Laubbäume (Timberline neu)
+  const spruce = LINE.treeKind === 'spruce';
+  const decid = LINE.sides === 'forest' && !spruce;
+  const VARS = decid ? DECID_VARIANTS : spruce ? SPRUCE_VARIANTS : TREE_VARIANTS;
+  const geos = decid ? DECID_VARIANTS.map((v) => decidGeometry(v)) : VARS.map((v) => treeGeometry(v));
   const geo = geos[0];
   const variant = new Uint8Array(max);
   const tier = new Float32Array(max);   // Reihenfolge bei weniger Bäumen (Qualität): kleiner = wichtiger
@@ -2790,14 +2776,16 @@ function buildTrees(mats, max, lift) {
     tier[i] = t + r() * (t >= 2 && t < 3 ? 0.08 : 0.999);   // Wald: nach Abstand zur Piste, kaum gemischt
     p.set(x, heightAt(x, d) - 0.15, -d);
     q.setFromAxisAngle(up, r() * Math.PI * 2);
-    s.set(sc, sc * (0.85 + r() * 0.4), sc);
+    // Fichten: schmal und hoch
+    if (spruce) s.set(sc * 0.85, sc * (1.2 + r() * 0.45), sc * 0.85);
+    else s.set(sc, sc * (0.85 + r() * 0.4), sc);
     mesh.setMatrixAt(i, m.compose(p, q, s));
     // leicht unterschiedliches Grün je Baum (kühler/wärmer, heller/dunkler)
     tint.setRGB(0.95 + r() * 0.1, 1, 0.92 + r() * 0.12).multiplyScalar(0.86 + r() * 0.24);
     mesh.setColorAt(i, tint);
     // hoch oben eher verschneite Bäume, unten mehr volle Tannen
     const rise = heightAt(x, d) - baseHeight(d);
-    variant[i] = r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;
+    variant[i] = spruce ? (r() < 0.12 + rise / 120 ? 2 : r() < 0.55 ? 0 : 1) : r() < 0.25 + rise / 60 ? 2 : r() < 0.55 ? 0 : 1;   // Fichten: meist grün
     i++;
   };
   // Bauminseln auf der Strecke (man fährt links oder rechts vorbei)
@@ -3020,20 +3008,8 @@ function buildPoles(lift) {
 function buildRocks(lift) {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({ color: 0x3b3f3d, roughness: 0.95, flatShading: true });
-  // Geländekanten (Gelände-Kicker, Cliffs, steile Steilstücke): dort liegen
-  // Felsblöcke am Pistenrand – die Kante wirkt natürlich und ist gut zu sehen
-  const edges = [];
-  if (LINE.edgeRocks) {
-    for (const f of LINE.features) {
-      if (f.type === 'kicker' && f.terrain) edges.push(f.lip);
-      if (f.cliff) edges.push(f.start + f.length);
-    }
-    for (const [a, , sl] of LINE.steeps || []) if (sl >= 0.5 && a > 100) edges.push(a);
-  }
-  const uniq = [...new Set(edges.map((d) => Math.round(d)))];
-  const EDGE_N = 9;
-  const COUNT = 70;   // zufällige Felsen an den Hängen
-  const mesh = new THREE.InstancedMesh(geo, mat, COUNT + uniq.length * EDGE_N * 2);
+  const COUNT = 70;
+  const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
   const r = rng(777);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -3052,24 +3028,6 @@ function buildRocks(lift) {
     q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
     sc.set(size * (0.8 + r() * 0.6), size * (0.5 + r() * 0.4), size * (0.8 + r() * 0.6));
     mesh.setMatrixAt(placed++, m.compose(p, q, sc));
-  }
-  const re = rng(4242);
-  for (const lip of uniq) {
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < EDGE_N; k++) {
-        const d = lip - 3 + re() * 14;
-        const half = halfAt(d);
-        const u = side * (half + 0.8 + re() * 6 + k * 0.5);
-        const x = centerX(d) + u;
-        if (lift && lift.near(x, d, 6)) continue;
-        // gross an der Kante, kleiner weiter weg
-        const size = (k < 3 ? 1.6 : 0.7) + re() * (k < 3 ? 1.6 : 1.2);
-        p.set(x, heightAt(x, d) - size * 0.45, -d);
-        q.setFromEuler(e.set(re() * 3, re() * 3, re() * 3));
-        sc.set(size * (0.9 + re() * 0.6), size * (0.55 + re() * 0.35), size * (0.8 + re() * 0.6));
-        mesh.setMatrixAt(placed++, m.compose(p, q, sc));
-      }
-    }
   }
   mesh.count = placed;
   mesh.castShadow = true;
