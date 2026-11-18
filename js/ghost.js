@@ -377,7 +377,7 @@ class Ghost {
       o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     });
     this._mats = [...seen.values()];
-    this.tag = nameTag(`BEST · ${fmt(this.data.head.score)}`);
+    this.tag = nameTag(fmt(this.data.head.score), 'Your best');
     rig.root.add(this.tag);
     rig.root.visible = false;
     this.rig = rig;
