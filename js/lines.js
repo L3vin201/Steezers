@@ -439,6 +439,43 @@ export const LINES = [
       kicker('k1', '01', 'Big Air Kicker', 'TITAN', 275, 0),
     ],
   },
+  {
+    // Test-Park (nur Test-Link): neue Formen ausprobieren, bevor sie in eine
+    // echte Map kommen (Wunsch des Besitzers: alles sauber gekantet, breite
+    // Tische, lange gerade Anfahrten). Kicker-Form bleibt, nur breiter.
+    id: 'shapelab',
+    testOnly: true,
+    num: '05',
+    name: 'Shape Lab',
+    mood: 'day',
+    style: 'Test park',
+    level: 'Medium',
+    alt: 2200,
+    desc: 'Test park for new shapes: wide, clean tables and long, straight run-ins. Left and right side by side to compare.',
+    width: 30,
+    slope: 0.22,
+    curve: [],          // ganz gerade: lange, gerade Anfahrten
+    sides: 'open',
+    lift: -1,
+    finish: 600,
+    end: 660,
+    steeps: [[6, 16, 0.08, 4], [20, 50, 0.35, 8]],
+    features: [
+      // 1 Vergleich: links Standard-Tisch, rechts breiter Tisch (gleicher Kicker M)
+      kicker('k1', '01', 'Kicker M · standard', 'M', 130, -7.5),
+      kicker('k2', '02', 'Kicker M · wide table', 'M', 130, 7.5, { hillWiden: 3 }),
+      // 2 Twin-Kicker L auf einem gemeinsamen, breiten Tisch
+      kicker('k3', '03', 'Twin L', 'L', 260, -7, { hillX: 0, hillWiden: 7 }),
+      kicker('k4', '04', 'Twin L', 'L', 260, 7, { noHill: true }),
+      // 3 grosser Kicker XL mit extra breitem Tisch
+      kicker('k5', '05', 'Kicker XL · wide table', 'XL', 390, 0, { hillWiden: 5 }),
+      // 4 Erhöhungen mit Rail, sauber gekantet: links schmal (wie heute), rechts breit
+      deck('p1', 480, 30, -7.5, { height: 1.6, width: 4.6, sharp: true, noFence: true, ramp: 14, backLand: true }),
+      rail('r1', '06', 'Platform Rail · narrow', 484.5, 22, -7.5, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
+      deck('p2', 480, 30, 7.5, { height: 1.6, width: 9, sharp: true, noFence: true, ramp: 14, backLand: true }),
+      rail('r2', '07', 'Platform Rail · wide', 484.5, 22, 7.5, { ...MEGA_FAT, padH: 1.6, profile: [[0, 2.5], [1, 2.5]] }),
+    ],
+  },
 ];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
