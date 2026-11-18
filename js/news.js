@@ -50,7 +50,9 @@ export const UPDATES = [
     changed: [
       'Your rider moves looser: arms and body swing with every turn, landing and jump',
       'Freestyle stance instead of a racing tuck',
-      'Relaxed arms in the air – they swing with your spins',
+      'Cleaner air: arms stay close to your body and swing with your spins',
+      'Clean layout flips: long body, straight legs',
+      'Smoother movement in the air, no more twitching',
       'Cleaner rails: no more pull onto the rail, no bump at the end',
       'New look for all popups',
     ],
