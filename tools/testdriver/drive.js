@@ -255,7 +255,15 @@ const SCENES = {
   trickk: {
     start: { d: +(process.env.KD || 943), speed: +(process.env.KS || 17), lane: +(process.env.KL || 10) },
     seq: [[+(process.env.AT || 2.5), C()], [0.1, C()], [+(process.env.TD || 1.0), C({ steer: +(process.env.TS || 0), pitch: +(process.env.TP || 0) })], [3, C()]],
-    shots: [],
+    // SHOTS=Zeiten (s), CAMS=Kameras (z. B. side,f34)
+    shots: (process.env.SHOTS || '').split(',').filter(Boolean).flatMap((t) => (process.env.CAMS || 'side').split(',').map((c) => [+t, c])),
+  },
+  // Luft-Style ohne Eingabe: aus H m Höhe fallen lassen, Haltung in der Luft aus vier Richtungen
+  airstyle: {
+    // TS/TP = steer/pitch ab 0.1 s während TD Sekunden (Flip: TP=-1), SHOTS/CAMS wie trickk
+    start: { d: 300, speed: 11, lane: 10, drop: { h: +(process.env.H || 8) } },
+    seq: [[0.1, C()], [+(process.env.TD || 0), C({ steer: +(process.env.TS || 0), pitch: +(process.env.TP || 0) })], [2.4, C()]],
+    shots: (process.env.SHOTS || '0.3,0.7,1.0').split(',').filter(Boolean).flatMap((t) => (process.env.CAMS || 'f34,side,back,front').split(',').map((c) => [+t, c])),
   },
   // Spin-Style: 360 ohne Grab (Kopf, Ski, Arme in der Drehung), dann Landung vorbereiten
   spinstyle: {
