@@ -3607,6 +3607,7 @@ export class Player {
 
   _pop(n) {
     this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
+    this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
     const strength = T.popBase + T.popCharge * this.charge;
     this._tmp.copy(n).lerp(UP, 0.4).normalize();
@@ -3682,7 +3683,10 @@ export class Player {
     (this._airUp || (this._airUp = new THREE.Vector3())).copy(this._smoothUp);
     this._load = 0;
     // Eindreh-Winkel in die Luft mitnehmen (sonst springt der Körper beim Pop zurück)
-    this.visYaw += -(this._wind || 0) * ease(Math.max(this.charge, this._lastPopCharge || 0)) * 0.22;
+    // (genau der gerade sichtbare Anteil – kein Sprung)
+    this.visYaw += this._windVis || 0;
+    this._windVis = 0;
+    this._popPend = false;
     // Pop aus dem Ausholen: Arme schwingen in die Drehrichtung
     const w = this._wind || 0;
     if (Math.abs(w) > 0.2) {
@@ -3949,6 +3953,7 @@ export class Player {
   }
 
   _land(h, n) {
+    this._popPend = false;
     const T = TUNING;
     this.pos.y = h;
 
@@ -4831,9 +4836,14 @@ export class Player {
     if (this._brakeSide) this._lastBrakeSide = this._brakeSide;
     const skidYaw = this.braking * 1.15 * (this._brakeSide || this._lastBrakeSide || 1);
     // Eindrehen beim Laden: Hüfte und Ski drehen schon etwas in die Drehrichtung
-    const windYaw = this.state === 'ground' ? -(this._wind || 0) * ease(this.charge) * 0.22 : 0;
+    // nach dem Pop (Ladung schon 0) bis zum Abheben weiter eingedreht bleiben
+    const windYaw = this.state === 'ground' ? -(this._wind || 0) * ease(Math.max(this.charge, this._popPend ? this._lastPopCharge || 0 : 0)) * 0.22 : 0;
     const butterYaw = this.state === 'ground' && this.butter ? this.butter.yaw : 0;
-    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + skidYaw + windYaw + butterYaw + (onRail ? this.railOrient : 0);
+    // Quer-Stellen (Bremsen) und Eindrehen (Pop laden) weich ein- und ausblenden:
+    // beim Pop fiel das Eindrehen sonst in einem Bild auf 0 (Ruck beim Spin-Absprung)
+    this._skidVis = damp(this._skidVis ?? 0, skidYaw, 11, dt);
+    this._windVis = damp(this._windVis ?? 0, windYaw, 14, dt);
+    const yaw = this.heading + (this.switch ? Math.PI : 0) + this.spin + this.visYaw + this._skidVis + this._windVis + butterYaw + (onRail ? this.railOrient : 0);
 
     // Snowboard: am Boden (oder auf der Rail) liegt das Board auf – siehe placeBoard
     rig.boardGround = this.state === 'ground' || (this.state === 'rail' && !(this.railHopY > 0));
@@ -4846,7 +4856,10 @@ export class Player {
     q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
     // angezeigte Kurvenlage (geglättet, in der Luft gegen 0) – springt bei der Landung nie
     this._visLean = damp(this._visLean ?? 0, this.state === 'ground' ? this.lean * (this.switch ? -1 : 1) : 0, 9, dt);
-    if (this.state === 'ground') {
+    // in der Luft klingt die Kurvenlage weich aus (vorher fiel sie beim Abheben
+    // in einem Bild weg: Ruck von über 20° beim Absprung aus einer Kurve)
+    const leanAir = (this.state === 'air' || this.state === 'rail') && Math.abs(this._visLean) > 1e-3;
+    if (this.state === 'ground' || leanAir) {
       // Kurvenlage: um die Füsse kippen (nicht um die Hüfte), damit die Ski
       // in der Spur bleiben und der Körper sich nach innen legt
       this._tmp.set(0, -PIVOT_Y, 0).applyQuaternion(q);
@@ -4858,7 +4871,7 @@ export class Player {
       // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
       // Skiende kippen statt um die Hüfte – sonst bohrt sich der Ski in den Schnee
       const vp = Math.abs(this.visPitch);
-      if (vp > 0.005) rig.pivot.position.addScaledVector(this._smoothUp, PIVOT_Y * (1 - Math.cos(vp)) + 0.88 * Math.sin(vp));
+      if (vp > 0.005 && !leanAir) rig.pivot.position.addScaledVector(this._smoothUp, PIVOT_Y * (1 - Math.cos(vp)) + 0.88 * Math.sin(vp));
 
     }
     if (onRail) {
@@ -6016,9 +6029,12 @@ export class Player {
     // (Landung: Arme sacken nach; Schwung: Arme pendeln aus der Kurve;
     // Bremsen: Oberkörper kippt vor). Nur Darstellung, Physik unverändert.
     if (loose && dt > 0) {
+      // Tempo-Sprünge (Absprung, Landung) über ein paar Bilder verteilen: gleich
+      // viel Schwung in den Armen, aber kein Ruck in einem einzigen Bild
       const pv = this._inVel || (this._inVel = this.vel.clone());
-      const dvx = this.vel.x - pv.x, dvy = this.vel.y - pv.y, dvz = this.vel.z - pv.z;
-      pv.copy(this.vel);
+      const fk = 1 - Math.exp(-14 * dt);
+      const dvx = (this.vel.x - pv.x) * fk, dvy = (this.vel.y - pv.y) * fk, dvz = (this.vel.z - pv.z) * fk;
+      pv.x += dvx; pv.y += dvy; pv.z += dvz;
       const hs = Math.sin(this.heading || 0), hc = Math.cos(this.heading || 0);
       const dir = this.switch ? -1 : 1;
       const cl = (x) => THREE.MathUtils.clamp(x, -4, 4);
