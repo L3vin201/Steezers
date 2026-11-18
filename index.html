@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261204v"></script>
+  <script src="js/domain.js?v=20261205a"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,10 +80,10 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261204v">
-  <link rel="stylesheet" href="css/hud.css?v=20261204v">
-  <link rel="stylesheet" href="css/theme.css?v=20261204v">
-  <link rel="stylesheet" href="css/modern.css?v=20261204v">
+  <link rel="stylesheet" href="css/menu.css?v=20261205a">
+  <link rel="stylesheet" href="css/hud.css?v=20261205a">
+  <link rel="stylesheet" href="css/theme.css?v=20261205a">
+  <link rel="stylesheet" href="css/modern.css?v=20261205a">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -165,7 +165,8 @@
         <span class="crew-btn__on mono" id="crew-on" hidden></span>
         <span class="crew-btn__req mono" id="crew-req" hidden></span>
       </button>
-      <aside class="crew-panel" id="crew-panel" aria-label="Friends" hidden>
+      <div class="crew-scrim" id="crew-scrim" hidden></div>
+      <aside class="crew-panel" id="crew-panel" role="dialog" aria-modal="true" aria-label="Friends" hidden>
         <header class="crew-panel__head">
           <h3 class="crew-panel__title">Friends</h3>
           <span class="crew-panel__count mono" id="fr-count"></span>
@@ -945,6 +946,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261204v"></script>
+  <script type="module" src="js/main.js?v=20261205a"></script>
 </body>
 </html>
