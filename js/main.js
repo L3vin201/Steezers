@@ -367,7 +367,8 @@ async function boot() {
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
       auth.track(party.isCrew ? 'party_ride' : 'run_start');
-      if (lineId) selectLine(lineId, true);
+      // Park beim ersten Drop in bauen (beim Seitenstart nur aufgeschoben)
+      selectLine(lineId || shownDef.id, true);
       mode = 'game';
       setMenuLook(false);
       frameCamera();
@@ -504,7 +505,9 @@ async function boot() {
   setLine(shownDef);
   // Rail-Modell (Stützen, Endkappen) vor dem Park laden; ohne Modell: gebaute Ständer
   await loadRailModel().catch((err) => console.warn('Rail model not loaded, using fallback', err));
-  const park = buildPark(scene, quality());
+  // Mit Menü-Dorf ist der Park im Menü nicht zu sehen: erst beim Drop in bauen
+  const deferPark = !new URLSearchParams(location.search).has('cam');
+  const park = buildPark(scene, quality(), { defer: deferPark });
   const snow = new Snow(scene, QUALITY.high.snow);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
@@ -698,7 +701,7 @@ async function boot() {
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
-    if (def === shownDef) return;
+    if (def === shownDef && park.root) return;
     // Im Menü steht das Dorf vor dem Park: den Park erst beim Losfahren bauen
     // (hinter dem Ladebildschirm). Vorher wurde er bei jedem Seitenwechsel
     // gebaut und vorgewärmt – das liess schwache Laptops sekundenlang hängen.
@@ -709,7 +712,7 @@ async function boot() {
     applyMood(MOODS[def.mood]);
     tuneEnv();
     // neuer Park im Menü: kurz danach vorwärmen (der Klick reagiert sofort)
-    if (mode === 'menu') setTimeout(warmPark, 60);
+    if (mode === 'menu') setTimeout(() => { if (warmedDef !== shownDef) warmPark(); }, 60);
   };
 
   // --- Grafikqualität anwenden -------------------------------------------
