@@ -79,7 +79,6 @@ const WIPE_LABELS = {
 };
 
 // Ladebildschirm: Schritte und Tipps
-const LOAD_STEPS = ['Grooming the slope …', 'Shaping the kickers …', 'Lining up box and rail …', 'Starting the lift …', 'Bib 001 ready'];
 const TIPS = [
   'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
   'Too fast for the kicker? Tap S: skis sideways, speed out.',
@@ -859,45 +858,50 @@ export class Menu {
   _fillLoader(lineId = this.lineId) {
     const line = lineById(lineId);
     const mood = MOODS[line.mood];
-    this.loaderEl.querySelector('#loader-place').textContent = `${line.style} · ${line.level}`;
-    this.loaderEl.querySelector('#loader-mood').textContent = mood.label;
+    const who = line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`;
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
-    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} features`;
-  }
-
-  /** Fortschritt und Schritte animieren */
-  /**
-   * Ladebalken: läuft mindestens LOAD_MS (sichtbar ≥ 2 s) und wird erst voll,
-   * wenn das Spiel wirklich bereit ist (ready: Promise aus onStartGame).
-   */
-  _runLoader(ready = null) {
-    const fill = this.loaderEl.querySelector('#loader-fill');
-    const pct = this.loaderEl.querySelector('#loader-pct');
-    const step = this.loaderEl.querySelector('#loader-step');
+    this.loaderEl.querySelector('#loader-line').textContent = [who, mood && mood.label, line.level].filter(Boolean).join(' · ');
+    // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
     let ti = Math.floor(Math.random() * tips.length);
     if (ti === this._lastTip) ti = (ti + 1) % tips.length;
     this._lastTip = ti;
     this.loaderEl.querySelector('#loader-tip').textContent = tips[ti];
-    const duration = reducedMotion() ? 2000 : LOAD_MS;   // immer mindestens 2 s
-    let isReady = !ready;
-    if (ready) Promise.resolve(ready).catch(() => {}).then(() => { isReady = true; });
-    return new Promise((resolve) => {
-      const t0 = performance.now();
-      const tick = (now) => {
-        // bis das Spiel bereit ist, bleibt der Balken vor dem Ende stehen
-        const k = Math.min(isReady ? 1 : 0.92, Math.max(0, (now - t0) / duration)); // rAF-Zeit kann vor t0 liegen
-        // Nicht linear: ruckelt wie ein echter Ladebalken
-        const shown = k < 1 ? Math.max(0, Math.min(1, k + Math.sin(k * 9) * 0.03)) : 1;
-        fill.style.transform = `scaleX(${shown.toFixed(3)})`;
-        pct.textContent = `${String(Math.round(shown * 100)).padStart(2, '0')} %`;
-        step.textContent = LOAD_STEPS[Math.min(LOAD_STEPS.length - 1, Math.floor(k * LOAD_STEPS.length))];
-        if (k < 1 || !isReady) requestAnimationFrame(tick);
-        else setTimeout(resolve, 180);
-      };
-      requestAnimationFrame(tick);
-    });
+    // Balken von vorne kriechen lassen – jetzt, bevor die schwere Arbeit beginnt
+    // (sonst stünde er vom letzten Mal noch fast voll da)
+    this._loaderAt = performance.now();
+    const fill = this.loaderEl.querySelector('#loader-fill');
+    fill.style.transition = 'none';
+    fill.style.transform = '';
+    fill.style.animation = 'none';
+    void fill.offsetWidth;
+    fill.style.animation = '';
+  }
+
+  /**
+   * Ladebalken (Wunsch des Besitzers: darf nie einfrieren). Er kriecht als
+   * CSS-Animation (transform läuft auf dem Grafik-Thread weiter, auch wenn das
+   * Spiel gerade den Park baut) bis kurz vor das Ende. Ist das Spiel bereit und
+   * die Mindestzeit um, läuft er von dort zügig voll.
+   */
+  _runLoader(ready = null) {
+    const fill = this.loaderEl.querySelector('#loader-fill');
+    const minMs = reducedMotion() ? 1200 : LOAD_MS;
+    return Promise.all([
+      Promise.resolve(ready).catch(() => {}),
+      // Mindestzeit ab dem Erscheinen des Ladebildschirms (nicht erst ab hier)
+      new Promise((r) => setTimeout(r, Math.max(0, minMs - (performance.now() - (this._loaderAt || 0))))),
+    ]).then(() => new Promise((resolve) => {
+      // von der aktuellen Stelle voll laufen lassen
+      const now = getComputedStyle(fill).transform;
+      fill.style.animation = 'none';
+      fill.style.transform = now && now !== 'none' ? now : 'scaleX(0)';
+      void fill.offsetWidth;
+      fill.style.transition = 'transform .3s ease-out';
+      fill.style.transform = 'scaleX(1)';
+      setTimeout(resolve, 320);
+    }));
   }
 
   /** Pause öffnen (vom Spiel aufgerufen). stats: Werte für die Run-Karte */

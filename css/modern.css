@@ -734,3 +734,26 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 /* Bild in den Park-Details: gleiche Ecken */
 .ui.ui .pkd__img { border-radius: 8px !important; border: var(--pop2-edge) !important; }
 .ui.ui .pop-x::before, .ui.ui .pop-x::after { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   Ladebildschirm vor dem Run – minimal und clean (Wunsch des Besitzers).
+   Gleicher Stil wie der Startbildschirm (index.html): Logo, Parkname in
+   Knewave, eine Zeile in Inter, dünner Balken, Tipp unten. Der Balken ist
+   eine CSS-Animation (transform) und friert darum nie ein (menu.js _runLoader).
+   -------------------------------------------------------------------------- */
+.loader, .loader.is-brand, .loader.has-img {
+  justify-content: center !important; align-items: center;
+  padding: 24px; background: #0e1118 !important; background-image: none !important; color: #fff;
+}
+.loader::before, .loader::after, .loader .loader__art { display: none !important; }
+.ld { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 100%; }
+.ld__logo { width: 42px; height: auto; margin-bottom: 6px; opacity: .95; }
+.ld__title { margin: 0; font-family: var(--m-head); font-weight: 400; font-size: clamp(40px, 7vw, 76px); line-height: 1.05;
+  color: #fff; text-shadow: none; overflow-wrap: anywhere; }
+.ld__sub { margin: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #8b93a3; }
+.ld__bar { position: relative; width: min(240px, 60vw); height: 2px; margin-top: 18px; border-radius: 2px; background: #2a2f3a; overflow: hidden; }
+.ld__fill { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: 0 50%; transform: scaleX(0);
+  animation: ldCreep 9s cubic-bezier(.12, .75, .25, 1) forwards; }
+@keyframes ldCreep { 0% { transform: scaleX(0); } 100% { transform: scaleX(.92); } }
+.loader > .ld__tip { position: absolute; left: 24px; right: 24px; bottom: max(28px, 5vh); margin: 0; text-align: center;
+  font-family: 'Inter', system-ui, sans-serif; font-size: 13px; line-height: 1.5; color: #8b93a3; }
