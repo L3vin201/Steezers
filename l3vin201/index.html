@@ -176,7 +176,7 @@
       const p = Math.round(((a - b) / b) * 100);
       return `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p}%</span> vs yesterday`;
     };
-    sub.textContent = `Updated ${new Date().toLocaleTimeString()} · anonymous counts per day (UTC)`;
+    sub.textContent = `Updated ${new Date().toLocaleTimeString()} · anonymous counts per day (UTC) · since 18 Nov: every run counts as started (also restarts), phones once per player and day`;
 
     const tile = (label, value, small, hot) => `<div class="tile${hot ? ' tile--hot' : ''}"><span>${label}</span><b>${typeof value === 'number' ? fmt(value) : value}</b>${small ? `<small>${small}</small>` : ''}</div>`;
     const started = sum('run_start') + sum('party_ride');
@@ -190,7 +190,7 @@
         ${tile('Visits', get(t0, 'visit'), 'page loads')}
         ${tile('Runs started', runs(t0), `${fmt(get(t0, 'party_ride'))} in a crew`)}
         ${tile('Runs finished', get(t0, 'run_finish'), delta(get(t0, 'run_finish'), get(t1, 'run_finish')))}
-        ${tile('On a phone', get(t0, 'mobile'))}
+        ${tile('On a phone', get(t0, 'mobile'), 'players on a phone')}
         ${tile('New accounts', get(t0, 'signup'))}
       </div>
 
@@ -201,6 +201,7 @@
         ${tile('Runs started', started)}
         ${tile('Finish rate', `${finishRate}%`, 'of runs reach the finish')}
         ${tile('Replays watched', sum('replay'))}
+        ${tile('On a phone', sum('mobile'), 'sum of daily players')}
         ${tile('New accounts', sum('signup'))}
       </div>
       <div class="grid2" style="margin-top:10px">
