@@ -5831,7 +5831,7 @@ export class Player {
       // Richtung im Körper: +z = nach hinten (Skienden), -y = unten, x = aussen
       if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
       else if (trick) _d.set(side * 0.14, -0.25, 0.95);
-      else if (this.state === 'ground') _d.set(side * 0.12, -0.62, 0.78);   // am Boden: nach hinten-unten, nah am Körper
+      else if (this.state === 'ground') _d.set(side * 0.12, -0.06, 0.99);   // am Boden: fast waagrecht nach hinten (Wunsch des Besitzers: höher), nah am Körper
       else _d.set(side * 0.1, -0.2, 0.97);   // Luft/Rail: nach hinten, leicht abwärts, kaum nach aussen (nicht hoch, nicht in den Boden)
       // Flip und Grab: Stöcke drehen mit dem ganzen Körper; sonst (auch Spins) feste Höhe
       if (grabHands.has(S) || Math.abs(this.flipVel) > 1) {
