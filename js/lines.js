@@ -203,7 +203,7 @@ export const LINES = [
     // Features, drei Spuren (links / Mitte / rechts), immer Gefälle, lange gerade
     // Anfahrten, Wände kantig, Tische breit und rund, leichte Kurven nur zwischen den Abschnitten.
     // Hohe, schmale grüne Fichten, mittelbreite Piste, keine Bäume auf der Piste.
-    width: 36,
+    width: 38,
     slope: 0.22,
     // leichte Kurven auf der ganzen Strecke, aber nur in den freien Stücken
     // zwischen den Abschnitten: Anlauf, Feature und ganze Landung bleiben gerade
@@ -214,51 +214,53 @@ export const LINES = [
     crispWalls: true,    // Wände von Hügeln und Erhöhungen bis zum Boden kantig
     roundTables: true,   // Tisch und Landung als ein glatter Hügel
     lift: -1,
-    finish: 1450,
-    end: 1540,
+    finish: 1300,
+    end: 1390,
     steeps: [[6, 16, 0.08, 4], [20, 62, 0.4, 8]],
-    // Abstand: zwischen den Abschnitten je ~80–100 m frei (dort die Kurven)
+    // Abstand: zwischen den Abschnitten je ~80–100 m frei (dort die Kurven);
+    // freie Spuren nutzen, damit nichts aneinanderklebt (Wunsch des Besitzers)
     features: [
-      // --- 1 Einstieg: links Kicker M | Mitte grosse Plattform mit Rail, die
-      // über die Kante runterführt | rechts frei
-      kicker('k1', '01', 'Kicker', 'M', 150, -10, { hillWiden: 2 }),
-      deck('p1', 108, 22, 0, { height: 2.5, width: 7, sharp: true, noFence: true, ramp: 20 }),
-      rail('r1', '02', 'Platform Rail', 112, 34, 0, { ...MEGA_FAT, onDeck: true,
+      // --- 1 Einstieg: links Kicker M | grosse Plattform mit Rail, die über die
+      // Kante runterführt (nach rechts gerückt, damit sie nicht am Kicker klebt)
+      kicker('k1', '01', 'Kicker', 'M', 150, -11, { hillWiden: 1 }),
+      deck('p1', 108, 22, 7, { height: 2.5, width: 7, sharp: true, noFence: true, ramp: 20 }),
+      rail('r1', '02', 'Platform Rail', 112, 34, 7, { ...MEGA_FAT, onDeck: true,
         profile: [[0, 3.1], [0.53, 3.1], [1, 0.8]] }),
       // --- 2 Kicker-Reihe: links kleiner Kicker auf eine Erhöhung mit grosser
       // Rail (Step-up) | Mitte grösserer Kicker L | rechts kleiner Kicker ohne Hügel
-      kicker('k2', '03', 'Small Kicker', 'S', 330, 12.5, { terrain: true }),
-      kicker('k3', '04', 'Step-up Rail', 'S', 330, -12, { stepUp: { deck: 26, up: 0.6 } }),
-      rail('r2', '05', 'Step-up Rail', 337, 22, -12, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
+      kicker('k2', '03', 'Small Kicker', 'S', 330, 14, { terrain: true }),
+      kicker('k3', '04', 'Step-up Rail', 'S', 330, -13.5, { stepUp: { deck: 26, up: 0.6 } }),
+      rail('r2', '05', 'Step-up Rail', 337, 22, -13.5, { ...MEGA_FAT, height: 1.0, followGround: true, noStep: true }),
       kicker('k4', '06', 'Big Kicker', 'L', 330, 0.5),
       // --- 3 drei breite Erhöhungen mit verschiedenen Rails
-      deck('p2', 460, 34, -12, PAD),
-      rail('r3', '07', 'Down Flat Down', 464.5, 27, -12, { ...MEGA_FAT, padH: PAD_H,
+      deck('p2', 460, 34, -13, PAD),
+      rail('r3', '07', 'Down Flat Down', 464.5, 27, -13, { ...MEGA_FAT, padH: PAD_H,
         profile: [[0, PAD_H + 1.3], [0.3, PAD_H + 1.05], [0.7, PAD_H + 1.05], [1, PAD_H + 0.75]] }),
-      deck('p3', 460, 31, 0, PAD),
-      rail('r4', '08', 'Rainbow Rail', 464.5, 24, 0, { ...MEGA_FAT, padH: PAD_H,
+      deck('p3', 472, 31, 0, PAD),   // leicht versetzt: klebt nicht an den beiden anderen
+      rail('r4', '08', 'Rainbow Rail', 476.5, 24, 0, { ...MEGA_FAT, padH: PAD_H,
         profile: [[0, PAD_H + 1.0], [0.15, PAD_H + 1.45], [0.3, PAD_H + 1.78], [0.5, PAD_H + 1.92], [0.7, PAD_H + 1.78], [0.85, PAD_H + 1.45], [1, PAD_H + 1.0]] }),
-      deck('p4', 460, 34, 12, PAD),
-      rail('r5', '09', 'Gap Rail', 464.5, 27, 12, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
+      deck('p4', 460, 34, 13, PAD),
+      rail('r5', '09', 'Gap Rail', 464.5, 27, 13, { ...MEGA_FAT, parts: 2, gap: 3.5, padH: PAD_H,
         profile: [[0, PAD_H + 1.3], [0.44, PAD_H + 1.3], [0.56, PAD_H + 0.65], [1, PAD_H + 0.65]] }),
       // --- 4 Pop-up: Mitte eigener kleiner Absprung auf eine lange Rail, die
       // genau an einer Geländekante endet | links und rechts kleine Kicker ohne
       // Hügel an derselben Kante
       // festes Profil: wird nicht automatisch verlängert, endet genau an der Kante
       rail('r6', '10', 'Pop-up Rail', 590, 40, 0, { ...MEGA_FAT, ...LAUNCH(1.4), keepSlope: true, profile: [[0, 1.9], [1, 1.9]] }),
-      kicker('k5', '11', 'Small Kicker', 'S', 630, -12, { terrain: true }),
-      kicker('k6', '12', 'Small Kicker', 'S', 630, 12, { terrain: true }),
+      kicker('k5', '11', 'Small Kicker', 'S', 630, -13.5, { terrain: true }),
+      kicker('k6', '12', 'Small Kicker', 'S', 630, 13.5, { terrain: true }),
       // --- 5 Mitte mittlerer Kicker, in der Landung eine lange Tube zum Landen
       kicker('k7', '13', 'Kicker to Tube', 'M', 790, 0, { hillWiden: 2 }),
       tube('t1', '14', 'Landing Tube', 799, 30, 0, { radius: 0.45, height: 0.75, noStep: true, keepSlope: true, followGround: true }),
-      // --- 6 Finale: drei grosse Doppelkicker (alle XL) hintereinander, je auf
+      // --- 6 Finale: drei grosse Doppelkicker (alle XL) direkt hintereinander
+      // (nur so viel Abstand, wie Landung und nächster Anlauf brauchen), je auf
       // einem gemeinsamen breiten Tisch
       kicker('k8', '15', 'Twin Kicker', 'XL', 960, -8, { hillX: 0, hillWiden: 8 }),
       kicker('k9', '16', 'Twin Kicker', 'XL', 960, 8, { noHill: true }),
-      kicker('k10', '17', 'Twin Kicker', 'XL', 1150, -8, { hillX: 0, hillWiden: 8 }),
-      kicker('k11', '18', 'Twin Kicker', 'XL', 1150, 8, { noHill: true }),
-      kicker('k12', '19', 'Twin Kicker', 'XL', 1340, -8, { hillX: 0, hillWiden: 8 }),
-      kicker('k13', '20', 'Twin Kicker', 'XL', 1340, 8, { noHill: true }),
+      kicker('k10', '17', 'Twin Kicker', 'XL', 1075, -8, { hillX: 0, hillWiden: 8 }),
+      kicker('k11', '18', 'Twin Kicker', 'XL', 1075, 8, { noHill: true }),
+      kicker('k12', '19', 'Twin Kicker', 'XL', 1190, -8, { hillX: 0, hillWiden: 8 }),
+      kicker('k13', '20', 'Twin Kicker', 'XL', 1190, 8, { noHill: true }),
     ],
   },
   {
