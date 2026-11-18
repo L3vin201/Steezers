@@ -5179,16 +5179,19 @@ export class Player {
       target.crouch = 0.42;
       target.tuckLegs = 0.62 + this.charge * 0.3;
       target.lean = 0.3;
-      target.lsx = 0.42; target.rsx = 0.36; target.lsz = -0.58; target.rsz = 0.64;
-      target.lel = 0.8; target.rel = 0.72;
+      // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
+      // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
+      // und Landung ohne grosse Armbewegung ineinander übergehen
+      target.lsx = 0.34; target.rsx = 0.3; target.lsz = -0.38; target.rsz = 0.4;
+      target.lel = 0.5; target.rel = 0.46;
       target.poleOff = -0.85;
       // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
       const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
       if (spinK > 0) {
         // Arme locker leicht weg vom Körper (nicht steif angezogen, Wunsch des Besitzers)
-        target.lsz = lerp(target.lsz, -0.48, spinK); target.rsz = lerp(target.rsz, 0.48, spinK);
-        target.lsx = lerp(target.lsx, 0.38, spinK);  target.rsx = lerp(target.rsx, 0.38, spinK);
-        target.lel = lerp(target.lel, 0.6, spinK);   target.rel = lerp(target.rel, 0.6, spinK);
+        target.lsz = lerp(target.lsz, -0.34, spinK); target.rsz = lerp(target.rsz, 0.34, spinK);
+        target.lsx = lerp(target.lsx, 0.34, spinK);  target.rsx = lerp(target.rsx, 0.34, spinK);
+        target.lel = lerp(target.lel, 0.45, spinK);  target.rel = lerp(target.rel, 0.45, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = Math.max(target.tuckLegs, 0.5 * spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
@@ -5201,7 +5204,7 @@ export class Player {
       if (calm > 0.01) {
         const t = this.airTime;
         const sd = this._airSeed || 0;
-        const sh = Math.sin(t * 2.6) * Math.min(1, t * 2.5);
+        const sh = Math.sin(t * 2.0) * Math.min(1, t * 2.5);
         target.twist += sh * 0.22 * calm;
         target.edge = (target.edge || 0) - sh * 0.12 * calm;
         // Balance in der Luft: Arme gleichen aus (heben, kreisen leicht),
@@ -5210,18 +5213,20 @@ export class Player {
         const k = calm * Math.min(1, t * 3);
         const big = Math.min(1, 0.55 + t * 0.35);   // längere Flüge: mehr Ausgleich
         // Arme ruhig (Wunsch des Besitzers: nicht hochreissen), nur leichtes Ausgleichen
-        target.lsx += (Math.sin(t * 2.1 + 1.1) * 0.04 + wobble(t, sd) * 0.1 * big) * k;
-        target.rsx += (Math.sin(t * 2.1 + 2.4) * 0.04 + wobble(t, sd + 7.3) * 0.1 * big) * k;
-        target.lsz -= (0.12 + Math.abs(wobble(t, sd + 3.1, 0.8)) * 0.12 * big) * k;
-        target.rsz += (0.12 + Math.abs(wobble(t, sd + 5.9, 0.8)) * 0.12 * big) * k;
-        target.lel += wobble(t, sd + 11.2, 1.3) * 0.25 * k;
-        target.rel += wobble(t, sd + 13.7, 1.3) * 0.25 * k;
-        target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 1.1) * 0.025 * k;
-        target.tuckLegs += wobble(t, sd + 19.9, 0.9) * 0.12 * k;
-        target.roll = (target.roll || 0) + wobble(t, sd + 23.3, 0.9) * 0.1 * k;
-        target.lean += wobble(t, sd + 29.1, 0.7) * 0.1 * k;
-        target.headRoll = (target.headRoll || 0) + wobble(t, sd + 31.7, 0.8) * 0.08 * k;
-        target.poleOff += wobble(t, sd + 37.3, 1.2) * 0.25 * k;
+        // ruhig und clean (Wunsch des Besitzers): nur langsames, kleines Ausgleichen,
+        // kein Zappeln der Arme und Knie
+        target.lsx += (Math.sin(t * 1.6 + 1.1) * 0.02 + wobble(t, sd, 0.6) * 0.04 * big) * k;
+        target.rsx += (Math.sin(t * 1.6 + 2.4) * 0.02 + wobble(t, sd + 7.3, 0.6) * 0.04 * big) * k;
+        target.lsz -= (0.03 + Math.abs(wobble(t, sd + 3.1, 0.6)) * 0.04 * big) * k;
+        target.rsz += (0.03 + Math.abs(wobble(t, sd + 5.9, 0.6)) * 0.04 * big) * k;
+        target.lel += wobble(t, sd + 11.2, 0.6) * 0.06 * k;
+        target.rel += wobble(t, sd + 13.7, 0.6) * 0.06 * k;
+        target.legDiff = (target.legDiff || 0) + wobble(t, sd + 17.4, 0.6) * 0.012 * k;
+        target.tuckLegs += wobble(t, sd + 19.9, 0.6) * 0.05 * k;
+        target.roll = (target.roll || 0) + wobble(t, sd + 23.3, 0.6) * 0.05 * k;
+        target.lean += wobble(t, sd + 29.1, 0.5) * 0.05 * k;
+        target.headRoll = (target.headRoll || 0) + wobble(t, sd + 31.7, 0.6) * 0.04 * k;
+        target.poleOff += wobble(t, sd + 37.3, 0.6) * 0.1 * k;
       }
       // Spin: der Oberkörper führt die Drehung an (wie bei echten Freestylern)
       // (weich eingeblendet statt ab einer Schwelle umgeschaltet)
@@ -5234,8 +5239,8 @@ export class Player {
       // strecken sich schon Richtung Landung
       const opening = THREE.MathUtils.clamp(-spinAcc * Math.sign(this.spinVel || 1) / 25, 0, 1) * Math.min(1, Math.abs(this.spinVel) / 2);
       if (opening > 0.01) {
-        target.lsz = lerp(target.lsz, -0.7, opening); target.rsz = lerp(target.rsz, 0.7, opening);
-        target.lsx = lerp(target.lsx, 0.55, opening); target.rsx = lerp(target.rsx, 0.55, opening);
+        target.lsz = lerp(target.lsz, -0.48, opening); target.rsz = lerp(target.rsz, 0.48, opening);
+        target.lsx = lerp(target.lsx, 0.42, opening); target.rsx = lerp(target.rsx, 0.42, opening);
         target.tuckLegs = lerp(target.tuckLegs, 0.35, opening * 0.6);
       }
       // Flip als Layout: der ganze Körper biegt sich wie eine Banane nach hinten
@@ -5253,19 +5258,21 @@ export class Player {
         const arch = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 0.6);
         const spot = THREE.MathUtils.smoothstep(t, 0.75, 0.98);   // Landung sehen
         const open = flipK * (1 - spinK * 0.6);
-        const sway = Math.sin(t * TAU * 1.5 + 0.6) * 0.1;
-        // aufrecht bleiben (Wunsch des Besitzers): nur leicht durchbiegen
-        target.crouch = lerp(target.crouch, 0.18 + arch * 0.12 + spot * 0.12, flipK);
-        target.tuckLegs = lerp(target.tuckLegs, 0.15 * (1 - arch) + spot * 0.35, flipK);
-        target.lean = lerp(target.lean, 0.12 - arch * 0.45 + spot * 0.2, flipK);
-        target.legBack = lerp(target.legBack || 0, 0.05 + arch * 0.45 - spot * 0.25, flipK);
-        target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.25, flipK);
-        target.lsx = lerp(target.lsx, 0.5 - arch * 1.6 + spot * 0.5 + sway, open);
-        target.rsx = lerp(target.rsx, 0.45 - arch * 0.5 + spot * 0.2 - sway, open);
-        target.lsz = lerp(target.lsz, -0.8 - arch * 0.7, open);
-        target.rsz = lerp(target.rsz, 0.7 + arch * 0.25, open);
-        target.lel = lerp(target.lel, 0.55 - arch * 0.35, open);
-        target.rel = lerp(target.rel, 0.7, open);
+        // Clean Layout (Wunsch des Besitzers): Körper lang und leicht
+        // durchgebogen, Beine gestreckt und zusammen, Arme nah am Körper
+        // (kein Hochwerfen). Zum Ende kommen Knie und Arme nach vorne.
+        const sway = Math.sin(t * TAU + 0.6) * 0.03;
+        target.crouch = lerp(target.crouch, 0.1 + arch * 0.04 + spot * 0.2, flipK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.04 * (1 - arch) + spot * 0.3, flipK);
+        target.lean = lerp(target.lean, 0.1 - arch * 0.32 + spot * 0.22, flipK);
+        target.legBack = lerp(target.legBack || 0, 0.04 + arch * 0.26 - spot * 0.2, flipK);
+        target.skiPitch = lerp(target.skiPitch || 0, -arch * 0.12, flipK);
+        target.lsx = lerp(target.lsx, 0.28 - arch * 0.32 + spot * 0.18 + sway, open);
+        target.rsx = lerp(target.rsx, 0.28 - arch * 0.32 + spot * 0.18 - sway, open);
+        target.lsz = lerp(target.lsz, -0.42 - arch * 0.14, open);
+        target.rsz = lerp(target.rsz, 0.42 + arch * 0.14, open);
+        target.lel = lerp(target.lel, 0.38 - arch * 0.12, open);
+        target.rel = lerp(target.rel, 0.38 - arch * 0.12, open);
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
         // Cork (Flip mit seitlicher Drehung): kompakt, aber aufrecht –
         // Knie etwas angezogen, Oberkörper gerade, Arme eng
@@ -5276,9 +5283,9 @@ export class Player {
           target.lean = lerp(target.lean, 0.18, cork);
           target.legBack = lerp(target.legBack, 0, cork);
           target.skiPitch = lerp(target.skiPitch, 0, cork);
-          target.lsx = lerp(target.lsx, 0.75, cork); target.rsx = lerp(target.rsx, 0.7, cork);
-          target.lsz = lerp(target.lsz, -0.45, cork); target.rsz = lerp(target.rsz, 0.45, cork);   // locker, nicht angezogen
-          target.lel = lerp(target.lel, 0.7, cork); target.rel = lerp(target.rel, 0.7, cork);
+          target.lsx = lerp(target.lsx, 0.48, cork); target.rsx = lerp(target.rsx, 0.44, cork);
+          target.lsz = lerp(target.lsz, -0.34, cork); target.rsz = lerp(target.rsz, 0.34, cork);   // nah am Körper
+          target.lel = lerp(target.lel, 0.5, cork); target.rel = lerp(target.rel, 0.5, cork);
           target.poleOff = lerp(target.poleOff, -1.3, cork);
         }
       }
@@ -5288,7 +5295,7 @@ export class Player {
         target.crouch = lerp(target.crouch, 0.02, k);
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
-        target.lsx = lerp(target.lsx, 0.6, k); target.rsx = lerp(target.rsx, 0.6, k);   // Arme gehen nur leicht mit vor
+        target.lsx = lerp(target.lsx, 0.45, k); target.rsx = lerp(target.rsx, 0.45, k);   // Arme gehen nur leicht mit vor
       }
       // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
       {
@@ -5298,17 +5305,17 @@ export class Player {
         // Steigen: gestreckt, Arme gehen mit hoch; Fallen: Körper öffnet sich
         const rise = THREE.MathUtils.clamp(this.vel.y / 5, -1, 1);
         target.crouch -= Math.max(0, rise) * 0.1 * k;
-        target.lsx += Math.max(0, rise) * 0.04 * k; target.rsx += Math.max(0, rise) * 0.04 * k;
-        target.lsz -= Math.max(0, -rise) * 0.12 * k; target.rsz += Math.max(0, -rise) * 0.12 * k;
-        // Ski arbeiten einzeln: Spitzen, Füsse vor/zurück, leichtes Spreizen
-        target.skiPL += (wobble(t, sd, 1.4) * 0.09 + rise * 0.06) * k;
-        target.skiPR += (wobble(t, sd + 4.7, 1.4) * 0.09 + rise * 0.06) * k;
-        const sc = wobble(t, sd + 9.1, 1.0) * 0.07 * k;
+        target.lsx += Math.max(0, rise) * 0.03 * k; target.rsx += Math.max(0, rise) * 0.03 * k;
+        target.lsz -= Math.max(0, -rise) * 0.05 * k; target.rsz += Math.max(0, -rise) * 0.05 * k;
+        // Ski arbeiten einzeln, aber ruhig: Spitzen, Füsse vor/zurück, leichtes Spreizen
+        target.skiPL += (wobble(t, sd, 0.7) * 0.05 + rise * 0.05) * k;
+        target.skiPR += (wobble(t, sd + 4.7, 0.7) * 0.05 + rise * 0.05) * k;
+        const sc = wobble(t, sd + 9.1, 0.6) * 0.04 * k;
         target.footL += sc; target.footR -= sc;
-        target.skiYL += (0.03 + wobble(t, sd + 12.6, 1.2) * 0.05) * k;
-        target.skiYR += (0.03 + wobble(t, sd + 15.2, 1.2) * 0.05) * k;
-        target.skiRL += wobble(t, sd + 18.8, 1.3) * 0.05 * k;
-        target.skiRR += wobble(t, sd + 21.4, 1.3) * 0.05 * k;
+        target.skiYL += (0.03 + wobble(t, sd + 12.6, 0.6) * 0.03) * k;
+        target.skiYR += (0.03 + wobble(t, sd + 15.2, 0.6) * 0.03) * k;
+        target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
+        target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
         // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
         const sv = THREE.MathUtils.clamp(this.spinVel, -8, 8);
         const lag = THREE.MathUtils.clamp(-sv * 0.018, -0.14, 0.14);
@@ -5326,8 +5333,8 @@ export class Player {
       // Spin geht ein Arm leicht vor, der andere zurück, beide bleiben auf Brusthöhe
       {
         const sv = THREE.MathUtils.clamp(this.spinVel / 6, -1, 1);
-        target.lsx += sv * 0.22; target.rsx -= sv * 0.22;
-        target.lsz -= Math.abs(sv) * 0.1; target.rsz += Math.abs(sv) * 0.1;
+        target.lsx += sv * 0.14; target.rsx -= sv * 0.14;
+        target.lsz -= Math.abs(sv) * 0.04; target.rsz += Math.abs(sv) * 0.04;
       }
       if (this.grab) this._grabPose(target);
       // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
@@ -5335,7 +5342,7 @@ export class Player {
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
       if (prep > 0.001) {
-        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.4, rsx: 0.4, lsz: -0.5, rsz: 0.5, lel: 0.7, rel: 0.7, poleOff: -0.65, twist: target.twist * 0.3, edge: 0 };
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.36, rsx: 0.36, lsz: -0.4, rsz: 0.4, lel: 0.52, rel: 0.52, poleOff: -0.8, twist: target.twist * 0.3, edge: 0 };
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }
@@ -5983,13 +5990,15 @@ export class Player {
       v.twist = (v.twist || 0) - side * 0.12;
       v.headRoll = (v.headRoll || 0) + side * 0.15;
     } else if (this._inVel) this._inVel.copy(this.vel);
+    const airK = this.state === 'air';
     for (const k of POSE_KEYS) {
       const goal = target[k] ?? 0;
       let x = p[k];
       let vel = v[k] || 0;
       let wk = w, zk = zeta;
-      if (loose && ARM_POSE_KEYS.has(k)) { wk = w * 0.62; zk = 0.5; }
-      else if (loose && TORSO_POSE_KEYS.has(k)) { wk = w * 0.78; zk = 0.62; }
+      // in der Luft stärker gedämpft: weich, aber ohne Nachwippen (Wunsch des Besitzers: smooth)
+      if (loose && ARM_POSE_KEYS.has(k)) { wk = w * 0.62; zk = airK ? 0.72 : 0.5; }
+      else if (loose && TORSO_POSE_KEYS.has(k)) { wk = w * 0.78; zk = airK ? 0.78 : 0.62; }
       for (let i = 0; i < steps; i++) {
         vel += (wk * wk * (goal - x) - 2 * zk * wk * vel) * h;
         x += vel * h;
