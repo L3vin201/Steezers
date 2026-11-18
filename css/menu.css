@@ -2821,6 +2821,7 @@ button {
 .is-intro .avatar { animation: fadeIn .6s linear both .6s; }
 .is-intro .ticket { animation: ticketIn .6s var(--ease-out) both .85s; }
 .is-intro .dock { animation: fadeIn .4s linear both .9s; }
+.is-intro .lodge-wrap { animation: fadeIn .4s linear both .5s; }   /* Lodge-Knopf gleich mit dem Menü da */
 .is-intro .skip-hint { animation: hint 1.5s linear both; }
 
 .is-entering .subtitle__clip { animation: rise .55s var(--ease-out) both .05s; }
