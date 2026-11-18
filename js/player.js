@@ -5827,8 +5827,28 @@ export class Player {
       if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
       else if (trick) _d.set(side * 0.14, -0.25, 0.95);
       else if (this.state === 'ground') _d.set(side * 0.12, -0.62, 0.78);   // am Boden: nach hinten-unten, nah am Körper
-      else _d.set(side * 0.1, 0.2, 0.97);   // gerader Sprung: nach hinten, leicht hoch, kaum nach aussen (Wunsch des Besitzers)
-      _d.normalize().applyQuaternion(_q2);
+      else _d.set(side * 0.1, -0.2, 0.97);   // Luft/Rail: nach hinten, leicht abwärts, kaum nach aussen (nicht hoch, nicht in den Boden)
+      // Flip und Grab: Stöcke drehen mit dem ganzen Körper; sonst (auch Spins) feste Höhe
+      if (grabHands.has(S) || Math.abs(this.flipVel) > 1) {
+        _d.normalize().applyQuaternion(_q2);
+      } else {
+        // Nur die Drehrichtung des Oberkörpers zählt, nicht seine Neigung:
+        // beugt er sich vor, kippten die Stöcke sonst nach oben (Wunsch des
+        // Besitzers: weder nach oben noch in den Boden). Höhe gegen die
+        // Fahrer-Achse (Hang / Landung), Richtung hinten/aussen vom Oberkörper.
+        const U = this._ptU || (this._ptU = new THREE.Vector3());
+        const B = this._ptB || (this._ptB = new THREE.Vector3());
+        const X = this._ptX || (this._ptX = new THREE.Vector3());
+        U.set(0, 1, 0).applyQuaternion(rig.root.getWorldQuaternion(this._ptQ4 || (this._ptQ4 = new THREE.Quaternion())));
+        B.set(0, 0, 1).applyQuaternion(_q2).addScaledVector(U, -B.set(0, 0, 1).applyQuaternion(_q2).dot(U));
+        if (B.lengthSq() < 1e-4) B.set(0, 0, 1).applyQuaternion(this._ptQ4);
+        B.normalize();
+        X.set(1, 0, 0).applyQuaternion(_q2);
+        X.addScaledVector(U, -X.dot(U)).addScaledVector(B, -X.dot(B)).normalize();
+        const n = Math.hypot(_d.x, _d.y, _d.z);
+        const dx = _d.x / n, dy = _d.y / n, dz = _d.z / n;
+        _d.copy(X).multiplyScalar(dx).addScaledVector(U, dy).addScaledVector(B, dz).normalize();
+      }
       // Welt-Lage des Stocks: seine Achse (-y) zeigt nach _d …
       _q.setFromUnitVectors(DOWN, _d);
       // … in die Lage relativ zur Hand umrechnen
