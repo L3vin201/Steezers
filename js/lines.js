@@ -35,12 +35,10 @@ export const MOODS = {
     sky: { top: 0x1d3f80, mid: 0x7894c8, horizon: 0xffc58c, bottom: 0xe6d6cc, glow: 0xffb46a, stars: 0, moon: 0, clouds: 0.3 },
     // weniger Füll-Licht und Belichtung, Sonne etwas höher: Gelände bekommt
     // Licht und Schatten statt überall gleich hell (Wunsch des Besitzers)
-    // Timberline neu (Wunsch des Besitzers: coole Stimmung, gute Beleuchtung):
-    // Sonne etwas höher (Features und Kanten gut lesbar), weniger Dunst
-    sun: { dir: [48, 22, -40], color: 0xffd2a3, intensity: 3.3 },
-    hemi: { sky: 0x8aa8dc, ground: 0xb9aea8, intensity: 0.55 },
-    fog: { color: 0xd6c4b8, near: 200, far: 900 },
-    exposure: 0.95,
+    sun: { dir: [48, 15, -40], color: 0xffcf9c, intensity: 3.3 },
+    hemi: { sky: 0x8aa3d6, ground: 0xb9aea8, intensity: 0.5 },
+    fog: { color: 0xd9bfae, near: 150, far: 720 },
+    exposure: 0.94,
     lamps: false,
     ui: { a: '#E8505B', b: '#2E3A8C', c: '#FFD3C4', ink: '#1A1430' },
   },
@@ -85,6 +83,23 @@ Object.defineProperty(MOODS, 'hall', {
     exposure: 1.16,
     noSnow: true,
     ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
+  },
+});
+
+// Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
+// schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
+// tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
+Object.defineProperty(MOODS, 'goldenhour', {
+  enumerable: false,
+  value: {
+    label: 'Golden hour',
+    sky: { top: 0x22408a, mid: 0x7486c2, horizon: 0xffae62, bottom: 0xe9c6a2, glow: 0xffa040, stars: 0, moon: 0, clouds: 0.32 },
+    sun: { dir: [-52, 13, -46], color: 0xffb468, intensity: 3.3 },
+    hemi: { sky: 0x8796cc, ground: 0xc8a48a, intensity: 0.55 },
+    fog: { color: 0xe3b48f, near: 190, far: 860 },
+    exposure: 0.96,
+    lamps: false,
+    ui: { a: '#F2A33A', b: '#3A2E6E', c: '#FFE0B0', ink: '#24170F' },
   },
 });
 
@@ -194,11 +209,11 @@ export const LINES = [
     photo: 'assets/parks/timberline.jpg',   // Foto für die Park-Wand
     num: '01',
     name: 'Timberline',
-    mood: 'sunrise',
+    mood: 'goldenhour',   // goldener Abend (Wunsch des Besitzers)
     style: 'Forest run',
     level: 'Medium',
     alt: 2050,
-    desc: 'Forest run through tall spruce trees at sunrise: a kicker, a big platform with a rail, a step-up onto a rail, three wide platforms with rails, a pop-up onto a long rail, a kicker with a tube in the landing – and three big twin kickers to the finish.',
+    desc: 'Forest run through tall spruce trees in the golden evening light: a kicker, a big platform with a rail, a step-up onto a rail, three wide platforms with rails, a pop-up onto a long rail, a kicker with a tube in the landing – and three big twin kickers to the finish.',
     // Neu gebaut nach dem Plan des Besitzers (18.11.2026): wenige, grosse
     // Features, drei Spuren (links / Mitte / rechts), immer Gefälle, lange gerade
     // Anfahrten, Wände kantig, Tische breit und rund, leichte Kurven nur zwischen den Abschnitten.

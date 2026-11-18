@@ -460,7 +460,8 @@ async function boot() {
 
   // Stimmung der Line: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung
   function applyMood(mood) {
-    post.setMood(Object.keys(MOODS).find((k) => MOODS[k] === mood));
+    // auch versteckte Stimmungen (z. B. goldenhour) finden: getOwnPropertyNames statt keys
+    post.setMood(Object.getOwnPropertyNames(MOODS).find((k) => MOODS[k] === mood));
     for (const m of [sky.material, envSky.material]) {
       const u = m.uniforms;
       u.top.value.setHex(mood.sky.top);
