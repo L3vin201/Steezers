@@ -752,3 +752,27 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 @keyframes ldShine { to { transform: translateX(340%); } }
 .loader.is-done .loader__bar::after { animation: none; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .loader .loader__bar::after { animation-duration: 2.5s; } }
+
+
+/* --------------------------------------------------------------------------
+   Freundesliste als Popup in der Mitte wie Login/Account (Wunsch des Besitzers):
+   abgedunkelter Hintergrund, gleiche Fläche (Körnung, dunkler Rand, 12 px)
+   -------------------------------------------------------------------------- */
+.ui.ui .crew-scrim {
+  position: fixed; inset: 0; z-index: 57;
+  background: rgba(6, 9, 16, .72);
+  animation: popFade .18s ease both;
+}
+.ui.ui .crew-scrim[hidden] { display: none; }
+.ui.ui #crew-panel {
+  position: fixed !important; z-index: 58 !important;
+  inset: 0 !important; margin: auto !important;
+  width: min(440px, calc(100vw - 24px)) !important;
+  height: fit-content !important;   /* so hoch wie der Inhalt, höchstens bis max-height (dann scrollt die Liste) */
+  max-height: min(640px, calc(100dvh - 32px)) !important;
+  background: var(--pop2-grain) 0 0 / 160px, var(--pop2-bg) !important;
+  border: var(--pop2-edge) !important; border-radius: 12px !important;
+}
+.ui.ui #crew-panel[hidden] { display: none !important; }
+.ui.ui #crew-panel.is-in { animation: crewPopIn .2s var(--ease-out, ease-out) both; }
+@keyframes crewPopIn { from { opacity: 0; transform: scale(.97); } }

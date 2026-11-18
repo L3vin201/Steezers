@@ -121,6 +121,9 @@ export class FriendsView {
     if (!auth.signedIn && auth.configured && this.menu.needLogin) { this.menu.needLogin(); return; }
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'friends' }));
     const p = this.$('#crew-panel');
+    // in der Mitte wie Login: abgedunkelter Hintergrund dahinter
+    const scrim = this.$('#crew-scrim');
+    if (scrim) scrim.hidden = false;
     p.hidden = false;
     p.classList.remove('is-in');
     void p.offsetWidth;
@@ -134,6 +137,8 @@ export class FriendsView {
 
   close() {
     this.$('#crew-panel').hidden = true;
+    const scrim = this.$('#crew-scrim');
+    if (scrim) scrim.hidden = true;
     this.$('#crew-btn').setAttribute('aria-expanded', 'false');
     this.$('#fr-results').innerHTML = '';
   }
