@@ -3399,7 +3399,13 @@ export class Player {
     // beim Buttern sind W/S Spitze/Ende – kein Stockschub, keine Hocke, kein Bremsen
     const pitchG = this.butter ? 0 : c.pitch;
     const wantsGo = pitchG > 0.3 && !c.jump;
-    if (wantsGo && vf < T.pushMaxSpeed) this.poling = true;
+    // Switch (rückwärts) gibt es keinen Stockschub – das sah falsch aus (Wunsch
+    // des Besitzers). W schiebt dann nur sanft an, ohne Stock-Animation.
+    if (this.switch) {
+      this.poling = false;
+      this.poleT = 0;
+      if (wantsGo && vf < T.pushMaxSpeed) vf += T.poleThrust * 0.35 * dt;
+    } else if (wantsGo && vf < T.pushMaxSpeed) this.poling = true;
     if (this.poling) {
       this.poleT += dt * T.poleRate;
       if (this.poleT >= 1) {
