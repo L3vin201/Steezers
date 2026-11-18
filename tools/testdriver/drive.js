@@ -265,6 +265,12 @@ const SCENES = {
     seq: [[0.1, C()], [+(process.env.TD || 0), C({ steer: +(process.env.TS || 0), pitch: +(process.env.TP || 0) })], [2.4, C()]],
     shots: (process.env.SHOTS || '0.3,0.7,1.0').split(',').filter(Boolean).flatMap((t) => (process.env.CAMS || 'f34,side,back,front').split(',').map((c) => [+t, c])),
   },
+  // Switch anschieben: fast stehend, switch, W halten (kein Stockschub, Stöcke bleiben hinten)
+  pushswitch: {
+    start: { d: 150, speed: 0.5, lane: 0, switch: true },
+    seq: [[2.4, C({ pitch: 1 })]],
+    shots: [[0.6, 'side'], [1.2, 'side'], [1.8, 'back']],
+  },
   // Bremsen: geradeaus fahren, S kurz, los, nochmal S (Seite muss gleich bleiben)
   brake: {
     start: { d: 290, speed: 12, lane: 8 },
@@ -440,6 +446,7 @@ const SCENES = {
     game.phase = 'run';
     game._fadeDir = 0; game.fade = 0;
     game.player.reset(st.d, st.speed, st.lane);
+    if (st.switch) game.player.switch = true;
     game.chase.snap();
     if (st.drop) {
       // Testfall in der Luft starten (Höhe, Drehung)
