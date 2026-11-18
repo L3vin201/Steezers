@@ -500,6 +500,8 @@ const SCENES = {
           ikErr: p.grab ? +(p._ikErr || 0).toFixed(3) : null,
           ...(p.rig.board && p.rig.board.visible ? { bd: [...p.rig.board.position.toArray(), ...p.rig.board.quaternion.toArray()] } : {}),
           ...(() => { const h = {}; for (const S of ['L', 'R']) { const v = p.rig.arms[S].hand.getWorldPosition(new p.pos.constructor()); p.rig.pivot.worldToLocal(v); h['h' + S] = [v.x, v.y, v.z]; } return h; })(),
+          // Stock-Richtung im Körper (Spitze relativ zum Griff): x aussen/innen, y oben, z hinten
+          ...(() => { const o = {}; const V = p.pos.constructor; for (const S of ['L', 'R']) { const pole = p.rig.arms[S].pole; const a = pole.localToWorld(new V(0, 0, 0)); const b = pole.localToWorld(new V(0, -1, 0)); p.rig.pivot.worldToLocal(a); p.rig.pivot.worldToLocal(b); const d = b.sub(a).normalize(); o['pd' + S] = [+d.x.toFixed(2), +d.y.toFixed(2), +d.z.toFixed(2)]; const wa = pole.localToWorld(new V(0, 0, 0)); const wb = pole.localToWorld(new V(0, -1, 0)).sub(wa).normalize(); o['pw' + S] = +wb.y.toFixed(2); } return o; })(),
           lean: +p.lean.toFixed(3), crouch: +q.crouch.toFixed(3), tlean: +q.lean.toFixed(3), twist: +q.twist.toFixed(3), spin: +p.spin.toFixed(2), flip: +p.flip.toFixed(2) };
       }, [c, DT]);
       t += DT;

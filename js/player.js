@@ -5798,7 +5798,9 @@ export class Player {
    */
   _tidyPoles(dt) {
     const air = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
-    const want = air && (this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5) ? 1 : 0;
+    // In der Luft immer (Wunsch des Besitzers): Stöcke zeigen nach hinten, nie in den Boden
+    const trick = this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5;
+    const want = air ? 1 : 0;
     this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 9 : 7, dt);
     const w = ease(this._poleTidyW);
     if (w < 0.01) return;
@@ -5817,7 +5819,8 @@ export class Player {
       const side = S === 'R' ? 1 : -1;
       // Richtung im Körper: +z = nach hinten (Skienden), -y = unten, x = aussen
       if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
-      else _d.set(side * 0.38, -0.62, 0.78);
+      else if (trick) _d.set(side * 0.4, -0.25, 0.88);
+      else _d.set(side * 0.32, 0.22, 0.92);   // gerader Sprung: nach hinten, leicht hoch und aussen (von hinten gut sichtbar)
       _d.normalize().applyQuaternion(_q2);
       // Welt-Lage des Stocks: seine Achse (-y) zeigt nach _d …
       _q.setFromUnitVectors(DOWN, _d);
