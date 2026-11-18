@@ -5801,61 +5801,64 @@ export class Player {
    * Fahrern, die die Stöcke beim Trick "mitschleppen". Die greifende Hand
    * hält ihren Stock flach nach hinten, parallel zum Ski.
    */
+  /**
+   * Stöcke (Wunsch des Besitzers): immer die gleiche Stellung – fast
+   * waagrecht nach hinten, nur ~3° abwärts, nah am Körper. Egal ob
+   * geradeaus, switch, in Kurven, auf Rails oder in der Luft (auch Spins).
+   * Eigene Stellung nur bei Grabs und Flips (dort bewegen sich die Arme).
+   * Nur beim Anschieben mit den Stöcken und im Sturz frei.
+   * Höhe gegen die Schwerkraft (nicht gegen den Hang – sonst je nach
+   * Blickrichtung mal hoch, mal tief), Richtung hinten vom Oberkörper.
+   */
   _tidyPoles(dt) {
-    const air = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
-    // In der Luft und auf Rails immer (Wunsch des Besitzers): Stöcke zeigen nach hinten, nie in den Boden
-    const trick = this.grab || Math.abs(this.flipVel) > 1 || Math.abs(this.spinVel) > 2.5;
-    // auf der Rail und am Boden genauso (Wunsch des Besitzers: immer die gleiche
-    // Stellung) – nur beim Anschieben mit den Stöcken und im Sturz nicht
-    const ground = this.state === 'ground' && !this.poling;
-    const want = air || this.state === 'rail' || ground ? 1 : 0;
-    // schnell einblenden (sonst stehen die Stöcke beim Pop kurz als V / durch den Körper)
-    this._poleTidyW = damp(this._poleTidyW || 0, want, want ? 18 : 8, dt);
-    const w = ease(this._poleTidyW);
-    if (w < 0.01) return;
     const rig = this.rig;
+    const active = this.state === 'air' || this.state === 'rail' || (this.state === 'ground' && !this.poling);
+    this._poleTidyW = damp(this._poleTidyW || 0, active ? 1 : 0, active ? 18 : 8, dt);
+    const w = ease(this._poleTidyW);
+    if (w < 0.01) { this._poleDir = null; return; }
+    const flip = Math.abs(this.flipVel) > 1;
     const _q = this._ptQ || (this._ptQ = new THREE.Quaternion());
     const _q2 = this._ptQ2 || (this._ptQ2 = new THREE.Quaternion());
     const _d = this._ptD || (this._ptD = new THREE.Vector3());
     const DOWN = this._ptDown || (this._ptDown = new THREE.Vector3(0, -1, 0));
+    const U = this._ptU || (this._ptU = new THREE.Vector3());
+    const B = this._ptB || (this._ptB = new THREE.Vector3());
+    const X = this._ptX || (this._ptX = new THREE.Vector3());
     rig.root.updateMatrixWorld(true);
-    // Richtung im Oberkörper (nicht in der Fahrtrichtung): so zeigen die Stöcke
-    // auch switch, in Drehungen und mit Shifty immer gleich nach hinten
     rig.torso.getWorldQuaternion(_q2);
+    // waagrechte Körper-Achsen: hinten (B) und aussen (X), ohne Neigung
+    U.set(0, 1, 0);
+    B.set(0, 0, 1).applyQuaternion(_q2);
+    B.y = 0;
+    if (B.lengthSq() < 1e-4) B.set(0, 0, 1).applyQuaternion(rig.root.getWorldQuaternion(this._ptQ4 || (this._ptQ4 = new THREE.Quaternion()))).setY(0);
+    B.normalize();
+    X.crossVectors(U, B).normalize();   // zeigt nach links vom Körper (Rücken zu B)
+    // Seite prüfen: X soll Richtung rechte Hand zeigen
+    rig.arms.R.hand.getWorldPosition(_d);
+    rig.arms.L.hand.getWorldPosition(this._ptH || (this._ptH = new THREE.Vector3()));
+    if (_d.sub(this._ptH).dot(X) < 0) X.negate();
     const grabHands = new Set();
     if (this.grab && this._grabDef) grabHands.add(this._grabDef.hand);
     if (this.grab2 && this._grabDef2) grabHands.add(this._grabDef2.hand);
+    const dirs = this._poleDir || (this._poleDir = {});
+    const k = 1 - Math.exp(-20 * dt);   // weich nachführen: keine Sprünge zwischen Stellungen
     for (const S of ['L', 'R']) {
       const arm = rig.arms[S];
       const side = S === 'R' ? 1 : -1;
-      // Richtung im Körper: +z = nach hinten (Skienden), -y = unten, x = aussen
-      if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
-      else if (trick) _d.set(side * 0.14, -0.25, 0.95);
-      else if (this.state === 'ground') _d.set(side * 0.12, -0.06, 0.99);   // am Boden: fast waagrecht nach hinten (Wunsch des Besitzers: höher), nah am Körper
-      else _d.set(side * 0.1, -0.2, 0.97);   // Luft/Rail: nach hinten, leicht abwärts, kaum nach aussen (nicht hoch, nicht in den Boden)
-      // Flip und Grab: Stöcke drehen mit dem ganzen Körper; sonst (auch Spins) feste Höhe
-      if (grabHands.has(S) || Math.abs(this.flipVel) > 1) {
+      if (grabHands.has(S) || flip || this.grab) {
+        // Grab / Flip: Stöcke drehen mit dem ganzen Oberkörper
+        if (grabHands.has(S)) _d.set(side * 0.12, -0.3, 1);
+        else _d.set(side * 0.14, -0.25, 0.95);
         _d.normalize().applyQuaternion(_q2);
       } else {
-        // Nur die Drehrichtung des Oberkörpers zählt, nicht seine Neigung:
-        // beugt er sich vor, kippten die Stöcke sonst nach oben (Wunsch des
-        // Besitzers: weder nach oben noch in den Boden). Höhe gegen die
-        // Fahrer-Achse (Hang / Landung), Richtung hinten/aussen vom Oberkörper.
-        const U = this._ptU || (this._ptU = new THREE.Vector3());
-        const B = this._ptB || (this._ptB = new THREE.Vector3());
-        const X = this._ptX || (this._ptX = new THREE.Vector3());
-        U.set(0, 1, 0).applyQuaternion(rig.root.getWorldQuaternion(this._ptQ4 || (this._ptQ4 = new THREE.Quaternion())));
-        B.set(0, 0, 1).applyQuaternion(_q2).addScaledVector(U, -B.set(0, 0, 1).applyQuaternion(_q2).dot(U));
-        if (B.lengthSq() < 1e-4) B.set(0, 0, 1).applyQuaternion(this._ptQ4);
-        B.normalize();
-        X.set(1, 0, 0).applyQuaternion(_q2);
-        X.addScaledVector(U, -X.dot(U)).addScaledVector(B, -X.dot(B)).normalize();
-        const n = Math.hypot(_d.x, _d.y, _d.z);
-        const dx = _d.x / n, dy = _d.y / n, dz = _d.z / n;
-        _d.copy(X).multiplyScalar(dx).addScaledVector(U, dy).addScaledVector(B, dz).normalize();
+        // feste Stellung: hinten, 3° abwärts, leicht aussen
+        // beim Bremsen drehen Beine und Ski quer: dann etwas mehr Abstand nach aussen
+        _d.copy(B).multiplyScalar(0.99).addScaledVector(X, side * (0.12 + 0.3 * (this.braking || 0))).addScaledVector(U, -0.055).normalize();
       }
-      // Welt-Lage des Stocks: seine Achse (-y) zeigt nach _d …
-      _q.setFromUnitVectors(DOWN, _d);
+      const cur = dirs[S] || (dirs[S] = _d.clone());
+      cur.lerp(_d, k).normalize();
+      // Welt-Lage des Stocks: seine Achse (-y) zeigt nach cur …
+      _q.setFromUnitVectors(DOWN, cur);
       // … in die Lage relativ zur Hand umrechnen
       arm.hand.getWorldQuaternion(this._ptQ3 || (this._ptQ3 = new THREE.Quaternion()));
       _q.premultiply(this._ptQ3.invert());
