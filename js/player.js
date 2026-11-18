@@ -4285,8 +4285,10 @@ export class Player {
         const off = ((this.pos.x - px) * nx + (this.pos.z - pz) * nz) / nl;
         const lim = Math.max(0, w / 2 - 0.45);
         this.railOff = r.kind === 'box' && w > 2 ? Math.max(-lim, Math.min(lim, off)) : 0;
-        // seitlicher Rest: weich auf die Linie gleiten statt hinzuspringen
+        // seitlicher Rest: weich auf die Linie gleiten statt hinzuspringen –
+        // als Feder, die mit der eigenen Seitwärtsbewegung startet (kein Ruck)
         this._railSnap = off - this.railOff;
+        this._railSnapV = THREE.MathUtils.clamp((this.vel.x * nx + this.vel.z * nz) / nl, -3, 3);
       }
       // knapp über der Oberkante: die letzten Zentimeter fallen (kein Hinunterziehen),
       // knapp darunter: weich hoch statt springen
@@ -4295,7 +4297,7 @@ export class Player {
       // sonst wurde man doppelt nach unten gezogen)
       this.railHopV = this.railHopY ? Math.min(0, this.vel.y - r.dir.y * along) : 0;
       this._railSnapY = Math.min(0, dy);
-      this.railS = Math.max(0, s);
+      this.railS = s;   // genau dort, wo man ist (auch knapp vor dem Anfang) – kein Vorschieben
       this.railSpeed = along;
       this.railTime = 0;
       this._railHopLandAt = -9;
@@ -4470,7 +4472,11 @@ export class Player {
     // in ~0.3 s auf die Linie (nicht sofort hinspringen)
     if (this._railSnap || this._railSnapY) {
       const k = Math.exp(-8 * dt);
-      this._railSnap = Math.abs(this._railSnap * k) < 0.004 ? 0 : this._railSnap * k;
+      // seitlich: kritisch gedämpfte Feder (startet mit der Seitwärtsbewegung)
+      const w = 11;
+      this._railSnapV = (this._railSnapV || 0) + (-w * w * this._railSnap - 2 * w * (this._railSnapV || 0)) * dt;
+      this._railSnap += this._railSnapV * dt;
+      if (Math.abs(this._railSnap) < 0.003 && Math.abs(this._railSnapV) < 0.05) { this._railSnap = 0; this._railSnapV = 0; }
       this._railSnapY = Math.abs(this._railSnapY * k) < 0.004 ? 0 : this._railSnapY * k;
       const nl = Math.hypot(r.dir.x, r.dir.z) || 1;
       this.pos.x += (-r.dir.z / nl) * this._railSnap;
@@ -4517,8 +4523,9 @@ export class Player {
     } else if (this.railS >= r.len) {
       const popped = c.jump && this.charge > 0.05;
       // mitten im Hüpfer übers Ende: Schwung einfach mitnehmen (kein Extra-Stoss)
-      const justLanded = this.railTime - (this._railHopLandAt ?? -9) < 0.2;
-      this._leaveRail(this.railHopY > 0 || (justLanded && !popped) ? 0 : T.railHop + (popped ? T.popBase + T.popCharge * this.charge : 0), true);
+      // Ende ohne Sprungtaste: einfach weiterfahren (kein Stoss nach oben – der
+      // wirkte wie ein kurzer Hopser/Ruck am Ende, Wunsch des Besitzers)
+      this._leaveRail(this.railHopY > 0 || !popped ? 0 : T.railHop + T.popBase + T.popCharge * this.charge, true);
     } else if (hopOnRail) {
       if (!(this.railHopY > 0)) {
         // Pop auf der Rail: je länger geladen, desto höher – man landet wieder auf derselben Rail
@@ -4555,6 +4562,7 @@ export class Player {
     this.railHopY = 0;
     this.railHopV = 0;
     this._railSnap = 0;
+    this._railSnapV = 0;
     this._railSnapY = 0;
     this.rail = null;
     this.railInfo = null;
