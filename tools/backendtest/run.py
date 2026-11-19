@@ -94,6 +94,9 @@ t('Stats eines Nicht-Freundes unsichtbar', f"select count(*) from public.profile
 t('Tastenbelegung speichern (upsert)', f"""insert into public.user_settings (id, keys) values ('{A}', '{{"jump":"Space"}}') on conflict (id) do update set keys=excluded.keys;
  select keys->>'jump' from public.user_settings where id='{A}'""", A, expect='Space')
 t('Fremde Einstellungen unsichtbar', "select count(*) from public.user_settings", B, expect=0)
+t('Presets speichern (upsert nur presets, Tasten bleiben)', f"""insert into public.user_settings (id, presets) values ('{A}', '[{{"jacket":"sage"}},null]') on conflict (id) do update set presets=excluded.presets;
+ select (presets->0->>'jacket')||','||(keys->>'jump') from public.user_settings where id='{A}'""", A, expect='sage,Space')
+t('Fremde Presets nicht schreibbar', f"insert into public.user_settings (id, presets) values ('{A}', '[]') on conflict (id) do update set presets=excluded.presets", B, expect_ok=False)
 
 sec('Freunde')
 t('Anfrage A -> B', f"insert into public.friendships (requester, addressee) values ('{A}', '{B}'); select count(*) from public.friendships", A, expect=1)

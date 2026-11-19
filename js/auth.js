@@ -20,6 +20,8 @@ import { stats, mergeStats } from './stats.js';
 // Outfit-Änderung noch nicht beim Server angekommen (Wert = Benutzer-ID)
 // v2: der alte Merker wurde bis 19.11. auch beim Einloggen fälschlich gesetzt – ignorieren
 const OUTFIT_DIRTY = 'steezers.outfit.dirty.v2';
+// Outfit-Presets im Browser (gleich wie in menu.js)
+const PRESET_KEY = 'steezers.outfitPresets.v1';
 
 // RPC ohne Ausnahme: Netzfehler kommen als { error } zurück (supabase-js-Builder haben kein .catch)
 const safeRpc = async (client, fn, args) => {
@@ -474,6 +476,48 @@ class Auth {
     console.warn('Key layout not saved', error);
   }
 
+  // ------------------------------------------------------------------------
+  // Outfit-Presets (3 Plätze im Locker): im Konto gespeichert, damit sie auf
+  // jedem Gerät da sind. Im Browser liegt eine Kopie (PRESET_KEY in menu.js).
+  // ------------------------------------------------------------------------
+
+  /** Beim Einloggen: Presets vom Konto holen, sonst die aus dem Browser hochladen */
+  async _loadPresets() {
+    if (!this.signedIn) return;
+    const { data, error } = await this.client.from('user_settings').select('presets').eq('id', this.user.id).maybeSingle();
+    if (error) {
+      // Spalte fehlt noch (presets.sql nicht ausgeführt): nur im Browser
+      if (/presets|column|schema cache/i.test(error.message || '')) this._presetsOff = true;
+      return;
+    }
+    const remote = data && Array.isArray(data.presets) ? data.presets : [];
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); } catch (err) { local = []; }
+    if (!Array.isArray(local)) local = [];
+    if (remote.some(Boolean)) {
+      try { localStorage.setItem(PRESET_KEY, JSON.stringify(remote.slice(0, 3))); } catch (err) { /* */ }
+      window.dispatchEvent(new CustomEvent('steezers:presets'));
+    } else if (local.some(Boolean)) {
+      await this.savePresets(local);
+    }
+  }
+
+  /** Presets ins Konto speichern (vom Locker aufgerufen). Rückgabe: gespeichert? */
+  async savePresets(list) {
+    if (!this.signedIn || this._presetsOff) return false;
+    const presets = (Array.isArray(list) ? list : []).slice(0, 3).map((p) => (p && typeof p === 'object' ? p : null));
+    try {
+      const { error } = await this.client.from('user_settings')
+        .upsert({ id: this.user.id, presets, updated_at: new Date().toISOString() });
+      if (error) {
+        if (/presets|column|schema cache/i.test(error.message || '')) this._presetsOff = true;
+        console.warn('Outfit presets not saved', error);
+        return false;
+      }
+      return true;
+    } catch (err) { console.warn('Outfit presets not saved', err); return false; }
+  }
+
   /** Beim Einloggen: Belegung vom Konto übernehmen, sonst die eigene hochladen */
   async _loadKeys() {
     this._keysOff = false;
@@ -513,6 +557,7 @@ class Auth {
     if (upload) patch.bests = bests;
     if (Object.keys(patch).length && await this._update(patch) && patch.outfit) this._outfitSaved();
     try { await this._loadKeys(); } catch (err) { console.warn('Key layout not synced', err); }
+    try { await this._loadPresets(); } catch (err) { console.warn('Outfit presets not synced', err); }
 
     // Statistiken zusammenführen (lokal + Account) und zurückschreiben
     const { data } = await this.client.from('profile_stats').select('stats').eq('id', this.user.id).maybeSingle();
