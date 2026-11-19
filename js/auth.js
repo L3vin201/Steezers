@@ -18,7 +18,8 @@ import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
 
 // Outfit-Änderung noch nicht beim Server angekommen (Wert = Benutzer-ID)
-const OUTFIT_DIRTY = 'steezers.outfit.dirty';
+// v2: der alte Merker wurde bis 19.11. auch beim Einloggen fälschlich gesetzt – ignorieren
+const OUTFIT_DIRTY = 'steezers.outfit.dirty.v2';
 
 // RPC ohne Ausnahme: Netzfehler kommen als { error } zurück (supabase-js-Builder haben kein .catch)
 const safeRpc = async (client, fn, args) => {
@@ -228,7 +229,10 @@ class Auth {
 
     // Änderungen im Locker und neue Bestwerte online speichern
     outfit.subscribe(() => {
-      if (!this.signedIn || this._applying) return;
+      // während des Einloggens (Freischaltungen laden, Outfit vom Konto holen)
+      // ist nichts eine Änderung des Spielers – sonst würde das Outfit aus dem
+      // Browser das gespeicherte Outfit im Konto überschreiben
+      if (!this.signedIn || this._applying || this._syncing) return;
       // noch nicht gespeichert merken: geht das Speichern verloren (Tab zu,
       // kein Netz), lädt der nächste Login das lokale Outfit hoch, statt es
       // mit dem alten Stand vom Server zu überschreiben
@@ -310,8 +314,13 @@ class Auth {
     }
     this.profile = data;
     this._admin = null;
-    await this._loadUnlocks();
-    await this._merge();
+    this._syncing = true;
+    try {
+      await this._loadUnlocks();
+      await this._merge();
+    } finally {
+      this._syncing = false;
+    }
     this.status = 'in';
     this._emit();
     this._startPresence();
