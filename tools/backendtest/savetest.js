@@ -76,6 +76,34 @@ const waitIn = (page) => page.waitForFunction(() => import('./js/auth.js').then(
     check('keine Fehler', !errs.length, errs.join(' | '));
     await ctx.close();
   }
+  // 6) Presets im Konto: leerer Browser bekommt die Presets vom Konto
+  {
+    const { ctx, page, errs } = await open(b, () => {
+      window.__mock = { failUpdates: 0, failRpc: {}, calls: [], settings: { id: '11111111-1111-1111-1111-111111111111', presets: [{ jacket: 'sage' }, null, { jacket: 'lilac' }] }, profile: { id: '11111111-1111-1111-1111-111111111111', username: 'alpha', outfit: { jacket: 'sage' }, bests: {}, xp: 0 }, xp: 0 };
+    });
+    await page.goto('http://localhost:8080/'); await waitIn(page);
+    await page.waitForFunction(() => !!localStorage.getItem('steezers.outfitPresets.v1'), null, { timeout: 30000, polling: 200 }).catch(() => {});
+    const p = await page.evaluate(() => JSON.parse(localStorage.getItem('steezers.outfitPresets.v1') || '[]'));
+    check('Presets vom Konto in leeren Browser geholt', p.length === 3 && p[0] && p[0].jacket === 'sage' && p[1] === null && p[2].jacket === 'lilac', JSON.stringify(p));
+    check('keine Fehler', !errs.length, errs.join(' | '));
+    await ctx.close();
+  }
+  // 7) Presets nur im Browser, Konto leer -> werden hochgeladen; Speichern im Locker geht ins Konto
+  {
+    const { ctx, page, errs } = await open(b, () => {
+      localStorage.setItem('steezers.outfitPresets.v1', JSON.stringify([{ jacket: 'charcoal' }]));
+      window.__mock = { failUpdates: 0, failRpc: {}, calls: [], settings: null, profile: { id: '11111111-1111-1111-1111-111111111111', username: 'alpha', outfit: { jacket: 'sage' }, bests: {}, xp: 0 }, xp: 0 };
+    });
+    await page.goto('http://localhost:8080/'); await waitIn(page);
+    await page.waitForFunction(() => window.__mock.settings && window.__mock.settings.presets, null, { timeout: 30000, polling: 200 }).catch(() => {});
+    const up = await page.evaluate(() => window.__mock.settings && window.__mock.settings.presets);
+    check('Presets aus dem Browser ins leere Konto hochgeladen', Array.isArray(up) && up[0] && up[0].jacket === 'charcoal', JSON.stringify(up));
+    const ok = await page.evaluate(async () => { const { auth } = await import('./js/auth.js'); return auth.savePresets([{ jacket: 'bone' }, { jacket: 'sage' }]); });
+    const sv = await page.evaluate(() => window.__mock.settings.presets);
+    check('Preset speichern geht ins Konto', ok && sv[0].jacket === 'bone' && sv[1].jacket === 'sage', JSON.stringify(sv));
+    check('keine Fehler', !errs.length, errs.join(' | '));
+    await ctx.close();
+  }
   // 4) Ohne Merker: Server-Outfit gilt beim Login (wie bisher)
   {
     const { ctx, page } = await open(b, () => { window.__mock = { failUpdates: 0, failRpc: {}, calls: [], profile: { id: '11111111-1111-1111-1111-111111111111', username: 'alpha', outfit: { jacket: 'puffer' }, bests: {}, xp: 0 }, xp: 0 }; });

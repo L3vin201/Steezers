@@ -13,6 +13,11 @@ function builder(table) {
       }
       return { data: st.single ? M.profile : [M.profile], error: null };
     }
+    if (table === 'user_settings') {
+      M.settings = M.settings || null;
+      if (st.op === 'upsert') { M.settings = { ...(M.settings || {}), ...JSON.parse(JSON.stringify(st.patch)) }; return { data: null, error: null }; }
+      if (st.op === 'select') return { data: st.single ? M.settings : (M.settings ? [M.settings] : []), error: null };
+    }
     if (st.single) return { data: null, error: null };
     return { data: [], error: null };
   };
