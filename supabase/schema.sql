@@ -561,6 +561,8 @@ create table if not exists public.user_settings (
   keys jsonb,
   updated_at timestamptz not null default now()
 );
+-- Outfit-Presets (3 Plätze) im Konto statt nur im Browser – nur Neues dazu
+alter table public.user_settings add column if not exists presets jsonb;
 alter table public.user_settings enable row level security;
 drop policy if exists "own settings" on public.user_settings;
 create policy "own settings" on public.user_settings

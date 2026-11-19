@@ -52,13 +52,14 @@ const LOCKER_TABS = [
   { id: 'body', label: 'Body', parts: ['jacket', 'gloves', 'pants'] },
   { id: 'gear', label: 'Gear', parts: ['skis', 'boots', 'poles'] },
 ];
-// Outfit-Presets: 3 Plätze, nur im Browser gespeichert
+// Outfit-Presets: 3 Plätze, im Browser und (eingeloggt) im Konto (auth.savePresets)
 const PRESET_KEY = 'steezers.outfitPresets.v1';
 function loadPresets() {
   try { const a = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (err) { return []; }
 }
 function savePresets(a) {
   try { localStorage.setItem(PRESET_KEY, JSON.stringify(a.slice(0, 3))); } catch (err) { /* privat / voll */ }
+  auth.savePresets(a);
 }
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1686,6 +1687,8 @@ export class Menu {
 
     auth.subscribe(() => this._renderAccount());
     stats.subscribe(() => this._renderAccount());
+    // Presets vom Konto geladen: Locker neu zeichnen, falls offen
+    window.addEventListener('steezers:presets', () => { if (this.current === 'locker') this._renderLocker(); });
     // neues Outfit → Profilbild im Dock gleich mitziehen
     outfit.subscribe(() => { if (auth.signedIn) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids); });
     this._renderAccount();
