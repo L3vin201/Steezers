@@ -84,7 +84,7 @@
   <link rel="stylesheet" href="css/hud.css?v=20261206a">
   <link rel="stylesheet" href="css/theme.css?v=20261206a">
   <link rel="stylesheet" href="css/modern.css?v=20261206a">
-  <link rel="stylesheet" href="css/ui.css?v=20261206c">
+  <link rel="stylesheet" href="css/ui.css?v=20261206d">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -219,17 +219,18 @@
             <span class="hm-park__img" aria-hidden="true"></span>
             <span class="hm-park__text">
               <b class="hm-park__name" id="hub-park-name">City Air</b>
-              <span class="hm-park__info"><span id="hub-park-info">City big air · 1 feature</span><span class="hm-park__on" id="hc-online" hidden> · <b>0</b> riding</span></span>
+              <span class="hm-park__info"><span id="hub-park-info">City big air · 1 feature</span></span>
             </span>
             <span class="hm-park__chg">Change ›</span>
           </button>
-          <div class="hm-mode" role="group" aria-label="Ride solo or with your crew">
+          <div class="hm-mode" role="group" aria-label="Solo or multiplayer">
             <button class="menu__item hm-mode__btn is-on" data-action="noop" id="hm-solo">Solo</button>
-            <button class="menu__item hm-mode__btn" data-action="fr-toggle" id="hm-crew">Crew <em id="hm-crew-n"></em></button>
+            <!-- Multiplayer kommt später (Wunsch des Besitzers): noch nicht anklickbar -->
+            <span class="hm-mode__btn is-soon" aria-disabled="true" title="Multiplayer is coming soon">Multiplayer <em>Soon</em></span>
           </div>
           <button class="menu__item hm-drop" data-action="drive">
             <span class="hm-drop__t">Drop in</span>
-            <span class="hm-drop__r"><span class="keycap">Enter</span><span class="js-line-name">City Air</span></span>
+            <span class="hm-drop__r"><span class="keycap">Enter</span><span class="hm-drop__on" id="hm-riding"></span></span>
           </button>
         </div>
       </nav>
@@ -947,6 +948,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261206a"></script>
+  <script type="module" src="js/main.js?v=20261206d"></script>
 </body>
 </html>

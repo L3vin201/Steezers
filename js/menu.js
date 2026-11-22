@@ -214,7 +214,7 @@ export class Menu {
 
     const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
     set('#hub-park-name', line.name);
-    set('#hub-park-info', `${line.custom ? numLabel : line.style} · ${line.features.length} features`);
+    set('#hub-park-info', `${line.custom ? numLabel : line.style} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`);
     set('.js-line-name', line.name);
 
   }

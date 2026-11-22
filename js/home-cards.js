@@ -3,7 +3,7 @@
 //
 // Weekly: Zeit bis zum Reset (Sonntag 20:00 Schweizer Zeit) und Gewinne.
 // Daily shop: Bild und Name des heutigen Top-Teils, Zeit bis zur neuen Auswahl.
-// Level: Steez-Stand. Drop in: wie viele gerade fahren ("X riding now", auch für Gäste).
+// Steez oben in der Leiste. Drop in: wie viele gerade fahren ("X riding solo", auch für Gäste).
 // ==========================================================================
 
 import { auth } from './auth.js';
@@ -51,20 +51,19 @@ export function initHomeCards() {
   setTimeout(loadPick, 1500);
   setInterval(loadPick, 60 * 1000);
 
-  // Steez auf der Level-Karte, Fahrer online beim Drop in
+  // Steez in der Leiste, Fahrer beim Drop in
   const steez = $('hub-steez');
-  const online = $('hc-online');
+  const riding = $('hm-riding');
   const paint = () => {
     if (steez) {
       const show = auth.signedIn && auth.steez != null;
       steez.hidden = !show;
       if (show) steez.querySelector('b').textContent = num(auth.steez);
     }
-    if (online) {
-      // wie viele gerade fahren (auch für Gäste sichtbar)
+    if (riding) {
+      // Drop in: wie viele gerade fahren (auch für Gäste); Multiplayer kommt später
       const n = auth.ridingNow || 0;
-      online.hidden = n < 1;
-      online.querySelector('b').textContent = String(n);
+      riding.textContent = n > 0 ? `${num(n)} riding solo` : 'Be the first to drop in';
     }
   };
   auth.subscribe(paint);

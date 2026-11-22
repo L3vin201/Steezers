@@ -171,7 +171,6 @@
 #ui .hm-park__text { display: grid; gap: 4px; min-width: 0; }
 #ui .hm-park__name { font: 400 24px/1 'Anton', sans-serif; text-transform: uppercase; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .hm-park__info { font: 600 12px/1.2 'Inter', sans-serif; color: var(--ui-mute); }
-#ui .hm-park__on[hidden] { display: none; }
 #ui .hm-park__chg { margin-left: auto; flex: none; font: 400 14px/1 'Anton', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
 #ui .hm-park:hover .hm-park__chg { color: var(--acc); }
 #ui .hm-mode { display: flex; background: var(--ui-s1); clip-path: var(--cut-s); }
@@ -750,3 +749,8 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 #ui:has(> .screen--main:not([hidden])) .dock { padding-left: calc(var(--gutter) + 46px); padding-right: calc(var(--gutter) + 184px); }
 #ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: var(--gutter) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + 56px) !important; }
+
+/* Solo | Multiplayer (Multiplayer kommt später, nicht anklickbar) */
+#ui .hm-mode__btn.is-soon { display: flex; align-items: center; justify-content: center; cursor: default; color: rgba(255, 255, 255, .35); }
+#ui .hm-mode__btn.is-soon em { color: var(--ui-bg); background: rgba(255, 255, 255, .55); padding: 2px 5px; font: 800 9px/1.2 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+#ui .hm-drop__on { font: 800 12px/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--acc-ink); white-space: nowrap; }
