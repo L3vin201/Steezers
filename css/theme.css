@@ -3424,7 +3424,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .panel--sub, .panel--wide { left: 14px !important; right: 14px !important; width: auto !important; max-width: none !important;
     top: calc(var(--st) + 14px) !important; max-height: calc(100% - var(--st) - 22px) !important; }
   .panel--locker { right: auto !important; width: min(560px, 64vw) !important; }
-  .screen--sub::before { display: none; }   /* grosse Hintergrundschrift: nur Ablenkung */
 
   /* --- lesbar am Handy: kleine Texte grösser, Knöpfe daumentauglich ------- */
   .ui .mono, .ui .tag { letter-spacing: .06em; }

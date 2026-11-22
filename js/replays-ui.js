@@ -10,8 +10,8 @@
 import { LINES, MOODS } from './lines.js';
 import { loadBest } from './tricks.js';
 import { auth } from './auth.js';
-import { parkPhoto } from './parkphoto.js';
 import { ghost } from './ghost.js';
+import { parkImage } from './park-picker.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
@@ -41,27 +41,27 @@ export async function renderReplays(root) {
     const m = MOODS[l.mood] || MOODS.day;
     const g = info.get(l.id);
     const best = Math.max(bests[l.id] || 0, loadBest(l.id) || 0, (g && g.score) || 0);
-    const photo = l.photo || parkPhoto(l.id);
+    const photo = parkImage(l);
     return `
-      <article class="rp-card" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
+      <article class="rp-card${g ? ' has-replay' : ''}" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
         <div class="rp-card__img">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : ''}
-          <span class="rp-chip${g ? ' is-on' : ''}">${g ? 'Replay saved' : 'No replay yet'}</span>
+          ${g ? `<button class="menu__item rp-play" data-action="rp-watch" data-id="${esc(l.id)}" aria-label="Watch replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>` : ''}
         </div>
         <div class="rp-card__body">
-          <span class="rp-card__park">Park ${l.num} · ${esc(l.style)}</span>
-          <h3 class="rp-card__name">${esc(l.name)}</h3>
-          <div class="rp-card__best">${best ? `<b>${num(best)}</b>` : ''}<span>${best ? `Your best${g && g.at ? ` · ${ago(g.at)}` : ''}` : 'No finished run yet'}</span></div>
+          <span class="rp-card__park">${esc(l.name)} · ${g ? 'Best run' : 'No replay yet'}</span>
+          <h3 class="rp-card__name">${best ? num(best) : 'No run yet'}</h3>
+          <div class="rp-card__best"><span>${best ? `Your best${g && g.at ? ` · ${ago(g.at)}` : ''}` : 'Finish a run to save your replay.'}</span></div>
           <div class="rp-btns">
             ${g ? `<button class="menu__item rp-btn" data-action="rp-watch" data-id="${esc(l.id)}">▶ Watch replay</button>` : ''}
-            ${g ? '' : `<button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">Ride now</button>`}
+            ${g ? '' : `<button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">Ride ${esc(l.name)}</button>`}
           </div>
         </div>
       </article>`;
   }).join('');
   root.innerHTML = `
-    <header class="rp-head">
-      <h2 class="rp-title">Replays</h2>
-      <p class="rp-sub">Your best run in every park, saved as a replay. Beat it and the new one replaces it${auth.signedIn ? ' – saved to your account' : ' – sign in to keep it on every device'}.</p>
+    <header class="pg-hd rp-head">
+      <h2 class="pg-hd__t">Replays</h2>
+      <p class="pg-hd__s">Your best run in every park. Watch it, beat it, race your ghost${auth.signedIn ? '' : ' – sign in to keep it on every device'}.</p>
     </header>
     <div class="rp-grid">${cards}</div>
     <section class="rp-soon">
