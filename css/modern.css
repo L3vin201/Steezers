@@ -815,3 +815,42 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
   .gate__mark { opacity: .35; }
   .gate__play { width: 100%; justify-content: center; }
 }
+
+/* Hinweis-Seite: Countdown zum Release (Wunsch des Besitzers), schon im neuen Stil
+   (Anton, Eisblau, eckig) */
+.gate { --acc: #38c8ff; --acc-ink: #06121a; }
+.gate .gate__tag { border-radius: 0; background: var(--acc); color: var(--acc-ink); }
+.gate .gate__title { margin: 16px 0 14px; white-space: nowrap; font: 400 clamp(36px, 4.8vw, 66px)/.92 Anton, Impact, sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.gate__clock { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; }
+.gate__cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gate__cell b {
+  display: grid; place-items: center; min-width: clamp(78px, 9vw, 120px); height: clamp(84px, 11vw, 132px); padding: 0 10px;
+  background: #11141b; border: 1px solid rgba(255, 255, 255, .14); color: #fff;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  font: 400 clamp(54px, 7.4vw, 96px)/1 Anton, Impact, sans-serif; font-variant-numeric: tabular-nums;
+}
+.gate__cell:last-child b { color: var(--acc); }
+.gate__cell b.is-tick { animation: gateTick .35s ease-out; }
+@keyframes gateTick { from { transform: translateY(-6px); opacity: .4; } to { transform: none; opacity: 1; } }
+.gate__cell span { font: 800 11px/1 Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #98a0ae; }
+.gate__sep { padding-top: clamp(18px, 2.6vw, 34px); font: 400 clamp(36px, 4.6vw, 60px)/1 Anton, sans-serif; font-style: normal; color: rgba(255, 255, 255, .3); }
+.gate__clock.is-out .gate__cell b { color: var(--acc); }
+.gate__when { margin: 4px 0 18px; font-size: 15px; font-weight: 600; color: #fff; }
+.gate__when::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 10px; vertical-align: middle; background: var(--acc); }
+.gate .gate__in { max-width: 760px; }
+.gate .gate__play { border-radius: 0; background: var(--acc); color: var(--acc-ink);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  font: 400 22px/1 Anton, Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.gate .gate__play:hover, .gate .gate__play:focus-visible { background: #fff; }
+@media (max-height: 560px) and (orientation: landscape) {
+  .gate__clock { gap: 6px; margin-bottom: 4px; }
+  .gate__cell b { min-width: 58px; height: 58px; font-size: 40px; }
+  .gate__sep { padding-top: 12px; font-size: 28px; }
+  .gate__cell span { font-size: 9px; }
+  .gate__when { margin: 2px 0 8px; font-size: 12px; }
+  .gate .gate__text { display: none; }
+}
+@media (max-width: 640px) {
+  .gate__cell b { min-width: 64px; height: 70px; font-size: 44px; }
+  .gate__sep { font-size: 30px; padding-top: 16px; }
+}
