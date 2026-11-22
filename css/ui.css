@@ -694,3 +694,57 @@
 #ui .rs__park { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
 #ui .rs__tricks { border-radius: 0 !important; clip-path: var(--cut); }
 #ui .result__xp-fill { background: var(--acc) !important; }
+/* Leiste oben: nur ihre Knöpfe fangen Klicks (darunter liegen auf Home Freunde, Menü) */
+#ui .dock { pointer-events: none; }
+#ui .dock > *, #ui .dock .dock__tab, #ui .dock .tb { pointer-events: auto; }
+
+/* --------------------------------------------------------------------------
+   Ladebildschirm: Logo bleibt (Wunsch des Besitzers), Schrift und Balken neu
+   -------------------------------------------------------------------------- */
+html body .loader .loader__title { font: 400 clamp(56px, 8vw, 112px)/.9 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase !important; letter-spacing: .01em !important; transform: none !important; }
+html body .loader .loader__sub { font: 800 12px/1 'Inter', sans-serif !important; letter-spacing: .16em !important; text-transform: uppercase !important; color: var(--ui-mute) !important; }
+html body .loader .loader__bar { height: 4px !important; border-radius: 0 !important; background: rgba(255, 255, 255, .14) !important; }
+html body .loader .loader__fill { border-radius: 0 !important; background: var(--acc) !important; }
+html body .loader .loader__tip, html body .loader .loader__tip * { font: 500 13px/1.5 'Inter', sans-serif !important; color: #c9ced8 !important; text-transform: none !important; letter-spacing: 0 !important; transform: none !important; }
+html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; background: var(--acc) !important; color: var(--acc-ink) !important; font-weight: 800 !important; font-size: 11px !important; text-transform: uppercase !important; letter-spacing: .06em !important; }
+
+/* Konto-Popup: Hauptknopf Eisblau */
+#ui .acc__submit, #ui .screen--account button[type="submit"] { background: var(--acc) !important; color: var(--acc-ink) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; clip-path: var(--cut-s); }
+#ui .screen--account button[type="submit"] * { color: var(--acc-ink) !important; }
+#ui .screen--account .field__input, #ui .screen--account input { border-radius: 0 !important; }
+
+/* Seitenmenü (☰) geht links auf (Wunsch des Besitzers) */
+#ui .side {
+  left: 0 !important; right: auto !important; border-left: 0 !important; border-right: 1px solid var(--ui-line) !important;
+  box-shadow: 24px 0 60px rgba(0, 0, 0, .35) !important;
+  padding-left: calc(22px + env(safe-area-inset-left)) !important; padding-right: 22px !important;
+}
+#ui .side.is-in { animation: sideInL .28s var(--ease-out) both !important; }
+@keyframes sideInL { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+#ui .side__title { font-style: normal !important; font-family: 'Anton', sans-serif !important; }
+#ui .side__tile { border-radius: 0 !important; clip-path: var(--cut-s); }
+/* Seitenmenü im neuen Stil: Zeilen wie in der Pause, Eisblau-Kante beim Fokus */
+#ui .side { width: min(360px, 100vw) !important; gap: 12px !important; background: var(--ui-bg) !important; }
+#ui .side__head { padding-bottom: 6px; }
+#ui .side__title { font-size: 44px !important; line-height: .95 !important; text-transform: uppercase; }
+#ui .side__x { border-radius: 0 !important; border-color: var(--ui-line) !important; }
+#ui .side__label { font: 800 11px/1 'Inter', sans-serif !important; letter-spacing: .14em !important; color: var(--ui-mute) !important; }
+#ui .side__grid { display: flex !important; flex-direction: column; gap: 8px !important; }
+#ui .side__tile, #ui .side__link {
+  display: flex !important; align-items: center; gap: 12px; height: 56px; padding: 0 14px !important;
+  border: 0 !important; border-radius: 0 !important; background: var(--ui-s1) !important; box-shadow: none !important; transform: none !important; clip-path: var(--cut-s);
+}
+#ui .side__tile svg, #ui .side__link svg { width: 20px !important; height: 20px !important; padding: 0 !important; background: none !important; border-radius: 0 !important; color: rgba(255, 255, 255, .75); flex: none; }
+#ui .side__tile b, #ui .side__link b { font: 400 18px/1 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .04em !important; text-transform: uppercase !important; }
+#ui .side__tile > .mono { margin-left: auto; font: 600 12px/1 'Inter', sans-serif !important; letter-spacing: 0 !important; color: var(--ui-mute) !important; }
+#ui .side__tile:hover, #ui .side__tile:focus, #ui .side__tile:focus-visible, #ui .side__link:hover, #ui .side__link:focus { background: var(--ui-s2) !important; box-shadow: inset 3px 0 0 var(--acc) !important; outline: none; }
+#ui .side__new { border-radius: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; font: 800 9px/1.3 'Inter', sans-serif !important; }
+#ui .side__foot { border-top-color: var(--ui-line) !important; }
+#ui .side__social { border-radius: 0 !important; clip-path: var(--cut-s); background: var(--ui-s1) !important; border: 0 !important; }
+#ui .side__social b { font-family: 'Anton', sans-serif !important; font-style: normal !important; font-weight: 400 !important; text-transform: uppercase; }
+
+/* ☰ links in der Leiste (das Menü geht links auf) */
+#ui .crew-btn.side-btn.side-btn { right: auto !important; left: calc(var(--gutter) - 8px) !important; }
+#ui:has(> .screen--main:not([hidden])) .dock { padding-left: calc(var(--gutter) + 46px); padding-right: calc(var(--gutter) + 184px); }
+#ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: var(--gutter) !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + 56px) !important; }
