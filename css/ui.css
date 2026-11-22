@@ -940,3 +940,7 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 /* News: Beiträge nie kleiner als ihr Inhalt (auf dem Handy wurden sie zusammengedrückt) */
 #ui .nw__feed[data-view] { grid-template-rows: none !important; grid-auto-rows: max-content !important; }
 #ui [data-screen="locker"] .lk__groups { padding-left: 4px; }
+#ui [data-screen="locker"] .lk-grp { padding-left: 2px !important; padding-right: 2px !important; overflow: visible !important; }
+/* Pause: Run-Karte breiter, damit alle vier Werte Platz haben */
+#ui .pz__run { width: min(380px, 40vw) !important; }
+#ui .pz__stats dd { font-size: 18px !important; }
