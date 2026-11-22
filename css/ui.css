@@ -754,3 +754,36 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 #ui .hm-mode__btn.is-soon { display: flex; align-items: center; justify-content: center; cursor: default; color: rgba(255, 255, 255, .35); }
 #ui .hm-mode__btn.is-soon em { color: var(--ui-bg); background: rgba(255, 255, 255, .55); padding: 2px 5px; font: 800 9px/1.2 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 #ui .hm-drop__on { font: 800 12px/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--acc-ink); white-space: nowrap; }
+
+/* --------------------------------------------------------------------------
+   Lodge (Crew · Chat · Activity · Board) und Freunde im neuen Stil
+   -------------------------------------------------------------------------- */
+#ui .lodge, #ui #crew-panel { border-radius: 0 !important; border: 1px solid var(--ui-line) !important; background: var(--ui-bg) !important; box-shadow: none !important; clip-path: var(--cut); }
+#ui .lg-tabs { gap: 0 !important; padding: 0 !important; border-bottom: 1px solid var(--ui-line) !important; }
+#ui .lg-tab { flex: 1; justify-content: center; height: 42px; border: 0 !important; border-radius: 0 !important; background: none !important; color: rgba(255, 255, 255, .55) !important; font: 400 14px/1 'Anton', sans-serif !important; letter-spacing: .05em !important; text-transform: uppercase !important; }
+#ui .lg-tab.is-on { color: #fff !important; box-shadow: inset 0 -3px 0 var(--acc) !important; }
+#ui .lg-tab__dot { background: var(--acc) !important; }
+#ui .lg-h b { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
+#ui .lg-rider, #ui .lg-msg, #ui .lg-feed li, #ui .lg-solo { border-radius: 0 !important; background: var(--ui-s1) !important; border-color: var(--ui-line) !important; }
+#ui .lg-rider b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .03em; }
+#ui .lg-msg.is-me { background: var(--acc) !important; color: var(--acc-ink) !important; border-color: var(--acc) !important; }
+#ui .lg-btn { border-radius: 0 !important; box-shadow: none !important; clip-path: var(--cut-s); background: var(--ui-s2) !important; color: #fff !important; border: 0 !important; font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .05em; text-transform: uppercase; }
+#ui .lg-btn:not(.lg-btn--ghost) { background: #fff !important; color: var(--ui-bg) !important; }
+#ui .lg-btn[data-action="cr-ride"], #ui .lg-btn[data-action="cr-game"], #ui .lg-btn[data-action="cr-invite"]:not(.lg-btn--ghost), #ui .lg-input .lg-btn { background: var(--acc) !important; color: var(--acc-ink) !important; }
+#ui .lg-input .cchat__input, #ui .lg-seg, #ui .lg-seg * { border-radius: 0 !important; }
+#ui .lg-face { border-radius: 50% !important; }
+#ui .lg-rider span.is-riding { color: var(--acc) !important; }
+#ui .crew-panel__title { font-size: 34px !important; text-transform: uppercase; }
+#ui #crew-panel .seg { border-radius: 0 !important; background: var(--ui-s1) !important; border: 1px solid var(--ui-line) !important; padding: 0 !important; }
+#ui #crew-panel .seg__btn { border-radius: 0 !important; box-shadow: none !important; }
+#ui #crew-panel .field__input { border-radius: 0 !important; }
+#ui #crew-panel .chip, #ui #crew-panel .chip--ok { border-radius: 0 !important; box-shadow: none !important; }
+#ui #crew-panel .chip--ok { background: var(--acc) !important; color: var(--acc-ink) !important; border-color: var(--acc) !important; }
+#ui .crew-panel__close { border-radius: 0 !important; }
+
+/* Solo | Multiplayer: Soon-Schild lesbar */
+#ui .hm-mode__btn.is-soon em { color: var(--ui-bg) !important; background: rgba(255, 255, 255, .7) !important; }
+/* Crew auf Home: Namensschilder im neuen Stil */
+#ui .crewshow .lineup__tag { border-radius: 0 !important; clip-path: var(--cut-s); box-shadow: none !important; }
+#ui .crewshow .lineup__tag b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .03em; }
+#ui .crewshow .lineup__tag.is-riding span { color: var(--acc) !important; }

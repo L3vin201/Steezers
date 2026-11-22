@@ -3,7 +3,7 @@
 //
 // Ist man in einer Crew (2–8 Fahrer), stehen statt dem eigenen Fahrer alle
 // Fahrer der Crew in ihren Skins nebeneinander, mit Name und Aktivität
-// ("In menu", "Timberline", "Paused · Glasshouse" …). Nutzt die Lineup-Ansicht
+// ("In menu", "Riding City Air", "Paused · …"). Nutzt die Lineup-Ansicht
 // (eigener 3D-Renderer, erst gebaut, wenn man das erste Mal in einer Crew ist).
 // ==========================================================================
 
@@ -69,7 +69,7 @@ class CrewHome {
     this.lineup.setMembers(list, resolveOutfit);
   }
 
-  /** Bühne: oben/unten wie das Bild des Einzel-Fahrers, links bis zum Hub, rechts bis zum Rand (hinter der Crew-Karte) */
+  /** Bühne: links frei bis zur rechten Spalte (Happening now, Drop in), Höhe wie der Einzel-Fahrer */
   _place() {
     const cv = document.getElementById('avatar');
     const hub = this.screen && this.screen.querySelector('.hub');
@@ -77,10 +77,9 @@ class CrewHome {
     const sr = this.screen.getBoundingClientRect();
     const a = cv.getBoundingClientRect();
     if (!a.height) return;
-    const left = hub ? hub.getBoundingClientRect().right + 12 : a.left;
-    // rechts bis an den Rand: die Crew-Karte liegt davor (Wunsch des Besitzers)
-    const right = sr.right - 8;
-    Object.assign(this.box.style, { top: `${a.top - sr.top}px`, height: `${a.height}px`, left: `${left - sr.left}px`, width: `${Math.max(a.width, right - left)}px`, right: 'auto', bottom: 'auto' });
+    const left = sr.left + 8;
+    const right = hub ? hub.getBoundingClientRect().left - 16 : sr.right - 8;
+    Object.assign(this.box.style, { top: `${a.top - sr.top}px`, height: `${a.height}px`, left: `${left - sr.left}px`, width: `${Math.max(240, right - left)}px`, right: 'auto', bottom: 'auto' });
   }
 
   setMood(mood) {
