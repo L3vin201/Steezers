@@ -305,8 +305,8 @@
 #ui [data-screen="locker"] .locker-stage {
   position: absolute !important; left: var(--gutter) !important; right: auto !important; top: 20px !important; bottom: 24px !important;
   width: min(36vw, 560px) !important; height: auto !important; transform: none !important;
-  background: linear-gradient(0deg, rgba(11, 13, 18, .85), rgba(11, 13, 18, .1) 45%), url(../assets/bg/default/night.jpg) 60% 60% / cover !important;
-  clip-path: var(--cut); overflow: hidden;
+  background: none !important; border: 0 !important; box-shadow: none !important;   /* kein Bild hinter dem Fahrer (Wunsch des Besitzers) */
+  overflow: hidden;
 }
 #ui [data-screen="locker"] .locker-stage canvas { position: absolute; inset: 0 !important; width: 100% !important; height: 100% !important; }
 #ui [data-screen="locker"] .locker-stage__hint { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 4px 10px; border-radius: 0 !important; background: rgba(7, 9, 13, .7) !important; color: rgba(255, 255, 255, .7) !important; font: 600 11px/1.3 'Inter', sans-serif !important; }
@@ -372,7 +372,7 @@
   display: flex !important; flex-direction: column; align-items: stretch; gap: 0; padding: 8px !important; width: auto !important; height: auto !important;
   border: 1px solid var(--ui-line) !important; border-radius: 0 !important; background: var(--ui-s1) !important; box-shadow: none !important; clip-path: var(--cut-s); transform: none !important; text-align: left;
 }
-#ui [data-screen="locker"] .lk-opt__img { position: relative; display: grid; place-items: center; height: 96px !important; width: auto !important; border-radius: 0 !important; background: var(--ui-s2) !important; }
+#ui [data-screen="locker"] .lk-opt__img { position: relative; display: grid; place-items: center; height: 96px !important; width: auto !important; border-radius: 0 !important; background: none !important; }
 #ui [data-screen="locker"] .lk-opt__name { margin: 8px 2px 2px; font: 600 12px/1.2 'Inter', sans-serif !important; color: #fff !important; text-transform: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui [data-screen="locker"] .lk-opt.is-on { border-color: #fff !important; box-shadow: inset 0 0 0 1px #fff !important; }
 #ui [data-screen="locker"] .lk-opt:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
@@ -415,7 +415,7 @@
 
 #ui .sz-hero {
   position: relative; display: grid; grid-template-columns: 1fr 1.1fr; min-height: 300px; margin-bottom: 26px; overflow: hidden;
-  clip-path: var(--cut); background: linear-gradient(90deg, rgba(11, 13, 18, .96) 0%, rgba(11, 13, 18, .78) 40%, rgba(11, 13, 18, .1) 75%), url(../assets/news/advent.jpg) 70% 55% / cover;
+  clip-path: var(--cut); background: var(--ui-s1); border: 1px solid var(--ui-line);
 }
 #ui .sz-hero__body { display: flex; flex-direction: column; justify-content: flex-end; padding: 28px 30px; }
 #ui .sz-hero__tag { align-self: flex-start; padding: 3px 8px; background: var(--acc); color: var(--acc-ink); font: 800 11px/1.3 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
@@ -434,7 +434,7 @@
 #ui .sz-hero__rider { position: absolute; inset: 10px 0 0; }
 #ui .sz-hero__rider img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; opacity: 0; transition: opacity .3s; filter: drop-shadow(0 16px 18px rgba(0, 0, 0, .6)); }
 #ui .sz-hero__rider img.is-in { opacity: 1; }
-#ui .sz-hero--small { grid-template-columns: 1.4fr 1fr; min-height: 210px; margin: 0; background: linear-gradient(90deg, rgba(11, 13, 18, .96) 0%, rgba(11, 13, 18, .8) 50%, rgba(11, 13, 18, .3)), url(../assets/bg/default/night.jpg) 70% 60% / cover; }
+#ui .sz-hero--small { grid-template-columns: 1.4fr 1fr; min-height: 210px; margin: 0; }
 #ui .sz-hero--small .sz-hero__body { padding: 18px 20px; }
 #ui .sz-hero--small .sz-hero__name { font-size: 40px !important; margin: 8px 0 4px; }
 #ui .sz-hero--small .sz-hero__note { margin-bottom: 12px; font-size: 13px; }
@@ -453,7 +453,7 @@
 #ui .sz-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)) !important; gap: 12px !important; }
 #ui .sz-card, #ui .sz-set { border: 1px solid var(--ui-line) !important; background: var(--ui-s1) !important; box-shadow: none !important; transform: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #ui .sz-card:hover, #ui .sz-set:hover { border-color: rgba(255, 255, 255, .4) !important; }
-#ui .sz-grid .sz-card__img { margin: 8px 8px 0; background: var(--ui-s2); }
+#ui .sz-grid .sz-card__img, #ui .sz-card__img { margin: 8px 8px 0; background: none !important; }
 #ui .sz-card__rar { border-radius: 0 !important; }
 #ui .sz-card__body { padding: 10px 12px 12px !important; }
 #ui .sz-card__name { font: 600 14px/1.2 'Inter', sans-serif !important; text-transform: none !important; font-style: normal !important; }
