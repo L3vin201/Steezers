@@ -421,6 +421,13 @@ export class Menu {
       audio.play('tick');
       return;
     }
+    if (action === 'lk-grp') {
+      if (this._lkGroup === el.dataset.key) return;
+      this._lkGroup = el.dataset.key;
+      audio.play('tick');
+      this._lockerOpen(el.dataset.key === 'gear' ? 'skis' : 'jacket');
+      return;
+    }
     if (action === 'lk-gear') {
       outfit.set('gear', el.dataset.value);
       this._lkBuilt = null;
@@ -1367,21 +1374,21 @@ export class Menu {
     wrap.className = 'lk';
     wrap.innerHTML = `
       <div class="lk__home">
-        <div class="lk__head">
-          <h3 class="lk__sec">Rider</h3>
+        <div class="lk__groups" role="tablist" aria-label="Rider or gear">
+          <button class="menu__item lk-grp" type="button" data-action="lk-grp" data-key="rider" role="tab">Rider</button>
+          <button class="menu__item lk-grp" type="button" data-action="lk-grp" data-key="gear" role="tab">Gear</button>
           <span class="lk__saved mono" id="lk-saved">Saved</span>
         </div>
-        <div class="lk__grid lk__grid--3 lk__strip" id="lk-strip-rider"></div>
-        <div class="lk__head"><h3 class="lk__sec">Gear</h3></div>
+        <div class="lk__pills" id="lk-strip-rider"></div>
+        <div class="lk__pills" id="lk-strip-gear"></div>
         <div class="lk__gear" role="tablist" aria-label="Ski or snowboard">
           <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="ski" role="tab">Skis</button>
           <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="board" role="tab">Snowboard</button>
         </div>
-        <div class="lk__grid lk__grid--3 lk__strip" id="lk-strip-gear"></div>
         <div class="lk__presets">
           <span class="lk__presets-label mono">Outfits</span>
           ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset mono" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
-          <button class="lk-random lk-preset-save mono" type="button" data-action="lk-preset-save" title="Save your outfit to the selected slot">Save</button>
+          <button class="lk-random lk-preset-save mono" type="button" data-action="lk-preset-save" title="Save your outfit to the selected slot">Save outfit</button>
         </div>
         <div class="lk__actions">
           <button class="lk-random mono" type="button" data-action="random">Randomize</button>
@@ -1395,7 +1402,6 @@ export class Menu {
       </div>
       <div class="lk__edit" hidden>
         <div class="lk__edit-head">
-          <button class="lk-back mono" type="button" data-action="lk-back">← All</button>
           <div class="lk__edit-title"><span class="lk__edit-label mono"></span><h3 class="lk__sec lk__edit-name"></h3></div>
         </div>
         <div class="lk__edit-body"></div>
@@ -1407,18 +1413,16 @@ export class Menu {
       el.type = 'button';
       el.dataset.part = part;
       el.dataset.outfit = c.sections[0][0];
-      el.innerHTML = `<span class="lk-card__img"><img alt="" draggable="false"></span><span class="lk-card__dot"></span>
-        <span class="lk-card__text"><span class="lk-card__label mono">${c.label}</span><span class="lk-card__name"></span></span>`;
+      el.innerHTML = `<span class="lk-card__dot"></span><span class="lk-card__label">${c.label}</span><span class="lk-card__name" hidden></span>`;
       return el;
     };
     // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
     // Randomize / Redeem code ganz unten (unter den Farben)
     for (const el of [wrap.querySelector('.lk__actions'), wrap.querySelector('#lk-redeem')]) if (el) wrap.appendChild(el);
-    // Outfit-Presets rechts unten neben dem Fahrer (Wunsch des Besitzers)
+    // Outfit-Presets unten und Ski/Snowboard oben auf der Bühne neben dem Fahrer (Entwurf)
     {
-      const pr = wrap.querySelector('.lk__presets');
       const stage = this.screens.locker.querySelector('.locker-stage');
-      if (pr && stage) stage.appendChild(pr);
+      for (const sel of ['.lk__presets', '.lk__gear']) { const el = wrap.querySelector(sel); if (el && stage) stage.appendChild(el); }
     }
     // keine Tabs mehr (Wunsch des Besitzers): Rider (Kopf + Körper) und Gear untereinander
     for (const t of LOCKER_TABS) {
@@ -1427,7 +1431,8 @@ export class Menu {
     }
     // Tabs (Wunsch des Besitzers): immer ein Teil offen, Farben direkt darunter
     this._lkTab = LOCKER_TABS[0].id;
-    this._lkEdit = null;   // Start: Übersicht aller Teile
+    this._lkGroup = 'rider';
+    this._lkEdit = 'jacket';   // Neudesign: immer ein Teil offen, Reiter darüber
     this._lkSlot = 0;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
@@ -1518,9 +1523,11 @@ export class Menu {
     const home = scr.querySelector('.lk__home');
     const edit = scr.querySelector('.lk__edit');
     // Teil offen: Übersicht weg, Details an derselben Stelle (Zurück mit „← All“)
-    home.hidden = !!this._lkEdit;
+    // Neudesign: Reiter (Rider | Gear, darunter die Teile) bleiben, das offene Teil steht darunter
+    home.hidden = false;
     edit.hidden = !this._lkEdit;
-    for (const el of scr.querySelectorAll('.lk__actions, #lk-redeem')) el.classList.toggle('is-off', !!this._lkEdit);
+    for (const b of scr.querySelectorAll('.lk-grp')) b.classList.toggle('is-on', b.dataset.key === this._lkGroup);
+    for (const st of scr.querySelectorAll('.lk__pills')) st.hidden = st.id !== (this._lkGroup === 'gear' ? 'lk-strip-gear' : 'lk-strip-rider');
     for (const b of scr.querySelectorAll('[data-action="lk-tab"]')) b.classList.toggle('is-on', b.dataset.key === this._lkTab);
     for (const c of scr.querySelectorAll('.lk-card')) c.classList.toggle('is-active', c.dataset.part === this._lkEdit);
     // Outfit-Presets: belegt / gerade an
@@ -1563,7 +1570,6 @@ export class Menu {
       const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
       card.querySelector('.lk-card__dot').style.background = styleOpt && styleOpt.exclusive ? 'linear-gradient(135deg, #141414 0 55%, #f2efe8 55%)'
         : opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
-      this._lkImg(card.querySelector('img'), ids, c.frame);
     }
 
     // Teil offen: je Abschnitt (Farbe, Stil …) alle Optionen als 3D-Kacheln
