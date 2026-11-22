@@ -1136,11 +1136,21 @@ async function boot() {
     document.body.classList.toggle('gate-on', on);
     if (on) menu.lineId = GATE_PARK;   // nicht speichern: nach dem Update gilt wieder der eigene Park
   };
+  // Während des Updates gibt es keine Lodge (reiner Gast, keine Crew)
+  if (UPDATE_GATE) document.body.classList.add('gate-mode');
   const gatePlay = () => {
     if (menu.busy || menu.inGame) return;
     menu.lineId = GATE_PARK;
-    showGate(false);
+    // Hinweis-Seite erst ausblenden, wenn der Ladebildschirm steht – sonst
+    // blitzt kurz das alte Menü dahinter auf
+    const hideWhenLoading = () => {
+      if (menu.loaderEl && !menu.loaderEl.hidden) { showGate(false); return; }
+      if (!menu.busy && !menu.inGame && menu.loaderEl && menu.loaderEl.hidden && performance.now() - t0 > 3000) return;
+      requestAnimationFrame(hideWhenLoading);
+    };
+    const t0 = performance.now();
     menu.startGame();
+    requestAnimationFrame(hideWhenLoading);
   };
   document.getElementById('gate-play')?.addEventListener('click', gatePlay);
   // Countdown zum Release auf der Hinweis-Seite (jede Sekunde, nur solange sie offen ist)

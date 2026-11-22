@@ -1,0 +1,109 @@
+/* ==========================================================================
+   play.css – Pause, Ergebnis und Ladebildschirm im neuen Design
+   (Wunsch des Besitzers: schon live, bevor das ganze Neudesign kommt).
+   Gleiche Regeln wie in css/ui.css (dev). Wird nach modern.css geladen.
+   ========================================================================== */
+:root {
+  --acc: #38c8ff;              /* Eisblau */
+  --acc-ink: #06121a;          /* Schrift auf Eisblau */
+  --ui-bg: #0b0d12;
+  --ui-s1: #11141b;
+  --ui-s2: #191d26;
+  --ui-line: rgba(255, 255, 255, .12);
+  --ui-mute: #9aa1ad;
+  --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --cut-s: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+
+/* Beim Fahren, in der Pause und im Ergebnis keine Leiste oben */
+#ui.is-playing .dock, #ui.is-paused .dock { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   Pause: links Titel und Knöpfe untereinander, rechts „This run“, Spiel sichtbar
+   -------------------------------------------------------------------------- */
+#ui .screen--pause { background: linear-gradient(90deg, rgba(7, 9, 13, .9) 0%, rgba(7, 9, 13, .6) 40%, rgba(7, 9, 13, .25) 100%) !important; }
+#ui .pz__sheet {
+  left: var(--gutter); right: auto !important; top: 0 !important; bottom: 0 !important; justify-content: center;
+  width: min(400px, 90vw) !important; padding: 20px 0 !important; gap: 10px !important; overflow: visible !important;
+  background: none !important; border: 0 !important; box-shadow: none !important; animation: none !important;
+}
+#ui .pz__head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+#ui .pz__kicker { order: -1; font: 800 12px/1 'Inter', sans-serif !important; letter-spacing: .14em !important; text-transform: uppercase !important; color: var(--ui-mute) !important; }
+#ui .pz__dot { background: var(--acc) !important; }
+#ui .pz__title { margin: 0; font: 400 64px/.95 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase; color: #fff; }
+#ui .pz__park { font: 600 13px/1 'Inter', sans-serif !important; color: var(--ui-mute) !important; }
+#ui .pz__resume, #ui .pz__tile, #ui .pz__leave {
+  display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; height: 48px; min-height: 0 !important; padding: 0 16px !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; clip-path: var(--cut-s);
+  background: var(--ui-s1) !important; color: #fff !important; text-align: left;
+}
+#ui .pz__resume { height: 54px; background: var(--acc) !important; color: var(--acc-ink) !important; }
+#ui .pz__resume span, #ui .pz__tile b, #ui .pz__leave .row__label { font: 400 18px/1 'Anton', sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase !important; font-style: normal !important; color: inherit !important; }
+#ui .pz__resume kbd { margin-left: auto; padding: 3px 7px; border: 1.5px solid rgba(6, 18, 26, .5) !important; border-radius: 4px; background: none !important; color: var(--acc-ink) !important; font: 700 11px/1 'Inter', sans-serif !important; }
+#ui .pz__resume svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+#ui .pz__grid { display: flex !important; flex-direction: column; gap: 8px !important; }
+#ui .pz__tile svg, #ui .pz__leave svg { width: 18px !important; height: 18px !important; padding: 0 !important; background: none !important; border: 0 !important; color: rgba(255, 255, 255, .7); }
+#ui .pz__tile span, #ui .pz__leave-sub { margin-left: auto; font: 600 12px/1 'Inter', sans-serif !important; color: var(--ui-mute) !important; }
+#ui .pz__tile:hover, #ui .pz__tile:focus, #ui .pz__leave:hover, #ui .pz__leave:focus { background: var(--ui-s2) !important; box-shadow: inset 3px 0 0 var(--acc) !important; }
+#ui .pz__leave { margin-top: 0 !important; }
+#ui .pz__leave .row__label { color: #fff !important; }
+#ui .pz__foot { display: none !important; }
+#ui .pz__run {
+  position: fixed !important; right: var(--gutter); top: 40px; width: min(320px, 40vw); margin: 0 !important;
+  padding: 18px !important; border: 1px solid var(--ui-line) !important; border-radius: 0 !important; background: var(--ui-s1) !important; box-shadow: none !important; clip-path: var(--cut);
+}
+#ui .pz__run::before { content: 'This run'; display: block; margin-bottom: 10px; font: 800 11px/1 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-mute); }
+#ui .pz__score b { font: 400 44px/1 'Anton', sans-serif !important; }
+#ui .pz__stats dd { font: 400 20px/1 'Anton', sans-serif !important; }
+#ui .pz__stats > div, #ui .pz__best { border-radius: 0 !important; background: var(--ui-s2) !important; border: 0 !important; }
+#ui .adm { left: auto !important; right: var(--gutter) !important; bottom: 16px !important; top: auto !important; }
+
+/* --------------------------------------------------------------------------
+   Ergebnis: Fahrer vor der Wand, rechts eine Tafel (Karte) – wie im Entwurf
+   -------------------------------------------------------------------------- */
+#ui .rs__board {
+  top: 50% !important; bottom: auto !important; right: var(--gutter) !important; transform: translateY(-50%);
+  width: min(560px, 44vw) !important; max-height: calc(100% - 40px); padding: 26px !important; gap: 12px !important;
+  border: 1px solid var(--ui-line) !important; background: var(--ui-bg) !important; box-shadow: none !important; clip-path: var(--cut); animation: none !important;
+}
+#ui .rs__score { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#ui .rs__score b { font: 400 92px/.95 'Anton', sans-serif !important; letter-spacing: .01em; }
+#ui .rs__badge { border-radius: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; box-shadow: none !important; }
+#ui .rs__break li { font-family: 'Inter', sans-serif !important; }
+#ui .rs__break li b { font: 400 17px/1 'Anton', sans-serif !important; }
+#ui .rs__grid, #ui .rs__mini { gap: 8px !important; border: 0 !important; background: none !important; }
+#ui .rs__grid > div, #ui .rs__mini > div { border: 0 !important; border-radius: 0 !important; background: var(--ui-s1) !important; }
+#ui .rs__grid dd, #ui .rs__mini dd { font: 400 22px/1 'Anton', sans-serif !important; }
+#ui .rs__best b { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
+#ui .rs__actions { display: flex !important; gap: 8px !important; flex-wrap: wrap; }
+#ui .rs__again, #ui .rs__btn {
+  height: 52px !important; min-height: 0 !important; padding: 0 18px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; clip-path: var(--cut-s);
+  display: flex !important; flex-direction: row !important; align-items: center !important; gap: 10px !important;
+}
+#ui .rs__again { flex: 1 1 100%; background: var(--acc) !important; color: var(--acc-ink) !important; }
+#ui .rs__again span:not(.rs__again-sub), #ui .rs__btn b { font: 400 20px/1 'Anton', sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase !important; font-style: normal !important; color: inherit !important; }
+#ui .rs__again-sub { margin-left: auto; color: rgba(6, 18, 26, .7) !important; font: 600 12px/1 'Inter', sans-serif !important; }
+#ui .rs__again svg { fill: currentColor; stroke: none; width: 18px; height: 18px; }
+#ui .rs__btn { flex: 1; background: var(--ui-s1) !important; color: #fff !important; }
+#ui .rs__btn--leave .row__label { color: #fff !important; }
+#ui .rs__btn svg { width: 18px; height: 18px; color: rgba(255, 255, 255, .7); }
+#ui .rs__park { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
+#ui .rs__tricks { border-radius: 0 !important; clip-path: var(--cut); }
+#ui .result__xp-fill { background: var(--acc) !important; }
+/* Leiste oben: nur ihre Knöpfe fangen Klicks (darunter liegen auf Home Freunde, Menü) */
+#ui .dock { pointer-events: none; }
+#ui .dock > *, #ui .dock .dock__tab, #ui .dock .tb { pointer-events: auto; }
+
+/* --------------------------------------------------------------------------
+   Ladebildschirm: Logo bleibt (Wunsch des Besitzers), Schrift und Balken neu
+   -------------------------------------------------------------------------- */
+html body .loader .loader__title { font: 400 clamp(56px, 8vw, 112px)/.9 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase !important; letter-spacing: .01em !important; transform: none !important; }
+html body .loader .loader__sub { font: 800 12px/1 'Inter', sans-serif !important; letter-spacing: .16em !important; text-transform: uppercase !important; color: var(--ui-mute) !important; }
+html body .loader .loader__bar { height: 4px !important; border-radius: 0 !important; background: rgba(255, 255, 255, .14) !important; }
+html body .loader .loader__fill { border-radius: 0 !important; background: var(--acc) !important; }
+html body .loader .loader__tip, html body .loader .loader__tip * { font: 500 13px/1.5 'Inter', sans-serif !important; color: #c9ced8 !important; text-transform: none !important; letter-spacing: 0 !important; transform: none !important; }
+html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; background: var(--acc) !important; color: var(--acc-ink) !important; font-weight: 800 !important; font-size: 11px !important; text-transform: uppercase !important; letter-spacing: .06em !important; }
+
+/* Während des Updates (Hinweis-Seite) keine Lodge: reiner Gast, keine Crew */
+.gate-mode .lodge-wrap { display: none !important; }

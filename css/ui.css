@@ -810,3 +810,6 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 #ui .dock__account { margin-left: 8px !important; }
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 210px); }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + 64px) !important; }
+
+/* Während des Updates (Hinweis-Seite, GATE) keine Lodge: reiner Gast, keine Crew */
+.gate-mode .lodge-wrap { display: none !important; }
