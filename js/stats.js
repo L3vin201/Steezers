@@ -1,3 +1,4 @@
+import { GATE } from './gate.js';
 // ==========================================================================
 // stats.js – Statistiken des Fahrers
 //
@@ -69,7 +70,8 @@ class Stats {
   _changed() {
     clearTimeout(this._saveTimer);
     this._saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (err) { /* nur diese Sitzung */ }
+      // Grosses Update (gate.js): nichts speichern
+      if (!GATE) try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (err) { /* nur diese Sitzung */ }
       for (const fn of this.listeners) fn(this.data);
     }, 1500);
   }
