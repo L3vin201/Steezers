@@ -79,7 +79,9 @@ class CrewHome {
     if (!a.height) return;
     const left = sr.left + 8;
     const right = hub ? hub.getBoundingClientRect().left - 16 : sr.right - 8;
-    Object.assign(this.box.style, { top: `${a.top - sr.top}px`, height: `${a.height}px`, left: `${left - sr.left}px`, width: `${Math.max(240, right - left)}px`, right: 'auto', bottom: 'auto' });
+    // Namensschilder nicht unter der Leiste oben: Bühne etwas tiefer
+    const off = 56;
+    Object.assign(this.box.style, { top: `${a.top - sr.top + off}px`, height: `${a.height - off}px`, left: `${left - sr.left}px`, width: `${Math.max(240, right - left)}px`, right: 'auto', bottom: 'auto' });
   }
 
   setMood(mood) {
