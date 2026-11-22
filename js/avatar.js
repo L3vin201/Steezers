@@ -240,11 +240,15 @@ export class Avatar {
     // Snowboard: nur ohne Teil-Ansicht oder bei Gear zeigen
     if (rig.board) rig.board.visible = !!rig.isBoard && (!P || P.extra === 'skis');
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
+    // (Meshes mit mehreren Materialien: jedes einzeln, Ausgangsseite am Material gemerkt)
     rig.root.traverse((m) => {
-      if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
-      const want = P ? THREE.DoubleSide : (m.userData.side0 ?? m.material.side);
-      if (m.userData.side0 === undefined) m.userData.side0 = m.material.side;
-      if (m.material.side !== want) { m.material.side = want; m.material.needsUpdate = true; }
+      if (!m.isMesh || !m.material) return;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        if (!mat || !mat.userData || mat.userData.keepSide) continue;
+        if (mat.userData.side0 === undefined) mat.userData.side0 = mat.side;
+        const want = P ? THREE.DoubleSide : mat.userData.side0;
+        if (mat.side !== want) { mat.side = want; mat.needsUpdate = true; }
+      }
     });
   }
 
