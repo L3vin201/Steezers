@@ -37,6 +37,7 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
+import { GATE, GATE_PARK } from './gate.js';
 import { initAdvent } from './advent.js';
 import { levelInfo, fmtXp } from './xp.js';
 
@@ -248,6 +249,10 @@ function createRenderer() {
 }
 
 // Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
+// Grosses Update: Hinweis-Seite mit nur Big Air (Schalter in js/gate.js)
+const UPDATE_GATE = GATE;
+let showGate = () => {};
+
 const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
 let booted = false;
 const bootDone = (onLeave) => {
@@ -392,6 +397,7 @@ async function boot() {
       })();
     },
     onExitGame: () => {
+      showGate(true);   // während des Updates zurück auf die Hinweis-Seite
       mode = 'menu';
       game.paused = false;
       game.stop();
@@ -1141,6 +1147,29 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
+  // Grosses Update (Wunsch des Besitzers): Hinweis-Seite vor dem Menü, nur
+  // Big Air (City Air) spielbar, auch als Gast. Konto und Fortschritt bleiben.
+  const gateEl = document.getElementById('gate');
+  showGate = (on) => {
+    if (!UPDATE_GATE || !gateEl) return;
+    gateEl.hidden = !on;
+    document.body.classList.toggle('gate-on', on);
+    if (on) menu.lineId = GATE_PARK;   // nicht speichern: nach dem Update gilt wieder der eigene Park
+  };
+  const gatePlay = () => {
+    if (menu.busy || menu.inGame) return;
+    menu.lineId = GATE_PARK;
+    showGate(false);
+    menu.startGame();
+  };
+  document.getElementById('gate-play')?.addEventListener('click', gatePlay);
+  // Tasten gehen nicht ans versteckte Menü dahinter; Enter / Leertaste = Play
+  window.addEventListener('keydown', (e) => {
+    if (!gateEl || gateEl.hidden) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gatePlay(); }
+    e.stopImmediatePropagation();
+  }, true);
+  showGate(true);
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initSideMenu();

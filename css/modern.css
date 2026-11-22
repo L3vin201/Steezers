@@ -776,3 +776,41 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .ui.ui #crew-panel[hidden] { display: none !important; }
 .ui.ui #crew-panel.is-in { animation: crewPopIn .2s var(--ease-out, ease-out) both; }
 @keyframes crewPopIn { from { opacity: 0; transform: scale(.97); } }
+
+/* --------------------------------------------------------------------------
+   Hinweis während des grossen Updates (Wunsch des Besitzers): Bild vom
+   Sprung, Text, ein Knopf "Play Big Air". Liegt über dem Menü, unter dem
+   Ladebildschirm (der Run startet ganz normal). Aus: UPDATE_GATE in main.js.
+   -------------------------------------------------------------------------- */
+.gate { position: fixed; inset: 0; z-index: 85; display: flex; align-items: flex-end;
+  background: #0b0d12 url(../assets/bg/default/loading.jpg) 70% 35% / cover; }
+.gate[hidden] { display: none; }
+.gate::before { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, #0b0d12 0%, #0b0d12e6 30%, #0b0d1200 65%), linear-gradient(0deg, #0b0d12 0%, #0b0d1200 45%); }
+.gate__in { position: relative; max-width: 620px; padding: 0 clamp(20px, 5vw, 72px) clamp(32px, 9vh, 88px); color: #fff; font-family: Inter, system-ui, sans-serif; }
+.gate__logo { position: fixed; top: 24px; left: clamp(20px, 5vw, 72px); display: flex; align-items: center; gap: 10px; font: 400 24px Knewave, Inter, sans-serif; }
+.gate__logo img { width: 30px; height: auto; }
+.gate__tag { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #ff5a1f; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.gate__title { margin: 16px 0 14px; font: 800 clamp(34px, 5.6vw, 68px)/1 Unbounded, Inter, sans-serif; letter-spacing: -.01em; }
+.gate__text { margin: 0 0 26px; font-size: 17px; line-height: 1.5; color: #c9ced8; }
+.gate__play { display: inline-flex; align-items: center; gap: 12px; height: 58px; padding: 0 30px; border: 0; border-radius: 999px;
+  background: #fff; color: #0b0d12; font: 700 18px Inter, sans-serif; cursor: pointer; }
+.gate__play svg { width: 20px; height: 20px; fill: currentColor; }
+.gate__play:hover, .gate__play:focus-visible { background: #ffe3d6; outline: none; }
+.gate__note { margin: 12px 0 0; font-size: 14px; color: #98a0ae; }
+.gate-on .lodge-wrap { display: none !important; }
+/* niedrige Bildschirme (Handy quer): kompakter, nichts überlappt das Logo */
+@media (max-height: 560px) {
+  .gate__in { max-width: 480px; padding-bottom: 18px; }
+  .gate__logo { top: 12px; font-size: 18px; }
+  .gate__logo img { width: 22px; }
+  .gate__tag { font-size: 10px; padding: 3px 9px; }
+  .gate__title { margin: 8px 0 8px; font-size: clamp(22px, 6.5vh, 34px); }
+  .gate__text { margin-bottom: 12px; font-size: 13px; line-height: 1.4; }
+  .gate__play { height: 44px; padding: 0 22px; font-size: 15px; }
+  .gate__note { margin-top: 6px; font-size: 12px; }
+}
+@media (max-width: 640px) {
+  .gate { background-position: 72% 30%; }
+  .gate__play { width: 100%; justify-content: center; }
+}
