@@ -123,10 +123,12 @@ function card(row, i = 0, size = '') {
 function heroCard(set, small = false) {
   const p = setPrice(set);
   const done = !p.missing.length;
-  // ganzer Fahrer im Set (Bild aus portrait.js, Rahmen "full")
-  const all = {};
-  for (const it of p.items) { const [k, id] = split(it.item); all[k] = id; }
-  const pieces = `<span class="sz-hero__rider" data-frame="full" data-ids='${esc(JSON.stringify(all))}'><img alt="" draggable="false"></span>`;
+  // Einzelteile des Sets nebeneinander (Wunsch des Besitzers: nicht der ganze Fahrer)
+  const pieces = p.items.map((it) => {
+    const [k, id] = split(it.item);
+    const o = opt(k, id);
+    return `<span class="sz-hero__piece" data-part="${k}" data-ids='${esc(JSON.stringify({ [k]: id }))}'><img alt="" draggable="false"><small>${esc(o ? o.name : '')}</small></span>`;
+  }).join('');
   const names = p.items.map((it) => { const [k, id] = split(it.item); return opt(k, id)?.name || it.item; }).join(' · ');
   const save = p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0;
   return `
