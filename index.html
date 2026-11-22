@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205e"></script>
+  <script src="js/domain.js?v=20261205f"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,10 +80,10 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205e">
-  <link rel="stylesheet" href="css/hud.css?v=20261205e">
-  <link rel="stylesheet" href="css/theme.css?v=20261205e">
-  <link rel="stylesheet" href="css/modern.css?v=20261205e">
+  <link rel="stylesheet" href="css/menu.css?v=20261205f">
+  <link rel="stylesheet" href="css/hud.css?v=20261205f">
+  <link rel="stylesheet" href="css/theme.css?v=20261205f">
+  <link rel="stylesheet" href="css/modern.css?v=20261205f">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -914,6 +914,7 @@
 
   <!-- Hinweis während des grossen Updates (UPDATE_GATE in js/main.js): nur Big Air spielbar -->
   <div class="gate" id="gate" hidden>
+    <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
     <div class="gate__in">
       <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
       <span class="gate__tag">Big update in progress</span>
@@ -958,6 +959,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261205e"></script>
+  <script type="module" src="js/main.js?v=20261205f"></script>
 </body>
 </html>
