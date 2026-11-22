@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205c"></script>
+  <script src="js/domain.js?v=20261205f"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -76,14 +76,14 @@
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Unbounded:wght@700;800&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205c">
-  <link rel="stylesheet" href="css/hud.css?v=20261205c">
-  <link rel="stylesheet" href="css/theme.css?v=20261205c">
-  <link rel="stylesheet" href="css/modern.css?v=20261205c">
+  <link rel="stylesheet" href="css/menu.css?v=20261205f">
+  <link rel="stylesheet" href="css/hud.css?v=20261205f">
+  <link rel="stylesheet" href="css/theme.css?v=20261205f">
+  <link rel="stylesheet" href="css/modern.css?v=20261205f">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -912,6 +912,19 @@
     <div class="fps mono" id="fps" hidden>-- FPS</div>
   </div>
 
+  <!-- Hinweis während des grossen Updates (UPDATE_GATE in js/main.js): nur Big Air spielbar -->
+  <div class="gate" id="gate" hidden>
+    <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
+    <div class="gate__in">
+      <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
+      <span class="gate__tag">Big update in progress</span>
+      <h1 class="gate__title">Steezers is getting a big update</h1>
+      <p class="gate__text">We're rebuilding Steezers – a new look, new parks and more to ride. Your account, rider, level and Steez are safe and will be waiting for you when it's back.</p>
+      <button class="gate__play" type="button" id="gate-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Play Big Air</button>
+      <p class="gate__note">No account needed · ride City Air while you wait</p>
+    </div>
+  </div>
+
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" aria-live="polite" hidden>
     <!-- Key Art: gezeichnete Szene in den Farben des Parks + der eigene Fahrer (3D) -->
@@ -946,6 +959,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261205c"></script>
+  <script type="module" src="js/main.js?v=20261205f"></script>
 </body>
 </html>
