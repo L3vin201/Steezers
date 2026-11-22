@@ -119,25 +119,31 @@ function card(row, i = 0, size = '') {
     </button>`;
 }
 
-function setCard(set, i) {
+/** Grosses Set oben im Shop (Entwurf): links Name, Preis, Knöpfe – rechts die Teile */
+function heroCard(set, small = false) {
   const p = setPrice(set);
   const done = !p.missing.length;
-  const pieces = p.items.map((it, n) => {
-    const [k, id] = split(it.item);
-    return `<span class="sz-set__piece sz-set__piece--${n}" data-part="${k}" data-ids='${esc(JSON.stringify({ [k]: id }))}'><img alt="" draggable="false"></span>`;
-  }).join('');
+  // ganzer Fahrer im Set (Bild aus portrait.js, Rahmen "full")
+  const all = {};
+  for (const it of p.items) { const [k, id] = split(it.item); all[k] = id; }
+  const pieces = `<span class="sz-hero__rider" data-frame="full" data-ids='${esc(JSON.stringify(all))}'><img alt="" draggable="false"></span>`;
   const names = p.items.map((it) => { const [k, id] = split(it.item); return opt(k, id)?.name || it.item; }).join(' · ');
+  const save = p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0;
   return `
-    <button class="sz-set${done ? ' is-owned' : ''}" data-action="shop-set" data-set="${esc(set.id)}" style="--i:${i}">
-      <span class="sz-set__pieces">${pieces}</span>
-      <span class="sz-card__rar mono sz-set__rar">Set · ${p.items.length} items</span>
-      <span class="sz-set__body">
-        <b class="sz-set__name">${esc(set.name)}<small>Set</small></b>
-        <span class="sz-set__note">${esc(SET_NOTE[set.id] || names)}</span>
-        ${done ? '<span class="sz-card__own mono">✓ Owned</span>'
-          : `<span class="sz-set__price mono">${coin}<b>${fmt(p.price)}</b>${p.was > p.price ? `<s>${fmt(p.was)}</s><em>Bundle −${Math.round((1 - p.price / p.was) * 100)} %</em>` : ''}</span>`}
-      </span>
-    </button>`;
+    <section class="sz-hero${small ? ' sz-hero--small' : ''}">
+      <div class="sz-hero__body">
+        <span class="sz-hero__tag">${small ? `Set · ${p.items.length} items` : 'Featured set'}</span>
+        <h3 class="sz-hero__name">${esc(set.name)}</h3>
+        <p class="sz-hero__note">${esc(SET_NOTE[set.id] || names)}${save ? ` · save ${save}% as a set` : ''}</p>
+        <div class="sz-hero__buy">
+          ${done ? '<span class="sz-card__own mono">✓ Owned</span>'
+            : `<span class="sz-hero__price">${coin}<b>${fmt(p.price)}</b>${p.was > p.price ? `<s>${fmt(p.was)}</s>` : ''}</span>`}
+          <button class="sz-hero__btn" data-action="shop-set" data-set="${esc(set.id)}">${done ? 'Look' : 'Buy set'}</button>
+          <button class="sz-hero__btn sz-hero__btn--ghost" data-action="shop-set" data-set="${esc(set.id)}">Try on</button>
+        </div>
+      </div>
+      <div class="sz-hero__pieces">${pieces}</div>
+    </section>`;
 }
 
 function fillImages(root) {
@@ -146,7 +152,7 @@ function fillImages(root) {
     const host = el.closest('[data-ids]');
     let ids = {};
     try { ids = JSON.parse(host.dataset.ids || '{}'); } catch (e) { /* egal */ }
-    partPreview(ids, `piece:${host.dataset.part}`).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
+    partPreview(ids, host.dataset.frame || `piece:${host.dataset.part}`).then((url) => { if (url) { el.src = url; el.classList.add('is-in'); } });
   }
 }
 
@@ -182,29 +188,31 @@ export function renderShop(root) {
   }
   const items = catalog.items.filter((i) => opt(...split(i.item)));
   const daily = dailyOrder(items);
-  const SIZES = ['big', 'wide', '', '', 'wide', '', ''];
   // Detail (mit dem 3D-Fahrer) bleibt stehen, nur der Rest wird neu gezeichnet
   if (!root.querySelector(':scope > .sz-main') || !root.querySelector(':scope > .sz-detail')) {
     root.innerHTML = `<div class="sz-main"></div>${detailHtml()}`;
   }
   const main = root.querySelector(':scope > .sz-main');
+  // Neudesign (Entwurf): Titel, grosses Set oben, darunter "Today" und alle Teile
+  const [hero, ...moreSets] = catalog.sets;
   main.innerHTML = `
-    <header class="cm__head sz-head">
-      <div>
-        <span class="acc__eyebrow mono">Spend your Steez</span>
-        <h2 class="acc__title cm__title">Shop</h2>
+    <header class="sz-top">
+      <div class="pg-hd"><h2 class="pg-hd__t">Shop</h2><p class="pg-hd__s">Earn Steez by riding – no real money.</p></div>
+      <div class="sz-top__end">
+        <span class="sz-chip sz-reset">Daily items refresh in <b class="js-sz-reset">${untilReset()}</b></span>
+        ${walletHtml()}
       </div>
-      ${walletHtml()}
     </header>
     <div class="sz-scroll">
       ${catalog.live ? '' : '<p class="sz-draft">Shop is offline right now – you can look, but not buy</p>'}
-      <section class="sz-block sz-block--first">
-        <header class="sz-sec"><h3>Sets</h3><span class="sz-chip mono">Cheaper as a bundle</span></header>
-        <div class="sz-bento">${catalog.sets.map((s, i) => setCard(s, i)).join('')}</div>
-      </section>
+      ${hero ? heroCard(hero) : ''}
+      ${moreSets.length ? `<section class="sz-block">
+        <header class="sz-sec"><h3>More sets</h3><span class="sz-sec__s">Cheaper as a bundle</span></header>
+        <div class="sz-row">${moreSets.map((st) => heroCard(st, true)).join('')}</div>
+      </section>` : ''}
       <section class="sz-block">
-        <header class="sz-sec"><h3>Daily</h3><span class="sz-chip mono">New in <b class="js-sz-reset">${untilReset()}</b></span></header>
-        <div class="sz-bento">${daily.map((r, i) => card(r, i, SIZES[i] || '')).join('')}</div>
+        <header class="sz-sec"><h3>Today</h3><span class="sz-sec__s">New items every day</span></header>
+        <div class="sz-grid sz-grid--today">${daily.map((r, i) => card(r, i)).join('')}</div>
       </section>
       <section class="sz-block">
         <header class="sz-sec">
