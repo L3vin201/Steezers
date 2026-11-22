@@ -787,3 +787,26 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 #ui .crewshow .lineup__tag { border-radius: 0 !important; clip-path: var(--cut-s); box-shadow: none !important; }
 #ui .crewshow .lineup__tag b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .03em; }
 #ui .crewshow .lineup__tag.is-riding span { color: var(--acc) !important; }
+
+/* Crew-Zeile auf Home (statt Solo | Multiplayer) */
+#ui .hm-crew { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px 0 12px; background: var(--ui-s1); clip-path: var(--cut-s); }
+#ui .hm-crew[hidden], #ui .hm-mode[hidden] { display: none; }
+#ui .hm-crew__faces { display: flex; flex: none; }
+#ui .hm-crew__faces i { width: 30px; height: 30px; margin-left: -8px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ui-s1); background: var(--c); color: #fff; font: 800 12px/1 'Inter', sans-serif; font-style: normal; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+#ui .hm-crew__faces i:first-child { margin-left: 0; }
+#ui .hm-crew__faces i.is-away { opacity: .45; }
+#ui .hm-crew__txt { display: grid; gap: 3px; min-width: 0; }
+#ui .hm-crew__txt b { font: 400 16px/1 'Anton', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+#ui .hm-crew__txt small { font: 600 12px/1.2 'Inter', sans-serif; color: var(--ui-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .hm-crew__btn {
+  margin-left: auto; flex: none; height: 40px; padding: 0 14px !important; border: 0; cursor: pointer; clip-path: var(--cut-s); transform: none !important;
+  background: #fff; color: var(--ui-bg); font: 400 15px/1 'Anton', sans-serif; letter-spacing: .05em; text-transform: uppercase;
+}
+#ui .hm-crew__btn[data-action="cr-ride"] { background: var(--acc); color: var(--acc-ink); }
+#ui .hm-crew__btn::before { display: none !important; }
+
+/* oben rechts mehr Luft: Steez · Level · Konto · Lodge · Freunde */
+#ui .tb { gap: 26px; margin-right: 18px; }
+#ui .dock__account { margin-left: 8px !important; }
+#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 210px); }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + 64px) !important; }

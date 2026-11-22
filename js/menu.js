@@ -196,6 +196,7 @@ export class Menu {
     saveLineId(id);
     audio.play('tick');
     this._renderLine();
+    window.dispatchEvent(new CustomEvent('steezers:line'));
   }
 
   /** Alle Stellen, die die gewählte Line zeigen */

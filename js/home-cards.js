@@ -10,6 +10,9 @@ import { auth } from './auth.js';
 import { weeklyResetIn } from './boards-ui.js';
 import { dailyPick, shopResetIn } from './shop.js';
 import { partPreview } from './portrait.js';
+import { party } from './party.js';
+import { lineById, loadLineId } from './lines.js';
+import { OUTFIT_OPTIONS } from './outfit.js';
 
 const num = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
 
@@ -60,12 +63,58 @@ export function initHomeCards() {
       steez.hidden = !show;
       if (show) steez.querySelector('b').textContent = num(auth.steez);
     }
-    if (riding) {
+    paintCrew();
+    if (riding && !party.isCrew) {
       // Drop in: wie viele gerade fahren (auch für Gäste); Multiplayer kommt später
       const n = auth.ridingNow || 0;
       riding.textContent = n > 0 ? `${num(n)} riding solo` : 'Be the first to drop in';
     }
   };
+  // In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer eine Crew-Zeile
+  // mit Köpfen, wer wo fährt und einem Knopf: "Join <Name>" (fährt in seinen Park)
+  // oder "Lodge" (Chat, Crew game). Drop in fährt den eigenen Park – gleicher
+  // Park = zusammen auf der Piste.
+  const crewRow = $('hm-crew');
+  const modeRow = $('hm-mode');
+  const jacket = (o) => {
+    const it = OUTFIT_OPTIONS.jacket.options.find((x) => x.id === (o && o.jacket));
+    return it && typeof it.color === 'number' ? `#${it.color.toString(16).padStart(6, '0')}` : '#8a93a8';
+  };
+  const parkName = (id) => { const l = lineById(id); return l && l.id === id ? l.name : 'a community park'; };
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  function paintCrew() {
+    if (!crewRow || !modeRow) return;
+    const on = auth.signedIn && party.isCrew;
+    crewRow.hidden = !on;
+    modeRow.hidden = on;
+    if (!on) return;
+    const me = party.myId;
+    const others = party.members.filter((m) => m.id !== me);
+    const ridingM = others.filter((m) => m.park && m.state !== 'lobby' && !m.away);
+    $('hm-crew-faces').innerHTML = party.members.slice(0, 5).map((m) => `<i style="--c:${jacket(m.outfit)}"${m.away ? ' class="is-away"' : ''}>${esc((m.name || '?')[0].toUpperCase())}</i>`).join('');
+    $('hm-crew-title').textContent = `Crew · ${party.members.length}`;
+    const mine = loadLineId();   // im Menü gewählter Park
+    const lead = ridingM[0];
+    $('hm-crew-sub').textContent = lead
+      ? `${lead.name}${ridingM.length > 1 ? ` +${ridingM.length - 1}` : ''} riding ${parkName(lead.park)}`
+      : 'Everyone is in the menu';
+    const btn = $('hm-crew-btn');
+    if (lead && lead.park !== mine) {
+      btn.dataset.action = 'cr-ride';
+      btn.dataset.park = lead.park;
+      btn.textContent = `Join ${lead.name}`;
+    } else {
+      btn.dataset.action = 'cr-lodge';
+      delete btn.dataset.park;
+      btn.textContent = 'Crew chat';
+    }
+    if (riding) {
+      const same = ridingM.filter((m) => m.park === mine).length;
+      riding.textContent = same ? `With ${same} from your crew` : 'Ride with your crew';
+    }
+  }
+  party.subscribe(paint);
+  window.addEventListener('steezers:line', paint);
   auth.subscribe(paint);
   auth.onPresence(paint);
   paint();

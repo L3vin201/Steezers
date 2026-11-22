@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261206h"></script>
+  <script src="js/domain.js?v=20261206i"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,11 +80,11 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261206h">
-  <link rel="stylesheet" href="css/hud.css?v=20261206h">
-  <link rel="stylesheet" href="css/theme.css?v=20261206h">
-  <link rel="stylesheet" href="css/modern.css?v=20261206h">
-  <link rel="stylesheet" href="css/ui.css?v=20261206h">
+  <link rel="stylesheet" href="css/menu.css?v=20261206i">
+  <link rel="stylesheet" href="css/hud.css?v=20261206i">
+  <link rel="stylesheet" href="css/theme.css?v=20261206i">
+  <link rel="stylesheet" href="css/modern.css?v=20261206i">
+  <link rel="stylesheet" href="css/ui.css?v=20261206i">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -223,10 +223,16 @@
             </span>
             <span class="hm-park__chg">Change ›</span>
           </button>
-          <div class="hm-mode" role="group" aria-label="Solo or multiplayer">
+          <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
             <button class="menu__item hm-mode__btn is-on" data-action="noop" id="hm-solo">Solo</button>
             <!-- Multiplayer kommt später (Wunsch des Besitzers): noch nicht anklickbar -->
             <span class="hm-mode__btn is-soon" aria-disabled="true" title="Multiplayer is coming soon">Multiplayer <em>Soon</em></span>
+          </div>
+          <!-- In einer Crew statt Solo | Multiplayer: wer dabei ist und wo sie fahren (home-cards.js) -->
+          <div class="hm-crew" id="hm-crew" hidden>
+            <span class="hm-crew__faces" id="hm-crew-faces"></span>
+            <span class="hm-crew__txt"><b id="hm-crew-title">Your crew</b><small id="hm-crew-sub"></small></span>
+            <button class="menu__item hm-crew__btn" id="hm-crew-btn" data-action="cr-lodge">Lodge</button>
           </div>
           <button class="menu__item hm-drop" data-action="drive">
             <span class="hm-drop__t">Drop in</span>
@@ -956,6 +962,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261206h"></script>
+  <script type="module" src="js/main.js?v=20261206i"></script>
 </body>
 </html>
