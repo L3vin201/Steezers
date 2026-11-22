@@ -56,6 +56,7 @@ class ParkPicker {
     const cur = this.lines.findIndex((l) => l.id === this.menu.lineId);
     this.i = Math.max(0, cur);
     this.el.hidden = false;
+    this.el.classList.toggle('is-single', this.lines.length < 2);
     this._renderStrip();
     this._render();
     audio.play('confirm');

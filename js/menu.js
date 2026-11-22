@@ -843,7 +843,7 @@ export class Menu {
   _fillLoader(lineId = this.lineId) {
     const line = lineById(lineId);
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
-    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} features`;
+    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`;
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
@@ -1212,7 +1212,8 @@ export class Menu {
     }
     const el = this.screens[name];
     // Dock: aktiver Tab folgt dem Screen
-    const tab = name === 'locker' || name === 'account' || name === 'party' || name === 'news' || name === 'shop' || name === 'boards' || name === 'replays' ? name : 'home';
+    // Leiste oben: nur die eigenen Seiten markieren (Einstellungen, Builder … ohne Markierung)
+    const tab = ['locker', 'account', 'party', 'news', 'shop', 'boards', 'replays'].includes(name) ? name : name === 'main' ? 'home' : '';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'));
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));

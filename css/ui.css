@@ -858,3 +858,82 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
   #ui .rs__head { top: 8px !important; left: calc(12px + env(safe-area-inset-left)) !important; }
   #ui .rs__park { font-size: 26px !important; }
 }
+
+/* ==========================================================================
+   Durchgang Nov 2026: Feinschliff aller Seiten (Fund-Liste im PR)
+   ========================================================================== */
+/* Park-Auswahl: Leiste mit Parks nicht zu breit; nur ein Park = keine Pfeile/Leiste */
+#ui .pp__strip { grid-template-columns: repeat(auto-fill, minmax(120px, 200px)) !important; }
+#ui .pp.is-single .pp__ar, #ui .pp.is-single .pp__strip, #ui .pp.is-single .pp__cnt { display: none !important; }
+
+/* Shop: Detail deckend über dem Shop (nichts schimmert durch), Umschalter unter der Leiste */
+#ui .sz-detail:not([hidden]) { position: fixed !important; inset: var(--tb-h) 0 0 0 !important; background: var(--ui-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 30; }
+#ui .sz-view { top: 16px !important; gap: 0 !important; background: var(--ui-s1); border: 1px solid var(--ui-line); }
+#ui .sz-view .sz-tab { border: 0 !important; }
+#ui .sz-detail__back { border-radius: 0 !important; background: var(--ui-s1) !important; border: 1px solid var(--ui-line) !important; color: #fff !important; font: 400 14px/1 'Anton', sans-serif !important; letter-spacing: .05em; text-transform: uppercase; padding: 9px 14px !important; }
+#ui .sz-detail__name { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
+#ui .sz-detail__rar { border-radius: 0 !important; }
+#ui .sz-detail .sz-btn { border-radius: 0 !important; box-shadow: none !important; border: 0 !important; clip-path: var(--cut-s); background: var(--acc) !important; color: var(--acc-ink) !important; font: 400 22px/1 'Anton', sans-serif !important; text-transform: uppercase; }
+#ui .sz-detail .sz-btn:disabled, #ui .sz-detail .sz-btn.is-off { background: var(--ui-s2) !important; color: rgba(255, 255, 255, .45) !important; }
+/* Shop: "Today" als eine Reihe zum Wischen (kein einzelnes Teil allein in einer neuen Zeile) */
+#ui .sz-grid--today { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr); overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+
+/* Rankings: Steez-Gewinne eisblau statt gelb; Handy: Podest und Liste untereinander */
+#ui .lb-step__prize { border-radius: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; }
+#ui .lb-empty--big { margin-top: 40px; }
+
+/* News: nichts zusammenquetschen */
+#ui .nw__feed > * { flex: none !important; }
+
+/* Steuerung: Überschriften gerade */
+#ui .board__head, #ui .board__head *, #ui .sp__boards h3, #ui .boards h3 { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
+
+/* Community-Parks: Leiste oben bleibt, keine grosse Hintergrundschrift, Knopf im neuen Stil */
+#ui:has(> .screen--parks:not([hidden])) .dock { display: flex !important; background: linear-gradient(#0b0d12 0%, rgba(11, 13, 18, .94) 60%, rgba(11, 13, 18, 0)) !important; }
+#ui > .screen--parks { top: var(--tb-h) !important; }
+#ui .screen--parks::before { display: none !important; }
+#ui .pk-empty { border-radius: 0 !important; border-color: var(--ui-line) !important; background: var(--ui-s1) !important; }
+#ui .pk-empty__go { margin-top: 10px; height: 46px; padding: 0 22px !important; border: 0; cursor: pointer; clip-path: var(--cut-s); background: var(--acc); color: var(--acc-ink); font: 400 18px/1 'Anton', sans-serif; letter-spacing: .05em; text-transform: uppercase; transform: none !important; }
+#ui .pk-empty__go::before { display: none !important; }
+#ui .cm__search { border-radius: 0 !important; }
+#ui .pk__map-btn { border-radius: 0 !important; }
+
+/* Park Builder: Titel wie alle Seiten */
+#ui .pbx-title { font: 400 clamp(44px, 4.6vw, 64px)/.95 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase; }
+
+/* Pause: Werte der Run-Karte passen in die Karte */
+#ui .pz__stats { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+#ui .pz__stats > div { min-width: 0; overflow: hidden; }
+#ui .pz__stats dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Ergebnis: Sponsorenwand in Anton (gerade) */
+#ui .rs__wall-row b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .04em; }
+
+/* Konto-Popup: Zahlen in Anton */
+#ui .screen--account .acc__stat b, #ui .screen--account [class*="stat"] b { font-family: 'Anton', sans-serif !important; font-weight: 400 !important; }
+#ui .screen--account .acc__box, #ui .screen--account .acc__pass, #ui .screen--account .acc__card { border-radius: 0 !important; }
+
+/* Seitenmenü: Schliessen-Knopf */
+#ui .side__x { width: 34px; height: 34px; }
+
+/* Handy quer */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  /* Happening now nicht unter Lodge/Freunde */
+  #ui .screen--main .hm.hm { top: 58px !important; }
+  /* Locker: Liste rechts beginnt neben der Bühne (nichts abgeschnitten) */
+  #ui [data-screen="locker"] .panel--locker { left: calc(38vw + var(--gutter) * 1.4 + 10px) !important; }
+  /* Rankings: Podest, Liste und Karten untereinander, ganze Seite scrollt */
+  #ui #lb-root { overflow-y: auto !important; }
+  #ui .lb-board { display: block !important; flex: none !important; }
+  #ui .lb-main { display: block !important; }
+  #ui .lb-podium { margin-bottom: 8px; }
+  #ui .lb-step { padding: 10px 6px !important; }
+  #ui .lb-step__score { font-size: 22px !important; }
+  #ui .lb-av--big { width: 38px !important; height: 38px !important; }
+  #ui .lb-rows { overflow: visible !important; }
+  /* News: eine Spalte, Advent kleiner */
+  #ui .nw-advent { min-height: 260px !important; }
+  #ui .nw__feed { overflow-y: auto !important; }
+  /* Park-Auswahl: Zähler nicht über den Pfeilen */
+  #ui .pp__cnt { top: 12px; }
+}
