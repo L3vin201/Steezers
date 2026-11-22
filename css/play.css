@@ -107,3 +107,48 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
 
 /* Während des Updates (Hinweis-Seite) keine Lodge: reiner Gast, keine Crew */
 .gate-mode .lodge-wrap { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   Handy quer / kleine Fenster: Pause und Ergebnis kompakt (Wunsch des Besitzers)
+   -------------------------------------------------------------------------- */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .pz__sheet { left: calc(12px + env(safe-area-inset-left)) !important; width: min(270px, 46vw) !important; padding: 8px 0 !important; gap: 5px !important; }
+  #ui .pz__head { margin-bottom: 2px; gap: 2px; }
+  #ui .pz__kicker { font-size: 9px !important; }
+  #ui .pz__title { font-size: 30px !important; }
+  #ui .pz__park { font-size: 11px !important; }
+  #ui .pz__resume, #ui .pz__tile, #ui .pz__leave { height: 32px !important; padding: 0 10px !important; gap: 8px !important; }
+  #ui .pz__resume { height: 36px !important; }
+  #ui .pz__resume span, #ui .pz__tile b, #ui .pz__leave .row__label { font-size: 14px !important; }
+  #ui .pz__tile svg, #ui .pz__leave svg, #ui .pz__resume svg { width: 14px !important; height: 14px !important; }
+  #ui .pz__tile span, #ui .pz__leave-sub { font-size: 10px !important; }
+  #ui .pz__resume kbd { display: none; }
+  #ui .pz__grid { gap: 5px !important; }
+  #ui .pz__run { top: 8px; right: calc(12px + env(safe-area-inset-right)); width: min(220px, 36vw); padding: 10px !important; }
+  #ui .pz__run::before { margin-bottom: 4px; font-size: 9px; }
+  #ui .pz__score b { font-size: 26px !important; }
+  #ui .pz__stats dd { font-size: 14px !important; }
+  #ui .pz__stats dt, #ui .pz__best { font-size: 9px !important; }
+  #ui .pz__best, #ui .pz__stats > div:last-child { display: none !important; }
+  #ui .pz__stats { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+  #ui .rs__board { right: calc(10px + env(safe-area-inset-right)) !important; width: min(340px, 50vw) !important; max-height: calc(100% - 16px); padding: 12px !important; gap: 6px !important; }
+  #ui .rs__score b { font-size: 40px !important; }
+  #ui .rs__label, #ui .rs__badge { font-size: 9px !important; }
+  #ui .rs__break, #ui .rs__mini, #ui .result__xp-foot, #ui .rs__tricks { display: none !important; }
+  #ui .rs__grid { gap: 4px !important; }
+  #ui .rs__grid > div { padding: 5px 7px !important; }
+  #ui .rs__grid dt { font-size: 9px !important; }
+  #ui .rs__grid dd { font-size: 15px !important; }
+  #ui .rs__best { font-size: 10px !important; }
+  #ui .rs__best b { font-size: 15px !important; }
+  #ui .result__xp { padding: 0 !important; margin: 0 !important; }
+  #ui .result__xp-head { font-size: 10px !important; }
+  #ui .rs__actions { gap: 5px !important; }
+  #ui .rs__again, #ui .rs__btn { height: 34px !important; padding: 0 10px !important; gap: 6px !important; }
+  #ui .rs__again span:not(.rs__again-sub), #ui .rs__btn b { font-size: 14px !important; }
+  #ui .rs__again-sub { display: none !important; }
+  #ui .rs__again svg, #ui .rs__btn svg { width: 13px; height: 13px; }
+  #ui .rs__head { top: 8px !important; left: calc(12px + env(safe-area-inset-left)) !important; }
+  #ui .rs__park { font-size: 26px !important; }
+}
