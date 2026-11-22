@@ -11,22 +11,15 @@ hier steht, was für alle Sitzungen gilt.
 - Prüfen: mit dem Test-Fahrer (keine Stürze, alle Rails rasten ein) UND mit
   Bildern aus mehreren Blickwinkeln, bevor ich es als fertig melde.
 
-## Timberline (Waldrun) – Wünsche des Besitzers
+## Maps: Neubau (Entscheid des Besitzers, Nov 2026)
 
-Gilt nur für diese Map, nicht für alle. Neu gebaut am 18.11.2026 nach dem Plan
-des Besitzers: **wenige, grosse Features**, drei Spuren (links / Mitte / rechts),
-immer Gefälle, alles flüssig mit Tempo, lange gerade Anfahrten, keine Bäume
-auf der Piste, mittelbreite Piste, **hohe schmale grüne Fichten** (`treeKind:
-'spruce'`). **Genug Abstand** zwischen den Abschnitten (~80–100 m frei),
-**leichte Kurven** dort, aber **nichts in den Kurven**: Anlauf, Feature und
-ganze Landung gerade (`straightLandings`). Formen: Wände kantig bis zum
-Boden (`crispWalls`), Tisch und Landung als ein glatter Hügel (`roundTables`).
-Ablauf: (1) Kicker M | grosse Plattform mit Rail | frei · (2) Step-up auf
-Plattform mit grosser Rail | Kicker L | kleiner Kicker ohne Hügel · (3) drei
-breite Erhöhungen mit verschiedenen Rails · (4) kleiner Kicker | Pop-up auf
-lange Rail bis an die Kante | kleiner Kicker · (5) Kicker M mit langer Tube in
-der Landung · (6) Finale: drei Doppelkicker XL hintereinander.
-„Kicker ohne Hügel“ = Gelände-Kicker (`terrain: true`).
+Alle alten Maps (Timberline, Skyline, Glasshouse, Shape Lab) und ihre Technik
+(Wald/Bäume, Skihalle, Bauminseln, Decks, Banks, Kugeln, Steilstücke,
+Gelände-Kicker, Lane-Schilder, Dorf-/Contest-/Festival-Deko) sind gelöscht.
+Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
+(läuft live auf der Hinweis-Seite). Lift, Start/Ziel-Gebäude und Berge sind noch
+da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
+werden mit dem Besitzer geplant und neu gebaut.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -159,10 +152,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-  Test-Fahrer-Szenen fürs neue Timberline: `rail1`, `rail1off`, `tube1`, `transfer`,
-  `rail1pop`, `rail1end`, `rail1spin`, `downkink`, `freeturn`; die Ausgabe zeigt den
-  Ruck bei jedem Übergang (Einrasten, Ende, Landung). Alte Szenen `rails`,
-  `railhold`, `railend`, `railhopend` treffen seit dem Neubau keine Rail mehr.
+- **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
+  die alten Szenen zielen auf gelöschte Features. Neue Szenen mit den neuen Maps anlegen.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 

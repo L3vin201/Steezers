@@ -3058,15 +3058,8 @@ export class Player {
     // eigene Line liegt weit zurück (z. B. zwischen den Lines gefahren): beim
     // letzten Feature überhaupt, aber dort, wo man gefahren ist
     if (cp.d < any.d - 100) cp = { ...any, x: undefined };
-    // in der Spur des Features (sonst dort, wo man gefahren ist) und nie in
-    // einer Bauminsel: dort zur Seite, auf der man gefahren ist
-    let lane = cp.x !== undefined ? cp.x : THREE.MathUtils.clamp(here, -LINE.half + 3, LINE.half - 3);
-    for (const is of LINE.islands || []) {
-      if (Math.abs(cp.d - is.d) < is.r + 6 && Math.abs(lane - is.x) < is.r + 2) {
-        const side = Math.sign(here - is.x) || 1;
-        lane = is.x + side * (is.r + 2.5);
-      }
-    }
+    // in der Spur des Features (sonst dort, wo man gefahren ist)
+    const lane = cp.x !== undefined ? cp.x : THREE.MathUtils.clamp(here, -LINE.half + 3, LINE.half - 3);
     this.reset(cp.d, cp.speed, lane);
     this.maxD = furthest;
     this.events.push({ type: 'respawn', manual });
@@ -3300,27 +3293,6 @@ export class Player {
     return best;
   }
 
-  /** Kante einer Absprung-Erhöhung überfahren? Dann abheben (true) */
-  _padLip(d0, d1, released) {
-    for (const f of LINE.features) {
-      const lipD = f.start - (f.kickAt ?? 4);   // Kante des Kickers in der Auffahrt (wie park.js padKickLip)
-      if (f.type !== 'deck' || !f.kick || !(d0 < lipD && d1 >= lipD)) continue;
-      const park = this.park;
-      const u = this.pos.x - park.centerX(lipD);
-      if (Math.abs(u - f.x) > (f.kickW || 2.5) / 2) continue;   // nur der Kicker in der Mitte
-      // Neigung der Rampe kurz vor der Kante (Weltkoordinaten)
-      const x = this.pos.x;
-      const slope = (park.heightAt(x, lipD - 0.05) - park.heightAt(x, lipD - 0.45)) / 0.4;
-      const hv = Math.hypot(this.vel.x, this.vel.z);
-      this.pos.y = park.heightAt(x, lipD - 0.05);
-      this.vel.y = hv * slope;
-      if (released) this._pop(this.normal);
-      this._takeoff(this.popped && released);
-      return true;
-    }
-    return false;
-  }
-
   _directions(n) {
     const fwd = this._fwd.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     fwd.addScaledVector(n, -fwd.dot(n)).normalize();
@@ -3484,13 +3456,9 @@ export class Player {
     const released = this.jumpHeld && !c.jump;
 
     // --- Bewegen
-    const dPrev = -this.pos.z;
     const wx = this.pos.x, wz = this.pos.z, wy = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
-    // Erhöhung mit Auffahrt = Absprung (deck.kick): an der Kante abheben, mit der
-    // Neigung der Rampe (die Gelände-Normale würde die Kante sonst abrunden)
-    if (this._padLip(dPrev, -this.pos.z, released)) return;
 
     // --- Bodenkontakt
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
@@ -4639,26 +4607,6 @@ export class Player {
         this.pos.x = px; this.pos.z = pz; this.vel.x = 0; this.vel.z = 0;
       }
     }
-    // Bauminseln: Stämme stehen im Kern der Insel – abprallen, frontal Sturz
-    for (const is of LINE.islands || []) {
-      const cx = this.park.centerX(is.d) + is.x;
-      const cz = -is.d;
-      const rad = is.r * 0.62 + 0.3;
-      let dx = this.pos.x - cx;
-      let dz = this.pos.z - cz;
-      const dist = Math.hypot(dx, dz);
-      if (dist >= rad || dist < 1e-4) continue;
-      dx /= dist; dz /= dist;
-      this.pos.x = cx + dx * rad;
-      this.pos.z = cz + dz * rad;
-      // abprallen und entlang gleiten (kein Sturz: man soll vorbei, nicht hängen bleiben)
-      const vn = this.vel.x * dx + this.vel.z * dz;
-      if (vn < 0) {
-        this.vel.x -= dx * vn * 1.3;
-        this.vel.z -= dz * vn * 1.3;
-        this.vel.multiplyScalar(0.92);
-      }
-    }
     // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
     for (const r of this.park.rails) {
       if (r.kind === 'box') continue;    // Boxen sind Modelle (oben)
@@ -4690,54 +4638,7 @@ export class Player {
     return impact;
   }
 
-  /**
-   * Metallkugel (Feature 'ball'): Bonk. Berührt der Körper die Kugel, wird
-   * man über ihre Rundung nach oben gelenkt – Tempo bleibt gleich, dazu ein
-   * kleiner Zusatz-Sprung. Gemessen an der Körpermitte (nicht an den Füssen),
-   * und immer mit Anteil nach oben: so wird man nie in den Boden gelenkt.
-   */
-  _ballBonk() {
-    if (this.state !== 'ground' && this.state !== 'air') return;
-    const BODY = 0.9, REACH = 0.45;
-    for (const f of LINE.features) {
-      if (f.type !== 'ball') continue;
-      const R0 = f.radius || 1;
-      const cx = this.park.centerX(f.d) + (f.x || 0);
-      const cz = -f.d;
-      const cy = this.park.heightAt(cx, f.d) + R0 - (f.sink ?? 0.25);
-      const px = this.pos.x - cx, py = this.pos.y + BODY - cy, pz = this.pos.z - cz;
-      const dist = Math.hypot(px, py, pz);
-      if (dist >= R0 + REACH || this.pos.y > cy + R0 + 0.1) continue;
-      // Richtung von der Kugel weg, immer mindestens leicht nach oben
-      const hl = Math.hypot(px, pz) || 1;
-      let nx = px / (dist || 1), ny = py / (dist || 1), nz = pz / (dist || 1);
-      if (ny < 0.4) { const k = Math.sqrt(1 - 0.16) / (Math.hypot(nx, nz) || 1); nx *= k; nz *= k; ny = 0.4; }
-      if (hl < 1e-3) { nx = 0; nz = 1; }
-      // auf die Oberfläche (+ Körper) setzen
-      const rr = R0 + REACH;
-      this.pos.set(cx + nx * rr, cy + ny * rr - BODY, cz + nz * rr);
-      const h0 = Math.hypot(this.vel.x, this.vel.z);
-      const vn = this.vel.x * nx + this.vel.y * ny + this.vel.z * nz;
-      if (vn < 0) {
-        // seitlich entlang der Kugel umlenken, Vorwärtstempo ganz behalten;
-        // nach oben nur ein kleiner Hüpfer (das Hinaufgleiten macht die Lage
-        // auf der Oberfläche, Schritt für Schritt)
-        let tx = this.vel.x - nx * vn, tz = this.vel.z - nz * vn;
-        const tl = Math.hypot(tx, tz);
-        if (tl > 1e-3) { tx *= h0 / tl; tz *= h0 / tl; } else { tx = this.vel.x; tz = this.vel.z; }
-        this.vel.x = tx; this.vel.z = tz;
-        this.vel.y = Math.min(6, Math.max(this.vel.y - ny * vn, 3.2));   // kleiner Zusatz-Sprung
-        // Sound/Wackeln nur einmal pro Berührung (nicht bei jedem Schritt)
-        const now = performance.now();
-        if (!(now - (this._bonkAt || -1e9) < 500)) this.events.push({ type: 'bonk' });
-        this._bonkAt = now;
-      }
-      if (this.state === 'ground') this._takeoff(false);
-    }
-  }
-
   _keepInBounds(dt = 1 / 120) {
-    this._ballBonk();
     // Features sind fest
     const bump = this._featureWalls(dt);
     if (bump > TUNING.wallCrash) {

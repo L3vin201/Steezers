@@ -160,21 +160,9 @@ export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, ty
 export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
 export const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
 export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
-// Baumstamm: liegt flach im Schnee (Rail aus Holz, ohne Böcke und Rampe)
-export const log = (id, num, name, start, length, x = 0, extra = {}) => rail(id, num, name, start, length, x, { log: true, height: 0.42, radius: 0.17, ...extra });
-// Bank: Steilkurve, Wand auf der Seite side (-1 links, 1 rechts), Höhe am Rand
-export const bank = (id, start, length, side = 'auto', height = 3) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
-// Deck: erhöhte Schneeplattform mit Geländern (Rampe hoch, flach, Kante hinten)
-export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
-// Rail auf einem Deck: startet auf der Plattform (Höhe über dem Hang inkl. Deck)
-// und führt über die Kante nach unten
-export const deckRail = (id, num, name, start, length, x, deckH = 1.3, extra = {}) => rail(id, num, name, start, length, x, {
-  onDeck: true, profile: [[0, deckH + 0.5], [0.42, deckH + 0.5], [1, 0.7]], ...extra,
-});
 
 // Jib-Formen (Höhe der Oberkante über dem Hang an Anteil t der Länge)
 export const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, dann runter
-export const DOWN_FLAT_DOWN = [[0, 1.2], [0.3, 0.8], [0.65, 0.8], [1, 0.3]];  // runter, flach, runter
 export const A_FRAME = [[0, 0.5], [0.5, 1.1], [1, 0.45]];                     // rauf und runter
 export const RAINBOW = [[0, 0.55], [0.22, 0.95], [0.5, 1.08], [0.78, 0.95], [1, 0.55]];
 // Kicker-to-Rail: eigener kleiner Kicker mit Lücke vor einer hohen Rail
@@ -183,16 +171,7 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
-export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // richtig dicke Rohre (Mega-Rails), bremsen mehr (Tempo bleibt in der Line konstant)
-// Erhöhung für Jibs (Timberline): gekantet, ohne Geländer
-const PAD_H = 2.0;   // breite Erhöhungen in Timberline (Abschnitt 3)
-const PAD = { height: PAD_H, width: 6, sharp: true, noFence: true, ramp: 15, backLand: true };   // breit, gekantet; jeder Jib hat seinen eigenen Step oben
-// Erhöhung für Jibs (Skyline): wie in Timberline gekantet, Höhe je Reihe
-// Glasshouse: kleine Hügel mit Rail (gekantet, ohne Geländer)
-const GH_HILL = { width: 4.4, sharp: true, noFence: true, ramp: 12, backLand: true };
-const SKY_PAD = { width: 4.6, sharp: true, noFence: true, ramp: 15, backLand: true };
 export const WIDE = { width: 1.4 };
-export const NARROW = { width: 0.4 };
 
 // Eingebaute Maps: werden komplett neu gebaut (Entscheid des Besitzers, Nov 2026).
 // Timberline, Skyline, Glasshouse und Shape Lab sind gelöscht, bis zum Release
@@ -237,14 +216,10 @@ export const LINES = [
 const MAP_STRETCH = 1.35;   // deutlich länger (Wunsch des Besitzers: 1.15 war kaum zu merken)
 function stretchLine(L, k) {
   const s = (v) => Math.round(v * k * 10) / 10;
-  L.treeScale = k;   // gleich dichter Wald auf der längeren Strecke
   L.finish = Math.round(L.finish * k);   // ganze Meter (wird auf der Karte angezeigt)
   L.end = s(L.end);
-  for (const key of ['steeps', 'wide']) if (L[key]) L[key] = L[key].map(([a, b, ...r]) => [s(a), s(b), ...r]);
   if (L.inrun) L.inrun = [s(L.inrun[0]), s(L.inrun[1]), ...L.inrun.slice(2)];
   if (L.curve) L.curve = L.curve.map(([amp, wl, ph]) => [amp, s(wl), ph]);
-  if (L.islands) L.islands = L.islands.map((i) => ({ ...i, d: s(i.d) }));
-  if (L.hall) L.hall = { ...L.hall, from: s(L.hall.from), to: s(L.hall.to), bridges: (L.hall.bridges || []).map(s) };
   for (const f of L.features) {
     if (f.type === 'kicker') { f.lip = s(f.lip); continue; }
     if (f.d != null) f.d = s(f.d);
@@ -273,16 +248,8 @@ export function registerLine(def) {
   CUSTOM.set(def.id, def);
   return def;
 }
-export function customLines() {
-  return [...CUSTOM.values()];
-}
-
 export function lineById(id) {
   return CUSTOM.get(id) || LINES.find((l) => l.id === id) || LINES[0];
-}
-
-export function moodOf(line) {
-  return MOODS[line.mood];
 }
 
 /** Gespeicherte Auswahl */
