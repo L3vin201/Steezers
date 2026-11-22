@@ -1,11 +1,10 @@
 // ==========================================================================
-// boards-ui.js – Seite "Leaderboards" (untere Leiste, zwischen Party und News)
+// boards-ui.js – Seite "Rankings" (Leiste oben)
 //
-// Links die Parks zum Auswählen: offizielle Parks als Foto-Karten, im Reiter
-// "Community" die Community-Parks mit Suche (Name oder Ersteller). Rechts die
-// Rangliste des gewählten Parks: Podest für die Top 3, darunter die Liste,
-// unten die eigene Platzierung. Daten: park_leaderboard (bester Run pro
-// Fahrer, gleich wie bisher in der Parkauswahl).
+// Neudesign (Entwurf): oben die Parks als Reiter (dazu "Community" mit Suche),
+// rechts oben This week | All time. Darunter das Podest für die Top 3 und die
+// Liste, rechts daneben Weekly rewards und der eigene Bestwert mit "Ride".
+// Daten: park_leaderboard / weekly (bester Run pro Fahrer).
 // ==========================================================================
 
 import { LINES, MOODS } from './lines.js';
@@ -67,28 +66,19 @@ async function loadCommunity(root) {
 }
 
 function parkCard(id, def, sub, photo, on, i) {
-  const m = MOODS[def.mood] || MOODS.day;
-  const best = loadBest(id);
-  return `
-    <button class="lb-park${on ? ' is-on' : ''}" data-action="lb-park" data-id="${esc(id)}" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
-      <span class="lb-park__img">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : '<i aria-hidden="true"></i>'}</span>
-      <span class="lb-park__txt">
-        <b>${esc(def.name)}</b>
-        <span class="mono">${esc(sub)}</span>
-        ${best ? `<em class="mono">Your best ${num(best)}</em>` : ''}
-      </span>
-    </button>`;
+  return `<button class="lb-park${on ? ' is-on' : ''}" data-action="lb-park" data-id="${esc(id)}" style="--i:${i}" title="${esc(sub)}">${esc(def.name)}</button>`;
 }
 
-/** linke Spalte: Parks */
+/** Parks als Reiter oben (Neudesign) */
 function paintList(root) {
   const box = root.querySelector('.js-lb-list');
   if (!box) return;
+  const commBtn = `<button class="lb-park lb-park--comm${state.tab === 'community' ? ' is-on' : ''}" data-action="lb-tab" data-tab="${state.tab === 'community' ? 'official' : 'community'}">${state.tab === 'community' ? '← Official parks' : 'Community'}</button>`;
   if (state.tab === 'official') {
     box.innerHTML = LINES.map((l, i) => {
       state.defs.set(l.id, l);
       return parkCard(l.id, l, `Park ${l.num} · ${l.style}`, l.photo || parkPhoto(l.id), l.id === state.park, i);
-    }).join('');
+    }).join('') + commBtn;
     return;
   }
   if (state.community === null) { box.innerHTML = '<p class="lb-empty mono">Loading parks …</p>'; return; }
@@ -101,7 +91,7 @@ function paintList(root) {
     state.defs.set(def.id, def);
     cards.push(parkCard(def.id, def, `by ${r.author || '—'}`, parkPhoto(def.id), def.id === state.park, i));
   });
-  box.innerHTML = cards.length ? cards.join('') : `<p class="lb-empty mono">${state.query ? 'No park found.' : 'No community parks yet.'}</p>`;
+  box.innerHTML = commBtn + (cards.length ? cards.join('') : `<p class="lb-empty mono">${state.query ? 'No park found.' : 'No community parks yet.'}</p>`);
 }
 
 function avatar(row, big = false) {
@@ -120,21 +110,27 @@ async function paintBoard(root) {
   const prize = week && LINES.some((l) => l.id === id);   // Belohnung nur auf offiziellen Parks
   box.style.setProperty('--a', m.ui.a);
   box.style.setProperty('--b', m.ui.b);
+  const left = weeklyResetIn();
+  const official = LINES.some((l) => l.id === id);
   box.innerHTML = `
-    <header class="lb-head">
-      <div class="lb-head__row">
-        <span class="lb-head__kicker mono">${state.tab === 'official' ? `Park ${esc(def.num || '')}` : 'Community park'} · ${week ? `this week · resets in ${fmtLeft(weeklyResetIn())}` : 'best run per rider'}</span>
-        <nav class="sz-tabs lb-period" aria-label="Time range">
-          <button class="sz-tab${week ? '' : ' is-on'}" data-action="lb-period" data-p="all">All time</button>
-          <button class="sz-tab${week ? ' is-on' : ''}" data-action="lb-period" data-p="week">Weekly</button>
-        </nav>
+    <div class="lb-main">
+      <div class="lb-podium js-lb-podium"><p class="lb-empty mono">Loading …</p></div>
+      <ol class="lb-rows mono js-lb-rows"></ol>
+    </div>
+    <aside class="lb-aside">
+      <div class="lb-card">
+        <span class="lb-card__tag">Weekly rewards</span>
+        <b class="lb-card__t">Top 3 win Steez</b>
+        <p class="lb-card__p">#1 ${num(PRIZE[0])} · #2 ${num(PRIZE[1])} · #3 ${num(PRIZE[2])}<br>Resets Sunday 20:00 ${resetZone()}</p>
+        <span class="lb-card__bar"><i style="width:${Math.round((1 - left / (7 * 86400000)) * 100)}%"></i></span>
+        <small class="lb-card__s">${fmtLeft(left)} left</small>
       </div>
-      <h3 class="lb-head__title">${esc(def.name)}</h3>
-      ${prize ? `<p class="lb-head__prize mono">Top 3 on Sunday 20:00 ${resetZone()} win <span class="sz-coin" aria-hidden="true">S</span>Steez</p>` : ''}
-    </header>
-    <div class="lb-podium js-lb-podium"><p class="lb-empty mono">Loading …</p></div>
-    <ol class="lb-rows mono js-lb-rows"></ol>
-    <footer class="lb-you mono js-lb-you"></footer>`;
+      <div class="lb-card">
+        <span class="lb-card__k">${week ? 'Your best this week' : 'Your best here'}</span>
+        <footer class="lb-you js-lb-you"></footer>
+        ${official ? `<button class="menu__item lb-ride" data-line="${esc(id)}">Ride ${esc(def.name)}</button>` : ''}
+      </div>
+    </aside>`;
   const req = ++state.req;
   const r = week ? await auth.weeklyLeaderboard(id, LIMIT) : await auth.parkLeaderboard(id, LIMIT);
   if (req !== state.req || !box.isConnected) return;
@@ -157,10 +153,10 @@ async function paintBoard(root) {
       return `
         <div class="lb-step lb-step--${i + 1}${row.id === me ? ' is-me' : ''}">
           ${avatar(row, true)}
+          <span class="lb-step__pos">#${i + 1}</span>
           <b class="lb-step__name">${esc(row.username)}</b>
-          <span class="lb-step__score mono">${num(row.score)}</span>
+          <span class="lb-step__score">${num(row.score)}</span>
           ${prize ? `<span class="lb-step__prize mono"><span class="sz-coin" aria-hidden="true">S</span>+${num(PRIZE[i])}</span>` : ''}
-          <span class="lb-step__block"><i>${i + 1}</i></span>
         </div>`;
     }).join('');
     list.innerHTML = rows.slice(3).map((row, k) => `
@@ -184,24 +180,20 @@ async function paintBoard(root) {
 }
 
 export function renderBoards(root) {
+  const week = state.period === 'week';
   root.innerHTML = `
-    <header class="cm__head lb-top">
-      <div>
-        <span class="acc__eyebrow mono">Who rides it best</span>
-        <h2 class="acc__title cm__title">Rankings</h2>
-      </div>
-      <nav class="sz-tabs lb-tabs">
-        <button class="sz-tab${state.tab === 'official' ? ' is-on' : ''}" data-action="lb-tab" data-tab="official">Official parks</button>
-        <button class="sz-tab${state.tab === 'community' ? ' is-on' : ''}" data-action="lb-tab" data-tab="community">Community</button>
+    <header class="lb-top">
+      <div class="pg-hd"><h2 class="pg-hd__t">Rankings</h2><p class="pg-hd__s">Best run of every rider.</p></div>
+      <nav class="lb-period" aria-label="Time range">
+        <button class="lb-period__b${week ? ' is-on' : ''}" data-action="lb-period" data-p="week">This week</button>
+        <button class="lb-period__b${week ? '' : ' is-on'}" data-action="lb-period" data-p="all">All time</button>
       </nav>
     </header>
-    <div class="lb">
-      <aside class="lb-side">
-        ${state.tab === 'community' ? `<input class="lb-search mono js-lb-search" type="search" placeholder="Search park or rider" value="${esc(state.query)}" aria-label="Search community parks">` : ''}
-        <div class="lb-list js-lb-list"></div>
-      </aside>
-      <section class="lb-board js-lb-board" aria-live="polite"></section>
-    </div>`;
+    <div class="lb-parks">
+      ${state.tab === 'community' ? `<input class="lb-search mono js-lb-search" type="search" placeholder="Search park or rider" value="${esc(state.query)}" aria-label="Search community parks">` : ''}
+      <div class="lb-list js-lb-list"></div>
+    </div>
+    <section class="lb-board js-lb-board" aria-live="polite"></section>`;
   paintList(root);
   if (state.tab === 'community' && state.community === null) loadCommunity(root);
   paintBoard(root);
@@ -242,6 +234,7 @@ export function boardsAction(action, el, root) {
   if (action === 'lb-period') {
     if (state.period === el.dataset.p) return true;
     state.period = el.dataset.p;
+    for (const b of root.querySelectorAll('.lb-period__b')) b.classList.toggle('is-on', b.dataset.p === state.period);
     paintBoard(root);
     return true;
   }
