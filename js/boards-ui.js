@@ -188,7 +188,7 @@ export function renderBoards(root) {
     <header class="cm__head lb-top">
       <div>
         <span class="acc__eyebrow mono">Who rides it best</span>
-        <h2 class="acc__title cm__title">Leaderboards</h2>
+        <h2 class="acc__title cm__title">Rankings</h2>
       </div>
       <nav class="sz-tabs lb-tabs">
         <button class="sz-tab${state.tab === 'official' ? ' is-on' : ''}" data-action="lb-tab" data-tab="official">Official parks</button>

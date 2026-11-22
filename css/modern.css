@@ -35,8 +35,12 @@
 .ui .lodge-wrap .mono, .ui .crew-panel .mono, .ui .confirm .mono {
   font-family: var(--m-text) !important; text-transform: none !important; letter-spacing: 0 !important;
 }
-.ui .screen .hc__title, .ui .screen .advent__count, .ui .lodge-btn__label,
-.ui .screen .sp__tab b, .ui .screen .sz-set__name, .ui .screen .sz-card__name, .ui .screen .sp__title, .ui .screen .cm__title {
+.ui .lodge-btn__label,
+.ui .screen .sp__tab b,
+.ui .screen .sz-set__name,
+.ui .screen .sz-card__name,
+.ui .screen .sp__title,
+.ui .screen .cm__title {
   font-family: var(--m-head) !important; font-weight: 400 !important; font-style: italic !important;
   text-transform: uppercase !important; letter-spacing: .01em !important; text-shadow: none !important;
 }
@@ -48,35 +52,40 @@
   font-family: var(--m-text) !important; letter-spacing: 0 !important; text-transform: none !important; font-style: normal !important;
 }
 /* Saison-Notiz unter dem Logo weg (ruhiger); Drop in / Locker / Level behalten ihre Notizen */
-.ui .screen--main .hand--season { display: none !important; }
 
 /* --------------------------------------------------------------------------
    Karten und Knöpfe: Glas + Körnung + harter Schatten
    -------------------------------------------------------------------------- */
-.ui.ui .advent, .ui.ui .hc, .ui.ui .sp__tab, .ui.ui .sp__card,
-.ui.ui .sz-card, .ui.ui .sz-set, .ui.ui .sz-wallet, .ui.ui .sp__back {
+.ui.ui .sp__tab,
+.ui.ui .sp__card,
+.ui.ui .sz-card,
+.ui.ui .sz-set,
+.ui.ui .sz-wallet,
+.ui.ui .sp__back {
   border: var(--m-edge) !important; border-radius: var(--m-r) !important;
   background: var(--m-surface) !important; background-image: none;
   box-shadow: var(--m-hard-sm), var(--m-light) !important;
   -webkit-backdrop-filter: blur(22px) saturate(1.3) !important; backdrop-filter: blur(22px) saturate(1.3) !important;
 }
-.ui.ui .advent::before, .ui.ui .hc::before,
-.ui.ui .sp__tab::before, .ui.ui .sz-card::before, .ui.ui .sz-set::before {
+.ui.ui .sp__tab::before,
+.ui.ui .sz-card::before,
+.ui.ui .sz-set::before {
   content: '' !important; display: block !important; position: absolute !important; inset: 0 !important; z-index: -1 !important;
   width: auto !important; height: auto !important; border: 0 !important; transform: none !important;
   border-radius: inherit !important; background: var(--m-grain) !important; background-size: 160px !important;
   opacity: .13 !important; mix-blend-mode: overlay !important; pointer-events: none !important;
 }
-.ui .hc, .ui .advent { transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s !important; }
-.ui .hc:hover, .ui .advent:hover { transform: translate(-1px, -2px) !important; }
-.ui .hc:active { transform: translate(3px, 4px) !important; box-shadow: none !important; }
-.ui.ui .hc__chip, .ui.ui .sz-card__rar, .ui.ui .sz-set__rar {
+
+.ui.ui .sz-card__rar,
+.ui.ui .sz-set__rar {
   border-radius: 999px !important; padding: 2px 9px !important; font-size: 11px !important; font-weight: 600 !important; box-shadow: none !important; border: 0 !important;
 }
 
 /* Körnung braucht eine eigene Ebene (ohne die Lage der Knöpfe zu ändern) */
-.ui.ui .advent, .ui.ui .hc, .ui.ui .sp__tab, .ui.ui .sz-card, .ui.ui .sz-set { isolation: isolate; }
-.ui.ui .advent, .ui.ui .hc, .ui.ui .sp__tab { position: relative; }
+.ui.ui .sp__tab,
+.ui.ui .sz-card,
+.ui.ui .sz-set { isolation: isolate; }
+.ui.ui .sp__tab { position: relative; }
 
 /* Knöpfe oben rechts + Lodge */
 .ui.ui .crew-btn {
@@ -89,16 +98,7 @@
    Home links: jede Karte mit eigener Farbe (getöntes Glas) + farbiger Schatten
    -------------------------------------------------------------------------- */
 .ui.ui .screen--main .hub { gap: 12px !important; }
-.ui.ui .advent { background: #d93a42 !important; box-shadow: var(--m-hard), 0 14px 34px rgba(229, 62, 70, .28), var(--m-light) !important; }
-.ui.ui .advent__icon { background: #fff !important; border-radius: 10px !important; color: #d6303a !important; }
-.ui.ui .advent__icon * { color: #d6303a !important; stroke: #d6303a !important; }
-.ui.ui .advent b.mono, .ui.ui .advent__side { color: rgba(255, 255, 255, .85) !important; }
-.ui.ui .advent__count { font-size: 1.35rem !important; color: #fff !important; }
-.ui.ui .hc--weekly { background: linear-gradient(160deg, #6b4b1c, #2e261a) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(255, 160, 40, .18), var(--m-light) !important; }
-.ui.ui .hc--weekly .hc__chip { background: #ffb02e !important; color: #1a1206 !important; }
-.ui.ui .hc--shop { background: linear-gradient(160deg, #6a2650, #2f2042) !important; box-shadow: var(--m-hard), 0 14px 34px rgba(236, 72, 153, .2), var(--m-light) !important; }
-.ui.ui .hc--shop .hc__chip { background: #f472b6 !important; color: #2a0a1a !important; }
-.ui.ui .hc__title { font-size: 1.15rem !important; line-height: 1.05 !important; }
+
 /* Namensschild unter dem Fahrer (über dem schwebenden Dock) */
 .ui.ui .avatar__plate {
   background: var(--m-surface) !important; border: 1px solid var(--m-line) !important;
@@ -166,19 +166,26 @@
   font-family: var(--m-head) !important; font-style: italic !important; font-weight: 400 !important; text-transform: uppercase !important;
 }
 
-
 /* Grafik Low: kein Blur (schwache Geräte) */
-html.q-low .ui.ui .advent, html.q-low .ui.ui .hc,
-html.q-low .ui.ui .sp__tab, html.q-low .ui.ui .sp__card, html.q-low .ui.ui .sz-card, html.q-low .ui.ui .sz-set,
-html.q-low .ui.ui .sz-wallet, html.q-low .ui.ui .dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.q-low .ui.ui .sp__tab,
+html.q-low .ui.ui .sp__card,
+html.q-low .ui.ui .sz-card,
+html.q-low .ui.ui .sz-set,
+html.q-low .ui.ui .sz-wallet,
+html.q-low .ui.ui .dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* nichts durchsichtig: kein Blur nötig, volle Flächen */
-.ui.ui .advent, .ui.ui .hc, .ui.ui .sp__tab, .ui.ui .sp__card,
-.ui.ui .sz-card, .ui.ui .sz-set, .ui.ui .sz-wallet, .ui.ui .sp__back, .ui.ui .crew-btn, .ui.ui .avatar__plate {
+.ui.ui .sp__tab,
+.ui.ui .sp__card,
+.ui.ui .sz-card,
+.ui.ui .sz-set,
+.ui.ui .sz-wallet,
+.ui.ui .sp__back,
+.ui.ui .crew-btn,
+.ui.ui .avatar__plate {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 .ui.ui .avatar__plate { background: #141822 !important; }
-.ui.ui .hub-level__steez, .ui.ui .advent__icon { opacity: 1 !important; }
 
 /* --------------------------------------------------------------------------
    Keine Schatten mehr (Wunsch des Besitzers): weder auf Knöpfen noch auf
@@ -192,8 +199,11 @@ html.q-low .ui.ui .sz-wallet, html.q-low .ui.ui .dock { -webkit-backdrop-filter:
   box-shadow: none !important; text-shadow: none !important;
 }
 /* Seiten-Hintergrund bis unter die Leiste: die Leiste bekommt die gleiche Tönung wie die offene Seite */
-.ui.ui .hc:active, .ui.ui .pz__tile:active, .ui.ui .side__tile:active, .ui.ui .rs__btn:active,
-.ui.ui .pz__resume:active, .ui.ui .rs__again:active { transform: translateY(1px) !important; }
+.ui.ui .pz__tile:active,
+.ui.ui .side__tile:active,
+.ui.ui .rs__btn:active,
+.ui.ui .pz__resume:active,
+.ui.ui .rs__again:active { transform: translateY(1px) !important; }
 
 /* Hotfix: Namensschilder der Crew auf Home – Status passt immer hinein */
 .ui.ui .crewshow .lineup__tag, .ui.ui .crewshow .lineup__tag.is-small { max-width: 200px; }
@@ -429,7 +439,7 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
   .lodge-wrap.in-pause .lodge { left: calc(12px + var(--sa-l, 0px)); max-height: calc(100dvh - 62px); overflow-y: auto; }
   .lg-chat { height: 120px; }
   /* Knewave ist breit: grosse Titel etwas kleiner, damit nichts abschneidet */
-  .ui.ui .hc__title { font-size: .95rem !important; }
+
   .ui.ui .screen--main .card--ride .card__title { font-size: 2rem !important; }
   .ui.ui .lk__sec { font-size: 1.4rem !important; }
   .ui.ui .lk__edit-name { font-size: 1.4rem !important; }
@@ -444,15 +454,6 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 /* ==========================================================================
    Leiste unten: Ranked (kommt bald, nicht anklickbar)
    ========================================================================== */
-.dock__tab--soon {
-  --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 4l9 9M13 13l-2 2 2 2M16 17l4 4M20 4l-9 9M11 13l2 2-2 2M8 17l-4 4'/%3E%3C/svg%3E");
-  pointer-events: none; cursor: default; color: rgba(255, 255, 255, .45) !important; display: inline-flex; align-items: center; gap: 6px;
-}
-.dock__tab--soon::after { display: none !important; }
-.dock__soon {
-  margin-left: 6px; padding: 2px 6px; border-radius: 5px; background: #f4f2ee; color: #111;
-  font: 600 9px/1.2 var(--m-text) !important; font-style: normal !important; letter-spacing: .04em; text-transform: uppercase;
-}
 
 /* ==========================================================================
    Leiste unten ganz ohne eigene Fläche (Wunsch des Besitzers): damit nie ein
@@ -467,10 +468,8 @@ body.has-menu-bg .ui.ui .screen--shop {
 }
 .ui.ui .dock { border: 0 !important; box-shadow: none !important; }
 .ui.ui .dock::before, .ui.ui .dock::after { display: none !important; }
-.ui.ui .dock .dock__soon { padding: 3px 7px !important; border-radius: 5px !important; font-size: 10px !important; line-height: 1 !important; display: inline-block !important; background: #f4f2ee !important; color: #111 !important; opacity: 1 !important; }
+
 /* „Soon“ klein oben rechts am Wort (keine Lücke zu Locker) */
-.ui.ui .dock .dock__tab--soon { position: relative; }
-.ui.ui .dock .dock__soon { position: absolute; top: 2px; right: -8px; margin: 0 !important; padding: 2px 5px !important; font-size: 8px !important; transform: rotate(6deg); }
 
 /* ==========================================================================
    Replays-Seite: beste Runs pro Park + Ghost, darunter „coming soon“
@@ -752,7 +751,6 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 @keyframes ldShine { to { transform: translateX(340%); } }
 .loader.is-done .loader__bar::after { animation: none; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .loader .loader__bar::after { animation-duration: 2.5s; } }
-
 
 /* --------------------------------------------------------------------------
    Freundesliste als Popup in der Mitte wie Login/Account (Wunsch des Besitzers):

@@ -67,7 +67,7 @@ export class Avatar {
    * outfitIds: Outfit eines anderen Fahrers (Profilseite eines Freundes);
    * ohne: der eigene Fahrer (folgt dem Locker)
    */
-  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null } = {}) {
+  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45 } = {}) {
     this.canvas = canvas;
     // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
     this.carry = carry;
@@ -117,7 +117,8 @@ export class Avatar {
     if (!outfitIds) outfit.subscribe((o) => applyOutfit(this.rig, o));
 
     // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
-    this.homeYaw = Math.PI - 0.45;
+    // (turn > 0: schaut nach rechts, z. B. auf Home zum Drop in)
+    this.homeYaw = Math.PI + turn;
     this.yaw = this.homeYaw;
     this.yawVel = 0;
     this.dragging = false;

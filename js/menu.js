@@ -10,6 +10,7 @@ import { renderShop, shopAction, shopBuy } from './shop.js';
 import { renderBoards, boardsAction } from './boards-ui.js';
 import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
+import { parkPicker, paintParkCard } from './park-picker.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -181,19 +182,7 @@ export class Menu {
     this._buildBarcodes();
     this._bindAccount();
     this._bindPointer();
-    this.updateRecord();
     input.onMenu((action) => this._onAction(action));
-  }
-
-  /** Rekord auf dem Lift-Ticket aktualisieren (je Line) */
-  updateRecord() {
-    const best = loadBest(this.lineId).toLocaleString('en-US');
-    const el = this.root.querySelector('#record');
-    if (el) el.textContent = best;
-    const label = this.root.querySelector('#record-label');
-    if (label) label.textContent = `Best · ${lineById(this.lineId).name}`;
-    const mapBest = this.root.querySelector('#map-best');
-    if (mapBest) mapBest.textContent = best;
   }
 
   // ------------------------------------------------------------------------
@@ -220,32 +209,14 @@ export class Menu {
     st.setProperty('--mood-b', mood.ui.b);
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
-    // Park-Karte auf Home: echtes Foto aus dem Park statt gezeichneter Berge
-    const card = this.root.querySelector('.card--park');
-    if (card) {
-      const photo = line.photo || parkPhoto(line.id);
-      card.classList.toggle('has-photo', !!photo);
-      card.style.setProperty("--park-photo", photo ? `url("${new URL(photo, location.href).href}")` : "none");
-    }
+    // Park-Karte auf Home: Bild des Parks
+    paintParkCard(line);
 
     const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
-    set('#hub-park-num', numLabel);
-    set('#hub-park-mood', mood.label);
     set('#hub-park-name', line.name);
-    set('#hub-park-info', `${line.style} · ${line.features.length} features`);
-    set('#hub-ride-sub', 'Pick your park');
+    set('#hub-park-info', `${line.custom ? numLabel : line.style} · ${line.features.length} features`);
     set('.js-line-name', line.name);
 
-    set('#map-num', numLabel);
-    set('#map-mood', mood.label);
-    set('#map-name', line.name);
-    set('#map-desc', line.desc);
-    set('#map-style', line.style);
-    set('#map-features', String(line.features.length));
-    set('#map-length', `${line.finish} m`);
-    set('#map-level', line.level);
-
-    this.updateRecord();
   }
 
   /** Beim Verlassen der Karte: 3D-Szene auf die gewählte Line umbauen (hinter dem Wipe) */
@@ -518,8 +489,13 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        // Drop in: zuerst den Park wählen (Ride auf dem Polaroid fährt los)
-        this.openParks();
+        // Drop in: fährt direkt im gewählten Park los (Park wählt man über die Park-Karte)
+        this.startGame();
+        break;
+      case 'park-pick':
+        parkPicker.open();
+        break;
+      case 'noop':
         break;
       case 'locked':
         this._deny(el);
@@ -1200,7 +1176,6 @@ export class Menu {
       this.root.classList.remove('is-playing', 'is-paused');
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
-      this.updateRecord();
       if (this.returnTo === 'builder') {
         // nach der Testfahrt direkt zurück in den Builder
         this.returnTo = null;
@@ -1789,7 +1764,10 @@ export class Menu {
     {
       const L = levelInfo(p ? p.xp : 0);
       set('#hub-level-num', String(p ? L.level : 1));
-      set('#hub-level-xp', !p ? 'Sign in to level up' : L.max ? 'Max level' : `${fmtXp(L.need - L.into)} XP to level ${L.level + 1}`);
+      set('#hub-level-xp', !p ? 'Sign in' : `Level ${L.level}`);
+      const lvBox = this.root.querySelector('#hub-level');
+      if (lvBox) lvBox.hidden = !p;
+      if (lvBox) lvBox.title = !p ? 'Sign in to level up' : L.max ? 'Max level' : `${fmtXp(L.need - L.into)} XP to level ${L.level + 1}`;
       const fill = this.root.querySelector('#hub-level-fill');
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }

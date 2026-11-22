@@ -27,6 +27,7 @@ import { initMusicUI } from './music-ui.js';
 import { initSideMenu } from './side-menu.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { parkPicker } from './park-picker.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
@@ -618,7 +619,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true });
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true, turn: 0.45 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
@@ -1148,6 +1149,7 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
+  parkPicker.init(menu);
   // Grosses Update (Wunsch des Besitzers): Hinweis-Seite vor dem Menü, nur
   // Big Air (City Air) spielbar, auch als Gast. Konto und Fortschritt bleiben.
   const gateEl = document.getElementById('gate');
