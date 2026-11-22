@@ -937,3 +937,6 @@ html body .loader .loader__tip b { padding: 2px 6px; margin-right: 6px; backgrou
   /* Park-Auswahl: Zähler nicht über den Pfeilen */
   #ui .pp__cnt { top: 12px; }
 }
+/* News: Beiträge nie kleiner als ihr Inhalt (auf dem Handy wurden sie zusammengedrückt) */
+#ui .nw__feed[data-view] { grid-template-rows: none !important; grid-auto-rows: max-content !important; }
+#ui [data-screen="locker"] .lk__groups { padding-left: 4px; }
