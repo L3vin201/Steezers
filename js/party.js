@@ -19,7 +19,7 @@
 
 import { auth } from './auth.js';
 import { outfit } from './outfit.js';
-import { lineById } from './lines.js';
+import { LINES, lineById } from './lines.js';
 import { cleanSpec, toLine } from './parkbuilder.js';
 import { captureRig } from './remote.js';
 
@@ -635,7 +635,7 @@ class PartyService {
   async invite(friendId) {
     if (!auth.signedIn) return { ok: false, error: 'Sign in to ride with friends.' };
     if (!this.active) {
-      const r = await this.create({ access: 'invite', park: this.myPark || 'timberline' });
+      const r = await this.create({ access: 'invite', park: this.myPark || LINES[0].id });
       if (!r.ok) return r;
     }
     const { error } = await auth.client.from('party_invites').insert({ session_id: this.session.id, invitee: friendId });

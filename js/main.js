@@ -328,30 +328,6 @@ function giftPopup(menu) {
   add(auth.giftsPending);
 }
 
-/**
- * Einmaliges Popup auf Home (Wunsch des Besitzers): beim ersten Öffnen nach
- * einem grossen Update. Neue Meldung = neue id (dann sieht es jeder wieder einmal).
- */
-const HOME_NOTE = { id: 'timberline-rebuilt-2026-11', line: 'timberline', text: 'Timberline got an update', sub: 'Rebuilt into the terrain – try it yourself.', ok: 'Ride Timberline', no: 'Later' };
-function homeNoteOnce(menu) {
-  const key = `steezers.note.${HOME_NOTE.id}`;
-  try { if (localStorage.getItem(key)) return; } catch (err) { return; }
-  const t0 = performance.now();
-  const tick = () => {
-    if (performance.now() - t0 > 120000) return;
-    const boot = document.getElementById('boot');
-    const loading = !!(boot && boot.isConnected);   // Ladebildschirm noch da
-    if (loading || menu.current !== 'main' || menu.busy || menu.introRunning || menu.inGame || !document.getElementById('confirm').hidden) { setTimeout(tick, 600); return; }
-    try { localStorage.setItem(key, '1'); } catch (err) { /* egal */ }
-    menu.confirm(HOME_NOTE.text, { sub: HOME_NOTE.sub, ok: HOME_NOTE.ok, no: HOME_NOTE.no }).then((yes) => {
-      if (!yes) return;
-      menu.selectLine(HOME_NOTE.line, true);
-      menu.startGame();
-    });
-  };
-  setTimeout(tick, 1500);   // erst nach dem Ladebildschirm und dem Menü-Intro
-}
-
 async function boot() {
   countVisit();
   bootStep(30, 'Loading');
@@ -1189,7 +1165,6 @@ async function boot() {
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { crewHome, ghost, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
-  // homeNoteOnce(menu);   // Hinweis "Timberline got an update" nicht mehr nötig (Wunsch des Besitzers)
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board

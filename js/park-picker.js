@@ -19,7 +19,7 @@ const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || FALLBACK[line.id] || 'assets/parks/timberline.jpg';
+  return line.photo || parkPhoto(line.id) || FALLBACK[line.id] || 'assets/news/graphics-kicker.jpg';
 }
 
 class ParkPicker {
