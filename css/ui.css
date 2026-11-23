@@ -957,3 +957,29 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__label { font-size: calc(20 * var(--u)) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico { width: calc(20 * var(--u)) !important; height: calc(20 * var(--u)) !important; }
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 230 * var(--u)) !important; }
+
+/* --------------------------------------------------------------------------
+   Oben rechts (Home): Sign in und Lodge als gleiche Knöpfe – gleiche Höhe,
+   gleiche Schrift, flach (kein alter Rand/Schatten, kein Springen beim Hover)
+   -------------------------------------------------------------------------- */
+#ui .dock__account:not(.is-in),
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
+  height: calc(38 * var(--u)) !important; min-height: 0 !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important;
+  background: #fff !important; color: var(--ui-bg) !important; clip-path: var(--cut-s);
+  font: 400 calc(16 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em !important; text-transform: uppercase !important;
+  transition: background .15s;
+}
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
+  top: calc((var(--tb-h) - 38 * var(--u)) / 2) !important;
+  width: calc(124 * var(--u)) !important; padding: 0 calc(12 * var(--u)) !important; justify-content: center; gap: calc(8 * var(--u)) !important;
+}
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__label { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__chev { color: var(--ui-bg) !important; width: calc(17 * var(--u)) !important; height: calc(17 * var(--u)) !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__status, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__dots { display: none !important; }
+#ui .lodge-btn__n { border-radius: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; }
+#ui .dock__account:not(.is-in):hover, #ui .dock__account:not(.is-in):focus-visible,
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:focus-visible,
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--acc) !important; outline: none; }
+/* Reihenfolge rechts: … Konto/Sign in · Lodge · Freunde – fester Abstand */
+#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 56 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
