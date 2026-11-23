@@ -73,8 +73,25 @@ function rng(seed) {
 const CX_FROM = -80;
 let cxTable = new Float32Array(1);
 
+/** Polylinie durch LINE.path (linear, ausserhalb in der letzten Richtung weiter) */
+function polyX(d) {
+  const P = LINE.path;
+  if (d <= P[0][0]) return P[0][1];
+  let i = 0;
+  while (i < P.length - 2 && d > P[i + 1][0]) i++;
+  const [da, xa] = P[i], [db, xb] = P[i + 1];
+  return xa + (xb - xa) * (d - da) / (db - da);
+}
+
 /** path: [[d, x], …] – Pistenmitte durch diese Punkte (weich, Catmull-Rom) */
 function pathX(d) {
+  if (LINE.tight) {
+    // Polylinie, Ecken auf ±R m abgerundet (Mittelwert): gerade Abschnitte bleiben exakt
+    const R = 5, N = 10;
+    let sum = 0;
+    for (let i = 0; i <= N; i++) sum += polyX(d - R + (2 * R * i) / N);
+    return sum / (N + 1);
+  }
   const P = LINE.path;
   if (d <= P[0][0]) return P[0][1];
   const n = P.length;
@@ -107,6 +124,12 @@ function rawCenter(d) {
  * Übergänge über 14 m. Im Zielbereich läuft die Piste gerade aus.
  */
 function computeCenter() {
+  if (LINE.tight && LINE.path) {
+    const n = Math.ceil(LINE.end + 400 - CX_FROM) + 2;
+    cxTable = new Float32Array(n);
+    for (let i = 0; i < n; i++) cxTable[i] = pathX(CX_FROM + i);
+    return;
+  }
   // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
   // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
   // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
@@ -195,6 +218,7 @@ export function centerSlope(d) {
 /** Halbe Pistenbreite – im Zielbereich wird es weit (Platz für den Lift) */
 export function halfAt(d) {
   let h = LINE.half;
+  if (LINE.tight) { const m = centerSlope(d); h *= Math.sqrt(1 + m * m); }
   return h + 26 * smooth(LINE.finish - 10, LINE.finish + 40, d) + 6 * (1 - smooth(-30, 10, d));
 }
 
@@ -239,6 +263,11 @@ function slopeAt(d) {
     }
   }
 
+  if (LINE.tight && d > 0 && d < LINE.finish - 20) {
+    // Querfahrt (Strecke läuft schräg/seitlich): Gefälle pro m Strecke bleibt gleich
+    const m = centerSlope(d);
+    s *= Math.sqrt(1 + m * m);
+  }
   s = mix(s, 0.07, smooth(LINE.finish - 25, LINE.finish + 5, d)); // Zielauslauf
   s = mix(s, 0.025, smooth(LINE.finish + 10, LINE.finish + 40, d)); // flacher Platz vor der Talstation
   s = mix(s, 0.02, smooth(LINE.end, LINE.end + 40, d));
@@ -307,8 +336,8 @@ export function setLine(def) {
   });
   stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
+  computeCenter();   // zuerst: das Gefälle braucht die Richtung (tight: Querfahrten)
   computeProfile();
-  computeCenter();
 }
 setLine(LINES[0]);
 

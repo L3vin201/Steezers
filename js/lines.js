@@ -207,10 +207,12 @@ export const LINES = [
     width: 11,
     slope: 0.17,
     curve: [],
-    path: [[0, 0], [109, 0], [145, 22], [224, 22], [262, -8], [353, -8], [385, 16], [417, 16], [450, -10], [529, -10], [560, 12], [605, 12], [635, -10], [800, -10]],
+    // Polylinie: gerade die Fallinie hinunter (Features), dazwischen harte Querfahrten
+    // um die Hausecken (fast rechtwinklig, Ecken auf ±5 m abgerundet)
+    path: [[0, 0], [112, 0], [124, 28], [206, 28], [218, -6], [264, -6], [276, 22], [370, 22], [382, -10], [442, -10], [454, 18], [537, 18], [549, -8], [606, -8], [618, 18], [900, 18]],
     inrun: [2, 30, 0.45],
     sides: 'town',
-    town: { from: -40, bridge: [385, 445] },
+    town: { from: -40, bridge: [386, 438] },
     liftGap: 78,
     lampOff: 0.3,
     lampStep: 22,
@@ -219,9 +221,9 @@ export const LINES = [
     end: 760,
     features: [
       kicker('k1', '01', 'Spine', 'M', 50, 0, { spine: true, width: 7 }),
-      kicker('k2', '02', 'Step-Down', 'M', 165, 0, { width: 7 }),
+      kicker('k2', '02', 'Step-Down', 'M', 150, 0, { width: 7 }),
       wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
-      kicker('k3', '04', 'Big Air', 'L', 285, 0, { width: 8 }),
+      kicker('k3', '04', 'Big Air', 'L', 296, 0, { width: 8 }),
       box('b1', '05', 'Coping Box', 392, 22, 0, { width: 0.9 }),
       kicker('k4', '06', 'Hip', 'M', 470, -1, { hip: 20, width: 7 }),
       stairs('st1', 568, 10, 0, { width: 9 }),
