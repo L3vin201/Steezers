@@ -282,7 +282,7 @@ export class Menu {
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
     if (name === 'parks') {
       const sc = this.screens.parks;
-      target = sc.querySelector('.pkm-spot.is-on .pkm-spot__box') || sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkm-spot__box, .pkc__open') || target;
+      target = sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkc__open') || target;
     }
     this._focus(target, true);
   }

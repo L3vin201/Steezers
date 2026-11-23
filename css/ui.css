@@ -899,7 +899,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .pk-empty__go { margin-top: calc(10 * var(--u)); height: calc(46 * var(--u)); padding: 0 calc(22 * var(--u)) !important; border: 0; cursor: pointer; clip-path: var(--cut-s); background: var(--acc); color: var(--acc-ink); font: 400 calc(18 * var(--u))/1 'Anton', sans-serif; letter-spacing: .05em; text-transform: uppercase; transform: none !important; }
 #ui .pk-empty__go::before { display: none !important; }
 #ui .cm__search { border-radius: 0 !important; }
-#ui .pk__map-btn { border-radius: 0 !important; }
 
 /* Park Builder: Titel wie alle Seiten */
 #ui .pbx-title { font: 400 clamp(calc(44 * var(--u)), 4.6vw, calc(64 * var(--u)))/.95 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase; }
