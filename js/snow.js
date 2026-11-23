@@ -181,13 +181,16 @@ export class Snow {
   }
 
   setCount(n) {
-    this.count = Math.min(this.max, n);
+    this._base = n;
+    this.count = Math.min(this.max, Math.round(n * (this._mult || 1)));   // mood.snow: dichter Schneefall (Powder)
     this.geometry.setDrawRange(0, this.count);
   }
 
   /** Farbe und Helligkeit aus der Stimmung (Sonne + Himmelslicht) */
   setMood(mood) {
     this.points.visible = !mood.noSnow;   // z. B. in der Skihalle kein Schneefall
+    this._mult = mood.snow || 1;
+    if (this._base != null) this.setCount(this._base);
     const c = this.uniforms.uColor.value;
     const sun = new THREE.Color(mood.sun.color).multiplyScalar(mood.sun.intensity * 0.22);
     const sky = new THREE.Color(mood.hemi.sky).multiplyScalar(mood.hemi.intensity * 0.6);

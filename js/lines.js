@@ -7,6 +7,9 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
+import { powder, snowfall } from './maps/powder.js';
+import { bigair } from './maps/bigair.js';
+
 const STORAGE_KEY = 'steezers.line.v1';
 
 /**
@@ -89,6 +92,11 @@ Object.defineProperty(MOODS, 'hall', {
 // Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
+// Schneefall (Powder-Map): bedeckter Himmel, weiches Licht ohne harte Schatten,
+// Nebel nah, dichter Schneefall
+// Powder: eigene Stimmung (Schneefall), steht in js/maps/powder.js
+Object.defineProperty(MOODS, 'snowfall', { enumerable: false, value: snowfall });
+
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
   value: {
@@ -143,125 +151,13 @@ export function canonicalMood(key) {
  *   liftType 'chair' (Sessellift, Standard) oder 'tbar' (Schlepplift)
  *   inrun  [von, bis, Gefälle]: langer, steiler Anlauf (Schanze)
  */
-export const K = {
-  XS: { height: 0.9, length: 3.5, width: 6, landing: 24, speed: 9 },
-  S: { height: 1.3, length: 4.5, width: 7, landing: 32, speed: 11.5 },
-  M: { height: 2.1, length: 6.5, width: 9, landing: 44, speed: 13.8 },
-  L: { height: 3.2, length: 9, width: 11, landing: 52, speed: 15 },
-  XL: { height: 3.8, length: 10, width: 12, landing: 60, speed: 16 },
-  XXL: { height: 4.6, length: 12, width: 14, landing: 70, speed: 17 },
-  MEGA: { height: 5.4, length: 14, width: 16, landing: 82, speed: 18.2 },
-  GIANT: { height: 8, length: 20, width: 20, landing: 150, speed: 21, landSlope: 0.72, knuckle: 7, curve: 1.45, maxSpeed: 23 },
-  // Big Air (Park 04): XXXXXL – gleiche Kicker-Form, nur grösser (Absprung ~10.5 m)
-  // City Air: kein Tempolimit, langer Table (gap 40 m) – man fliegt weit (Wunsch des Besitzers)
-  TITAN: { height: 10.5, length: 26, width: 24, landing: 160, speed: 30, landSlope: 0.76, knuckle: 9, curve: 1.45, gap: 40 },
-};
-export const kicker = (id, num, name, size, lip, x = 0, extra = {}) => ({ id, type: 'kicker', num, name, lip, x, ...K[size], ...extra });
-export const rail = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'rail', num, name, start, length, height: 0.85, x, ...extra });
-export const box = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'box', num, name, start, length, height: 0.55, width: 0.7, x, ...extra });
-export const tube = (id, num, name, start, length, x = 0, extra = {}) => ({ id, type: 'tube', num, name, start, length, height: 0.78, radius: 0.32, x, ...extra });
+export * from './maps/parts.js';
 
-// Jib-Formen (Höhe der Oberkante über dem Hang an Anteil t der Länge)
-export const KINK_DOWN = [[0, 1.0], [0.45, 1.0], [1, 0.35]];                 // flach, dann runter
-export const A_FRAME = [[0, 0.5], [0.5, 1.1], [1, 0.45]];                     // rauf und runter
-export const RAINBOW = [[0, 0.55], [0.22, 0.95], [0.5, 1.08], [0.78, 0.95], [1, 0.55]];
-// Kicker-to-Rail: eigener kleiner Kicker mit Lücke vor einer hohen Rail
-export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 + h * 0.6 } });
-// Runde Rail (Regenbogen) mit vielen Stützpunkten
-export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
-export const THIN = { radius: 0.032 };
-export const FAT = { radius: 0.09, height: 0.9 };
-// Treppe (Old Town): Stufen zwischen start und start+length, Breite width,
-// Gefälle slope. Man fährt über die Stufenkanten (glatte Linie), sichtbar sind
-// die Stufen. Handlauf: Rail, die der Treppe folgt (ohne Step, Gefälle bleibt).
-// Wallride (Old Town): Holzwand am Rand (side -1 links / 1 rechts), die
-// Piste biegt dort steil hoch – man fährt die Wand hoch und wieder runter
-export const wallride = (id, num, name, start, length, side = 1, extra = {}) => ({ id, type: 'wall', num, name, start, length, side, height: 3.2, width: 4.2, x: 0, ...extra });
-export const stairs = (id, start, length, x = 0, extra = {}) => ({ id, type: 'stairs', num: '', name: 'Stairs', start, length, x, width: 12, slope: 0.5, ...extra });
-export const handrail = (id, num, start, length, x, extra = {}) => rail(id, num, 'Handrail', start, length, x, { height: 0.95, noStep: true, keepSlope: true, stairs: true, rail: 'handrail', ...extra });
-export const WIDE = { width: 1.4 };
-
-// Eingebaute Maps: werden komplett neu gebaut (Entscheid des Besitzers, Nov 2026).
-// Timberline, Skyline, Glasshouse und Shape Lab sind gelöscht, bis zum Release
-// kommen neue Maps (jede zuerst mit dem Besitzer planen). Bis dahin nur City Air.
+// Eingebaute Maps: jede Map hat ihre eigene Datei in js/maps/ (Regel des
+// Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
+// muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [
-  {
-    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs bei Nacht durch eine
-    // enge, steile Altstadt – wie ein City-Contest (eigener Kurs, keine Vorlage):
-    // schmale Gassen, harte Kurven zwischen den Features, Flutlicht an den Häusern.
-    //  1 Start-Turm + Spine   2 Step-Down   Wallride in der Linkskurve
-    //  3 Big Air   4 Holzbrücke mit Coping Box   5 Hip   6 Rail-Garden
-    //  7 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
-    id: 'oldtown',
-    noStretch: true,
-    tight: true,
-    straightLandings: true,
-    num: '01',
-    name: 'Old Town',
-    mood: 'night',
-    style: 'Street',
-    level: 'Medium',
-    alt: 1450,
-    desc: 'A night street course through a tight old town: drop from the start tower, hit the spine and the step-down, ride the wall, send the big air, cross the wooden bridge and finish with the stair rails on the village square.',
-    width: 11,
-    slope: 0.17,
-    curve: [],
-    path: [[0, 0], [109, 0], [145, 22], [224, 22], [262, -8], [353, -8], [385, 16], [417, 16], [450, -10], [529, -10], [560, 12], [605, 12], [635, -10], [800, -10]],
-    inrun: [2, 30, 0.45],
-    sides: 'town',
-    town: { from: -40, bridge: [385, 445] },
-    liftGap: 78,
-    lampOff: 0.3,
-    lampStep: 22,
-    lampH: 9,
-    finish: 720,
-    end: 760,
-    features: [
-      kicker('k1', '01', 'Spine', 'M', 50, 0, { spine: true, width: 7 }),
-      kicker('k2', '02', 'Step-Down', 'M', 165, 0, { width: 7 }),
-      wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
-      kicker('k3', '04', 'Big Air', 'L', 285, 0, { width: 8 }),
-      box('b1', '05', 'Coping Box', 392, 22, 0, { width: 0.9 }),
-      kicker('k4', '06', 'Hip', 'M', 470, -1, { hip: 20, width: 7 }),
-      stairs('st1', 568, 10, 0, { width: 9 }),
-      handrail('hr1', '07', 565, 15, -4.7),
-      handrail('hr2', '08', 565, 15, 4.7),
-      rail('r1', '09', 'Flat Rail', 588, 13, 0),
-      stairs('st2', 652, 14, 0, { width: 8 }),
-      handrail('hr3', '10', 640, 30, 0, { name: 'Last Rail', height: 0.9 }),
-    ],
-  },
-  {
-    // City Air (Plan des Besitzers): City Big Air in einer modernen Schweizer
-    // Stadt, nachts mit hohen Flutlichtmasten. Nur ein XXXXXL-Kicker auf einem
-    // Stahlgerüst, Start vom Turm, lange Landung, Tribünen, Lift wieder hoch.
-    id: 'bigair',
-    num: '01',
-    name: 'City Air',
-    mood: 'city',
-    style: 'City big air',
-    level: 'Pro',
-    alt: 1600,
-    desc: 'A big air in the middle of the city: drop in from the scaffold tower under the floodlights, hit the biggest kicker in Steezers and stomp it in front of the crowd. Go big.',
-    width: 40,
-    slope: 0.2,
-    curve: [],
-    sides: 'open',
-    treeDensity: 0,
-    lift: -1,
-    inrun: [12, 215, 0.55],   // Anlauf etwas kürzer (Wunsch des Besitzers)
-    finish: 428,          // ×1.35 → 578 m: direkt am Ende der Landung (Kicker wird nicht gestreckt)
-    end: 468,
-    city: { from: -160, to: 1000, keep: 0.85 },
-    liftType: 'elevator',  // statt Sessellift: Aufzug seitlich am Gerüst beim Start
-    noArch: true,          // kein Zielbogen, dafür Zuschauer
-    lampStrength: 0.42,    // Flutlicht auf der Rampe (nicht überbelichtet)
-    features: [
-      kicker('k1', '01', 'Big Air Kicker', 'TITAN', 275, 0),
-    ],
-  },
-];
+export const LINES = [powder, bigair];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

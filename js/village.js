@@ -16,7 +16,8 @@ import { MOODS } from './lines.js';
 // Was in welchem Park steht (unten / oben)
 const LAYOUTS = {
   bigair: { base: null, top: 'tower' },
-  oldtown: { base: null, top: null },            // Old Town: Häuser baut town.js          // City Air: Ziel ist ein Platz mit Zuschauern rundum (city.js)
+  oldtown: { base: null, top: null },
+  powder: { base: null, top: null },               // Powder Face: freier Hang, kein Gebäude
 };
 
 function rng(seed) {

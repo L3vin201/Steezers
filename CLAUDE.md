@@ -21,15 +21,27 @@ Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
 da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
 werden mit dem Besitzer geplant und neu gebaut.
 
-**Old Town** (`oldtown`, erste neue Map): Street-Kurs durch eine Altstadt bei
-goldener Stunde, im Stil eines City-Contests (eigener Kurs, keine echte Vorlage,
-keine Marken). Stationen: Start-Turm + Spine, Step-Down, Big Air, Wallride in der
-Linkskurve, Holzbrücke mit Coping Box, Transfer-Hip, Rail-Garden (Treppe mit
-Handläufen, Rail, Box), Last Rail über die Treppe, Ziel mit Videowand.
-Neue Technik: `path` (Pistenmitte aus Punkten), `stairs`/`handrail` und
-`wallride` (lines.js/park.js), `js/town.js` (Häuser, Lichterketten, Lampen,
-Brücke `town.bridge`, Wallride-Wand, Videowand, Wände links/rechts), `liftGap`.
-Nicht immer drei Linien nebeneinander erzwingen – bauen, wie es passt.
+**Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
+nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
+Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
+**Jede Map hat eine eigene Datei** in `js/maps/` (`powder.js`, `bigair.js`);
+Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
+`lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
+Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
+snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
+(sonst das alte Pistenband).
+
+**Powder Face** (`powder`, Map 1, Planung mit dem Besitzer): offene, sehr breite
+Flanke (±120 m) im Tiefschnee, keine feste Line, bewölkt mit Schneefall
+(Stimmung `snowfall`), eigener Pulverschnee (Windwellen, kein Kordsamt). Klippen
+sind echte Abbrüche (Kante, dahinter steil weiter, unten flacher) und jede ist
+anders (hoch/schmal, breit/tief, gebogen, schräg, gestuft); dazu Rinnen/Rippen,
+natürliche kleine Kicker, Felsen und Steine im Hang, einzelne Bäume, unten
+riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
+
+**Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
+Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
+`js/town.js`, `liftGap`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 

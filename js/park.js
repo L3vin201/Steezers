@@ -73,8 +73,25 @@ function rng(seed) {
 const CX_FROM = -80;
 let cxTable = new Float32Array(1);
 
+/** Polylinie durch LINE.path (linear, ausserhalb in der letzten Richtung weiter) */
+function polyX(d) {
+  const P = LINE.path;
+  if (d <= P[0][0]) return P[0][1];
+  let i = 0;
+  while (i < P.length - 2 && d > P[i + 1][0]) i++;
+  const [da, xa] = P[i], [db, xb] = P[i + 1];
+  return xa + (xb - xa) * (d - da) / (db - da);
+}
+
 /** path: [[d, x], …] – Pistenmitte durch diese Punkte (weich, Catmull-Rom) */
 function pathX(d) {
+  if (LINE.tight) {
+    // Polylinie, Ecken auf ±R m abgerundet (Mittelwert): gerade Abschnitte bleiben exakt
+    const R = 5, N = 10;
+    let sum = 0;
+    for (let i = 0; i <= N; i++) sum += polyX(d - R + (2 * R * i) / N);
+    return sum / (N + 1);
+  }
   const P = LINE.path;
   if (d <= P[0][0]) return P[0][1];
   const n = P.length;
@@ -107,6 +124,12 @@ function rawCenter(d) {
  * Übergänge über 14 m. Im Zielbereich läuft die Piste gerade aus.
  */
 function computeCenter() {
+  if (LINE.tight && LINE.path) {
+    const n = Math.ceil(LINE.end + 400 - CX_FROM) + 2;
+    cxTable = new Float32Array(n);
+    for (let i = 0; i < n; i++) cxTable[i] = pathX(CX_FROM + i);
+    return;
+  }
   // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
   // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
   // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
@@ -195,6 +218,7 @@ export function centerSlope(d) {
 /** Halbe Pistenbreite – im Zielbereich wird es weit (Platz für den Lift) */
 export function halfAt(d) {
   let h = LINE.half;
+  if (LINE.tight) { const m = centerSlope(d); h *= Math.sqrt(1 + m * m); }
   return h + 26 * smooth(LINE.finish - 10, LINE.finish + 40, d) + 6 * (1 - smooth(-30, 10, d));
 }
 
@@ -204,7 +228,7 @@ export function halfAt(d) {
 // --------------------------------------------------------------------------
 
 function slopeAt(d) {
-  let s = LINE.slope;
+  let s = LINE.terrain ? LINE.terrain.slope(d) : LINE.slope;   // Map mit eigenem Gelände: Gefälle je Abschnitt
   s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
   s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
   // Schanze: langer, steiler Anlauf vom Startturm
@@ -230,6 +254,11 @@ function slopeAt(d) {
       // eine riesige Landung; Wunsch des Besitzers)
     } else if (f.type === 'wall') {
       // Wallride liegt in der Kurve: Gefälle bleibt wie es ist
+    } else if (f.type === 'pillow') {
+      // Powder: Gelände-Feature, das Gefälle bleibt
+    } else if (f.type === 'drop') {
+      // Drop: Kante, dahinter kurz sehr steil hinunter (man fliegt mit Tempo darüber)
+      s = mix(s, f.height / f.length, win(d, f.start, f.start + f.length, 0.4, 2));
     } else if (f.type === 'stairs') {
       // Treppe: steiles, gerades Stück (kurze Übergänge = klare Kante oben und unten)
       s = mix(s, f.slope, win(d, f.start, f.start + f.length, 1.2, 1.2));
@@ -239,6 +268,11 @@ function slopeAt(d) {
     }
   }
 
+  if (LINE.tight && d > 0 && d < LINE.finish - 20) {
+    // Querfahrt (Strecke läuft schräg/seitlich): Gefälle pro m Strecke bleibt gleich
+    const m = centerSlope(d);
+    s *= Math.sqrt(1 + m * m);
+  }
   s = mix(s, 0.07, smooth(LINE.finish - 25, LINE.finish + 5, d)); // Zielauslauf
   s = mix(s, 0.025, smooth(LINE.finish + 10, LINE.finish + 40, d)); // flacher Platz vor der Talstation
   s = mix(s, 0.02, smooth(LINE.end, LINE.end + 40, d));
@@ -296,7 +330,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    path: def.path || null, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
+    path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
     roundTables: !!def.roundTables,
@@ -305,10 +339,11 @@ export function setLine(def) {
     zigzag: def.zigzag || 0,   // sichtbare Kurven: gerade Abschnitte abwechselnd schräg (Neigung)   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
+  LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband
   stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
+  computeCenter();   // zuerst: das Gefälle braucht die Richtung (tight: Querfahrten)
   computeProfile();
-  computeCenter();
 }
 setLine(LINES[0]);
 
@@ -394,12 +429,22 @@ function wallHeight(f, u, d) {
   if (k <= 0) return 0;
   return f.height * w * Math.min(1.2, k) ** 2;
 }
+/**
+ * Klippe (Powder): über run m steigt das Gelände an (Kuppe), an der Kante
+ * (f.start) fällt es auf 0.7 m um f.height ab – darunter geht der Hang weiter.
+ * Seitlich (x0..x1) mit weichen Enden, Kante leicht unregelmässig.
+ */
 let TERRAIN_VIS = false;   // true nur beim Bauen des sichtbaren Geländes
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
     if (f.type === 'wall') {
       h += wallHeight(f, x, d);
+      continue;
+    }
+    if (f.type === 'pillow') {
+      const q = Math.hypot(x - f.x, d - f.d) / f.r;
+      if (q < 1) h += f.height * Math.cos(q * Math.PI / 2) ** 1.5;
       continue;
     }
     if (f.type === 'stairs') {
@@ -460,6 +505,7 @@ export function heightAt(x, d) {
   const half = halfAt(d);
   const a = Math.max(0, ax - half);
   const base0 = baseHeight(d);
+  if (LINE.terrain) return featureHeight(u, d, base0) + LINE.terrain.height(u, d);   // Map mit eigenem Gelände (js/maps/…)
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
   if (LINE.city && d > LINE.end + 8) {
@@ -468,11 +514,12 @@ export function heightAt(x, d) {
     const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
     return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
   }
-  if (a > 0 && LINE.town && LINE.town.bridge) {
-    // Holzbrücke: neben dem Steg geht es tief hinunter auf die Strasse
-    const [b0, b1] = LINE.town.bridge;
-    const k = smooth(b0 - 6, b0, d) * (1 - smooth(b1, b1 + 6, d));
-    if (k > 0) return h - 7 * k * smooth(0, 1, a);
+  if (a > 0 && LINE.town && LINE.town.decks) {
+    // Holzstege/Gerüst (Start-Turm, Brücken): neben dem Steg geht es tief hinunter
+    for (const [b0, b1, drop] of LINE.town.decks) {
+      const k = smooth(b0 - 4, b0, d) * (1 - smooth(b1, b1 + 4, d));
+      if (k > 0) return h - drop * k * smooth(0, 1, a);
+    }
   }
   if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
     // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
@@ -998,7 +1045,8 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   return {
-    snow: addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
+    snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
+      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
@@ -1046,7 +1094,7 @@ function buildTerrain(mats) {
   const dFrom = -150;
   const dTo = LINE.end + 300;
   const L = dTo - dFrom;
-  const segX = 168;
+  const segX = (LINE.terrain && LINE.terrain.segX) || 168;
   const segZ = Math.round(L / 1.1); // ~1 m: Tischkanten und Knuckles bleiben scharf
   const geo = new THREE.PlaneGeometry(2, L, segX, segZ);
   geo.rotateX(-Math.PI / 2);
@@ -1130,6 +1178,17 @@ function buildTerrain(mats) {
       colors[i * 3 + 1] += (0.08 - colors[i * 3 + 1]) * k;
       colors[i * 3 + 2] += (0.095 - colors[i * 3 + 2]) * k;
       pisteMask[i] = 0;
+    }
+  }
+  // Eigenes Gelände (z. B. Powder): steile Abbrüche zeigen Fels (Schnee hält dort nicht)
+  if (LINE.terrain && LINE.terrain.rockFaces) {
+    const nrm = geo.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      const k = 0.85 * smooth(0.72, 0.42, nrm.getY(i));
+      if (!k) continue;
+      colors[i * 3] += (0.33 - colors[i * 3]) * k;
+      colors[i * 3 + 1] += (0.345 - colors[i * 3 + 1]) * k;
+      colors[i * 3 + 2] += (0.37 - colors[i * 3 + 2]) * k;
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -3134,10 +3193,12 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     town = LINE.town ? buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
-    root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
+    // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
+    if (LINE.terrain && LINE.terrain.decor) root.add(LINE.terrain.decor({ heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries }));
+    if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
-    if (!LINE.city) root.add(buildRocks(lift));
-    if (!LINE.city) root.add(buildPoles(lift));
+    if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
+    if (!LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
     lampSpots = [];
     if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
     // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
