@@ -11,22 +11,15 @@ hier steht, was für alle Sitzungen gilt.
 - Prüfen: mit dem Test-Fahrer (keine Stürze, alle Rails rasten ein) UND mit
   Bildern aus mehreren Blickwinkeln, bevor ich es als fertig melde.
 
-## Timberline (Waldrun) – Wünsche des Besitzers
+## Maps: Neubau (Entscheid des Besitzers, Nov 2026)
 
-Gilt nur für diese Map, nicht für alle. Neu gebaut am 18.11.2026 nach dem Plan
-des Besitzers: **wenige, grosse Features**, drei Spuren (links / Mitte / rechts),
-immer Gefälle, alles flüssig mit Tempo, lange gerade Anfahrten, keine Bäume
-auf der Piste, mittelbreite Piste, **hohe schmale grüne Fichten** (`treeKind:
-'spruce'`). **Genug Abstand** zwischen den Abschnitten (~80–100 m frei),
-**leichte Kurven** dort, aber **nichts in den Kurven**: Anlauf, Feature und
-ganze Landung gerade (`straightLandings`). Formen: Wände kantig bis zum
-Boden (`crispWalls`), Tisch und Landung als ein glatter Hügel (`roundTables`).
-Ablauf: (1) Kicker M | grosse Plattform mit Rail | frei · (2) Step-up auf
-Plattform mit grosser Rail | Kicker L | kleiner Kicker ohne Hügel · (3) drei
-breite Erhöhungen mit verschiedenen Rails · (4) kleiner Kicker | Pop-up auf
-lange Rail bis an die Kante | kleiner Kicker · (5) Kicker M mit langer Tube in
-der Landung · (6) Finale: drei Doppelkicker XL hintereinander.
-„Kicker ohne Hügel“ = Gelände-Kicker (`terrain: true`).
+Alle alten Maps (Timberline, Skyline, Glasshouse, Shape Lab) und ihre Technik
+(Wald/Bäume, Skihalle, Bauminseln, Decks, Banks, Kugeln, Steilstücke,
+Gelände-Kicker, Lane-Schilder, Dorf-/Contest-/Festival-Deko) sind gelöscht.
+Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
+(läuft live auf der Hinweis-Seite). Lift, Start/Ziel-Gebäude und Berge sind noch
+da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
+werden mit dem Besitzer geplant und neu gebaut.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -77,44 +70,39 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Nach Änderungen an CSS oder JS in `index.html` die Version `?v=` bei den
   CSS-Dateien und `js/main.js` hochzählen (sonst alte Dateien aus dem Cache).
 
-## Neues Design (Wunsch des Besitzers, `css/modern.css`)
+## Design (Neudesign Nov 2026, Wunsch des Besitzers, `css/ui.css`)
 
-- Gilt vor den älteren Regeln unten. Kleine Texte in **Inter** (Satzschreibung,
-  keine Mono-Grossbuchstaben), grosse Titel, Knöpfe und Leiste in **Knewave**
-  (Pinsel-Handschrift). Das HUD beim Fahren bleibt bei Anton.
-- **Keine Schatten** im Menü (weder Knöpfe noch Flächen, Popups oder Text).
-  Knöpfe/Karten: dunkler Rand, volle Farbfläche, feine Körnung, Ecken ca. 10–12 px.
-- Seitenmenü, Pause und Zusammenfassung im gleichen Stil (Knöpfe dunkel mit Rand,
-  Hauptknopf Resume / Ride again weiss).
-- Leiste unten ohne eigenen Hintergrund: sie bekommt die Tönung der offenen Seite,
-  damit der Übergang sauber ist.
-- Nichts durchsichtig: volle Flächen, kein Glas/Blur.
-- Home links: Advent, Weekly und Daily shop mit eigener Farbe (sparsame Verläufe
-  erlaubt). **Drop in, Locker und Level bleiben wie früher.**
-- Dock (Leiste unten): wie früher, aber ohne Hintergrund.
-- Lodge-Knopf weiss mit schwarzem Text, nur rote Zahl für Neues (keine farbigen Punkte).
-- **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben (Home neben
-  Friends, beim Fahren oben rechts, Pause oben links), Panel mit Tabs Crew ·
-  Chat · Activity · Board und Musik-Fuss. Kompakt (beim Fahren soll man noch
-  etwas sehen). Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
+- `css/ui.css` wird zuletzt geladen und gilt vor allen älteren Regeln
+  (`menu.css`, `theme.css`, `modern.css`). Neue Regeln mit `#ui …` schreiben.
+- **Spielmenü-Stil, nicht Webseite:** Titel, Zahlen, Knöpfe, Tabs in **Anton**
+  (gerade, Grossbuchstaben), kleine Texte in **Inter**. Kein Knewave mehr im Menü
+  (nur Startbildschirm). Das HUD beim Fahren bleibt wie es ist.
+- **Eine Akzentfarbe: Eisblau `--acc` #38c8ff** (Schrift darauf `--acc-ink`), sonst
+  Schwarz/Weiss. Kein Orange, keine bunten Verlaufs-Karten (wirkt nach KI) – Farbe
+  kommt aus echten Bildern (Parks, News).
+- Flächen und Knöpfe **eckig mit schräg abgeschnittener Ecke** (`--cut`, `--cut-s`),
+  keine runden Ecken, keine Schatten, nichts durchsichtig.
+- **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
+  rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
+  rechts Lodge und Freunde. Kein Logo oben links. Beim Fahren/Pause keine Leiste.
+- **Home:** Fahrer links (schaut nach rechts), links sonst frei, Nachtdorf kaum
+  abgedunkelt. Rechts „Happening now“ (Advent, Weekly, Daily shop mit Bildern),
+  darunter Park-Karte (Klick → Park-Auswahl `js/park-picker.js` mit Vorschau,
+  Pfeilen, Select), Solo/Crew, grosses **Drop in** (fährt direkt los).
+  Unten links klein Privacy · How to play.
+- Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
+  Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als
+  Reiter, Farben darunter. Shop: grosses Set mit Fahrer, Today, alle Teile.
+  Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
+  Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
+  Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
+- **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben rechts (beim
+  Fahren oben rechts, Pause oben links), Tabs Crew · Chat · Activity · Board.
+  Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
-- **Locker**: ohne Box und ohne Tabs. Rider + Gear als Kacheln (3 pro Reihe),
-  Skis/Snowboard als grosse Knöpfe; Teil anklicken → Übersicht weg, Details an
-  derselben Stelle, „← All“ zurück. Kein Mann/Frau.
 - Menü-Hintergrund: immer das Nachtbild `assets/bg/default/night.jpg`
-  (`ALWAYS_NIGHT` in `js/menubg.js`).
-
-## Design: alles passt zum bestehenden Stil (Wunsch des Besitzers)
-
-- Neue Seiten, Karten, Popups usw. **immer im Design, das es schon gibt** –
-  nichts Eigenes erfinden. Vorbild ist die untere Leiste (Dock): dunkles Glas
-  `rgba(14, 17, 24, .86)` mit `blur(14px)`, feiner Rand `rgba(255,255,255,.12)`,
-  Lichtkante oben, wenig abgerundete Ecken (ca. 6–8 px), weisse Schrift.
-- Bestehende Bausteine wiederverwenden: weisse Knöpfe mit dunklem Rand und
-  Versatz-Schatten, Titel in der Display-Schrift (kursiv, Grossbuchstaben),
-  Mono-Schrift für kleine Angaben, gelbe Filzstift-Notizen.
-- Keine bunten Verläufe und keine farbigen Kartenhintergründe (wirkt nach KI);
-  Farbe nur sparsam als Akzent (z. B. kleiner Chip).
+  (`ALWAYS_NIGHT` in `js/menubg.js`), auf Inhaltsseiten dunkler.
+- Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 
 ## Neue Kleidung (Wunsch des Besitzers)
 
@@ -164,12 +152,13 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-  Test-Fahrer-Szenen fürs neue Timberline: `rail1`, `rail1off`, `tube1`, `transfer`,
-  `rail1pop`, `rail1end`, `rail1spin`, `downkink`, `freeturn`; die Ausgabe zeigt den
-  Ruck bei jedem Übergang (Einrasten, Ende, Landung). Alte Szenen `rails`,
-  `railhold`, `railend`, `railhopend` treffen seit dem Neubau keine Rail mehr.
+- **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
+  die alten Szenen zielen auf gelöschte Features. Neue Szenen mit den neuen Maps anlegen.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
+
+- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
+  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
 
 ## Als Nächstes (Wunsch des Besitzers)
 

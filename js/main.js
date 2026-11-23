@@ -27,6 +27,7 @@ import { initMusicUI } from './music-ui.js';
 import { initSideMenu } from './side-menu.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { parkPicker } from './park-picker.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
@@ -37,6 +38,8 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
+import { GATE, GATE_PARK } from './gate.js';
+import { RELEASE_AT } from './news.js';
 import { initAdvent } from './advent.js';
 import { levelInfo, fmtXp } from './xp.js';
 
@@ -248,6 +251,10 @@ function createRenderer() {
 }
 
 // Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
+// Grosses Update: Hinweis-Seite mit nur Big Air (Schalter in js/gate.js)
+const UPDATE_GATE = GATE;
+let showGate = () => {};
+
 const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
 let booted = false;
 const bootDone = (onLeave) => {
@@ -322,30 +329,6 @@ function giftPopup(menu) {
   add(auth.giftsPending);
 }
 
-/**
- * Einmaliges Popup auf Home (Wunsch des Besitzers): beim ersten Öffnen nach
- * einem grossen Update. Neue Meldung = neue id (dann sieht es jeder wieder einmal).
- */
-const HOME_NOTE = { id: 'timberline-rebuilt-2026-11', line: 'timberline', text: 'Timberline got an update', sub: 'Rebuilt into the terrain – try it yourself.', ok: 'Ride Timberline', no: 'Later' };
-function homeNoteOnce(menu) {
-  const key = `steezers.note.${HOME_NOTE.id}`;
-  try { if (localStorage.getItem(key)) return; } catch (err) { return; }
-  const t0 = performance.now();
-  const tick = () => {
-    if (performance.now() - t0 > 120000) return;
-    const boot = document.getElementById('boot');
-    const loading = !!(boot && boot.isConnected);   // Ladebildschirm noch da
-    if (loading || menu.current !== 'main' || menu.busy || menu.introRunning || menu.inGame || !document.getElementById('confirm').hidden) { setTimeout(tick, 600); return; }
-    try { localStorage.setItem(key, '1'); } catch (err) { /* egal */ }
-    menu.confirm(HOME_NOTE.text, { sub: HOME_NOTE.sub, ok: HOME_NOTE.ok, no: HOME_NOTE.no }).then((yes) => {
-      if (!yes) return;
-      menu.selectLine(HOME_NOTE.line, true);
-      menu.startGame();
-    });
-  };
-  setTimeout(tick, 1500);   // erst nach dem Ladebildschirm und dem Menü-Intro
-}
-
 async function boot() {
   countVisit();
   bootStep(30, 'Loading');
@@ -392,6 +375,7 @@ async function boot() {
       })();
     },
     onExitGame: () => {
+      showGate(true);   // während des Updates zurück auf die Hinweis-Seite
       mode = 'menu';
       game.paused = false;
       game.stop();
@@ -612,7 +596,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true });
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true, turn: 0.45 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
@@ -1142,6 +1126,64 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
+  parkPicker.init(menu);
+  // Grosses Update (Wunsch des Besitzers): Hinweis-Seite vor dem Menü, nur
+  // Big Air (City Air) spielbar, auch als Gast. Konto und Fortschritt bleiben.
+  const gateEl = document.getElementById('gate');
+  showGate = (on) => {
+    if (!UPDATE_GATE || !gateEl) return;
+    gateEl.hidden = !on;
+    document.body.classList.toggle('gate-on', on);
+    if (on) menu.lineId = GATE_PARK;   // nicht speichern: nach dem Update gilt wieder der eigene Park
+  };
+  // Während des Updates gibt es keine Lodge (reiner Gast, keine Crew)
+  if (UPDATE_GATE) document.body.classList.add('gate-mode');
+  const gatePlay = () => {
+    if (menu.busy || menu.inGame) return;
+    menu.lineId = GATE_PARK;
+    // Hinweis-Seite erst ausblenden, wenn der Ladebildschirm steht – sonst
+    // blitzt kurz das alte Menü dahinter auf
+    const hideWhenLoading = () => {
+      if (menu.loaderEl && !menu.loaderEl.hidden) { showGate(false); return; }
+      if (!menu.busy && !menu.inGame && menu.loaderEl && menu.loaderEl.hidden && performance.now() - t0 > 3000) return;
+      requestAnimationFrame(hideWhenLoading);
+    };
+    const t0 = performance.now();
+    menu.startGame();
+    requestAnimationFrame(hideWhenLoading);
+  };
+  document.getElementById('gate-play')?.addEventListener('click', gatePlay);
+  // Countdown zum Release auf der Hinweis-Seite (jede Sekunde, nur solange sie offen ist)
+  {
+    const clock = document.getElementById('gate-clock');
+    const at = Date.parse(RELEASE_AT);
+    const when = document.getElementById('gate-when');
+    if (when) {
+      const d = new Date(at);
+      when.textContent = `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} your time`;
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    const tick = () => {
+      if (!clock || !gateEl || gateEl.hidden) return;
+      const left = Math.max(0, at - Date.now());
+      const t = Math.floor(left / 1000);
+      const v = { d: Math.floor(t / 86400), h: Math.floor(t / 3600) % 24, m: Math.floor(t / 60) % 60, s: t % 60 };
+      for (const b of clock.querySelectorAll('b[data-k]')) {
+        const txt = pad(v[b.dataset.k]);
+        if (b.textContent !== txt) { b.textContent = txt; b.classList.remove('is-tick'); void b.offsetWidth; b.classList.add('is-tick'); }
+      }
+      clock.classList.toggle('is-out', left <= 0);
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+  // Tasten gehen nicht ans versteckte Menü dahinter; Enter / Leertaste = Play
+  window.addEventListener('keydown', (e) => {
+    if (!gateEl || gateEl.hidden) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gatePlay(); }
+    e.stopImmediatePropagation();
+  }, true);
+  showGate(true);
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initSideMenu();
@@ -1158,7 +1200,6 @@ async function boot() {
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { crewHome, ghost, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
-  // homeNoteOnce(menu);   // Hinweis "Timberline got an update" nicht mehr nötig (Wunsch des Besitzers)
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board

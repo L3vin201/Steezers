@@ -325,7 +325,7 @@ export class ParksView {
       grid.innerHTML = `<div class="cm-empty pk-empty">
         <p class="mono">${esc(msg)}</p>
         ${build ? `<p class="pk-empty__sub">${this.tab === 'mine' ? 'Lay out kickers, rails and boxes on your own run, then ride it or share it.' : 'Build a park and share it, it shows up here for everyone.'}</p>
-        <button class="menu__item card card--ride card--small pk-empty__go" data-action="builder"><span class="card__title">Park Builder</span><span class="card__meta mono">Build your own run</span></button>` : ''}
+        <button class="menu__item pk-empty__go" data-action="builder">Open Park Builder</button>` : ''}
       </div>`;
       return;
     }

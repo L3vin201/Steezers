@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205d"></script>
+  <script src="js/domain.js?v=20261206o"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -76,14 +76,15 @@
   <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Unbounded:wght@700;800&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205d">
-  <link rel="stylesheet" href="css/hud.css?v=20261205d">
-  <link rel="stylesheet" href="css/theme.css?v=20261205d">
-  <link rel="stylesheet" href="css/modern.css?v=20261205d">
+  <link rel="stylesheet" href="css/menu.css?v=20261206o">
+  <link rel="stylesheet" href="css/hud.css?v=20261206o">
+  <link rel="stylesheet" href="css/theme.css?v=20261206o">
+  <link rel="stylesheet" href="css/modern.css?v=20261206o">
+  <link rel="stylesheet" href="css/ui.css?v=20261206q">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -142,14 +143,6 @@
     <!-- ============ HOME ============ -->
     <section class="screen screen--main" data-screen="main" aria-label="Main menu">
 
-      <header class="brand">
-        <img class="brand__mark" src="assets/logo/mark-white.png" alt="" aria-hidden="true">
-        <h1 class="brand__logo" aria-label="Steezers">
-          <span class="brand__clip" aria-hidden="true"><span class="wordmark__l" style="--i:0">S</span><span class="wordmark__l" style="--i:1">T</span><span class="wordmark__l" style="--i:2">E</span><span class="wordmark__l" style="--i:3">E</span><span class="wordmark__l" style="--i:4">Z</span><span class="wordmark__l" style="--i:5">E</span><span class="wordmark__l" style="--i:6">R</span><span class="wordmark__l" style="--i:7">S</span></span>
-        </h1>
-        <span class="brand__meta mono">v0.5 Beta · Season 26/27</span>
-        <span class="hand hand--season" aria-hidden="true">season 26/27</span>
-      </header>
 
       <!-- Menü: Knopf ganz oben rechts, öffnet das Seitenmenü (side-menu.js) -->
       <button class="menu__item crew-btn side-btn" type="button" id="side-btn" aria-label="Menu" aria-expanded="false">
@@ -194,86 +187,85 @@
         </div>
       </aside>
 
-      <!-- Hub: Karten links unten. Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
-      <nav class="menu hub" aria-label="Main menu">
-        <!-- Level: Stufe und Fortschritt (ohne Konto: Hinweis) -->
-        <!-- Adventskalender: Countdown bis 1. Dezember (Kalender selbst kommt später) -->
-        <div class="advent" id="advent" hidden>
-          <span class="advent__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M3.5 12h17M12 8v12M12 8c-1.6-3.6-5.6-3.4-5-.2M12 8c1.6-3.6 5.6-3.4 5-.2"/></svg>
-          </span>
-          <span class="advent__text">
-            <b class="mono">Advent calendar</b>
-            <span class="advent__count" id="advent-count">in — days</span>
-          </span>
-          <span class="advent__side mono">24 daily drops</span>
-        </div>
-        <div class="hub-level" id="hub-level">
-          <span class="hub-level__lv"><small>Level</small><b id="hub-level-num">1</b></span>
-          <span class="hub-level__info">
-            <span class="hub-level__xp" id="hub-level-xp">Sign in to level up</span>
-            <span class="hub-level__bar"><i id="hub-level-fill"></i></span>
-          </span>
-          <span class="hub-level__steez mono" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
-        </div>
-        <!-- Startseite: Wochen-Rangliste und Tages-Shop (home-cards.js) -->
-        <div class="hc-row">
-          <button class="menu__item hc hc--weekly" data-action="boards">
-            <span class="hc__chip mono">Weekly</span>
-            <b class="hc__title">Top 3 win Steez</b>
-            <span class="hc__sub mono"><span class="sz-coin" aria-hidden="true">S</span>1000 · 500 · 250</span>
-            <span class="hc__foot mono">Ends in <b id="hc-week-left">—</b></span>
+      <!-- Home (Wunsch des Besitzers, Neudesign Nov 2026): links der Fahrer, rechts
+           "Happening now", darunter Park-Karte (öffnet die Park-Auswahl), Solo/Crew und Drop in.
+           Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
+      <nav class="menu hub hm" aria-label="Main menu">
+        <div class="hm__feed">
+          <span class="hm__eyebrow">Happening now</span>
+          <!-- Adventskalender: Countdown bis 1. Dezember (advent.js) -->
+          <div class="hm-ev hm-ev--advent" id="advent" hidden>
+            <span class="hm-ev__k">Advent calendar</span>
+            <b class="hm-ev__t">24 daily drops</b>
+            <span class="hm-ev__m"><em class="hm-ev__tm" id="advent-count">in — days</em>Starts Dec 1</span>
+          </div>
+          <!-- Wochen-Rangliste und Tages-Shop (home-cards.js) -->
+          <button class="menu__item hm-ev hm-ev--weekly" data-action="boards">
+            <span class="hm-ev__k">Weekly challenge</span>
+            <b class="hm-ev__t">Top 3 win Steez</b>
+            <span class="hm-ev__m"><em class="hm-ev__tm" id="hc-week-left">—</em>1000 · 500 · 250 Steez</span>
+            <i class="hm-ev__go" aria-hidden="true">›</i>
           </button>
-          <button class="menu__item hc hc--shop" data-action="shop">
-            <span class="hc__img" aria-hidden="true"><img id="hc-shop-img" alt="" draggable="false"></span>
-            <span class="hc__chip mono">Daily shop</span>
-            <b class="hc__title" id="hc-shop-name">New gear</b>
-            <span class="hc__foot mono">New in <b id="hc-shop-left">—</b></span>
+          <button class="menu__item hm-ev hm-ev--shop" data-action="shop">
+            <span class="hm-ev__img" aria-hidden="true"><img id="hc-shop-img" alt="" draggable="false"></span>
+            <span class="hm-ev__k">Daily shop</span>
+            <b class="hm-ev__t" id="hc-shop-name">New gear</b>
+            <span class="hm-ev__m"><em class="hm-ev__tm" id="hc-shop-left">—</em>New items every day</span>
+            <i class="hm-ev__go" aria-hidden="true">›</i>
           </button>
         </div>
-        <button class="menu__item card card--park" data-action="parks" style="--i:0">
-          <span class="card__scene" aria-hidden="true">
-            <svg viewBox="0 0 400 140" preserveAspectRatio="xMidYMax slice">
-              <circle class="card__sun" cx="300" cy="62" r="26"/>
-              <path class="card__far" d="M0 140 L0 96 L48 70 L92 92 L150 46 L206 88 L252 64 L318 98 L372 58 L400 74 L400 140 Z"/>
-              <path class="card__near" d="M0 140 L0 118 L70 96 L132 116 L196 84 L262 112 L330 92 L400 108 L400 140 Z"/>
-            </svg>
-          </span>
-          <span class="card__top mono"><span class="card__chip" id="hub-park-num">Park 01</span><span id="hub-park-mood">Day</span></span>
-          <span class="card__title" id="hub-park-name">Ridgeline</span>
-          <span class="card__meta mono"><span id="hub-park-info">Mixed · 5 features</span><span class="card__link">Change park</span></span>
-        </button>
-
-        <button class="menu__item card card--locker" data-action="locker" style="--i:1">
-          <span class="card__badge">New</span>
-          <span class="card__icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48"><path d="M17 7l-9 6 4 9 4-2v21h16V20l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z"/></svg>
-          </span>
-          <span class="card__title">Locker</span>
-          <span class="card__meta mono">Fit your rider</span>
-        </button>
-
-        <button class="menu__item card card--controls" data-action="controls" style="--i:2">
-          <span class="card__icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48"><rect x="5" y="14" width="38" height="22" rx="4"/><path class="card__cut" d="M12 22h6M15 19v6M30 23h2M35 20h2M35 27h2"/></svg>
-          </span>
-          <span class="card__title">Controls</span>
-          <span class="card__meta mono">Keys + pad</span>
-        </button>
-
-        <button class="menu__item card card--ride" data-action="drive" style="--i:3">
-          <span class="hc-online mono" id="hc-online" hidden><i></i><b>0</b> riding now</span>
-          <span class="card__title">Drop in</span>
-          <span class="card__meta mono"><span id="hub-ride-sub">Ridgeline · Day</span> <span class="keycap">Enter</span></span>
-          <span class="hand hand--send" aria-hidden="true">send it!</span>
-        </button>
-
-        <div class="hub__chips">
-          <button class="menu__item chip" data-action="settings" style="--i:4">Settings</button>
-          <button class="menu__item chip" data-action="builder" style="--i:5">Park Builder <span class="tag">New</span></button>
-          <button class="menu__item chip" data-action="community" style="--i:6">Community</button>
+        <div class="hm__play">
+          <button class="menu__item hm-park" data-action="park-pick">
+            <span class="hm-park__img" aria-hidden="true"></span>
+            <span class="hm-park__text">
+              <b class="hm-park__name" id="hub-park-name">City Air</b>
+              <span class="hm-park__info"><span id="hub-park-info">City big air · 1 feature</span></span>
+            </span>
+            <span class="hm-park__chg">Change ›</span>
+          </button>
+          <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
+            <button class="menu__item hm-mode__btn is-on" data-action="noop" id="hm-solo">Solo</button>
+            <!-- Multiplayer kommt später (Wunsch des Besitzers): noch nicht anklickbar -->
+            <span class="hm-mode__btn is-soon" aria-disabled="true" title="Multiplayer is coming soon">Multiplayer <em>Soon</em></span>
+          </div>
+          <!-- In einer Crew statt Solo | Multiplayer: wer dabei ist und wo sie fahren (home-cards.js) -->
+          <div class="hm-crew" id="hm-crew" hidden>
+            <span class="hm-crew__faces" id="hm-crew-faces"></span>
+            <span class="hm-crew__txt"><b id="hm-crew-title">Your crew</b><small id="hm-crew-sub"></small></span>
+            <button class="menu__item hm-crew__btn" id="hm-crew-btn" data-action="cr-lodge">Lodge</button>
+          </div>
+          <button class="menu__item hm-drop" data-action="drive">
+            <span class="hm-drop__t">Drop in</span>
+            <span class="hm-drop__r"><span class="keycap">Enter</span><span class="hm-drop__on" id="hm-riding"></span></span>
+          </button>
         </div>
       </nav>
+      <nav class="hm-legal" aria-label="Info">
+        <a class="hm-legal__a" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+        <button class="menu__item hm-legal__a" data-action="controls">How to play</button>
+      </nav>
+
+      <!-- Park-Auswahl (park-picker.js): grosse Vorschau, Pfeile, alle Parks unten, Select -->
+      <div class="pp" id="pp" role="dialog" aria-modal="true" aria-label="Choose your park" hidden>
+        <div class="pp__box">
+          <div class="pp__top">
+            <button class="pp__link" type="button" data-pp="more">Community &amp; my parks</button>
+            <button class="pp__link" type="button" data-pp="close">Close <span aria-hidden="true">✕</span></button>
+          </div>
+          <div class="pp__big" id="pp-big">
+            <span class="pp__cnt" id="pp-cnt"></span>
+            <button class="pp__ar pp__ar--l" type="button" data-pp="prev" aria-label="Previous park">‹</button>
+            <button class="pp__ar pp__ar--r" type="button" data-pp="next" aria-label="Next park">›</button>
+            <div class="pp__info">
+              <span class="hm__eyebrow pp__eyebrow" id="pp-eyebrow"></span>
+              <h2 class="pp__name" id="pp-name"></h2>
+              <dl class="pp__facts" id="pp-facts"></dl>
+            </div>
+            <button class="pp__sel" type="button" data-pp="select">Select</button>
+          </div>
+          <div class="pp__strip" id="pp-strip"></div>
+        </div>
+      </div>
 
       <p class="touch-note mono">
         <strong>Play on a computer.</strong>
@@ -355,10 +347,7 @@
     <section class="screen screen--news" data-screen="news" aria-label="News" hidden>
       <div class="cm nw">
         <header class="cm__head">
-          <div>
-            <span class="acc__eyebrow mono">What's new</span>
-            <h2 class="acc__title cm__title">News</h2>
-          </div>
+          <div class="pg-hd"><h2 class="pg-hd__t">News</h2><p class="pg-hd__s">What's new on the mountain.</p></div>
         </header>
         <div class="nw__feed" id="nw-feed"></div>
       </div>
@@ -656,6 +645,7 @@
     <section class="screen screen--sub screen--locker" data-screen="locker" aria-label="Locker" data-mark="Locker" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Locker</span></h2>
       <div class="panel panel--sub panel--locker">
+        <header class="pg-hd"><h2 class="pg-hd__t">Locker</h2><p class="pg-hd__s">Dress your rider. Saved to your account.</p></header>
         <div class="rows" id="locker-rows"></div>
         <footer class="panel__foot mono">
           <span><b>↑↓</b> Select</span><span><b>Esc</b> Back</span>
@@ -671,8 +661,7 @@
     <section class="screen screen--sub screen--settings sp" data-screen="settings" aria-label="Settings" data-mark="Settings" hidden>
       <!-- Einstellungen: Kategorien links, Einstellungen rechts (Wunsch des Besitzers) -->
       <header class="sp__head">
-        <span class="sp__kicker mono">Steezers</span>
-        <h2 class="sp__title">Settings</h2>
+        <div class="pg-hd"><h2 class="pg-hd__t sp__title">Settings</h2><p class="pg-hd__s">Saved on this device. Key layout syncs with your account.</p></div>
         <button class="menu__item sp__back" data-action="back"><span class="mono">Esc</span>Back</button>
       </header>
       <div class="sp__body">
@@ -690,8 +679,7 @@
     <!-- ============ CONTROLS ============ -->
     <section class="screen screen--sub screen--controls sp" data-screen="controls" aria-label="Controls" data-mark="Controls" hidden>
       <header class="sp__head">
-        <span class="sp__kicker mono">Steezers</span>
-        <h2 class="sp__title">Controls</h2>
+        <div class="pg-hd"><h2 class="pg-hd__t sp__title">Controls</h2><p class="pg-hd__s">How to play: keyboard and controller. Click a key to change it.</p></div>
         <button class="menu__item sp__back" data-action="back"><span class="mono">Esc</span>Back</button>
       </header>
       <div class="sp__body sp__body--controls">
@@ -714,21 +702,13 @@
       <!-- Handy: oben die Punkte der unteren Leiste, darunter das eigentliche Menü -->
       <span class="side__label side__only-m mono">Go to</span>
       <nav class="side__nav side__only-m" aria-label="Navigation">
-        <button class="menu__item side__link side__link--home" data-action="home">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5 10 8l3.5 5.5 2-3 5 9z"/></svg><b>Home</b><i aria-hidden="true">›</i>
-        </button>
-        <button class="menu__item side__link" data-action="locker">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/></svg><b>Locker</b><i aria-hidden="true">›</i>
-        </button>
-        <button class="menu__item side__link" data-action="boards">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg><b>Leaderboards</b><i aria-hidden="true">›</i>
-        </button>
-        <button class="menu__item side__link" data-action="shop">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg><b>Shop</b><i aria-hidden="true">›</i>
-        </button>
-        <button class="menu__item side__link" data-action="news">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg><b>News</b><i aria-hidden="true">›</i>
-        </button>
+        <button class="menu__item side__link side__link--home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><b>Play</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="locker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/></svg><b>Locker</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg><b>Shop</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="boards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg><b>Rankings</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="replays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/></svg><b>Replays</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg><b>News</b><i aria-hidden="true">›</i></button>
+        <button class="menu__item side__link" data-action="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg><b>Account</b><i aria-hidden="true">›</i></button>
       </nav>
       <span class="side__label side__only-m mono">Menu</span>
       <div class="side__grid">
@@ -763,14 +743,21 @@
     </button>
     <footer class="dock" aria-label="Navigation">
       <nav class="dock__nav">
-        <button class="dock__tab is-current" data-action="home">Home</button>
-        <span class="dock__tab dock__tab--soon" aria-disabled="true" title="Ranked is coming soon">Ranked<em class="dock__soon">Soon</em></span>
+        <button class="dock__tab is-current" data-action="home">Play</button>
         <button class="dock__tab" data-action="locker">Locker</button>
-        <button class="dock__tab" data-action="boards">Leaderboards</button>
-        <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="shop">Shop</button>
+        <button class="dock__tab" data-action="boards">Rankings</button>
+        <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
+      <!-- Steez und Level oben rechts (menu.js _renderAccount, home-cards.js) -->
+      <div class="tb">
+        <span class="tb__steez" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
+        <span class="tb__lv" id="hub-level" title="Level">
+          <b class="tb__hex" id="hub-level-num">1</b>
+          <span class="tb__lvinfo"><small id="hub-level-xp">Level 1</small><span class="tb__bar"><i id="hub-level-fill"></i></span></span>
+        </span>
+      </div>
       <button class="dock__tab dock__account" data-action="account" aria-label="Account">
         <span class="dock__avatar" id="dock-avatar">?</span>
         <span id="dock-account">Sign in</span>
@@ -912,6 +899,27 @@
     <div class="fps mono" id="fps" hidden>-- FPS</div>
   </div>
 
+  <!-- Hinweis während des grossen Updates (UPDATE_GATE in js/main.js): nur Big Air spielbar -->
+  <div class="gate" id="gate" hidden>
+    <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
+    <div class="gate__in">
+      <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
+      <span class="gate__tag">Big update in progress</span>
+      <h1 class="gate__title">Steezers 1.0 drops in</h1>
+      <!-- Countdown bis zum Release (RELEASE_AT in js/news.js), main.js zählt jede Sekunde -->
+      <div class="gate__clock" id="gate-clock" role="timer" aria-live="off">
+        <div class="gate__cell"><b data-k="d">00</b><span>Days</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="h">00</b><span>Hours</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="m">00</b><span>Minutes</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="s">00</b><span>Seconds</span></div>
+      </div>
+      <p class="gate__when" id="gate-when"></p>
+      <p class="gate__text">We're rebuilding Steezers – a new look, new parks and more to ride. Your account, rider, level and Steez are safe and will be waiting for you when it's back.</p>
+      <button class="gate__play" type="button" id="gate-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Play Big Air</button>
+      <p class="gate__note">No account needed · ride City Air while you wait</p>
+    </div>
+  </div>
+
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" aria-live="polite" hidden>
     <!-- Key Art: gezeichnete Szene in den Farben des Parks + der eigene Fahrer (3D) -->
@@ -926,7 +934,7 @@
     <img class="loader__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
     <!-- ohne Kopfzeile und ohne Stimmung (Wunsch des Besitzers) -->
     <div class="loader__main">
-      <h2 class="loader__title" id="loader-name">Timberline</h2>
+      <h2 class="loader__title" id="loader-name">City Air</h2>
       <p class="loader__sub mono" id="loader-line">Park 01</p>
     </div>
     <div class="loader__foot">
@@ -946,6 +954,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261205d"></script>
+  <script type="module" src="js/main.js?v=20261206p"></script>
 </body>
 </html>

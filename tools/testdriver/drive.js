@@ -38,6 +38,13 @@ const SCENES = {
     shots: [[0.4, 'front'], [1.2, 'back'], [1.6, 'front'], [2.0, 'side'], [2.8, 'back'], [3.3, 'front'], [3.6, 'side'], [4.9, 'front']],
   },
   // grosser Kicker mit Ollie an der Kante
+  // City Air: vom Turm über den grossen Kicker bis in den Auslauf (einzige Map seit dem Neubau)
+  bigair: {
+    line: 'bigair',
+    start: { d: 20, speed: 8, lane: 0 },
+    seq: [[22, C()]],
+    shots: 'every:2:side',
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],

@@ -363,6 +363,14 @@ export class CrewBar {
       m.startGame();
       return true;
     }
+    if (action === 'cr-lodge') {
+      // Home, Crew-Zeile: Lodge mit dem Chat öffnen
+      this.tab = 'chat';
+      this._key = '';
+      lodge.open();
+      this.render();
+      return true;
+    }
     if (action === 'cr-board') {
       this._board = el.dataset.b === 'best' ? 'best' : 'wins';
       if (this._board === 'wins') this._battlesFor = '';
