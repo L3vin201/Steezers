@@ -6,10 +6,10 @@
 // am Rand Strassenlampen. Dazu die gebauten Teile des Kurses:
 //   Start-Turm: Holzgeländer am Start und im steilen Anlauf
 //   Wallride:   Holzwand an der Aussenseite der Kurve (Feature 'wall')
-//   Holzbrücke: Steg auf Stützen über die Strasse (LINE.town.bridge = [von, bis])
+//   Holzgerüst: Start-Turm und Stege über die Querstrassen (LINE.town.decks = [[von, bis, Tiefe], …])
 //   Videowand:  grosser Bildschirm am Ziel
 // Der Fahrer bleibt in der Strasse (collide: Häuser/Geländer sind Wände).
-//   LINE.town = { from, bridge }
+//   LINE.town = { from, decks }
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -63,8 +63,9 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   const r = rng(7311);
   const from = T.from ?? -40;
   const to = LINE.end + 60;
-  const [b0, b1] = T.bridge || [1e9, -1e9];
-  const onBridge = (d, pad = 0) => d > b0 - pad && d < b1 + pad;
+  const DECKS = T.decks || [];
+  const deckAt = (d, pad = 0) => DECKS.find(([a, b]) => d > a - pad && d < b + pad);
+  const onBridge = (d, pad = 0) => !!deckAt(d, pad);
 
   const parts = {};
   const add = (k, g) => { (parts[k] || (parts[k] = [])).push(g.index ? g.toNonIndexed() : g); };
@@ -186,8 +187,10 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
         const bridge = onBridge(dm, 4);
         if (!row && dm > LINE.finish - 6 && dm < LINE.finish + 30) { d = stepArc(d, len + 1); continue; }   // Zielbogen frei
         const dep = row ? 10 + r() * 5 : 9 + r() * 4;
-        const o = row ? HP + 14 + (row - 1) * 18 + r() * 3 : HP + (bridge ? 12 : 0.15 + r() * 0.35);
-        house(s, dm, o, len, dep, row === 0 && !bridge, bridge && !row ? 7 : 0);
+        const fin = dm > LINE.finish - 70;                    // vor dem Ziel: Platz für Zuschauer
+        const dk = deckAt(dm, 4);
+        const o = row ? HP + 14 + (row - 1) * 18 + r() * 3 : HP + (bridge ? 10 : fin ? 4.5 : 0.15 + r() * 0.35);
+        house(s, dm, o, len, dep, row === 0 && !bridge, bridge && !row ? (dk ? dk[2] : 7) : 0);
         d = stepArc(d, len + (row ? 1 + r() * 3 : 0.3 + r() * 1.2));
       }
     }
@@ -244,21 +247,6 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     }
   }
 
-  // --- Holzgeländer: Start-Turm und steiler Anlauf ------------------------
-  const railing = (s, dA, dB, k = 'wood') => {
-    for (let d = dA; d < dB; d += 2) {
-      const u = s * (halfAt(d) - 0.15);
-      const y0 = heightAt(centerX(d) + u, d);
-      const y1 = heightAt(centerX(d + 2) + u, d + 2);
-      place(k, new THREE.BoxGeometry(0.14, 1.1, 0.14), u, y0 + 0.55, d);
-      const g = new THREE.BoxGeometry(0.1, 0.12, 2.05);
-      g.rotateX(Math.atan2(y1 - y0, 2));
-      place(k, g, u, (y0 + y1) / 2 + 1.05, d + 1);
-      const g2 = g.clone(); g2.translate(0, -0.5, 0);
-      place(k, g2, u, (y0 + y1) / 2 + 1.05, d + 1);
-    }
-  };
-  for (const s of [-1, 1]) railing(s, from + 5, 34);
   // Start-Plattform: Holzboden-Kante und Starthäuschen
   {
     const d = -14;
@@ -300,30 +288,76 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     group.add(m);
   }
 
-  // --- Holzbrücke: Stützen, Querbalken, Geländer --------------------------
-  if (T.bridge) {
-    for (let d = b0; d <= b1; d += 6) {
+  // --- Holzgerüst: Start-Turm und Stege über die Querstrassen ---------------
+  //     (Stützen, Diagonalen, Querbalken, Bretterkante, Geländer; folgt der Strecke)
+  const beam = (k, A, B, t = 0.22) => {
+    const len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+    const g = new THREE.BoxGeometry(t, t, len);
+    g.lookAt(new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]));
+    g.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2);
+    add(k, g);
+  };
+  for (const [a0, a1, drop] of DECKS) {
+    let prev = null;
+    for (let d = a0; d <= a1;) {
+      const row = [];
       for (const s of [-1, 1]) {
-        const u = s * (halfAt(d) - 0.3);
-        const yTop = heightAt(centerX(d) + u, d);
-        const yBot = yTop - 8;
-        place('wood', new THREE.BoxGeometry(0.45, yTop - yBot, 0.45), u, (yTop + yBot) / 2, d);
-        const brace = new THREE.BoxGeometry(0.2, 0.2, 8.4);
-        brace.rotateX(Math.atan2(5, 6));
-        place('wood', brace, u, yTop - 3.2, d + 3);
+        const [x, dd] = pt(d, s * (HP - 0.3));
+        const yT = heightAt(x, dd);
+        const yB = yT - drop - 1;
+        placeW('wood', new THREE.BoxGeometry(0.4, yT - yB, 0.4), x, (yT + yB) / 2, dd, d);
+        row.push([x, yT, -dd, yB]);
       }
-      const y = heightAt(centerX(d), d);
-      place('wood', new THREE.BoxGeometry(halfAt(d) * 2, 0.5, 0.5), 0, y - 0.6, d);
+      // Querbalken unter dem Boden und unten
+      beam('wood', [row[0][0], row[0][1] - 0.6, row[0][2]], [row[1][0], row[1][1] - 0.6, row[1][2]], 0.35);
+      beam('wood', [row[0][0], row[0][3] + drop * 0.45, row[0][2]], [row[1][0], row[1][3] + drop * 0.45, row[1][2]], 0.2);
+      if (prev) for (let i = 0; i < 2; i++) {
+        beam('wood', [prev[i][0], prev[i][3] + 0.5, prev[i][2]], [row[i][0], row[i][1] - 0.8, row[i][2]], 0.18);   // Diagonale
+        beam('wood', [prev[i][0], prev[i][3] + drop * 0.45, prev[i][2]], [row[i][0], row[i][3] + drop * 0.45, row[i][2]], 0.18);
+      }
+      prev = row;
+      d = stepArc(d, 4);
     }
-    // Brückenboden-Kante (sichtbar von der Seite)
-    for (let d = b0 - 4; d < b1 + 4; d += 2) {
-      for (const s of [-1, 1]) {
-        const u = s * (halfAt(d) - 0.05);
-        const y = heightAt(centerX(d) + u, d);
-        place('woodLight', new THREE.BoxGeometry(0.25, 0.9, 2.05), u, y - 0.45, d + 1);
+    // Bretterkante und Geländer entlang des Stegs
+    for (const s of [-1, 1]) {
+      for (let d = a0 - 2; d < a1 + 2;) {
+        const d2 = stepArc(d, 2);
+        const [x0, z0] = pt(d, s * (HP - 0.05)), [x1, z1] = pt(d2, s * (HP - 0.05));
+        const y0 = heightAt(x0, z0), y1 = heightAt(x1, z1);
+        beam('woodLight', [x0, y0 - 0.45, -z0], [x1, y1 - 0.45, -z1], 0.9);
+        const [rx0, rz0] = pt(d, s * (HP - 0.2)), [rx1, rz1] = pt(d2, s * (HP - 0.2));
+        placeW('wood', new THREE.BoxGeometry(0.12, 1.1, 0.12), rx0, heightAt(rx0, rz0) + 0.55, rz0, d);
+        beam('wood', [rx0, heightAt(rx0, rz0) + 1.05, -rz0], [rx1, heightAt(rx1, rz1) + 1.05, -rz1], 0.1);
+        beam('wood', [rx0, heightAt(rx0, rz0) + 0.55, -rz0], [rx1, heightAt(rx1, rz1) + 0.55, -rz1], 0.08);
+        d = d2;
       }
     }
-    for (const s of [-1, 1]) railing(s, b0 - 4, b1 + 4, 'wood');
+  }
+
+  // --- Zuschauer: vor dem Ziel hinter den Banden, auf den Stegen-Rändern ------
+  {
+    const COLORS = [0xe94b3c, 0x2f6fed, 0xf2c14e, 0x3ccf7a, 0xffffff, 0x14161c, 0x8a3fd1, 0xff7a3d, 0x38c8ff];
+    const geoBody = new THREE.CylinderGeometry(0.22, 0.26, 1.15, 6);
+    const geoHead = new THREE.SphereGeometry(0.17, 6, 4);
+    const bodies = [], heads = [];
+    for (const s of [-1, 1]) {
+      for (let d = LINE.finish - 66; d < LINE.finish - 8;) {
+        for (let rr = 0; rr < 3; rr++) {
+          if (r() < 0.25) continue;
+          const [x, dd] = pt(d, s * (HP + 0.6 + rr * 0.9 + r() * 0.3));
+          const y = heightAt(x, dd) + rr * 0.35;
+          bodies.push([x, y + 0.58, -dd, COLORS[Math.floor(r() * COLORS.length)]]);
+          heads.push([x, y + 1.32 + r() * 0.05, -dd]);
+        }
+        d = stepArc(d, 0.75 + r() * 0.3);
+      }
+    }
+    const mb = new THREE.InstancedMesh(geoBody, new THREE.MeshStandardMaterial({ roughness: 0.9 }), bodies.length);
+    const mh = new THREE.InstancedMesh(geoHead, new THREE.MeshStandardMaterial({ color: 0xd9b199, roughness: 0.9 }), heads.length);
+    const mx = new THREE.Matrix4(), col = new THREE.Color();
+    bodies.forEach(([x, y, z, c], i) => { mx.makeTranslation(x, y, z); mb.setMatrixAt(i, mx); mb.setColorAt(i, col.setHex(c)); });
+    heads.forEach(([x, y, z], i) => { mx.makeTranslation(x, y, z); mh.setMatrixAt(i, mx); });
+    group.add(mb, mh);
   }
 
   // --- Videowand am Ziel ----------------------------------------------------

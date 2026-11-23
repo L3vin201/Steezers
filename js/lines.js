@@ -212,7 +212,8 @@ export const LINES = [
     path: [[0, 0], [112, 0], [124, 28], [206, 28], [218, -6], [264, -6], [276, 22], [370, 22], [382, -10], [442, -10], [454, 18], [537, 18], [549, -8], [606, -8], [618, 18], [900, 18]],
     inrun: [2, 30, 0.45],
     sides: 'town',
-    town: { from: -40, bridge: [386, 438] },
+    // decks: [von, bis, Tiefe daneben] – Holzgerüst (Start-Turm) und Stege über Querstrassen
+    town: { from: -40, decks: [[-40, 30, 11], [112, 124, 6], [206, 218, 6], [386, 438, 7], [537, 549, 5]] },
     liftGap: 78,
     lampOff: 0.3,
     lampStep: 22,
@@ -220,7 +221,8 @@ export const LINES = [
     finish: 720,
     end: 760,
     features: [
-      kicker('k1', '01', 'Spine', 'M', 50, 0, { spine: true, width: 7 }),
+      { id: 'd1', type: 'drop', num: '', name: 'Tower Drop', start: 31, length: 3, height: 2.6, x: 0 },
+      kicker('k1', '01', 'Spine', 'M', 58, 0, { spine: true, width: 7 }),
       kicker('k2', '02', 'Step-Down', 'M', 150, 0, { width: 7 }),
       wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
       kicker('k3', '04', 'Big Air', 'L', 296, 0, { width: 8 }),

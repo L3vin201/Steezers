@@ -254,6 +254,9 @@ function slopeAt(d) {
       // eine riesige Landung; Wunsch des Besitzers)
     } else if (f.type === 'wall') {
       // Wallride liegt in der Kurve: Gefälle bleibt wie es ist
+    } else if (f.type === 'drop') {
+      // Drop: Kante, dahinter kurz sehr steil hinunter (man fliegt mit Tempo darüber)
+      s = mix(s, f.height / f.length, win(d, f.start, f.start + f.length, 0.4, 2));
     } else if (f.type === 'stairs') {
       // Treppe: steiles, gerades Stück (kurze Übergänge = klare Kante oben und unten)
       s = mix(s, f.slope, win(d, f.start, f.start + f.length, 1.2, 1.2));
@@ -497,11 +500,12 @@ export function heightAt(x, d) {
     const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
     return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
   }
-  if (a > 0 && LINE.town && LINE.town.bridge) {
-    // Holzbrücke: neben dem Steg geht es tief hinunter auf die Strasse
-    const [b0, b1] = LINE.town.bridge;
-    const k = smooth(b0 - 6, b0, d) * (1 - smooth(b1, b1 + 6, d));
-    if (k > 0) return h - 7 * k * smooth(0, 1, a);
+  if (a > 0 && LINE.town && LINE.town.decks) {
+    // Holzstege/Gerüst (Start-Turm, Brücken): neben dem Steg geht es tief hinunter
+    for (const [b0, b1, drop] of LINE.town.decks) {
+      const k = smooth(b0 - 4, b0, d) * (1 - smooth(b1, b1 + 4, d));
+      if (k > 0) return h - drop * k * smooth(0, 1, a);
+    }
   }
   if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
     // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
