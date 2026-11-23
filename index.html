@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261206o"></script>
+  <script src="js/domain.js?v=20261206z"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,11 +80,11 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261206o">
-  <link rel="stylesheet" href="css/hud.css?v=20261206o">
-  <link rel="stylesheet" href="css/theme.css?v=20261206o">
-  <link rel="stylesheet" href="css/modern.css?v=20261206o">
-  <link rel="stylesheet" href="css/ui.css?v=20261206v">
+  <link rel="stylesheet" href="css/menu.css?v=20261206z">
+  <link rel="stylesheet" href="css/hud.css?v=20261206z">
+  <link rel="stylesheet" href="css/theme.css?v=20261206z">
+  <link rel="stylesheet" href="css/modern.css?v=20261206z">
+  <link rel="stylesheet" href="css/ui.css?v=20261206z">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -295,24 +295,6 @@
 
     <!-- ============ PARKS (Karte) ============ -->
     <section class="screen screen--parks" data-screen="parks" aria-label="Parks" hidden>
-      <!-- Pistenkarte (Drop in): Bild ohne Schrift, Kästchen kommen aus parks-ui.js -->
-      <div class="pkm" id="pk-map">
-        <div class="pkm__scroll" id="pk-map-scroll">
-          <div class="pkm__stage" id="pk-map-stage">
-            <img class="pkm__img" src="assets/parks/map.jpg?v=3" alt="Painted trail map of the Steezers mountain with the parks" decoding="async">
-            <div class="pkm__spots" id="pk-map-spots"></div>
-          </div>
-        </div>
-        <!-- gewählter Park: Fenster unten links mit Ride -->
-        <section class="pkm-panel" id="pk-map-panel" aria-label="Selected park" hidden></section>
-        <header class="pkm__head">
-          <div class="pkm__left">
-            <button class="menu__item sp__back pkm__back" data-action="back"><span class="mono">Esc</span>Back</button>
-            <h2 class="pkm__title" id="pk-map-title">Parks</h2>
-          </div>
-          <button class="menu__item chip pkm__more" data-action="pk-list">Community &amp; my parks</button>
-        </header>
-      </div>
       <div class="cm pk">
         <header class="cm__head">
           <div>
@@ -321,7 +303,6 @@
           </div>
           <div class="cm__tools">
             <input class="cm__search field__input" id="pk-query" type="search" placeholder="Search park" autocomplete="off" spellcheck="false" aria-label="Search">
-            <button class="menu__item chip chip--small pk__map-btn" data-action="pk-map">Map</button>
             <div class="seg pk__seg" role="tablist" aria-label="Park source">
               <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="community" role="tab">Community</button>
               <button class="menu__item seg__btn" data-action="pk-tab" data-key="mine" role="tab">My parks</button>
@@ -955,6 +936,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261206v"></script>
+  <script type="module" src="js/main.js?v=20261206z"></script>
 </body>
 </html>

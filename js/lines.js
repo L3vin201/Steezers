@@ -171,6 +171,14 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
+// Treppe (Old Town): Stufen zwischen start und start+length, Breite width,
+// Gefälle slope. Man fährt über die Stufenkanten (glatte Linie), sichtbar sind
+// die Stufen. Handlauf: Rail, die der Treppe folgt (ohne Step, Gefälle bleibt).
+// Wallride (Old Town): Holzwand am Rand (side -1 links / 1 rechts), die
+// Piste biegt dort steil hoch – man fährt die Wand hoch und wieder runter
+export const wallride = (id, num, name, start, length, side = 1, extra = {}) => ({ id, type: 'wall', num, name, start, length, side, height: 3.2, width: 4.2, x: 0, ...extra });
+export const stairs = (id, start, length, x = 0, extra = {}) => ({ id, type: 'stairs', num: '', name: 'Stairs', start, length, x, width: 12, slope: 0.5, ...extra });
+export const handrail = (id, num, start, length, x, extra = {}) => rail(id, num, 'Handrail', start, length, x, { height: 0.95, noStep: true, keepSlope: true, stairs: true, rail: 'handrail', ...extra });
 export const WIDE = { width: 1.4 };
 
 // Eingebaute Maps: werden komplett neu gebaut (Entscheid des Besitzers, Nov 2026).
@@ -178,6 +186,52 @@ export const WIDE = { width: 1.4 };
 // kommen neue Maps (jede zuerst mit dem Besitzer planen). Bis dahin nur City Air.
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
+  {
+    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs bei Nacht durch eine
+    // enge, steile Altstadt – wie ein City-Contest (eigener Kurs, keine Vorlage):
+    // schmale Gassen, harte Kurven zwischen den Features, Flutlicht an den Häusern.
+    //  1 Start-Turm + Spine   2 Step-Down   Wallride in der Linkskurve
+    //  3 Big Air   4 Holzbrücke mit Coping Box   5 Hip   6 Rail-Garden
+    //  7 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
+    id: 'oldtown',
+    noStretch: true,
+    tight: true,
+    straightLandings: true,
+    num: '01',
+    name: 'Old Town',
+    mood: 'night',
+    style: 'Street',
+    level: 'Medium',
+    alt: 1450,
+    desc: 'A night street course through a tight old town: drop from the start tower, hit the spine and the step-down, ride the wall, send the big air, cross the wooden bridge and finish with the stair rails on the village square.',
+    width: 11,
+    slope: 0.17,
+    curve: [],
+    path: [[0, 0], [109, 0], [145, 22], [224, 22], [262, -8], [353, -8], [385, 16], [417, 16], [450, -10], [529, -10], [560, 12], [605, 12], [635, -10], [800, -10]],
+    inrun: [2, 30, 0.45],
+    sides: 'town',
+    town: { from: -40, bridge: [385, 445] },
+    liftGap: 78,
+    lampOff: 0.3,
+    lampStep: 22,
+    lampH: 9,
+    finish: 720,
+    end: 760,
+    features: [
+      kicker('k1', '01', 'Spine', 'M', 50, 0, { spine: true, width: 7 }),
+      kicker('k2', '02', 'Step-Down', 'M', 165, 0, { width: 7 }),
+      wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
+      kicker('k3', '04', 'Big Air', 'L', 285, 0, { width: 8 }),
+      box('b1', '05', 'Coping Box', 392, 22, 0, { width: 0.9 }),
+      kicker('k4', '06', 'Hip', 'M', 470, -1, { hip: 20, width: 7 }),
+      stairs('st1', 568, 10, 0, { width: 9 }),
+      handrail('hr1', '07', 565, 15, -4.7),
+      handrail('hr2', '08', 565, 15, 4.7),
+      rail('r1', '09', 'Flat Rail', 588, 13, 0),
+      stairs('st2', 652, 14, 0, { width: 8 }),
+      handrail('hr3', '10', 640, 30, 0, { name: 'Last Rail', height: 0.9 }),
+    ],
+  },
   {
     // City Air (Plan des Besitzers): City Big Air in einer modernen Schweizer
     // Stadt, nachts mit hohen Flutlichtmasten. Nur ein XXXXXL-Kicker auf einem
@@ -227,7 +281,7 @@ function stretchLine(L, k) {
     if (f.length != null && f.type !== 'ball') f.length = s(f.length);
   }
 }
-for (const L of LINES) stretchLine(L, MAP_STRETCH);
+for (const L of LINES) if (!L.noStretch) stretchLine(L, MAP_STRETCH);
 
 // Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
 // sichtbar, im Live-Spiel noch versteckt
