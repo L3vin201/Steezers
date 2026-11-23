@@ -74,6 +74,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 
 - `css/ui.css` wird zuletzt geladen und gilt vor allen älteren Regeln
   (`menu.css`, `theme.css`, `modern.css`). Neue Regeln mit `#ui …` schreiben.
+- **Grössen immer mit `var(--u)`** (z. B. `calc(24 * var(--u))`), nicht in festen px:
+  so hat das Menü auf jedem Laptop/Monitor die gleichen Proportionen (Referenz 1440 × 900).
+  Handy quer hat eigene Regeln in den `@media`-Blöcken (dort `--u: 1px`).
 - **Spielmenü-Stil, nicht Webseite:** Titel, Zahlen, Knöpfe, Tabs in **Anton**
   (gerade, Grossbuchstaben), kleine Texte in **Inter**. Kein Knewave mehr im Menü
   (nur Startbildschirm). Das HUD beim Fahren bleibt wie es ist.
