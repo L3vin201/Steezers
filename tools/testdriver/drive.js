@@ -45,6 +45,19 @@ const SCENES = {
     seq: [[22, C()]],
     shots: 'every:2:side',
   },
+  // Powder Face: über die grosse Klippe (11 m) und die grösste (13 m), geradeaus
+  powder: {
+    line: 'powder',
+    start: { d: 200, speed: 14, lane: -46 },
+    seq: [[4.5, C()]],
+    shots: 'every:0.5:side',
+  },
+  powder2: {
+    line: 'powder',
+    start: { d: 520, speed: 14, lane: 6 },
+    seq: [[4.5, C()]],
+    shots: 'every:0.5:side',
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
