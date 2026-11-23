@@ -111,13 +111,13 @@ function computeCenter() {
   // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
   // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
   const zones = LINE.features.filter((f) => f.type !== 'bank' && f.type !== 'wall' && !f.log).map((f) => (f.type === 'kicker'
-    ? [f.lip - f.length - 48 - f.height * 6, f.lip + Math.max(kickerGap(f) + 10, LINE.straightLandings ? (f.landing || 0) * 1.15 + 8 : 0)]
-    : [f.start - 42, f.start + f.length + 8]));
+    ? [f.lip - f.length - (LINE.tight ? 14 : 48 + f.height * 6), f.lip + Math.max(kickerGap(f) + (LINE.tight ? 4 : 10), LINE.straightLandings ? (f.landing || 0) * 1.15 + 8 : 0)]
+    : [f.start - (LINE.tight ? 8 : 42), f.start + f.length + (LINE.tight ? 3 : 8)]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
   if (LINE.straightTo != null) zones.push([-400, LINE.straightTo]);
   zones.sort((a, b) => a[0] - b[0]);
   // Zonen mit kurzer Lücke zusammenlegen: für eine Kurve braucht es Platz
-  const GAP = 34;
+  const GAP = LINE.tight ? 8 : 34;   // tight (Old Town): enge Kurven direkt zwischen den Features
   const merged = [];
   for (const z of zones) {
     const last = merged[merged.length - 1];
@@ -296,7 +296,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    path: def.path || null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
+    path: def.path || null, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
     roundTables: !!def.roundTables,
@@ -2987,8 +2987,8 @@ function buildMountains() {
 function buildLamps(mats, lift) {
   const group = new THREE.Group();
   const night = MOODS[LINE.mood].sky.moon;
-  const step = night ? 46 : 58;
-  const H = 12;
+  const step = LINE.lampStep || (night ? 46 : 58);
+  const H = LINE.lampH || 12;
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.5 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.4, metalness: 0.5 });
   const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1d8).multiplyScalar(2.2) }); // hell genug für Bloom
@@ -3007,7 +3007,7 @@ function buildLamps(mats, lift) {
   for (let d = 15; d <= LINE.end + 20; d += step) {
     const side = k++ % 2 === 0 ? -1 : 1; // abwechselnd links und rechts
     const half = halfAt(d);
-    const x = centerX(d) + side * (half + 4.5);
+    const x = centerX(d) + side * (half + (LINE.lampOff ?? 4.5));
     if (lift && lift.near(x, d, 2)) continue;
     if (village && village.occupied(x, d, 1)) continue;
     const y = heightAt(x, d);

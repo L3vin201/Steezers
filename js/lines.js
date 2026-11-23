@@ -187,46 +187,49 @@ export const WIDE = { width: 1.4 };
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
   {
-    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs durch eine steile
-    // Schweizer Altstadt bei goldener Stunde – wie ein City-Contest (eigener
-    // Kurs, keine echte Vorlage). Stationen:
-    //  1 Start-Turm + Spine-Transfer   2 Step-Down   3 Big Air
-    //  4 Wallride in der Linkskurve    5 Holzbrücke mit Coping Box
-    //  6 Transfer-Hip   7 Rail-Garden (Treppe, Handläufe, Rail, Box)
-    //  8 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
+    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs bei Nacht durch eine
+    // enge, steile Altstadt – wie ein City-Contest (eigener Kurs, keine Vorlage):
+    // schmale Gassen, harte Kurven zwischen den Features, Flutlicht an den Häusern.
+    //  1 Start-Turm + Spine   2 Step-Down   Wallride in der Linkskurve
+    //  3 Big Air   4 Holzbrücke mit Coping Box   5 Hip   6 Rail-Garden
+    //  7 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
     id: 'oldtown',
     noStretch: true,
+    tight: true,
+    straightLandings: true,
     num: '01',
     name: 'Old Town',
-    mood: 'goldenhour',
+    mood: 'night',
     style: 'Street',
     level: 'Medium',
     alt: 1450,
-    desc: 'A street course through a steep old town at golden hour: drop from the start tower, hit the spine, step-down and big air, ride the wall, cross the wooden bridge and finish with the stair rails on the village square.',
-    width: 18,
-    slope: 0.16,
+    desc: 'A night street course through a tight old town: drop from the start tower, hit the spine and the step-down, ride the wall, send the big air, cross the wooden bridge and finish with the stair rails on the village square.',
+    width: 11,
+    slope: 0.17,
     curve: [],
-    path: [[0, 0], [215, 0], [265, 8], [300, 10], [385, 10], [430, -4], [470, -26], [520, -40], [600, -44], [700, -44], [780, -38], [900, -38]],
-    inrun: [2, 40, 0.45],
+    path: [[0, 0], [109, 0], [145, 22], [224, 22], [262, -8], [353, -8], [385, 16], [417, 16], [450, -10], [529, -10], [560, 12], [605, 12], [635, -10], [800, -10]],
+    inrun: [2, 30, 0.45],
     sides: 'town',
-    town: { from: -40, bridge: [505, 585] },
-    liftGap: 34,
-    finish: 900,
-    end: 945,
+    town: { from: -40, bridge: [385, 445] },
+    liftGap: 78,
+    lampOff: 0.3,
+    lampStep: 22,
+    lampH: 9,
+    finish: 720,
+    end: 760,
     features: [
-      kicker('k1', '01', 'Spine Transfer', 'M', 72, 0, { spine: true }),
-      kicker('k2', '02', 'Step-Down', 'L', 165, 0),
-      kicker('k3', '03', 'Big Air', 'XL', 330, 0),
-      wallride('w1', '04', 'Wallride', 425, 38, 1),
-      box('b1', '05', 'Coping Box', 525, 22, 0, { width: 1.0 }),
-      kicker('k4', '06', 'Transfer Hip', 'L', 650, -1.5, { hip: 18 }),
-      stairs('st1', 742, 12, 0, { width: 12 }),
-      handrail('hr1', '07', 738, 17, -6.4),
-      handrail('hr2', '08', 738, 17, 6.4),
-      rail('r1', '09', 'Flat Rail', 770, 14, -4.5),
-      box('b2', '10', 'Ledge Box', 770, 14, 4.5, WIDE),
-      stairs('st2', 832, 16, 0, { width: 10 }),
-      handrail('hr3', '11', 818, 32, 0, { name: 'Last Rail', height: 0.9, rail: 'kink' }),
+      kicker('k1', '01', 'Spine', 'M', 50, 0, { spine: true, width: 7 }),
+      kicker('k2', '02', 'Step-Down', 'M', 165, 0, { width: 7 }),
+      wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
+      kicker('k3', '04', 'Big Air', 'L', 285, 0, { width: 8 }),
+      box('b1', '05', 'Coping Box', 392, 22, 0, { width: 0.9 }),
+      kicker('k4', '06', 'Hip', 'M', 470, -1, { hip: 20, width: 7 }),
+      stairs('st1', 568, 10, 0, { width: 9 }),
+      handrail('hr1', '07', 565, 15, -4.7),
+      handrail('hr2', '08', 565, 15, 4.7),
+      rail('r1', '09', 'Flat Rail', 588, 13, 0),
+      stairs('st2', 652, 14, 0, { width: 8 }),
+      handrail('hr3', '10', 640, 30, 0, { name: 'Last Rail', height: 0.9 }),
     ],
   },
   {

@@ -14,7 +14,45 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { facadeTextures, buildingGeo, gableGeo, rng } from './city.js';
+import { buildingGeo, gableGeo, rng } from './city.js';
+
+/**
+ * Altstadt-Fassade (Kachel 12 × 12 m = 4 Stockwerke × 5 Fenster): kleine
+ * Fenster mit Holzläden, Sims, unten ein Steinsockel. Nachts sind die meisten
+ * Fenster warm erleuchtet (emissive).
+ */
+function townFacade(base, seed, wood) {
+  const W = 320, H = 256;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const e = document.createElement('canvas'); e.width = W; e.height = H;
+  const g = c.getContext('2d'), ge = e.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  if (wood) { g.fillStyle = 'rgba(0,0,0,.14)'; for (let x = 0; x < W; x += 7) g.fillRect(x, 0, 2, H); }
+  // feine Putz-Struktur
+  const r = rng(seed);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${0.02 + r() * 0.04})`; g.fillRect(r() * W, r() * H, 2, 2); }
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  const shutter = ['#3f5a3a', '#5b3326', '#2f4559', '#6b5332'][Math.floor(r() * 4)];
+  for (let y = 0; y < 4; y++) {
+    g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, y * 64 + 58, W, 3);             // Gurtgesims
+    for (let x = 0; x < 5; x++) {
+      const px = x * 64 + 22, py = y * 64 + 14, w = 20, h = 30;
+      const lit = r() < 0.7;
+      g.fillStyle = '#d8d2c6'; g.fillRect(px - 3, py - 3, w + 6, h + 6);          // Fensterrahmen
+      g.fillStyle = lit ? '#4a3620' : '#1a2230'; g.fillRect(px, py, w, h);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(px + w / 2 - 1, py, 2, h); g.fillRect(px, py + h / 2 - 1, w, 2);
+      if (r() < 0.75) { g.fillStyle = shutter; g.fillRect(px - 11, py - 2, 8, h + 4); g.fillRect(px + w + 3, py - 2, 8, h + 4); }
+      if (lit) {
+        ge.fillStyle = `rgb(${230 + r() * 25 | 0},${150 + r() * 50 | 0},${70 + r() * 40 | 0})`;
+        ge.fillRect(px + 1, py + 1, w - 2, h - 2);
+        ge.fillStyle = '#000'; ge.fillRect(px + w / 2 - 1, py, 2, h); ge.fillRect(px, py + h / 2 - 1, w, 2);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c), te = new THREE.CanvasTexture(e);
+  for (const x of [t, te]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
+  return [t, te];
+}
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -51,10 +89,12 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     bulb: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffc77a, emissiveIntensity: 3 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 2.6 }),
     wire: new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.8 }),
+    shop: new THREE.MeshStandardMaterial({ color: 0x2a1e12, emissive: 0xffa24a, emissiveIntensity: 0.9 }),
+    bulbB: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd6ff, emissiveIntensity: 3 }),
   };
   FACADES.forEach(([col, wood], i) => {
-    const [t, te] = facadeTextures(col, 300 + i, wood);
-    M[`fac${i}`] = new THREE.MeshStandardMaterial({ map: t, emissiveMap: te, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.85 });
+    const [t, te] = townFacade(col, 300 + i, wood);
+    M[`fac${i}`] = new THREE.MeshStandardMaterial({ map: t, emissiveMap: te, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.85 });
   });
 
   // --- Häuser links und rechts --------------------------------------------
@@ -68,13 +108,13 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       const half = halfAt(dm);
       if (dm > LINE.finish - 6 && dm < LINE.finish + 30) { d += len + 1; continue; }   // Zielbogen frei lassen
       const dep = 9 + r() * 4;
-      const set = bridge ? 13 : 0.5 + r() * 0.5;     // unter der Brücke: Häuser weiter weg (Strasse dazwischen)
+      const set = bridge ? 12 : 0.15 + r() * 0.35;   // eng an der Gasse; unter der Brücke weiter weg (Strasse dazwischen)
       const u = s * (half + set + dep / 2);
       // Fuss: tiefster Punkt vorne (etwas eingegraben), Höhe 2–5 Stockwerke
       let y0 = Infinity;
       for (const dd of [d, dm, d + len]) y0 = Math.min(y0, heightAt(centerX(dd) + s * (half + set + 0.3), dd));
       y0 -= 1.2;
-      const floors = 2 + Math.floor(r() * 4);
+      const floors = 3 + Math.floor(r() * 4);
       const h = 1.6 + floors * 3.1 + (bridge ? 7 : 0);
       const fi = Math.floor(r() * FACADES.length);
       place(`fac${fi}`, buildingGeo(dep, h, len), u, y0 + h / 2, dm);
@@ -87,6 +127,23 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       sn.rotateY(Math.PI / 2);
       place('snow', sn, u, y0 + h + 0.12, dm);
       fronts.push({ s, d: dm, top: y0 + h });
+      // Steinsockel (Erdgeschoss) etwas vorstehend, mit leuchtendem Schaufenster
+      const fu = s * (half + set + 0.06);
+      const ys = heightAt(centerX(dm) + fu, dm);
+      place('stone', new THREE.BoxGeometry(0.3, ys - y0 + 2.6, len - 0.4), fu + s * 0.1, (y0 + ys + 2.6) / 2, dm);
+      if (!bridge && r() < 0.6) place('shop', new THREE.BoxGeometry(0.08, 1.5, Math.min(4, len - 3)), fu - s * 0.07, ys + 1.3, dm + (r() - 0.5) * 2);
+      // Holzbalkone an der Front
+      for (let f = 1; f < floors; f++) {
+        if (r() > 0.35) continue;
+        const by = y0 + 1.6 + f * 3.1 + 0.3;
+        if (by < ys + 3) continue;
+        const bl = 2.2 + r() * 2;
+        const bd = dm + (r() - 0.5) * (len - bl - 1);
+        place('wood', new THREE.BoxGeometry(1.0, 0.16, bl), fu - s * 0.45, by, bd);
+        place('wood', new THREE.BoxGeometry(0.08, 0.9, bl), fu - s * 0.95, by + 0.5, bd);
+      }
+      // Kamin
+      if (r() < 0.6) place('stone', new THREE.BoxGeometry(0.8, 2.6, 0.8), u + (r() - 0.5) * dep * 0.4, y0 + h + rh * 0.6, dm + (r() - 0.5) * len * 0.5);
       // Strassenlampe an der Hausecke
       if (!bridge && r() < 0.5) {
         const lu = s * (half + set - 0.2);
@@ -99,8 +156,35 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
     }
   }
 
+  // --- Hintere Häuserreihen: die Stadt geht weiter (sieht man von oben/in Kurven)
+  for (const s of [-1, 1]) {
+    for (const row of [1, 2, 3]) {
+      let d = from - 20 + r() * 10;
+      while (d < to + 40) {
+        const len = 10 + r() * 8;
+        const dm = d + len / 2;
+        const half = halfAt(dm);
+        const dep = 10 + r() * 5;
+        const off = half + 14 + (row - 1) * 18 + r() * 3;   // Querstrasse (~4 m) zwischen den Reihen
+        const u = s * (off + dep / 2);
+        let y0 = Infinity;
+        for (const dd of [d, dm, d + len]) y0 = Math.min(y0, heightAt(centerX(dd) + u, dd));
+        y0 -= 1.5;
+        const h = 1.6 + (3 + Math.floor(r() * 4)) * 3.1;
+        place(`fac${Math.floor(r() * FACADES.length)}`, buildingGeo(dep, h, len), u, y0 + h / 2, dm);
+        const rh = 2.6 + r() * 2.4;
+        const roof = gableGeo(len, dep, rh); roof.rotateY(Math.PI / 2);
+        place('tile', roof, u, y0 + h, dm);
+        const sn = gableGeo(len * 0.98, dep * 0.98, rh * 0.98); sn.rotateY(Math.PI / 2);
+        place('snow', sn, u, y0 + h + 0.12, dm);
+        if (r() < 0.5) place('stone', new THREE.BoxGeometry(0.8, 2.6, 0.8), u, y0 + h + rh * 0.6, dm + (r() - 0.5) * len * 0.5);
+        d += len + 1 + r() * 3;
+      }
+    }
+  }
+
   // --- Lichterketten quer über die Strasse ---------------------------------
-  for (let d = 40; d < LINE.finish + 20; d += 34 + r() * 14) {
+  for (let d = 30; d < LINE.finish + 20; d += 18 + r() * 8) {
     if (onBridge(d, 8)) continue;
     const half = halfAt(d) + 0.8;
     const yl = heightAt(centerX(d) - half, d) + 6.5;
@@ -111,13 +195,36 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       const u = -half + 2 * half * t;
       const sag = 1.4 * 4 * t * (1 - t);
       const y = yl + (yr - yl) * t - sag;
-      place('bulb', new THREE.SphereGeometry(0.09, 6, 4), u, y - 0.12, d);
+      place(i % 3 === 1 ? 'bulbB' : 'bulb', new THREE.SphereGeometry(0.1, 6, 4), u, y - 0.12, d);
       if (i < n) {
         const t2 = (i + 1) / n;
         const y2 = yl + (yr - yl) * t2 - 1.4 * 4 * t2 * (1 - t2);
         const g = new THREE.BoxGeometry(2 * half / n + 0.02, 0.025, 0.025);
         g.rotateZ(Math.atan2(y2 - y, 2 * half / n));
         place('wire', g, u + half / n, (y + y2) / 2, d);
+      }
+    }
+  }
+
+  // --- Banden am Rand der Gasse (wie bei einem Contest) --------------------
+  {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 512, 96);
+    g.fillStyle = '#38c8ff'; g.fillRect(0, 0, 512, 6);
+    g.fillStyle = '#ffffff'; g.font = '900 60px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('STEEZERS', 256, 54);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    M.band = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.6 });
+    for (const s of [-1, 1]) {
+      for (let d = 34; d < LINE.finish - 8; d += 3) {
+        if (onBridge(d, 5)) continue;
+        if (LINE.features.some((f) => f.type === 'wall' && f.side === s && d > f.start - 3 && d < f.start + f.length + 3)) continue;
+        const u = s * (halfAt(d + 1.5) - 0.12);
+        const y0 = heightAt(centerX(d) + u, d), y1 = heightAt(centerX(d + 3) + u, d + 3);
+        const gb = new THREE.BoxGeometry(0.1, 1.0, 2.96);
+        gb.rotateX(Math.atan2(y1 - y0, 3));
+        place('band', gb, u, (y0 + y1) / 2 + 0.45, d + 1.5);
       }
     }
   }
@@ -136,7 +243,7 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
       place(k, g2, u, (y0 + y1) / 2 + 1.05, d + 1);
     }
   };
-  for (const s of [-1, 1]) railing(s, from + 5, 42);
+  for (const s of [-1, 1]) railing(s, from + 5, 34);
   // Start-Plattform: Holzboden-Kante und Starthäuschen
   {
     const d = -14;
@@ -235,7 +342,7 @@ export function buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) {
   for (const [k, list] of Object.entries(parts)) {
     if (!list.length) continue;
     const mesh = new THREE.Mesh(mergeGeometries(list), M[k]);
-    mesh.castShadow = k !== 'bulb' && k !== 'lamp';
+    mesh.castShadow = !['bulb', 'bulbB', 'lamp', 'shop'].includes(k);
     mesh.receiveShadow = true;
     group.add(mesh);
   }
