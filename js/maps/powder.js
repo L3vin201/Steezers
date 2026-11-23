@@ -68,49 +68,70 @@ function valueNoise(seed) {
 const HALF = 120;          // Fahrbereich ±120 m
 const FINISH = 900;
 
-// Steilheit je Abschnitt [d, Gefälle m/m]
-const SLOPES = [[0, 0.4], [170, 0.47], [250, 0.27], [450, 0.29], [500, 0.48], [640, 0.4], [730, 0.26], [830, 0.12]];
+// Steilheit je Abschnitt [d, Gefälle m/m]: wie am Berg nie lange gleich
+const SLOPES = [[0, 0.38], [90, 0.5], [150, 0.36], [200, 0.55], [260, 0.27], [330, 0.33], [380, 0.24],
+  [440, 0.42], [500, 0.56], [580, 0.38], [640, 0.47], [700, 0.3], [770, 0.22], [840, 0.1]];
 
 // Klippen [d, von u, bis u, Höhe, Form]. Jede anders:
 //   curve: Kante gebogen (m), tilt: schräg zum Hang, a: Anteil senkrecht,
-//   rock: false = Schneewechte statt Fels
+//   rock: false = Schneewechte, a: 0 = Steilstufe ohne Kante (Gelände bricht ab)
 const CLIFFS = [
+  // Steilstufen: der Hang bricht über eine Breite ab (keine Kante, steil)
+  [180, -120, -10, 7, { a: 0, land: 26, rock: false }],
+  [470, 0, 120, 8, { a: 0, land: 30, rock: false }],
+  [690, -120, 30, 5, { a: 0, land: 22, rock: false }],
   // oben
-  [62, -104, -38, 1.4, { rock: false, curve: 7, a: 0.8 }],     // lange Windkante, niedrig
-  [96, 18, 26, 6.5, { curve: 1 }],                              // Felsturm: hoch und schmal
-  [138, -34, 4, 3.4, { curve: 6 }],                             // gebogenes Felsband
-  [152, 58, 96, 2, { tilt: 0.35 }],                             // schräges Band
-  // Highlight 1
-  [222, -62, -30, 11, { curve: 4, a: 0.65 }],                   // grosse Klippe
-  [238, -16, -8, 4.5, { a: 0.75 }],                             // schmale daneben
-  [214, 40, 47, 7.5, { curve: 0.5, a: 0.7 }],                   // zweiter Turm rechts
+  [48, 40, 110, 1.5, { rock: false, curve: 6, a: 0.85 }],       // lange Windkante
+  [62, -104, -60, 2.2, { curve: -4 }],
+  [96, 18, 26, 6.5, { curve: 1, a: 0.8 }],                      // Felsturm: hoch und schmal
+  [118, -40, -22, 3.8, { tilt: 0.25 }],
+  [138, -14, 6, 3, { curve: 5 }],
+  [152, 58, 96, 2.4, { tilt: 0.35 }],                           // schräges Band
+  [166, 100, 114, 4.5, {}],
+  // Highlight 1: Felswand mit Türmen
+  [228, -62, -30, 11, { curve: 4, a: 0.78 }],                   // grosse Klippe
+  [236, -24, -12, 6, { a: 0.8 }],
+  [244, -6, 2, 4, { a: 0.8 }],
+  [214, 40, 47, 8, { curve: 0.5, a: 0.8 }],                     // zweiter Turm rechts
+  [222, 64, 90, 3.5, { curve: -3 }],
   // Mitte (flacher, mit Rinnen)
-  [336, 8, 92, 2.2, { curve: -9, a: 0.7 }],                     // breites, flaches Band, zur Mitte hin gebogen
-  [398, 50, 76, 7, { tilt: -0.2 }],                             // rechts, mittelgross
-  [420, -76, -56, 2.6, {}],                                     // gestuft: erste Stufe …
-  [433, -74, -58, 3.2, {}],                                     // … zweite Stufe
-  // Highlight 2: die grösste
-  [548, -8, 20, 13, { curve: 5, a: 0.62 }],
-  [556, -64, -52, 5, { a: 0.75 }],
+  [300, -100, -70, 3.2, { tilt: -0.2 }],
+  [336, 8, 92, 2.4, { curve: -9, a: 0.8 }],                     // breites Band, zur Mitte hin gebogen
+  [352, -50, -30, 5, { a: 0.75 }],
+  [398, 50, 76, 7, { tilt: -0.2, a: 0.75 }],
+  [420, -76, -56, 2.8, {}],                                     // gestuft: erste Stufe …
+  [433, -74, -58, 3.4, {}],                                     // … zweite Stufe
+  [446, -72, -60, 3, {}],                                       // … dritte Stufe
+  [410, -10, 4, 2.2, { rock: false, curve: 3 }],
+  // Highlight 2: die grösste, daneben ein Felsband mit Lücken
+  [548, -8, 20, 13, { curve: 5, a: 0.75 }],
+  [556, -64, -48, 6, { a: 0.8 }],
+  [560, -40, -22, 3.6, {}],
+  [540, 34, 50, 4.5, { tilt: 0.2 }],
   [536, 74, 108, 2.8, { curve: 4 }],
   // unten
-  [628, -44, -18, 4, { tilt: -0.4 }],
-  [668, 4, 11, 5.5, { a: 0.75 }],                               // Felsnadel
-  [706, -98, -62, 2.4, {}],
-  [724, 60, 102, 1.6, { rock: false, curve: 5 }],               // Wechte
+  [612, -110, -80, 3.5, {}],
+  [628, -44, -18, 4.5, { tilt: -0.4 }],
+  [646, 60, 96, 6, { curve: 4, a: 0.75 }],
+  [668, 4, 11, 6, { a: 0.85 }],                                 // Felsnadel
+  [706, -98, -62, 2.6, {}],
+  [724, 60, 102, 1.8, { rock: false, curve: 5 }],               // Wechte
+  [742, -30, -6, 3, { curve: 3 }],
 ];
 
 // Rinnen (-) und Rippen (+) in Falllinie: [u, von d, bis d, Breite, Tiefe, Schlängeln]
 const GULLIES = [
-  [-88, 30, 330, 9, 3.2, 6],
-  [100, 250, 560, 8, 2.6, 5],
-  [40, 440, 700, 11, 3.6, 7],
-  [-30, 740, 860, 14, 1.6, 4],
+  [-88, 20, 360, 18, 7, 8],
+  [96, 240, 580, 16, 6, 6],
+  [34, 420, 720, 20, 8, 9],
+  [-24, 60, 200, 12, 4, 5],
+  [-60, 720, 880, 22, 3, 5],
 ];
 const RIDGES = [
-  [-2, 260, 410, 10, 2.4, 4],
-  [-80, 560, 700, 9, 2.2, 5],
-  [70, 40, 160, 8, 1.8, 3],
+  [-2, 250, 420, 16, 5, 5],
+  [-84, 560, 720, 14, 4.5, 6],
+  [66, 30, 170, 13, 4, 4],
+  [104, 620, 760, 12, 3.5, 3],
 ];
 
 // Natürliche Kicker (Windkanten, verschneite Steine) [d, u, Breite, Höhe]
@@ -131,41 +152,48 @@ const OUTCROPS = [
 
 // ---- Formen ----------------------------------------------------------------
 function makeCliff([d, u0, u1, H, o = {}], r) {
+  const a = o.a ?? (H >= 4 ? 0.75 : 0.7);
   return {
-    d, u0, u1, H,
+    d, u0, u1, H, a,
     mid: (u0 + u1) / 2, hw: Math.max(2, (u1 - u0) / 2),
-    a: o.a ?? (H >= 4 ? 0.6 : 0.7),            // Anteil senkrecht, der Rest ist steile Landung
-    land: o.land ?? Math.max(3.5, H * 1.5),     // steile Landung
-    rejoin: o.rejoin ?? 28 + H * 7,             // weiter unten flacher, bis es wieder anschliesst
-    side: o.side ?? 2.5 + H * 0.9,              // seitlich: Rampe/Rinne neben der Kante
-    lip: o.lip ?? Math.min(0.8, 0.12 + H * 0.06),
+    land: o.land ?? Math.max(3.5, H * 1.4),     // steile Landung (Rest der Höhe)
+    rejoin: o.rejoin ?? 45 + H * 8,             // weiter unten flacher, bis es wieder anschliesst
+    wide: o.wide ?? 14 + H * 2.5,               // auch neben der Klippe fällt der Hang ab (keine Mulde)
+    side: 1.5,                                  // Übergang Felskante → steile Rampe daneben
+    lip: o.lip ?? (a > 0 ? Math.min(0.8, 0.12 + H * 0.06) : 0),
     curve: o.curve ?? 0,
     tilt: o.tilt ?? 0,
-    jag: o.jag ?? 0.3 + Math.min(H, 8) * 0.1,
+    jag: o.jag ?? (a > 0 ? 0.3 + Math.min(H, 8) * 0.1 : 1.5),
     ph: r() * 10,
     rock: o.rock ?? true,
   };
 }
 const edgeD = (k, u) => {
-  const q = (u - k.mid) / k.hw;
-  return k.d + k.tilt * (u - k.mid) + k.curve * q * q
+  const q = clamp((u - k.mid) / k.hw, -1.4, 1.4);
+  return k.d + k.tilt * (clamp(u, k.u0 - k.wide, k.u1 + k.wide) - k.mid) + k.curve * q * q
     + Math.sin(u * 0.7 + k.ph) * k.jag * 0.6 + Math.sin(u * 2.1 + k.ph * 2) * k.jag * 0.35;
 };
-const cliffLat = (k, u) => smooth(k.u0 - k.side, k.u0, u) * (1 - smooth(k.u1, k.u1 + k.side, u));
+// Kern = Felskante (senkrecht), daneben über "wide" eine immer flachere Rampe
+const cliffLat = (k, u) => smooth(k.u0 - k.side, k.u0 + 1, u) * (1 - smooth(k.u1 - 1, k.u1 + k.side, u));
 function cliffHeight(k, u, d) {
-  const lat = cliffLat(k, u);
-  if (lat <= 0) return 0;
+  const out = u < k.u0 ? k.u0 - u : u > k.u1 ? u - k.u1 : 0;   // Abstand neben der Kante
+  if (out >= k.wide) return 0;
   const t = d - edgeD(k, u);
   if (t < -10) return 0;
-  const lip = k.lip * smooth(-10, -0.6, t) * (1 - smooth(-0.2, 0.35, t));
-  if (t < 0) return lat * lip;
-  const hard = smooth(0.55, 1, lat);         // aussen: keine Kante, nur steile Rampe
-  const vert = k.a * k.H * (hard * smooth(0, 0.45, t) + (1 - hard) * smooth(0, k.land, t));
-  const land = (1 - k.a) * k.H * smooth(0, k.land, t);
-  const back = k.H * smooth(k.land * 0.7, k.land * 0.7 + k.rejoin, t);
-  return lat * (lip - vert - land + back);
+  const latD = 1 - smooth(k.wide * 0.35, k.wide, out);          // wie viel der Höhe hier abfällt
+  const hard = cliffLat(k, u);                                    // 1 = Felskante
+  const lip = k.lip * hard * smooth(-10, -0.6, t) * (1 - smooth(-0.2, 0.35, t));
+  if (t < 0) return lip;
+  const rampL = k.land + out * 1.6 + 2;                           // neben der Kante: steile Rampe
+  const vert = k.a * k.H * (hard * smooth(0, 0.45, t) + (1 - hard) * smooth(0, rampL, t));
+  const land = (1 - k.a) * k.H * smooth(0, k.land + out * 0.8, t);
+  const back = k.H * smooth(k.land * 0.7 + out * 0.5, k.land * 0.7 + out * 0.5 + k.rejoin, t);
+  return lip + latD * (back - vert - land);
 }
-const cliffReach = (k) => [k.d - 12 - Math.abs(k.curve) - Math.abs(k.tilt) * k.hw * 2, k.d + Math.abs(k.curve) + Math.abs(k.tilt) * k.hw * 2 + k.land * 0.7 + k.rejoin + 2];
+const cliffReach = (k) => {
+  const sp = Math.abs(k.curve) * 2 + Math.abs(k.tilt) * (k.hw + k.wide) * 2 + 3;
+  return [k.d - 12 - sp, k.d + sp + k.land * 0.7 + k.wide * 0.5 + k.rejoin + 2];
+};
 
 function hitHeight(k, u, d) {
   const q = Math.abs(u - k.u) / k.w;
@@ -213,12 +241,13 @@ function powderTerrain() {
   const r = rng(11);
   const cliffs = CLIFFS.map((c) => makeCliff(c, r));
   const busy = (d, u, pad = 6) => cliffs.some((k) => {
+    if (k.a === 0) return false;   // Steilstufen: dort darf es weitere Features haben
     const [a, b] = [k.d - 14, k.d + k.land + 14];
-    return d > a && d < b && u > k.u0 - k.side - pad && u < k.u1 + k.side + pad;
+    return d > a && d < b && u > k.u0 - 3 - pad && u < k.u1 + 3 + pad;
   });
   // ein paar kleine Abschwünge zusätzlich, jeder anders
-  for (let n = 0, tries = 0; n < 16 && tries < 600; tries++) {
-    const d = 40 + r() * 720, w = 3 + r() * r() * 30, u = (r() * 2 - 1) * (HALF - 15), H = 0.9 + r() * r() * 2.4;
+  for (let n = 0, tries = 0; n < 30 && tries < 1200; tries++) {
+    const d = 30 + r() * 740, w = 3 + r() * r() * 30, u = (r() * 2 - 1) * (HALF - 10), H = 0.9 + r() * r() * 3.2;
     if (busy(d, u, w / 2 + 8)) continue;
     cliffs.push(makeCliff([d, u - w / 2, u + w / 2, H, { rock: r() < 0.6, curve: (r() - 0.5) * 8, tilt: (r() - 0.5) * 0.5 }], r));
     n++;
@@ -259,10 +288,12 @@ function powderTerrain() {
       const on = smooth(8, 45, d) * (1 - 0.8 * smooth(FINISH - 70, FINISH, d));
       if (on > 0) {
         const rough = 0.35 + 1.1 * smooth(-0.2, 0.5, n4(u / 110, d / 150));
-        const big = n1(u / 55, d / 80) * 2.4;
-        const roll = n2(u / 140, d / 38) * 1.4;                          // Wellen quer zum Hang
-        const bump = (n3(u / 10, d / 9) * 0.55 + n1(u / 4.5 + 40, d / 4.5) * 0.15) * rough;
-        h += on * (big + roll * (0.5 + 0.5 * rough) + bump);
+        const macro = n1(u / 170 + 9, d / 230) * 10 + n2(u / 75, d / 95) * 4.5;   // grosse Geländeformen
+        const lean = u * 0.1 * n3(7.3, d / 170);                         // Hang neigt sich mal nach links, mal nach rechts
+        const big = n1(u / 40, d / 55) * 2.2;
+        const roll = n2(u / 140, d / 38) * 1.6;                          // Wellen quer zum Hang
+        const bump = (n3(u / 10, d / 9) * 0.6 + n1(u / 4.5 + 40, d / 4.5) * 0.15) * rough;
+        h += on * (macro + lean + big + roll * (0.5 + 0.5 * rough) + bump);
       }
       for (const g of GULLIES) h += bandHeight(g, u, d, -1);
       for (const g of RIDGES) h += bandHeight(g, u, d, 1);
