@@ -15,6 +15,7 @@ import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
 import { buildCity, cityGround, cityShelf } from './city.js';
+import { buildTown } from './town.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -72,8 +73,29 @@ function rng(seed) {
 const CX_FROM = -80;
 let cxTable = new Float32Array(1);
 
+/** path: [[d, x], …] – Pistenmitte durch diese Punkte (weich, Catmull-Rom) */
+function pathX(d) {
+  const P = LINE.path;
+  if (d <= P[0][0]) return P[0][1];
+  const n = P.length;
+  if (d >= P[n - 1][0]) {
+    const [da, xa] = P[n - 2], [db, xb] = P[n - 1];
+    return xb + (xb - xa) / (db - da) * (d - db);   // in der letzten Richtung weiter
+  }
+  let i = 0;
+  while (d > P[i + 1][0]) i++;
+  const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)];
+  const h = p2[0] - p1[0];
+  const t = (d - p1[0]) / h;
+  const m1 = (p2[1] - p0[1]) / (p2[0] - p0[0] || 1) * h;
+  const m2 = (p3[1] - p1[1]) / (p3[0] - p1[0] || 1) * h;
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * p1[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[1] + (t3 - t2) * m2;
+}
+
 /** Kurven ohne Begradigung */
 function rawCenter(d) {
+  if (LINE.path) return pathX(d);
   let x = 0;
   for (const [amp, len, phase] of LINE.curve) x += amp * (Math.sin((d / len) * Math.PI * 2 + phase) - Math.sin(phase));
   return x * smooth(-20, 80, d); // aus dem Start gerade heraus
@@ -88,7 +110,7 @@ function computeCenter() {
   // Banks liegen bewusst in Kurven, Baumstämme dürfen dem Weg folgen
   // straightLandings: gerade bis ans Ende der Landung (Wunsch des Besitzers:
   // in den Kurven darf nichts sein), sonst nur bis hinter den Tisch
-  const zones = LINE.features.filter((f) => f.type !== 'bank' && !f.log).map((f) => (f.type === 'kicker'
+  const zones = LINE.features.filter((f) => f.type !== 'bank' && f.type !== 'wall' && !f.log).map((f) => (f.type === 'kicker'
     ? [f.lip - f.length - 48 - f.height * 6, f.lip + Math.max(kickerGap(f) + 10, LINE.straightLandings ? (f.landing || 0) * 1.15 + 8 : 0)]
     : [f.start - 42, f.start + f.length + 8]));
   zones.push([LINE.finish - 30, LINE.end + 400]);
@@ -206,6 +228,11 @@ function slopeAt(d) {
       // Step-up: man landet auf der Plattform – kein steiler Hang dahinter
       // (sonst steht die Plattform am Ende hoch über dem Hang und braucht
       // eine riesige Landung; Wunsch des Besitzers)
+    } else if (f.type === 'wall') {
+      // Wallride liegt in der Kurve: Gefälle bleibt wie es ist
+    } else if (f.type === 'stairs') {
+      // Treppe: steiles, gerades Stück (kurze Übergänge = klare Kante oben und unten)
+      s = mix(s, f.slope, win(d, f.start, f.start + f.length, 1.2, 1.2));
     } else if (!f.keepSlope) {
       // Jibs: Gelände darum herum ruhig (ausser keepSlope: z. B. Tube in einer Landung)
       s = mix(s, Math.min(LINE.slope, 0.22), win(d, f.start - 12, f.start + f.length + 6, 6));
@@ -269,7 +296,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
+    path: def.path || null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
     roundTables: !!def.roundTables,
@@ -352,10 +379,33 @@ function kickerBuild(f, d) {
   return top - TABLE_SLOPE * gap - drop;
 }
 
+/** Stufenhöhe einer Treppe (≈ 0.3 m pro Stufe) */
+const stairSteps = (f) => Math.max(2, Math.round((f.length * f.slope) / 0.3));
+const stairRiser = (f) => (f.length * f.slope) / stairSteps(f);
+/**
+ * Wallride: am Rand (Seite f.side) biegt die Piste auf f.width Metern steil zur
+ * Wand hoch (bis f.height), weich ein- und auslaufend über die Länge.
+ */
+function wallHeight(f, u, d) {
+  const t = (d - f.start) / f.length;
+  if (t <= 0 || t >= 1) return 0;
+  const w = smooth(0, 0.18, t) * (1 - smooth(0.82, 1, t));
+  const k = (u * f.side - (halfAt(d) - f.width)) / f.width;
+  if (k <= 0) return 0;
+  return f.height * w * Math.min(1.2, k) ** 2;
+}
 let TERRAIN_VIS = false;   // true nur beim Bauen des sichtbaren Geländes
 function featureHeight(x, d, base) {
   let h = base;
   for (const f of LINE.features) {
+    if (f.type === 'wall') {
+      h += wallHeight(f, x, d);
+      continue;
+    }
+    if (f.type === 'stairs') {
+      if (TERRAIN_VIS && Math.abs(x - f.x) < f.width / 2 + 0.3 && d > f.start - 0.5 && d < f.start + f.length + 0.5) h -= stairRiser(f) + 0.15;
+      continue;
+    }
     if (f.type !== 'kicker') continue;
     if (f.noHill && KICKER_MOUND) continue;   // steht auf dem Hügel eines Nachbar-Kickers
     let ax = Math.abs(x - (f.hillX ?? f.x));
@@ -401,6 +451,7 @@ const SIDES = {
   trees: { rise: 0.1, far: 30, hill: 4.5 },
   bowl: { rise: 0.2, far: 55, hill: 3.5 },
   open: { rise: 0.05, far: 22, hill: 5.5 },
+  town: { rise: 0, far: 0, hill: 0 },   // Old Town: Strassen flach, Häuser stehen davor
 };
 
 export function heightAt(x, d) {
@@ -416,6 +467,12 @@ export function heightAt(x, d) {
     const g = Math.min(base0, cityGround(LINE, baseHeight, d));
     const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
     return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
+  }
+  if (a > 0 && LINE.town && LINE.town.bridge) {
+    // Holzbrücke: neben dem Steg geht es tief hinunter auf die Strasse
+    const [b0, b1] = LINE.town.bridge;
+    const k = smooth(b0 - 6, b0, d) * (1 - smooth(b1, b1 + 6, d));
+    if (k > 0) return h - 7 * k * smooth(0, 1, a);
   }
   if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
     // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
@@ -1686,6 +1743,47 @@ function kickerMound(f, mats, colliders) {
  * { d, h } (h = Höhe der Oberkante über dem Hang). Ohne profile läuft das
  * Feature gerade von height auf height - drop.
  */
+/**
+ * Treppe aus Stein: Stufen mit Schnee auf den Trittflächen, seitliche Wangen.
+ * Die Stufenkanten liegen auf der Linie, auf der man fährt.
+ */
+function buildStairsSet(f) {
+  const group = new THREE.Group();
+  const n = stairSteps(f);
+  const tread = f.length / n;
+  const rise = stairRiser(f);
+  const w = f.width;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.9 });
+  const snow = new THREE.MeshStandardMaterial({ color: 0xf4f1ec, roughness: 0.85 });
+  const sg = [], ng = [];
+  for (let i = 0; i < n; i++) {
+    const dFront = f.start + (i + 1) * tread;          // Kante (bergab)
+    const top = baseHeight(dFront);                     // Trittfläche auf Kantenhöhe
+    const cx = centerX(dFront - tread / 2) + f.x;
+    const g = new THREE.BoxGeometry(w, rise + 0.6, tread + 0.02);
+    g.translate(cx, top - (rise + 0.6) / 2, -(dFront - tread / 2));
+    sg.push(g);
+    const sn = new THREE.BoxGeometry(w - 0.3, 0.06, tread * 0.72);
+    sn.translate(cx, top + 0.02, -(dFront - tread * 0.62));
+    ng.push(sn);
+  }
+  // Wangen links und rechts (Mauer, oben flach mit der Treppe)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const d0 = f.start + i * tread, d1 = d0 + tread;
+      const yTop = Math.max(baseHeight(d0), baseHeight(d1)) + 0.25;
+      const yBot = Math.min(baseHeight(d0), baseHeight(d1)) - rise - 0.8;
+      const g = new THREE.BoxGeometry(0.45, yTop - yBot, tread + 0.02);
+      g.translate(centerX((d0 + d1) / 2) + f.x + s * (w / 2 + 0.22), (yTop + yBot) / 2, -(d0 + d1) / 2);
+      sg.push(g);
+    }
+  }
+  const m1 = new THREE.Mesh(mergeGeometries(sg), stone);
+  const m2 = new THREE.Mesh(mergeGeometries(ng), snow);
+  for (const m of [m1, m2]) { m.castShadow = true; m.receiveShadow = true; group.add(m); }
+  return { group, colliders: [] };
+}
+
 function jibPieces(f) {
   // Jibs auf Erhöhungen (padH) stehen höher auf ihren Stützen (padLift, Wunsch des Besitzers)
   const lift = f.padH ? (f.padLift ?? 0.75) : 0;
@@ -2984,6 +3082,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   let root = null;
   let lift = null;
   let city = null;
+  let town = null;
   let q = quality;
   const park = {};
 
@@ -3014,6 +3113,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
       if (f.type === 'kicker') built = buildKicker(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
       else if (f.type === 'rail' || f.type === 'tube') built = buildRail(f, mats);
+      else if (f.type === 'stairs') built = buildStairsSet(f);
       else continue;   // alte Feature-Typen (Deck, Bank, Kugel …) gibt es nicht mehr
       root.add(built.group);
       colliders.push(...built.colliders);
@@ -3030,6 +3130,9 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
     city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (city) root.add(city.group);
+    // Old Town: Häuser, Brücke, Wallride-Wand, Lichter, Videowand (LINE.town)
+    town = LINE.town ? buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));
 
@@ -3071,7 +3174,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   // der Park wird erst beim Drop in hinter dem Ladebildschirm gebraucht)
   if (!defer) build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0, town ? town.collide(pos, vel) : 0);
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
   Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
   Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });

@@ -171,6 +171,14 @@ export const LAUNCH = (h = 1.5) => ({ launch: { h, len: 3.2 + h * 1.4, gap: 1.6 
 export const ROUND = [[0, 0.62], [0.15, 0.9], [0.3, 1.08], [0.5, 1.16], [0.7, 1.08], [0.85, 0.9], [1, 0.62]];
 export const THIN = { radius: 0.032 };
 export const FAT = { radius: 0.09, height: 0.9 };
+// Treppe (Old Town): Stufen zwischen start und start+length, Breite width,
+// Gefälle slope. Man fährt über die Stufenkanten (glatte Linie), sichtbar sind
+// die Stufen. Handlauf: Rail, die der Treppe folgt (ohne Step, Gefälle bleibt).
+// Wallride (Old Town): Holzwand am Rand (side -1 links / 1 rechts), die
+// Piste biegt dort steil hoch – man fährt die Wand hoch und wieder runter
+export const wallride = (id, num, name, start, length, side = 1, extra = {}) => ({ id, type: 'wall', num, name, start, length, side, height: 3.2, width: 4.2, x: 0, ...extra });
+export const stairs = (id, start, length, x = 0, extra = {}) => ({ id, type: 'stairs', num: '', name: 'Stairs', start, length, x, width: 12, slope: 0.5, ...extra });
+export const handrail = (id, num, start, length, x, extra = {}) => rail(id, num, 'Handrail', start, length, x, { height: 0.95, noStep: true, keepSlope: true, stairs: true, rail: 'handrail', ...extra });
 export const WIDE = { width: 1.4 };
 
 // Eingebaute Maps: werden komplett neu gebaut (Entscheid des Besitzers, Nov 2026).
@@ -178,6 +186,49 @@ export const WIDE = { width: 1.4 };
 // kommen neue Maps (jede zuerst mit dem Besitzer planen). Bis dahin nur City Air.
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
+  {
+    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs durch eine steile
+    // Schweizer Altstadt bei goldener Stunde – wie ein City-Contest (eigener
+    // Kurs, keine echte Vorlage). Stationen:
+    //  1 Start-Turm + Spine-Transfer   2 Step-Down   3 Big Air
+    //  4 Wallride in der Linkskurve    5 Holzbrücke mit Coping Box
+    //  6 Transfer-Hip   7 Rail-Garden (Treppe, Handläufe, Rail, Box)
+    //  8 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
+    id: 'oldtown',
+    noStretch: true,
+    num: '01',
+    name: 'Old Town',
+    mood: 'goldenhour',
+    style: 'Street',
+    level: 'Medium',
+    alt: 1450,
+    desc: 'A street course through a steep old town at golden hour: drop from the start tower, hit the spine, step-down and big air, ride the wall, cross the wooden bridge and finish with the stair rails on the village square.',
+    width: 18,
+    slope: 0.16,
+    curve: [],
+    path: [[0, 0], [215, 0], [265, 8], [300, 10], [385, 10], [430, -4], [470, -26], [520, -40], [600, -44], [700, -44], [780, -38], [900, -38]],
+    inrun: [2, 40, 0.45],
+    sides: 'town',
+    town: { from: -40, bridge: [505, 585] },
+    liftGap: 34,
+    finish: 900,
+    end: 945,
+    features: [
+      kicker('k1', '01', 'Spine Transfer', 'M', 72, 0, { spine: true }),
+      kicker('k2', '02', 'Step-Down', 'L', 165, 0),
+      kicker('k3', '03', 'Big Air', 'XL', 330, 0),
+      wallride('w1', '04', 'Wallride', 425, 38, 1),
+      box('b1', '05', 'Coping Box', 525, 22, 0, { width: 1.0 }),
+      kicker('k4', '06', 'Transfer Hip', 'L', 650, -1.5, { hip: 18 }),
+      stairs('st1', 742, 12, 0, { width: 12 }),
+      handrail('hr1', '07', 738, 17, -6.4),
+      handrail('hr2', '08', 738, 17, 6.4),
+      rail('r1', '09', 'Flat Rail', 770, 14, -4.5),
+      box('b2', '10', 'Ledge Box', 770, 14, 4.5, WIDE),
+      stairs('st2', 832, 16, 0, { width: 10 }),
+      handrail('hr3', '11', 818, 32, 0, { name: 'Last Rail', height: 0.9, rail: 'kink' }),
+    ],
+  },
   {
     // City Air (Plan des Besitzers): City Big Air in einer modernen Schweizer
     // Stadt, nachts mit hohen Flutlichtmasten. Nur ein XXXXXL-Kicker auf einem
@@ -227,7 +278,7 @@ function stretchLine(L, k) {
     if (f.length != null && f.type !== 'ball') f.length = s(f.length);
   }
 }
-for (const L of LINES) stretchLine(L, MAP_STRETCH);
+for (const L of LINES) if (!L.noStretch) stretchLine(L, MAP_STRETCH);
 
 // Neue Maps mit testOnly: nur auf dem Test-Link (Vercel-Vorschau) und lokal
 // sichtbar, im Live-Spiel noch versteckt

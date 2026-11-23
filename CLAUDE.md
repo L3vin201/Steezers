@@ -21,6 +21,16 @@ Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
 da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
 werden mit dem Besitzer geplant und neu gebaut.
 
+**Old Town** (`oldtown`, erste neue Map): Street-Kurs durch eine Altstadt bei
+goldener Stunde, im Stil eines City-Contests (eigener Kurs, keine echte Vorlage,
+keine Marken). Stationen: Start-Turm + Spine, Step-Down, Big Air, Wallride in der
+Linkskurve, Holzbrücke mit Coping Box, Transfer-Hip, Rail-Garden (Treppe mit
+Handläufen, Rail, Box), Last Rail über die Treppe, Ziel mit Videowand.
+Neue Technik: `path` (Pistenmitte aus Punkten), `stairs`/`handrail` und
+`wallride` (lines.js/park.js), `js/town.js` (Häuser, Lichterketten, Lampen,
+Brücke `town.bridge`, Wallride-Wand, Videowand, Wände links/rechts), `liftGap`.
+Nicht immer drei Linien nebeneinander erzwingen – bauen, wie es passt.
+
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
 Die Kicker kommen aus `assets/models/kicker.glb` (Modell des Besitzers) und
