@@ -17,7 +17,7 @@ import { MOODS } from './lines.js';
 const LAYOUTS = {
   bigair: { base: null, top: 'tower' },
   oldtown: { base: null, top: null },
-  powder: { base: null, top: 'hut' },              // Powder Face: freier Hang, kleine Hütte am Start
+  powder: { base: null, top: null },               // Powder Face: freier Hang, kein Gebäude
 };
 
 function rng(seed) {
