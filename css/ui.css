@@ -983,3 +983,16 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--acc) !important; outline: none; }
 /* Reihenfolge rechts: … Konto/Sign in · Lodge · Freunde – fester Abstand */
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 56 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
+
+/* Home oben rechts (Wunsch des Besitzers): Profil ganz rechts –
+   … Steez · Level · Lodge · Freunde · Profil/Sign in */
+#ui { --accw: calc(84 * var(--u)); }
+#ui:has(.dock__account.is-in) { --accw: calc(36 * var(--u)); }
+#ui:has(> .screen--main:not([hidden])) .dock__account {
+  position: absolute !important; right: var(--gutter); top: 50%; transform: translateY(-50%) !important; margin: 0 !important;
+}
+#ui .dock__account:not(.is-in) { width: var(--accw); justify-content: center; }
+#ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: calc(var(--gutter) + var(--accw) + 12 * var(--u)) !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + var(--accw) + 64 * var(--u)) !important; }
+#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + var(--accw) + 64 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
+#ui:has(> .screen--main:not([hidden])) .tb { margin-right: 0; }
