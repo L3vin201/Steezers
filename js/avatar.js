@@ -831,7 +831,7 @@ export class CrewStage extends Avatar {
       rig.root.position.set(r.x, r.y || 0, r.z || 0);
       r.floor.position.set(r.x, r.y || 0, r.z || 0);
       // leicht schräg zur Kamera wie allein, ruhiges Atmen
-      rig.root.rotation.y = Math.PI + 0.35 - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;   // schaut nach rechts zum Drop in (wie allein)
+      rig.root.rotation.y = Math.PI - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;   // schaut nach vorne (wie allein)
       const p = r.pose;
       p.lean = Math.sin(t * 1.6) * 0.008;
       p.crouch = 0.04 + Math.sin(t * 0.8) * 0.01;

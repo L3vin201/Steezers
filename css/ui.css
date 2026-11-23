@@ -1028,3 +1028,20 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
   #ui .dock__account.is-in { padding: 0 !important; justify-content: center; border: 0 !important; background: none !important; }
   #ui .dock__who, #ui .dock__xp { display: none !important; }
 }
+/* Rankings: Podest darf nie schrumpfen (bei vielen Fahrern lag die Liste darunter),
+   nur die Liste scrollt */
+#ui .lb-podium { flex: none !important; }
+#ui .lb-main { min-height: 0; overflow: hidden; }
+#ui .lb-rows { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
+#ui .lb-board { min-height: 0; }
+
+/* Home (Wunsch des Besitzers): Fahrer schaut nach vorne und steht in der Mitte
+   zwischen linkem Rand und der rechten Spalte (Drehen mit der Maus geht weiter) */
+#ui .screen--main .showcase {
+  left: 0 !important; right: calc(var(--gutter) + min(calc(420 * var(--u)), 32vw) + 20 * var(--u)) !important;
+  justify-content: center !important;
+}
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .screen--main .showcase { left: 0 !important; right: calc(var(--gutter) + min(330px, 42vw) + 10px) !important; }
+}
+#ui .screen--main .showcase__side { display: none !important; }
