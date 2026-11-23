@@ -496,7 +496,7 @@ async function boot() {
   // Mit Menü-Dorf ist der Park im Menü nicht zu sehen: erst beim Drop in bauen
   const deferPark = !new URLSearchParams(location.search).has('cam');
   const park = buildPark(scene, quality(), { defer: deferPark });
-  const snow = new Snow(scene, QUALITY.high.snow);
+  const snow = new Snow(scene, QUALITY.high.snow * 2);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);

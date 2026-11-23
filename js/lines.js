@@ -89,6 +89,23 @@ Object.defineProperty(MOODS, 'hall', {
 // Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
+// Schneefall (Powder-Map): bedeckter Himmel, weiches Licht ohne harte Schatten,
+// Nebel nah, dichter Schneefall
+Object.defineProperty(MOODS, 'snowfall', {
+  enumerable: false,
+  value: {
+    label: 'Snowfall',
+    sky: { top: 0x7d8896, mid: 0xa7b0bb, horizon: 0xcdd3da, bottom: 0xe3e6ea, glow: 0xe6e9ee, stars: 0, moon: 0, clouds: 1 },
+    sun: { dir: [-20, 60, 20], color: 0xe8ecf2, intensity: 1.1 },
+    hemi: { sky: 0xd6dde6, ground: 0xcfd4da, intensity: 1.35 },
+    fog: { color: 0xc9cfd6, near: 35, far: 300 },
+    exposure: 1.0,
+    lamps: false,
+    snow: 2,
+    ui: { a: '#8FA6C2', b: '#3E4C60', c: '#E2E8F0', ink: '#1A2230' },
+  },
+});
+
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
   value: {
@@ -179,6 +196,10 @@ export const FAT = { radius: 0.09, height: 0.9 };
 export const wallride = (id, num, name, start, length, side = 1, extra = {}) => ({ id, type: 'wall', num, name, start, length, side, height: 3.2, width: 4.2, x: 0, ...extra });
 export const stairs = (id, start, length, x = 0, extra = {}) => ({ id, type: 'stairs', num: '', name: 'Stairs', start, length, x, width: 12, slope: 0.5, ...extra });
 export const handrail = (id, num, start, length, x, extra = {}) => rail(id, num, 'Handrail', start, length, x, { height: 0.95, noStep: true, keepSlope: true, stairs: true, rail: 'handrail', ...extra });
+// Powder: Klippe (Felsband quer über x0..x1, Kante bei start, height m hoch;
+// davor steigt das Gelände über run m an) und Pillow (runder Schneehügel)
+export const cliff = (id, start, x0, x1, height, extra = {}) => ({ id, type: 'cliff', num: '', name: 'Cliff', start, length: 1, x: (x0 + x1) / 2, x0, x1, height, run: 34, ...extra });
+export const pillow = (id, d, x, r = 4, height = 1.6) => ({ id, type: 'pillow', num: '', name: 'Pillow', start: d, length: 1, d, x, r, height });
 export const WIDE = { width: 1.4 };
 
 // Eingebaute Maps: werden komplett neu gebaut (Entscheid des Besitzers, Nov 2026).
@@ -187,53 +208,45 @@ export const WIDE = { width: 1.4 };
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 export const LINES = [
   {
-    // Old Town (Plan des Besitzers, Nov 2026): Street-Kurs bei Nacht durch eine
-    // enge, steile Altstadt – wie ein City-Contest (eigener Kurs, keine Vorlage):
-    // schmale Gassen, harte Kurven zwischen den Features, Flutlicht an den Häusern.
-    //  1 Start-Turm + Spine   2 Step-Down   Wallride in der Linkskurve
-    //  3 Big Air   4 Holzbrücke mit Coping Box   5 Hip   6 Rail-Garden
-    //  7 Last Rail (Kinked Rail über die Treppe)   Ziel auf dem Dorfplatz
-    id: 'oldtown',
+    // Powder (Plan des Besitzers, Nov 2026): breiter Hang im Tiefschnee, keine
+    // feste Line – überall Klippen, Felsbänder und Pillows zur Auswahl.
+    // Bedeckt mit Schneefall. Unten ein riesiger Auslauf ohne Zielbogen.
+    id: 'powder',
     noStretch: true,
-    tight: true,
-    straightLandings: true,
     num: '01',
-    name: 'Old Town',
-    mood: 'night',
-    style: 'Street',
+    name: 'Powder Face',
+    corduroy: false, mood: 'snowfall',
+    style: 'Freeride',
     level: 'Medium',
-    alt: 1450,
-    desc: 'A night street course through a tight old town: drop from the start tower, hit the spine and the step-down, ride the wall, send the big air, cross the wooden bridge and finish with the stair rails on the village square.',
-    width: 11,
-    slope: 0.17,
+    alt: 2300,
+    desc: 'A wide open face in fresh powder: no line, pick your own way over cliffs, rock bands and pillows down to the huge run-out.',
+    width: 130,
+    slope: 0.3,
     curve: [],
-    // Polylinie: gerade die Fallinie hinunter (Features), dazwischen harte Querfahrten
-    // um die Hausecken (fast rechtwinklig, Ecken auf ±5 m abgerundet)
-    path: [[0, 0], [112, 0], [124, 28], [206, 28], [218, -6], [264, -6], [276, 22], [370, 22], [382, -10], [442, -10], [454, 18], [537, 18], [549, -8], [606, -8], [618, 18], [900, 18]],
-    inrun: [2, 30, 0.45],
-    sides: 'town',
-    // decks: [von, bis, Tiefe daneben] – Holzgerüst (Start-Turm) und Stege über Querstrassen
-    town: { from: -40, decks: [[-40, 30, 11], [112, 124, 6], [206, 218, 6], [386, 438, 7], [537, 549, 5]] },
-    liftGap: 78,
-    lampOff: 0.3,
-    lampStep: 22,
-    lampH: 9,
-    finish: 720,
-    end: 760,
+    sides: 'open',
+    bareFinish: true,
+    // Baumgruppen im Hang [d, x, Anzahl] und Waldränder
+    trees: { islands: [[60, 0, 9], [130, -40, 12], [215, 10, 10], [240, -30, 8], [400, -10, 12], [420, 56, 8], [560, -20, 12], [650, 40, 10], [730, -50, 10]] },
+    finish: 820,
+    end: 900,
     features: [
-      { id: 'd1', type: 'drop', num: '', name: 'Tower Drop', start: 31, length: 3, height: 2.6, x: 0 },
-      kicker('k1', '01', 'Spine', 'M', 58, 0, { spine: true, width: 7 }),
-      kicker('k2', '02', 'Step-Down', 'M', 150, 0, { width: 7 }),
-      wallride('w1', '03', 'Wallride', 228, 32, 1, { width: 3, height: 3.6 }),
-      kicker('k3', '04', 'Big Air', 'L', 296, 0, { width: 8 }),
-      box('b1', '05', 'Coping Box', 392, 22, 0, { width: 0.9 }),
-      kicker('k4', '06', 'Hip', 'M', 470, -1, { hip: 20, width: 7 }),
-      stairs('st1', 568, 10, 0, { width: 9 }),
-      handrail('hr1', '07', 565, 15, -4.7),
-      handrail('hr2', '08', 565, 15, 4.7),
-      rail('r1', '09', 'Flat Rail', 588, 13, 0),
-      stairs('st2', 652, 14, 0, { width: 8 }),
-      handrail('hr3', '10', 640, 30, 0, { name: 'Last Rail', height: 0.9 }),
+      // oben: kleine Klippen zum Einfahren
+      cliff('c1', 95, -48, -22, 2.5),
+      cliff('c2', 110, 14, 38, 3),
+      pillow('p1', 140, -6, 4, 1.4), pillow('p2', 152, 2, 3.5, 1.2), pillow('p3', 165, -3, 4.5, 1.6), pillow('p4', 160, 9, 3, 1.1),
+      cliff('c3', 190, 46, 60, 2.2),
+      // Mitte: grössere Felsbänder, links und rechts verschieden hoch
+      cliff('c4', 285, -58, -26, 6),
+      cliff('c5', 300, 22, 52, 4.5),
+      cliff('c6', 320, -12, 10, 3.5),
+      pillow('p5', 350, 36, 5, 1.8), pillow('p6', 366, 44, 4, 1.5), pillow('p7', 380, 32, 4.5, 1.7),
+      // unten: die grossen Drops und ein Pillow-Feld
+      cliff('c7', 470, -8, 18, 8, { run: 44 }),
+      cliff('c8', 485, -56, -30, 5),
+      pillow('p8', 520, 40, 4, 1.6), pillow('p9', 532, 48, 3.5, 1.4), pillow('p10', 546, 38, 4.5, 1.9), pillow('p11', 560, 50, 4, 1.5), pillow('p12', 574, 42, 3.5, 1.3),
+      cliff('c9', 600, 30, 56, 3),
+      cliff('c10', 640, -40, -14, 4),
+      cliff('c11', 690, 0, 24, 2.5),
     ],
   },
   {
