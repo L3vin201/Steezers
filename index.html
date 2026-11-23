@@ -84,7 +84,7 @@
   <link rel="stylesheet" href="css/hud.css?v=20261206o">
   <link rel="stylesheet" href="css/theme.css?v=20261206o">
   <link rel="stylesheet" href="css/modern.css?v=20261206o">
-  <link rel="stylesheet" href="css/ui.css?v=20261206u">
+  <link rel="stylesheet" href="css/ui.css?v=20261206v">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -760,7 +760,8 @@
       </div>
       <button class="dock__tab dock__account" data-action="account" aria-label="Account">
         <span class="dock__avatar" id="dock-avatar">?</span>
-        <span id="dock-account">Sign in</span>
+        <span class="dock__who"><span id="dock-account">Sign in</span><small class="dock__meta" id="dock-meta"></small></span>
+        <i class="dock__xp" aria-hidden="true"><i id="dock-xp"></i></i>
       </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
@@ -954,6 +955,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261206p"></script>
+  <script type="module" src="js/main.js?v=20261206v"></script>
 </body>
 </html>

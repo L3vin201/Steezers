@@ -1793,6 +1793,14 @@ export class Menu {
     dockBtn.classList.toggle('is-in', Boolean(p));
     set('#dock-account', p ? p.username : auth.status === 'loading' ? '…' : 'Sign in');
     set('#dock-avatar', p ? p.username[0].toUpperCase() : '?');
+    // Profil-Chip oben rechts: Level und Steez unter dem Namen, XP als Strich unten
+    {
+      const L = levelInfo(p ? p.xp : 0);
+      const steez = auth.steez != null ? Math.round(auth.steez).toLocaleString('en-US') : '…';
+      set('#dock-meta', p ? `Lv ${L.level} · ${steez} Steez` : '');
+      const xp = this.root.querySelector('#dock-xp');
+      if (xp) xp.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
+    }
     // Dock: eigener Kopf im aktuellen Skin (ohne Konto: Fragezeichen)
     if (p) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids);
     else clearPortrait(this.root.querySelector('#dock-avatar'));

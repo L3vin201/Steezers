@@ -996,3 +996,35 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + var(--accw) + 64 * var(--u)) !important; }
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + var(--accw) + 64 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
 #ui:has(> .screen--main:not([hidden])) .tb { margin-right: 0; }
+
+/* --------------------------------------------------------------------------
+   Oben rechts ruhiger (Wunsch des Besitzers): ein Profil-Chip ganz rechts mit
+   Kopf, Name, Level und Steez (XP als eisblauer Strich unten). Steez/Level nicht
+   mehr frei in der Leiste. Lodge dunkel statt weiss.
+   -------------------------------------------------------------------------- */
+#ui .tb { display: none !important; }
+#ui { --accw: calc(84 * var(--u)); }
+#ui:has(.dock__account.is-in) { --accw: calc(196 * var(--u)); }
+#ui .dock__account { margin-left: auto !important; }
+#ui .dock__account.is-in {
+  position: relative; width: var(--accw); height: calc(42 * var(--u)) !important; padding: 0 calc(12 * var(--u)) 0 calc(5 * var(--u)) !important; gap: calc(9 * var(--u)) !important;
+  justify-content: flex-start; background: var(--ui-s1) !important; border: 1px solid var(--ui-line) !important; clip-path: var(--cut-s); overflow: hidden;
+}
+#ui .dock__account.is-in:hover, #ui .dock__account.is-in:focus-visible { border-color: rgba(255, 255, 255, .35) !important; outline: none; }
+#ui .dock__account.is-in .dock__avatar { flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); border-width: calc(2 * var(--u)); }
+#ui .dock__who { display: grid; gap: calc(3 * var(--u)); min-width: 0; text-align: left; }
+#ui .dock__account.is-in #dock-account { display: block !important; font: 400 calc(15 * var(--u))/1 'Anton', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .dock__meta { font: 600 calc(11 * var(--u))/1 'Inter', sans-serif; color: var(--ui-mute); white-space: nowrap; letter-spacing: 0; text-transform: none; }
+#ui .dock__account:not(.is-in) .dock__meta, #ui .dock__account:not(.is-in) .dock__xp { display: none; }
+#ui .dock__xp { position: absolute; left: 0; right: 0; bottom: 0; height: calc(2 * var(--u)); background: rgba(255, 255, 255, .1); }
+#ui .dock__xp i { display: block; height: 100%; width: 0; background: var(--acc); }
+/* Lodge ruhig: dunkel, feiner Rand */
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { background: var(--ui-s1) !important; color: #fff !important; box-shadow: inset 0 0 0 1px var(--ui-line) !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__chev { color: #fff !important; }
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--ui-s2) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35) !important; }
+/* Handy: nur der Kopf */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui:has(.dock__account.is-in) { --accw: 40px; }
+  #ui .dock__account.is-in { padding: 0 !important; justify-content: center; border: 0 !important; background: none !important; }
+  #ui .dock__who, #ui .dock__xp { display: none !important; }
+}
