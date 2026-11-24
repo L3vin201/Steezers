@@ -43,7 +43,9 @@ riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
 einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
 Rail-Linie mit Absätzen, rechts Tube-Linie mit Absätzen (Erhöhungen = Gelände in
 `height()` + scharf gekantete Körper in `decor()`), Mitte frei. Danach Kicker über
-eine riesige Kugel (Chrom) und 3 gleich grosse Kicker, Ziel mit Bogen. Stand: oberer Teil gebaut.
+eine riesige Kugel (Chrom, Absprung zwischen den Erhöhungen, Kugel als Collider
+auf dem langen Tisch) und 3 gleich grosse Kicker, Ziel mit Bogen. Auffahrten beginnen
+gleich nach dem Start (lang, gekantet). Stand: oberer Teil + Kugel-Kicker gebaut.
 
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
 Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,

@@ -12,7 +12,7 @@
 // Erhöhungen sind Teil des Geländes (gekantet: steile Seiten, scharfe Kanten).
 // ==========================================================================
 import * as THREE from 'three';
-import { rail, tube } from './parts.js';
+import { rail, tube, kicker } from './parts.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => {
@@ -50,6 +50,8 @@ function valueNoise(seed) {
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
 const FINISH = 420;
+// Kicker über die Kugel: Absprung zwischen den Erhöhungen, Kugel mitten auf dem langen Tisch
+const BALL = { lip: 64, gap: 22, r: 5, sink: 1 };   // Kugel: Radius 5 m, 1 m im Tisch → 4 m hoch
 const END = 480;
 
 // Gefälle je Abschnitt [d, m/m]
@@ -58,10 +60,10 @@ const SLOPES = [[0, 0.42], [14, 0.42], [22, 0.22], [100, 0.22], [130, 0.3], [400
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
 // Zwischen zwei Punkten linear: kurze Abschnitte = scharfe Absätze.
 const DECKS = [
-  // links: Rail-Linie – Auffahrt, oben flach, Absatz runter, flach, Ende mit Kante
-  { u: -14, w: 5, pts: [[13, 0], [24, 2.2], [52, 2.2], [54.5, 1.0], [80, 1.0], [81.2, 0]] },
+  // links: Rail-Linie – lange Auffahrt (steigt gleich nach dem Start kantig aus dem Schnee), oben flach, Absatz runter, flach, Ende mit Kante
+  { u: -17, w: 5, pts: [[0, 0], [0.4, 0.25], [24, 2.2], [52, 2.2], [54.5, 1.0], [80, 1.0], [81.2, 0]] },
   // rechts: Tube-Linie – Auffahrt, flach, Stufe, schräg runter, flach, Ende
-  { u: 14, w: 5, pts: [[16, 0], [27, 2.4], [44, 2.4], [44.7, 1.6], [50, 1.6], [62, 0.6], [72, 0.6], [73, 0]] },
+  { u: 17, w: 5, pts: [[2, 0], [2.4, 0.25], [27, 2.4], [44, 2.4], [44.7, 1.6], [50, 1.6], [62, 0.6], [72, 0.6], [73, 0]] },
 ];
 
 function deckAt(k, d) {
@@ -172,6 +174,22 @@ function buildDecor({ heightAt, centerX, mats, rampGeometry, FEATURE_SNOW }) {
     m.receiveShadow = true;
     group.add(m);
   }
+  // Riesige Chrom-Kugel auf dem Tisch des Ball-Kickers (spiegelt Himmel und Grat).
+  // Fest: wer zu kurz springt, landet auf der Kugel (Raycast wie Kicker-Rampen)
+  {
+    const d = BALL.lip + BALL.gap / 2;
+    const x = centerX(d);
+    const yc = heightAt(x, d) - BALL.sink;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 64, 40), new THREE.MeshStandardMaterial({
+      color: 0xe8edf2, metalness: 1, roughness: 0.06, envMapIntensity: 1.2,
+    }));
+    ball.position.set(x, yc, -d);
+    ball.castShadow = true;
+    ball.receiveShadow = true;
+    ball.updateMatrixWorld(true);
+    group.add(ball);
+    (group.userData.colliders ||= []).push(ball);
+  }
   // Wolkenmeer unter dem Grat (flach, weit)
   const y = heightAt(centerX(FINISH), FINISH) - 70;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({
@@ -205,12 +223,14 @@ export const skyridge = {
   terrain: ridgeTerrain,
   features: [
     // links: Rail-Linie auf der Erhöhung (Höhe = über dem Hang, padH = Erhöhung darunter)
-    rail('r1', '01', 'Deck Rail', 30, 14, -14, { height: 3.0, padH: 2.2, padLift: 0 }),
-    rail('r2', '02', 'Kink Rail', 47, 14, -14, { profile: [[0, 3.0], [5 / 14, 3.0], [7.5 / 14, 1.8], [1, 1.8]], padH: 1.0, padLift: 0, noStep: true }),
-    rail('r3', '03', 'Down Rail', 66, 15, -14, { profile: [[0, 1.8], [12 / 15, 1.8], [1, 1.0]], padLift: 0, noStep: true }),
+    rail('r1', '01', 'Deck Rail', 30, 14, -17, { height: 3.0, padH: 2.2, padLift: 0 }),
+    rail('r2', '02', 'Kink Rail', 47, 14, -17, { profile: [[0, 3.0], [5 / 14, 3.0], [7.5 / 14, 1.8], [1, 1.8]], padH: 1.0, padLift: 0, noStep: true }),
+    rail('r3', '03', 'Down Rail', 66, 15, -17, { profile: [[0, 1.8], [12 / 15, 1.8], [1, 1.0]], padLift: 0, noStep: true }),
     // rechts: Tube-Linie auf der Erhöhung
-    tube('t1', '04', 'Deck Tube', 31, 11, 14, { height: 3.1, padH: 2.4, padLift: 0 }),
-    tube('t2', '05', 'Down Tube', 49, 13, 14, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
-    tube('t3', '06', 'Ledge Tube', 65, 6.5, 14, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
+    tube('t1', '04', 'Deck Tube', 31, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
+    tube('t2', '05', 'Down Tube', 49, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
+    tube('t3', '06', 'Ledge Tube', 65, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
+    // Mitte zwischen den Erhöhungen: Kicker über die riesige Kugel (langer Tisch, Kugel darauf)
+    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { gap: BALL.gap }),
   ],
 };
