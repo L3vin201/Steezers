@@ -50,8 +50,9 @@ function valueNoise(seed) {
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
 const FINISH = 420;
-// Kicker über die Kugel: Absprung zwischen den Erhöhungen, Kugel mitten auf dem langen Tisch
-const BALL = { lip: 64, gap: 22, r: 5, sink: 1 };   // Kugel: Radius 5 m, 1 m im Tisch → 4 m hoch
+// Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), am unteren Ende
+// zwischen den Erhöhungen; die Kugel liegt dahinter im steilen Hang (= Landung)
+const BALL = { lip: 82, at: 11, r: 6, sink: 0.5 };   // Kugel: Radius 6 m, 11 m hinter der Kante
 const END = 480;
 
 // Gefälle je Abschnitt [d, m/m]
@@ -174,10 +175,10 @@ function buildDecor({ heightAt, centerX, mats, rampGeometry, FEATURE_SNOW }) {
     m.receiveShadow = true;
     group.add(m);
   }
-  // Riesige Chrom-Kugel auf dem Tisch des Ball-Kickers (spiegelt Himmel und Grat).
+  // Riesige Chrom-Kugel hinter dem Absprung, im Hang (spiegelt Himmel und Grat).
   // Fest: wer zu kurz springt, landet auf der Kugel (Raycast wie Kicker-Rampen)
   {
-    const d = BALL.lip + BALL.gap / 2;
+    const d = BALL.lip + BALL.at;
     const x = centerX(d);
     const yc = heightAt(x, d) - BALL.sink;
     const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 64, 40), new THREE.MeshStandardMaterial({
@@ -230,7 +231,7 @@ export const skyridge = {
     tube('t1', '04', 'Deck Tube', 31, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
     tube('t2', '05', 'Down Tube', 49, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
     tube('t3', '06', 'Ledge Tube', 65, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
-    // Mitte zwischen den Erhöhungen: Kicker über die riesige Kugel (langer Tisch, Kugel darauf)
-    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { gap: BALL.gap }),
+    // Mitte zwischen den Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel
+    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { noHill: true }),
   ],
 };
