@@ -3194,7 +3194,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
-    if (LINE.terrain && LINE.terrain.decor) root.add(LINE.terrain.decor({ heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries }));
+    if (LINE.terrain && LINE.terrain.decor) root.add(LINE.terrain.decor({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries }));
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));

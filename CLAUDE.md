@@ -39,6 +39,12 @@ anders (hoch/schmal, breit/tief, gebogen, schräg, gestuft); dazu Rinnen/Rippen,
 natürliche kleine Kicker, Felsen und Steine im Hang, einzelne Bäume, unten
 riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
 
+**Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
+einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
+Rail-Linie mit Absätzen, rechts Tube-Linie mit Absätzen (Erhöhungen = Gelände in
+`height()` + scharf gekantete Körper in `decor()`), Mitte frei. Danach Kicker über
+eine riesige Kugel (Chrom) und 3 gleich grosse Kicker, Ziel mit Bogen. Stand: oberer Teil gebaut.
+
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
 Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
 `js/town.js`, `liftGap`.
