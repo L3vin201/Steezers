@@ -60,6 +60,7 @@ class Lodge {
     if (fv && fv.isOpen) fv.close();
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'lodge' }));
     this.el.hidden = false;
+    this.wrap.classList.add('is-open');   // beim Fahren: Funkgerät klappt auf
     this.el.classList.remove('is-in');
     void this.el.offsetWidth;
     this.el.classList.add('is-in');
@@ -82,6 +83,7 @@ class Lodge {
     const a = document.activeElement;
     if (a && this.el.contains(a)) a.blur();
     this.el.hidden = true;
+    this.wrap.classList.remove('is-open');
     this.btn.setAttribute('aria-expanded', 'false');
   }
 

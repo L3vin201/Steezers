@@ -65,12 +65,6 @@ export function initMusicUI() {
       b.querySelector('.mono').textContent = t && soundtrack.enabled ? t.artist : 'Music';
     }
     if (strip) strip.querySelector('.mus-strip__play').innerHTML = play ? ICON_PAUSE : ICON_PLAY;
-    // Lodge-Knopf beim Fahren: laufender Song klein unter "Lodge"
-    const np = document.getElementById('lodge-np');
-    if (np) {
-      np.classList.toggle('is-off', !play);
-      np.querySelector('b').textContent = t && soundtrack.enabled ? `${t.title} · ${t.artist}` : title;
-    }
     time();
   };
   const time = () => {
