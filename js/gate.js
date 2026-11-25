@@ -1,6 +1,6 @@
 // Auf main bleibt der Countdown bis zum Release sichtbar. Eingeladene
 // Spieler kommen nach Anmeldung und Prüfung durch Supabase ins normale Menü.
-export const GATE = false;
+export const GATE = true;
 
 export function setupEarlyAccess(auth, ui) {
   if (!GATE) return () => true;
