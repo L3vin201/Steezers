@@ -5,7 +5,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { COLORS } from './park.js';
+import { COLORS, LINE } from './park.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -64,10 +64,11 @@ export class SkiTracks {
     this._cut = { value: 1e9 };
     const mat = new THREE.MeshStandardMaterial({
       alphaMap: trackAlpha(),
-      color: new THREE.Color(COLORS.ice).lerp(new THREE.Color(COLORS.snow), 0.35),
-      roughness: 0.6,
+      // gut sichtbar: kühles Blaugrau wie Schatten in einer Rille (Wunsch des Besitzers)
+      color: new THREE.Color(0x8fa5c0),
+      roughness: 0.7,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.72,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -122,8 +123,10 @@ export class SkiTracks {
     this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     this._right.crossVectors(this._fwd, n).normalize();
     let points;
+    // Tiefschnee (Map ohne Kordsamt, z. B. Powder): breite, tiefe Spur
+    const deep = LINE.corduroy === false;
     if (mode === 'skid') {
-      points = [{ off: 0, w: 1.3 * skid + 0.3 }];
+      points = [{ off: 0, w: 1.3 * skid + (deep ? 0.6 : 0.3) }];
     } else {
       // Rillen genau unter den Ski: seitlicher Versatz aus der Figur
       const legs = player.rig && player.rig.legs;
@@ -133,7 +136,7 @@ export class SkiTracks {
           this._p.setFromMatrixPosition(legs[k].ski.matrixWorld).sub(player.pos);
           off = this._p.dot(this._right);
         }
-        return { off, w: 0.11 };
+        return { off, w: deep ? 0.3 : 0.16 };
       });
     }
 
