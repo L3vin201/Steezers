@@ -148,7 +148,13 @@ export class ChaseCamera {
   /** Beim Start/Respawn ohne Nachziehen direkt hinter den Fahrer setzen */
   snap() {
     this._needsSnap = true;
+    this.airBlend = 0;
     this.kickerBlend = 0;
+    this._airK = 0;
+    this._lift = 0;
+    this.dipY = 0;
+    this.dipVel = 0;
+    this.shakeAmt = 0;
     this.orbitYaw = 0;
     this.orbitPitch = 0;
   }
@@ -190,14 +196,20 @@ export class ChaseCamera {
       dist *= 1 - orb + Math.cos(pitch) * orb;
     }
 
-    // Anker = Fahrer, aber ohne Holpern: die Höhe läuft mit seinem Tempo
-    // mit (kein Rückstand bergab, im Flug exakt) und wird nur sanft
-    // nachgezogen – Unebenheiten und Landestösse schlucken sich weg.
-    if (this._needsSnap || this._refY === undefined) this._refY = player.pos.y;
-    else {
-      if (player.state !== 'crash') this._refY += THREE.MathUtils.clamp(player.vel.y, -30, 30) * dt;
-      this._refY = damp(this._refY, player.pos.y, air ? 3 : 6, dt);
+    // Der Anker folgt der Flugbahn direkt. Ein kurzer Ausgleich lässt die
+    // Kamera den Höhenimpuls am Absprung aufnehmen, bevor sie wieder folgt.
+    const rise = player.state === 'crash' ? 0 : THREE.MathUtils.clamp(player.vel.y, -30, 30);
+    if (this._needsSnap || this._refY === undefined) {
+      this._refY = player.pos.y;
+      this._takeoffRise = 0;
+    } else {
+      if (air && !this._wasAir) this._takeoffRise = Math.max(0, rise - this._lastRise);
+      this._refY = damp(this._refY + rise * dt, player.pos.y, air ? 3 : 6, dt);
     }
+    this._lastRise = rise;
+    this._wasAir = air;
+    const takeoffOffset = air ? this._takeoffRise * player.airTime * Math.exp(-16 * player.airTime) : 0;
+    const anchorY = this._refY - takeoffOffset;
 
     // Neigung der ganzen Kamera (Gefälle bzw. Flugbahn), geglättet. Kamera und
     // Blickpunkt drehen zusammen um den Fahrer → er bleibt an derselben
@@ -228,7 +240,7 @@ export class ChaseCamera {
     // Kamera: hinter und über dem Fahrer, mit der Neigung gedreht
     const back = -dist * cT - height * sT;   // entlang der Fahrtrichtung (negativ = hinten)
     const up = -dist * sT + height * cT;
-    this._desired.set(player.pos.x + camDir.x * back + sideX, this._refY + up, player.pos.z + camDir.z * back + sideZ);
+    this._desired.set(player.pos.x + camDir.x * back + sideX, anchorY + up, player.pos.z + camDir.z * back + sideZ);
     // Nie unter den Schnee (weich ausweichen)
     const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
     this._lift = damp(this._lift || 0, Math.max(0, ground - this._desired.y), 8, dt);
@@ -239,7 +251,7 @@ export class ChaseCamera {
     const lookY = 0.45 + (0.5 - angleSetting) * 0.5;
     const lf = ahead * cT - lookY * sT;
     const lu = ahead * sT + lookY * cT;
-    this._lookTarget.set(player.pos.x + this.dir.x * lf + sideX, this._refY + lu * (1 - orb) + 0.9 * orb, player.pos.z + this.dir.z * lf + sideZ);
+    this._lookTarget.set(player.pos.x + this.dir.x * lf + sideX, anchorY + lu * (1 - orb) + 0.9 * orb, player.pos.z + this.dir.z * lf + sideZ);
 
     // Kamera sitzt direkt auf dem Ziel (alles oben ist schon geglättet)
     this.pos.copy(this._desired);

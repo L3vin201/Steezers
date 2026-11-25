@@ -3036,6 +3036,13 @@ export class Player {
     this._visYawVel = 0;
     this._landingTurn = false;
     this._visPitchVel = 0;
+    this._pitchLift = 0;
+    this._skiLift = 0;
+    this._tuckPose = 0;
+    this._rideLoad = 0;
+    this._abs = 0;
+    this._absV = 0;
+    this._landWob = 0;
     this.landSquash = 0;
     this.braking = 0;
     this._landSkid = 0;
@@ -3989,7 +3996,7 @@ export class Player {
     this.landSquash = Math.min(1, 0.3 + impact * 0.09);
     // Abfedern mit dem ganzen Körper (Wunsch des Besitzers): Feder bekommt einen Stoss nach unten
     // je härter, desto tiefer (auch kleine Pops federn sichtbar)
-    this._absV = (this._absV || 0) + Math.min(10, 2.2 + impact * 0.75);
+    this._absV = (this._absV || 0) + Math.min(8, 1.6 + impact * 0.6);
     this._landAge = 0;   // Haltung nach der Landung weich übernehmen (kein Einrasten)
     // Beine schlucken den Aufprall: Feder bekommt einen Stoss (tief rein,
     // weich wieder raus), Arme gehen kurz mit nach unten-vorne
@@ -4758,12 +4765,12 @@ export class Player {
       q.multiply(this._q2.setFromAxisAngle(AXIS_Z, this._visLean * (rig.isBoard ? BOARD_LEAN : SKI_LEAN_VIS)));
       const feet = this._tmp2.set(0, -PIVOT_Y, 0).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(feet);
-      // Nach einer schiefen Landung (Nase/Ende zuerst): um das aufliegende
-      // Skiende kippen statt um die Hüfte – sonst bohrt sich der Ski in den Schnee
-      const vp = Math.abs(this.visPitch);
-      if (vp > 0.005 && !leanAir) rig.pivot.position.addScaledVector(this._smoothUp, PIVOT_Y * (1 - Math.cos(vp)) + 0.88 * Math.sin(vp));
-
     }
+    // Der Kontakt der Ski mit dem Gelände begrenzt die nötige Anhebung.
+    // Die zusätzliche Bewegung der Hüfte baut sich auch beim Aufsetzen weich auf.
+    const pitchLift = this.state === 'ground' ? Math.min(0.12, 0.4 * Math.abs(this.visPitch)) : 0;
+    this._pitchLift = onRail ? 0 : damp(this._pitchLift, pitchLift, 14, dt);
+    rig.pivot.position.addScaledVector(this._smoothUp, this._pitchLift);
     if (onRail) {
       // Press: Körper kippt über die Skispitzen (Nose) oder die Enden (Tail)
       q.multiply(this._q2.setFromAxisAngle(AXIS_X, -this.railPress * 0.24));
@@ -4789,6 +4796,9 @@ export class Player {
     }
     const railHop = this.state === 'rail' && this.railHopY > 0;
     this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
+    const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
+    this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
+    this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
     let target = basePose();
     if (this.state === 'ground' && this.poling && this.rig.isBoard) {
       // Snowboard: ohne Stöcke anschieben (snowboard.js)
@@ -4802,7 +4812,7 @@ export class Player {
         target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       }
     } else if (this.state === 'ground') {
-      const tuck = c.pitch > 0.3 && !this.butter;
+      const tuck = this._tuckPose;
       // Pop aufladen: tief in die Knie, Oberkörper nach vorne, Arme vor –
       // voll geladen leichtes Zittern in den Beinen
       const ch = ease(this.charge);
@@ -4811,28 +4821,28 @@ export class Player {
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
-      const rideCrouch = tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16;
+      const rideCrouch = lerp(0.42 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = tuck ? 0.55 : RIDE_POSE.lean + ch * 0.3;
+      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.55, tuck);
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
-      if (tuck) {
-        // Speed-Tuck im Park: kompakt, Hände vor den Knien, Stöcke unter den Armen nach hinten
-        // Hände auf den Knien: Arme nach vorne unten, Ellbogen fast gestreckt
-        target.lsx = 0.62; target.rsx = 0.62; target.lsz = -0.12; target.rsz = 0.12; target.lel = 0.28; target.rel = 0.28;
-        target.poleOff = -1.0;
-      } else if (ch > 0) {
+      if (ch > 0) {
         target.lsx = lerp(target.lsx, 0.6, ch); target.rsx = lerp(target.rsx, 0.6, ch);
         target.lsz = lerp(target.lsz, -0.25, ch); target.rsz = lerp(target.rsz, 0.25, ch);
         target.lel = lerp(target.lel, 0.7, ch); target.rel = lerp(target.rel, 0.7, ch);
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
+      // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
+      target.lsx = lerp(target.lsx, 0.62, tuck); target.rsx = lerp(target.rsx, 0.62, tuck);
+      target.lsz = lerp(target.lsz, -0.12, tuck); target.rsz = lerp(target.rsz, 0.12, tuck);
+      target.lel = lerp(target.lel, 0.28, tuck); target.rel = lerp(target.rel, 0.28, tuck);
+      target.poleOff = lerp(target.poleOff, -1, tuck);
       target.twist = -0.06 - this.braking * 0.5;
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
@@ -4856,38 +4866,40 @@ export class Player {
       }
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
-      if (!tuck && Math.abs(this.lean) > 0.08) {
-        const l = THREE.MathUtils.clamp(this.lean / 0.5, -1, 1) * (this.switch ? -1 : 1);
-        target.lsx = RIDE_POSE.sx - 0.12 + Math.max(0, l) * 0.25;  target.lsz = -RIDE_POSE.sz - Math.max(0, -l) * 0.25;
-        target.rsx = RIDE_POSE.sx - 0.07 + Math.max(0, -l) * 0.25;  target.rsz = RIDE_POSE.sz + Math.max(0, l) * 0.25;
-        target.twist += l * 0.12;
-      }
+      const l = THREE.MathUtils.clamp(this._visLean / 0.5, -1, 1);
+      const carvePose = THREE.MathUtils.smoothstep(Math.abs(this._visLean), 0.025, 0.23) * (1 - tuck);
+      target.lsx = lerp(target.lsx, RIDE_POSE.sx - 0.12 + Math.max(0, l) * 0.25, carvePose);
+      target.rsx = lerp(target.rsx, RIDE_POSE.sx - 0.07 + Math.max(0, -l) * 0.25, carvePose);
+      target.lsz -= Math.max(0, -l) * 0.25 * carvePose;
+      target.rsz += Math.max(0, l) * 0.25 * carvePose;
+      target.twist += l * 0.12 * carvePose;
       // Landung: Skispitzen werden kurz in den Schnee gedrückt (links/rechts leicht verschieden)
       if (sq > 0.03) {
         target.skiPL -= sq * 0.1; target.skiPR -= sq * 0.07;
         target.footL += sq * 0.04; target.footR -= sq * 0.03;
       }
       // Landung abfedern: Oberkörper geht mit nach vorne, Hände vor den Körper
-      if (sq > 0.05 && !tuck) {
-        target.lean += sq * 0.35;
-        target.lsx = lerp(target.lsx, 0.55, sq); target.rsx = lerp(target.rsx, 0.55, sq);
-        target.lsz = lerp(target.lsz, -0.55, sq * 0.6); target.rsz = lerp(target.rsz, 0.55, sq * 0.6);
+      if (sq > 0.05) {
+        const balance = sq * (1 - tuck);
+        target.lean += balance * 0.35;
+        target.lsx = lerp(target.lsx, 0.55, balance); target.rsx = lerp(target.rsx, 0.55, balance);
+        target.lsz = lerp(target.lsz, -0.55, balance * 0.6); target.rsz = lerp(target.rsz, 0.55, balance * 0.6);
       }
       // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
       // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
       // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
       // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
       if (this.switch && !this.rig.isBoard) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 0.9, this.landSquash);
-        target.lean = 0.08 + (tuck ? 0.06 : 0) + ch * 0.45;
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + tuck * 0.1, ch * 0.9, this.landSquash);
+        target.lean = 0.08 + tuck * 0.06 + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
       }
       // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
       // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
       if (this.rig.isBoard) {
-        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + (tuck ? 0.1 : 0), ch * 0.9, this.landSquash);
-        target.lean = 0.14 + (tuck ? 0.08 : 0) + ch * 0.45;
+        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + tuck * 0.1, ch * 0.9, this.landSquash);
+        target.lean = 0.14 + tuck * 0.08 + ch * 0.45;
       }
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
@@ -4909,7 +4921,7 @@ export class Player {
       }
       // --- Körper-Dynamik: der Körper reagiert auf die Kräfte, statt eine
       // feste Pose zu halten
-      const leanL = this.lean * (this.switch ? -1 : 1);
+      const leanL = this._visLean;
       // Angulation: Beine und Ski legen sich in die Kurve, Hüfte geht nach
       // innen, Oberkörper und Kopf bleiben ruhiger (nicht wie ein Brett)
       // halber Abstand der Füsse (Hüftbreite + Spreizung)
@@ -4919,7 +4931,7 @@ export class Player {
       target.roll = -leanL * 0.2;
       target.headRoll = -leanL * 0.32;
       // Einfedern in Mulden/Kicker-Radius, Strecken über Kuppen
-      const load = THREE.MathUtils.clamp((this._load || 0) / TUNING.gravity, -0.6, 1.6);
+      const load = THREE.MathUtils.clamp(this._rideLoad / TUNING.gravity, -0.6, 1.6);
       target.crouch += load * (load > 0 ? 0.2 : 0.16);   // Freestyle: weniger tief einfedern
       target.lean += load * 0.08;
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
@@ -4972,7 +4984,8 @@ export class Player {
       if (this._landWob > 0) {
         this._landWobT += dt;
         const lt = this._landWobT;
-        const e = this._landWob * Math.exp(-lt * 3.2);
+        const decay = this._landWob * Math.exp(-lt * 3.2);
+        const e = decay * THREE.MathUtils.smoothstep(lt, 0, 0.14);
         const sd = this._landWobSide || 1;
         target.lsz -= e * 0.55; target.rsz += e * 0.55;
         target.lsx += (0.25 + Math.sin(lt * 8.5) * 0.45) * e;
@@ -4982,7 +4995,7 @@ export class Player {
         target.legDiff += Math.sin(lt * 7 + 0.6) * e * 0.05 * sd;
         target.lean += Math.sin(lt * 5.5 + 1) * e * 0.14;
         target.twist += Math.sin(lt * 6.2) * e * 0.2 * sd;
-        if (e < 0.01) this._landWob = 0;
+        if (decay < 0.01) this._landWob = 0;
       }
       // Langsam/stehend: lockeres Atmen statt starrer Pose
       if (this.speed < 1.5 && !this.poling) {
@@ -5400,7 +5413,7 @@ export class Player {
       }
       // sofort hoch, langsam wieder runter (kein Zittern)
       this._skiLift = need > (this._skiLift || 0) ? need : damp(this._skiLift || 0, Math.max(0, need), 10, dt);
-    } else this._skiLift = 0;
+    } else this._skiLift = this.state === 'air' ? damp(this._skiLift, 0, 18, dt) : 0;
     if (this._skiLift > 0.001) {
       rig.root.position.y += this._skiLift;
       updateJoints(rig);
