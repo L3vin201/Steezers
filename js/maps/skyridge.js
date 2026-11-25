@@ -53,14 +53,16 @@ const RUN_IN = 24;         // freier Anlauf vor den ersten Auffahrten
 const FINISH = 604;
 // Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
 // Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
-// steilen Hang (= Landung). Oberkante der Kugel 1 m unter der Kante.
-const BALL = { lip: 48 + RUN_IN, at: 20, r: 4.5, below: 1 };
+// steilen Hang (= Landung). Die Kugel steht nah genug an der Lip für den
+// Durchflug, bevor die Skier wieder auf Höhe der Kugel fallen.
+const BALL = { lip: 48 + RUN_IN, at: 15, r: 4.5, below: 1.5 };
 const END = FINISH + 60;
 // Platz für längere Rampen, Landungen und Tempoaufbau zwischen den Kickern.
 const JUMPS = [216, 356, 496];
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, 0.42], [14 + RUN_IN, 0.42], [22 + RUN_IN, 0.22], [100 + RUN_IN, 0.22], [130 + RUN_IN, 0.3], [FINISH - 30, 0.3], [FINISH, 0.08]];
+const SLOPES = [[0, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
+  [JUMPS[0], 0.36], [FINISH - 30, 0.36], [FINISH, 0.08]];
 
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
 // Zwischen zwei Punkten linear: kurze Abschnitte = scharfe Absätze.
@@ -250,7 +252,7 @@ export const skyridge = {
     tube('t2', '05', 'Down Tube', 49 + RUN_IN, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
     tube('t3', '06', 'Ledge Tube', 65 + RUN_IN, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
     // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
-    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, { noHill: true, rampOnly: true }),
+    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, { noHill: true, rampOnly: true, approachSlope: 0.48 }),
     // Jumpline: 3 gleich grosse Kicker in der Mitte (Absprung, Tisch, Landung)
     ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'MEGA', lip, 0)),
   ],

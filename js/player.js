@@ -44,7 +44,7 @@ export const TUNING = {
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
   edgeGrip: 11,         // max. Querbeschleunigung, die die Kante hält (m/s²)
-  carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
+  carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
@@ -3022,6 +3022,9 @@ export class Player {
     this._visPitchVel = 0;
     this.landSquash = 0;
     this.braking = 0;
+    this._landSkid = 0;
+    this._landAge = 9;
+    this._steerS = 0;
     this.poling = false;
     this.poleT = 0;
     this.crashT = 0;
@@ -3324,7 +3327,9 @@ export class Player {
     // Weich ein- und auslenken (Tastatur ist sonst nur 0 oder 1): die Kurve
     // baut sich in ~0.1 s auf und klingt genauso weich wieder ab
     const sIn = Math.abs(c.steer) > Math.abs(this._steerS || 0) || Math.sign(c.steer) !== Math.sign(this._steerS || 0);
-    this._steerS = damp(this._steerS || 0, c.steer, sIn ? 9 : 10, dt);
+    const cleanTouchdown = this._landAge < 0.2 && this._landSkid <= 0;
+    const steerResponse = cleanTouchdown ? 13 : 9;
+    this._steerS = damp(this._steerS || 0, c.steer, sIn ? steerResponse : 10, dt);
     if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
     // Butter (Shift/LB): Ski drehen auf Spitze oder Ende über den Schnee,
     // Fahrtrichtung bleibt – dafür kein Carven (A/D dreht den Butter)
@@ -3375,9 +3380,10 @@ export class Player {
       this._landSkid -= dt;
       this.skid = Math.max(this.skid, Math.min(1, this._landSkid * 2.5));
     }
-    if (Math.abs(vl) > 0.3) {
-      const loss = T.skidFriction * g * dt * Math.min(1, Math.abs(vl) / 2);
-      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.4);
+    const slip = THREE.MathUtils.smoothstep(Math.abs(vl), 0.3, 2.5);
+    if (slip > 0) {
+      const loss = T.skidFriction * g * n.y * dt * slip;
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.65);
       vl -= Math.sign(vl) * Math.min(Math.abs(vl), loss);
     }
 
@@ -3421,9 +3427,10 @@ export class Player {
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
     // --- Bremsen: Ski quer stellen
-    this.braking = damp(this.braking, pitchG < -0.3 ? 1 : 0, 10, dt);
-    if (pitchG < -0.3) {
-      const b = T.brakeDecel * -pitchG * dt;
+    const brakePressure = THREE.MathUtils.smoothstep(-pitchG, 0.3, 1);
+    this.braking = damp(this.braking, brakePressure, brakePressure > this.braking ? 10 : 16, dt);
+    if (this.braking > 0.001) {
+      const b = T.brakeDecel * this.braking * n.y * dt;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
@@ -4037,6 +4044,7 @@ export class Player {
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
+    this._landSkid = 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
@@ -4871,8 +4879,9 @@ export class Player {
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
-      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 0.9, this.landSquash);
       const sq = this.landSquash;
+      const rideCrouch = tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16;
+      target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
