@@ -50,9 +50,10 @@ function valueNoise(seed) {
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
 const FINISH = 420;
-// Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), am unteren Ende
-// zwischen den Erhöhungen; die Kugel liegt dahinter im steilen Hang (= Landung)
-const BALL = { lip: 82, at: 11, r: 6, sink: 0.5 };   // Kugel: Radius 6 m, 11 m hinter der Kante
+// Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
+// Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
+// steilen Hang (= Landung). Oberkante der Kugel 1 m unter der Kante.
+const BALL = { lip: 48, at: 20, r: 4.5, below: 1 };
 const END = 480;
 
 // Gefälle je Abschnitt [d, m/m]
@@ -157,7 +158,7 @@ function cloudTexture() {
   return tex;
 }
 
-function buildDecor({ heightAt, centerX, mats, rampGeometry, FEATURE_SNOW }) {
+function buildDecor({ heightAt, baseHeight, centerX, LINE, mats, rampGeometry, FEATURE_SNOW }) {
   const group = new THREE.Group();
   // Erhöhungen als scharf gekantete Schnee-Körper (das Gelände-Raster ist für
   // so scharfe Kanten zu grob; die Physik nimmt die gleiche Form aus height())
@@ -175,12 +176,15 @@ function buildDecor({ heightAt, centerX, mats, rampGeometry, FEATURE_SNOW }) {
     m.receiveShadow = true;
     group.add(m);
   }
-  // Riesige Chrom-Kugel hinter dem Absprung, im Hang (spiegelt Himmel und Grat).
-  // Fest: wer zu kurz springt, landet auf der Kugel (Raycast wie Kicker-Rampen)
+  // Riesige Chrom-Kugel hinter dem Absprung auf einem einbeinigen Ständer
+  // (spiegelt Himmel und Grat). Fest: wer zu kurz springt, landet auf der Kugel
   {
+    const k = LINE.features.find((f) => f.id === 'k1');
+    const yLip = baseHeight(BALL.lip) + k.height;
     const d = BALL.lip + BALL.at;
     const x = centerX(d);
-    const yc = heightAt(x, d) - BALL.sink;
+    const yc = yLip - BALL.below - BALL.r;
+    const ground = heightAt(x, d);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 64, 40), new THREE.MeshStandardMaterial({
       color: 0xe8edf2, metalness: 1, roughness: 0.06, envMapIntensity: 1.2,
     }));
@@ -190,6 +194,17 @@ function buildDecor({ heightAt, centerX, mats, rampGeometry, FEATURE_SNOW }) {
     ball.updateMatrixWorld(true);
     group.add(ball);
     (group.userData.colliders ||= []).push(ball);
+    // Ständer: ein dickes Stahlrohr mit Fussplatte, oben ein Teller unter der Kugel
+    const steel = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.45, metalness: 0.7 });
+    const top = yc - BALL.r * 0.92;
+    const len = top - ground + 0.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, len, 20), steel);
+    pole.position.set(x, ground - 0.5 + len / 2, -d);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.4, 0.5, 24), steel);
+    cup.position.set(x, top - 0.1, -d);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.3, 24), steel);
+    foot.position.set(x, ground + 0.05, -d);
+    for (const m of [pole, cup, foot]) { m.castShadow = true; m.receiveShadow = true; group.add(m); }
   }
   // Wolkenmeer unter dem Grat (flach, weit)
   const y = heightAt(centerX(FINISH), FINISH) - 70;
@@ -231,7 +246,7 @@ export const skyridge = {
     tube('t1', '04', 'Deck Tube', 31, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
     tube('t2', '05', 'Down Tube', 49, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
     tube('t3', '06', 'Ledge Tube', 65, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
-    // Mitte zwischen den Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel
+    // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
     kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { noHill: true }),
   ],
 };
