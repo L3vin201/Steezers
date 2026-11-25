@@ -50,6 +50,9 @@ class Lodge {
     this.wrap.hidden = !where;
     this.wrap.classList.toggle('in-game', where === 'game');
     this.wrap.classList.toggle('in-pause', where === 'pause');
+    // Fahren und Home: gleiches «Funkgerät» (Player + Lasche, wächst nach oben)
+    this.wrap.classList.toggle('is-device', where === 'game' || where === 'home');
+    this.wrap.classList.toggle('in-home', where === 'home');
   }
 
   toggle() { if (this.isOpen) this.close(); else this.open(); }
@@ -60,6 +63,7 @@ class Lodge {
     if (fv && fv.isOpen) fv.close();
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'lodge' }));
     this.el.hidden = false;
+    this.wrap.classList.add('is-open');   // beim Fahren: Funkgerät klappt auf
     this.el.classList.remove('is-in');
     void this.el.offsetWidth;
     this.el.classList.add('is-in');
@@ -82,6 +86,7 @@ class Lodge {
     const a = document.activeElement;
     if (a && this.el.contains(a)) a.blur();
     this.el.hidden = true;
+    this.wrap.classList.remove('is-open');
     this.btn.setAttribute('aria-expanded', 'false');
   }
 
