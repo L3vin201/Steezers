@@ -57,13 +57,13 @@ export const TUNING = {
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
   popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
   groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (weniger hoch als früher, aber fast ein 360)
-  popSpinMax: 6.6,      // maximales Drehtempo bei voll geladenem Pop (rad/s)
+  popSpinMax: 9.2,      // maximales Drehtempo bei voll geladenem Pop (rad/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 5.6,         // rad/s (~320°/s) bei gehaltener Taste
+  spinMax: 8.2,         // rad/s (~470°/s) bei gehaltener Taste
   spinAccel: 8,         // sanfter Drehimpuls beim Antippen (rad/s²)
-  spinHeldAccel: 20,    // Beschleunigung bei durchgehend gehaltener Taste
+  spinHeldAccel: 30,    // Beschleunigung bei durchgehend gehaltener Taste
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
   stopAccel: 30,        // Bremsweg-Schätzung für die Begrenzung des Pop-Boosts
@@ -3806,12 +3806,13 @@ export class Player {
       this.spinVel = approach(this.spinVel, 0, T.openUp * 1.3 * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     } else if (steerIn !== 0) {
       const cap = this._spinCap || T.spinMax;
-      const held = THREE.MathUtils.smoothstep(this._spinHold, 0.12, 0.38);
+      const held = THREE.MathUtils.smoothstep(this._spinHold, 0.12, 0.30);
       const accel = lerp(T.spinAccel, T.spinHeldAccel, held);
       const max = cap * (cork ? 0.85 : 1);
       this.spinVel = approach(this.spinVel, -steerIn * max, accel * dt);
     } else {
-      this.spinVel = approach(this.spinVel, 0, T.spinStop * dt);
+      const fast = THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 2, 6);
+      this.spinVel = approach(this.spinVel, 0, T.spinStop * (1 + 0.65 * fast) * dt);
     }
     this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
     this._spinVelPrev = this.spinVel;
@@ -5249,14 +5250,13 @@ export class Player {
         target.crouch -= Math.max(0, rise) * 0.1 * k;
         target.lsx += Math.max(0, rise) * 0.03 * k; target.rsx += Math.max(0, rise) * 0.03 * k;
         target.lsz -= Math.max(0, -rise) * 0.05 * k; target.rsz += Math.max(0, -rise) * 0.05 * k;
-        // Ski arbeiten einzeln, aber ruhig: Spitzen, Füsse vor/zurück, leichtes Spreizen
+        // Ski arbeiten einzeln in der Höhe und vor/zurück. Ein breiterer Stand
+        // hält sowohl Spitzen als auch Enden auseinander.
         target.skiPL += (wobble(t, sd, 0.7) * 0.05 + rise * 0.05) * k;
         target.skiPR += (wobble(t, sd + 4.7, 0.7) * 0.05 + rise * 0.05) * k;
         const sc = wobble(t, sd + 9.1, 0.6) * 0.04 * k;
         target.footL += sc; target.footR -= sc;
-        // Negative Ski-Yaw-Werte öffnen die Spitzen links und rechts.
-        target.skiYL -= (0.055 + wobble(t, sd + 12.6, 0.6) * 0.014) * k;
-        target.skiYR -= (0.055 + wobble(t, sd + 15.2, 0.6) * 0.014) * k;
+        if (!this.grab && !this.rig.isBoard) target.stance += 0.035 * k;
         target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
         target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
         // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
@@ -5924,13 +5924,10 @@ export class Player {
    * federn minimal nach (Arme schwingen mit, Landungen federn ab).
    */
   _blendPose(target, dt, rate) {
-    // Pop: die Ski gehen kurz auseinander (breiterer Stand, Spitzen leicht aussen),
-    // in der Luft kommen sie wieder zusammen
+    // Pop: den Stand kurz verbreitern, ohne Spitzen oder Enden zusammenzudrehen.
     if (this._popSpread > 0.01) {
       const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
       target.stance = (target.stance || 0) + 0.09 * k;
-      target.skiYL = (target.skiYL || 0) - 0.055 * k;
-      target.skiYR = (target.skiYR || 0) - 0.055 * k;
       this._popSpread *= Math.exp(-dt * 2.6);
     } else this._popSpread = 0;
     const p = this._pose;
