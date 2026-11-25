@@ -57,25 +57,21 @@ export const TUNING = {
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
   popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
   groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (weniger hoch als früher, aber fast ein 360)
-  popSpinMax: 8.4,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
+  popSpinMax: 6.6,      // maximales Drehtempo bei voll geladenem Pop (rad/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 7.3,         // rad/s (~420°/s) solange A/D gehalten wird (echte Freeskier: 360–450°/s)
-  spinAccel: 24,        // wie schnell die Drehung anläuft (vorher 34: ein kurzer Tipp gab fast eine halbe Drehung)
+  spinMax: 5.6,         // rad/s (~320°/s) bei gehaltener Taste
+  spinAccel: 8,         // sanfter Drehimpuls beim Antippen (rad/s²)
+  spinHeldAccel: 20,    // Beschleunigung bei durchgehend gehaltener Taste
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
-  stopAccel: 30,        // nur noch für die Pop-Begrenzung (genau auf 360 / 180 stoppen)
-  spinAssist: 0.35,     // Landehilfe Spin: max. Nachdrehen kurz vor der Landung (rad/s) – nur ein Hauch
-  spinAssistRange: THREE.MathUtils.degToRad(20),
+  stopAccel: 30,        // Bremsweg-Schätzung für die Begrenzung des Pop-Boosts
   spinStop: 34,         // Loslassen: so stark bremst das Öffnen der Arme den Spin (rad/s²)
-  spinStopMin: 22,      // … höchstens so weich (sonst dreht er zu lange weiter)
-  spinStopMax: 60,      // … höchstens so hart (sonst wirkt es wie Einrasten)
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
   openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
-  snapBack: 0.35,       // knapp überdreht (< 35 % eines Schritts) → zurück statt weiter
   airDrag: 0.0020,      // weniger Bremsen in der Luft
   airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
   hangTime: 0.26,       // so viel weniger Schwerkraft genau am höchsten Punkt
@@ -90,7 +86,7 @@ export const TUNING = {
   hardImpact: 20,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
-  pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
+  pisteAssist: 0.035,   // höchstens ~2°/s Randhilfe ohne Lenkung
   crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
   railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
@@ -2634,7 +2630,7 @@ export function applyOutfit(rig, o) {
 // (+ = Knie nach aussen), yaw/roll/pitch = Lage des Ski (Spitze aussen, Kante, Spitze hoch)
 const LEG_KEYS = ['hip', 'knee', 'abd', 'rot', 'yaw', 'rollS', 'pitch'];
 // Jeder Ski einzeln (zusätzlich, ohne Grab): skiP = Spitze hoch (+) / runter,
-// skiR = Kante, skiY = Spitze aussen, foot = Fuss vor (+) / zurück (Schere)
+// skiR = Kante, skiY = Spitze aussen (negativ), foot = Fuss vor (+) / zurück (Schere)
 const SKI_KEYS = ['skiP', 'skiR', 'skiY', 'foot'];
 const SKI_POSE_KEYS = [...SKI_KEYS.map((k) => k + 'L'), ...SKI_KEYS.map((k) => k + 'R')];
 const SKI_MOVE = 1.6;   // Stärke der Einzelbewegungen der Ski auf Rails/Tubes
@@ -2870,7 +2866,7 @@ export function applyPose(rig, p) {
     const qs = leg.qSki || (leg.qSki = new THREE.Quaternion());
     qs.setFromEuler(_eSki.set(
       p.skiPitch + (dl > 0 ? p['pitch' + key] * dl : 0) + (p['skiP' + key] || 0),     // − = Enden hoch (Tail Grab)
-      side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0) + side * (p['skiY' + key] || 0),   // + yaw = Spitze aussen
+      side * (p.skiSplay - 0.36 * cr) - side * (dl > 0 ? p['yaw' + key] * dl : 0) + side * (p['skiY' + key] || 0),   // im Beinraum zeigt der Ski nach -Z
       p.edge + side * 0.12 * cr + side * (dl > 0 ? p['rollS' + key] * dl : 0) + (p['skiR' + key] || 0),              // Aufkanten
     ));
     setAnkle(leg);
@@ -3615,8 +3611,6 @@ export class Player {
     this._tmp.copy(n).lerp(UP, 0.2).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
-    // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
-    if (this._prevSteer) this._windup = 1;
     this._lastPopCharge = this.charge;
     this.events.push({ type: 'pop', charge: this.charge });
     this._popExt = 0.4 + this.charge * 0.6; // Beine explosiv strecken (Darstellung)
@@ -3640,7 +3634,8 @@ export class Player {
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
-    this._spinGoal = 0;
+    this._spinInput = 0;
+    this._spinHold = 0;
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     this._spinCap = T.spinMax; // Pops vom Boden / von der Rail: höher (_popSpin)
@@ -3649,8 +3644,6 @@ export class Player {
     this._flipDir = 0;
     this._spinAccS = 0;
     this._spinVelPrev = 0;
-    // Sprung von einem Kicker (Rampe oder Kante)? → Spin-Landehilfe
-    this._kickAir = LINE.features.some((f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3);
     this._airBrakeK = 1;
     // Kicker, von dem man abspringt (gleiche Spur) – für die Luftbremse
     const cx = this.park.centerX(this.d);
@@ -3772,8 +3765,7 @@ export class Player {
       }
     }
 
-    // Direkte Steuerung: Taste halten = drehen, loslassen = Drehung stoppt
-    // auf der nächsten sauberen Stellung (Spin: 180er-Schritte, Flip: aufrecht).
+    // Beim Loslassen klingt der Spin am erreichten Winkel ab.
     // W aus der Hocke vor der Kante zählt erst nach Loslassen.
     if (this._steerLock && c.steer === 0) this._steerLock = false;
     if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
@@ -3804,8 +3796,9 @@ export class Player {
     // 1 Flip auf ~540° Drehung (grosse Kicker: 720 und mehr)
     const cork = steerIn !== 0 && pitchIn !== 0;
     this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
-    // Wind-up klingt in ~0.5 s ab (gilt für Kicker und Rails)
-    this._windup = Math.max(0, (this._windup || 0) - dt * 2);
+    // Antippen und Richtungswechsel beginnen jeweils mit wenig Drehimpuls.
+    this._spinHold = steerIn && steerIn === this._spinInput ? this._spinHold + dt : 0;
+    this._spinInput = steerIn;
     // Drehrichtung ist nach dem Anlaufen fest (Drehimpuls): Gegenlenken bremst
     // nur ab, aus einem Spin nach links wird in der Luft kein Spin nach rechts
     const spinAgainst = steerIn !== 0 && this._spinDir && -Math.sign(steerIn) !== this._spinDir;
@@ -3813,41 +3806,12 @@ export class Player {
       this.spinVel = approach(this.spinVel, 0, T.openUp * 1.3 * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
     } else if (steerIn !== 0) {
       const cap = this._spinCap || T.spinMax;
-      // Pops (kurze Flugzeit): Drehung läuft schneller an
-      const boost = cap > T.spinMax ? (cap / T.spinMax) * 1.3 : 1;
-      const max = cap * (1 + 0.2 * this._windup) * (cork ? 0.85 : 1);
-      this.spinVel = approach(this.spinVel, -steerIn * max, T.spinAccel * boost * (1 + this._windup) * dt);
-      this._spinGoal = null;
-    } else if (this._spinGoal != null) {
-      // Pop-Begrenzung: genau auf der erlaubten Stellung stoppen
-      const cap = this._spinCap || T.spinMax;
-      const want = THREE.MathUtils.clamp((this._spinGoal - this.spin) * 8, -cap, cap);
-      this.spinVel = approach(this.spinVel, want, T.stopAccel * (cap / T.spinMax) * dt);
-    } else if (this.airTime > 0.06) {
-      // Losgelassen: Arme öffnen bremst den Spin gleichmässig ab (kein
-      // Weiterdrehen mit vollem Tempo, kein Einrasten). Liegt eine saubere
-      // Stellung nahe dort, wo er von selbst stoppen würde, wird die Bremsung
-      // so angepasst, dass er genau dort zum Stehen kommt – sonst bleibt er
-      // einfach stehen, wo er ist (schief gelandet = kurz rutschen).
-      const v = this.spinVel;
-      const dir = Math.sign(v);
-      let acc = T.spinStop;
-      if (dir !== 0) {
-        const natural = this.spin + dir * (v * v) / (2 * T.spinStop);
-        const goal = Math.round(natural / Math.PI) * Math.PI;
-        const dist = (goal - this.spin) * dir;
-        if (dist > 0.02) {
-          const need = (v * v) / (2 * dist);
-          if (need >= T.spinStopMin && need <= T.spinStopMax) acc = need;
-        }
-        this.spinVel = approach(v, 0, acc * dt);
-      } else {
-        // steht fast: nur ganz sanft in eine nahe saubere Stellung gleiten
-        const off = Math.round(this.spin / Math.PI) * Math.PI - this.spin;
-        if (Math.abs(off) < 0.3) this.spinVel = THREE.MathUtils.clamp(off * 2, -0.5, 0.5);
-      }
+      const held = THREE.MathUtils.smoothstep(this._spinHold, 0.12, 0.38);
+      const accel = lerp(T.spinAccel, T.spinHeldAccel, held);
+      const max = cap * (cork ? 0.85 : 1);
+      this.spinVel = approach(this.spinVel, -steerIn * max, accel * dt);
     } else {
-      this.spinVel = approach(this.spinVel, 0, T.openUp * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
+      this.spinVel = approach(this.spinVel, 0, T.spinStop * dt);
     }
     this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
     this._spinVelPrev = this.spinVel;
@@ -3882,28 +3846,13 @@ export class Player {
     if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
     if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
 
-    // Landehilfe kurz vor dem Aufsetzen (fallend, nahe am Boden, Taste los):
-    // Flips immer, Spins nur bei Kicker-Sprüngen – zieht sanft in die nächste
-    // saubere Stellung, wenn man schon nahe dran ist (kein Einrasten aus der Ferne)
-    if (this.vel.y < 0) {
+    // Landehilfe kurz vor dem Aufsetzen nur um die Querachse (Flip).
+    if (pitchIn === 0 && this.vel.y < 0) {
       const agl = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z);
-      if (agl < 2.4) {
-        if (pitchIn === 0) {
-          const off = Math.round(this.flip / TAU) * TAU - this.flip;
-          if (Math.abs(off) < T.flipAssistRange) {
-            this.flip += THREE.MathUtils.clamp(off, -T.flipAssist * dt, T.flipAssist * dt);
-            this.flipVel *= Math.exp(-2 * dt);
-          }
-        }
-        if (steerIn === 0 && this._spinGoal == null) {
-          const off = Math.round(this.spin / Math.PI) * Math.PI - this.spin;
-          // auf Kickern stärker, sonst (Pop, Hügel, Rail-Absprung) etwas schwächer
-          const range = this._kickAir ? T.spinAssistRange : T.spinAssistRange * 0.75;
-          if (Math.abs(off) < range) {
-            // nur sanft nachschieben, Schwung nicht abwürgen (sonst wirkt es eingerastet)
-            this.spin += THREE.MathUtils.clamp(off, -T.spinAssist * dt, T.spinAssist * dt);
-          }
-        }
+      const off = Math.round(this.flip / TAU) * TAU - this.flip;
+      if (agl < 2.4 && Math.abs(off) < T.flipAssistRange) {
+        this.flip += THREE.MathUtils.clamp(off, -T.flipAssist * dt, T.flipAssist * dt);
+        this.flipVel *= Math.exp(-2 * dt);
       }
     }
 
@@ -4616,12 +4565,9 @@ export class Player {
     this._lastRail = r;
     this._lastChain = chain;
     this._takeoff(true);
-    // In der Luft geht es von der Rail-Stellung aus weiter: aus dem Boardslide
-    // dreht man ohne Eingabe 90° zurück nach vorne (90 Out), mit A/D z. B. 270 Out
+    // Die Rail-Stellung bleibt bis zur eigenen Lenkeingabe erhalten.
     this.spin = orient;
     this._spinStart = orient;
-    // kein automatisches Zurückdrehen: aus dem Boardslide selbst rausdrehen (A/D)
-    this._spinGoal = null;
     this.spinVel = 0;
   }
 
@@ -5308,13 +5254,14 @@ export class Player {
         target.skiPR += (wobble(t, sd + 4.7, 0.7) * 0.05 + rise * 0.05) * k;
         const sc = wobble(t, sd + 9.1, 0.6) * 0.04 * k;
         target.footL += sc; target.footR -= sc;
-        target.skiYL += (0.03 + wobble(t, sd + 12.6, 0.6) * 0.03) * k;
-        target.skiYR += (0.03 + wobble(t, sd + 15.2, 0.6) * 0.03) * k;
+        // Negative Ski-Yaw-Werte öffnen die Spitzen links und rechts.
+        target.skiYL -= (0.055 + wobble(t, sd + 12.6, 0.6) * 0.014) * k;
+        target.skiYR -= (0.055 + wobble(t, sd + 15.2, 0.6) * 0.014) * k;
         target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
         target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
         // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
         const sv = THREE.MathUtils.clamp(this.spinVel, -8, 8);
-        const lag = THREE.MathUtils.clamp(-sv * 0.018, -0.14, 0.14);
+        const lag = THREE.MathUtils.clamp(-sv * 0.007, -0.035, 0.035) * k;
         target.skiYL -= lag; target.skiYR += lag;
         target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.012, -0.08, 0.08);
         target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.003, -0.02, 0.02);
@@ -5982,8 +5929,8 @@ export class Player {
     if (this._popSpread > 0.01) {
       const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
       target.stance = (target.stance || 0) + 0.09 * k;
-      target.skiYL = (target.skiYL || 0) + 0.1 * k;
-      target.skiYR = (target.skiYR || 0) + 0.1 * k;
+      target.skiYL = (target.skiYL || 0) - 0.055 * k;
+      target.skiYR = (target.skiYR || 0) - 0.055 * k;
       this._popSpread *= Math.exp(-dt * 2.6);
     } else this._popSpread = 0;
     const p = this._pose;
