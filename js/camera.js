@@ -97,7 +97,7 @@ export class MenuCamera {
 // bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
 // ==========================================================================
 
-const FOV_BASE = 60;     // etwas weiter: mehr Piste und Features im Bild (Kamera ist näher)
+const FOV_BASE = 56;     // Kamera ist weiter weg: etwas enger, Fahrer nicht zu klein
 const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl statt mehr Abstand)
 const FOV_AIR = 9;       // in der Luft etwas weitwinkliger (sieht cooler aus, mehr Landung im Bild)
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
