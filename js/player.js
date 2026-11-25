@@ -75,6 +75,7 @@ export const TUNING = {
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
   landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
+  landSpinSpeed: 0.88,  // Tempo der Landedrehung relativ zum bisherigen Auslauf
   landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
@@ -3948,7 +3949,7 @@ export class Player {
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
-    this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / T.spinMax : 0;
+    this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / (T.spinMax * T.landSpinSpeed) : 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
@@ -4682,7 +4683,7 @@ export class Player {
     {
       if (this._landingTurn) {
         const rate = Math.min(TUNING.spinMax, 1.2 + Math.abs(this.visYaw) * 8);
-        this.visYaw = approach(this.visYaw, 0, rate * dt);
+        this.visYaw = approach(this.visYaw, 0, rate * TUNING.landSpinSpeed * dt);
         this._landingTurn = this.visYaw !== 0;
       } else {
         const w = Math.abs(this.visYaw) > 0.5 ? 7 : 9;
