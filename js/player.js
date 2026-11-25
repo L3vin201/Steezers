@@ -56,21 +56,17 @@ export const TUNING = {
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
   popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
-  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (weniger hoch als früher, aber fast ein 360)
-  popSpinMax: 9.2,      // maximales Drehtempo bei voll geladenem Pop (rad/s)
+  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: 8.2,         // rad/s (~470°/s) bei gehaltener Taste
-  spinAccel: 8,         // sanfter Drehimpuls beim Antippen (rad/s²)
-  spinHeldAccel: 30,    // Beschleunigung bei durchgehend gehaltener Taste
+  spinMax: THREE.MathUtils.degToRad(390),  // festes Drehtempo bei gehaltener Taste
+  spinAccel: 240,       // kurzer Übergang zur festen Drehgeschwindigkeit (rad/s²)
   flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
   flipAccel: 24,
-  stopAccel: 30,        // Bremsweg-Schätzung für die Begrenzung des Pop-Boosts
-  spinStop: 34,         // Loslassen: so stark bremst das Öffnen der Arme den Spin (rad/s²)
+  spinStop: 360,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
-  openUp: 18,           // Loslassen: Arme öffnen bremst den Spin (rad/s²) – kein Einrasten
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   airDrag: 0.0020,      // weniger Bremsen in der Luft
   airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
@@ -3510,13 +3506,11 @@ export class Player {
     this.sinceGround = 0;
 
     if (released) {
-      // Pop auf der Kicker-Rampe ist ein Kicker-Sprung (normale Drehung);
-      // nur auf der Piste gilt die schnelle, begrenzte Pop-Drehung
+      // Auf der Piste bekommt der Pop etwas mehr Höhe als auf einer Rampe.
       const onKicker = !!this._kickerRamp();
       this._pop(this.normal);
       if (!onKicker) this.vel.addScaledVector(this.normal, T.groundPopExtra * (this._lastPopCharge || 0));
       this._takeoff(true);
-      if (!onKicker) this._popSpin(this._lastPopCharge);
     }
   }
 
@@ -3585,20 +3579,6 @@ export class Player {
     return { x: ex - (ex * c + ez * sn), z: ez - (-ex * sn + ez * c) };
   }
 
-  /**
-   * Pop vom Boden oder von der Rail: kurze Flugzeit. Damit trotzdem Drehungen
-   * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
-   * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
-   */
-  _popSpin(charge, turns = 1, cap = null) {
-    const T = TUNING;
-    // so schnell wie nötig, nicht mehr: voller Pop gerade genug für einen 360
-    // (cap: feste Obergrenze, z. B. Pop auf der Piste – dreht sich nicht mehr so leicht)
-    this._spinCap = cap ?? T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
-    // Obergrenze der Drehung: voller Pop = 360, halber = 180 (kein 720 aus dem Stand)
-    this._spinBudget = Math.PI * (charge >= 0.75 ? 2 : 1) * turns + 0.25;
-  }
-
   _pop(n) {
     this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
     // Beim Abdruck führt das entlastete Bein der Kurve, geradeaus die Grundstellung.
@@ -3618,7 +3598,6 @@ export class Player {
   }
 
   _takeoff(popped) {
-    const T = TUNING;
     // aus einem Butter abgesprungen: die Drehung auf dem Schnee geht in den Spin über
     const butterYaw = this.butter ? this.butter.yaw : 0;
     const butterVel = this.butter ? this.butter.vel : 0;
@@ -3634,12 +3613,8 @@ export class Player {
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
-    this._spinInput = 0;
-    this._spinHold = 0;
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
-    this._spinCap = T.spinMax; // Pops vom Boden / von der Rail: höher (_popSpin)
-    this._spinBudget = Infinity;
     this._spinDir = 0;
     this._flipDir = 0;
     this._spinAccS = 0;
@@ -3769,21 +3744,6 @@ export class Player {
     // W aus der Hocke vor der Kante zählt erst nach Loslassen.
     if (this._steerLock && c.steer === 0) this._steerLock = false;
     if (this._pitchLock && c.pitch === 0) this._pitchLock = false;
-    // Pop-Sprung: nach der erlaubten Drehung wird wie beim Loslassen sauber gestoppt
-    let overBudget = false;
-    if (this._spinBudget !== Infinity && this._spinBudget != null) {
-      // rechtzeitig bremsen: Bremsweg einrechnen, damit genau auf der erlaubten Stellung gestoppt wird
-      const cap0 = this._spinCap || T.spinMax;
-      const brake = (this.spinVel * this.spinVel) / (2 * T.stopAccel * (cap0 / T.spinMax));
-      const allowed = Math.floor((this._spinBudget - 0.25) / Math.PI + 1e-6) * Math.PI;
-      overBudget = Math.abs(this.spin - (this._spinStart || 0)) + brake >= allowed - 0.05;
-    }
-    if (overBudget) {
-      // schnelle Pop-Drehung aufgebraucht: ab hier normales Drehtempo (über
-      // einen Hügel mit mehr Airtime kann man also normal weiterdrehen)
-      this._spinCap = T.spinMax;
-      this._spinBudget = Infinity;
-    }
     // In der Luft wie die Tastatur: Stick/Touch zählt als gedrückte Taste
     // (seitlich ab 1/3 Ausschlag, Flip erst ab halbem Ausschlag nach oben/unten,
     // damit ein leicht schräger Daumen keinen ungewollten Flip auslöst)
@@ -3791,29 +3751,14 @@ export class Player {
     const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
     const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
-    // Spin + Flip gleichzeitig = schräge Achse (Cork/Rodeo/Misty): beides
-    // aufeinander abgestimmt – etwas langsamer gedreht und geflippt, so passt
-    // 1 Flip auf ~540° Drehung (grosse Kicker: 720 und mehr)
+    // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
     const cork = steerIn !== 0 && pitchIn !== 0;
     this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
-    // Antippen und Richtungswechsel beginnen jeweils mit wenig Drehimpuls.
-    this._spinHold = steerIn && steerIn === this._spinInput ? this._spinHold + dt : 0;
-    this._spinInput = steerIn;
-    // Drehrichtung ist nach dem Anlaufen fest (Drehimpuls): Gegenlenken bremst
-    // nur ab, aus einem Spin nach links wird in der Luft kein Spin nach rechts
-    const spinAgainst = steerIn !== 0 && this._spinDir && -Math.sign(steerIn) !== this._spinDir;
-    if (spinAgainst) {
-      this.spinVel = approach(this.spinVel, 0, T.openUp * 1.3 * ((this._spinCap || T.spinMax) / T.spinMax) * dt);
-    } else if (steerIn !== 0) {
-      const cap = this._spinCap || T.spinMax;
-      const held = THREE.MathUtils.smoothstep(this._spinHold, 0.12, 0.30);
-      const accel = lerp(T.spinAccel, T.spinHeldAccel, held);
-      const max = cap * (cork ? 0.85 : 1);
-      this.spinVel = approach(this.spinVel, -steerIn * max, accel * dt);
-    } else {
-      const fast = THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 2, 6);
-      this.spinVel = approach(this.spinVel, 0, T.spinStop * (1 + 0.65 * fast) * dt);
-    }
+    // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
+    const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
+    const spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+    const spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    this.spinVel = approach(this.spinVel, spinTarget, spinRate * dt);
     this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
     this._spinVelPrev = this.spinVel;
     this.spin += this.spinVel * dt;
@@ -3857,7 +3802,7 @@ export class Player {
       }
     }
 
-    // Grab halten (kompakter → minimal schnellere Drehung, wie in echt)
+    // Grab halten und für die Trick-Wertung erfassen.
     if (c.grab && this.airTime > 0.05) {
       if (this.grab !== c.grab) this.grabTime = 0;
       this.grab = c.grab;
@@ -3872,7 +3817,6 @@ export class Player {
         const pair = [this.grab, this.grab2].sort().join('+');
         this.airDouble[pair] = (this.airDouble[pair] || 0) + dt;
       }
-      this.spin += this.spinVel * dt * (this.grab2 ? 0.11 : 0.08);
     } else {
       this.grab = null;
       this.grab2 = null;
