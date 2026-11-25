@@ -55,8 +55,8 @@ export const TUNING = {
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
-  popCharge: 1.7,       // zusätzlich bei voll geladen
-  groundPopExtra: 1.2,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (für einen 360)
+  popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
+  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (weniger hoch als früher, aber fast ein 360)
   popSpinMax: 8.4,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
@@ -3573,10 +3573,11 @@ export class Player {
    * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
    * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
    */
-  _popSpin(charge, turns = 1) {
+  _popSpin(charge, turns = 1, cap = null) {
     const T = TUNING;
     // so schnell wie nötig, nicht mehr: voller Pop gerade genug für einen 360
-    this._spinCap = T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
+    // (cap: feste Obergrenze, z. B. Pop auf der Piste – dreht sich nicht mehr so leicht)
+    this._spinCap = cap ?? T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
     // Obergrenze der Drehung: voller Pop = 360, halber = 180 (kein 720 aus dem Stand)
     this._spinBudget = Math.PI * (charge >= 0.75 ? 2 : 1) * turns + 0.25;
   }

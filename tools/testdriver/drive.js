@@ -408,9 +408,17 @@ const SCENES = {
   },
   // Pop auf der Piste
   ollie: {
-    start: { d: 290, speed: 10, lane: 10 },
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24 },
     seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C()]],
     shots: 'every:0.1:side',
+  },
+  // Pop auf der Piste mit voll geladen und gehaltener Drehung: wie weit dreht man?
+  ollie360: {
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24 },
+    seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C({ steer: 1 })]],
+    shots: [],
   },
 };
 
