@@ -523,15 +523,16 @@ body.has-menu-bg .ui.ui .screen--replays { background: rgba(8, 14, 30, .42) !imp
    ========================================================================== */
 .ui.ui::before {
   content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: rgba(8, 14, 30, .42); opacity: 0; transition: opacity .22s ease, background-color .22s ease;
+  background: var(--tint, rgba(8, 14, 30, .42)); opacity: var(--tint-on, 0);
+  transition: opacity .22s ease, background-color .22s ease;
 }
+@media (prefers-reduced-motion: reduce) { .ui.ui::before { transition: none; } }
 body.has-menu-bg .ui.ui:has(> .screen--sub:not([hidden]):not(.screen--pause):not(.screen--results)),
 body.has-menu-bg .ui.ui:has(> .screen--parks:not([hidden])), body.has-menu-bg .ui.ui:has(> .screen--news:not([hidden])),
 body.has-menu-bg .ui.ui:has(> .screen--boards:not([hidden])), body.has-menu-bg .ui.ui:has(> .screen--friends:not([hidden])),
 body.has-menu-bg .ui.ui:has(> .screen--party:not([hidden])), body.has-menu-bg .ui.ui:has(> .screen--builder:not([hidden])),
 body.has-menu-bg .ui.ui:has(> .screen--shop:not([hidden])), body.has-menu-bg .ui.ui:has(> .screen--replays:not([hidden])) { --tint-on: 1; }
 .ui.ui:has(> .screen--settings:not([hidden])), .ui.ui:has(> .screen--controls:not([hidden])) { --tint-on: 1; --tint: #0b0e15; }
-.ui.ui::before { opacity: var(--tint-on, 0); background: var(--tint, rgba(8, 14, 30, .42)); }
 .ui.ui.is-playing::before, .ui.ui.is-paused::before { opacity: 0; }
 /* Seiten und Leiste selbst ohne Tönung (die Ebene oben macht das) */
 body.has-menu-bg .ui.ui > .screen--sub:not(.screen--pause):not(.screen--results):not(.screen--settings):not(.screen--controls),
