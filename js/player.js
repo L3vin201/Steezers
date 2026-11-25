@@ -74,6 +74,7 @@ export const TUNING = {
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
+  landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
   landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
@@ -3011,6 +3012,7 @@ export class Player {
     this.visYaw = 0;
     this.visPitch = 0;
     this._visYawVel = 0;
+    this._landingTurn = false;
     this._visPitchVel = 0;
     this.landSquash = 0;
     this.braking = 0;
@@ -3616,6 +3618,7 @@ export class Player {
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     this._spinDir = 0;
+    this._lastSpinDir = 0;
     this._flipDir = 0;
     this._spinAccS = 0;
     this._spinVelPrev = 0;
@@ -3762,6 +3765,7 @@ export class Player {
     this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
     this._spinVelPrev = this.spinVel;
     this.spin += this.spinVel * dt;
+    this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
     if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
     // Drehung steht still → Richtung wieder frei
     if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
@@ -3880,17 +3884,16 @@ export class Player {
     const yawDiff = wrapAngle(facing - travel);
     const pitch = wrapAngle(this.flip);
     const ad = Math.abs(yawDiff);
-    // Vorwärts oder switch: was näher liegt. Schief (unter-/überdreht) ist
-    // kein Sturz mehr – man rutscht kurz und dreht sich am Boden gerade.
+    // Die Abweichung beim Kontakt bestimmt die Qualität des Airtime-Tricks.
     const switchOk = ad > Math.PI / 2;
-    const forwardOk = !switchOk;
     const offYaw0 = switchOk ? Math.PI - ad : ad;
     const pitchOk = Math.abs(pitch) < T.crashPitch;
     const impact = Math.max(0, -this.vel.dot(n));
     this._airBrakeRestore();   // Tempo nach dem Aufsetzen wieder voll
 
     const fromRail = this._spinStart != null;
-    const spinDeg = Math.abs(THREE.MathUtils.radToDeg(this.spin - (fromRail ? this._spinStart : 0)));
+    const spinDelta = this.spin - (this._spinStart ?? 0);
+    const spinDeg = Math.abs(THREE.MathUtils.radToDeg(spinDelta));
     const flipDeg = THREE.MathUtils.radToDeg(this.flip);
     // Gewertet wird nur, was gedreht wurde: deutlich unterdreht (mehr als die
     // saubere Toleranz) zählt die letzte ganz geschaffte Stellung
@@ -3924,25 +3927,32 @@ export class Player {
     // Aufprall-Toleranz mit dem schnelleren Tempo mitgezogen (~13 %)
     const sloppiness = Math.max(offYaw / T.landYaw, Math.abs(pitch) / T.landPitch, (impact - 8) / 9);
 
-    // Körper schaut nach der Landung in "facing": rückwärts = Switch
-    this.switch = switchOk;
+    // Bei schrägem Aufsetzen in der Spin-Richtung bis zur nächsten Stellung
+    // rutschen. Heading folgt weiter der Fahrt, damit Lenken sofort möglich ist.
+    const spinDir = this._lastSpinDir || Math.sign(this.spinVel || spinDelta);
+    this._landingTurn = spinDir !== 0 && offYaw > T.landSpinTolerance;
+    if (this._landingTurn) {
+      const halfTurn = spinDir > 0 ? Math.ceil(yawDiff / Math.PI) : Math.floor(yawDiff / Math.PI);
+      this.switch = halfTurn % 2 !== 0;
+      this.visYaw = yawDiff - halfTurn * Math.PI;
+    } else {
+      this.switch = switchOk;
+      this.visYaw = wrapAngle(yawDiff - (this.switch ? Math.PI : 0));
+    }
     this.heading = travel;
-    this.visYaw = wrapAngle(yawDiff - (this.switch ? Math.PI : 0));
     this.visPitch = pitch;
-    // Restschwung mitnehmen: die Ski drehen beim Aufsetzen noch etwas weiter
-    // und federn dann weich in die Fahrtrichtung (statt gerade gezogen zu werden)
-    this._visYawVel = this.spinVel * 0.55;
+    this._visYawVel = 0;
     this._visPitchVel = this.flipVel * 0.35;
 
     // Senkrechten Anteil schlucken (Beine federn), Tempo bleibt parallel
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
-    this._landSkid = 0;
+    this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / T.spinMax : 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
-      this._landSkid = 0.15 + offYaw * 0.45;
+      this._landSkid = Math.max(this._landSkid, 0.15 + offYaw * 0.45);
     }
     this.normal.copy(n);
     this.state = 'ground';
@@ -4667,12 +4677,18 @@ export class Player {
     // Ski am steilen Hang ~40 cm hangaufwärts und stecken bis 12 cm im Schnee
     rig.pivot.position.copy(_footAlign.set(0, PIVOT_Y, 0).applyQuaternion(qAlign));
 
-    // Ski/Körper federn weich in die Fahrtrichtung (gedämpfte Feder mit dem
-    // Restschwung der Drehung – kein Einrasten)
+    // Eine Landedrehung läuft ohne Überschwingen bis zur gewählten Stellung.
+    // Kleine Haltungsversätze und die Neigung federn weiter weich ab.
     {
-      const w = Math.abs(this.visYaw) > 0.5 ? 7 : 9;
-      this._visYawVel = (this._visYawVel || 0) + (-w * w * this.visYaw - 2 * 0.95 * w * (this._visYawVel || 0)) * dt;
-      this.visYaw += this._visYawVel * dt;
+      if (this._landingTurn) {
+        const rate = Math.min(TUNING.spinMax, 1.2 + Math.abs(this.visYaw) * 8);
+        this.visYaw = approach(this.visYaw, 0, rate * dt);
+        this._landingTurn = this.visYaw !== 0;
+      } else {
+        const w = Math.abs(this.visYaw) > 0.5 ? 7 : 9;
+        this._visYawVel = (this._visYawVel || 0) + (-w * w * this.visYaw - 2 * 0.95 * w * (this._visYawVel || 0)) * dt;
+        this.visYaw += this._visYawVel * dt;
+      }
       const wp = 9;
       this._visPitchVel = (this._visPitchVel || 0) + (-wp * wp * this.visPitch - 2 * 0.95 * wp * (this._visPitchVel || 0)) * dt;
       this.visPitch += this._visPitchVel * dt;
