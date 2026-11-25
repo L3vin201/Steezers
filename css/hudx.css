@@ -69,9 +69,6 @@
 #hud .hx-tools kbd { color: var(--ui-mute); font: inherit; }
 #hud .hx-tools button:is(:hover, :focus-visible) { background: var(--ui-s2); }
 #ui:not(.is-playing) #hud .hx-tools, .has-touch-ui #hud .hx-tools { display: none; }
-body:has(.lodge-wrap.in-game:not([hidden])) #hud .hx-tools {
-  right: calc(var(--gutter) + 130 * var(--u));
-}
 
 /* ---- links oben: Map, Score, Bestwert, Zeit ---------------------------- */
 #hud .hx-left {
@@ -556,14 +553,17 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud .hx-tools {
   bottom: calc(52 * var(--u));
   z-index: 6;
 }
-/* Crew-Board/Chat rücken oben rechts nach oben (Lodge ist jetzt unten) */
-body:has(.lodge-wrap.in-game:not([hidden])) #hud-party.pboard { top: var(--gutter) !important; }
-body:has(.lodge-wrap.in-game:not([hidden])) .cchat--hud { top: calc(var(--gutter) + 210px) !important; }
-body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { top: var(--gutter) !important; }
+/* Crew-Board und Chat sitzen unter den Menüknöpfen. */
+body:has(.lodge-wrap.in-game:not([hidden])) #hud { --hx-crew-top: calc(var(--gutter) + 48 * var(--u)); }
+body.has-touch-ui:has(.lodge-wrap.in-game:not([hidden])) #hud { --hx-crew-top: var(--gutter); }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party.pboard { top: var(--hx-crew-top) !important; }
+body:has(.lodge-wrap.in-game:not([hidden])) .cchat--hud { top: calc(var(--hx-crew-top) + 210px) !important; }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { top: var(--hx-crew-top) !important; }
 
 /* Handy: unten rechts sind die Touch-Knöpfe – nur die Lasche oben rechts,
    Gerät klappt darunter auf (Player nur, wenn offen) */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  body:has(.lodge-wrap.in-game:not([hidden])) #hud .hx-tools { right: calc(var(--gutter) + 56 * var(--u)); }
   #ui .lodge-wrap.is-device.is-device.in-game { top: 8px; bottom: auto; right: calc(12px + var(--sa-r, 0px)); width: min(300px, calc(100vw - 24px)); flex-direction: column; }
   #ui .lodge-wrap.is-device.is-device.in-game:not(.is-open) .lodge,
   #ui .lodge-wrap.is-device.is-device.in-game:not(.is-open) .lodge[hidden] { display: none !important; }
