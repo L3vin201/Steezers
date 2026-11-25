@@ -14,7 +14,6 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { GATE } from './gate.js';
 import { buildRider, syncRig } from './player.js';
 import { resolveOutfit, outfit } from './outfit.js';
 import { captureRig, JOINT_POS, nameTag, disposeTag } from './remote.js';
@@ -211,7 +210,6 @@ class Ghost {
   }
 
   async _onFinish({ lineId, score }) {
-    if (GATE) return null;   // Grosses Update (gate.js): kein Ghost
     const rec = this.rec;
     this.rec = null;
     if (!rec || rec.n < RATE * 3 || !lineId || !(score > 0)) return;
@@ -241,7 +239,6 @@ class Ghost {
    * Map park → { score, at } (Browser), plus Dateien im Backend.
    */
   async overview(parks) {
-    if (GATE) return new Map();   // Grosses Update (gate.js): kein Ghost
     const out = new Map();
     for (const p of parks) {
       const l = await idbGet(p);
@@ -272,7 +269,6 @@ class Ghost {
    * ins Konto übernehmen – wenn das Konto dort keinen besseren hat.
    */
   async _syncUp() {
-    if (GATE) return null;   // Grosses Update (gate.js): kein Ghost
     if (!auth.signedIn || !auth.client || !auth.user) return;
     const uid = auth.user.id;
     for (const park of await idbKeys()) {
@@ -300,7 +296,6 @@ class Ghost {
 
   // ---------- Laden ----------
   async _load(park) {
-    if (GATE) return null;   // Grosses Update (gate.js): kein Ghost
     this._loading = park;
     const d = await this._fetch(park);
     if (this._loading !== park) return;
