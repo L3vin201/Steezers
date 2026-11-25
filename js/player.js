@@ -3003,6 +3003,9 @@ export class Player {
     this.sinceGround = 0;
     this.popped = false;
     this.airTime = 0;
+    this._popExt = 0;
+    this._popSpread = 0;
+    this._popSkiLead = 0;
     this.spin = 0;
     this.spinVel = 0;
     this.flip = 0;
@@ -3595,10 +3598,14 @@ export class Player {
 
   _pop(n) {
     this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
+    // Beim Abdruck führt das entlastete Bein der Kurve, geradeaus die Grundstellung.
+    const steer = this._steerS || 0;
+    this._popSkiLead = Math.abs(steer) > 0.15 ? -Math.sign(steer) : this.switch ? -1 : 1;
     this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
     const strength = T.popBase + T.popCharge * this.charge;
-    this._tmp.copy(n).lerp(UP, 0.4).normalize();
+    // Der Abdruck folgt stärker der Schneefläche. Auf flachem Boden bleibt er senkrecht.
+    this._tmp.copy(n).lerp(UP, 0.2).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
     // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
@@ -3963,6 +3970,7 @@ export class Player {
 
   _land(h, n) {
     this._popPend = false;
+    this._popSkiLead = 0;
     const T = TUNING;
     this.pos.y = h;
 
@@ -4562,6 +4570,7 @@ export class Player {
 
   _leaveRail(hop, clean) {
     const T = TUNING;
+    this._popSkiLead = 0;
     if (hop > T.railHop + 0.1) this._popSpread = 1;   // Pop vom Ende: Ski gehen kurz auseinander
     const r = this.rail;
     const info = this.railInfo;
@@ -5264,6 +5273,16 @@ export class Player {
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 0.45, k); target.rsx = lerp(target.rsx, 0.45, k);   // Arme gehen nur leicht mit vor
+        if (this.popped && !this.grab && !this.rig.isBoard) {
+          // Bindungen bleiben am Fuss: eine Spitze geht hoch, die andere runter.
+          // Beim Eindrehen und auf dem Weg zur Landung klingt der Versatz aus.
+          const lead = this._popSkiLead * k * (1 - flipK) * (1 - spinK * 0.5)
+            * (1 - THREE.MathUtils.smoothstep(-this.vel.y, 0, 2));
+          target.skiPL += lead * 0.17;
+          target.skiPR -= lead * 0.13;
+          target.footL += lead * 0.045;
+          target.footR -= lead * 0.045;
+        }
       }
       // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
       {
@@ -5310,7 +5329,8 @@ export class Player {
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
       if (prep > 0.001) {
-        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0 };
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0,
+          skiPL: 0, skiPR: 0, footL: 0, footR: 0 };
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }

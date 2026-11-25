@@ -7,7 +7,7 @@
 //   – oben rechts: Erhöhung mit Tube-Linie mit Absätzen (flach, Stufe, schräg, kurz)
 //   – Mitte oben: freie Piste zwischen den Erhöhungen
 //   – Absprung (ohne Hügel) über eine riesige Kugel auf einem Ständer
-//   – 3 gleich grosse Kicker hintereinander (XL)
+//   – 3 gleich grosse Kicker hintereinander (MEGA)
 //   – Ziel mit Bogen, Sessellift
 // Erhöhungen sind Teil des Geländes (gekantet: steile Seiten, scharfe Kanten).
 // ==========================================================================
@@ -49,26 +49,27 @@ function valueNoise(seed) {
 
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
-const FINISH = 520;
+const RUN_IN = 24;         // freier Anlauf vor den ersten Auffahrten
+const FINISH = 604;
 // Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
 // Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
 // steilen Hang (= Landung). Oberkante der Kugel 1 m unter der Kante.
-const BALL = { lip: 48, at: 20, r: 4.5, below: 1 };
-const END = 580;
-// Jumpline: 3 gleich grosse Kicker (XL) hintereinander, gleicher Abstand
-const JUMPS = [180, 305, 430];
+const BALL = { lip: 48 + RUN_IN, at: 20, r: 4.5, below: 1 };
+const END = FINISH + 60;
+// Platz für längere Rampen, Landungen und Tempoaufbau zwischen den Kickern.
+const JUMPS = [216, 356, 496];
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, 0.42], [14, 0.42], [22, 0.22], [100, 0.22], [130, 0.3], [490, 0.3], [520, 0.08]];
+const SLOPES = [[0, 0.42], [14 + RUN_IN, 0.42], [22 + RUN_IN, 0.22], [100 + RUN_IN, 0.22], [130 + RUN_IN, 0.3], [FINISH - 30, 0.3], [FINISH, 0.08]];
 
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
 // Zwischen zwei Punkten linear: kurze Abschnitte = scharfe Absätze.
 const DECKS = [
-  // links: Rail-Linie – lange Auffahrt (steigt gleich nach dem Start kantig aus dem Schnee), oben flach, Absatz runter, flach, Ende mit Kante
+  // links: Rail-Linie – lange Auffahrt, oben flach, Absatz runter, flach, Ende mit Kante
   { u: -17, w: 5, pts: [[0, 0], [0.4, 0.25], [24, 2.2], [52, 2.2], [54.5, 1.0], [80, 1.0], [81.2, 0]] },
   // rechts: Tube-Linie – Auffahrt, flach, Stufe, schräg runter, flach, Ende
   { u: 17, w: 5, pts: [[2, 0], [2.4, 0.25], [27, 2.4], [44, 2.4], [44.7, 1.6], [50, 1.6], [62, 0.6], [72, 0.6], [73, 0]] },
-];
+].map(({ u, w, pts }) => ({ u, w, pts: pts.map(([d, h]) => [d + RUN_IN, h]) }));
 
 function deckAt(k, d) {
   const P = k.pts;
@@ -241,16 +242,16 @@ export const skyridge = {
   terrain: ridgeTerrain,
   features: [
     // links: Rail-Linie auf der Erhöhung (Höhe = über dem Hang, padH = Erhöhung darunter)
-    rail('r1', '01', 'Deck Rail', 30, 14, -17, { height: 3.0, padH: 2.2, padLift: 0 }),
-    rail('r2', '02', 'Kink Rail', 47, 14, -17, { profile: [[0, 3.0], [5 / 14, 3.0], [7.5 / 14, 1.8], [1, 1.8]], padH: 1.0, padLift: 0, noStep: true }),
-    rail('r3', '03', 'Down Rail', 66, 15, -17, { profile: [[0, 1.8], [12 / 15, 1.8], [1, 1.0]], padLift: 0, noStep: true }),
+    rail('r1', '01', 'Deck Rail', 30 + RUN_IN, 14, -17, { height: 3.0, padH: 2.2, padLift: 0 }),
+    rail('r2', '02', 'Kink Rail', 47 + RUN_IN, 14, -17, { profile: [[0, 3.0], [5 / 14, 3.0], [7.5 / 14, 1.8], [1, 1.8]], padH: 1.0, padLift: 0, noStep: true }),
+    rail('r3', '03', 'Down Rail', 66 + RUN_IN, 15, -17, { profile: [[0, 1.8], [12 / 15, 1.8], [1, 1.0]], padLift: 0, noStep: true }),
     // rechts: Tube-Linie auf der Erhöhung
-    tube('t1', '04', 'Deck Tube', 31, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
-    tube('t2', '05', 'Down Tube', 49, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
-    tube('t3', '06', 'Ledge Tube', 65, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
+    tube('t1', '04', 'Deck Tube', 31 + RUN_IN, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
+    tube('t2', '05', 'Down Tube', 49 + RUN_IN, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
+    tube('t3', '06', 'Ledge Tube', 65 + RUN_IN, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
     // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
-    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { noHill: true, rampOnly: true, height: 4 }),
+    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, { noHill: true, rampOnly: true }),
     // Jumpline: 3 gleich grosse Kicker in der Mitte (Absprung, Tisch, Landung)
-    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'XL', lip, 0)),
+    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'MEGA', lip, 0)),
   ],
 };
