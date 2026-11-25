@@ -25,11 +25,12 @@ export const MOODS = {
     label: 'Day',
     // klarer Wintertag: Sonne ~38° hoch und seitlich, kräftige Schatten,
     // tiefblauer Himmel, neutral weisses Licht
-    sky: { top: 0x0f3f8f, mid: 0x3d78c8, horizon: 0xc6d8e8, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.15 },
+    sky: { top: 0x3f6fae, mid: 0x7fa6d0, horizon: 0xd2dee9, bottom: 0xeef1f4, glow: 0xfff4e2, stars: 0, moon: 0, clouds: 0.25 },   // sanftes Blau, heller Horizont (Dunst)
     sun: { dir: [-40, 38, 28], color: 0xfff6ea, intensity: 3.1 },
     hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.85 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
     exposure: 0.98,
+    snow: 0.08,          // sonniger Tag: kaum Flocken
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {

@@ -692,7 +692,7 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           normal = normalize(normal - side * k);
           // Furchen deutlich dunkler (Schatten im Kordsamt), in der Ferne gemittelt
           float furrow = (1.0 - c) * (1.0 - c);
-          cordShade = 1.0 - piste * (0.34 * furrow * fade + 0.07 * (1.0 - fade));
+          cordShade = 1.0 - piste * (0.24 * furrow * fade + 0.05 * (1.0 - fade));   // Rillen etwas ruhiger
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
@@ -2722,13 +2722,13 @@ function rangeChunks(geo, rowsPer = 56) {
  * Entfernung in der Nebelfarbe der Stimmung. foot: unten in den Hang davor
  * überblenden (Querkette am Talende).
  */
-export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}) {
+export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null, hazeK = 0.00024 } = {}) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false });
   const uniforms = {
     uRock: { value: new THREE.Color(rock) },
     uSnow: { value: new THREE.Color(0xf2f5f9) },
     uHaze: { value: (haze || HAZE).clone() },
-    uHazeK: { value: 0.00024 },
+    uHazeK: { value: hazeK },
     uFoot: { value: veilColor() },
     uFootAmt: { value: foot },
   };
@@ -2769,7 +2769,7 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
           sn = max(sn, max(ledge * 0.85, gully * 0.9) * smoothstep(0.08, 0.3, N.y));
           // Fels: Gesteinsschichten, Flecken, leicht warm getönt
           float strata = 0.5 + 0.5 * sin(vMW.y * 0.11 + mid * 6.0);
-          vec3 rock = uRock * (0.55 + 0.45 * strata) * (0.75 + 0.5 * fine);
+          vec3 rock = uRock * (0.8 + 0.2 * strata) * (0.9 + 0.2 * fine);   // ruhig: wenig Schichten/Flecken
           rock = mix(rock, rock * vec3(1.08, 1.0, 0.9), big);
           vec3 snow = uSnow * (0.92 + 0.08 * fine);
           vec3 col = mix(rock, snow, sn);
@@ -2783,12 +2783,13 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null } = {}
           float h0 = mfbm(q);
           float hx = mfbm(q + vec2(e, 0.0));
           float hz = mfbm(q + vec2(0.0, e));
-          vec3 dW = vec3(h0 - hx, 0.0, h0 - hz) * 2.6;
+          vec3 dW = vec3(h0 - hx, 0.0, h0 - hz) * 1.1;   // Feinrelief sanft (sonst wirkt es von weitem wie Rauschen)
           normal = normalize(normal + (viewMatrix * vec4(dW, 0.0)).xyz);
         }`)
       .replace('#include <tonemapping_fragment>', `
         {
           float dist = length(vMW - cameraPosition);
+          // Luftperspektive: je weiter weg, desto mehr verschwindet der Berg im Dunst
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-dist * uHazeK));
           // Fuss der Querkette: nach dem Licht in den Hang davor überblenden
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uFoot, (1.0 - smoothstep(0.0, 0.22, vAlt)) * uFootAmt);
@@ -2985,21 +2986,22 @@ function buildMountains() {
   const r = rng(4242);
   // drei Ketten hintereinander, hinten höher und blasser (Luftperspektive)
   const layers = [
-    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x3d4047 },
-    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x41444b },
-    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x464950 },
+    { off: 260, depth: 300, h: [40, 170], wave: 120, step: 7, haze: 0.16, fog: true, rock: 0x5a5f68, hazeK: 0.0011 },
+    { off: 560, depth: 420, h: [140, 380], wave: 190, step: 10, haze: 0.42, fog: false, rock: 0x60656e, hazeK: 0.0013 },
+    { off: 1000, depth: 600, h: [320, 660], wave: 280, step: 14, haze: 0.66, fog: false, rock: 0x666b74, hazeK: 0.0015 },
   ];
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
-    const mat = mountainMaterial({ rock: L.rock });
+    const mat = mountainMaterial({ rock: L.rock, hazeK: L.hazeK });
     for (const side of [-1, 1]) {
       for (const g of rangeChunks(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)))) {
         group.add(new THREE.Mesh(g, mat));
       }
     }
-    // Nebelbänke tief zwischen den Bergen (weiche, breite Schleier)
-    if (li === 0) {
+    // Wolkenbänder zwischen den Ketten (weiche, breite, ausgefranste Schleier):
+    // vorne tief im Tal, weiter hinten höher am Fuss der nächsten Kette
+    {
       // weiche, flache Ellipse, Alpha pro Pixel gesetzt
       const fogTex = canvasTexture(256, 64, (g, w, h) => {
         const img = g.createImageData(w, h);
@@ -3008,7 +3010,9 @@ function buildMountains() {
             const dx = (x / (w - 1) - 0.5) * 2;
             const dy = (y / (h - 1) - 0.5) * 2;
             const rr = Math.min(1, Math.sqrt(dx * dx + dy * dy));
-            const a = Math.pow(1 - rr, 1.6);
+            // ausgefranst: weiche Wolkenkante statt glatter Ellipse
+            const n = 0.5 + 0.25 * Math.sin(x * 0.11 + Math.sin(y * 0.3) * 2) + 0.25 * Math.sin(x * 0.043 - y * 0.2 + 1.7);
+            const a = Math.pow(Math.max(0, 1 - rr), 1.4) * (0.55 + 0.45 * n);
             const i = (y * w + x) * 4;
             img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
             img.data[i + 3] = Math.round(a * 200);
@@ -3016,15 +3020,20 @@ function buildMountains() {
         }
         g.putImageData(img, 0, 0);
       });
-      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: MOODS[LINE.mood].sky.moon ? 0.12 : 0.2, depthWrite: false, fog: false });
-      for (let i = 0; i < 26; i++) {
+      const night = MOODS[LINE.mood].sky.moon;
+      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: night ? 0.14 : [0.32, 0.42, 0.5][li], depthWrite: false, fog: false });
+      const count = [30, 26, 22][li];
+      for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? -1 : 1;
-        const d = -200 + r() * (len + 200);
-        const x = centerX(clamp(d, D_MIN, D_MAX)) + side * (LINE.half + 230 + r() * 260);
+        const d = -300 + r() * (len + 400);
+        const out = LINE.half + L.off - 40 + r() * (L.depth * 0.5);
+        const x = centerX(clamp(d, D_MIN, D_MAX)) + side * out;
         const sp = new THREE.Sprite(fogMat);
         const dd = clamp(d, D_MIN, D_MAX);
-        sp.position.set(x, heightAt(x, dd) + 18 + r() * 20, -d);
-        sp.scale.set(260 + r() * 200, 40 + r() * 30, 1);
+        const ground = li === 0 ? heightAt(x, dd) : baseHeight(dd) - 60;
+        sp.position.set(x, ground + [18, 60, 140][li] + r() * [20, 50, 90][li], -d);
+        const w = [300, 520, 800][li] * (0.7 + r() * 0.6);
+        sp.scale.set(w, w * (0.14 + r() * 0.08), 1);
         sp.renderOrder = -1;
         group.add(sp);
       }
@@ -3032,7 +3041,7 @@ function buildMountains() {
   });
   // Abschluss hinten im Tal: eine Querkette (gedreht), damit das Tal zu ist
   {
-    const mat = mountainMaterial({ rock: 0x41444b, foot: 0.9 });
+    const mat = mountainMaterial({ rock: 0x60656e, foot: 0.9, hazeK: 0.0014 });
     const end = new THREE.Mesh(endRangeGeometry(), mat);
     end.frustumCulled = false;
     group.add(end);
