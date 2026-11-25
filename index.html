@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208g"></script>
+  <script src="js/domain.js?v=20261208k"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208g">
-  <link rel="stylesheet" href="css/hud.css?v=20261208g">
-  <link rel="stylesheet" href="css/theme.css?v=20261208g">
-  <link rel="stylesheet" href="css/modern.css?v=20261208g">
-  <link rel="stylesheet" href="css/ui.css?v=20261208g">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208g">
+  <link rel="stylesheet" href="css/menu.css?v=20261208k">
+  <link rel="stylesheet" href="css/hud.css?v=20261208k">
+  <link rel="stylesheet" href="css/theme.css?v=20261208k">
+  <link rel="stylesheet" href="css/modern.css?v=20261208k">
+  <link rel="stylesheet" href="css/ui.css?v=20261208k">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208k">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -145,9 +145,10 @@
     <section class="screen screen--main" data-screen="main" aria-label="Main menu">
 
 
-      <!-- Menü: Knopf ganz oben rechts, öffnet das Seitenmenü (side-menu.js) -->
-      <button class="menu__item crew-btn side-btn" type="button" id="side-btn" aria-label="Menu" aria-expanded="false">
+      <!-- Seitenmenü links öffnen -->
+      <button class="menu__item crew-btn side-btn" type="button" id="side-btn" aria-label="Menu" aria-controls="side-panel" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>
+        <span>Menu</span><kbd aria-hidden="true">Esc</kbd>
       </button>
       <!-- Account: Kreis oben rechts neben den Freunden, öffnet das Account-Popup -->
       <button class="menu__item crew-btn acc-btn" data-action="account" id="acc-btn" aria-label="Account">
@@ -159,34 +160,7 @@
         <span class="crew-btn__on mono" id="crew-on" hidden></span>
         <span class="crew-btn__req mono" id="crew-req" hidden></span>
       </button>
-      <div class="crew-scrim" id="crew-scrim" hidden></div>
-      <aside class="crew-panel" id="crew-panel" role="dialog" aria-modal="true" aria-label="Friends" hidden>
-        <header class="crew-panel__head">
-          <h3 class="crew-panel__title">Friends</h3>
-          <span class="crew-panel__count mono" id="fr-count"></span>
-          <button class="menu__item crew-panel__close" data-action="fr-toggle" aria-label="Close">✕</button>
-        </header>
-        <div class="crew-panel__gate" id="fr-gate" hidden>
-          <p class="crew-panel__gate-text" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
-          <button class="menu__item card card--ride card--small" data-action="fr-signin"><span class="card__title">Sign in</span></button>
-        </div>
-        <div class="crew-panel__body" id="fr-body">
-          <nav class="seg crew-tabs" role="tablist" aria-label="Friends, requests, invites">
-            <button class="menu__item seg__btn is-on" data-action="fr-tab" data-key="friends" role="tab">Friends</button>
-            <button class="menu__item seg__btn" data-action="fr-tab" data-key="requests" role="tab">Requests <b class="crew-tabs__n mono" id="fr-n-req" hidden></b></button>
-            <button class="menu__item seg__btn" data-action="fr-tab" data-key="invites" role="tab">Invites <b class="crew-tabs__n mono" id="fr-n-inv" hidden></b></button>
-          </nav>
-          <label class="crew-panel__search" id="fr-search">
-            <input class="field__input" id="fr-query" autocomplete="off" maxlength="16" spellcheck="false" placeholder="Add a rider by name">
-            <ul class="crew__results" id="fr-results" aria-live="polite"></ul>
-          </label>
-          <div class="crew-panel__reqs" id="fr-reqs"></div>
-          <div class="crew-panel__list" id="fr-list"></div>
-          <div class="crew-panel__pending" id="fr-pending"></div>
-          <div class="crew-panel__invites" id="fr-invites"></div>
-          <p class="acc__msg mono" id="fr-msg" role="status"></p>
-        </div>
-      </aside>
+
 
       <!-- Home (Wunsch des Besitzers, Neudesign Nov 2026): links der Fahrer, rechts
            "Happening now", darunter Park-Karte (öffnet die Park-Auswahl), Solo/Crew und Drop in.
@@ -500,16 +474,29 @@
     </section>
 
     <!-- ============ PAUSE ============ -->
-    <section class="screen screen--sub screen--pause pz" data-screen="pause" aria-label="Pause" data-mark="Paused" hidden>
-      <!-- Pause: Leiste rechts (Wunsch des Besitzers), Spiel bleibt links sichtbar -->
-      <div class="pz__sheet">
-        <header class="pz__head">
-          <span class="pz__kicker mono"><i class="pz__dot"></i>Run paused</span>
-          <h2 class="pz__title">Paused</h2>
-          <span class="pz__park mono js-line-name">Ridgeline</span>
+    <section class="screen screen--sub screen--pause pz" data-screen="pause" id="pause-menu" aria-labelledby="resume-title" hidden>
+      <div class="quick-menu qm--pause">
+        <header class="qm__head">
+          <img class="qm__mark" src="assets/logo/mark-white.png" alt="">
+          <div class="qm__heading">
+            <h2 id="resume-title">Paused</h2>
+            <span class="qm__context js-line-name"></span>
+          </div>
+          <button class="menu__item qm__close" type="button" data-action="resume" aria-label="Resume run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
-
-        <div class="pz__run" aria-label="This run">
+        <button class="menu__item qm__action qm__primary" type="button" data-action="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Resume run</span><kbd>Esc</kbd></button>
+        <div class="qm__grid" role="group" aria-label="Run actions">
+          <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay</span></button>
+          <button class="menu__item qm__action" type="button" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4.5v4h-4"/></svg><span>Restart</span></button>
+        </div>
+        <div class="qm__grid" role="group" aria-label="Menu">
+          <button class="menu__item qm__action" type="button" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
+          <button class="menu__item qm__action" type="button" data-action="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4m-2-2h4m6-1h.1m2 3h.1"/></svg><span>Controls</span></button>
+          <button class="menu__item qm__action" type="button" data-action="fr-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg><span>Friends</span></button>
+          <button class="menu__item qm__action" type="button" data-action="change-park"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6.5-12 3 5 2.5-4 6 11zm4.7-8.8 1.8 1.8 1.9-1.6"/></svg><span>Change park</span></button>
+        </div>
+        <div class="pz__run" aria-labelledby="qm-run-title">
+          <h3 id="qm-run-title" class="qm__section-title">This run</h3>
           <div class="pz__score"><span class="mono">Style</span><b id="run-score">0</b></div>
           <dl class="pz__stats mono">
             <div><dt>Combo</dt><dd id="run-combo">—</dd></div>
@@ -519,37 +506,11 @@
           </dl>
           <div class="pz__best mono"><span>Best trick</span><b id="run-besttrick">—</b></div>
         </div>
-
-        <button class="menu__item pz__resume" data-action="resume">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-          <span>Resume</span><kbd class="mono">Esc</kbd>
-        </button>
-
-        <div class="pz__grid">
-          <button class="menu__item pz__tile" data-action="replay">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/><path d="M10.5 9v6l4.5-3z" class="f"/></svg>
-            <b>Replay</b><span class="mono">Watch &amp; export</span>
-          </button>
-          <button class="menu__item pz__tile" data-action="restart">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5v4h-4"/></svg>
-            <b>Restart</b><span class="mono">From the top</span>
-          </button>
-          <button class="menu__item pz__tile" data-action="settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
-            <b>Settings</b><span class="mono">Sound &amp; graphics</span>
-          </button>
-          <button class="menu__item pz__tile" data-action="controls">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" class="f"/><circle cx="17.8" cy="13.8" r=".9" class="f"/></svg>
-            <b>Controls</b><span class="mono">Keys &amp; pad</span>
-          </button>
+        <button class="menu__item qm__action qm__leave" type="button" data-action="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.5v15H14M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg><span><b class="row__label">Main Menu</b></span></button>
+        <div class="qm__utility" role="group" aria-label="Quick settings">
+          <button class="menu__item qm__action" type="button" data-action="quick-mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l4-4v12l-4-4H4zm11-1a4 4 0 0 1 0 6m2.5-8a7 7 0 0 1 0 10"/></svg><span>Mute audio</span></button>
+          <button class="menu__item qm__action" type="button" data-action="quick-fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>Fullscreen</span></button>
         </div>
-
-        <button class="menu__item pz__leave" data-action="main">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.5v15H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg>
-          <span class="row__label">Main Menu</span><span class="pz__leave-sub mono">Leave run</span>
-        </button>
-
-        <footer class="pz__foot mono"><span><b>↑↓</b> Select</span><span><b>Enter</b> OK</span><span><b>Esc</b> Resume</span></footer>
       </div>
       <!-- Admin (nur Besitzer): teleportieren, siehe js/admin.js -->
       <aside class="adm" id="adm" aria-label="Admin" hidden></aside>
@@ -675,52 +636,43 @@
 
     <!-- Untere Leiste: Navigation + Pistenbericht -->
     <!-- Handy quer: Menü-Knopf oben rechts statt der Leiste unten (die Leiste klappt als Menü auf) -->
-    <!-- Seitenmenü (side-menu.js): auf Home über ☰, auf dem Handy auf allen Seiten über den Menü-Knopf -->
-    <aside class="side" id="side-panel" aria-label="Menu" hidden>
-      <header class="side__head">
-        <h3 class="side__title">Menu</h3>
-        <button class="side__x" type="button" aria-label="Close">✕</button>
+    <aside class="side quick-menu" id="side-panel" aria-labelledby="quick-close-title" hidden>
+      <header class="qm__head">
+        <img class="qm__mark" src="assets/logo/mark-white.png" alt="">
+        <div class="qm__heading">
+          <h2 id="quick-close-title">Menu</h2>
+          <span class="qm__context">Steezers Lodge</span>
+        </div>
+        <button class="menu__item qm__close" type="button" data-action="quick-close" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
-      <!-- Handy: oben die Punkte der unteren Leiste, darunter das eigentliche Menü -->
-      <span class="side__label side__only-m mono">Go to</span>
-      <nav class="side__nav side__only-m" aria-label="Navigation">
-        <button class="menu__item side__link side__link--home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><b>Play</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="locker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/></svg><b>Locker</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg><b>Shop</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="boards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg><b>Rankings</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="replays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/></svg><b>Replays</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg><b>News</b><i aria-hidden="true">›</i></button>
-        <button class="menu__item side__link" data-action="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg><b>Account</b><i aria-hidden="true">›</i></button>
-      </nav>
-      <span class="side__label side__only-m mono">Menu</span>
-      <div class="side__grid">
-        <button class="menu__item side__tile" data-action="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
-          <b>Settings</b><span class="mono">Sound &amp; graphics</span>
-        </button>
-        <button class="menu__item side__tile" data-action="controls">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" class="f"/><circle cx="17.8" cy="13.8" r=".9" class="f"/></svg>
-          <b>Controls</b><span class="mono">Keys &amp; pad</span>
-        </button>
-        <button class="menu__item side__tile" data-action="builder">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.5h18"/><path d="M5 19.5l5-9 3.5 5 2-3 3.5 7"/><path d="M15.5 4.5l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z" class="f"/></svg>
-          <b>Park Builder <em class="side__new mono">New</em></b><span class="mono">Build your own park</span>
-        </button>
-        <button class="menu__item side__tile" data-action="community">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3c2.9-.4 5.1 1.3 5.6 4.4"/></svg>
-          <b>Community</b><span class="mono">Parks from riders</span>
-        </button>
+      <button class="menu__item qm__action qm__primary" type="button" data-action="quick-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Back to Lodge</span><kbd>Esc</kbd></button>
+      <div class="qm__grid qm__grid--rider" role="group" aria-label="Rider options">
+        <button class="menu__item qm__action" type="button" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
+        <button class="menu__item qm__action" type="button" data-action="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4m-2-2h4m6-1h.1m2 3h.1"/></svg><span>Controls</span></button>
+        <button class="menu__item qm__action" type="button" data-action="fr-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg><span>Friends</span></button>
       </div>
-      <footer class="side__foot">
-        <span class="side__label mono">Follow us</span>
-        <a class="menu__item side__social" href="https://www.tiktok.com/@steezersgame" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M16.6 3c.4 2.2 1.8 3.6 4 3.9v3.2c-1.5 0-2.8-.4-4-1.2v6.3c0 3.4-2.6 5.8-5.8 5.8S5 18.5 5 15.3c0-3.4 2.9-6 6.4-5.6v3.3c-1.6-.4-3.1.7-3.1 2.3 0 1.4 1.1 2.4 2.5 2.4 1.5 0 2.5-1 2.5-2.7V3z"/></svg>
-          <span><b>TikTok</b><span class="mono">@steezersgame</span></span>
-          <i class="side__arrow" aria-hidden="true">↗</i>
-        </a>
+      <div class="qm__grid" role="group" aria-label="Parks">
+        <button class="menu__item qm__action" type="button" data-action="builder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M8 16l8-8m-5-3 8 8m-7-7 2-2 6 6-2 2"/></svg><span>Park Builder</span></button>
+        <button class="menu__item qm__action" type="button" data-action="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6.5-12 3 5 2.5-4 6 11zm4.7-8.8 1.8 1.8 1.9-1.6"/></svg><span>Community</span></button>
+      </div>
+      <nav class="side__nav side__only-m" aria-label="Navigation">
+        <button class="menu__item qm__action side__link side__link--home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Play</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="locker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/></svg><span>Locker</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg><span>Shop</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="boards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg><span>Rankings</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="replays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/></svg><span>Replays</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg><span>News</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg><span>Account</span><i aria-hidden="true">›</i></button>
+      </nav>
+      <footer class="qm__foot">
+        <div class="qm__utility" role="group" aria-label="Quick settings">
+          <button class="menu__item qm__action" type="button" data-action="quick-mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l4-4v12l-4-4H4zm11-1a4 4 0 0 1 0 6m2.5-8a7 7 0 0 1 0 10"/></svg><span>Mute audio</span></button>
+          <button class="menu__item qm__action" type="button" data-action="quick-fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>Fullscreen</span></button>
+        </div>
+        <div class="qm__links"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="https://www.tiktok.com/@steezersgame" target="_blank" rel="noopener">TikTok</a></div>
       </footer>
     </aside>
-    <button class="mnav" id="mnav" type="button" aria-label="Menu" aria-expanded="false">
+    <button class="mnav" id="mnav" type="button" aria-label="Menu" aria-controls="side-panel" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
     <footer class="dock" aria-label="Navigation">
@@ -741,12 +693,40 @@
         </span>
       </div>
       <button class="dock__tab dock__account" data-action="account" aria-label="Account">
-        <span class="dock__avatar" id="dock-avatar">?</span>
-        <span class="dock__who"><span id="dock-account">Sign in</span><small class="dock__meta" id="dock-meta"></small></span>
-        <i class="dock__xp" aria-hidden="true"><i id="dock-xp"></i></i>
+        <span class="dock__avatar" id="dock-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 20a6.6 6.6 0 0 1 13 0"/></svg></span>
+        <span id="dock-account">Sign in</span>
       </button>
       <span class="dock__clock mono" id="clock">--:--</span>
     </footer>
+
+    <div class="crew-scrim" id="crew-scrim" hidden></div>
+    <aside class="crew-panel" id="crew-panel" role="dialog" aria-modal="true" aria-label="Friends" hidden>
+      <header class="crew-panel__head">
+        <h3 class="crew-panel__title">Friends</h3>
+        <span class="crew-panel__count mono" id="fr-count"></span>
+        <button class="menu__item crew-panel__close" data-action="fr-toggle" aria-label="Close">✕</button>
+      </header>
+      <div class="crew-panel__gate" id="fr-gate" hidden>
+        <p class="crew-panel__gate-text" id="fr-gate-text">Sign in to add friends and compare your stats.</p>
+        <button class="menu__item card card--ride card--small" data-action="fr-signin"><span class="card__title">Sign in</span></button>
+      </div>
+      <div class="crew-panel__body" id="fr-body">
+        <nav class="seg crew-tabs" role="tablist" aria-label="Friends, requests, invites">
+          <button class="menu__item seg__btn is-on" data-action="fr-tab" data-key="friends" role="tab">Friends</button>
+          <button class="menu__item seg__btn" data-action="fr-tab" data-key="requests" role="tab">Requests <b class="crew-tabs__n mono" id="fr-n-req" hidden></b></button>
+          <button class="menu__item seg__btn" data-action="fr-tab" data-key="invites" role="tab">Invites <b class="crew-tabs__n mono" id="fr-n-inv" hidden></b></button>
+        </nav>
+        <label class="crew-panel__search" id="fr-search">
+          <input class="field__input" id="fr-query" autocomplete="off" maxlength="16" spellcheck="false" placeholder="Add a rider by name">
+          <ul class="crew__results" id="fr-results" aria-live="polite"></ul>
+        </label>
+        <div class="crew-panel__reqs" id="fr-reqs"></div>
+        <div class="crew-panel__list" id="fr-list"></div>
+        <div class="crew-panel__pending" id="fr-pending"></div>
+        <div class="crew-panel__invites" id="fr-invites"></div>
+        <p class="acc__msg mono" id="fr-msg" role="status"></p>
+      </div>
+    </aside>
 
     <!-- ============ PARTY-EINLADUNG (Popup im Menü, Banner im Spiel) ============ -->
     <div class="invite" id="invite" role="status" aria-live="polite" hidden>
@@ -806,6 +786,15 @@
 
     <!-- ============ HUD ============ -->
     <div class="hud" id="hud" hidden>
+      <div class="hx-tools">
+        <button id="hud-friends" type="button" aria-label="Friends" aria-controls="crew-panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg>
+        </button>
+        <button id="hud-menu" type="button" aria-label="Pause menu" aria-controls="pause-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>
+          <span>Menu</span><kbd aria-hidden="true">Esc</kbd>
+        </button>
+      </div>
       <!-- Neues HUD (Wunsch des Besitzers): eigener Stil, Anton + Eisblau -->
       <div class="hx-left">
         <span class="hx-left__map" id="hx-map"></span>
@@ -963,6 +952,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208g"></script>
+  <script type="module" src="js/main.js?v=20261208k"></script>
 </body>
 </html>
