@@ -849,6 +849,7 @@ export class Menu {
   async startGame(withParty = false) {
     if (this.busy || this.opts.canStartGame?.() === false) return;
     this.sideMenu.close();
+    this.friendsView.close();
     // Crew: jeder wählt seinen Park selbst (kein Party-Park mehr)
     this.partyRide = false;
     const lineId = this.lineId;
