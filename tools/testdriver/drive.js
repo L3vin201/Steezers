@@ -413,6 +413,13 @@ const SCENES = {
     seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C()]],
     shots: 'every:0.1:side',
   },
+  // Sturz bei voller Fahrt: nach ~1.5 s dort aufstehen und weiterfahren, wo man liegt
+  crashgetup: {
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24, crash: true },
+    seq: [[4.5, C()]],
+    shots: [],
+  },
   // Pop auf der Piste mit voll geladen und gehaltener Drehung: wie weit dreht man?
   ollie360: {
     line: 'skyridge',
@@ -484,6 +491,7 @@ const SCENES = {
       p.spin = st.drop.spin || 0;
       p.flip = st.drop.flip || 0;
     }
+    if (st.crash) game.player._crash('aufprall');   // Testfall: direkt stürzen
   }, S.start);
 
   // Aufprall bei Landungen mitschreiben (senkrecht zur Landung, m/s)

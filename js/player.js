@@ -91,7 +91,7 @@ export const TUNING = {
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
-  crashTime: 2.1,
+  crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
   railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
   boxFriction: 0.45,
@@ -3039,6 +3039,17 @@ export class Player {
     this.railInfo = null;    // was auf der aktuellen Rail passiert (für die Wertung)
     this.railPress = 0;      // -1 Tail-Press … 1 Nose-Press
     this._railCooldown = 0;
+  }
+
+  /** Nach einem Sturz wieder aufstehen und dort weiterfahren, wo man liegt
+   *  (Wunsch des Besitzers: kein Zurücksetzen ans letzte Feature) */
+  recover() {
+    const d = this.d;
+    const lane = this.pos.x - this.park.centerX(d);
+    const furthest = this.maxD;
+    this.reset(d, 2, lane);
+    this.maxD = furthest;
+    this.events.push({ type: 'respawn', manual: false });
   }
 
   /** Respawn am letzten Feature, das man erreicht hat */
