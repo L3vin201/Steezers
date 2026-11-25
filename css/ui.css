@@ -814,9 +814,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + calc(210 * var(--u))); }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(64 * var(--u))) !important; }
 
-/* Während des Updates (Hinweis-Seite, GATE) keine Lodge: reiner Gast, keine Crew */
-.gate-mode .lodge-wrap { display: none !important; }
-
 /* --------------------------------------------------------------------------
    Handy quer / kleine Fenster: Pause und Ergebnis kompakt (Wunsch des Besitzers)
    -------------------------------------------------------------------------- */

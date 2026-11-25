@@ -13,7 +13,6 @@
 // ==========================================================================
 
 import { LINE } from './park.js';
-import { GATE } from './gate.js';
 import { outfit } from './outfit.js';
 import { BOARD_GRAB_NAMES, boardSpinSide } from './snowboard.js';
 
@@ -100,10 +99,7 @@ const round10 = (n) => Math.round(n / 10) * 10;
 // Bestwert je Line (die erste Line behält den alten Schlüssel)
 const bestKey = (lineId) => (!lineId || lineId === 'grauhorn' ? BEST_KEY : `${BEST_KEY}.${lineId}`);
 
-// Grosses Update (gate.js): Bestwerte nur für diese Sitzung, nichts gespeichert
-const gateBests = {};
 export function loadBest(lineId = LINE.id) {
-  if (GATE) return gateBests[lineId] || 0;
   try {
     const v = Number(localStorage.getItem(bestKey(lineId)));
     return Number.isFinite(v) ? v : 0;
@@ -114,7 +110,6 @@ export function loadBest(lineId = LINE.id) {
 
 /** Bestwert lokal speichern (auch vom Account-Abgleich genutzt) */
 export function storeBest(lineId, v) {
-  if (GATE) { gateBests[lineId] = v; return; }
   try {
     localStorage.setItem(bestKey(lineId), String(v));
   } catch (err) {

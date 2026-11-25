@@ -38,7 +38,7 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
-import { GATE, GATE_PARK } from './gate.js';
+import { GATE, setupEarlyAccess } from './gate.js';
 import { RELEASE_AT } from './news.js';
 import { initAdvent } from './advent.js';
 import { levelInfo, fmtXp } from './xp.js';
@@ -251,10 +251,6 @@ function createRenderer() {
 }
 
 // Startbildschirm (index.html): Fortschritt melden und am Ende ausblenden
-// Grosses Update: Hinweis-Seite mit nur Big Air (Schalter in js/gate.js)
-const UPDATE_GATE = GATE;
-let showGate = () => {};
-
 const bootStep = (p, label) => window.bootProgress && window.bootProgress(p, label);
 let booted = false;
 const bootDone = (onLeave) => {
@@ -349,8 +345,10 @@ async function boot() {
     applyResolution();
   };
 
+  let canPlay = () => !GATE;
   const menu = new Menu(ui, {
     touchState,
+    canStartGame: () => canPlay(),
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
       // Park beim ersten Drop in bauen (beim Seitenstart nur aufgeschoben)
@@ -375,7 +373,6 @@ async function boot() {
       })();
     },
     onExitGame: () => {
-      showGate(true);   // während des Updates zurück auf die Hinweis-Seite
       mode = 'menu';
       game.paused = false;
       game.stop();
@@ -951,7 +948,7 @@ async function boot() {
 
     let focus;
     let fade;
-    if (mode === 'game') {
+    if (mode === 'game' && canPlay()) {
       if (game.replay.active) {
         ghost.hide();
         if (!(vexport && vexport.active) || exportStep) game.replay.update(dt, camera);
@@ -1127,32 +1124,8 @@ async function boot() {
   initMusicUI();
   lodge.init(menu);
   parkPicker.init(menu);
-  // Grosses Update (Wunsch des Besitzers): Hinweis-Seite vor dem Menü, nur
-  // Big Air (City Air) spielbar, auch als Gast. Konto und Fortschritt bleiben.
+  canPlay = setupEarlyAccess(auth, ui);
   const gateEl = document.getElementById('gate');
-  showGate = (on) => {
-    if (!UPDATE_GATE || !gateEl) return;
-    gateEl.hidden = !on;
-    document.body.classList.toggle('gate-on', on);
-    if (on) menu.lineId = GATE_PARK;   // nicht speichern: nach dem Update gilt wieder der eigene Park
-  };
-  // Während des Updates gibt es keine Lodge (reiner Gast, keine Crew)
-  if (UPDATE_GATE) document.body.classList.add('gate-mode');
-  const gatePlay = () => {
-    if (menu.busy || menu.inGame) return;
-    menu.lineId = GATE_PARK;
-    // Hinweis-Seite erst ausblenden, wenn der Ladebildschirm steht – sonst
-    // blitzt kurz das alte Menü dahinter auf
-    const hideWhenLoading = () => {
-      if (menu.loaderEl && !menu.loaderEl.hidden) { showGate(false); return; }
-      if (!menu.busy && !menu.inGame && menu.loaderEl && menu.loaderEl.hidden && performance.now() - t0 > 3000) return;
-      requestAnimationFrame(hideWhenLoading);
-    };
-    const t0 = performance.now();
-    menu.startGame();
-    requestAnimationFrame(hideWhenLoading);
-  };
-  document.getElementById('gate-play')?.addEventListener('click', gatePlay);
   // Countdown zum Release auf der Hinweis-Seite (jede Sekunde, nur solange sie offen ist)
   {
     const clock = document.getElementById('gate-clock');
@@ -1177,13 +1150,6 @@ async function boot() {
     tick();
     setInterval(tick, 1000);
   }
-  // Tasten gehen nicht ans versteckte Menü dahinter; Enter / Leertaste = Play
-  window.addEventListener('keydown', (e) => {
-    if (!gateEl || gateEl.hidden) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gatePlay(); }
-    e.stopImmediatePropagation();
-  }, true);
-  showGate(true);
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initSideMenu();

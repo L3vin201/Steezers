@@ -773,9 +773,8 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 @keyframes crewPopIn { from { opacity: 0; transform: scale(.97); } }
 
 /* --------------------------------------------------------------------------
-   Hinweis während des grossen Updates (Wunsch des Besitzers): Bild vom
-   Sprung, Text, ein Knopf "Play Big Air". Liegt über dem Menü, unter dem
-   Ladebildschirm (der Run startet ganz normal). Aus: UPDATE_GATE in main.js.
+   Countdown mit Early-Access-Anmeldung über dem Spielmenü.
+   Der Schalter steht in gate.js.
    -------------------------------------------------------------------------- */
 .gate { position: fixed; inset: 0; z-index: 85; display: flex; align-items: flex-end; overflow: hidden;
   background: #0e1118; }
@@ -839,6 +838,31 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
   font: 400 22px/1 Anton, Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .gate .gate__play:hover, .gate .gate__play:focus-visible { background: #fff; }
+.gate-account {
+  box-sizing: border-box;
+  width: min(390px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #425362;
+  background: #111821;
+  color: #fff;
+  font: 500 14px Inter, system-ui, sans-serif;
+}
+.gate-account::backdrop { background: rgba(8, 12, 18, .72); }
+.gate-account__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gate-account h2 { margin: 0; font: 400 28px/1 Anton, sans-serif; text-transform: uppercase; }
+.gate-account form, .gate-account label { display: grid; gap: 7px; }
+.gate-account form { gap: 14px; margin-top: 18px; }
+.gate-account label[hidden] { display: none; }
+.gate-account input { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #425362; background: #0b1016; color: #fff; font: inherit; }
+.gate-account input:focus, .gate-account button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.gate-account .gate__play { justify-content: center; min-height: 42px; height: auto; padding: 10px; }
+.gate-account #gate-account-close, .gate-account #gate-account-mode { border: 0; background: transparent; color: #bcecff; cursor: pointer; font: inherit; }
+.gate-account #gate-account-close { padding: 4px 9px; font-size: 22px; }
+.gate-account #gate-account-status { margin: 0; color: #d4e2eb; line-height: 1.4; }
+.gate-account #gate-account-status:empty { display: none; }
+.gate-account button:disabled { opacity: .65; cursor: wait; }
 @media (max-height: 560px) and (orientation: landscape) {
   .gate__clock { gap: 6px; margin-bottom: 4px; }
   .gate__cell b { min-width: 58px; height: 58px; font-size: 40px; }

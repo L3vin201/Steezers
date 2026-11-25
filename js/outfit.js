@@ -1,4 +1,3 @@
-import { GATE } from './gate.js';
 // ==========================================================================
 // outfit.js – Ausrüstung des Fahrers (Locker)
 // Optionen je Kategorie, aktuelles Outfit in localStorage, Benachrichtigung
@@ -374,8 +373,7 @@ class OutfitStore {
 
   _save() {
     try {
-      // Grosses Update (gate.js): eigenes Outfit im Browser nicht überschreiben
-      if (!GATE) localStorage.setItem(STORAGE_KEY, JSON.stringify(this.ids));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.ids));
     } catch (err) {
       // Speicher nicht verfügbar – Outfit gilt nur für diese Sitzung
     }
@@ -385,8 +383,6 @@ class OutfitStore {
 }
 
 export const outfit = new OutfitStore();
-// Grosses Update (gate.js): alle fahren im Standard-Outfit (nur im Speicher)
-if (GATE) outfit.ids = { ...DEFAULT };
 
 /** Outfit aus IDs (z. B. von einem anderen Fahrer) – fehlende Werte = Standard */
 export function resolveOutfit(ids = {}) {
