@@ -138,7 +138,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
   Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
 - **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben rechts (beim
-  Fahren oben rechts, Pause oben links), Tabs Crew · Chat · Activity · Board.
+  Fahren **unten rechts** als schwarzer Knopf mit laufendem Song, geht nach oben auf –
+  ersetzt die Musik-Box; Handy: oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
 - Menü-Hintergrund: immer das Nachtbild `assets/bg/default/night.jpg`
