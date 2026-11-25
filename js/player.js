@@ -3620,8 +3620,10 @@ export class Player {
     this._spinDir = 0;
     this._lastSpinDir = 0;
     this._flipDir = 0;
-    this._spinAccS = 0;
-    this._spinVelPrev = 0;
+    this._poseSpin = 0;
+    this._poseSpinTrail = 0;
+    this._poseFlip = 0;
+    this._poseLandPrep = 0;
     this._airBrakeK = 1;
     // Kicker, von dem man abspringt (gleiche Spur) – für die Luftbremse
     const cx = this.park.centerX(this.d);
@@ -3762,8 +3764,6 @@ export class Player {
     const spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
     const spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
     this.spinVel = approach(this.spinVel, spinTarget, spinRate * dt);
-    this._spinAccS = damp(this._spinAccS || 0, (this.spinVel - (this._spinVelPrev ?? this.spinVel)) / dt, 12, dt);
-    this._spinVelPrev = this.spinVel;
     this.spin += this.spinVel * dt;
     this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
     if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
@@ -5065,10 +5065,16 @@ export class Player {
       if (railHop && this.grab) this._grabPose(target);
     } else {
       // Luft: kompakt, Knie leicht angezogen, Arme locker seitlich, Stöcke nach hinten
-      // Freestyle statt Aerials: Knie deutlich angezogen, Oberkörper über den
-      // Ski, Ellbogen gebeugt – nichts ist ganz gestreckt
-      target.crouch = 0.42;
-      target.tuckLegs = 0.62 + this.charge * 0.3;
+      // Haltung folgt der Drehung zeitversetzt. Die Steuerung und der Winkel
+      // des Fahrers werden weiterhin direkt aus der Physik übernommen.
+      const S = THREE.MathUtils.smoothstep;
+      this._poseSpin = damp(this._poseSpin || 0, this.spinVel, 14, dt);
+      this._poseSpinTrail = damp(this._poseSpinTrail || 0, this._poseSpin, 8, dt);
+      this._poseFlip = damp(this._poseFlip || 0, this.flipVel, 12, dt);
+      const spinMotion = this._poseSpin;
+      const flipMotion = this._poseFlip;
+      target.crouch = 0.37;
+      target.tuckLegs = 0.48 + this.charge * 0.24;
       target.lean = 0.3;
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
@@ -5079,21 +5085,22 @@ export class Player {
       target.lel = 0.3; target.rel = 0.28;
       target.poleOff = -1.2;
       // Schneller Spin: Arme eng an den Körper, Stöcke angelegt
-      const spinK = Math.min(1, Math.abs(this.spinVel) / 4);
+      const spinK = S(Math.abs(spinMotion), 0.2, 5);
       if (spinK > 0) {
         // Arme locker leicht weg vom Körper (nicht steif angezogen, Wunsch des Besitzers)
         target.lsz = lerp(target.lsz, -0.46, spinK); target.rsz = lerp(target.rsz, 0.46, spinK);
         target.lsx = lerp(target.lsx, 0.2, spinK);   target.rsx = lerp(target.rsx, 0.2, spinK);
         target.lel = lerp(target.lel, 0.32, spinK);  target.rel = lerp(target.rel, 0.32, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
-        target.tuckLegs = Math.max(target.tuckLegs, 0.5 * spinK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.4, spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
         target.crouch = lerp(target.crouch, 0.24, spinK);
         target.lean = lerp(target.lean, 0.14, spinK);
       }
       // Gerader Sprung ohne Trick: locker statt starr – Hüfte und Schultern
       // drehen leicht gegeneinander (Shifty), Arme schweben mit
-      const calm = (1 - spinK) * (1 - Math.min(1, Math.abs(this.flipVel) / 2.5));
+      const flipK = S(Math.abs(flipMotion), 0.1, 3.2);
+      const calm = (1 - 0.75 * spinK) * (1 - flipK);
       if (calm > 0.01) {
         const t = this.airTime;
         const sd = this._airSeed || 0;
@@ -5125,12 +5132,11 @@ export class Player {
       // (weich eingeblendet statt ab einer Schwelle umgeschaltet)
       // Beim Andrehen ziehen die Schultern noch weiter voraus, beim Auslaufen
       // (Arme öffnen) holen die Beine auf und die Schultern bremsen zuerst
-      const spinAcc = this._spinAccS || 0;
-      const lead = THREE.MathUtils.clamp(this.spinVel * 0.07 + spinAcc * 0.01, -0.7, 0.7);
-      target.twist = lerp(target.twist, lead, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.1, 1.2));
+      const lead = THREE.MathUtils.clamp(spinMotion * 0.043 + (spinMotion - this._poseSpinTrail) * 0.045, -0.42, 0.42);
+      target.twist = lerp(target.twist, lead, spinK);
       // Spin läuft aus (bremst Richtung saubere Stellung): Arme gehen auf, Beine
       // strecken sich schon Richtung Landung
-      const opening = THREE.MathUtils.clamp(-spinAcc * Math.sign(this.spinVel || 1) / 25, 0, 1) * Math.min(1, Math.abs(this.spinVel) / 2);
+      const opening = S(Math.abs(this._poseSpinTrail) - Math.abs(spinMotion), 0, 4);
       if (opening > 0.01) {
         target.lsz = lerp(target.lsz, -0.56, opening); target.rsz = lerp(target.rsz, 0.56, opening);
         target.lsx = lerp(target.lsx, 0.26, opening); target.rsx = lerp(target.rsx, 0.26, opening);
@@ -5142,14 +5148,13 @@ export class Player {
       // Biegung wächst bis über Kopf und löst sich danach wieder. Zum Ende
       // kommen Knie und Arme nach vorne (Landung vorbereiten).
       // Mit schnellem Spin dazu (Cork) bleiben die Arme näher am Körper.
-      const flipK = Math.min(1, Math.abs(this.flipVel) / 2.5);
       if (flipK > 0) {
         const t = ((Math.abs(this.flip) % TAU) + TAU) % TAU / TAU;
         // früh und kräftig durchbiegen (Freestyle-Layout, keine Aerials-Kerze):
         // Knie gebeugt, Ski hinter dem Körper, Kopf weit zurück, ein Arm wirft
         // sich nach hinten-oben, der andere bleibt locker
-        const arch = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 0.6);
-        const spot = THREE.MathUtils.smoothstep(t, 0.75, 0.98);   // Landung sehen
+        const arch = Math.sin(Math.PI * t) ** 2;
+        const spot = S(t, 0.66, 0.89) * (1 - S(t, 0.91, 1)); // weich über die Umdrehung hinweg
         const open = flipK * (1 - spinK * 0.6);
         // Clean Layout (Wunsch des Besitzers): Körper lang und leicht
         // durchgebogen, Beine gestreckt und zusammen, Arme nah am Körper
@@ -5169,10 +5174,10 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -1.1 - arch * 0.25, flipK);
         // Cork (Flip mit seitlicher Drehung): kompakt, aber aufrecht –
         // Knie etwas angezogen, Oberkörper gerade, Arme eng
-        const cork = flipK * Math.min(1, Math.abs(this.spinVel) / 3);
+        const cork = flipK * spinK;
         if (cork > 0) {
           target.crouch = lerp(target.crouch, 0.3, cork);
-          target.tuckLegs = lerp(target.tuckLegs, 0.6, cork);
+          target.tuckLegs = lerp(target.tuckLegs, 0.44, cork);
           target.lean = lerp(target.lean, 0.18, cork);
           target.legBack = lerp(target.legBack, 0, cork);
           target.skiPitch = lerp(target.skiPitch, 0, cork);
@@ -5220,7 +5225,7 @@ export class Player {
         target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
         target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
         // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
-        const sv = THREE.MathUtils.clamp(this.spinVel, -8, 8);
+        const sv = spinMotion;
         const lag = THREE.MathUtils.clamp(-sv * 0.007, -0.035, 0.035) * k;
         target.skiYL -= lag; target.skiYR += lag;
         target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.012, -0.08, 0.08);
@@ -5235,19 +5240,19 @@ export class Player {
       // Arme schwingen mit der Drehung mit (wie bei echten Freestylern): bei einem
       // Spin geht ein Arm leicht vor, der andere zurück, beide bleiben auf Brusthöhe
       {
-        const sv = THREE.MathUtils.clamp(this.spinVel / 6, -1, 1);
+        const sv = THREE.MathUtils.clamp(spinMotion / 6, -1, 1);
         target.lsx += sv * 0.14; target.rsx -= sv * 0.14;
         target.lsz -= Math.abs(sv) * 0.04; target.rsz += Math.abs(sv) * 0.04;
       }
       if (this.grab) this._grabPose(target);
-      // Kurz vor der Landung (sinkend, keine Drehung mehr): Beine zur Landung strecken
-      const prep = this.grab ? 0 : THREE.MathUtils.smoothstep(-this.vel.y, 1.5, 5)
-        * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
-        * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
-      if (prep > 0.001) {
+      // Die Knie gehen erst im letzten Teil des Flugs Richtung Landepose.
+      // Auch bei einem gehaltenen Spin bleiben sie bereit zum Abfedern.
+      const prepGoal = this.vel.y < 0 ? (1 - S(this._timeToLand(), 0.06, 0.34)) * (1 - 0.55 * Math.max(spinK, flipK)) : 0;
+      this._poseLandPrep = damp(this._poseLandPrep || 0, this.grab ? 0 : prepGoal, 12, dt);
+      if (!this.grab && this._poseLandPrep > 0.001) {
         const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0,
           skiPL: 0, skiPR: 0, footL: 0, footR: 0 };
-        for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
+        for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, this._poseLandPrep);
       }
     }
     // Beine ohne Grab: die Einzelbein-Werte laufen mit der normalen Beinformel
@@ -5263,7 +5268,7 @@ export class Player {
     // (vorher in ~80 ms – fühlte sich wie Einrasten an)
     this._landAge = (this._landAge ?? 9) + dt;
     const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 13) : lerp(4.5, 12, landSoft));
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 12) : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
@@ -5273,19 +5278,11 @@ export class Player {
     if (rig.isBoard && !rig.boardHeld) lookBack = boardLook(rig, this.switch);
     // Kopf schaut in die Kurve voraus
     if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
-    // in der Luft schaut der Kopf in die Drehrichtung voraus (Spotting)
-    // Spotting: der Kopf dreht voraus und sucht die Landung – je näher die
-    // nächste saubere Stellung, desto weiter schaut er schon dorthin
-    if (this.state === 'air' && Math.abs(this.spinVel) > 0.3) {
-      const dir = Math.sign(this.spinVel);
-      const k = this.spin / Math.PI;
-      const next = (dir > 0 ? Math.ceil(k + 0.02) : Math.floor(k - 0.02)) * Math.PI;
-      const rem = Math.abs(next - this.spin);                 // Rest bis zur nächsten Stellung
-      // stetig: direkt nach einer Stellung geradeaus, dann voraus, kurz vor
-      // der nächsten wieder zurück (kein Sprung beim Durchdrehen)
-      const S = THREE.MathUtils.smoothstep;
-      const spot = dir * 0.75 * S(rem, 0, 0.6) * (1 - S(rem, 2.0, Math.PI));
-      lookBack += lerp(THREE.MathUtils.clamp(this.spinVel * 0.09, -0.6, 0.6), spot, THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 1, 4)) * (this.grab ? 0.6 : 1);
+    // Der Blick eilt dem Körper voraus. Die Betonung bleibt beim Übergang
+    // zwischen halben Umdrehungen stetig und folgt der entspannten Drehpose.
+    if (this.state === 'air') {
+      const spot = 0.82 + 0.18 * Math.cos(this.spin * 2);
+      lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.07, -0.5, 0.5) * spot * (this.grab ? 0.6 : 1);
     }
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
     if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
@@ -5934,8 +5931,8 @@ export class Player {
       let vel = v[k] || 0;
       let wk = w, zk = zeta;
       // in der Luft stärker gedämpft: weich, aber ohne Nachwippen (Wunsch des Besitzers: smooth)
-      if (loose && ARM_POSE_KEYS.has(k)) { wk = w * 0.62; zk = airK ? 0.72 : 0.5; }
-      else if (loose && TORSO_POSE_KEYS.has(k)) { wk = w * 0.78; zk = airK ? 0.78 : 0.62; }
+      if (loose && ARM_POSE_KEYS.has(k)) { wk = w * 0.62; zk = airK ? 0.9 : 0.5; }
+      else if (loose && TORSO_POSE_KEYS.has(k)) { wk = w * 0.78; zk = airK ? 0.94 : 0.62; }
       for (let i = 0; i < steps; i++) {
         vel += (wk * wk * (goal - x) - 2 * zk * wk * vel) * h;
         x += vel * h;
