@@ -17,7 +17,8 @@ import { MOODS } from './lines.js';
 const LAYOUTS = {
   bigair: { base: null, top: 'tower' },
   oldtown: { base: null, top: null },
-  powder: { base: null, top: null },               // Powder Face: freier Hang, kein Gebäude
+  powder: { base: null, top: null },
+  skyridge: { base: null, top: 'hut' },            // Sky Ridge: Starthütte auf dem Grat, unten nur Ziel und Lift               // Powder Face: freier Hang, kein Gebäude
 };
 
 function rng(seed) {

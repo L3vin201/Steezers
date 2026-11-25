@@ -1476,8 +1476,9 @@ const TABLE_EDGE = 0.07;      // Neigung am Tischende (dort beginnt der Knuckle)
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
-  // Gelände-Kicker: kein Hügel darunter – der Absprung macht die ganze Höhe
-  return (f.height * (1 - KICKER_HILL_H)) / (K.lipY - K.y0);
+  // rampOnly: nur der Absprung, direkt auf dem Schnee – er macht die ganze Höhe
+  // (gleiche Form, nur grösser); sonst steht er auf dem Hügel (halbe Höhe)
+  return (f.height * (f.rampOnly ? 1 : 1 - KICKER_HILL_H)) / (K.lipY - K.y0);
 }
 /** Länge des Absprungs aus dem Modell auf diesem Kicker (m) */
 function kickerRampLen(f) {
@@ -1486,6 +1487,7 @@ function kickerRampLen(f) {
 }
 /** Oberfläche des Hügels in der Mitte (Boden unter dem Absprung) */
 function kickerHillY(f, d) {
+  if (f.rampOnly) return baseHeight(d);   // nur Absprung: steht auf dem Schnee
   const c = kickerHill(f, d);
   return c === -Infinity ? baseHeight(d) : Math.max(baseHeight(d), c);
 }
@@ -3194,7 +3196,11 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
-    if (LINE.terrain && LINE.terrain.decor) root.add(LINE.terrain.decor({ heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries }));
+    if (LINE.terrain && LINE.terrain.decor) {
+      const dg = LINE.terrain.decor({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
+      root.add(dg);
+      if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
+    }
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));

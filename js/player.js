@@ -3464,6 +3464,14 @@ export class Player {
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
     if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    // Felskante (Freeride): der Boden fällt steiler als ~60° in Fahrtrichtung weg →
+    // abheben. Sonst klebt man an der Kante, rutscht die Wand hinunter und verliert
+    // das Vorwärtstempo (Ruck in der Luft, Wunsch des Besitzers)
+    if (this._n.y < 0.5 && this._n.x * this.vel.x + this._n.z * this.vel.z > 0) {
+      if (released) this._pop(this.normal);
+      this._takeoff(this.popped && released);
+      return;
+    }
     if (this.pos.y > h + 0.1) {
       // Kante: Boden fällt weg → Luft
       if (released) this._pop(this.normal);
@@ -3649,6 +3657,8 @@ export class Player {
     // (Startwert = aktuelle Körperneigung: passt auch beim Absprung von der Rail)
     (this._takeoffUp || (this._takeoffUp = new THREE.Vector3())).copy(this._smoothUp);
     (this._airUp || (this._airUp = new THREE.Vector3())).copy(this._smoothUp);
+    this._airProg = 0;          // Fortschritt zur Landeneigung: geht nur vorwärts
+    this._airLandN = null;      // geglättete Neigung am Landepunkt
     this._load = 0;
     // Eindreh-Winkel in die Luft mitnehmen (sonst springt der Körper beim Pop zurück)
     // (genau der gerade sichtbare Anteil – kein Sprung)
@@ -3907,8 +3917,20 @@ export class Player {
       // Boxen), nicht nur am Gelände
       const nL = this._tmp2;
       this.groundAt(lx, -ld, this.pos.y, nL);
+      // Freeride-Gelände (Klippen, Kanten): der vorausgesagte Landepunkt kann
+      // auf einer Felswand liegen und springt beim Überfliegen einer Kante –
+      // Neigung begrenzen (max. ~40°) und weich nachführen, sonst zuckt der
+      // Körper in der Luft
+      if (nL.y < 0.76) {
+        const hl = Math.hypot(nL.x, nL.z) || 1;
+        const k = Math.sqrt(1 - 0.76 * 0.76) / hl;
+        nL.set(nL.x * k, 0.76, nL.z * k);
+      }
+      if (!this._airLandN) this._airLandN = nL.clone();
+      else this._airLandN.lerp(nL, 1 - Math.exp(-6 * dt)).normalize();
       const prog = THREE.MathUtils.smoothstep(this.airTime / Math.max(0.05, this.airTime + tl), 0.08, 0.8);
-      this._airUp.copy(this._takeoffUp).lerp(nL, prog).normalize();
+      this._airProg = Math.max(this._airProg || 0, prog);   // nie zurück zur Absprung-Neigung
+      this._airUp.copy(this._takeoffUp).lerp(this._airLandN, this._airProg).normalize();
     }
 
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
@@ -3917,6 +3939,13 @@ export class Player {
     // Landen, sobald man den Boden erreicht und sich in ihn hinein bewegt –
     // gemessen an seiner Neigung: auf einer Kicker-Rampe steigt man noch (vel.y > 0),
     // bewegt sich aber trotzdem in die Rampe hinein (sonst fliegt man durch sie)
+    // über einer Felskante (Boden fällt steiler als ~60° in Flugrichtung weg):
+    // nicht landen (sonst geht das Vorwärtstempo in der Wand verloren), nur
+    // auf der Kante halten – im nächsten Schritt ist man darüber hinaus
+    if (this.pos.y <= h && this._n.y < 0.5 && this._n.x * this.vel.x + this._n.z * this.vel.z > 0) {
+      this.pos.y = h;
+      return;
+    }
     if (this.pos.y <= h && (this.vel.y <= 0.5 || this.vel.dot(this._n) < 0.3)) this._land(h, this._n);
   }
 

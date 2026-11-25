@@ -9,6 +9,7 @@
 
 import { powder, snowfall } from './maps/powder.js';
 import { bigair } from './maps/bigair.js';
+import { skyridge } from './maps/skyridge.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -157,7 +158,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [powder, bigair];
+export const LINES = [powder, skyridge, bigair];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

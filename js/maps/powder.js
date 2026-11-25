@@ -8,7 +8,7 @@
 //   – Klippen als echte Abbrüche: Kante, dahinter steil weiter, unten flacher.
 //     Jede Klippe anders (hoch & schmal, breit & tief, gebogen, schräg, gestuft)
 //   – kleine natürliche Kicker (Windkanten, verschneite Steine)
-//   – Felsen und Steine im Hang (man fährt darüber), Fels an den Rändern
+//   – Fels an den Klippen und ausserhalb an den Rändern (keine Steine im Hang)
 //   – einzelne Bäume und kleine Gruppen
 // Bewölkt mit Schneefall, eigener Pulverschnee, unten riesiger Auslauf ohne
 // Zielbogen.
@@ -142,13 +142,6 @@ const HITS = [
   [612, -100, 5, 1.0], [650, -70, 6, 1.7], [690, 86, 5, 1.2], [760, 10, 8, 1.5], [778, -60, 5, 1.1],
 ];
 
-// Grössere Felsen im Hang (man fährt darüber oder daneben) [d, u, Radius, Höhe]
-const OUTCROPS = [
-  [50, -60, 3.5, 1.6], [110, 50, 2.5, 1.2], [170, -78, 4, 2.0], [260, 20, 3, 1.4],
-  [290, -100, 4.5, 2.2], [318, 72, 2.8, 1.3], [380, -12, 3.2, 1.5], [460, 86, 3.6, 1.8],
-  [505, -36, 2.6, 1.2], [585, 30, 3, 1.4], [620, 100, 4, 2.0], [660, -100, 3.4, 1.6],
-  [745, 40, 3, 1.3], [790, -96, 4, 1.8],
-];
 
 // ---- Formen ----------------------------------------------------------------
 function makeCliff([d, u0, u1, H, o = {}], r) {
@@ -185,7 +178,8 @@ function cliffHeight(k, u, d) {
   const lip = k.lip * hard * smooth(-10, -0.6, t) * (1 - smooth(-0.2, 0.35, t));
   if (t < 0) return lip;
   const rampL = k.land + out * 1.6 + 2;                           // neben der Kante: steile Rampe
-  const vert = k.a * k.H * (hard * smooth(0, 0.45, t) + (1 - hard) * smooth(0, rampL, t));
+  // Kante scharf (sofort steil, nicht weich anlaufen): man fliegt darüber, statt die Wand hinunterzurutschen
+  const vert = k.a * k.H * (hard * Math.min(1, t / 0.35) + (1 - hard) * smooth(0, rampL, t));
   const land = (1 - k.a) * k.H * smooth(0, k.land + out * 0.8, t);
   const back = k.H * smooth(k.land * 0.7 + out * 0.5, k.land * 0.7 + out * 0.5 + k.rejoin, t);
   return lip + latD * (back - vert - land);
@@ -206,12 +200,6 @@ function hitHeight(k, u, d) {
     return lat * k.H * Math.pow(s, 1.8);
   }
   return lat * k.H * (1 - smooth(0, k.fall, t));
-}
-
-function rockHeight(k, u, d) {
-  const q = Math.hypot((u - k.u) / k.rx, (d - k.d) / k.rz);
-  if (q >= 1) return 0;
-  return k.h * Math.pow(1 - q * q, 0.6);
 }
 
 function bandHeight([u, d0, d1, w, depth, wav], uu, d, sign) {
@@ -253,18 +241,8 @@ function powderTerrain() {
     n++;
   }
   const hits = HITS.filter(([d, u]) => !busy(d, u, 3)).map(([d, u, w, H]) => ({ d, u, w, H, len: 4 + H * 3, fall: 2.5 + H * 2.2 }));
-  const rocks = OUTCROPS.filter(([d, u]) => !busy(d, u, 4)).map(([d, u, rr, h]) => ({ d, u, rx: rr, rz: rr * (0.8 + r() * 0.5), h, big: true }));
-  // Steine überall verstreut (klein, halb im Schnee)
-  for (let n = 0, tries = 0; n < 120 && tries < 2000; tries++) {
-    const d = 20 + r() * 790, u = (r() * 2 - 1) * (HALF - 4);
-    if (busy(d, u, 2) || hits.some((k) => Math.abs(d - k.d) < k.len + 4 && Math.abs(u - k.u) < k.w + 2)) continue;
-    const rr = 0.5 + r() * r() * 1.6;
-    rocks.push({ d, u, rx: rr, rz: rr * (0.7 + r() * 0.6), h: rr * (0.35 + r() * 0.3) });
-    n++;
-  }
   const cB = bucketize(cliffs, cliffReach);
   const hB = bucketize(hits, (k) => [k.d - k.len, k.d + k.fall]);
-  const rB = bucketize(rocks, (k) => [k.d - k.rz, k.d + k.rz]);
   const n1 = valueNoise(71), n2 = valueNoise(72), n3 = valueNoise(73), n4 = valueNoise(74);
 
   const T = {
@@ -272,7 +250,7 @@ function powderTerrain() {
     segX: 300,           // feines Raster quer (breiter Hang)
     rockFaces: true,     // steile Flächen im Gelände zeigen Fels
     noPoles: true,
-    cliffs, hits, rocks,
+    cliffs, hits,
     slope(d) {
       if (d <= SLOPES[0][0]) return SLOPES[0][1];
       for (let i = 1; i < SLOPES.length; i++) {
@@ -302,8 +280,6 @@ function powderTerrain() {
       if (cl) for (const i of cl) h += cliffHeight(cliffs[i], u, d);
       const hl = hB.get(b);
       if (hl) for (const i of hl) h += hitHeight(hits[i], u, d);
-      const rl = rB.get(b);
-      if (rl) for (const i of rl) h += rockHeight(rocks[i], u, d);
       // Ränder: steigt zu felsigen Graten an
       const e = a - HALF;
       if (e > -25) {
@@ -318,7 +294,7 @@ function powderTerrain() {
   return T;
 }
 
-// ---- Fels, Steine, Bäume ---------------------------------------------------
+// ---- Fels, Bäume ---------------------------------------------------
 function buildDecor(T, { heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries }) {
   const group = new THREE.Group();
   const r = rng(905);
@@ -377,17 +353,6 @@ function buildDecor(T, { heightAt, centerX, LINE, treeGeometry, treeMaterials, T
       u += w * (0.5 + r() * 0.5);
     }
   }
-  // Felsen und Steine im Hang: der Fels schaut aus dem Schneebuckel
-  for (const k of T.rocks) {
-    const x = X(k.u, k.d);
-    const y = heightAt(x, k.d) - k.h;
-    rock(x, y + k.h * 0.15, -k.d, k.rx * (0.85 + r() * 0.2), k.h * (1.0 + r() * 0.15), k.rz * (0.85 + r() * 0.2), 0.5);
-    if (k.big) for (let i = 0; i < 2; i++) {
-      const a = r() * 6.28;
-      const xx = x + Math.cos(a) * k.rx * 0.6, dd = k.d + Math.sin(a) * k.rz * 0.6;
-      rock(xx, heightAt(xx, dd) - k.h * 0.45, -dd, k.rx * 0.45, k.h * 0.6, k.rz * 0.45, 0.8);
-    }
-  }
   // Fels an den Rändern (ausserhalb des Fahrbereichs)
   for (let i = 0; i < 170; i++) {
     const d = -40 + r() * (LINE.finish + 60);
@@ -405,7 +370,6 @@ function buildDecor(T, { heightAt, centerX, LINE, treeGeometry, treeMaterials, T
   // Bäume: einzeln und in kleinen Gruppen, nie an Kanten, in Landungen oder auf Kickern
   const blocked = (u, d) => T.cliffs.some((k) => u > k.u0 - k.side - 3 && u < k.u1 + k.side + 3 && d > k.d - 12 && d < k.d + k.land + 12 + k.H * 3)
     || T.hits.some((k) => Math.abs(u - k.u) < k.w + 3 && d > k.d - k.len - 4 && d < k.d + k.fall + 10)
-    || T.rocks.some((k) => Math.hypot(u - k.u, d - k.d) < k.rx + 2)
     || LINE.features.some((f) => f.type === 'pillow' && Math.hypot(u - f.x, d - f.d) < f.r + 4);
   const per = TREE_VARIANTS.map(() => []);
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -521,7 +485,7 @@ export const powder = {
   style: 'Freeride',
   level: 'Medium',
   alt: 2300,
-  desc: 'A huge open face in fresh powder: no line, pick your own way over cliffs, drops, rocks and natural hits down to the run-out.',
+  desc: 'A huge open face in fresh powder: no line, pick your own way over cliffs, drops and natural hits down to the run-out.',
   width: HALF * 2,
   slope: 0.36,
   curve: [],
