@@ -75,7 +75,7 @@ export const TUNING = {
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
   landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
-  landSpinSpeed: 0.88,  // Tempo der Landedrehung relativ zum bisherigen Auslauf
+  landSpinSpeed: 0.48,  // Ausdrehen auf dem Schnee, maximal rund 187°/s
   landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
