@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261207k"></script>
+  <script src="js/domain.js?v=20261208h"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,11 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261207n">
-  <link rel="stylesheet" href="css/hud.css?v=20261207n">
-  <link rel="stylesheet" href="css/theme.css?v=20261207n">
-  <link rel="stylesheet" href="css/modern.css?v=20261207n">
-  <link rel="stylesheet" href="css/ui.css?v=20261207n">
+  <link rel="stylesheet" href="css/menu.css?v=20261208h">
+  <link rel="stylesheet" href="css/hud.css?v=20261208h">
+  <link rel="stylesheet" href="css/theme.css?v=20261208h">
+  <link rel="stylesheet" href="css/modern.css?v=20261208h">
+  <link rel="stylesheet" href="css/ui.css?v=20261208h">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208h">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -805,15 +806,38 @@
 
     <!-- ============ HUD ============ -->
     <div class="hud" id="hud" hidden>
-      <div class="hud__score">
-        <span class="hud__score-label mono">Style</span>
-        <span class="hud__score-num" id="hud-score">0</span>
-        <div class="hud__combo" id="hud-combo">
-          <span class="hud__combo-pot" id="hud-combo-pot">0</span>
-          <span class="hud__combo-mult mono" id="hud-combo-mult">×1</span>
-          <span class="hud__combo-timer"><span class="hud__combo-fill" id="hud-combo-fill"></span></span>
+      <!-- Neues HUD (Wunsch des Besitzers): eigener Stil, Anton + Eisblau -->
+      <div class="hx-left">
+        <span class="hx-left__map" id="hx-map"></span>
+        <span class="hx-left__score" id="hud-score">0</span>
+        <span class="hx-left__best" id="hx-best"></span>
+        <span class="hx-left__time" id="hx-time">0:00</span>
+        <div class="hud__delta hx-delta" id="hud-delta"></div>
+      </div>
+      <div class="hx-prog" id="hx-prog">
+        <span class="hx-prog__line"><span class="hx-prog__fill" id="hx-prog-fill"></span><span class="hx-prog__marks" id="hx-prog-marks"></span><span class="hx-prog__dot" id="hx-prog-dot"></span></span>
+        <b class="hx-prog__m" id="hx-prog-m">0 m</b>
+        <span class="hx-prog__next" id="hx-next"></span>
+      </div>
+      <div class="hx-trick" id="hud-trick" aria-live="polite">
+        <div class="hx-trick__chain" id="hx-chain"></div>
+        <div class="hx-trick__name" id="hud-trick-name"></div>
+        <div class="hx-trick__meta">
+          <span class="hx-tag" id="hud-trick-rating"></span>
+          <span class="hx-trick__pts" id="hud-trick-pts"></span>
         </div>
-        <div class="hud__delta mono" id="hud-delta"></div>
+        <div class="hx-combo" id="hud-combo">
+          <span class="hx-lbl">Combo</span>
+          <span class="hx-combo__pot" id="hud-combo-pot">0</span>
+          <span class="hx-combo__mult" id="hud-combo-mult">×1</span>
+          <span class="hx-combo__timer"><span id="hud-combo-fill"></span></span>
+        </div>
+      </div>
+      <div class="hx-stat" id="hx-stat">
+        <span class="hx-lbl" id="hx-stat-lbl">Speed</span>
+        <span class="hx-stat__n"><b id="hx-stat-n">0</b><i id="hx-stat-u">km/h</i></span>
+        <span class="hx-stat__bar"><span id="hx-stat-fill"></span></span>
+        <span class="hx-stat__row" id="hx-row-a"></span>
       </div>
       <div class="hud__live mono" id="hud-live"></div>
       <div class="hud__note mono" id="hud-note" role="status"></div>
@@ -822,18 +846,8 @@
       <button class="mus-hud" type="button" id="mus-hud" aria-label="Music" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
       </button>
-      <div class="hud__trick" id="hud-trick" aria-live="polite">
-        <span class="hud__trick-name" id="hud-trick-name"></span>
-        <span class="hud__trick-meta mono">
-          <span class="hud__trick-rating" id="hud-trick-rating"></span>
-          <span class="hud__trick-pts" id="hud-trick-pts"></span>
-        </span>
-      </div>
-      <div class="hud__speed">
-        <span class="hud__kmh" id="hud-speed">0</span>
-        <span class="hud__unit mono">km/h</span>
-      </div>
-      <div class="hud__state mono" id="hud-state">Ground</div>
+      <span id="hud-speed" hidden>0</span>
+      <div class="hud__state mono" id="hud-state" hidden>Ground</div>
       <div class="hud__balance" id="hud-balance">
         <span class="hud__balance-label mono">50-50</span>
         <span class="hud__balance-bar"><span class="hud__balance-track" id="hud-balance-track"></span></span>
@@ -881,7 +895,7 @@
     <div class="fps mono" id="fps" hidden>-- FPS</div>
   </div>
 
-  <!-- Hinweis während des grossen Updates (UPDATE_GATE in js/main.js): nur Big Air spielbar -->
+  <!-- Countdown und Login für eingeladene Early-Access-Spieler -->
   <div class="gate" id="gate" hidden>
     <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
     <div class="gate__in">
@@ -897,9 +911,22 @@
       </div>
       <p class="gate__when" id="gate-when"></p>
       <p class="gate__text">We're rebuilding Steezers – a new look, new parks and more to ride. Your account, rider, level and Steez are safe and will be waiting for you when it's back.</p>
-      <button class="gate__play" type="button" id="gate-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Play Big Air</button>
-      <p class="gate__note">No account needed · ride City Air while you wait</p>
+      <button class="gate__play" type="button" id="gate-play" aria-haspopup="dialog">Play with Early Access Account</button>
     </div>
+    <dialog class="gate-account" id="gate-account" aria-labelledby="gate-account-title">
+      <header class="gate-account__header">
+        <h2 id="gate-account-title">Early Access</h2>
+        <button type="button" id="gate-account-close" aria-label="Close">×</button>
+      </header>
+      <form>
+        <label hidden>Rider name <input name="username" autocomplete="username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" disabled></label>
+        <label>Invited email <input name="email" type="email" autocomplete="email" required autofocus></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="gate-account-status" role="status"></p>
+        <button class="gate__play" id="gate-submit" type="submit">Sign in</button>
+        <button id="gate-account-mode" type="button">Create an account</button>
+      </form>
+    </dialog>
   </div>
 
   <!-- Ladebildschirm vor dem Run -->
@@ -936,6 +963,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261207n"></script>
+  <script type="module" src="js/main.js?v=20261208h"></script>
 </body>
 </html>

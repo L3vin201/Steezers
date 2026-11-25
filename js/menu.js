@@ -804,7 +804,7 @@ export class Menu {
    * Sonst immer der eigene gewählte Park, solo (auch während einer Party).
    */
   async startGame(withParty = false) {
-    if (this.busy) return;
+    if (this.busy || this.opts.canStartGame?.() === false) return;
     // Crew: jeder wählt seinen Park selbst (kein Party-Park mehr)
     this.partyRide = false;
     const lineId = this.lineId;

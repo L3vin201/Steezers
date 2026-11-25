@@ -316,7 +316,7 @@ export class Game {
     if (this.phase !== 'lift') {
       this.replay.record(dt);
       this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'));
-      this.hud.update(player, this._nearRail(player), this.tricks);
+      this.hud.update(player, this._nearRail(player), this.tricks, this);
     }
   }
 
@@ -533,9 +533,9 @@ export class Game {
           if ((e.airTime || 0) > 0.6) this.runJumps = (this.runJumps || 0) + 1;
         }
         this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
-        // satte Landung: immer ein spürbarer Ruck, mehr bei hartem Aufkommen
-        this.chase.shake(Math.min(0.6, 0.12 + (e.impact || 0) / 22));
-        this.chase.dip(0.08 + (e.impact || 0) * 0.045);
+        // Leichte Landungen federn weich. Wackeln bleibt harten Treffern vorbehalten.
+        this.chase.shake(Math.min(0.4, Math.max(0, (e.impact || 0) - 5) / 24));
+        this.chase.dip(0.05 + (e.impact || 0) * 0.03);
         audio.land(e.impact || 4, this._deepNow());
         break;
       case 'pop':

@@ -16,7 +16,6 @@ import { input } from './input.js';
 import { loadBest, storeBest } from './tricks.js';
 import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
-import { GATE } from './gate.js';
 
 // Outfit-Änderung noch nicht beim Server angekommen (Wert = Benutzer-ID)
 // v2: der alte Merker wurde bis 19.11. auch beim Einloggen fälschlich gesetzt – ignorieren
@@ -216,13 +215,6 @@ class Auth {
       this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { worker: true, params: { eventsPerSecond: 20 } } });
       // anonyme Zähler, die vor dem Laden anfielen, jetzt senden
       for (const m of this._trackQueue.splice(0)) this.track(m);
-      // Grosses Update (gate.js): alle spielen als Gast. Das Konto wird nicht
-      // geladen – aber auch nicht abgemeldet, nach dem Update ist man wieder drin.
-      if (GATE) {
-        this.status = 'guest';
-        this._emit();
-        return;
-      }
       const { data } = await this.client.auth.getSession();
       await this._setUser(data.session ? data.session.user : null);
       this.client.auth.onAuthStateChange((_event, session) => {
@@ -860,6 +852,18 @@ class Auth {
     const { error } = await this.client.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: friendly(error) };
     return { ok: true };
+  }
+
+  async checkEarlyAccess() {
+    await this.ready;
+    const userId = this.user?.id;
+    if (!this.client || !userId) return { ok: false, error: 'Sign in with your invited email address.' };
+    const { data, error } = await safeRpc(this.client, 'has_early_access');
+    if (error) return { ok: false, error: 'Could not verify early access. Please try again.' };
+    if (data !== true || this.user?.id !== userId) {
+      return { ok: false, error: 'Early access requires a confirmed, invited email address.' };
+    }
+    return { ok: true, userId };
   }
 
   async signOut() {

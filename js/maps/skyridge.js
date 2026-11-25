@@ -7,7 +7,7 @@
 //   – oben rechts: Erhöhung mit Tube-Linie mit Absätzen (flach, Stufe, schräg, kurz)
 //   – Mitte oben: freie Piste zwischen den Erhöhungen
 //   – Absprung (ohne Hügel) über eine riesige Kugel auf einem Ständer
-//   – 3 gleich grosse Kicker hintereinander (MEGA)
+//   – 3 gleich grosse Kicker hintereinander mit leicht auffächernden Landungen
 //   – Ziel mit Bogen, Sessellift
 // Erhöhungen sind Teil des Geländes (gekantet: steile Seiten, scharfe Kanten).
 // ==========================================================================
@@ -49,8 +49,9 @@ function valueNoise(seed) {
 
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
-const RUN_IN = 24;         // freier Anlauf vor den ersten Auffahrten
-const FINISH = 604;
+const START_SLOPE = 0.04;  // kurzes, fast flaches Startstück
+const RUN_IN = 64;         // freier Anlauf vor den ersten Auffahrten
+const FINISH = 720;
 // Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
 // Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
 // steilen Hang (= Landung). Die Kugel steht nah genug an der Lip für den
@@ -58,10 +59,11 @@ const FINISH = 604;
 const BALL = { lip: 48 + RUN_IN, at: 15, r: 4.5, below: 1.5 };
 const END = FINISH + 60;
 // Platz für längere Rampen, Landungen und Tempoaufbau zwischen den Kickern.
-const JUMPS = [216, 356, 496];
+const JUMPS = [264, 426, 588];
+const JUMP_SIZE = { height: 7, length: 18, width: 18, landing: 96, landingWiden: 1 };
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
+const SLOPES = [[0, START_SLOPE], [12, START_SLOPE], [29, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
   [JUMPS[0], 0.36], [FINISH - 30, 0.36], [FINISH, 0.08]];
 
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
@@ -88,6 +90,7 @@ function ridgeTerrain() {
   const halfAt = (d) => HALF + 26 * smooth(FINISH - 10, FINISH + 40, d) + 6 * (1 - smooth(-30, 10, d));
   const T = {
     rockFaces: true,
+    startSlope: START_SLOPE,
     slope(d) {
       if (d <= SLOPES[0][0]) return SLOPES[0][1];
       for (let i = 1; i < SLOPES.length; i++) {
@@ -252,8 +255,10 @@ export const skyridge = {
     tube('t2', '05', 'Down Tube', 49 + RUN_IN, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
     tube('t3', '06', 'Ledge Tube', 65 + RUN_IN, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
     // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
-    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, { noHill: true, rampOnly: true, approachSlope: 0.48 }),
+    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, {
+      height: 6.6, length: 17, width: 18, noHill: true, rampOnly: true, approachSlope: 0.48,
+    }),
     // Jumpline: 3 gleich grosse Kicker in der Mitte (Absprung, Tisch, Landung)
-    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'MEGA', lip, 0)),
+    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'MEGA', lip, 0, JUMP_SIZE)),
   ],
 };

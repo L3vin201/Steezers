@@ -112,7 +112,12 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Handy quer hat eigene Regeln in den `@media`-Blöcken (dort `--u: 1px`).
 - **Spielmenü-Stil, nicht Webseite:** Titel, Zahlen, Knöpfe, Tabs in **Anton**
   (gerade, Grossbuchstaben), kleine Texte in **Inter**. Kein Knewave mehr im Menü
-  (nur Startbildschirm). Das HUD beim Fahren bleibt wie es ist.
+  (nur Startbildschirm).
+- **HUD beim Fahren** (`css/hudx.css`, `js/hud.js`, Plan des Besitzers Variante 2, frei auf
+  dem Bild, kein Cork7-Nachbau): links oben Map, Score, Bestwert, Zeit; oben Mitte
+  Fortschritt-Leiste mit Features + «Next: …»; rechts Mitte Trick gross rechtsbündig
+  (Kette, Name live, Wertung-Schild, Punkte Eisblau, Combo mit Balken); links unten
+  Wechsel-Anzeige (Tempo / Airtime / Rail).
 - **Eine Akzentfarbe: Eisblau `--acc` #38c8ff** (Schrift darauf `--acc-ink`), sonst
   Schwarz/Weiss. Kein Orange, keine bunten Verlaufs-Karten (wirkt nach KI) – Farbe
   kommt aus echten Bildern (Parks, News).
@@ -120,7 +125,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   keine runden Ecken, keine Schatten, nichts durchsichtig.
 - **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
   rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
-  rechts Lodge und Freunde. Kein Logo oben links. Beim Fahren/Pause keine Leiste.
+  rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
 - **Home:** Fahrer links (schaut nach rechts), links sonst frei, Nachtdorf kaum
   abgedunkelt. Rechts „Happening now“ (Advent, Weekly, Daily shop mit Bildern),
   darunter Park-Karte (Klick → Park-Auswahl `js/park-picker.js` mit Vorschau,
@@ -133,7 +138,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
   Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
 - **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben rechts (beim
-  Fahren oben rechts, Pause oben links), Tabs Crew · Chat · Activity · Board.
+  Fahren **unten rechts als «Funkgerät»** (Plan des Besitzers, kein Handy-Nachbau):
+  zu = Lasche «LODGE» + Player (Equalizer-Feld Eisblau, Titel, Künstler, Fortschritt,
+  Play/Weiter); auf = wächst nach oben (Crew/Chat/Activity/Board), Player bleibt unten.
+  Im **Home gleiches Gerät unten links** über «Privacy · How to play» (Klasse `is-device`).
+  CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
 - Menü-Hintergrund: immer das Nachtbild `assets/bg/default/night.jpg`
