@@ -238,7 +238,7 @@ function slopeAt(d) {
     if (f.type === 'kicker') {
       // Anlauf (In-run): bei grossen Kickern steiler und länger – man braucht
       // Tempo, um über den Tisch zu kommen. Kurz vor dem Absprung etwas flacher.
-      const inrun = 0.1 + 0.035 * f.height;
+      const inrun = f.approachSlope ?? 0.1 + 0.035 * f.height;
       s = mix(s, inrun, win(d, f.lip - f.length - 26 - f.height * 6, f.lip - f.length - 6, 10, 6));
       s = mix(s, 0.12, win(d, f.lip - f.length - 8, f.lip, 4, 4));
       // ... und eine steile, lange Landung hinter dem Tisch (auch weite Sprünge landen weich)

@@ -44,7 +44,7 @@ export const TUNING = {
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
   edgeGrip: 11,         // max. Querbeschleunigung, die die Kante hält (m/s²)
-  carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
+  carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
@@ -3003,6 +3003,9 @@ export class Player {
     this.sinceGround = 0;
     this.popped = false;
     this.airTime = 0;
+    this._popExt = 0;
+    this._popSpread = 0;
+    this._popSkiLead = 0;
     this.spin = 0;
     this.spinVel = 0;
     this.flip = 0;
@@ -3019,6 +3022,9 @@ export class Player {
     this._visPitchVel = 0;
     this.landSquash = 0;
     this.braking = 0;
+    this._landSkid = 0;
+    this._landAge = 9;
+    this._steerS = 0;
     this.poling = false;
     this.poleT = 0;
     this.crashT = 0;
@@ -3321,7 +3327,9 @@ export class Player {
     // Weich ein- und auslenken (Tastatur ist sonst nur 0 oder 1): die Kurve
     // baut sich in ~0.1 s auf und klingt genauso weich wieder ab
     const sIn = Math.abs(c.steer) > Math.abs(this._steerS || 0) || Math.sign(c.steer) !== Math.sign(this._steerS || 0);
-    this._steerS = damp(this._steerS || 0, c.steer, sIn ? 9 : 10, dt);
+    const cleanTouchdown = this._landAge < 0.2 && this._landSkid <= 0;
+    const steerResponse = cleanTouchdown ? 13 : 9;
+    this._steerS = damp(this._steerS || 0, c.steer, sIn ? steerResponse : 10, dt);
     if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
     // Butter (Shift/LB): Ski drehen auf Spitze oder Ende über den Schnee,
     // Fahrtrichtung bleibt – dafür kein Carven (A/D dreht den Butter)
@@ -3372,9 +3380,10 @@ export class Player {
       this._landSkid -= dt;
       this.skid = Math.max(this.skid, Math.min(1, this._landSkid * 2.5));
     }
-    if (Math.abs(vl) > 0.3) {
-      const loss = T.skidFriction * g * dt * Math.min(1, Math.abs(vl) / 2);
-      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.4);
+    const slip = THREE.MathUtils.smoothstep(Math.abs(vl), 0.3, 2.5);
+    if (slip > 0) {
+      const loss = T.skidFriction * g * n.y * dt * slip;
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.65);
       vl -= Math.sign(vl) * Math.min(Math.abs(vl), loss);
     }
 
@@ -3418,9 +3427,10 @@ export class Player {
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
     // --- Bremsen: Ski quer stellen
-    this.braking = damp(this.braking, pitchG < -0.3 ? 1 : 0, 10, dt);
-    if (pitchG < -0.3) {
-      const b = T.brakeDecel * -pitchG * dt;
+    const brakePressure = THREE.MathUtils.smoothstep(-pitchG, 0.3, 1);
+    this.braking = damp(this.braking, brakePressure, brakePressure > this.braking ? 10 : 16, dt);
+    if (this.braking > 0.001) {
+      const b = T.brakeDecel * this.braking * n.y * dt;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
@@ -3595,10 +3605,14 @@ export class Player {
 
   _pop(n) {
     this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
+    // Beim Abdruck führt das entlastete Bein der Kurve, geradeaus die Grundstellung.
+    const steer = this._steerS || 0;
+    this._popSkiLead = Math.abs(steer) > 0.15 ? -Math.sign(steer) : this.switch ? -1 : 1;
     this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
     const strength = T.popBase + T.popCharge * this.charge;
-    this._tmp.copy(n).lerp(UP, 0.4).normalize();
+    // Der Abdruck folgt stärker der Schneefläche. Auf flachem Boden bleibt er senkrecht.
+    this._tmp.copy(n).lerp(UP, 0.2).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
     // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
@@ -3963,6 +3977,7 @@ export class Player {
 
   _land(h, n) {
     this._popPend = false;
+    this._popSkiLead = 0;
     const T = TUNING;
     this.pos.y = h;
 
@@ -4029,6 +4044,7 @@ export class Player {
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
+    this._landSkid = 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
@@ -4562,6 +4578,7 @@ export class Player {
 
   _leaveRail(hop, clean) {
     const T = TUNING;
+    this._popSkiLead = 0;
     if (hop > T.railHop + 0.1) this._popSpread = 1;   // Pop vom Ende: Ski gehen kurz auseinander
     const r = this.rail;
     const info = this.railInfo;
@@ -4862,8 +4879,9 @@ export class Player {
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
-      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 0.9, this.landSquash);
       const sq = this.landSquash;
+      const rideCrouch = tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16;
+      target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
@@ -5264,6 +5282,16 @@ export class Player {
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 0.45, k); target.rsx = lerp(target.rsx, 0.45, k);   // Arme gehen nur leicht mit vor
+        if (this.popped && !this.grab && !this.rig.isBoard) {
+          // Bindungen bleiben am Fuss: eine Spitze geht hoch, die andere runter.
+          // Beim Eindrehen und auf dem Weg zur Landung klingt der Versatz aus.
+          const lead = this._popSkiLead * k * (1 - flipK) * (1 - spinK * 0.5)
+            * (1 - THREE.MathUtils.smoothstep(-this.vel.y, 0, 2));
+          target.skiPL += lead * 0.17;
+          target.skiPR -= lead * 0.13;
+          target.footL += lead * 0.045;
+          target.footR -= lead * 0.045;
+        }
       }
       // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
       {
@@ -5310,7 +5338,8 @@ export class Player {
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
       if (prep > 0.001) {
-        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0 };
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0,
+          skiPL: 0, skiPR: 0, footL: 0, footR: 0 };
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }
