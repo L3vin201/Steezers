@@ -122,7 +122,7 @@ class Soundtrack {
   }
 
   _applyVolume() {
-    const v = (settings.get('music') ?? 0.6) * (settings.get('master') ?? 0.8) * this.duck;
+    const v = settings.get('music') * settings.masterVolume * this.duck;
     this.audio.volume = Math.max(0, Math.min(1, v));
     if (!this.enabled && !this.audio.paused) this.audio.pause();
   }

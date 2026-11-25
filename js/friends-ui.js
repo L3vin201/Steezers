@@ -69,9 +69,8 @@ function seen(p) {
 const level = (p) => levelInfo(p.xp).level;
 
 export class FriendsView {
-  /** home: Home-Screen (Knopf + Liste), profile: Profilseite */
-  constructor(home, profile, menu) {
-    this.home = home;
+  /** Gemeinsames Freunde-Popup in Lodge und Pause. */
+  constructor(profile, menu) {
     this.prof = profile;
     this.menu = menu;
     this.state = { friends: [], incoming: [], outgoing: [] };
@@ -107,18 +106,19 @@ export class FriendsView {
       this.close();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.close(); }
+      if (e.key === 'Escape' && this.isOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.close(true); }
     }, true);
     this.refresh();
   }
 
-  $(sel) { return this.home.querySelector(sel) || this.prof.querySelector(sel); }
+  $(sel) { return this.menu.root.querySelector(sel); }
 
   get isOpen() { return !this.$('#crew-panel').hidden; }
 
-  open() {
+  open(opener) {
     // Gast: direkt zur Anmeldung statt leerer Freundesliste
     if (!auth.signedIn && auth.configured && this.menu.needLogin) { this.menu.needLogin(); return; }
+    this.opener = opener;
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'friends' }));
     const p = this.$('#crew-panel');
     // in der Mitte wie Login: abgedunkelter Hintergrund dahinter
@@ -135,12 +135,16 @@ export class FriendsView {
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
 
-  close() {
+  close(restoreFocus = false) {
     this.$('#crew-panel').hidden = true;
     const scrim = this.$('#crew-scrim');
     if (scrim) scrim.hidden = true;
     this.$('#crew-btn').setAttribute('aria-expanded', 'false');
     this.$('#fr-results').innerHTML = '';
+    if (restoreFocus) {
+      const opener = this.opener?.offsetParent ? this.opener : this.$('#crew-btn');
+      opener.focus({ preventScroll: true });
+    }
   }
 
   _msg(text, kind = '') {
@@ -358,7 +362,7 @@ export class FriendsView {
     const id = el && el.dataset.id;
     switch (action) {
       case 'fr-toggle':
-        if (this.isOpen) this.close(); else this.open();
+        if (this.isOpen) this.close(true); else this.open(el);
         return true;
       case 'fr-signin':
         this.close();

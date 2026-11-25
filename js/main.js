@@ -24,7 +24,6 @@ import { auth } from './auth.js';
 import { createPost } from './post.js';
 import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
-import { initSideMenu } from './side-menu.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
 import { parkPicker } from './park-picker.js';
@@ -101,7 +100,7 @@ window.addEventListener('steezers:run', () => auth.track('run_finish'));
 // nur der Drop in, darum war die Finish-Rate zu hoch (bis über 100 %)
 window.addEventListener('steezers:runStart', () => auth.track(party.isCrew ? 'party_ride' : 'run_start'));
 window.addEventListener('keydown', unlockAudio);
-audio.setVolumes(settings.get('master'), settings.get('sfx'));
+audio.setVolumes(settings.masterVolume, settings.get('sfx'));
 
 // --------------------------------------------------------------------------
 // Uhrzeit in der Infozeile
@@ -804,7 +803,7 @@ async function boot() {
 
   settings.subscribe((key) => {
     if (key === 'quality' || key === null) applyQuality();
-    if (key === 'master' || key === 'sfx' || key === null) audio.setVolumes(settings.get('master'), settings.get('sfx'));
+    if (key === 'master' || key === 'muted' || key === 'sfx' || key === null) audio.setVolumes(settings.masterVolume, settings.get('sfx'));
     if (key === 'showFps' || key === null) fpsEl.hidden = !settings.get('showFps');
   });
   fpsEl.hidden = !settings.get('showFps');
@@ -954,11 +953,8 @@ async function boot() {
         if (!(vexport && vexport.active) || exportStep) game.replay.update(dt, camera);
       } else if (!game.paused) {
         const controls = input.gameControls();
-        if (controls.pause && !menu.busy && menu.inGame) {
-          // Esc / Start: Pause statt direkt raus
-          game.paused = true;
-          menu.openPause(game.stats());
-        } else {
+        const openingPause = controls.pause && pauseRide();
+        if (!openingPause) {
           // rechter Stick: umschauen, solange er ausgelenkt ist
           if (!game.chase.orbiting || game.chase._byStick) {
             const stick = Math.abs(controls.lookX) + Math.abs(controls.lookY) > 0;
@@ -1097,14 +1093,17 @@ async function boot() {
     requestAnimationFrame(settle);
   });
 
-  // Tab gewechselt oder Fenster verlassen: automatisch Pause
-  const autoPause = () => {
-    if (mode === 'game' && !game.paused && !menu.busy && menu.inGame) {
-      game.paused = true;
-      menu.openPause(game.stats());
-    }
-  };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+  function pauseRide() {
+    if (mode !== 'game' || game.paused || game.replay.active || menu.busy || !menu.inGame) return false;
+    game.paused = true;
+    menu.openPause(game.stats());
+    return true;
+  }
+  document.getElementById('hud-menu').addEventListener('click', pauseRide);
+  document.getElementById('hud-friends').addEventListener('click', () => {
+    if (pauseRide()) menu.friendsView.open(menu.screens.pause.querySelector('[data-action="fr-toggle"]'));
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRide(); });
 
   // Soundtrack: startet mit dem ersten Klick / Tastendruck (Autoplay-Sperre),
   // M = Musik an/aus, N = nächster Song; neuer Song wird kurz eingeblendet
@@ -1152,7 +1151,6 @@ async function boot() {
   }
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
-  initSideMenu();
   initHomeCards();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
@@ -1162,7 +1160,7 @@ async function boot() {
     if (e.code === 'KeyM') soundtrack.toggle();
     else if (e.code === 'KeyN' && soundtrack.enabled) soundtrack.next();
   });
-  window.addEventListener('blur', autoPause);
+  window.addEventListener('blur', pauseRide);
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { crewHome, ghost, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };

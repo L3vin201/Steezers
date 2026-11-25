@@ -35,6 +35,44 @@
   text-shadow: var(--hx-shadow);
 }
 
+#hud .hx-tools {
+  position: absolute;
+  top: max(var(--gutter), env(safe-area-inset-top));
+  right: var(--gutter);
+  display: flex;
+  gap: calc(5 * var(--u));
+}
+#hud .hx-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  min-width: calc(40 * var(--u));
+  min-height: calc(40 * var(--u));
+  padding: 0 calc(11 * var(--u));
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+  clip-path: var(--cut-s);
+  color: #fff;
+  font: 700 calc(12 * var(--u))/1 var(--hx-body);
+  pointer-events: auto;
+  cursor: pointer;
+}
+#hud .hx-tools svg {
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+  fill: none;
+  stroke: var(--hx-acc);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#hud .hx-tools kbd { color: var(--ui-mute); font: inherit; }
+#hud .hx-tools button:is(:hover, :focus-visible) { background: var(--ui-s2); }
+#ui:not(.is-playing) #hud .hx-tools, .has-touch-ui #hud .hx-tools { display: none; }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud .hx-tools {
+  right: calc(var(--gutter) + 130 * var(--u));
+}
+
 /* ---- links oben: Map, Score, Bestwert, Zeit ---------------------------- */
 #hud .hx-left {
   position: absolute;

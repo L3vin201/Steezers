@@ -65,7 +65,7 @@
 #ui .dock__tab.is-current::after { opacity: 1; }
 #ui .dock__tab > svg, #ui .dock__tab::marker { display: none; }
 #ui .dock__clock { display: none !important; }
-/* Konto oben rechts: Kreis mit Kopf, Name daneben */
+/* Konto oben rechts: Fahrerportrait bei Anmeldung */
 #ui .dock__account {
   display: flex !important; align-items: center; gap: calc(10 * var(--u)); padding: 0 !important; margin-left: 0;
   font: 700 calc(14 * var(--u))/1 'Inter', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; color: #fff !important;
@@ -73,6 +73,7 @@
 #ui .dock__account::after { display: none !important; }
 #ui .dock__avatar { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; border: 2px solid var(--acc); }
 #ui .dock__account.is-in #dock-account { display: none; }
+#ui .dock__account:not(.is-in) #dock-account { display: inline; }
 #ui .dock__account:not(.is-in) .dock__avatar { display: none; }
 #ui .dock__account:not(.is-in) { height: calc(36 * var(--u)); padding: 0 calc(14 * var(--u)) !important; background: #fff !important; color: var(--ui-bg) !important; clip-path: var(--cut-s); font: 400 calc(15 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em !important; text-transform: uppercase !important; }
 
@@ -626,45 +627,231 @@
 /* Beim Fahren, in der Pause und im Ergebnis keine Leiste oben */
 #ui.is-playing .dock, #ui.is-paused .dock { display: none !important; }
 
-/* --------------------------------------------------------------------------
-   Pause: links Titel und Knöpfe untereinander, rechts „This run“, Spiel sichtbar
-   -------------------------------------------------------------------------- */
-#ui .screen--pause { background: linear-gradient(90deg, rgba(7, 9, 13, .9) 0%, rgba(7, 9, 13, .6) 40%, rgba(7, 9, 13, .25) 100%) !important; }
-#ui .pz__sheet {
-  left: var(--gutter); right: auto !important; top: 0 !important; bottom: 0 !important; justify-content: center;
-  width: min(calc(400 * var(--u)), 90vw) !important; padding: calc(20 * var(--u)) 0 !important; gap: calc(10 * var(--u)) !important; overflow: visible !important;
-  background: none !important; border: 0 !important; box-shadow: none !important; animation: none !important;
+/* Lodge und fahrende Pause teilen sich dieselbe linke Leiste. */
+#ui .screen--pause {
+  inset: 0 !important;
+  background: rgba(7, 9, 13, .34) !important;
 }
-#ui .pz__head { display: flex; flex-direction: column; gap: calc(4 * var(--u)); margin-bottom: calc(8 * var(--u)); }
-#ui .pz__kicker { order: -1; font: 800 calc(12 * var(--u))/1 'Inter', sans-serif !important; letter-spacing: .14em !important; text-transform: uppercase !important; color: var(--ui-mute) !important; }
-#ui .pz__dot { background: var(--acc) !important; }
-#ui .pz__title { margin: 0; font: 400 calc(64 * var(--u))/.95 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase; color: #fff; }
-#ui .pz__park { font: 600 calc(13 * var(--u))/1 'Inter', sans-serif !important; color: var(--ui-mute) !important; }
-#ui .pz__resume, #ui .pz__tile, #ui .pz__leave {
-  display: flex !important; flex-direction: row !important; align-items: center !important; gap: calc(12 * var(--u)) !important; height: calc(48 * var(--u)); min-height: 0 !important; padding: 0 calc(16 * var(--u)) !important;
-  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; clip-path: var(--cut-s);
-  background: var(--ui-s1) !important; color: #fff !important; text-align: left;
+#ui .lodge-wrap.in-pause :is(.lodge-btn, .lodge) {
+  left: auto;
+  right: var(--gutter);
 }
-#ui .pz__resume { height: calc(54 * var(--u)); background: var(--acc) !important; color: var(--acc-ink) !important; }
-#ui .pz__resume span, #ui .pz__tile b, #ui .pz__leave .row__label { font: 400 calc(18 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase !important; font-style: normal !important; color: inherit !important; }
-#ui .pz__resume kbd { margin-left: auto; padding: 3px calc(7 * var(--u)); border: 1.5px solid rgba(6, 18, 26, .5) !important; border-radius: calc(4 * var(--u)); background: none !important; color: var(--acc-ink) !important; font: 700 calc(11 * var(--u))/1 'Inter', sans-serif !important; }
-#ui .pz__resume svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); fill: currentColor; stroke: none; }
-#ui .pz__grid { display: flex !important; flex-direction: column; gap: calc(8 * var(--u)) !important; }
-#ui .pz__tile svg, #ui .pz__leave svg { width: calc(18 * var(--u)) !important; height: calc(18 * var(--u)) !important; padding: 0 !important; background: none !important; border: 0 !important; color: rgba(255, 255, 255, .7); }
-#ui .pz__tile span, #ui .pz__leave-sub { margin-left: auto; font: 600 calc(12 * var(--u))/1 'Inter', sans-serif !important; color: var(--ui-mute) !important; }
-#ui .pz__tile:hover, #ui .pz__tile:focus, #ui .pz__leave:hover, #ui .pz__leave:focus { background: var(--ui-s2) !important; box-shadow: inset 3px 0 0 var(--acc) !important; }
-#ui .pz__leave { margin-top: 0 !important; }
-#ui .pz__leave .row__label { color: #fff !important; }
-#ui .pz__foot { display: none !important; }
-#ui .pz__run {
-  position: fixed !important; right: var(--gutter); top: calc(40 * var(--u)); width: min(calc(320 * var(--u)), 40vw); margin: 0 !important;
-  padding: calc(18 * var(--u)) !important; border: 1px solid var(--ui-line) !important; border-radius: 0 !important; background: var(--ui-s1) !important; box-shadow: none !important; clip-path: var(--cut);
+#ui .quick-menu {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: min(calc(384 * var(--u)), 100%);
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  padding: calc(26 * var(--u) + env(safe-area-inset-top)) calc(22 * var(--u))
+    calc(20 * var(--u) + env(safe-area-inset-bottom))
+    calc(22 * var(--u) + env(safe-area-inset-left)) !important;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  background: var(--ui-bg) !important;
+  border: 0 !important;
+  border-right: 1px solid var(--ui-line) !important;
+  color: #fff;
 }
-#ui .pz__run::before { content: 'This run'; display: block; margin-bottom: calc(10 * var(--u)); font: 800 calc(11 * var(--u))/1 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-mute); }
-#ui .pz__score b { font: 400 calc(44 * var(--u))/1 'Anton', sans-serif !important; }
-#ui .pz__stats dd { font: 400 calc(20 * var(--u))/1 'Anton', sans-serif !important; }
-#ui .pz__stats > div, #ui .pz__best { border-radius: 0 !important; background: var(--ui-s2) !important; border: 0 !important; }
+#ui #side-panel { z-index: 60; }
+#ui .quick-menu[hidden], #ui .quick-menu button[hidden] { display: none !important; }
+#ui #side-panel.is-in, #ui .screen--pause.is-entering .quick-menu {
+  animation: qm-in .22s var(--ease-out) both !important;
+}
+@keyframes qm-in {
+  from { opacity: 0; transform: translateX(-12%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui #side-panel.is-in, #ui .screen--pause.is-entering .quick-menu { animation: none !important; }
+}
+#ui .quick-menu > * { flex: none; }
+#ui .qm__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: 0 0 calc(16 * var(--u));
+  border-bottom: 1px solid var(--ui-line);
+}
+#ui .qm__mark {
+  box-sizing: border-box;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  object-fit: contain;
+  padding: calc(8 * var(--u));
+  background: var(--ui-s2);
+  clip-path: var(--cut-s);
+}
+#ui .qm__heading h2 {
+  margin: 0;
+  color: #fff;
+  font: 400 calc(40 * var(--u))/1 'Anton', sans-serif !important;
+  text-transform: uppercase;
+}
+#ui .qm__context {
+  display: block;
+  margin-top: calc(5 * var(--u));
+  overflow: hidden;
+  color: var(--acc);
+  font: 700 calc(11 * var(--u))/1.25 'Inter', sans-serif;
+  letter-spacing: .1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#ui .qm__close {
+  display: grid;
+  place-items: center;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  padding: 0;
+  background: var(--ui-s1);
+  border: 1px solid var(--ui-line);
+}
+#ui .quick-menu svg {
+  flex: none;
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#ui .quick-menu .menu__item::before { display: none !important; }
+#ui .qm__grid, #ui .qm__utility, #ui .quick-menu .side__nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(5 * var(--u));
+}
+#ui .qm__grid, #ui .qm__utility { display: grid; }
+#ui .qm__grid--rider { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ui .qm__action {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  min-height: calc(48 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  background: var(--ui-s1) !important;
+  border: 0 !important;
+  clip-path: var(--cut-s);
+  color: #fff !important;
+  font: 650 calc(13 * var(--u))/1.2 'Inter', sans-serif !important;
+  text-align: left;
+  text-decoration: none;
+  transition: background .15s ease;
+}
+#ui .qm__action > svg { color: var(--acc); }
+#ui :is(.qm__action, .qm__close) { transform: none !important; box-shadow: none !important; }
+#ui :is(.qm__action, .qm__close):hover,
+#ui :is(.qm__action, .qm__close):focus-visible {
+  background: var(--ui-s2) !important;
+  box-shadow: inset calc(3 * var(--u)) 0 var(--acc) !important;
+}
+#ui .qm__action.is-on { color: var(--acc) !important; }
+#ui .qm__primary {
+  min-height: calc(57 * var(--u));
+  background: var(--acc) !important;
+  color: var(--acc-ink) !important;
+  font: 400 calc(21 * var(--u))/1 'Anton', sans-serif !important;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+#ui .qm__primary > svg { color: inherit; }
+#ui .qm__primary:hover, #ui .qm__primary:focus-visible {
+  background: #a2e9ff !important;
+  box-shadow: inset calc(3 * var(--u)) 0 var(--acc-ink) !important;
+}
+#ui .qm__primary kbd {
+  margin-left: auto;
+  border: 1px solid currentColor;
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  font: 700 calc(10 * var(--u))/1 'Inter', sans-serif;
+}
+#ui .qm__leave > svg { color: inherit; }
+#ui .qm__leave .row__label { font: inherit !important; color: inherit !important; }
+#ui .qm__foot {
+  display: grid;
+  gap: calc(12 * var(--u));
+  margin-top: auto;
+  padding-top: calc(12 * var(--u));
+  border-top: 1px solid var(--ui-line);
+}
+#ui .qm--pause > .qm__utility { margin-top: auto; }
+#ui .qm__utility .qm__action { min-height: calc(38 * var(--u)); }
+#ui .qm__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(16 * var(--u));
+  font: 600 calc(12 * var(--u))/1.2 'Inter', sans-serif;
+}
+#ui .qm__links a { color: var(--ui-mute); text-underline-offset: .2em; }
+#ui .qm__links a:is(:hover, :focus-visible) { color: var(--acc); }
+#ui .qm__grid--rider .qm__action { padding-inline: calc(8 * var(--u)); }
+#ui .quick-menu .side__link i { margin-left: auto; }
+#ui .quick-menu .side__nav .qm__action { min-height: calc(38 * var(--u)); }
+
+#ui .quick-menu .pz__run {
+  padding: calc(12 * var(--u));
+  margin: 0;
+  border: 1px solid var(--ui-line) !important;
+  border-radius: 0 !important;
+  background: #0a0f15 !important;
+  box-shadow: none !important;
+}
+#ui .qm__section-title {
+  padding: 0;
+  margin: 0;
+  color: var(--ui-mute);
+  font: 700 calc(10 * var(--u))/1.25 'Inter', sans-serif !important;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#ui .qm--pause .pz__score { padding: calc(5 * var(--u)) 0 calc(8 * var(--u)); }
+#ui .qm--pause .pz__score b { color: var(--acc); font: 400 calc(34 * var(--u))/1 'Anton', sans-serif !important; }
+#ui .qm--pause .pz__stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: calc(5 * var(--u)) !important;
+  border: 0;
+}
+#ui .qm--pause .pz__stats > div {
+  min-width: 0;
+  border: 0;
+  padding: calc(6 * var(--u));
+  background: var(--ui-s1);
+}
+#ui .qm--pause .pz__stats dt { font-size: calc(9 * var(--u)); }
+#ui .qm--pause .pz__stats dd {
+  overflow: hidden;
+  font: 400 calc(16 * var(--u))/1.15 'Anton', sans-serif !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ui .qm--pause .pz__best {
+  padding: calc(8 * var(--u)) 0 0;
+  border: 0;
+  font-size: calc(10 * var(--u));
+}
 #ui .adm { left: auto !important; right: var(--gutter) !important; bottom: calc(16 * var(--u)) !important; top: auto !important; }
+
+@media (max-width: 420px) {
+  #ui .quick-menu { width: min(calc(364 * var(--u)), 100%); }
+  #ui .qm__grid--rider { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #ui .quick-menu {
+    width: min(calc(338 * var(--u)), 72vw);
+    gap: calc(8 * var(--u));
+    padding-block: calc(10 * var(--u) + env(safe-area-inset-top)) calc(10 * var(--u) + env(safe-area-inset-bottom)) !important;
+  }
+  #ui .qm__head { padding-bottom: calc(7 * var(--u)); }
+  #ui .qm__heading h2 { font-size: calc(28 * var(--u)) !important; }
+  #ui .qm__mark, #ui .qm__close { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+  #ui .qm__action { min-height: calc(36 * var(--u)); padding-block: calc(6 * var(--u)); }
+  #ui .qm__primary { min-height: calc(41 * var(--u)); }
+  #ui .qm__primary kbd { display: none; }
+}
 
 /* --------------------------------------------------------------------------
    Ergebnis: Fahrer vor der Wand, rechts eine Tafel (Karte) – wie im Entwurf
@@ -717,39 +904,9 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .screen--account button[type="submit"] * { color: var(--acc-ink) !important; }
 #ui .screen--account .field__input, #ui .screen--account input { border-radius: 0 !important; }
 
-/* Seitenmenü (☰) geht links auf (Wunsch des Besitzers) */
-#ui .side {
-  left: 0 !important; right: auto !important; border-left: 0 !important; border-right: 1px solid var(--ui-line) !important;
-  box-shadow: calc(24 * var(--u)) 0 calc(60 * var(--u)) rgba(0, 0, 0, .35) !important;
-  padding-left: calc(calc(22 * var(--u)) + env(safe-area-inset-left)) !important; padding-right: calc(22 * var(--u)) !important;
-}
-#ui .side.is-in { animation: sideInL .28s var(--ease-out) both !important; }
-@keyframes sideInL { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
-#ui .side__title { font-style: normal !important; font-family: 'Anton', sans-serif !important; }
-#ui .side__tile { border-radius: 0 !important; clip-path: var(--cut-s); }
-/* Seitenmenü im neuen Stil: Zeilen wie in der Pause, Eisblau-Kante beim Fokus */
-#ui .side { width: min(calc(360 * var(--u)), 100vw) !important; gap: calc(12 * var(--u)) !important; background: var(--ui-bg) !important; }
-#ui .side__head { padding-bottom: calc(6 * var(--u)); }
-#ui .side__title { font-size: calc(44 * var(--u)) !important; line-height: .95 !important; text-transform: uppercase; }
-#ui .side__x { border-radius: 0 !important; border-color: var(--ui-line) !important; }
-#ui .side__label { font: 800 calc(11 * var(--u))/1 'Inter', sans-serif !important; letter-spacing: .14em !important; color: var(--ui-mute) !important; }
-#ui .side__grid { display: flex !important; flex-direction: column; gap: calc(8 * var(--u)) !important; }
-#ui .side__tile, #ui .side__link {
-  display: flex !important; align-items: center; gap: calc(12 * var(--u)); height: calc(56 * var(--u)); padding: 0 calc(14 * var(--u)) !important;
-  border: 0 !important; border-radius: 0 !important; background: var(--ui-s1) !important; box-shadow: none !important; transform: none !important; clip-path: var(--cut-s);
-}
-#ui .side__tile svg, #ui .side__link svg { width: calc(20 * var(--u)) !important; height: calc(20 * var(--u)) !important; padding: 0 !important; background: none !important; border-radius: 0 !important; color: rgba(255, 255, 255, .75); flex: none; }
-#ui .side__tile b, #ui .side__link b { font: 400 calc(18 * var(--u))/1 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .04em !important; text-transform: uppercase !important; }
-#ui .side__tile > .mono { margin-left: auto; font: 600 calc(12 * var(--u))/1 'Inter', sans-serif !important; letter-spacing: 0 !important; color: var(--ui-mute) !important; }
-#ui .side__tile:hover, #ui .side__tile:focus, #ui .side__tile:focus-visible, #ui .side__link:hover, #ui .side__link:focus { background: var(--ui-s2) !important; box-shadow: inset 3px 0 0 var(--acc) !important; outline: none; }
-#ui .side__new { border-radius: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; font: 800 calc(9 * var(--u))/1.3 'Inter', sans-serif !important; }
-#ui .side__foot { border-top-color: var(--ui-line) !important; }
-#ui .side__social { border-radius: 0 !important; clip-path: var(--cut-s); background: var(--ui-s1) !important; border: 0 !important; }
-#ui .side__social b { font-family: 'Anton', sans-serif !important; font-style: normal !important; font-weight: 400 !important; text-transform: uppercase; }
-
 /* ☰ links in der Leiste (das Menü geht links auf) */
 #ui .crew-btn.side-btn.side-btn { right: auto !important; left: calc(var(--gutter) - calc(8 * var(--u))) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-left: calc(var(--gutter) + calc(46 * var(--u))); padding-right: calc(var(--gutter) + calc(184 * var(--u))); }
+#ui:has(> .screen--main:not([hidden])) .dock { padding-left: calc(var(--gutter) + 116 * var(--u)); padding-right: calc(var(--gutter) + calc(184 * var(--u))); }
 #ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: var(--gutter) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(56 * var(--u))) !important; }
 
@@ -818,26 +975,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
    Handy quer / kleine Fenster: Pause und Ergebnis kompakt (Wunsch des Besitzers)
    -------------------------------------------------------------------------- */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
-  #ui .pz__sheet { left: calc(12px + env(safe-area-inset-left)) !important; width: min(270px, 46vw) !important; padding: 8px 0 !important; gap: 5px !important; }
-  #ui .pz__head { margin-bottom: 2px; gap: 2px; }
-  #ui .pz__kicker { font-size: 9px !important; }
-  #ui .pz__title { font-size: 30px !important; }
-  #ui .pz__park { font-size: 11px !important; }
-  #ui .pz__resume, #ui .pz__tile, #ui .pz__leave { height: 32px !important; padding: 0 10px !important; gap: 8px !important; }
-  #ui .pz__resume { height: 36px !important; }
-  #ui .pz__resume span, #ui .pz__tile b, #ui .pz__leave .row__label { font-size: 14px !important; }
-  #ui .pz__tile svg, #ui .pz__leave svg, #ui .pz__resume svg { width: 14px !important; height: 14px !important; }
-  #ui .pz__tile span, #ui .pz__leave-sub { font-size: 10px !important; }
-  #ui .pz__resume kbd { display: none; }
-  #ui .pz__grid { gap: 5px !important; }
-  #ui .pz__run { top: 8px; right: calc(12px + env(safe-area-inset-right)); width: min(220px, 36vw); padding: 10px !important; }
-  #ui .pz__run::before { margin-bottom: 4px; font-size: 9px; }
-  #ui .pz__score b { font-size: 26px !important; }
-  #ui .pz__stats dd { font-size: 14px !important; }
-  #ui .pz__stats dt, #ui .pz__best { font-size: 9px !important; }
-  #ui .pz__best, #ui .pz__stats > div:last-child { display: none !important; }
-  #ui .pz__stats { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-
   #ui .rs__board { right: calc(10px + env(safe-area-inset-right)) !important; width: min(340px, 50vw) !important; max-height: calc(100% - 16px); padding: 12px !important; gap: 6px !important; }
   #ui .rs__score b { font-size: 40px !important; }
   #ui .rs__label, #ui .rs__badge { font-size: 9px !important; }
@@ -901,9 +1038,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .pbx-title { font: 400 clamp(calc(44 * var(--u)), 4.6vw, calc(64 * var(--u)))/.95 'Anton', sans-serif !important; font-style: normal !important; text-transform: uppercase; }
 
 /* Pause: Werte der Run-Karte passen in die Karte */
-#ui .pz__stats { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: calc(6 * var(--u)) !important; }
-#ui .pz__stats > div { min-width: 0; overflow: hidden; }
-#ui .pz__stats dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Ergebnis: Sponsorenwand in Anton (gerade) */
 #ui .rs__wall-row b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .04em; }
@@ -913,7 +1047,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .screen--account .acc__box, #ui .screen--account .acc__pass, #ui .screen--account .acc__card { border-radius: 0 !important; }
 
 /* Seitenmenü: Schliessen-Knopf */
-#ui .side__x { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 
 /* Handy quer */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
@@ -940,10 +1073,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .nw__feed[data-view] { grid-template-rows: none !important; grid-auto-rows: max-content !important; }
 #ui [data-screen="locker"] .lk__groups { padding-left: calc(4 * var(--u)); }
 #ui [data-screen="locker"] .lk-grp { padding-left: 2px !important; padding-right: 2px !important; overflow: visible !important; }
-/* Pause: Run-Karte breiter, damit alle vier Werte Platz haben */
-#ui .pz__run { width: min(calc(380 * var(--u)), 40vw) !important; }
-#ui .pz__stats dd { font-size: calc(18 * var(--u)) !important; }
-
 /* Handy quer / kleine Fenster haben eigene Grössen: dort gilt die Einheit 1px */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
   :root { --u: 1px; }
@@ -980,49 +1109,86 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 /* Reihenfolge rechts: … Konto/Sign in · Lodge · Freunde – fester Abstand */
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 56 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
 
-/* Home oben rechts (Wunsch des Besitzers): Profil ganz rechts –
-   … Steez · Level · Lodge · Freunde · Profil/Sign in */
+/* Menu links, Lodge, Freunde und Profil rechts. */
 #ui { --accw: calc(84 * var(--u)); }
-#ui:has(.dock__account.is-in) { --accw: calc(36 * var(--u)); }
+#ui:has(.dock__account.is-in) { --accw: calc(40 * var(--u)); }
+#ui .tb { display: none !important; }
+#ui .dock__account { margin-left: auto !important; }
 #ui:has(> .screen--main:not([hidden])) .dock__account {
   position: absolute !important; right: var(--gutter); top: 50%; transform: translateY(-50%) !important; margin: 0 !important;
 }
 #ui .dock__account:not(.is-in) { width: var(--accw); justify-content: center; }
-#ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: calc(var(--gutter) + var(--accw) + 12 * var(--u)) !important; }
+#ui #crew-btn { right: calc(var(--gutter) + var(--accw) + 12 * var(--u)) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + var(--accw) + 64 * var(--u)) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + var(--accw) + 64 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
-#ui:has(> .screen--main:not([hidden])) .tb { margin-right: 0; }
+#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + var(--accw) + 214 * var(--u)) !important; }
 
-/* --------------------------------------------------------------------------
-   Oben rechts ruhiger (Wunsch des Besitzers): ein Profil-Chip ganz rechts mit
-   Kopf, Name, Level und Steez (XP als eisblauer Strich unten). Steez/Level nicht
-   mehr frei in der Leiste. Lodge dunkel statt weiss.
-   -------------------------------------------------------------------------- */
-#ui .tb { display: none !important; }
-#ui { --accw: calc(84 * var(--u)); }
-#ui:has(.dock__account.is-in) { --accw: calc(196 * var(--u)); }
-#ui .dock__account { margin-left: auto !important; }
-#ui .dock__account.is-in {
-  position: relative; width: var(--accw); height: calc(42 * var(--u)) !important; padding: 0 calc(12 * var(--u)) 0 calc(5 * var(--u)) !important; gap: calc(9 * var(--u)) !important;
-  justify-content: flex-start; background: var(--ui-s1) !important; border: 1px solid var(--ui-line) !important; clip-path: var(--cut-s); overflow: hidden;
+#ui :is(#side-btn, #crew-btn, .dock__account.is-in) {
+  background: var(--ui-bg) !important;
+  border: 1px solid var(--ui-line) !important;
+  clip-path: var(--cut-s);
 }
-#ui .dock__account.is-in:hover, #ui .dock__account.is-in:focus-visible { border-color: rgba(255, 255, 255, .35) !important; outline: none; }
-#ui .dock__account.is-in .dock__avatar { flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); border-width: calc(2 * var(--u)); }
-#ui .dock__who { display: grid; gap: calc(3 * var(--u)); min-width: 0; text-align: left; }
-#ui .dock__account.is-in #dock-account { display: block !important; font: 400 calc(15 * var(--u))/1 'Anton', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#ui .dock__meta { font: 600 calc(11 * var(--u))/1 'Inter', sans-serif; color: var(--ui-mute); white-space: nowrap; letter-spacing: 0; text-transform: none; }
-#ui .dock__account:not(.is-in) .dock__meta, #ui .dock__account:not(.is-in) .dock__xp { display: none; }
-#ui .dock__xp { position: absolute; left: 0; right: 0; bottom: 0; height: calc(2 * var(--u)); background: rgba(255, 255, 255, .1); }
-#ui .dock__xp i { display: block; height: 100%; width: 0; background: var(--acc); }
+#ui :is(#side-btn, #crew-btn, .dock__account.is-in):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--ui-s2) !important;
+  box-shadow: inset 0 -2px var(--acc) !important;
+}
+#ui #side-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(108 * var(--u)) !important;
+  gap: calc(6 * var(--u));
+  padding: 0 calc(8 * var(--u));
+  font: 700 calc(12 * var(--u))/1 'Inter', sans-serif !important;
+}
+#ui #side-btn svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); color: var(--acc); }
+#ui #side-btn kbd { color: var(--ui-mute); font: 700 calc(10 * var(--u))/1 'Inter', sans-serif; }
+#ui .dock__account.is-in {
+  width: var(--accw);
+  height: calc(40 * var(--u));
+  justify-content: center;
+}
+#ui .dock__account.is-in .dock__avatar {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  border-width: calc(1.5 * var(--u));
+}
+#ui .dock__avatar svg {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+#ui .dock__avatar:not(.has-portrait) { background: var(--ui-s2) !important; color: var(--acc) !important; }
+#ui .dock__avatar.has-portrait svg { display: none; }
+@media (max-height: 500px) and (orientation: landscape), (max-width: 760px) {
+  #ui #side-btn { width: calc(40 * var(--u)) !important; }
+  #ui #side-btn span, #ui #side-btn kbd { display: none; }
+}
 /* Lodge ruhig: dunkel, feiner Rand */
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { background: var(--ui-s1) !important; color: #fff !important; box-shadow: inset 0 0 0 1px var(--ui-line) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__chev { color: #fff !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--ui-s2) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35) !important; }
-/* Handy: nur der Kopf */
-@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
-  #ui:has(.dock__account.is-in) { --accw: 40px; }
-  #ui .dock__account.is-in { padding: 0 !important; justify-content: center; border: 0 !important; background: none !important; }
-  #ui .dock__who, #ui .dock__xp { display: none !important; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #ui:has(> .screen--main:not([hidden])) .dock {
+    inset: 0 0 auto;
+    width: auto;
+    height: var(--tb-h) !important;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    border: 0;
+    pointer-events: none;
+  }
+  #ui .dock__account { pointer-events: auto; }
+  #ui #mnav {
+    background: var(--ui-bg) !important;
+    border: 1px solid var(--ui-line) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    clip-path: var(--cut-s);
+    color: var(--acc);
+  }
 }
 /* Rankings: Podest darf nie schrumpfen (bei vielen Fahrern lag die Liste darunter),
    nur die Liste scrollt */
