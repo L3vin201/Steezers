@@ -60,7 +60,7 @@ export function mouseRadPerPx(v) {
 
 /** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
 export function cameraDistanceMeters(v) {
-  return 2.0 + v * 3.0;   // Standard (0.5) = 3.5 m: nah am Fahrer, mehr Tempogefühl
+  return 2.3 + v * 3.0;   // Standard (0.5) = 3.8 m: nah am Fahrer, etwas mehr Überblick (Wunsch des Besitzers)
 }
 
 /** Kamera-Winkel 0..1 → Höhe pro Meter Abstand (Neigung des Blicks auf den Fahrer) */
