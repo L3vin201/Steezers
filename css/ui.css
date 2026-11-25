@@ -48,7 +48,7 @@
 }
 /* Home: Leiste direkt auf dem Bild, rechts Platz für Lodge, Freunde, Menü */
 #ui:has(> .screen--main:not([hidden])) .dock { background: none !important; padding-right: calc(var(--gutter) + calc(236 * var(--u))); }
-#ui .dock__nav { display: flex; align-items: center; gap: calc(30 * var(--u)); height: 100%; }
+#ui .dock__nav { display: flex; align-items: center; gap: calc(30 * var(--u)); height: 100%; margin-left: auto; }
 #ui .dock__tab {
   position: relative; height: auto; padding: calc(6 * var(--u)) 0 !important;
   font: 400 calc(19 * var(--u))/1 'Anton', Impact, sans-serif !important; font-style: normal !important;
@@ -905,8 +905,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .screen--account .field__input, #ui .screen--account input { border-radius: 0 !important; }
 
 /* ☰ links in der Leiste (das Menü geht links auf) */
-#ui .crew-btn.side-btn.side-btn { right: auto !important; left: calc(var(--gutter) - calc(8 * var(--u))) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-left: calc(var(--gutter) + 116 * var(--u)); padding-right: calc(var(--gutter) + calc(184 * var(--u))); }
+#ui .crew-btn.side-btn.side-btn { right: auto !important; left: var(--menu-left) !important; }
 #ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: var(--gutter) !important; }
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(56 * var(--u))) !important; }
 
@@ -1109,18 +1108,32 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 /* Reihenfolge rechts: … Konto/Sign in · Lodge · Freunde – fester Abstand */
 #ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 56 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
 
-/* Menu links, Lodge, Freunde und Profil rechts. */
-#ui { --accw: calc(84 * var(--u)); }
+/* Menü, Konto und Freunde links. Die Seiten-Navigation bleibt rechts. */
+#ui {
+  --menu-left: max(calc(var(--gutter) - 8 * var(--u)), calc(env(safe-area-inset-left) + 8 * var(--u)));
+  --menu-w: calc(108 * var(--u));
+  --toolbar-gap: calc(6 * var(--u));
+  --accw: calc(84 * var(--u));
+}
 #ui:has(.dock__account.is-in) { --accw: calc(40 * var(--u)); }
 #ui .tb { display: none !important; }
-#ui .dock__account { margin-left: auto !important; }
+#ui .dock__account { margin-left: 0 !important; }
 #ui:has(> .screen--main:not([hidden])) .dock__account {
-  position: absolute !important; right: var(--gutter); top: 50%; transform: translateY(-50%) !important; margin: 0 !important;
+  position: absolute !important;
+  left: calc(var(--menu-left) + var(--menu-w) + var(--toolbar-gap));
+  top: 50%;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
 }
 #ui .dock__account:not(.is-in) { width: var(--accw); justify-content: center; }
-#ui #crew-btn { right: calc(var(--gutter) + var(--accw) + 12 * var(--u)) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + var(--accw) + 64 * var(--u)) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + var(--accw) + 214 * var(--u)) !important; }
+#ui #crew-btn {
+  left: calc(var(--menu-left) + var(--menu-w) + var(--accw) + 2 * var(--toolbar-gap));
+  right: auto !important;
+}
+#ui:has(> .screen--main:not([hidden])) .dock {
+  padding-left: calc(var(--menu-left) + var(--menu-w) + var(--accw) + 2 * var(--toolbar-gap) + 56 * var(--u));
+  padding-right: var(--gutter) !important;
+}
 
 #ui :is(#side-btn, #crew-btn, .dock__account.is-in) {
   background: var(--ui-bg) !important;
@@ -1135,7 +1148,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
   display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(108 * var(--u)) !important;
+  width: var(--menu-w) !important;
   gap: calc(6 * var(--u));
   padding: 0 calc(8 * var(--u));
   font: 700 calc(12 * var(--u))/1 'Inter', sans-serif !important;
@@ -1162,7 +1175,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .dock__avatar:not(.has-portrait) { background: var(--ui-s2) !important; color: var(--acc) !important; }
 #ui .dock__avatar.has-portrait svg { display: none; }
 @media (max-height: 500px) and (orientation: landscape), (max-width: 760px) {
-  #ui #side-btn { width: calc(40 * var(--u)) !important; }
+  #ui { --menu-w: calc(40 * var(--u)); }
   #ui #side-btn span, #ui #side-btn kbd { display: none; }
 }
 /* Lodge ruhig: dunkel, feiner Rand */
@@ -1171,7 +1184,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--ui-s2) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35) !important; }
 @media (max-height: 500px) and (orientation: landscape) {
   #ui:has(> .screen--main:not([hidden])) .dock {
-    inset: 0 0 auto;
+    inset: 0 0 auto 0 !important;
     width: auto;
     height: var(--tb-h) !important;
     visibility: visible;
