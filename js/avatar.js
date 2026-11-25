@@ -67,7 +67,7 @@ export class Avatar {
    * outfitIds: Outfit eines anderen Fahrers (Profilseite eines Freundes);
    * ohne: der eigene Fahrer (folgt dem Locker)
    */
-  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null } = {}) {
+  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45 } = {}) {
     this.canvas = canvas;
     // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
     this.carry = carry;
@@ -117,7 +117,8 @@ export class Avatar {
     if (!outfitIds) outfit.subscribe((o) => applyOutfit(this.rig, o));
 
     // Figur schaut in -Z: um 180° drehen, damit sie zur Kamera schaut, plus leicht schräg
-    this.homeYaw = Math.PI - 0.45;
+    // (turn > 0: schaut nach rechts, z. B. auf Home zum Drop in)
+    this.homeYaw = Math.PI + turn;
     this.yaw = this.homeYaw;
     this.yawVel = 0;
     this.dragging = false;
@@ -239,11 +240,15 @@ export class Avatar {
     // Snowboard: nur ohne Teil-Ansicht oder bei Gear zeigen
     if (rig.board) rig.board.visible = !!rig.isBoard && (!P || P.extra === 'skis');
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
+    // (Meshes mit mehreren Materialien: jedes einzeln, Ausgangsseite am Material gemerkt)
     rig.root.traverse((m) => {
-      if (!m.isMesh || !m.material || m.material.userData.keepSide) return;
-      const want = P ? THREE.DoubleSide : (m.userData.side0 ?? m.material.side);
-      if (m.userData.side0 === undefined) m.userData.side0 = m.material.side;
-      if (m.material.side !== want) { m.material.side = want; m.material.needsUpdate = true; }
+      if (!m.isMesh || !m.material) return;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        if (!mat || !mat.userData || mat.userData.keepSide) continue;
+        if (mat.userData.side0 === undefined) mat.userData.side0 = mat.side;
+        const want = P ? THREE.DoubleSide : mat.userData.side0;
+        if (mat.side !== want) { mat.side = want; mat.needsUpdate = true; }
+      }
     });
   }
 
@@ -826,7 +831,7 @@ export class CrewStage extends Avatar {
       rig.root.position.set(r.x, r.y || 0, r.z || 0);
       r.floor.position.set(r.x, r.y || 0, r.z || 0);
       // leicht schräg zur Kamera wie allein, ruhiges Atmen
-      rig.root.rotation.y = Math.PI - 0.3 - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;
+      rig.root.rotation.y = Math.PI - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;   // schaut nach vorne (wie allein)
       const p = r.pose;
       p.lean = Math.sin(t * 1.6) * 0.008;
       p.crouch = 0.04 + Math.sin(t * 0.8) * 0.01;

@@ -38,6 +38,26 @@ const SCENES = {
     shots: [[0.4, 'front'], [1.2, 'back'], [1.6, 'front'], [2.0, 'side'], [2.8, 'back'], [3.3, 'front'], [3.6, 'side'], [4.9, 'front']],
   },
   // grosser Kicker mit Ollie an der Kante
+  // City Air: vom Turm über den grossen Kicker bis in den Auslauf (einzige Map seit dem Neubau)
+  bigair: {
+    line: 'bigair',
+    start: { d: 20, speed: 8, lane: 0 },
+    seq: [[22, C()]],
+    shots: 'every:2:side',
+  },
+  // Powder Face: über die grosse Klippe (11 m) und die grösste (13 m), geradeaus
+  powder: {
+    line: 'powder',
+    start: { d: 200, speed: 14, lane: -46 },
+    seq: [[4.5, C()]],
+    shots: 'every:0.5:side',
+  },
+  powder2: {
+    line: 'powder',
+    start: { d: 520, speed: 14, lane: 6 },
+    seq: [[4.5, C()]],
+    shots: 'every:0.5:side',
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
@@ -388,9 +408,24 @@ const SCENES = {
   },
   // Pop auf der Piste
   ollie: {
-    start: { d: 290, speed: 10, lane: 10 },
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24 },
     seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C()]],
     shots: 'every:0.1:side',
+  },
+  // Sturz bei voller Fahrt: nach ~1.5 s dort aufstehen und weiterfahren, wo man liegt
+  crashgetup: {
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24, crash: true },
+    seq: [[4.5, C()]],
+    shots: [],
+  },
+  // Pop auf der Piste mit voll geladen und gehaltener Drehung: wie weit dreht man?
+  ollie360: {
+    line: 'skyridge',
+    start: { d: 135, speed: 10, lane: 24 },
+    seq: [[0.4, C()], [0.5, C({ jump: true })], [1.5, C({ steer: 1 })]],
+    shots: [],
   },
 };
 
@@ -456,6 +491,7 @@ const SCENES = {
       p.spin = st.drop.spin || 0;
       p.flip = st.drop.flip || 0;
     }
+    if (st.crash) game.player._crash('aufprall');   // Testfall: direkt stürzen
   }, S.start);
 
   // Aufprall bei Landungen mitschreiben (senkrecht zur Landung, m/s)

@@ -27,6 +27,7 @@ import { initMusicUI } from './music-ui.js';
 import { initSideMenu } from './side-menu.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { parkPicker } from './park-picker.js';
 import { party } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
@@ -328,30 +329,6 @@ function giftPopup(menu) {
   add(auth.giftsPending);
 }
 
-/**
- * Einmaliges Popup auf Home (Wunsch des Besitzers): beim ersten Öffnen nach
- * einem grossen Update. Neue Meldung = neue id (dann sieht es jeder wieder einmal).
- */
-const HOME_NOTE = { id: 'timberline-rebuilt-2026-11', line: 'timberline', text: 'Timberline got an update', sub: 'Rebuilt into the terrain – try it yourself.', ok: 'Ride Timberline', no: 'Later' };
-function homeNoteOnce(menu) {
-  const key = `steezers.note.${HOME_NOTE.id}`;
-  try { if (localStorage.getItem(key)) return; } catch (err) { return; }
-  const t0 = performance.now();
-  const tick = () => {
-    if (performance.now() - t0 > 120000) return;
-    const boot = document.getElementById('boot');
-    const loading = !!(boot && boot.isConnected);   // Ladebildschirm noch da
-    if (loading || menu.current !== 'main' || menu.busy || menu.introRunning || menu.inGame || !document.getElementById('confirm').hidden) { setTimeout(tick, 600); return; }
-    try { localStorage.setItem(key, '1'); } catch (err) { /* egal */ }
-    menu.confirm(HOME_NOTE.text, { sub: HOME_NOTE.sub, ok: HOME_NOTE.ok, no: HOME_NOTE.no }).then((yes) => {
-      if (!yes) return;
-      menu.selectLine(HOME_NOTE.line, true);
-      menu.startGame();
-    });
-  };
-  setTimeout(tick, 1500);   // erst nach dem Ladebildschirm und dem Menü-Intro
-}
-
 async function boot() {
   countVisit();
   bootStep(30, 'Loading');
@@ -467,7 +444,8 @@ async function boot() {
 
   // Stimmung der Line: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung
   function applyMood(mood) {
-    post.setMood(Object.keys(MOODS).find((k) => MOODS[k] === mood));
+    // auch versteckte Stimmungen (z. B. goldenhour) finden: getOwnPropertyNames statt keys
+    post.setMood(Object.getOwnPropertyNames(MOODS).find((k) => MOODS[k] === mood));
     for (const m of [sky.material, envSky.material]) {
       const u = m.uniforms;
       u.top.value.setHex(mood.sky.top);
@@ -518,7 +496,7 @@ async function boot() {
   // Mit Menü-Dorf ist der Park im Menü nicht zu sehen: erst beim Drop in bauen
   const deferPark = !new URLSearchParams(location.search).has('cam');
   const park = buildPark(scene, quality(), { defer: deferPark });
-  const snow = new Snow(scene, QUALITY.high.snow);
+  const snow = new Snow(scene, QUALITY.high.snow * 2);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
@@ -618,7 +596,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true });
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true, turn: 0 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
@@ -1148,6 +1126,7 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
+  parkPicker.init(menu);
   // Grosses Update (Wunsch des Besitzers): Hinweis-Seite vor dem Menü, nur
   // Big Air (City Air) spielbar, auch als Gast. Konto und Fortschritt bleiben.
   const gateEl = document.getElementById('gate');
@@ -1221,7 +1200,6 @@ async function boot() {
 
   // Debug-Zugriff in der Konsole (z. B. steezers.game.player)
   window.steezers = { crewHome, ghost, game, park, settings, camera, menu, party, renderer, scene, audio, selectLine: (id) => selectLine(id, true) };
-  // homeNoteOnce(menu);   // Hinweis "Timberline got an update" nicht mehr nötig (Wunsch des Besitzers)
   weeklyRewardPopup(menu);
   giftPopup(menu);
   // Crew-Chat: auf Home über der Crew-Karte, im Spiel rechts beim Crew-Board

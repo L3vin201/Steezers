@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -49,7 +49,7 @@ export function cityShelf(LINE, s) {
 }
 
 /** Fassade mit Fensterraster: Farbe + (emissiv) erleuchtete Fenster */
-function facadeTextures(base, seed, wood = false) {
+export function facadeTextures(base, seed, wood = false) {
   const W = 256, H = 256;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const e = document.createElement('canvas'); e.width = W; e.height = H;
@@ -89,7 +89,7 @@ function facadeTextures(base, seed, wood = false) {
 }
 
 /** Box mit Fassaden-UVs in Metern (Kachel 12 × 12 m), Dach/Boden ohne Fenster */
-function buildingGeo(w, h, d) {
+export function buildingGeo(w, h, d) {
   const g = new THREE.BoxGeometry(w, h, d);
   const uv = g.attributes.uv;
   const dims = [[d, h], [d, h], [0, 0], [0, 0], [w, h], [w, h]];   // +x −x +y −y +z −z
@@ -104,7 +104,7 @@ function buildingGeo(w, h, d) {
 }
 
 /** Satteldach (Prisma) über w × dep, First in Längsrichtung (z) */
-function gableGeo(w, dep, h) {
+export function gableGeo(w, dep, h) {
   const hw = w / 2 + 0.4, hd = dep / 2 + 0.4;
   const P = [
     -hw, 0, -hd, 0, h, hd, 0, h, -hd, -hw, 0, -hd, -hw, 0, hd, 0, h, hd,

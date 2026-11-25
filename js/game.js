@@ -487,7 +487,7 @@ export class Game {
       crowd,
       lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
       pole: player.poling && ground ? player.poleT : -1,
-      space: LINE.hall ? 'hall' : LINE.sides === 'forest' ? 'forest' : 'open',
+      space: 'open',
     };
   }
 
@@ -569,8 +569,8 @@ export class Game {
         this.chase.shake(0.2);
         break;
       case 'crashOver':
-        // Kurz abblenden, dann am letzten Feature neu
-        this._fadeThen(() => this.player.respawn());
+        // Kurz abblenden, dann dort aufstehen und weiterfahren, wo man liegt
+        this._fadeThen(() => this.player.recover());
         break;
       case 'respawn':
         this.chase.snap();

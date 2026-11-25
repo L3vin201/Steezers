@@ -44,7 +44,7 @@ export const TUNING = {
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
   pivotRate: 1.7,       // Drehen auf der Stelle bei wenig Tempo (rad/s)
   edgeGrip: 11,         // max. Querbeschleunigung, die die Kante hält (m/s²)
-  carveLoss: 0.06,      // Tempoverlust beim Carven pro Radiant Richtungsänderung (6 % pro ~57°)
+  carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
   airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
@@ -55,8 +55,8 @@ export const TUNING = {
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
   popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
-  popCharge: 1.7,       // zusätzlich bei voll geladen
-  groundPopExtra: 1.2,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (für einen 360)
+  popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
+  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung (weniger hoch als früher, aber fast ein 360)
   popSpinMax: 8.4,      // Drehtempo bei vollem Pop vom Boden / von der Rail (rad/s, ~530°/s)
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
@@ -91,7 +91,7 @@ export const TUNING = {
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.45,    // Spur-Hilfe ohne Lenkung (rad/s)
-  crashTime: 2.1,
+  crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
   railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
   boxFriction: 0.45,
@@ -3003,6 +3003,9 @@ export class Player {
     this.sinceGround = 0;
     this.popped = false;
     this.airTime = 0;
+    this._popExt = 0;
+    this._popSpread = 0;
+    this._popSkiLead = 0;
     this.spin = 0;
     this.spinVel = 0;
     this.flip = 0;
@@ -3019,6 +3022,9 @@ export class Player {
     this._visPitchVel = 0;
     this.landSquash = 0;
     this.braking = 0;
+    this._landSkid = 0;
+    this._landAge = 9;
+    this._steerS = 0;
     this.poling = false;
     this.poleT = 0;
     this.crashT = 0;
@@ -3041,6 +3047,17 @@ export class Player {
     this._railCooldown = 0;
   }
 
+  /** Nach einem Sturz wieder aufstehen und dort weiterfahren, wo man liegt
+   *  (Wunsch des Besitzers: kein Zurücksetzen ans letzte Feature) */
+  recover() {
+    const d = this.d;
+    const lane = this.pos.x - this.park.centerX(d);
+    const furthest = this.maxD;
+    this.reset(d, 2, lane);
+    this.maxD = furthest;
+    this.events.push({ type: 'respawn', manual: false });
+  }
+
   /** Respawn am letzten Feature, das man erreicht hat */
   respawn(manual = false) {
     const furthest = this.maxD;
@@ -3058,15 +3075,8 @@ export class Player {
     // eigene Line liegt weit zurück (z. B. zwischen den Lines gefahren): beim
     // letzten Feature überhaupt, aber dort, wo man gefahren ist
     if (cp.d < any.d - 100) cp = { ...any, x: undefined };
-    // in der Spur des Features (sonst dort, wo man gefahren ist) und nie in
-    // einer Bauminsel: dort zur Seite, auf der man gefahren ist
-    let lane = cp.x !== undefined ? cp.x : THREE.MathUtils.clamp(here, -LINE.half + 3, LINE.half - 3);
-    for (const is of LINE.islands || []) {
-      if (Math.abs(cp.d - is.d) < is.r + 6 && Math.abs(lane - is.x) < is.r + 2) {
-        const side = Math.sign(here - is.x) || 1;
-        lane = is.x + side * (is.r + 2.5);
-      }
-    }
+    // in der Spur des Features (sonst dort, wo man gefahren ist)
+    const lane = cp.x !== undefined ? cp.x : THREE.MathUtils.clamp(here, -LINE.half + 3, LINE.half - 3);
     this.reset(cp.d, cp.speed, lane);
     this.maxD = furthest;
     this.events.push({ type: 'respawn', manual });
@@ -3300,27 +3310,6 @@ export class Player {
     return best;
   }
 
-  /** Kante einer Absprung-Erhöhung überfahren? Dann abheben (true) */
-  _padLip(d0, d1, released) {
-    for (const f of LINE.features) {
-      const lipD = f.start - (f.kickAt ?? 4);   // Kante des Kickers in der Auffahrt (wie park.js padKickLip)
-      if (f.type !== 'deck' || !f.kick || !(d0 < lipD && d1 >= lipD)) continue;
-      const park = this.park;
-      const u = this.pos.x - park.centerX(lipD);
-      if (Math.abs(u - f.x) > (f.kickW || 2.5) / 2) continue;   // nur der Kicker in der Mitte
-      // Neigung der Rampe kurz vor der Kante (Weltkoordinaten)
-      const x = this.pos.x;
-      const slope = (park.heightAt(x, lipD - 0.05) - park.heightAt(x, lipD - 0.45)) / 0.4;
-      const hv = Math.hypot(this.vel.x, this.vel.z);
-      this.pos.y = park.heightAt(x, lipD - 0.05);
-      this.vel.y = hv * slope;
-      if (released) this._pop(this.normal);
-      this._takeoff(this.popped && released);
-      return true;
-    }
-    return false;
-  }
-
   _directions(n) {
     const fwd = this._fwd.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     fwd.addScaledVector(n, -fwd.dot(n)).normalize();
@@ -3338,7 +3327,9 @@ export class Player {
     // Weich ein- und auslenken (Tastatur ist sonst nur 0 oder 1): die Kurve
     // baut sich in ~0.1 s auf und klingt genauso weich wieder ab
     const sIn = Math.abs(c.steer) > Math.abs(this._steerS || 0) || Math.sign(c.steer) !== Math.sign(this._steerS || 0);
-    this._steerS = damp(this._steerS || 0, c.steer, sIn ? 9 : 10, dt);
+    const cleanTouchdown = this._landAge < 0.2 && this._landSkid <= 0;
+    const steerResponse = cleanTouchdown ? 13 : 9;
+    this._steerS = damp(this._steerS || 0, c.steer, sIn ? steerResponse : 10, dt);
     if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
     // Butter (Shift/LB): Ski drehen auf Spitze oder Ende über den Schnee,
     // Fahrtrichtung bleibt – dafür kein Carven (A/D dreht den Butter)
@@ -3389,9 +3380,10 @@ export class Player {
       this._landSkid -= dt;
       this.skid = Math.max(this.skid, Math.min(1, this._landSkid * 2.5));
     }
-    if (Math.abs(vl) > 0.3) {
-      const loss = T.skidFriction * g * dt * Math.min(1, Math.abs(vl) / 2);
-      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.4);
+    const slip = THREE.MathUtils.smoothstep(Math.abs(vl), 0.3, 2.5);
+    if (slip > 0) {
+      const loss = T.skidFriction * g * n.y * dt * slip;
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), loss * 0.65);
       vl -= Math.sign(vl) * Math.min(Math.abs(vl), loss);
     }
 
@@ -3435,9 +3427,10 @@ export class Player {
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
     // --- Bremsen: Ski quer stellen
-    this.braking = damp(this.braking, pitchG < -0.3 ? 1 : 0, 10, dt);
-    if (pitchG < -0.3) {
-      const b = T.brakeDecel * -pitchG * dt;
+    const brakePressure = THREE.MathUtils.smoothstep(-pitchG, 0.3, 1);
+    this.braking = damp(this.braking, brakePressure, brakePressure > this.braking ? 10 : 16, dt);
+    if (this.braking > 0.001) {
+      const b = T.brakeDecel * this.braking * n.y * dt;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), b);
     }
 
@@ -3484,18 +3477,22 @@ export class Player {
     const released = this.jumpHeld && !c.jump;
 
     // --- Bewegen
-    const dPrev = -this.pos.z;
     const wx = this.pos.x, wz = this.pos.z, wy = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
     this._keepInBounds(dt);
-    // Erhöhung mit Auffahrt = Absprung (deck.kick): an der Kante abheben, mit der
-    // Neigung der Rampe (die Gelände-Normale würde die Kante sonst abrunden)
-    if (this._padLip(dPrev, -this.pos.z, released)) return;
 
     // --- Bodenkontakt
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
     if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    // Felskante (Freeride): der Boden fällt steiler als ~60° in Fahrtrichtung weg →
+    // abheben. Sonst klebt man an der Kante, rutscht die Wand hinunter und verliert
+    // das Vorwärtstempo (Ruck in der Luft, Wunsch des Besitzers)
+    if (this._n.y < 0.5 && this._n.x * this.vel.x + this._n.z * this.vel.z > 0) {
+      if (released) this._pop(this.normal);
+      this._takeoff(this.popped && released);
+      return;
+    }
     if (this.pos.y > h + 0.1) {
       // Kante: Boden fällt weg → Luft
       if (released) this._pop(this.normal);
@@ -3597,20 +3594,25 @@ export class Player {
    * gehen, wird das Drehtempo an die erwartete Flugzeit angepasst – mit
    * vollem Pop reicht es für einen 360 (halber Pop ≈ 180).
    */
-  _popSpin(charge, turns = 1) {
+  _popSpin(charge, turns = 1, cap = null) {
     const T = TUNING;
     // so schnell wie nötig, nicht mehr: voller Pop gerade genug für einen 360
-    this._spinCap = T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
+    // (cap: feste Obergrenze, z. B. Pop auf der Piste – dreht sich nicht mehr so leicht)
+    this._spinCap = cap ?? T.spinMax + (T.popSpinMax - T.spinMax) * Math.min(1, Math.max(0, charge));
     // Obergrenze der Drehung: voller Pop = 360, halber = 180 (kein 720 aus dem Stand)
     this._spinBudget = Math.PI * (charge >= 0.75 ? 2 : 1) * turns + 0.25;
   }
 
   _pop(n) {
     this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
+    // Beim Abdruck führt das entlastete Bein der Kurve, geradeaus die Grundstellung.
+    const steer = this._steerS || 0;
+    this._popSkiLead = Math.abs(steer) > 0.15 ? -Math.sign(steer) : this.switch ? -1 : 1;
     this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
     const strength = T.popBase + T.popCharge * this.charge;
-    this._tmp.copy(n).lerp(UP, 0.4).normalize();
+    // Der Abdruck folgt stärker der Schneefläche. Auf flachem Boden bleibt er senkrecht.
+    this._tmp.copy(n).lerp(UP, 0.2).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
     // Vorgedreht abgesprungen (A/D beim Pop gehalten): mehr Drehimpuls am Anfang
@@ -3681,6 +3683,8 @@ export class Player {
     // (Startwert = aktuelle Körperneigung: passt auch beim Absprung von der Rail)
     (this._takeoffUp || (this._takeoffUp = new THREE.Vector3())).copy(this._smoothUp);
     (this._airUp || (this._airUp = new THREE.Vector3())).copy(this._smoothUp);
+    this._airProg = 0;          // Fortschritt zur Landeneigung: geht nur vorwärts
+    this._airLandN = null;      // geglättete Neigung am Landepunkt
     this._load = 0;
     // Eindreh-Winkel in die Luft mitnehmen (sonst springt der Körper beim Pop zurück)
     // (genau der gerade sichtbare Anteil – kein Sprung)
@@ -3939,8 +3943,20 @@ export class Player {
       // Boxen), nicht nur am Gelände
       const nL = this._tmp2;
       this.groundAt(lx, -ld, this.pos.y, nL);
+      // Freeride-Gelände (Klippen, Kanten): der vorausgesagte Landepunkt kann
+      // auf einer Felswand liegen und springt beim Überfliegen einer Kante –
+      // Neigung begrenzen (max. ~40°) und weich nachführen, sonst zuckt der
+      // Körper in der Luft
+      if (nL.y < 0.76) {
+        const hl = Math.hypot(nL.x, nL.z) || 1;
+        const k = Math.sqrt(1 - 0.76 * 0.76) / hl;
+        nL.set(nL.x * k, 0.76, nL.z * k);
+      }
+      if (!this._airLandN) this._airLandN = nL.clone();
+      else this._airLandN.lerp(nL, 1 - Math.exp(-6 * dt)).normalize();
       const prog = THREE.MathUtils.smoothstep(this.airTime / Math.max(0.05, this.airTime + tl), 0.08, 0.8);
-      this._airUp.copy(this._takeoffUp).lerp(nL, prog).normalize();
+      this._airProg = Math.max(this._airProg || 0, prog);   // nie zurück zur Absprung-Neigung
+      this._airUp.copy(this._takeoffUp).lerp(this._airLandN, this._airProg).normalize();
     }
 
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
@@ -3949,11 +3965,19 @@ export class Player {
     // Landen, sobald man den Boden erreicht und sich in ihn hinein bewegt –
     // gemessen an seiner Neigung: auf einer Kicker-Rampe steigt man noch (vel.y > 0),
     // bewegt sich aber trotzdem in die Rampe hinein (sonst fliegt man durch sie)
+    // über einer Felskante (Boden fällt steiler als ~60° in Flugrichtung weg):
+    // nicht landen (sonst geht das Vorwärtstempo in der Wand verloren), nur
+    // auf der Kante halten – im nächsten Schritt ist man darüber hinaus
+    if (this.pos.y <= h && this._n.y < 0.5 && this._n.x * this.vel.x + this._n.z * this.vel.z > 0) {
+      this.pos.y = h;
+      return;
+    }
     if (this.pos.y <= h && (this.vel.y <= 0.5 || this.vel.dot(this._n) < 0.3)) this._land(h, this._n);
   }
 
   _land(h, n) {
     this._popPend = false;
+    this._popSkiLead = 0;
     const T = TUNING;
     this.pos.y = h;
 
@@ -4020,6 +4044,7 @@ export class Player {
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
+    this._landSkid = 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
@@ -4553,6 +4578,7 @@ export class Player {
 
   _leaveRail(hop, clean) {
     const T = TUNING;
+    this._popSkiLead = 0;
     if (hop > T.railHop + 0.1) this._popSpread = 1;   // Pop vom Ende: Ski gehen kurz auseinander
     const r = this.rail;
     const info = this.railInfo;
@@ -4639,26 +4665,6 @@ export class Player {
         this.pos.x = px; this.pos.z = pz; this.vel.x = 0; this.vel.z = 0;
       }
     }
-    // Bauminseln: Stämme stehen im Kern der Insel – abprallen, frontal Sturz
-    for (const is of LINE.islands || []) {
-      const cx = this.park.centerX(is.d) + is.x;
-      const cz = -is.d;
-      const rad = is.r * 0.62 + 0.3;
-      let dx = this.pos.x - cx;
-      let dz = this.pos.z - cz;
-      const dist = Math.hypot(dx, dz);
-      if (dist >= rad || dist < 1e-4) continue;
-      dx /= dist; dz /= dist;
-      this.pos.x = cx + dx * rad;
-      this.pos.z = cz + dz * rad;
-      // abprallen und entlang gleiten (kein Sturz: man soll vorbei, nicht hängen bleiben)
-      const vn = this.vel.x * dx + this.vel.z * dz;
-      if (vn < 0) {
-        this.vel.x -= dx * vn * 1.3;
-        this.vel.z -= dz * vn * 1.3;
-        this.vel.multiplyScalar(0.92);
-      }
-    }
     // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
     for (const r of this.park.rails) {
       if (r.kind === 'box') continue;    // Boxen sind Modelle (oben)
@@ -4690,54 +4696,7 @@ export class Player {
     return impact;
   }
 
-  /**
-   * Metallkugel (Feature 'ball'): Bonk. Berührt der Körper die Kugel, wird
-   * man über ihre Rundung nach oben gelenkt – Tempo bleibt gleich, dazu ein
-   * kleiner Zusatz-Sprung. Gemessen an der Körpermitte (nicht an den Füssen),
-   * und immer mit Anteil nach oben: so wird man nie in den Boden gelenkt.
-   */
-  _ballBonk() {
-    if (this.state !== 'ground' && this.state !== 'air') return;
-    const BODY = 0.9, REACH = 0.45;
-    for (const f of LINE.features) {
-      if (f.type !== 'ball') continue;
-      const R0 = f.radius || 1;
-      const cx = this.park.centerX(f.d) + (f.x || 0);
-      const cz = -f.d;
-      const cy = this.park.heightAt(cx, f.d) + R0 - (f.sink ?? 0.25);
-      const px = this.pos.x - cx, py = this.pos.y + BODY - cy, pz = this.pos.z - cz;
-      const dist = Math.hypot(px, py, pz);
-      if (dist >= R0 + REACH || this.pos.y > cy + R0 + 0.1) continue;
-      // Richtung von der Kugel weg, immer mindestens leicht nach oben
-      const hl = Math.hypot(px, pz) || 1;
-      let nx = px / (dist || 1), ny = py / (dist || 1), nz = pz / (dist || 1);
-      if (ny < 0.4) { const k = Math.sqrt(1 - 0.16) / (Math.hypot(nx, nz) || 1); nx *= k; nz *= k; ny = 0.4; }
-      if (hl < 1e-3) { nx = 0; nz = 1; }
-      // auf die Oberfläche (+ Körper) setzen
-      const rr = R0 + REACH;
-      this.pos.set(cx + nx * rr, cy + ny * rr - BODY, cz + nz * rr);
-      const h0 = Math.hypot(this.vel.x, this.vel.z);
-      const vn = this.vel.x * nx + this.vel.y * ny + this.vel.z * nz;
-      if (vn < 0) {
-        // seitlich entlang der Kugel umlenken, Vorwärtstempo ganz behalten;
-        // nach oben nur ein kleiner Hüpfer (das Hinaufgleiten macht die Lage
-        // auf der Oberfläche, Schritt für Schritt)
-        let tx = this.vel.x - nx * vn, tz = this.vel.z - nz * vn;
-        const tl = Math.hypot(tx, tz);
-        if (tl > 1e-3) { tx *= h0 / tl; tz *= h0 / tl; } else { tx = this.vel.x; tz = this.vel.z; }
-        this.vel.x = tx; this.vel.z = tz;
-        this.vel.y = Math.min(6, Math.max(this.vel.y - ny * vn, 3.2));   // kleiner Zusatz-Sprung
-        // Sound/Wackeln nur einmal pro Berührung (nicht bei jedem Schritt)
-        const now = performance.now();
-        if (!(now - (this._bonkAt || -1e9) < 500)) this.events.push({ type: 'bonk' });
-        this._bonkAt = now;
-      }
-      if (this.state === 'ground') this._takeoff(false);
-    }
-  }
-
   _keepInBounds(dt = 1 / 120) {
-    this._ballBonk();
     // Features sind fest
     const bump = this._featureWalls(dt);
     if (bump > TUNING.wallCrash) {
@@ -4920,8 +4879,9 @@ export class Player {
       // tief und etwas seitlich, Stöcke ziehen nach hinten
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
-      target.crouch = Math.max(tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16, ch * 0.9, this.landSquash);
       const sq = this.landSquash;
+      const rideCrouch = tuck ? 0.48 : 0.42 + Math.abs(this.lean) * 0.16;
+      target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
@@ -5322,6 +5282,16 @@ export class Player {
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
         target.lsx = lerp(target.lsx, 0.45, k); target.rsx = lerp(target.rsx, 0.45, k);   // Arme gehen nur leicht mit vor
+        if (this.popped && !this.grab && !this.rig.isBoard) {
+          // Bindungen bleiben am Fuss: eine Spitze geht hoch, die andere runter.
+          // Beim Eindrehen und auf dem Weg zur Landung klingt der Versatz aus.
+          const lead = this._popSkiLead * k * (1 - flipK) * (1 - spinK * 0.5)
+            * (1 - THREE.MathUtils.smoothstep(-this.vel.y, 0, 2));
+          target.skiPL += lead * 0.17;
+          target.skiPR -= lead * 0.13;
+          target.footL += lead * 0.045;
+          target.footR -= lead * 0.045;
+        }
       }
       // --- Mehr Leben in der Luft (nur Darstellung, Physik unverändert) ---
       {
@@ -5368,7 +5338,8 @@ export class Player {
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.spinVel), 0.6, 2))
         * (1 - THREE.MathUtils.smoothstep(Math.abs(this.flipVel), 0.6, 2));
       if (prep > 0.001) {
-        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0 };
+        const L = { tuckLegs: Math.min(target.tuckLegs, 0.1), crouch: 0.48, lsx: 0.26, rsx: 0.26, lsz: -0.5, rsz: 0.5, lel: 0.4, rel: 0.4, poleOff: -1.0, twist: target.twist * 0.3, edge: 0,
+          skiPL: 0, skiPR: 0, footL: 0, footR: 0 };
         for (const [k, v] of Object.entries(L)) target[k] = lerp(target[k] ?? 0, v, prep);
       }
     }

@@ -506,7 +506,7 @@ const VIEWS = {
 
   fixes: () => FIXES.map((f) => `
     <article class="nw-fixes">
-      <span class="nw-fixes__date mono">${esc(fmtDate(f.date))}<i>${f.items.length} fixes</i></span>
+      <span class="nw-fixes__date mono">${esc(fmtDate(f.date))}<i>${f.items.length} fix${f.items.length === 1 ? '' : 'es'}</i></span>
       <ul>${f.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     </article>`).join(''),
 };

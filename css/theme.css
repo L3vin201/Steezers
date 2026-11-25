@@ -27,15 +27,6 @@
 /* --------------------------------------------------------------------------
    Startseite: Marke
    -------------------------------------------------------------------------- */
-.screen--main .brand__logo {
-  color: #fff;
-  text-shadow: 0 3px 18px rgba(8, 14, 30, .35);
-}
-.screen--main .brand__meta {
-  color: #fff;
-  opacity: .85;
-  text-shadow: 0 1px 8px rgba(8, 14, 30, .4);
-}
 
 /* --------------------------------------------------------------------------
    Startseite: Karten
@@ -71,48 +62,10 @@
 }
 
 /* Park: Verlauf in den Farben der Tageszeit, Berge bleiben */
-.screen--main .card--park {
-  background: linear-gradient(160deg, var(--mood-b) 0%, var(--mood-a) 100%);
-}
-.screen--main .card__sun { display: none; }
-.screen--main .card--park .card__title { text-shadow: 0 3px 14px rgba(8, 14, 30, .3); }
-.screen--main .card--park .card__meta { color: var(--ink); }
-.screen--main .card__near { opacity: .95; }
-.screen--main .card__far { opacity: .28; }
-.screen--main .card__link { font-weight: 700; }
-.screen--main .card__link::after { content: ' →'; }
 
 /* Sticker: Park-Nummer, "New" */
-.screen--main .card__chip {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(8, 10, 16, .35);
-  color: #fff;
-}
-.screen--main .card__top { color: #fff; text-shadow: 0 1px 6px rgba(8, 14, 30, .3); }
-.screen--main .card__badge {
-  padding: 2px 7px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--signal);
-  color: #fff;
-  font-weight: 700;
-}
 
 /* Locker, Controls: dunkles Glas wie alle Panels, Symbol in Orange */
-.screen--main .card--locker,
-.screen--main .card--controls {
-  color: #fff;
-  background: var(--glass-dark);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .08);
-}
-.screen--main .card--locker .card__icon,
-.screen--main .card--controls .card__icon { color: var(--signal); }
-.screen--main .card--controls .card__cut { stroke: rgba(14, 17, 24, .9); }
-.screen--main .card__icon svg { filter: drop-shadow(0 2px 4px rgba(8, 14, 30, .25)); }
 
 /* Drop in: die Hauptaktion – Orange mit Strahlen und Glow */
 .screen--main .card--ride {
@@ -126,7 +79,7 @@
 }
 .screen--main .card--ride .card__title { font-size: clamp(2.8rem, 4.2vw, 3.8rem); }
 .screen--main .card--ride .card__meta { color: rgba(255, 255, 255, .9); }
-.screen--main .card__arrow { color: #fff; }
+
 .screen--main .keycap {
   border: 1.5px solid rgba(255, 255, 255, .7);
   border-radius: 5px;
@@ -223,7 +176,6 @@
 .dock__tab[data-action="party"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2'/%3E%3C/svg%3E"); }
 .dock__tab[data-action="news"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2.5'/%3E%3Cpath d='M8 9h8M8 13h8M8 17h5'/%3E%3C/svg%3E"); }
 .dock__tab[data-action="locked"], .dock__tab[data-action="shop"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 9h16l-1.5 11h-13z'/%3E%3Cpath d='M8.5 9V7a3.5 3.5 0 0 1 7 0v2'/%3E%3C/svg%3E"); }
-.dock__soon { border-radius: 4px; }
 
 /* --------------------------------------------------------------------------
    HUD: schwarze Etiketten als runde Sticker, Karten weich
@@ -659,14 +611,13 @@ body.has-menu-bg .screen--builder {
   .dock__tab.is-current::before { background: var(--signal); }
   .dock__account { height: 30px; padding: 0 10px 0 4px; }
   .dock__avatar { width: 24px; height: 24px; font-size: .75rem; }
-  .dock__soon { display: none; }
+
   /* Inhalte enden mit gleichmässigem Abstand über der Leiste */
   .screen { bottom: calc(40px + var(--dock-b) + 8px) !important; }
   .screen--pause, .screen--results { bottom: 0 !important; }
 
   /* Startseite: Logo klein, Karten schlank, alles links in einer ruhigen Spalte */
-  .screen--main .brand { top: 10px; left: calc(14px + var(--sa-l)); }
-  .screen--main .brand__logo { font-size: 1.5rem; }
+
   /* Karten unten links über der Leiste verankert (feste Grössen, auf jedem
      Gerät gleich), darüber bleibt Luft für Logo und Dorf */
   .screen--main .hub {
@@ -680,20 +631,15 @@ body.has-menu-bg .screen--builder {
   }
   .screen--main .card { padding: 8px 12px; border-radius: 12px; min-height: 0; gap: 1px; }
   .screen--main .card__title { font-size: 1.05rem; }
-  .screen--main .card__meta,
-  .screen--main .card__top { font-size: 8px; letter-spacing: .08em; }
-  .screen--main .card__chip { padding: 2px 6px; }
-  .screen--main .card--park { min-height: 78px !important; padding: 10px 12px; }
-  .screen--main .card--locker,
-  .screen--main .card--controls { min-height: 56px !important; }
+  .screen--main .card__meta { font-size: 8px; letter-spacing: .08em; }
+
   .screen--main .card--ride { min-height: 66px !important; }
-  .screen--main .card--park .card__title { font-size: 1.45rem; }
+
   .screen--main .card--ride { padding: 9px 14px; }
   .screen--main .card--ride .card__title { font-size: 1.6rem; white-space: nowrap; }
-  .screen--main .card__arrow { font-size: 1.4rem; }
+
   .screen--main .keycap { display: none; }
-  .screen--main .card__badge { top: 6px; right: 8px; padding: 1px 6px; font-size: 7px; }
-  .screen--main .hub__chips { gap: 5px; }
+
   .screen--main .chip { padding: 4px 9px; font-size: 10px; letter-spacing: .06em; }
   .screen--main .chip .tag { font-size: 7px; }
   /* Fahrer rechts gross, Namensschild klein */
@@ -870,9 +816,7 @@ body.has-menu-bg .screen--builder {
 .receipt__barcode { opacity: .5; filter: invert(1); }
 
 /* Park-Karte: gezeichnete Schneeberge nicht mehr reinweiss */
-.screen--main .card__near { fill: #dfe6f0; opacity: .5; }
-.screen--main .card__far { opacity: .22; }
-.screen--main .card--park .card__meta { color: #fff; }
+
 /* Etiketten (Your crew, Steezers account …) in dunklen Panels: kleine helle Pille */
 .acc__eyebrow { display: inline-block !important; align-self: flex-start; justify-self: start; width: auto !important; background: rgba(255, 255, 255, .14) !important; color: #fff !important; }
 .vs__name { color: #fff; }
@@ -1012,40 +956,6 @@ body.has-menu-bg .screen--builder {
    Startseite: Adventskalender-Countdown über dem Skipass
    -------------------------------------------------------------------------- */
 .showcase__side { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-.advent {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 6px;
-  padding: 9px 12px;
-  border: 1px solid rgba(255, 255, 255, .22);
-  border-radius: 12px;
-  /* Weihnachtsrot mit einem Hauch Tannengrün, warmes Licht links */
-  background:
-    radial-gradient(circle at 10% 50%, rgba(255, 210, 140, .35), transparent 50%),
-    linear-gradient(115deg, #b3262a 0%, #8f1c26 58%, #1f5b3f 100%);
-  box-shadow: 0 8px 24px rgba(90, 10, 20, .4);
-  color: #fff;
-  transform: none;
-}
-.advent[hidden] { display: none; }
-.advent__icon {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, .16);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
-}
-.advent__icon svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.advent__text { display: flex; flex-direction: column; line-height: 1.15; }
-.advent__text b { font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 235, 200, .85); }
-.advent__text span { font-family: var(--f-display); font-size: 1.25rem; font-style: italic; letter-spacing: .02em; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .advent { padding: 6px 10px; }
-}
 
 /* ==========================================================================
    Handy quer: alle Seiten kompakt (kleine Titel, schlanke Panels, Inhalte
@@ -1127,7 +1037,7 @@ body.has-menu-bg .screen--builder {
 /* Handy quer: oben Luft lassen (nicht an der Bildschirmkante kleben) */
 @media (max-height: 500px) and (orientation: landscape) {
   .screen:not(.screen--pause):not(.screen--results) { top: max(14px, env(safe-area-inset-top)) !important; }
-  .screen--main .brand { top: max(14px, env(safe-area-inset-top)); }
+
   .subtitle { top: 0 !important; }
 }
 
@@ -1343,7 +1253,6 @@ body.has-menu-bg .screen--builder {
   .crew-req { grid-template-columns: auto 1fr; }
   .crew-req__btns { grid-column: 1 / -1; justify-content: flex-end; }
 }
-
 
 /* ==========================================================================
    Einheitliche Bausteine (gilt für alle Seiten)
@@ -2303,9 +2212,13 @@ canvas.pol__img { background: #e9edf3; }
   font-weight: 400;
 }
 /* kurze Etiketten bleiben klein und gross geschrieben */
-.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge,
-.screen .crew-btn__on, .screen .crew-btn__req, .screen .prof__lv,
-.screen .nw-post__meta b, .screen .dock__soon, .screen .pk-card__badge {
+.screen .tag,
+.screen .pol__num,
+.screen .crew-btn__on,
+.screen .crew-btn__req,
+.screen .prof__lv,
+.screen .nw-post__meta b,
+.screen .pk-card__badge {
   font-family: var(--f-mono) !important;
   text-transform: uppercase !important;
   letter-spacing: .06em !important;
@@ -2313,20 +2226,14 @@ canvas.pol__img { background: #e9edf3; }
 /* etwas grösser, damit es gut lesbar bleibt */
 .screen .card__meta, .screen .card__sub { font-size: 13px !important; }
 /* Park-Karte auf Home: Foto aus dem Park, unten abgedunkelt für die Schrift */
-.screen--main .card--park.has-photo {
-  background:
-    linear-gradient(180deg, rgba(10, 12, 20, .15) 0%, rgba(10, 12, 20, .25) 45%, rgba(10, 12, 20, .78) 100%),
-    var(--park-photo) center 40% / cover !important;
-}
-.screen--main .card--park.has-photo .card__scene { display: none; }
-.screen--main .card--park.has-photo .card__meta { color: rgba(255, 255, 255, .88); }
+
 /* Hauptknopf: kein Leuchten, nur ein normaler Schatten */
 .screen--main .card--ride { box-shadow: var(--lift) !important; background: var(--signal) !important; }
 .screen--main .card--ride:hover, .screen--main .card--ride:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
 /* Tastenhinweis im Knopf: schlicht, ohne Kasten */
 .screen--main .card--ride .keycap { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 0 0 6px !important; opacity: .7; font-family: var(--f-text) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
 /* "Soon" in der Leiste ohne Kasten */
-.dock__soon { border: 0 !important; background: none !important; padding: 0 !important; opacity: .55; }
+
 /* Fliesstext (Sätze) nie in Schreibmaschinen-Schrift */
 .screen p,
 .screen .nw-notes__text, .screen .nw-notes li, .screen .nw-fixes li, .screen .nw-post__text,
@@ -2348,7 +2255,11 @@ canvas.pol__img { background: #e9edf3; }
   .screen .mono, .screen [class*="__meta"], .screen [class*="__label"], .dock .mono, .screen .card__meta { font-size: 11px !important; }
   .screen .row__label { font-size: 1.1rem !important; }
 }
-.screen .tag, .screen .pol__num, .screen .card__chip, .screen .card__badge, .screen .crew-btn__on, .screen .crew-btn__req, .screen .nw-post__meta b { font-size: 10px !important; }
+.screen .tag,
+.screen .pol__num,
+.screen .crew-btn__on,
+.screen .crew-btn__req,
+.screen .nw-post__meta b { font-size: 10px !important; }
 
 /* ==========================================================================
    Handschrift (Filzstift) als Markenzeichen: kleine Notizen, wie von Hand
@@ -2358,15 +2269,8 @@ canvas.pol__img { background: #e9edf3; }
 .hand { font-family: var(--f-hand); font-weight: 400; text-transform: none; letter-spacing: 0; }
 
 /* Home: Untertitel der Karten in Filzstift */
-.screen--main .card--locker .card__meta,
-.screen--main .card--controls .card__meta,
-.screen--main .card--park .card__link {
-  font-family: var(--f-hand) !important;
-  font-size: 15px !important;
-  color: rgba(255, 255, 255, .85) !important;
-}
+
 /* "New" als hingekritzelte Notiz statt Kasten */
-.screen--main .card__badge,
 .screen--main .chip .tag {
   background: none !important;
   border: 0 !important;
@@ -2379,23 +2283,13 @@ canvas.pol__img { background: #e9edf3; }
   color: #ffb02e !important;
   transform: rotate(-8deg);
 }
-.screen--main .card__badge::after, .screen--main .chip .tag::after { content: '!'; }
+.screen--main .chip .tag::after { content: '!'; }
 .screen--main .chip .tag { font-size: 13px !important; margin-left: 4px; }
 /* Drop in: "send it!" schräg in die Ecke gekritzelt */
 .screen--main .card--ride { position: relative; overflow: visible; }
-.hand--send {
-  position: absolute;
-  right: 22px;
-  top: 50%;
-  font-size: 30px;
-  color: #fff;
-  transform: translateY(-50%) rotate(-9deg);
-  text-shadow: 0 2px 0 rgba(120, 30, 0, .35);
-  pointer-events: none;
-}
+
 /* Saison unter dem Logo: von Hand, orange, leicht schief */
-.screen--main .brand__meta { display: none; }
-.hand--season { display: block; margin: 2px 0 0 4px; font-size: 22px; color: #ffb02e; transform: rotate(-3deg); transform-origin: left; }
+
 /* Name unter dem Fahrer wie eine Unterschrift */
 .screen--main .avatar__name, .prof__plate .avatar__name { font-family: var(--f-hand) !important; font-size: 1.5rem !important; text-transform: none !important; letter-spacing: 0 !important; }
 /* Seiten-Titel: orange Filzstift-Strich darunter */
@@ -2412,10 +2306,9 @@ canvas.pol__img { background: #e9edf3; }
   pointer-events: none;
 }
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
-  .hand--send { font-size: 20px; right: 12px; }
-  .hand--season { font-size: 15px; }
+
   .screen .acc__title::after { height: 8px; bottom: -8px; width: min(80%, 160px); }
-  .screen--main .card--locker .card__meta, .screen--main .card--controls .card__meta { font-size: 12px !important; }
+
 }
 
 /* ==========================================================================
@@ -2440,7 +2333,7 @@ canvas.pol__img { background: #e9edf3; }
   transform: translateY(-2px);
 }
 .ui .card--ride::before, .ui .card--ride::after { display: none !important; }
-.hand--send { color: var(--btn-ink) !important; text-shadow: none !important; opacity: .85; }
+
 .screen--main .card--ride .keycap { color: rgba(18, 20, 24, .5) !important; }
 
 /* kleine Hauptknöpfe (Accept, + Add, Ride auf Polaroids, Notiz) */
@@ -2458,14 +2351,13 @@ canvas.pol__img { background: #e9edf3; }
 .dock__tab.is-current::before { background: #fff !important; }
 .seg__btn.is-on, .pk__seg .seg__btn.is-on { background: #fff !important; color: #111 !important; box-shadow: none !important; }
 .seg__btn:focus { outline-color: #fff !important; }
-.screen--main .card--park:focus, .screen--main .card--locker:focus, .screen--main .card--controls:focus { box-shadow: var(--lift), 0 0 0 2px #fff !important; }
+
 .prof__lv { background: #fff !important; color: #111 !important; }
-.screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { color: #fff !important; opacity: .9; }
-.screen--main .card--controls .card__cut { stroke: rgba(14, 17, 24, .9); }
+
 .dock__avatar:not(.has-portrait) { background: #fff !important; color: #111 !important; }
 /* Akzentfarbe Weiss (statt Orange): Notizen und Titel-Strich in weissem Filzstift */
-.hand--season { color: #fff !important; opacity: .92; }
-.screen--main .card__badge, .screen--main .chip .tag { color: #fff !important; }
+
+.screen--main .chip .tag { color: #fff !important; }
 .screen .acc__title::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8 C 60 2, 120 10, 180 5 S 240 4, 257 6' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
   opacity: .9;
@@ -2493,20 +2385,7 @@ canvas.pol__img { background: #e9edf3; }
   box-shadow: 0 1px 0 var(--solid), 0 6px 12px rgba(0, 0, 0, .4) !important;
 }
 /* Karten auf Home (Park, Locker, Controls) und kleine Knöpfe: gleicher fester Schatten */
-.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
-  box-shadow: 0 6px 0 rgba(4, 6, 10, .85), 0 14px 24px rgba(0, 0, 0, .35) !important;
-  transition: transform .12s ease, box-shadow .12s ease !important;
-}
-.screen--main .card--park:hover, .screen--main .card--park:focus,
-.screen--main .card--locker:hover, .screen--main .card--locker:focus,
-.screen--main .card--controls:hover, .screen--main .card--controls:focus {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 8px 0 rgba(4, 6, 10, .85), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
-}
-.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
-  transform: translateY(5px) !important;
-  box-shadow: 0 1px 0 rgba(4, 6, 10, .85), 0 5px 10px rgba(0, 0, 0, .3) !important;
-}
+
 .ui .screen .chip, .ui .screen--main .chip {
   box-shadow: 0 4px 0 rgba(4, 6, 10, .85), 0 8px 14px rgba(0, 0, 0, .3) !important;
   transition: transform .1s ease, box-shadow .1s ease !important;
@@ -2518,9 +2397,9 @@ canvas.pol__img { background: #e9edf3; }
 .pol__btn--go, .pk-note__ride { box-shadow: 0 4px 0 #000 !important; }
 .pol__btn:active, .pk-note__btn:active, .pol__btn--go:active, .pk-note__ride:active { transform: translateY(3px); box-shadow: 0 1px 0 #000 !important; }
 /* gelbe Filzstift-Notizen */
-.hand--season { color: var(--hand-yellow) !important; opacity: 1; }
-.screen--main .card__badge, .screen--main .chip .tag { color: var(--hand-yellow) !important; }
-.screen--main .card--park .card__link { color: var(--hand-yellow) !important; }
+
+.screen--main .chip .tag { color: var(--hand-yellow) !important; }
+
 /* fetter: schräger harter Schatten + dunkler Rand (Drop in & Haupt-Knöpfe) */
 .ui .card--ride, .ui .screen--main .card--ride {
   border: 3px solid var(--solid) !important;
@@ -2536,19 +2415,7 @@ canvas.pol__img { background: #e9edf3; }
   transform: translate(5px, 7px) !important;
   box-shadow: 1px 1px 0 var(--solid) !important;
 }
-.screen--main .card--park, .screen--main .card--locker, .screen--main .card--controls {
-  border: 2px solid rgba(4, 6, 10, .9) !important;
-  box-shadow: 5px 6px 0 rgba(4, 6, 10, .9), 0 14px 24px rgba(0, 0, 0, .35) !important;
-}
-.screen--main .card--park:hover, .screen--main .card--park:focus,
-.screen--main .card--locker:hover, .screen--main .card--locker:focus,
-.screen--main .card--controls:hover, .screen--main .card--controls:focus {
-  transform: translate(-2px, -2px) !important;
-  box-shadow: 7px 8px 0 rgba(4, 6, 10, .9), 0 18px 28px rgba(0, 0, 0, .4), 0 0 0 2px #fff !important;
-}
-.screen--main .card--park:active, .screen--main .card--locker:active, .screen--main .card--controls:active {
-  transform: translate(4px, 5px) !important; box-shadow: 1px 1px 0 rgba(4, 6, 10, .9) !important;
-}
+
 .ui .screen .chip, .ui .screen--main .chip { border: 2px solid rgba(4, 6, 10, .9) !important; box-shadow: 3px 4px 0 rgba(4, 6, 10, .9) !important; }
 .ui .screen .chip:hover, .ui .screen .chip:focus { transform: translate(-1px, -1px) !important; box-shadow: 4px 5px 0 rgba(4, 6, 10, .9), 0 0 0 2px #fff !important; }
 .ui .screen .chip:active { transform: translate(3px, 4px) !important; box-shadow: 0 0 0 rgba(4, 6, 10, .9) !important; }
@@ -2557,17 +2424,9 @@ canvas.pol__img { background: #e9edf3; }
    Home: eigene Hintergründe für die Karten
    ========================================================================== */
 /* Locker: immer schwarz (unabhängig vom Outfit), grosses T-Shirt als Wasserzeichen */
-.screen--main .card--locker {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M17 7l-9 6 4 9 4-2v21h16V20l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z' fill='none' stroke='white' stroke-opacity='.16' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right -18px top -6px / 120px 120px,
-    linear-gradient(160deg, #1a1f2b 0%, #0d1018 100%) !important;
-}
+
 /* Controls: dunkel, grosses angeschnittenes Gamepad als Umriss */
-.screen--main .card--controls {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'%3E%3Cpath d='M14 4h36c6 0 10 4 11 10l2 14c1 6-3 10-8 10-4 0-6-2-8-5l-2-3H19l-2 3c-2 3-4 5-8 5-5 0-9-4-8-10l2-14C4 8 8 4 14 4z' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.4'/%3E%3Cpath d='M15 16v8M11 20h8' stroke='white' stroke-opacity='.13' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='46' cy='17' r='2' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.2'/%3E%3Ccircle cx='51' cy='22' r='2' fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat right -30px bottom -22px / 170px auto,
-    linear-gradient(160deg, #1a1f2b 0%, #0d1018 100%) !important;
-}
+
 /* Drop in: frisch präparierter Schnee (feine Rillen) mit einer Skispur */
 .ui .screen--main .card--ride {
   background:
@@ -2577,9 +2436,9 @@ canvas.pol__img { background: #e9edf3; }
 }
 .ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus { filter: brightness(1.03); }
 /* Symbole kleiner, damit sie den Titel nicht berühren */
-.screen--main .card--locker .card__icon, .screen--main .card--controls .card__icon { width: 30px; height: 30px; top: 12px; left: 14px; }
+
 /* Park-Auswahl nicht mehr auf Home (Drop in öffnet die Park-Wand) */
-.screen--main .card--park { display: none !important; }
+
 /* kein gelber Rahmen beim Drüberfahren: nur anheben + dünner weisser Ring */
 .ui .card--ride:hover, .ui .card--ride:focus,
 .ui .screen--main .card--ride:hover, .ui .screen--main .card--ride:focus { outline: none !important; }
@@ -2607,8 +2466,7 @@ canvas.pol__img { background: #e9edf3; }
 .pk-note .pk-rank .is-me { background: rgba(17, 17, 17, .07) !important; }
 
 /* Home rechts: Adventskalender und Pass einfarbig, ohne Verlauf */
-.advent { background: #8f1d24 !important; border-color: rgba(255, 255, 255, .14) !important; box-shadow: 4px 5px 0 rgba(4, 6, 10, .85) !important; }
-.advent__icon { background: rgba(255, 255, 255, .14) !important; box-shadow: none !important; }
+
 .screen--main .ticket { background: #2f2a63 !important; box-shadow: 4px 5px 0 rgba(4, 6, 10, .85) !important; border: 2px solid rgba(4, 6, 10, .9) !important; }
 .screen--main .ticket__body { border-top: 0 !important; }
 /* News: Release-Karte und Adventskalender einfarbig */
@@ -2640,42 +2498,13 @@ canvas.pol__img { background: #e9edf3; }
 }
 .pol:focus-within:not(.is-on) { outline: none !important; }
 /* Logo-Figur neben dem Schriftzug */
-.screen--main .brand { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-.brand__mark { width: clamp(58px, 6vw, 92px); height: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .35)); }
-.screen--main .brand .hand--season { flex-basis: 100%; }
-@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) { .brand__mark { width: 36px; } }
 
 /* Home: Level-Box über den Karten (Lila wie der Skipass) */
-.hub-level {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 16px;
-  border: 2px solid rgba(4, 6, 10, .9);
-  border-radius: 14px;
-  background: #6a3fa3;
-  color: #fff;
-  box-shadow: 4px 5px 0 rgba(4, 6, 10, .9);
-}
-.hub-level__lv { display: flex; align-items: baseline; gap: 6px; }
-.hub-level__lv small { font-family: var(--f-hand); font-size: 15px; color: var(--hand-yellow); }
-.hub-level__lv b { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 2rem; line-height: 1; }
-.hub-level__info { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.hub-level__xp { font-family: var(--f-text); font-size: 13px; color: rgba(255, 255, 255, .85); }
-.hub-level__bar { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, .35); overflow: hidden; }
-.hub-level__bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--hand-yellow); transition: width .6s var(--ease-out); }
+
 /* Karten auf Home ganz wenig kleiner */
 .screen--main .hub { transform: scale(.94); transform-origin: left bottom; }
 /* "new!" bei Park Builder lesbar (gelb) */
-.screen--main .hub__chips .chip .tag { color: var(--hand-yellow) !important; opacity: 1 !important; }
-@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
-  .hub-level { padding: 5px 10px; gap: 10px; }
-  .hub-level__lv b { font-size: 1.3rem; }
-  .hub-level__lv small { font-size: 12px; }
-  .hub-level__xp { font-size: 11px; }
-  .hub-level__bar { height: 5px; }
-}
+
 /* Skipass grün (mit Bergen), Level-Box bleibt lila mit leichtem Glanz */
 .screen--main .ticket {
   background:
@@ -2684,27 +2513,12 @@ canvas.pol__img { background: #e9edf3; }
     #1f7a52 !important;
 }
 .pass__band { background: #1f7a52 !important; }
-.hub-level { position: relative; overflow: hidden; }
-.hub-level > * { position: relative; z-index: 1; }
-.hub-level::before {
-  /* feine Linien wie auf Liftkarten */
-  content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(-32deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 6px);
-}
-.hub-level::after {
-  /* Glanz, der ab und zu langsam darüber zieht */
-  content: ''; position: absolute; top: -40%; bottom: -40%; left: -40%; width: 30%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .22), transparent);
-  transform: skewX(-18deg);
-  animation: lvlShine 5.5s ease-in-out infinite;
-  pointer-events: none;
-}
+
 @keyframes lvlShine { 0%, 55% { left: -40%; } 85%, 100% { left: 130%; } }
-@media (prefers-reduced-motion: reduce) { .hub-level::after { animation: none; display: none; } }
+
 /* Skipass und Adventskalender: beim Drüberfahren leicht anheben und kippen */
-.screen--main .ticket, .advent { transition: transform .25s var(--ease-out), box-shadow .25s ease !important; }
+.screen--main .ticket { transition: transform .25s var(--ease-out), box-shadow .25s ease !important; }
 .screen--main .ticket:hover { transform: translate(-2px, -4px) rotate(-1.5deg) !important; box-shadow: 7px 9px 0 rgba(4, 6, 10, .85) !important; }
-.advent:hover { transform: translate(-2px, -3px) rotate(1.2deg) !important; box-shadow: 6px 8px 0 rgba(4, 6, 10, .85) !important; }
 
 /* ==========================================================================
    Menüs clean (Settings, Controls, Pause, Ergebnis): keine gestrichelten
@@ -3178,7 +2992,6 @@ canvas.pol__img { background: #e9edf3; }
   .lb-step--1 .lb-step__block i { font-size: 1.6rem; }
 }
 
-
 /* ==========================================================================
    Crew (statt Party-Seite): Karte auf Home + "+ Crew" in der Freundesliste.
    Stil wie die Dock-Leiste: dunkles Glas, feiner Rand, Lichtkante oben.
@@ -3241,8 +3054,7 @@ canvas.pol__img { background: #e9edf3; }
 
 /* Home rechts: Crew, Adventskalender und Skipass gleich breit, Kanten bündig */
 .screen--main .showcase__side { width: clamp(240px, 19vw, 320px); }
-.screen--main .showcase__side > .crewbar,
-.screen--main .showcase__side > .advent { width: auto; min-width: 0; margin: 0; }
+.screen--main .showcase__side > .crewbar { width: auto; min-width: 0; margin: 0; }
 .screen--main .showcase__side > .ticket { width: 100%; }
 
 /* Crew-Board im Spiel (oben rechts): Stil wie die Dock-Leiste */
@@ -3297,135 +3109,27 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    Pistenkarte (Drop in): gemaltes Bild über die ganze Fläche, Parks als
    Kästchen im Dock-Stil (dunkles Glas), Spitze zeigt auf den Park
    ========================================================================== */
-.screen--parks.is-map { overflow: hidden; }
-.screen--parks.is-map::before { display: none; }
-.pkm { position: absolute; inset: 0; }
-.pkm[hidden] { display: none; }
-.screen--parks .cm.pk[hidden] { display: none !important; }
-.pkm__scroll {
-  position: absolute; inset: 0;
-  overflow: clip;
-  touch-action: none;   /* ziehen und zoomen macht parks-ui.js */
-  cursor: grab;
-}
-.pkm__scroll.is-dragging { cursor: grabbing; }
-/* Grösse und Lage setzt parks-ui.js (_layoutMap): Bild füllt immer die ganze Fläche */
-.pkm__stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; will-change: transform; }
-.pkm__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
-.pkm__spots { position: absolute; inset: 0; }
 
-.pkm__head {
-  position: absolute; top: 18px; left: 22px; right: 22px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  pointer-events: none;
-}
-.pkm__head > * { pointer-events: auto; }
-.pkm__title {
-  margin: 0; padding: 6px 14px 5px;
-  font: italic 400 26px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; color: #fff;
-  background: #0e1118;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
-}
+.screen--parks .cm.pk[hidden] { display: none !important; }
+
+/* Grösse und Lage setzt parks-ui.js (_layoutMap): Bild füllt immer die ganze Fläche */
 
 /* ein Park: Punkt auf dem Park, Kästchen darüber */
-.pkm-spot { position: absolute; width: 0; height: 0; }
-.pkm-spot__dot {
-  position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 2px 6px rgba(0, 0, 0, .35);
-}
-.pkm-spot.is-on .pkm-spot__dot { animation: pkm-ping 1.8s ease-out infinite; }
+
 @keyframes pkm-ping {
   0% { box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 0 0 2px rgba(255, 255, 255, .7); }
   100% { box-shadow: 0 0 0 2px rgba(14, 17, 24, .9), 0 0 0 16px rgba(255, 255, 255, 0); }
 }
-.pkm-spot__card {
-  position: absolute; left: 0; bottom: 18px; transform: translateX(-50%);
-  display: flex; align-items: flex-end; gap: 8px; white-space: nowrap;
-}
-/* feiner Strich vom Kästchen zum Punkt */
-.pkm-spot__card::after {
-  content: ''; position: absolute; left: 50%; bottom: -12px; width: 2px; height: 12px; margin-left: -1px;
-  background: rgba(255, 255, 255, .85);
-}
-.ui .pkm-spot__box {
-  display: grid; justify-items: start; gap: 3px;
-  padding: 9px 13px 10px !important; text-align: left; color: #fff; cursor: pointer;
-  background: #0e1118;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 7px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 24px rgba(0, 0, 0, .3);
-  transition: transform .2s var(--ease-out), border-color .2s linear;
-}
-.ui .pkm-spot__box::before { display: none !important; }
-.ui .pkm-spot__box:hover, .ui .pkm-spot__box:focus-visible { transform: translateY(-2px); border-color: rgba(255, 255, 255, .45); outline: none; }
-.pkm-spot.is-on .pkm-spot__box { border-color: rgba(255, 255, 255, .7); }
-.pkm-spot__num { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
-.pkm-spot__name { font: italic 400 24px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; }
-.pkm-spot__meta { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; color: rgba(255, 255, 255, .72); }
-.pkm-spot__meta i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
-.pkm-spot__best { font-size: 10.5px; color: rgba(255, 255, 255, .9); }
-/* gesperrt: Schloss-Chip, etwas zurückgenommen */
-.pkm-spot.is-locked .pkm-spot__box { cursor: not-allowed; }
-.pkm-spot.is-locked .pkm-spot__name { color: rgba(255, 255, 255, .7); }
-.pkm-spot__lock {
-  display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 3px 8px 3px 6px;
-  border-radius: 999px; background: rgba(255, 255, 255, .12);
-  font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #f3c969;
-}
-.pkm-spot__lock svg { width: 11px; height: 11px; }
-/* Fenster unten links: gewählter Park */
-.pkm-panel {
-  position: absolute; left: 22px; bottom: 22px; width: min(380px, calc(100% - 44px));
-  padding: 14px 16px 16px; color: #fff;
-  background: #0e1118;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 16px 34px rgba(0, 0, 0, .35);
-  animation: pkm-in .22s var(--ease-out);
-}
-.pkm-panel[hidden] { display: none; }
-@keyframes pkm-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.ui .pkm-panel__close {
-  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0 !important;
-  border: 0; border-radius: 6px; background: transparent; color: rgba(255, 255, 255, .7); font-size: 14px; cursor: pointer;
-}
-.ui .pkm-panel__close::before { display: none !important; }
-.ui .pkm-panel__close:hover, .ui .pkm-panel__close:focus-visible { background: rgba(255, 255, 255, .12); color: #fff; outline: none; }
-.pkm-panel__kind { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
-.pkm-panel__name { margin: 4px 0 6px; font: italic 400 30px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; }
-.pkm-panel__desc { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .8); }
-.pkm-panel__facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 11px; color: rgba(255, 255, 255, .72); }
-.pkm-panel__facts li { display: inline-flex; align-items: center; gap: 6px; }
-.pkm-panel__facts i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
-.pkm-panel__best { color: #fff; }
-.pkm-panel__btns { display: flex; align-items: center; gap: 10px; }
-.pkm-panel__cur { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
-.ui .pkm-panel .chip { color: #16181c; }
-.ui .pkm-panel__ride { padding: 8px 26px !important; font-size: 18px; }
-/* Park weit oben: Kästchen unter dem Punkt (sonst ragt es oben hinaus) */
-.pkm-spot.is-below .pkm-spot__card { bottom: auto; top: 18px; align-items: flex-start; }
-.pkm-spot.is-below .pkm-spot__card::after { bottom: auto; top: -12px; }
 
-@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
-  .pkm__head { top: 10px; left: 12px; right: 12px; }
-  .pkm__title { font-size: 20px; }
-  /* klein: nur Name (+ Schloss), Details beim Antippen */
-  .pkm-spot__num, .pkm-spot__meta, .pkm-spot__best { display: none; }
-  .pkm-spot__name { font-size: 16px; }
-  .ui .pkm-spot__box { padding: 6px 9px 6px !important; gap: 2px; }
-  .pkm-spot__lock { margin-top: 1px; padding: 2px 6px 2px 5px; font-size: 8.5px; }
-  .pkm-panel { left: 10px; bottom: 10px; width: min(330px, calc(100% - 20px)); padding: 10px 12px 12px; }
-  .pkm-panel__name { font-size: 22px; margin: 2px 0 4px; }
-  .pkm-panel__desc { display: none; }
-  .pkm-panel__facts { margin-bottom: 9px; font-size: 10px; }
-  .ui .pkm-panel__ride { padding: 5px 18px !important; font-size: 15px; }
-  .pkm-spot__card { bottom: 14px; }
-  .pkm-spot.is-below .pkm-spot__card { top: 14px; }
-  .pkm-spot__card::after { bottom: -9px; height: 9px; }
-  .pkm-spot.is-below .pkm-spot__card::after { top: -9px; }
-}
+/* feiner Strich vom Kästchen zum Punkt */
+
+/* gesperrt: Schloss-Chip, etwas zurückgenommen */
+
+/* Fenster unten links: gewählter Park */
+
+@keyframes pkm-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Park weit oben: Kästchen unter dem Punkt (sonst ragt es oben hinaus) */
 
 /* ==========================================================================
    Community / eigene Parks: schlichte Karten im Dock-Stil (keine Polaroids)
@@ -3604,15 +3308,17 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   :root { --dock-h: 0px; }
   .cm { padding: 10px 14px 10px !important; gap: 10px !important; }
   /* Platz rechts oben für den Menü-Knopf */
-  .cm__head, .lb-head, .sz__head, .shop__head, .pkm__head { padding-right: 52px; }
-  .pkm__head { right: 0 !important; }
+  .cm__head,
+.lb-head,
+.sz__head,
+.shop__head { padding-right: 52px; }
+
   .cm__title, .acc__title { font-size: 2rem !important; }
   .acc__eyebrow { display: none; }
   .subtitle { top: 6px !important; left: 14px !important; }
   .panel--sub, .panel--wide { left: 14px !important; right: 14px !important; width: auto !important; max-width: none !important;
     top: calc(var(--st) + 14px) !important; max-height: calc(100% - var(--st) - 22px) !important; }
   .panel--locker { right: auto !important; width: min(560px, 64vw) !important; }
-  .screen--sub::before { display: none; }   /* grosse Hintergrundschrift: nur Ablenkung */
 
   /* --- lesbar am Handy: kleine Texte grösser, Knöpfe daumentauglich ------- */
   .ui .mono, .ui .tag { letter-spacing: .06em; }
@@ -3632,7 +3338,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .screen--main .avatar__plate { display: none !important; }
   /* Karten schmaler: mehr Platz für Fahrer und Adventskalender (Wunsch des Besitzers) */
   .hub { width: min(360px, 42vw) !important; }
-  .advent:not([hidden]) { display: flex !important; }
+
   .screen--main .showcase__side { gap: 6px; }
   /* Shop: Set-Karten oben kleiner */
   .sz-bento { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-auto-rows: 100px !important; gap: 8px !important; }
@@ -3973,32 +3679,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
 /* Pistenkarte: Ride-Knopf gross wie "Drop in" (weiss, dicker dunkler Rand,
    harter Versatz-Schatten, Display-Schrift), über die ganze Breite */
-.pkm-panel__btns { flex-wrap: wrap; }
-.ui .pkm-panel .pkm-panel__ride {
-  flex: 1 1 100%;
-  justify-content: space-between;
-  min-height: 56px;
-  padding: 0 20px !important;
-  border: 3px solid rgba(4, 6, 10, .95) !important;
-  border-radius: 8px !important;
-  background: #f4f2ee !important;
-  color: #111 !important;
-  font: italic 400 2rem/1 var(--f-display) !important;
-  letter-spacing: .02em !important;
-  text-transform: uppercase;
-  box-shadow: 5px 6px 0 rgba(4, 6, 10, .95), 0 14px 26px rgba(0, 0, 0, .4) !important;
-  transition: transform .12s, box-shadow .12s;
-}
-.ui .pkm-panel .pkm-panel__ride::after { content: '→'; font-style: normal; font-size: 1.6rem; }
-.ui .pkm-panel .pkm-panel__ride:hover, .ui .pkm-panel .pkm-panel__ride:focus-visible {
-  transform: translate(-2px, -2px) !important;
-  box-shadow: 7px 8px 0 rgba(4, 6, 10, .95), 0 18px 30px rgba(0, 0, 0, .45) !important;
-  outline: 3px solid var(--hand-yellow, #ffd84a); outline-offset: 3px;
-}
-.ui .pkm-panel .pkm-panel__ride:active { transform: translate(4px, 5px) !important; box-shadow: 1px 1px 0 rgba(4, 6, 10, .95) !important; }
-@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
-  .ui .pkm-panel .pkm-panel__ride { min-height: 42px; font-size: 1.5rem !important; padding: 0 14px !important; }
-}
 
 /* Admin-Panel (Profilseite): Steez + Nachricht schicken */
 .admg { margin-top: 16px; padding: 12px; border: 1px dashed rgba(255, 216, 74, .45); border-radius: 8px; background: rgba(255, 216, 74, .05); }
@@ -4575,8 +4255,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .screen--account.is-pop.is-member .acc { margin-right: calc(var(--gutter) * 1.5 + 60px); }
 
 /* Home: Settings/Controls/Builder/Community sind im Seitenmenü */
-.screen--main .card--controls, .screen--main .hub__chips { display: none !important; }
-.screen--main .card--locker { grid-column: 1 / -1 !important; }
 
 .side {
   position: absolute; z-index: 9; top: 0; right: 0; bottom: 0; width: min(380px, 100vw);
@@ -4765,16 +4443,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    Adventskalender links im Hub (Wunsch des Besitzers): dunkle Karte im Stil
    der Startseite, kleine Türchen, rotes Türchen 1, Countdown gross
    ========================================================================== */
-.screen--main .hub .advent {
-  grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0;
-  display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 12px;
-  border: 1px solid rgba(255, 255, 255, .12) !important; border-radius: 8px;
-  background: #0e1118 !important; color: #fff;
-  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85) !important;
-}
-.screen--main .hub .advent::before { /* rotes Band wie eine Geschenk-Schleife */
-  content: ''; position: absolute; top: 0; bottom: 0; left: 108px; width: 6px; background: #c8202a; opacity: .9;
-}
+
 .advent__doors { flex: none; display: grid; grid-template-columns: repeat(4, 20px); grid-auto-rows: 16px; gap: 3px; }
 .advent__doors i {
   display: grid; place-items: center; border-radius: 3px; font-style: normal;
@@ -4782,17 +4451,14 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   background: #1a1f2b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
 }
 .advent__doors i.is-one { background: #c8202a; color: #fff; box-shadow: none; }
-.screen--main .hub .advent__text { display: grid; gap: 2px; padding-left: 10px; line-height: 1; }
-.screen--main .hub .advent__text b { font-size: 9px; letter-spacing: .18em; color: rgba(255, 255, 255, .55); }
-.screen--main .hub .advent__count { font-family: var(--f-display); font-style: italic; font-size: 1.7rem; letter-spacing: .01em; text-transform: uppercase; color: #fff; }
+
 .screen--main .hub .advent__sub { font-family: var(--f-mono) !important; font-style: normal !important; font-size: 10px !important; letter-spacing: .02em !important; color: rgba(255, 255, 255, .5); }
 .advent__note { position: absolute; right: 14px; top: 8px; transform: rotate(-6deg); font-size: 1.05rem; color: var(--hand-yellow, #ffd84a); }
 @media (max-height: 500px) and (orientation: landscape) {
-  .screen--main .hub .advent { padding: 6px 10px; gap: 10px; }
+
   .advent__doors { grid-template-columns: repeat(6, 14px); grid-auto-rows: 12px; gap: 2px; }
   .advent__doors i { font-size: 6px; }
-  .screen--main .hub .advent::before { left: 108px; }
-  .screen--main .hub .advent__count { font-size: 1.2rem; }
+
   .advent__sub, .advent__note { display: none !important; }
 }
 
@@ -4824,24 +4490,12 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 .crewshow .lineup__tag.is-small span { font-size: 8px; }
 
 /* Adventskalender: wieder rot (Wunsch des Besitzers), glänzend */
-.screen--main .hub .advent {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 45%, rgba(0, 0, 0, .12) 100%),
-    #b3202a !important;
-  border-color: rgba(255, 255, 255, .28) !important;
-  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .45) !important;
-}
-.screen--main .hub .advent::before { background: #ffd84a; width: 5px; opacity: .95; }
-.screen--main .hub .advent::after { /* Glanz, der langsam drüberläuft */
-  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent);
-  transform: skewX(-18deg); animation: adventShine 5s ease-in-out infinite;
-}
+
 @keyframes adventShine { 0%, 55% { left: -40%; } 100% { left: 130%; } }
 .advent__doors i { background: rgba(0, 0, 0, .22); color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
 .advent__doors i.is-one { background: #fff; color: #b3202a; }
-.screen--main .hub .advent__text b, .screen--main .hub .advent__sub { color: rgba(255, 235, 220, .8) !important; }
-@media (prefers-reduced-motion: reduce) { .screen--main .hub .advent::after { animation: none; display: none; } }
+.screen--main .hub .advent__sub { color: rgba(255, 235, 220, .8) !important; }
+
 .crewshow, .crewshow__tags { overflow: visible !important; }
 .crewshow .lineup__tag.is-small { max-width: 120px; }
 .crewshow .lineup__tag.is-small b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
@@ -4850,15 +4504,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    Adventskalender schlicht (Wunsch des Besitzers): ohne Zahlen, rot glänzend,
    Geschenk-Symbol, Countdown, rechts klein "24 daily drops"
    ========================================================================== */
-.screen--main .hub .advent::before { display: none !important; }
-.screen--main .hub .advent { gap: 14px; padding: 10px 16px 10px 10px; }
-.screen--main .hub .advent .advent__icon {
-  flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 7px;
-  background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
-}
-.screen--main .hub .advent .advent__icon svg { width: 22px; height: 22px; fill: none; stroke: #b3202a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.screen--main .hub .advent__text { padding-left: 0; flex: 1; min-width: 0; }
-.advent__side { flex: none; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 235, 220, .85); }
+
 .side__grid--mobile { display: none; }
 
 /* ==========================================================================
@@ -4882,12 +4528,6 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 
   /* Karten links */
   .screen--main .hub { width: min(340px, 41vw) !important; gap: 7px !important; transform: none !important; left: calc(12px + env(safe-area-inset-left)) !important; bottom: 10px !important; }
-  .screen--main .hub .advent { padding: 6px 10px 6px 6px !important; gap: 10px; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85) !important; }
-  .screen--main .hub .advent .advent__icon { width: 26px; height: 26px; border-radius: 5px; }
-  .screen--main .hub .advent .advent__icon svg { width: 16px; height: 16px; }
-  .screen--main .hub .advent__text { display: flex !important; align-items: baseline; gap: 8px; }
-  .screen--main .hub .advent__count { font-size: 1.15rem !important; }
-  .advent__side { display: none; }
 
   /* Fahrer gross: ganze Höhe zwischen Karten und Crew-Karte */
   .screen--main .showcase { right: calc(10px + env(safe-area-inset-right)) !important; bottom: 0 !important; }
@@ -4895,10 +4535,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   .screen--main .avatar canvas { height: 100% !important; }
   .screen--main .showcase__side { align-self: flex-end; margin-bottom: 10px; }
 }
-.screen--main .hub .advent .advent__icon { background: #fff !important; box-shadow: 0 2px 0 rgba(0, 0, 0, .25) !important; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .screen--main .hub .advent__text { flex-direction: row !important; align-items: baseline !important; }
-}
+
 @media (max-height: 500px) and (orientation: landscape) {
   /* Karten links immer in voller Breite untereinander */
   .screen--main .hub { grid-template-columns: minmax(0, 1fr) !important; }
@@ -4960,73 +4597,19 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 /* ==========================================================================
    Home links (Wunsch des Besitzers): Logo klein, mehr Karten – eigener Stil
    ========================================================================== */
-.screen--main .brand { transform: scale(.52); transform-origin: left top; }
-.screen--main .hub-level { position: relative; }
-.hub-level__steez {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px;
-  background: rgba(0, 0, 0, .28); color: #fff; font-size: 12px; white-space: nowrap;
-}
-.hub-level__steez[hidden] { display: none; }
-.hub-level__steez b { font-size: 13px; }
-.hc-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.hc {
-  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  min-height: 112px; padding: 12px 14px; cursor: pointer; text-align: left; color: #fff;
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; background: #0e1118;
-  box-shadow: 4px 5px 0 rgba(4, 6, 10, .85), inset 0 1px 0 rgba(255, 255, 255, .07);
-  transition: transform .18s var(--ease-out), border-color .15s linear;
-}
-.hc::before { display: none !important; }
-.hc:hover, .hc:focus-visible { transform: translateY(-3px); border-color: rgba(255, 255, 255, .45); outline: none; }
-.hc__chip { position: relative; z-index: 1; padding: 3px 7px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; background: #fff; color: #14171f; }
-.hc--weekly .hc__chip { background: #ffd84a; }
-.hc__title { position: relative; z-index: 1; margin-top: 4px; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: 1.45rem; line-height: .95; text-transform: uppercase; max-width: 100%; }
-.hc--shop .hc__title { max-width: 62%; }
-.hc__sub { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: rgba(255, 255, 255, .75); }
-.hc__sub .sz-coin { width: .9rem !important; height: .9rem !important; font-size: 8px; }
-.hc__foot { position: relative; z-index: 1; margin-top: auto; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
-.hc__foot b { color: #fff; font-weight: 600; letter-spacing: .02em; }
-.hc__img { position: absolute; right: -6px; bottom: -4px; width: 52%; height: 100%; display: grid; place-items: center; pointer-events: none; }
-.hc__img img { max-width: 100%; max-height: 100%; object-fit: contain; opacity: 0; transition: opacity .3s linear; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
-.hc__img img.is-in { opacity: 1; }
-/* Drop in: Fahrer online */
-.hc-online { position: absolute; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(20, 23, 31, .7); }
-.hc-online[hidden] { display: none; }
-.hc-online i { width: 7px; height: 7px; border-radius: 50%; background: #2fbf6b; box-shadow: 0 0 0 3px rgba(47, 191, 107, .2); }
-.hc-online b { color: #14171f; }
 
-@media (max-height: 500px) and (orientation: landscape) {
-  .screen--main .brand { transform: scale(.7); }
-  .hc-row { gap: 7px; }
-  .hc { min-height: 0; padding: 7px 10px; gap: 2px; box-shadow: 3px 4px 0 rgba(4, 6, 10, .85); }
-  .hc__title { font-size: 1rem; margin-top: 2px; }
-  .hc__sub { display: none; }
-  .hc__foot { font-size: 8px; }
-  .hc__img { width: 40%; }
-  .hub-level__steez { padding: 3px 7px; font-size: 10px; }
-}
-.screen--main .card--locker { min-height: 0 !important; height: auto !important; padding-top: 12px !important; padding-bottom: 12px !important; }
-.screen--main .card--locker .card__icon { display: none !important; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .screen--main .card--locker { display: none !important; }
-  .hc__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% !important; }
-  .hc--shop .hc__title { max-width: 64% !important; }
-}
+/* Drop in: Fahrer online */
+
 /* Home links: oben Advent + Weekly/Daily shop, Lücke, dann Level, Locker, Drop in – alles etwas kleiner */
 .screen--main .hub { transform: scale(.86) !important; transform-origin: left bottom; }
-.screen--main .hub > .advent { order: 1; }
-.screen--main .hub > .hc-row { order: 2; }
-.screen--main .hub > .hub-level { order: 3; margin-top: 22px; }
-.screen--main .hub > .card--park { order: 4; }
-.screen--main .hub > .card--locker { order: 5; }
+
 .screen--main .hub > .card--ride { order: 6; }
-.screen--main .hub > .hub__chips { order: 7; }
+
 @media (max-height: 500px) and (orientation: landscape) {
   .screen--main .hub { transform: none !important; }
-  .screen--main .hub > .hub-level { margin-top: 10px; }
+
 }
-.screen--main .hub > .hub-level { margin-top: 48px; }
-@media (max-height: 500px) and (orientation: landscape) { .screen--main .hub > .hub-level { margin-top: 18px; } }
+
 .lk-card[hidden] { display: none !important; }
 
 /* Locker mit Tabs (Head · Body · Gear) und Outfit-Presets – Kartengrösse wie bisher */

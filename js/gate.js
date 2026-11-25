@@ -8,5 +8,5 @@
 // Nichts davon wird gespeichert, damit nach dem Update alles wie vorher ist.
 // Zurück zum normalen Spiel: GATE = false.
 // ==========================================================================
-export const GATE = true;
+export const GATE = false;
 export const GATE_PARK = 'bigair';
