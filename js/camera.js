@@ -114,6 +114,7 @@ export class ChaseCamera {
     this.focus = new THREE.Vector3();
     this.fov = FOV_BASE;
     this.airBlend = 0;
+    this.kickerBlend = 0;
     this._desired = new THREE.Vector3();
     this._lookTarget = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
@@ -147,6 +148,7 @@ export class ChaseCamera {
   /** Beim Start/Respawn ohne Nachziehen direkt hinter den Fahrer setzen */
   snap() {
     this._needsSnap = true;
+    this.kickerBlend = 0;
     this.orbitYaw = 0;
     this.orbitPitch = 0;
   }
@@ -155,6 +157,8 @@ export class ChaseCamera {
     const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
     this.airBlend = damp(this.airBlend, air ? 1 : 0, air ? 2.5 : 4, dt);
+    const kicker = air && player.kickerJump;
+    this.kickerBlend = damp(this.kickerBlend, kicker ? 1 : 0, kicker ? 3.4 : 3, dt);
 
     // Fahrtrichtung horizontal; bei Stillstand das Heading
     const v = this._tmp.set(player.vel.x, 0, player.vel.z);
@@ -164,8 +168,8 @@ export class ChaseCamera {
     else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
 
     // Abstand fix (wächst nicht mit dem Tempo), in der Luft etwas weiter weg
-    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.3);
-    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.3;
+    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.3 + this.kickerBlend * 0.16);
+    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.3 + this.kickerBlend * 0.12;
 
     // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {

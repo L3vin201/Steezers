@@ -123,6 +123,24 @@ const damp = (current, target, rate, dt) => current + (target - current) * (1 - 
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
+
+// Beim Wechsel löst sich der alte Kontakt zuerst, dann greift die Hand neu.
+function updateGripContact(contact, want, dt) {
+  if (want && want !== contact.def && contact.weight < 0.12) {
+    contact.def = want;
+    contact.solution = null;
+    contact.weight = 0;
+  }
+  const holding = !!want && want === contact.def;
+  const rate = holding ? 13 : want ? 24 : 12;
+  contact.weight = damp(contact.weight, holding ? 1 : 0, rate, dt);
+  if (!want && contact.weight < 0.01) {
+    contact.def = null;
+    contact.solution = null;
+    contact.weight = 0;
+  }
+  return holding;
+}
 // weiches Rauschen (-1..1) aus drei Sinus mit krummen Frequenzen: lebendig, aber nie ruckartig
 const wobble = (t, seed, f = 1) => (Math.sin(t * 1.7 * f + seed) * 0.5 + Math.sin(t * 2.9 * f + seed * 2.3) * 0.32 + Math.sin(t * 4.6 * f + seed * 4.1) * 0.18);
 
@@ -3005,6 +3023,9 @@ export class Player {
     this.flip = 0;
     this.flipVel = 0;
     this.grab = null;
+    this._primaryContact = { def: null, weight: 0, solution: null };
+    this._secondaryContact = { def: null, weight: 0, solution: null };
+    this.kickerJump = false;
     this.grabTime = 0;
     this.airGrabs = {};
     this.lean = 0;
@@ -3626,10 +3647,12 @@ export class Player {
     this._poseFlip = 0;
     this._poseLandPrep = 0;
     this._airBrakeK = 1;
-    // Kicker, von dem man abspringt (gleiche Spur) – für die Luftbremse
+    // Dieselbe Rampen-Erkennung für Kamerarahmen und Luftbremse.
     const cx = this.park.centerX(this.d);
-    this._kickF = LINE.features.find((f) => f.type === 'kicker' && !f.hip && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
-      && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2) || null;
+    const onKicker = (f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
+      && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
+    this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
+    this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
@@ -5432,8 +5455,8 @@ export class Player {
   /**
    * Grab-Haltung: aus der Grab-Definition (GRABS), angepasst an die Lage –
    * Greifen (Ski kommt zur Hand), Tweak wächst mit der Haltedauer und atmet
-   * leicht, im Spin/Flip kompakter, kurz vor der Landung zieht er sich
-   * zusammen. Freier Arm und Tweak-Stärke variieren pro Sprung; bei einem
+   * leicht und bleibt im Spin/Flip kompakter.
+   * Freier Arm und Tweak-Stärke variieren pro Sprung; bei einem
    * Spin nach rechts greift die linke Hand (gespiegelt).
    */
   _grabPose(target) {
@@ -5458,13 +5481,12 @@ export class Player {
     this._grabDef2 = G2;
     const t = this.grabTime;
     const seed = this._airSeed || 0;
-    const spinK = S(Math.abs(this.spinVel), 1.5, 5);
-    const flipK = S(Math.abs(this.flipVel), 1, 3.5);
+    const spinMotion = this.state === 'air' ? this._poseSpin : this.spinVel;
+    const flipMotion = this.state === 'air' ? this._poseFlip : this.flipVel;
+    const spinK = S(Math.abs(spinMotion), 1.5, 5);
+    const flipK = S(Math.abs(flipMotion), 1, 3.5);
     const compact = Math.max(spinK, flipK) * (G.compact ?? 1);
-    // kein automatisches Loslassen vor der Landung: wer den Grab hält, hält ihn
-    // (und stürzt, wenn er so aufsetzt)
-    const landK = 0;
-    const tw = S(t, 0.12, 0.65) * (this._grabTweakK || 1) * (1 + 0.08 * Math.sin(t * 2.6 + seed)) * (1 - 0.5 * spinK) * (1 - landK);
+    const tw = S(t, 0.16, 0.72) * (this._grabTweakK || 1) * (1 + 0.08 * Math.sin(t * 2.6 + seed)) * (1 - 0.5 * spinK);
     const TB = G.tweak.body || {};
     target.legDirect = 1;
     target.tuckLegs = 0;
@@ -5479,18 +5501,18 @@ export class Player {
       const v = (k) => (L0[k] || 0) + (TW[k] || 0) * tw;
       // Double Grab: jedes Bein so weit hoch, wie einer der beiden Grabs es braucht
       const up = (k) => Math.max(v(k), G2 ? (G2[side][k] || 0) : -Infinity);
-      target['hip' + side] = (up('hip') + compact * 8 - landK * 18) * D2R;
-      target['knee' + side] = (up('knee') + compact * 6 - landK * 22) * D2R;
-      target['abd' + side] = v('abd') * (1 - landK * 0.6) * D2R;
-      target['rot' + side] = v('rot') * (1 - landK * 0.7) * D2R;
-      target['yaw' + side] = v('yaw') * (1 - landK * 0.8) * D2R;
-      target['rollS' + side] = v('rollS') * (1 - landK) * D2R;
-      target['pitch' + side] = v('pitch') * (1 - landK) * D2R;
+      target['hip' + side] = (up('hip') + compact * 8) * D2R;
+      target['knee' + side] = (up('knee') + compact * 6) * D2R;
+      target['abd' + side] = v('abd') * D2R;
+      target['rot' + side] = v('rot') * D2R;
+      target['yaw' + side] = v('yaw') * D2R;
+      target['rollS' + side] = v('rollS') * D2R;
+      target['pitch' + side] = v('pitch') * D2R;
     }
     target.crouch = G.body.crouch + compact * 0.08;
     target.lean = G.body.lean + (TB.lean || 0) * tw + compact * 0.08 + wobble(t, seed + 41, 0.8) * 0.03;
     // im Spin führt der Oberkörper weiter die Drehung an
-    target.twist = (G.body.twist || 0) + (TB.twist || 0) * tw + THREE.MathUtils.clamp(this.spinVel * 0.045, -0.3, 0.3);
+    target.twist = (G.body.twist || 0) + (TB.twist || 0) * tw + THREE.MathUtils.clamp(spinMotion * 0.045, -0.3, 0.3);
     target.roll = (G.body.roll || 0) + (TB.roll || 0) * tw + wobble(t, seed + 47, 0.7) * 0.025;
     target.headRoll = -target.roll * 0.6;
     target.poleOff = -1.45;
@@ -5515,10 +5537,10 @@ export class Player {
   _grabIK(dt) {
     const up = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     const want = up && this.grab && this._grabDef ? this._grabDef : null;
-    if (want && want !== this._ikDef) { this._ikDef = want; this._ikSol = null; }
-    this._ikW = damp(this._ikW || 0, want ? 1 : 0, want ? 10 : 10, dt); // weich ein-/ausblenden (kein Ruck beim Greifen)
-    if (this._ikW < 0.01 || !this._ikDef) return;
-    const G0 = this._ikDef;
+    const contact = this._primaryContact;
+    const holding = updateGripContact(contact, want, dt);
+    if (contact.weight < 0.01 || !contact.def) return;
+    const G0 = contact.def;
     const G = { hand: G0.hand, ski: G0.ski, x: G0.grip.x, z: G0.grip.z };
     const rig = this.rig;
     const arm = rig.arms[G.hand];
@@ -5598,14 +5620,14 @@ export class Player {
       return e;
     };
     // Startwert (Lösung vom letzten Bild) in die aktuellen Grenzen holen
-    const v = (this._ikSol || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
+    const v = (contact.solution || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
     let best = err(v);
-    let step = this._ikSol ? 0.1 : 0.25;
+    let step = contact.solution ? 0.1 : 0.25;
     // festes Rechenbudget pro Bild (kein Ruckler beim ersten Bild eines Grabs);
     // was nicht fertig wird, rechnet das nächste Bild ab hier weiter
     // Losgelassen (blendet aus): nicht mehr suchen, nur die letzte Lösung ausblenden
     let evals = 0;
-    const BUDGET = want ? (this._ikSol ? 90 : 120) : 0;
+    const BUDGET = holding ? (contact.solution ? 90 : 120) : 0;
     for (let it = 0; it < 45 && step > 0.003 && evals < BUDGET; it++) {
       let improved = false;
       for (let i = 0; i < N; i++) {
@@ -5620,14 +5642,14 @@ export class Player {
       }
       if (!improved) step *= 0.5;
     }
-    this._ikSol = v.slice();
+    contact.solution = v.slice();
     set(v);
     updateJoints(rig);
     if (G0.board) boardGripPoint(rig, G0.board, target);
     else target.set(G.x * side, 0.04, G.z).applyMatrix4(ski.matrixWorld);
     this._ikErr = grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceTo(target);
     // weich einblenden
-    const w = ease(this._ikW);
+    const w = ease(contact.weight);
     const f = pose.map((p0, i) => lerp(p0, v[i], w));
     set(f);
     arm.pole.rotation.x = -0.6 - f[0] * 0.5 + this._pose.poleOff;
@@ -5641,10 +5663,10 @@ export class Player {
   _armIK(dt) {
     const up2 = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     const want = up2 && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
-    if (want && want !== this._ik2Def) { this._ik2Def = want; this._ik2Sol = null; }
-    this._ik2W = damp(this._ik2W || 0, want ? 1 : 0, 10, dt);
-    if (this._ik2W < 0.01 || !this._ik2Def) return;
-    const G0 = this._ik2Def;
+    const contact = this._secondaryContact;
+    const holding = updateGripContact(contact, want, dt);
+    if (contact.weight < 0.01 || !contact.def) return;
+    const G0 = contact.def;
     const rig = this.rig;
     const arm = rig.arms[G0.hand];
     const ski = rig.legs[G0.ski].ski;
@@ -5663,11 +5685,11 @@ export class Player {
       grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld);
       return grip.distanceToSquared(target) + 0.001 * ((v[0] - pose[0]) ** 2 + (v[1] - pose[1]) ** 2 + (v[2] - pose[2]) ** 2);
     };
-    const v = (this._ik2Sol || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
+    const v = (contact.solution || pose).map((x, i) => THREE.MathUtils.clamp(x, LIM[i][0], LIM[i][1]));
     let best = err(v);
-    let step = this._ik2Sol ? 0.1 : 0.3;
+    let step = contact.solution ? 0.1 : 0.3;
     let evals = 0;
-    const BUDGET = want ? 60 : 0;
+    const BUDGET = holding ? 60 : 0;
     for (let it = 0; it < 30 && step > 0.003 && evals < BUDGET; it++) {
       let improved = false;
       for (let i = 0; i < 3; i++) {
@@ -5682,8 +5704,8 @@ export class Player {
       }
       if (!improved) step *= 0.5;
     }
-    this._ik2Sol = v.slice();
-    const w = ease(this._ik2W);
+    contact.solution = v.slice();
+    const w = ease(contact.weight);
     set(pose.map((p0, i) => lerp(p0, v[i], w)));
     arm.pole.rotation.x = -0.6 - arm.shoulder.rotation.x * 0.5 + this._pose.poleOff;
     syncRig(rig);
