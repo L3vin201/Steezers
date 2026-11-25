@@ -125,7 +125,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   keine runden Ecken, keine Schatten, nichts durchsichtig.
 - **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
   rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
-  rechts Lodge und Freunde. Kein Logo oben links. Beim Fahren/Pause keine Leiste.
+  rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
 - **Home:** Fahrer links (schaut nach rechts), links sonst frei, Nachtdorf kaum
   abgedunkelt. Rechts „Happening now“ (Advent, Weekly, Daily shop mit Bildern),
   darunter Park-Karte (Klick → Park-Auswahl `js/park-picker.js` mit Vorschau,
@@ -141,6 +141,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Fahren **unten rechts als «Funkgerät»** (Plan des Besitzers, kein Handy-Nachbau):
   zu = Lasche «LODGE» + Player (Equalizer-Feld Eisblau, Titel, Künstler, Fortschritt,
   Play/Weiter); auf = wächst nach oben (Crew/Chat/Activity/Board), Player bleibt unten.
+  Im **Home gleiches Gerät unten links** über «Privacy · How to play» (Klasse `is-device`).
   CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).

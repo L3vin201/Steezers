@@ -359,7 +359,8 @@
 }
 
 /* ==========================================================================
-   Lodge beim Fahren = «Funkgerät» (Plan des Besitzers): unten rechts ein
+   Lodge = «Funkgerät» (Plan des Besitzers), beim Fahren unten rechts, im Home
+   unten links über «Privacy · How to play» (gleiches Aussehen). Ein
    kantiges schwarzes Gerät. Zu: nur der Player (Equalizer, Titel, Künstler,
    Fortschritt, Play/Weiter), oben eine Lasche «LODGE» mit neuen Nachrichten.
    Auf (Klick auf die Lasche, T = Chat): das Gerät wächst nach oben – Crew,
@@ -367,7 +368,7 @@
    ========================================================================== */
 #hud .mus-hud { display: none !important; }
 
-#ui .lodge-wrap.in-game {
+#ui .lodge-wrap.is-device.is-device {
   position: fixed;
   right: calc(44 * var(--u));
   bottom: calc(40 * var(--u));
@@ -378,7 +379,7 @@
   align-items: flex-end;
 }
 /* Lasche oben («Antenne»): LODGE + Zahl */
-#ui .lodge-wrap.in-game .lodge-btn {
+#ui .lodge-wrap.is-device.is-device .lodge-btn {
   position: static !important;
   top: auto !important; right: auto !important; bottom: auto !important;
   height: calc(32 * var(--u)) !important;
@@ -393,17 +394,17 @@
   box-shadow: none !important;
   clip-path: polygon(calc(14 * var(--u)) 0, 100% 0, 100% 100%, 0 100%);
 }
-#ui .lodge-wrap.in-game .lodge-btn:hover,
-#ui .lodge-wrap.in-game .lodge-btn:focus-visible { background: #1a1e27 !important; outline: none; }
-#ui .lodge-wrap.in-game .lodge-btn__ico { width: calc(16 * var(--u)) !important; height: calc(16 * var(--u)) !important; color: var(--acc) !important; stroke: var(--acc) !important; }
-#ui .lodge-wrap.in-game .lodge-btn__label {
+#ui .lodge-wrap.is-device.is-device .lodge-btn:hover,
+#ui .lodge-wrap.is-device.is-device .lodge-btn:focus-visible { background: #1a1e27 !important; outline: none; }
+#ui .lodge-wrap.is-device.is-device .lodge-btn__ico { width: calc(16 * var(--u)) !important; height: calc(16 * var(--u)) !important; color: var(--acc) !important; stroke: var(--acc) !important; }
+#ui .lodge-wrap.is-device.is-device .lodge-btn__label {
   font-family: 'Anton', Impact, sans-serif !important;
   font-size: calc(16 * var(--u)) !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #fff !important;
 }
-#ui .lodge-wrap.in-game .lodge-btn__n {
+#ui .lodge-wrap.is-device.is-device .lodge-btn__n {
   position: static !important;
   min-width: calc(18 * var(--u));
   padding: calc(1 * var(--u)) calc(5 * var(--u)) !important;
@@ -411,14 +412,14 @@
   font-size: calc(12 * var(--u)) !important;
   text-align: center;
 }
-#ui .lodge-wrap.in-game .lodge-btn__chev { width: calc(14 * var(--u)) !important; height: calc(14 * var(--u)) !important; color: rgba(255, 255, 255, 0.7) !important; transform: rotate(180deg); }
-#ui .lodge-wrap.in-game.is-open .lodge-btn__chev { transform: none; }
-#ui .lodge-wrap.in-game .lodge-btn__status,
-#ui .lodge-wrap.in-game .lodge-btn__dots { display: none !important; }
+#ui .lodge-wrap.is-device.is-device .lodge-btn__chev { width: calc(14 * var(--u)) !important; height: calc(14 * var(--u)) !important; color: rgba(255, 255, 255, 0.7) !important; transform: rotate(180deg); }
+#ui .lodge-wrap.is-device.is-device.is-open .lodge-btn__chev { transform: none; }
+#ui .lodge-wrap.is-device.is-device .lodge-btn__status,
+#ui .lodge-wrap.is-device.is-device .lodge-btn__dots { display: none !important; }
 
 /* Gerät: immer sichtbar (zu = nur Player), kantig, schräge Ecke unten rechts */
-#ui .lodge-wrap.in-game .lodge,
-#ui .lodge-wrap.in-game .lodge[hidden] {
+#ui .lodge-wrap.is-device.is-device .lodge,
+#ui .lodge-wrap.is-device.is-device .lodge[hidden] {
   display: block !important;
   position: static !important;
   top: auto !important; right: auto !important; bottom: auto !important;
@@ -432,13 +433,13 @@
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14 * var(--u)), calc(100% - 14 * var(--u)) 100%, 0 100%) !important;
   animation: none !important;
 }
-#ui .lodge-wrap.in-game .sidecard { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+#ui .lodge-wrap.is-device.is-device .sidecard { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
 /* zu: nur der Player */
-#ui .lodge-wrap.in-game:not(.is-open) .sidecard > :not(.mus-strip) { display: none !important; }
-#ui .lodge-wrap.in-game.is-open .sidecard > .mus-strip { border-top: 1px solid rgba(255, 255, 255, 0.12) !important; }
+#ui .lodge-wrap.is-device.is-device:not(.is-open) .sidecard > :not(.mus-strip) { display: none !important; }
+#ui .lodge-wrap.is-device.is-device.is-open .sidecard > .mus-strip { border-top: 1px solid rgba(255, 255, 255, 0.12) !important; }
 
 /* Player im Gerät */
-#ui .lodge-wrap.in-game .mus-strip {
+#ui .lodge-wrap.is-device.is-device .mus-strip {
   display: grid !important;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -447,7 +448,7 @@
   border-top: 0 !important;
   background: none !important;
 }
-#ui .lodge-wrap.in-game .mus-strip__cov {
+#ui .lodge-wrap.is-device.is-device .mus-strip__cov {
   display: grid;
   place-items: center;
   width: calc(44 * var(--u));
@@ -455,17 +456,17 @@
   background: var(--acc);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8 * var(--u)), calc(100% - 8 * var(--u)) 100%, 0 100%);
 }
-#ui .lodge-wrap.in-game .mus-strip__cov .np__eq { height: calc(18 * var(--u)); gap: calc(3 * var(--u)); }
-#ui .lodge-wrap.in-game .mus-strip__cov .np__eq i { width: calc(4 * var(--u)); background: var(--acc-ink, #06121a); }
-#ui .lodge-wrap.in-game .mus-strip.is-off .mus-strip__cov { background: #2a2f3a; }
-#ui .lodge-wrap.in-game .mus-strip.is-off .mus-strip__cov .np__eq i { background: rgba(255, 255, 255, 0.45); animation: none; }
-#ui .lodge-wrap.in-game .mus-strip__meta {
+#ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq { height: calc(18 * var(--u)); gap: calc(3 * var(--u)); }
+#ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq i { width: calc(4 * var(--u)); background: var(--acc-ink, #06121a); }
+#ui .lodge-wrap.is-device.is-device .mus-strip.is-off .mus-strip__cov { background: #2a2f3a; }
+#ui .lodge-wrap.is-device.is-device .mus-strip.is-off .mus-strip__cov .np__eq i { background: rgba(255, 255, 255, 0.45); animation: none; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__meta {
   display: flex;
   flex-direction: column;
   min-width: 0;
   gap: calc(2 * var(--u));
 }
-#ui .lodge-wrap.in-game .mus-strip__meta b {
+#ui .lodge-wrap.is-device.is-device .mus-strip__meta b {
   font-family: 'Anton', Impact, sans-serif;
   font-weight: 400;
   font-size: calc(17 * var(--u)) !important;
@@ -476,7 +477,7 @@
   text-overflow: ellipsis;
   color: #fff;
 }
-#ui .lodge-wrap.in-game .mus-strip__meta .mono {
+#ui .lodge-wrap.is-device.is-device .mus-strip__meta .mono {
   font-family: 'Inter', system-ui, sans-serif;
   font-size: calc(11 * var(--u));
   font-weight: 600;
@@ -487,15 +488,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#ui .lodge-wrap.in-game .mus-strip__bar {
+#ui .lodge-wrap.is-device.is-device .mus-strip__bar {
   display: block;
   height: calc(3 * var(--u));
   margin-top: calc(5 * var(--u));
   background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
-#ui .lodge-wrap.in-game .mus-strip__bar i { display: block; height: 100%; background: var(--acc); transform-origin: left; }
-#ui .lodge-wrap.in-game .mus-strip__btn {
+#ui .lodge-wrap.is-device.is-device .mus-strip__bar i { display: block; height: 100%; background: var(--acc); transform-origin: left; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__btn {
   width: calc(36 * var(--u)) !important;
   height: calc(36 * var(--u)) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
@@ -505,11 +506,18 @@
   box-shadow: none !important;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7 * var(--u)), calc(100% - 7 * var(--u)) 100%, 0 100%);
 }
-#ui .lodge-wrap.in-game .mus-strip__play { background: #fff !important; color: #0b0d12 !important; border-color: #fff !important; }
-#ui .lodge-wrap.in-game .mus-strip__btn:hover { border-color: var(--acc) !important; }
-#ui .lodge-wrap.in-game .mus-strip__play:hover { background: var(--acc) !important; border-color: var(--acc) !important; }
-#ui .lodge-wrap.in-game .mus-strip__btn svg { width: calc(15 * var(--u)) !important; height: calc(15 * var(--u)) !important; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__play { background: #fff !important; color: #0b0d12 !important; border-color: #fff !important; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__btn:hover { border-color: var(--acc) !important; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__play:hover { background: var(--acc) !important; border-color: var(--acc) !important; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__btn svg { width: calc(15 * var(--u)) !important; height: calc(15 * var(--u)) !important; }
 
+/* Home: gleiches Gerät unten links über «Privacy · How to play» */
+#ui .lodge-wrap.is-device.is-device.in-home {
+  left: var(--gutter);
+  right: auto;
+  bottom: calc(52 * var(--u));
+  z-index: 6;
+}
 /* Crew-Board/Chat rücken oben rechts nach oben (Lodge ist jetzt unten) */
 body:has(.lodge-wrap.in-game:not([hidden])) #hud-party.pboard { top: var(--gutter) !important; }
 body:has(.lodge-wrap.in-game:not([hidden])) .cchat--hud { top: calc(var(--gutter) + 210px) !important; }
@@ -518,9 +526,9 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { t
 /* Handy: unten rechts sind die Touch-Knöpfe – nur die Lasche oben rechts,
    Gerät klappt darunter auf (Player nur, wenn offen) */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
-  #ui .lodge-wrap.in-game { top: 8px; bottom: auto; right: calc(12px + var(--sa-r, 0px)); width: min(300px, calc(100vw - 24px)); flex-direction: column; }
-  #ui .lodge-wrap.in-game:not(.is-open) .lodge,
-  #ui .lodge-wrap.in-game:not(.is-open) .lodge[hidden] { display: none !important; }
-  #ui .lodge-wrap.in-game .lodge-btn__chev { transform: none; }
-  #ui .lodge-wrap.in-game .lodge { max-height: calc(100dvh - 60px); }
+  #ui .lodge-wrap.is-device.is-device.in-game { top: 8px; bottom: auto; right: calc(12px + var(--sa-r, 0px)); width: min(300px, calc(100vw - 24px)); flex-direction: column; }
+  #ui .lodge-wrap.is-device.is-device.in-game:not(.is-open) .lodge,
+  #ui .lodge-wrap.is-device.is-device.in-game:not(.is-open) .lodge[hidden] { display: none !important; }
+  #ui .lodge-wrap.is-device.is-device.in-game .lodge-btn__chev { transform: none; }
+  #ui .lodge-wrap.is-device.is-device.in-game .lodge { max-height: calc(100dvh - 60px); }
 }
