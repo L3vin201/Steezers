@@ -1,0 +1,476 @@
+/* ==========================================================================
+   STEEZERS – neues HUD beim Fahren (Wunsch des Besitzers, Nov 2026)
+   Eigener Stil wie das Menü: Anton (gerade, Grossbuchstaben), Eisblau als
+   einziger Akzent, schräge Ecken. Kaum Kästen: grosse Schrift direkt auf dem
+   Bild (mit weichem Schatten, damit sie auf Schnee lesbar bleibt).
+   Anordnung (Plan des Besitzers, Variante 2):
+   Links oben: Map, Score, Bestwert, Zeit untereinander
+   Oben Mitte: Fortschritt als dünne Leiste + «Next: …»
+   Rechts Mitte: Trick gross, rechtsbündig (Kette, Name, Wertung, Punkte, Combo)
+   Links unten: Wechsel-Anzeige (Tempo / Airtime / Rail)
+   ========================================================================== */
+
+#hud {
+  --hx-acc: var(--acc, #38c8ff);
+  --hx-head: 'Anton', Impact, sans-serif;
+  --hx-body: 'Inter', system-ui, sans-serif;
+  /* kräftiger Schatten: weisse Schrift bleibt auch auf hellem Schnee lesbar */
+  --hx-shadow: 0 calc(2 * var(--u)) calc(16 * var(--u)) rgba(4, 18, 34, 0.6), 0 0 calc(3 * var(--u)) rgba(4, 18, 34, 0.55), 0 calc(1 * var(--u)) 0 rgba(4, 18, 34, 0.35);
+  --hx-gut: calc(44 * var(--u));
+  color: #fff;
+}
+
+/* alte Teile, die das neue HUD ersetzt */
+#hud .hud__live,
+#hud .hud__state,
+#hud .hud__balance { display: none !important; }
+
+#hud .hx-lbl {
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-size: calc(12 * var(--u));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: var(--hx-shadow);
+}
+
+/* ---- links oben: Map, Score, Bestwert, Zeit ---------------------------- */
+#hud .hx-left {
+  position: absolute;
+  left: var(--hx-gut);
+  top: calc(30 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(2 * var(--u));
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-left__map {
+  font-family: var(--hx-head);
+  font-size: calc(20 * var(--u));
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.02em;
+}
+#hud .hx-left__score {
+  font-family: var(--hx-head);
+  font-size: calc(58 * var(--u));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#hud .hx-left__score.is-minus { color: #ff8a8a; }
+#hud .hx-left__score.is-pulse { animation: hxPulse 0.5s ease-out; transform-origin: left center; }
+#hud .hx-left__best,
+#hud .hx-left__time {
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-size: calc(12 * var(--u));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+}
+#hud .hx-left__best:empty { display: none; }
+#hud .hx-left__time {
+  margin-top: calc(6 * var(--u));
+  font-family: var(--hx-head);
+  font-weight: 400;
+  font-size: calc(22 * var(--u));
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+#hud .hx-delta {
+  position: static !important;
+  transform: none !important;
+  margin-top: calc(2 * var(--u));
+  font-family: var(--hx-head) !important;
+  font-size: calc(24 * var(--u)) !important;
+  color: var(--hx-acc) !important;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  opacity: 0;
+}
+#hud .hx-delta.is-minus { color: #ff8a8a !important; }
+#hud .hx-delta.is-show { animation: hxDelta 1.8s ease-out both !important; }
+
+/* ---- rechts: Trick gross, rechtsbündig ------------------------------------------------- */
+#hud .hx-trick {
+  position: absolute;
+  right: var(--hx-gut);
+  top: 30%;
+  max-width: 48vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: calc(6 * var(--u));
+  pointer-events: none;
+}
+#hud .hx-trick__chain,
+#hud .hx-trick__name,
+#hud .hx-trick__meta {
+  opacity: 0;
+  transform: translateX(calc(14 * var(--u)));
+  transition: opacity 0.3s, transform 0.3s;
+}
+#hud .hx-trick.is-on .hx-trick__chain,
+#hud .hx-trick.is-on .hx-trick__name,
+#hud .hx-trick.is-on .hx-trick__meta { opacity: 1; transform: none; }
+#hud .hx-trick__chain {
+  font-family: var(--hx-head);
+  font-size: calc(18 * var(--u));
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: var(--hx-shadow);
+  white-space: nowrap;
+}
+#hud .hx-trick__chain:empty { display: none; }
+#hud .hx-trick__name {
+  font-family: var(--hx-head);
+  font-size: calc(72 * var(--u));
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-shadow: var(--hx-shadow);
+  overflow-wrap: anywhere;
+}
+#hud .hx-trick.is-live .hx-trick__name { color: rgba(255, 255, 255, 0.92); font-size: calc(60 * var(--u)); }
+#hud .hx-trick.is-bad .hx-trick__name { color: #ff8a8a; }
+#hud .hx-trick.is-pop .hx-trick__name { animation: hxPop 0.45s cubic-bezier(.2, 1.4, .4, 1); transform-origin: right center; }
+#hud .hx-trick__meta { display: flex; align-items: center; justify-content: flex-end; gap: calc(12 * var(--u)); }
+#hud .hx-trick__pts {
+  font-family: var(--hx-head);
+  font-size: calc(44 * var(--u));
+  line-height: 1;
+  color: var(--hx-acc);
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-trick.is-bad .hx-trick__pts { color: #ff8a8a; }
+#hud .hx-tag {
+  font-family: var(--hx-head);
+  font-size: calc(16 * var(--u));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: calc(5 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u));
+  background: #fff;
+  color: #0b0d12;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 9 * var(--u)) 100%, 0 100%);
+}
+#hud .hx-tag:empty { display: none; }
+#hud .hx-tag.is-perfect { background: var(--hx-acc); color: var(--acc-ink, #06121a); }
+#hud .hx-tag.is-sketchy { background: rgba(11, 13, 18, 0.78); color: #fff; }
+
+/* Combo-Topf: eigene Zeile, sichtbar solange die Combo läuft */
+#hud .hx-combo {
+  position: static !important;
+  display: flex !important;
+  align-items: baseline;
+  gap: calc(10 * var(--u));
+  margin-top: calc(10 * var(--u));
+  opacity: 0;
+  transform: translateY(calc(6 * var(--u)));
+  transition: opacity 0.25s, transform 0.25s;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+#hud .hx-combo.is-active { opacity: 1; transform: none; }
+#hud .hx-combo__pot {
+  font-family: var(--hx-head);
+  font-size: calc(30 * var(--u));
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-combo__mult {
+  font-family: var(--hx-head);
+  font-size: calc(20 * var(--u));
+  padding: calc(3 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u));
+  background: var(--hx-acc);
+  color: var(--acc-ink, #06121a);
+  clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 7 * var(--u)) 100%, 0 100%);
+}
+#hud .hx-combo__mult.is-bump { animation: hxPop 0.4s cubic-bezier(.2, 1.4, .4, 1); }
+#hud .hx-combo__timer {
+  align-self: center;
+  width: calc(120 * var(--u));
+  height: calc(4 * var(--u));
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+#hud .hx-combo__timer > span {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+
+/* ---- links unten: Wechsel-Anzeige ------------------------------------ */
+#hud .hx-stat {
+  position: absolute;
+  left: var(--hx-gut);
+  bottom: calc(40 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4 * var(--u));
+}
+#hud .hx-stat__n {
+  display: flex;
+  align-items: baseline;
+  gap: calc(6 * var(--u));
+  font-family: var(--hx-head);
+  line-height: 0.9;
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-stat__n b { font-weight: 400; font-size: calc(76 * var(--u)); font-variant-numeric: tabular-nums; }
+#hud .hx-stat__n i { font-style: normal; font-size: calc(20 * var(--u)); color: rgba(255, 255, 255, 0.85); }
+#hud .hx-stat[data-mode="air"] .hx-stat__n b,
+#hud .hx-stat[data-mode="rail"] .hx-stat__n b { color: var(--hx-acc); }
+#hud .hx-stat__bar {
+  width: calc(190 * var(--u));
+  height: calc(4 * var(--u));
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+#hud .hx-stat__bar > span {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+#hud .hx-stat[data-mode="air"] .hx-stat__bar > span,
+#hud .hx-stat[data-mode="rail"] .hx-stat__bar > span { background: var(--hx-acc); }
+#hud .hx-stat__row {
+  display: flex;
+  min-height: 1em;
+  gap: calc(16 * var(--u));
+  font-family: var(--hx-head);
+  font-size: calc(18 * var(--u));
+  text-transform: uppercase;
+  text-shadow: var(--hx-shadow);
+}
+
+/* ---- oben Mitte: Fortschritt bis ins Ziel ----------------------------- */
+#hud .hx-prog {
+  position: absolute;
+  left: 50%;
+  top: calc(40 * var(--u));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: calc(14 * var(--u));
+  row-gap: calc(8 * var(--u));
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-prog__line {
+  position: relative;
+  width: calc(380 * var(--u));
+  height: calc(3 * var(--u));
+  background: rgba(255, 255, 255, 0.38);
+}
+#hud .hx-prog__fill {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#hud .hx-prog__marks i {
+  position: absolute;
+  top: 50%;
+  width: calc(2 * var(--u));
+  height: calc(9 * var(--u));
+  background: rgba(255, 255, 255, 0.85);
+  transform: translate(-50%, -50%);
+}
+#hud .hx-prog__marks i.is-kick { width: calc(3 * var(--u)); height: calc(13 * var(--u)); background: var(--hx-acc); }
+#hud .hx-prog__dot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  background: #fff;
+  border: calc(2 * var(--u)) solid var(--hx-acc);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#hud .hx-prog__m {
+  font-family: var(--hx-head);
+  font-weight: 400;
+  font-size: calc(20 * var(--u));
+  line-height: 1;
+  text-transform: uppercase;
+}
+#hud .hx-prog__next {
+  grid-column: 1 / -1;
+  justify-self: center;
+  font-family: var(--hx-head);
+  font-size: calc(18 * var(--u));
+  text-transform: uppercase;
+  color: var(--hx-acc);
+  opacity: 0;
+  transform: translateY(calc(-4 * var(--u)));
+  transition: opacity 0.25s, transform 0.25s;
+}
+#hud .hx-prog__next::before { content: 'Next  '; color: rgba(255, 255, 255, 0.75); white-space: pre; }
+#hud .hx-prog__next.is-on { opacity: 1; transform: none; }
+
+/* Pop-Balken: schlank in der Mitte unten, im gleichen Stil */
+#hud .hud__pop .hud__pop-label,
+#hud .hud__pop .hud__pop-max {
+  font-family: var(--hx-head) !important;
+  font-size: calc(14 * var(--u)) !important;
+  text-transform: uppercase;
+  color: #fff !important;
+  text-shadow: var(--hx-shadow);
+}
+#hud .hud__pop .hud__pop-fill { background: var(--hx-acc) !important; }
+
+@keyframes hxPop {
+  0% { transform: scale(0.82); opacity: 0.4; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes hxPulse {
+  0% { transform: scale(1.12); color: var(--hx-acc); }
+  100% { transform: none; }
+}
+@keyframes hxDelta {
+  0% { opacity: 0; transform: translateY(calc(8 * var(--u))) !important; }
+  12% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Handy quer / kleine Fenster: kleiner, Trick nicht über die Steuerung */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #hud { --hx-gut: 16px; }
+  #hud .hx-trick { top: 24%; }
+  #hud .hx-trick__name { font-size: 38px; }
+  #hud .hx-trick.is-live .hx-trick__name { font-size: 32px; }
+  #hud .hx-trick__pts { font-size: 24px; }
+  #hud .hx-left { top: 12px; }
+  #hud .hx-left__score { font-size: 32px; }
+  #hud .hx-left__time { font-size: 15px; }
+  #hud .hx-stat__n b { font-size: 38px; }
+  #hud .hx-prog { top: 14px; }
+  #hud .hx-prog__line { width: 200px; }
+}
+
+/* ==========================================================================
+   Lodge-Knopf beim Fahren (Wunsch des Besitzers): unten rechts statt oben,
+   zusammen mit der Musik (die steckt in der Lodge). Schwarz mit schräger Ecke
+   wie das Menü, Haus in Eisblau, darunter klein der laufende Song.
+   Die Lodge geht von hier nach oben auf. Musik-Box im HUD fällt weg.
+   ========================================================================== */
+#hud .mus-hud { display: none !important; }
+#ui .lodge-btn__np { display: none; }   /* nur beim Fahren */
+
+#ui .lodge-wrap.in-game .lodge-btn {
+  top: auto !important;
+  bottom: calc(40 * var(--u)) !important;
+  right: calc(44 * var(--u)) !important;
+  height: auto !important;
+  min-width: calc(210 * var(--u));
+  display: grid !important;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: calc(10 * var(--u));
+  row-gap: calc(2 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u)) !important;
+  background: #0b0d12 !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12 * var(--u)), calc(100% - 12 * var(--u)) 100%, 0 100%);
+  transition: background 0.15s;
+}
+#ui .lodge-wrap.in-game .lodge-btn:hover,
+#ui .lodge-wrap.in-game .lodge-btn:focus-visible,
+#ui .lodge-wrap.in-game .lodge-btn[aria-expanded="true"] { background: #1a1e27 !important; outline: none; }
+#ui .lodge-wrap.in-game .lodge-btn__ico {
+  grid-row: 1 / 3;
+  width: calc(26 * var(--u)) !important;
+  height: calc(26 * var(--u)) !important;
+  color: var(--acc) !important;
+  stroke: var(--acc) !important;
+}
+#ui .lodge-wrap.in-game .lodge-btn__label {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  font-family: 'Anton', Impact, sans-serif !important;
+  font-size: calc(22 * var(--u)) !important;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff !important;
+}
+#ui .lodge-wrap.in-game .lodge-btn__np {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  display: flex !important;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+  max-width: calc(220 * var(--u));
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: calc(11 * var(--u));
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+}
+#ui .lodge-wrap.in-game .lodge-btn__np b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .lodge-wrap.in-game .lodge-btn__np .np__eq { height: calc(10 * var(--u)); gap: calc(2 * var(--u)); flex: none; }
+#ui .lodge-wrap.in-game .lodge-btn__np .np__eq i { width: calc(2 * var(--u)); background: var(--acc); }
+#ui .lodge-wrap.in-game .lodge-btn__np.is-off .np__eq i { animation: none; background: rgba(255, 255, 255, 0.4); }
+#ui .lodge-wrap.in-game .lodge-btn__n {
+  grid-column: 3;
+  grid-row: 1;
+  position: static !important;
+  min-width: calc(20 * var(--u));
+  padding: calc(2 * var(--u)) calc(6 * var(--u)) !important;
+  font-family: 'Anton', Impact, sans-serif !important;
+  font-size: calc(13 * var(--u)) !important;
+  text-align: center;
+}
+#ui .lodge-wrap.in-game .lodge-btn__chev {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  width: calc(16 * var(--u)) !important;
+  height: calc(16 * var(--u)) !important;
+  color: #fff !important;
+  transform: rotate(180deg);   /* geht nach oben auf */
+}
+#ui .lodge-wrap.in-game .lodge-btn:has(.lodge-btn__n:not([hidden])) .lodge-btn__chev { display: none; }
+#ui .lodge-wrap.in-game .lodge-btn__status,
+#ui .lodge-wrap.in-game .lodge-btn__dots { display: none !important; }
+#ui .lodge-wrap.in-game .lodge {
+  top: auto !important;
+  bottom: calc(40 * var(--u) + 66 * var(--u)) !important;
+  right: calc(44 * var(--u)) !important;
+  max-height: calc(100vh - 200 * var(--u));
+  overflow-y: auto;
+}
+/* Crew-Board/Chat rücken oben rechts nach oben (Lodge ist jetzt unten) */
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party.pboard { top: var(--gutter) !important; }
+body:has(.lodge-wrap.in-game:not([hidden])) .cchat--hud { top: calc(var(--gutter) + 210px) !important; }
+body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { top: var(--gutter) !important; }
+
+/* Handy: unten rechts sind die Touch-Knöpfe – Lodge bleibt oben rechts, klein */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .lodge-wrap.in-game .lodge-btn {
+    top: 8px !important;
+    bottom: auto !important;
+    right: calc(12px + var(--sa-r, 0px)) !important;
+    min-width: 0;
+    padding: 7px 10px !important;
+  }
+  #ui .lodge-wrap.in-game .lodge-btn__np { display: none; }
+  #ui .lodge-wrap.in-game .lodge-btn__label { font-size: 16px !important; }
+  #ui .lodge-wrap.in-game .lodge-btn__chev { transform: none; }
+  #ui .lodge-wrap.in-game .lodge { top: 54px !important; bottom: auto !important; right: calc(12px + var(--sa-r, 0px)) !important; }
+}
