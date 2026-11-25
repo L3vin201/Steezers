@@ -112,7 +112,12 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Handy quer hat eigene Regeln in den `@media`-Blöcken (dort `--u: 1px`).
 - **Spielmenü-Stil, nicht Webseite:** Titel, Zahlen, Knöpfe, Tabs in **Anton**
   (gerade, Grossbuchstaben), kleine Texte in **Inter**. Kein Knewave mehr im Menü
-  (nur Startbildschirm). Das HUD beim Fahren bleibt wie es ist.
+  (nur Startbildschirm).
+- **HUD beim Fahren** (`css/hudx.css`, `js/hud.js`, Plan des Besitzers Variante 2, frei auf
+  dem Bild, kein Cork7-Nachbau): links oben Map, Score, Bestwert, Zeit; oben Mitte
+  Fortschritt-Leiste mit Features + «Next: …»; rechts Mitte Trick gross rechtsbündig
+  (Kette, Name live, Wertung-Schild, Punkte Eisblau, Combo mit Balken); links unten
+  Wechsel-Anzeige (Tempo / Airtime / Rail).
 - **Eine Akzentfarbe: Eisblau `--acc` #38c8ff** (Schrift darauf `--acc-ink`), sonst
   Schwarz/Weiss. Kein Orange, keine bunten Verlaufs-Karten (wirkt nach KI) – Farbe
   kommt aus echten Bildern (Parks, News).
