@@ -230,7 +230,7 @@ export function halfAt(d) {
 function slopeAt(d) {
   let s = LINE.terrain ? LINE.terrain.slope(d) : LINE.slope;   // Map mit eigenem Gelände: Gefälle je Abschnitt
   s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
-  s = mix(s, 0.1, win(d, -25, 6, 12));             // Startplattform
+  s = mix(s, LINE.terrain?.startSlope ?? 0.1, win(d, -25, 6, 12)); // Startplattform
   // Schanze: langer, steiler Anlauf vom Startturm
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
 
@@ -238,7 +238,7 @@ function slopeAt(d) {
     if (f.type === 'kicker') {
       // Anlauf (In-run): bei grossen Kickern steiler und länger – man braucht
       // Tempo, um über den Tisch zu kommen. Kurz vor dem Absprung etwas flacher.
-      const inrun = 0.1 + 0.035 * f.height;
+      const inrun = f.approachSlope ?? 0.1 + 0.035 * f.height;
       s = mix(s, inrun, win(d, f.lip - f.length - 26 - f.height * 6, f.lip - f.length - 6, 10, 6));
       s = mix(s, 0.12, win(d, f.lip - f.length - 8, f.lip, 4, 4));
       // ... und eine steile, lange Landung hinter dem Tisch (auch weite Sprünge landen weich)
@@ -473,14 +473,14 @@ function featureHeight(x, d, base) {
       // sichtbares Gelände (TERRAIN_VIS) etwas nach innen und tiefer: das grobe
       // Raster sticht sonst als Zacken durch die steile Wand des Hügel-Modells
       const inset = TERRAIN_VIS ? 0.8 : 0;
-      const side = c - edgeDrop(LINE.crisp ? CRISP_EDGE : SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f) - (f.hillWiden || 0)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
+      const side = c - edgeDrop(LINE.crisp ? CRISP_EDGE : SHARP_EDGE, Math.max(0, ax + inset - kickerHillHalf(f, dk)) / out) * (hr + 0.1) - (TERRAIN_VIS ? 0.08 : 0);
       if (side > h) h = side;
       continue;
     }
     const c = kickerBuild(f, d);
     if (c === -Infinity) continue;      // vor der Lip: nur die Rampe (eigenes Modell), daneben nichts
     // Tisch und Landung so breit wie die Rampe, kantige Wände
-    const w = f.width / 2 + kickerApron(f);
+    const w = f.width / 2 + kickerApron(f) + kickerLandingWiden(f, d, f.lip + kickerGap(f), f.lip + f.landing);
     const side = c - Math.max(0, ax - w) / KICKER_FLANK;
     if (side > h) h = side;
   }
@@ -1277,6 +1277,7 @@ function edgeDrop(P, x) {
 function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, bury = 2, sideSlope = 0, sharp = false, crisp = false }) {
   // x: fester Wert oder Funktion von d (folgt der Pistenmitte)
   const xAt = typeof x === 'function' ? x : () => x;
+  const halfWidthAt = typeof width === 'function' ? (d) => width(d) / 2 : () => width / 2;
   const slices = [];
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
@@ -1286,7 +1287,8 @@ function rampGeometry({ dStart, length, width, x = 0, segs, profileFn, colorFn, 
     // Mit sideSlope: Seitenwände laufen schräg bis knapp unter die Schneeoberfläche
     const spread = sideSlope ? sideSlope * Math.max(0, top - base) : 0;
     const xc = xAt(d);
-    slices.push({ z: -d, top, bottom: sideSlope ? base - 0.1 : base - bury, spread, xl: xc - width / 2, xr: xc + width / 2 });
+    const half = halfWidthAt(d);
+    slices.push({ z: -d, top, bottom: sideSlope ? base - 0.1 : base - bury, spread, xl: xc - half, xr: xc + half });
   }
 
   const pos = [];
@@ -1444,7 +1446,8 @@ function buildKicker(f, mats) {
       group.add(hipped(f, kickerMound(f, mats, colliders)));
     } else {
       // Mitte: Tisch ab der Lip (nahtlos an den Absprung, kantig), Knuckle, Landung
-      strip(f.lip, f.width + 2 * kickerApron(f), 0, (d) => kickerBuild(f, d), true);
+      const width = (d) => f.width + 2 * (kickerApron(f) + kickerLandingWiden(f, d, f.lip + gap, f.lip + f.landing));
+      strip(f.lip, width, 0, (d) => kickerBuild(f, d), true);
     }
     // Shaper-Farbe: Linie an der Lip, an beiden Kanten des Absprungs und am Knuckle
     rampDye(group, f, mats, f.lip - f.length, f.length, f.width, (t) => f.height * Math.pow(t, kickerCurve(f)));
@@ -1473,6 +1476,7 @@ const KICKER_HILL_H = 0.5;   // Hügel (Tisch) = halbe Kickerhöhe, der Absprung
 const KICKER_TABLE_K = 1.3;   // Tischlänge (Faktor): länger = man landet weiter oben in der Landung
 const TABLE_ROUND = 0.4;      // hinterer Anteil des Tisches, der sich rund zur Landung neigt
 const TABLE_EDGE = 0.07;      // Neigung am Tischende (dort beginnt der Knuckle)
+const kickerTableEnd = (f) => f.lip + Math.max(f.hip ? 0 : kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K * (f.hip ? 0.55 : 1));
 /** Skalierung des Absprung-Modells: er bildet die obere Hälfte der Kickerhöhe */
 function kickerRampScale(f) {
   const K = KICKER_MOUND;
@@ -1544,7 +1548,7 @@ function kickerHill(f, d) {
   // endet ein Stück vor der Landestelle mit normalem Tempo; die Luftbremse im
   // Fahrer hilft nur, wenn man sonst über die Landung hinaus fliegen würde
   // Hip: kurzer Tisch (man springt seitlich weg, landet früh)
-  const dT = f.lip + Math.max(f.hip ? 0 : kickerGap(f), (8.5 + f.height * 1.5) * KICKER_TABLE_K * (f.hip ? 0.55 : 1));
+  const dT = kickerTableEnd(f);
   // hinterer Teil des Tisches leicht rund (Wölbung), damit er ohne Knick in
   // die Landung übergeht: flach bis r0, dann sanft bis zur Neigung TABLE_EDGE
   if (LINE.roundTables) {
@@ -1635,11 +1639,17 @@ export function kickerLandEnd(f) {
   return f._landEnd;
 }
 
-/** halbe Breite des Hügels: nur etwas breiter als der Absprung (der steht ganz darauf) */
-function kickerHillHalf(f) {
+/** Die optionale Mehrbreite pro Seite beginnt erst hinter dem Tisch. */
+function kickerLandingWiden(f, d, start, end) {
+  return f.landingWiden && d > start && end > start ? f.landingWiden * smooth(start, end, d) : 0;
+}
+
+/** Halbe Breite des Hügels entlang der Linie, gemeinsam für Mesh und Physik. */
+function kickerHillHalf(f, d) {
   const K = KICKER_MOUND;
   const rampHalf = K.rampHalf * kickerRampScale(f) * rampWide(f);   // Absprung, wie gebaut
-  return rampHalf * 1.5 + 1.8;   // etwas breiter (Wunsch des Besitzers), Wände bleiben steil
+  const base = rampHalf * 1.5 + 1.8 + (f.hillWiden || 0);
+  return f.landingWiden ? base + kickerLandingWiden(f, d, kickerTableEnd(f), kickerLandEnd(f)) : base;
 }
 
 /**
@@ -1775,7 +1785,7 @@ function kickerMound(f, mats, colliders) {
   const hill = new THREE.Mesh(rampGeometry({
     dStart: d0,
     length: L,
-    width: (kickerHillHalf(f) + (f.hillWiden || 0)) * 2,
+    width: (d) => kickerHillHalf(f, d) * 2,
     x: (d) => centerX(d) + (f.hillX ?? f.x),
     segs: Math.max(24, Math.ceil(L * 1.4)),
     profileFn: (t) => {
