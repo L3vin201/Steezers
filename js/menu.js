@@ -21,6 +21,7 @@ import { auth, USERNAME_RE } from './auth.js';
 import { BuilderView } from './builder-ui.js';
 import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
+import { initSideMenu } from './side-menu.js';
 import { PartyView } from './party-ui.js';
 import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
@@ -113,7 +114,7 @@ export class Menu {
     this.sceneEl = document.getElementById('scene');
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
-    this.friendsView = new FriendsView(this.screens.main, this.screens.profile, this);
+    this.friendsView = new FriendsView(this.screens.profile, this);
     this.builderView = new BuilderView(this.screens.builder, this);
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
@@ -122,17 +123,28 @@ export class Menu {
     window.addEventListener('steezers:popup', (e) => {
       if (e.detail !== 'account' && this.screens.account && !this.screens.account.hidden && this.screens.account.classList.contains('is-pop')) this.closeAccount();
     });
-    // Handy quer: Menü-Knopf klappt die Leiste als Menü auf
-    {
-      const btn = root.querySelector('#mnav');
-      const dock = root.querySelector('.dock');
-      const set = (open) => { root.classList.toggle('is-nav-open', open); if (btn) btn.setAttribute('aria-expanded', String(open)); };
-      // öffnet jetzt das Seitenmenü (side-menu.js) statt der alten Leiste
-      if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); set(false); window.dispatchEvent(new CustomEvent('steezers:side-toggle')); });
-      if (dock) dock.addEventListener('click', (e) => { if (e.target.closest('.dock__tab')) set(false); });
-      document.addEventListener('pointerdown', (e) => { if (root.classList.contains('is-nav-open') && !e.target.closest('.dock, #mnav')) set(false); });
-      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('is-nav-open')) { e.stopImmediatePropagation(); set(false); } }, true);
-    }
+    this.sideMenu = initSideMenu(root);
+    const muteButtons = root.querySelectorAll('[data-action="quick-mute"]');
+    const fullscreenButtons = root.querySelectorAll('[data-action="quick-fullscreen"]');
+    const syncMute = () => {
+      const muted = settings.get('muted');
+      for (const button of muteButtons) {
+        button.classList.toggle('is-on', muted);
+        button.querySelector('span').textContent = muted ? 'Unmute audio' : 'Mute audio';
+      }
+    };
+    const syncFullscreen = () => {
+      const fullscreen = Boolean(document.fullscreenElement);
+      for (const button of fullscreenButtons) {
+        button.hidden = !document.fullscreenEnabled;
+        button.classList.toggle('is-on', fullscreen);
+        button.querySelector('span').textContent = fullscreen ? 'Exit fullscreen' : 'Fullscreen';
+      }
+    };
+    settings.subscribe(syncMute);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    syncMute();
+    syncFullscreen();
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
@@ -262,9 +274,10 @@ export class Menu {
     // Park-Seite: Detailansicht/Rangliste offen → nur darin navigieren
     if (name === 'parks' && this.parksView && this.parksView.popupOpen) screen = screen.querySelector(this.parksView.board ? '#pk-board' : '#pk-detail');
     // Freundesliste offen: Tastatur/Gamepad bleiben in der Liste
-    if (name === 'main' && this.friendsView && this.friendsView.isOpen) screen = screen.querySelector('#crew-panel');
+    if (this.friendsView?.isOpen) screen = this.root.querySelector('#crew-panel');
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
+    if (!this.sideMenu.panel.hidden) screen = this.sideMenu.panel;
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
     return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random, .lk-back, .lk-opt, .lk__redeem-input')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
   }
@@ -280,6 +293,7 @@ export class Menu {
     const items = this._focusables(name);
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
+    if (name === 'pause') target = this.screens.pause.querySelector('.qm__primary');
     if (name === 'parks') {
       const sc = this.screens.parks;
       target = sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkc__open') || target;
@@ -296,8 +310,8 @@ export class Menu {
     if (this.inGame || this.busy || action === 'any') return;
 
     if (action === 'back') {
-      // Freundesliste auf Home offen: nur sie schliessen
-      if (this.current === 'main' && this.friendsView.isOpen) { audio.play('back'); this.friendsView.close(); return; }
+      if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
+      if (this.friendsView.isOpen) { audio.play('back'); this.friendsView.close(true); return; }
       // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
@@ -310,6 +324,7 @@ export class Menu {
       }
       if (this.stack.length > 1) this.back();
       else if (this.current === 'pause') this.resume();
+      else if (this.current === 'main') this.sideMenu.open();
       return;
     }
 
@@ -353,6 +368,11 @@ export class Menu {
   _activate(el) {
     const action = el.dataset.action;
     const key = el.dataset.key;
+
+    if (action === 'quick-close') { this.sideMenu.close(true); return; }
+    if (action === 'quick-mute') { settings.set('muted', !settings.get('muted')); return; }
+    if (action === 'quick-fullscreen') { this._toggleFullscreen(); return; }
+    if (this.sideMenu.panel.contains(el)) this.sideMenu.close(true);
 
     // Admin-Panel (Pause, nur Besitzer): teleportieren
     if (action && action.startsWith('adm-')) {
@@ -514,6 +534,9 @@ export class Menu {
       case 'resume':
         this.resume();
         break;
+      case 'change-park':
+        this._changeRunPark();
+        break;
       case 'replay':
         this.openReplay();
         break;
@@ -653,6 +676,26 @@ export class Menu {
       default:
         break;
     }
+  }
+
+  async _toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      this.confirm('Fullscreen unavailable', { ok: 'OK', no: 'Close' });
+    }
+  }
+
+  async _changeRunPark() {
+    if (this.busy || this.current !== 'pause' || this.returnTo === 'builder') return;
+    const leave = await this.confirm('Change park?', {
+      sub: 'This ends your current run and opens the park selector.',
+      ok: 'Change park',
+    });
+    if (!leave) return;
+    await this.exitGame();
+    parkPicker.open();
   }
 
   /**
@@ -805,6 +848,8 @@ export class Menu {
    */
   async startGame(withParty = false) {
     if (this.busy || this.opts.canStartGame?.() === false) return;
+    this.sideMenu.close();
+    this.friendsView.close();
     // Crew: jeder wählt seinen Park selbst (kein Party-Park mehr)
     this.partyRide = false;
     const lineId = this.lineId;
@@ -898,6 +943,8 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
+    this.screens.pause.querySelector('[data-action="change-park"]').hidden = this.returnTo === 'builder';
+    this.screens.pause.querySelector('.quick-menu').scrollTop = 0;
     renderAdmin(this.root);
     this.stack = ['pause'];
     this._show('pause');
@@ -1149,6 +1196,7 @@ export class Menu {
   /** Pause schliessen; restart = Run neu starten */
   resume(restart = false) {
     if (this.busy) return;
+    this.friendsView.close();
     this.screens.pause.hidden = true;
     for (const el of Object.values(this.screens)) el.hidden = true;
     this.root.classList.remove('is-paused');
@@ -1207,6 +1255,7 @@ export class Menu {
   }
 
   _show(name) {
+    this.sideMenu.close();
     for (const [key, el] of Object.entries(this.screens)) {
       el.hidden = key !== name;
     }
@@ -1219,7 +1268,7 @@ export class Menu {
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
     if (name === 'replays') renderReplays(el.querySelector('#rp-root'));
     if (name === 'party') this.partyView.refresh();
-    if (name !== 'main' && this.friendsView) this.friendsView.close();
+    if (this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();
     if (name === 'parks') this.parksView.refresh();
     for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
@@ -1788,20 +1837,12 @@ export class Menu {
         btn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
       }
     }
-    // Untere Leiste
+    // In der Leiste ist das Konto am Fahrerportrait erkennbar.
     const dockBtn = this.root.querySelector('.dock__account');
     dockBtn.classList.toggle('is-in', Boolean(p));
-    set('#dock-account', p ? p.username : auth.status === 'loading' ? '…' : 'Sign in');
-    set('#dock-avatar', p ? p.username[0].toUpperCase() : '?');
-    // Profil-Chip oben rechts: Level und Steez unter dem Namen, XP als Strich unten
-    {
-      const L = levelInfo(p ? p.xp : 0);
-      const steez = auth.steez != null ? Math.round(auth.steez).toLocaleString('en-US') : '…';
-      set('#dock-meta', p ? `Lv ${L.level} · ${steez} Steez` : '');
-      const xp = this.root.querySelector('#dock-xp');
-      if (xp) xp.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
-    }
-    // Dock: eigener Kopf im aktuellen Skin (ohne Konto: Fragezeichen)
+    dockBtn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
+    set('#dock-account', auth.status === 'loading' ? '…' : 'Sign in');
+    // Dock: eigener Kopf im aktuellen Skin
     if (p) setPortrait(this.root.querySelector('#dock-avatar'), outfit.ids);
     else clearPortrait(this.root.querySelector('#dock-avatar'));
 

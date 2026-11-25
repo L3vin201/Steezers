@@ -8,6 +8,7 @@ const STORAGE_KEY = 'steezers.settings.v1';
 
 const DEFAULTS = {
   master: 0.8,        // 0..1
+  muted: false,
   sfx: 0.8,           // 0..1
   music: 0.6,         // 0..1 (Soundtrack)
   musicOn: true,
@@ -106,6 +107,10 @@ class Settings {
 
   get(key) {
     return this.values[key];
+  }
+
+  get masterVolume() {
+    return this.values.muted ? 0 : this.values.master;
   }
 
   all() {
