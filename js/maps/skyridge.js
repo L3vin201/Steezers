@@ -6,8 +6,8 @@
 //   – oben links: Erhöhung mit Rail-Linie mit Absätzen (flach, Knick, Absatz, runter)
 //   – oben rechts: Erhöhung mit Tube-Linie mit Absätzen (flach, Stufe, schräg, kurz)
 //   – Mitte oben: freie Piste zwischen den Erhöhungen
-//   – Kicker über eine riesige Kugel (folgt)
-//   – 3 gleich grosse Kicker hintereinander (folgt)
+//   – Absprung (ohne Hügel) über eine riesige Kugel auf einem Ständer
+//   – 3 gleich grosse Kicker hintereinander (XL)
 //   – Ziel mit Bogen, Sessellift
 // Erhöhungen sind Teil des Geländes (gekantet: steile Seiten, scharfe Kanten).
 // ==========================================================================
@@ -49,15 +49,17 @@ function valueNoise(seed) {
 
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
-const FINISH = 420;
+const FINISH = 520;
 // Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
 // Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
 // steilen Hang (= Landung). Oberkante der Kugel 1 m unter der Kante.
 const BALL = { lip: 48, at: 20, r: 4.5, below: 1 };
-const END = 480;
+const END = 580;
+// Jumpline: 3 gleich grosse Kicker (XL) hintereinander, gleicher Abstand
+const JUMPS = [180, 305, 430];
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, 0.42], [14, 0.42], [22, 0.22], [100, 0.22], [130, 0.3], [400, 0.3], [430, 0.08]];
+const SLOPES = [[0, 0.42], [14, 0.42], [22, 0.22], [100, 0.22], [130, 0.3], [490, 0.3], [520, 0.08]];
 
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
 // Zwischen zwei Punkten linear: kurze Abschnitte = scharfe Absätze.
@@ -247,6 +249,8 @@ export const skyridge = {
     tube('t2', '05', 'Down Tube', 49, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
     tube('t3', '06', 'Ledge Tube', 65, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
     // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
-    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { noHill: true }),
+    kicker('k1', '07', 'Ball Kicker', 'XXL', BALL.lip, 0, { noHill: true, rampOnly: true, height: 4 }),
+    // Jumpline: 3 gleich grosse Kicker in der Mitte (Absprung, Tisch, Landung)
+    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'XL', lip, 0)),
   ],
 };

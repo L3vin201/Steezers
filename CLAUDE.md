@@ -45,8 +45,10 @@ Rail-Linie mit Absätzen, rechts Tube-Linie mit Absätzen (Erhöhungen = Geländ
 `height()` + scharf gekantete Körper in `decor()`), Mitte frei. Danach Kicker über
 eine riesige Kugel (Chrom; nur Absprung ohne Hügel, `noHill`, in der Mitte der
 Erhöhungen; Kugel auf einem einbeinigen Ständer über dem steilen Hang = Landung,
-Kugel ist Collider) und 3 gleich grosse Kicker, Ziel mit Bogen. Auffahrten beginnen
-gleich nach dem Start (lang, gekantet). Stand: oberer Teil + Kugel-Kicker gebaut.
+Kugel ist Collider; Absprung mit `rampOnly`: steht ohne Hügel auf dem Schnee und
+macht die ganze Höhe) und 3 gleich grosse Kicker (XL bei 180/305/430 m), Ziel mit
+Bogen bei 520 m. Auffahrten beginnen gleich nach dem Start (lang, gekantet).
+Stand: ganze Map gebaut (erste Version).
 
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
 Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
