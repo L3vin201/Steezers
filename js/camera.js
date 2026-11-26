@@ -174,22 +174,28 @@ export class ChaseCamera {
   update(dt, camera, player, distSetting, angleSetting = 0.5) {
     const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
-    const kicker = air && player.kickerJump;
+    const kicker = air && player.kickerJump ? 1 : (player.kickerApproach || 0) * 0.72;
     const snap = this._needsSnap;
     const airborne = air ? THREE.MathUtils.smoothstep(player.airTime, 0.06, 0.48) : 0;
     this.airBlend = damp(this.airBlend, airborne, air ? 4.5 : 3.2, dt);
-    this.kickerBlend = damp(this.kickerBlend, kicker ? 1 : 0, kicker ? 3.8 : 3.0, dt);
+    this.kickerBlend = damp(this.kickerBlend, kicker, kicker > this.kickerBlend ? 4.6 : 2.8, dt);
 
-    const motion = this._motion.set(player.vel.x, 0, player.vel.z);
-    const travelSpeed = motion.length();
-    if (travelSpeed > 0.8) motion.multiplyScalar(1 / travelSpeed);
-    else motion.set(-Math.sin(player.heading), 0, -Math.cos(player.heading));
+    const travelSpeed = Math.hypot(player.vel.x, player.vel.z);
+    const moving = THREE.MathUtils.smoothstep(travelSpeed, 0.8, 3.5);
+    const headingX = -Math.sin(player.heading), headingZ = -Math.cos(player.heading);
+    const motion = this._motion.set(headingX, 0, headingZ);
+    if (moving > 0) {
+      const turnToVelocity = Math.atan2(headingZ * player.vel.x - headingX * player.vel.z,
+        headingX * player.vel.x + headingZ * player.vel.z);
+      motion.applyAxisAngle(UP, turnToVelocity * moving);
+    }
     if (snap) this.dir.copy(motion);
-    else if (player.state !== 'crash' && travelSpeed > 0.8) {
+    else if (player.state !== 'crash') {
       // Wrap in yaw so even a sharp reversal cannot collapse the direction.
       const cross = this.dir.z * motion.x - this.dir.x * motion.z;
       const turn = Math.atan2(cross, this.dir.dot(motion));
-      this.dir.applyAxisAngle(UP, turn * (1 - Math.exp(-dt * (air ? 2.2 : 3.5))));
+      const rate = air ? 2.2 * moving : THREE.MathUtils.lerp(1.4, 3.5, moving);
+      this.dir.applyAxisAngle(UP, turn * (1 - Math.exp(-dt * rate)));
     }
 
     if (!this.orbiting) {
@@ -260,9 +266,12 @@ export class ChaseCamera {
       this.shakeAmt *= Math.exp(-dt * 8);
     }
 
-    // Schon vor der Mindesthöhe sanft abfangen, etwa nach einer Kante.
-    const blend = Math.max(0, 1 - Math.abs(camera.position.y - floor) / CLEARANCE);
-    camera.position.y = Math.max(camera.position.y, floor) + blend * blend * CLEARANCE * 0.25;
+    // Parabel am Boden: Höhe und Steigung gehen glatt ineinander über.
+    const floorGap = camera.position.y - floor;
+    if (floorGap < CLEARANCE) {
+      const t = Math.max(0, floorGap + CLEARANCE);
+      camera.position.y = floor + t * t / (4 * CLEARANCE);
+    }
     camera.lookAt(this._target);
     camera.rotateZ(this.roll);
 
