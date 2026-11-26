@@ -42,8 +42,8 @@ riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
 **Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
 einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben zwei Reihen mit
 je einer linken, mittleren und rechten Rail-, Box- oder Tube-Spur. Breite
-Schnee-Einläufe und Ausläufe in `height()` verbinden die Reihen. Blaue Linien
-markieren die Einläufe. Danach drei zunehmend grössere Sprünge mit etwas
+Schnee-Einläufe und Ausläufe in `height()` verbinden die Reihen. Die äusseren
+Auffahrten fächern auf. Danach drei zunehmend grössere Sprünge mit etwas
 breiter werdenden Landungen, Ziel mit Bogen bei 720 m.
 
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).

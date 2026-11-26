@@ -1253,7 +1253,14 @@ function buildTerrain(mats) {
         const b = rn * W + c;
         const c1 = rn * W + cn;
         const d1 = r * W + cn;
-        out.push(a, b, d1, b, c1, d1);
+        // Nachbarstücke können eine andere Detailstufe haben. An jeder
+        // Naht auch auf der groben Stufe dieselben Randpunkte verwenden.
+        if (r === r0) {
+          for (let edge = a; edge < d1; edge++) out.push(edge, b, edge + 1);
+        } else out.push(a, b, d1);
+        if (rn === r1) {
+          for (let edge = b; edge < c1; edge++) out.push(edge, edge + 1, d1);
+        } else out.push(b, c1, d1);
       }
     }
     return out;
