@@ -57,6 +57,7 @@ export function initHomeCards() {
   // Steez in der Leiste, Fahrer beim Drop in
   const steez = $('hub-steez');
   const riding = $('hm-riding');
+  let rideMode = 'solo';
   const paint = () => {
     if (steez) {
       const show = auth.signedIn && auth.steez != null;
@@ -65,9 +66,8 @@ export function initHomeCards() {
     }
     paintCrew();
     if (riding && !party.isCrew) {
-      // Drop in: wie viele gerade fahren (auch für Gäste); Multiplayer kommt später
       const n = auth.ridingNow || 0;
-      riding.textContent = n > 0 ? `${num(n)} riding solo` : 'Be the first to drop in';
+      riding.textContent = rideMode === 'public' ? 'Join a public room' : n > 0 ? `${num(n)} riding now` : 'Be the first to drop in';
     }
   };
   // In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer eine Crew-Zeile
@@ -114,6 +114,10 @@ export function initHomeCards() {
     }
   }
   party.subscribe(paint);
+  window.addEventListener('steezers:ride-mode', (event) => {
+    rideMode = event.detail;
+    paint();
+  });
   window.addEventListener('steezers:line', paint);
   auth.subscribe(paint);
   auth.onPresence(paint);

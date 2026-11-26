@@ -27,7 +27,7 @@ import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
 import { parkPicker } from './park-picker.js';
-import { party } from './party.js';
+import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
 import { lodge } from './lodge.js';
@@ -357,7 +357,8 @@ async function boot() {
       frameCamera();
       game.start();
       // Crew: jeder fährt seinen Park – wer im gleichen Park ist, sieht die anderen
-      party.setState('riding', LINE.id);
+      const ride = publicRide.active ? publicRide : party;
+      ride.setState('riding', LINE.id);
       auth.setActivity({ act: 'riding', park: LINE.id });
       board.render();
       audio.setAmbience(0.05);
@@ -376,6 +377,7 @@ async function boot() {
       game.paused = false;
       game.stop();
       party.setState('lobby', '');
+      publicRide.leave();
       auth.setActivity({ act: 'menu', park: '' });
       setMenuLook(true);
       frameCamera();
@@ -877,6 +879,12 @@ async function boot() {
     noteEl.classList.add('is-on');
     setTimeout(() => noteEl.classList.remove('is-on'), 5000);
   };
+  publicRide.subscribe((event) => {
+    if (mode !== 'game') return;
+    if (event === 'reconnecting') showNote('Reconnecting to multiplayer…');
+    if (event === 'reconnected') showNote('Multiplayer connected');
+    if (event === 'ended') showNote('Multiplayer disconnected');
+  });
   // Performance mit Licht/Schatten zu langsam? Einmal messen und dann auf "lite"
   const LITECHECK_KEY = 'steezers.litecheck.v1';
   let liteQ = null;
@@ -967,13 +975,12 @@ async function boot() {
           ghost.tick(dt, game);
         }
       }
-      // Party: eigene Position senden (auch in der Pause, sonst verschwindet man), andere zeigen
-      // Party-Run: senden und die anderen zeigen. Solo-Run (von der Startseite):
-      // nichts senden, niemand anderes im Park, kein Live-Board
-      if (party.active) {
-        if (party.state !== 'lobby') party.setState(game.paused ? 'paused' : 'riding');
-        party.tick(dt, game);
-        remotes.update(dt);
+      // Pro Fahrt nur Fahrer aus dem gewählten Raum anzeigen.
+      const ride = publicRide.active ? publicRide : party;
+      if (ride.active && ride.state !== 'lobby') {
+        ride.setState(game.paused ? 'paused' : 'riding');
+        ride.tick(dt, game);
+        remotes.update(dt, ride);
       } else if (remotes.list.size) remotes.clear();
       if (!game.replay.active) renderResults(dt);
       crewGame.tick();

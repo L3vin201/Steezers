@@ -50,6 +50,22 @@ So schaltest du Accounts ein:
 
 Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierungen und Anmeldungen wieder normal verarbeitet. Für den öffentlichen Start den Countdown per `GATE = false` ausblenden.
 
+## Multiplayer und Crew auf Cloudflare
+
+**Multiplayer → Drop in** verbindet angemeldete Fahrer in öffentlichen Räumen der offiziellen Parks. Jeder Raum fasst zwölf Fahrer. Private Crews, ihre Einladungen und der Chatverlauf bleiben in Supabase gespeichert. Cloudflare überträgt Live-Posen und Anwesenheit in beiden Modi sowie Chat und Crew-Games in privaten Crews.
+
+1. Mit Wrangler im Cloudflare-Konto anmelden und in [multiplayer/wrangler.toml](multiplayer/wrangler.toml) die exakten erlaubten Adressen unter `ALLOWED_ORIGINS` prüfen. Für eine Vercel-Branch-Vorschau deren Origin ergänzen.
+2. Den Worker aus der Projektwurzel bereitstellen und den Supabase-Anon-Key als Worker-Secret setzen. Der Worker prüft Crew-Zugriff mit dem Login-Token des Fahrers über die bestehenden Supabase-Policies.
+
+   ```sh
+   npx wrangler deploy --config multiplayer/wrangler.toml
+   npx wrangler secret put SUPABASE_ANON_KEY --config multiplayer/wrangler.toml
+   ```
+
+3. Die HTTPS-Adresse des Workers als `MULTIPLAYER_URL` in [js/config.js](js/config.js) auf `dev` eintragen. Mit zwei Konten in denselben Park fahren und danach eine Crew-Einladung, Wiederverbindung und den Crew-Chat prüfen.
+
+Mit leerer `MULTIPLAYER_URL` funktioniert Solo und die Crew nutzt die bisherige Supabase-Verbindung. Der öffentliche Multiplayer wird mit der Worker-Adresse aktiviert. Beim Testen können Worker und Spiel lokal gestartet werden. Die exakte lokale Origin muss dann ebenfalls in `ALLOWED_ORIGINS` stehen.
+
 ## Spielen
 
 - **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
