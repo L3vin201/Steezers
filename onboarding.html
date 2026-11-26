@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
+  <script src="js/domain.js?v=20261208o"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Steezers – Freestyle Ski Game in Your Browser</title>
+  <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
+  <!-- Google: die echte Adresse ist steezers.app (auch wenn die Seite über
+       die alte Adresse oder einen Test-Link geöffnet wird) -->
+  <link rel="canonical" href="https://steezers.app/">
+  <!-- Vorschau beim Teilen (WhatsApp, Discord, Instagram, X …) -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://steezers.app/">
+  <meta property="og:site_name" content="Steezers">
+  <meta property="og:title" content="Steezers – freestyle skiing in your browser">
+  <meta property="og:description" content="Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
+  <meta property="og:image" content="https://steezers.app/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Steezers – a freestyle skier in a park jacket next to the game logo">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Steezers – freestyle skiing in your browser">
+  <meta name="twitter:description" content="Kickers, rails, grabs and party mode with friends. Free, no download.">
+  <meta name="twitter:image" content="https://steezers.app/assets/og.jpg">
+  <meta name="theme-color" content="#0d1220">
+  <!-- Google: was das ist (Spiel im Browser, gratis) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Steezers",
+    "url": "https://steezers.app/",
+    "image": "https://steezers.app/assets/og.jpg",
+    "logo": "https://steezers.app/assets/logo/logo-512.png",
+    "description": "Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.",
+    "genre": ["Sports", "Skiing", "Freestyle"],
+    "gamePlatform": ["Web browser", "PC", "Mobile"],
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+
+  <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
+  <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Unbounded:wght@700;800&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+
+  <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
+       alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
+  <link rel="stylesheet" href="css/menu.css?v=20261208o">
+  <link rel="stylesheet" href="css/hud.css?v=20261208o">
+  <link rel="stylesheet" href="css/theme.css?v=20261208o">
+  <link rel="stylesheet" href="css/modern.css?v=20261208o">
+  <link rel="stylesheet" href="css/ui.css?v=20261208o">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208o">
+
+  <script type="importmap">
+    {"imports":{"@supabase/supabase-js":"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm"}}
+  </script>
+</head>
+<body class="gate-on">
+  <!-- Countdown und Login für eingeladene Early-Access-Spieler -->
+  <div class="gate" id="gate">
+    <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
+    <div class="gate__in">
+      <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
+      <span class="gate__tag">Big update in progress</span>
+      <h1 class="gate__title">Steezers 1.0 drops in</h1>
+      <!-- Countdown bis zum Release -->
+      <div class="gate__clock" id="gate-clock" role="timer" aria-live="off">
+        <div class="gate__cell"><b data-k="d">00</b><span>Days</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="h">00</b><span>Hours</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="m">00</b><span>Minutes</span></div><i class="gate__sep">:</i>
+        <div class="gate__cell"><b data-k="s">00</b><span>Seconds</span></div>
+      </div>
+      <p class="gate__when" id="gate-when"></p>
+      <p class="gate__text">We're rebuilding Steezers – a new look, new parks and more to ride. Your account, rider, level and Steez are safe and will be waiting for you when it's back.</p>
+      <button class="gate__play" type="button" id="gate-play" aria-haspopup="dialog">Play with Early Access Account</button>
+    </div>
+    <dialog class="gate-account" id="gate-account" aria-labelledby="gate-account-title">
+      <header class="gate-account__header">
+        <h2 id="gate-account-title">Early Access</h2>
+        <button type="button" id="gate-account-close" aria-label="Close">×</button>
+      </header>
+      <form>
+        <label hidden>Rider name <input name="username" autocomplete="username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" disabled></label>
+        <label>Invited email <input name="email" type="email" autocomplete="email" required autofocus></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="gate-account-status" role="status"></p>
+        <button class="gate__play" id="gate-submit" type="submit">Sign in</button>
+        <button id="gate-account-mode" type="button">Create an account</button>
+      </form>
+    </dialog>
+  </div>
+
+  <script type="module" src="/js/onboarding.js?v=20261208o"></script>
+</body>
+</html>

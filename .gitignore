@@ -3,3 +3,4 @@ testdriver-out/
 node_modules/
 .wrangler/
 .dev.vars
+dist/
