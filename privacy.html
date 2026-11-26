@@ -73,7 +73,8 @@
 
   <h2>Where the data goes</h2>
   <ul>
-    <li><b>Supabase</b> (database, sign-in and live party connection). Account data is stored there. Supabase is a hosting provider for this data and processes it only for Steezers.</li>
+    <li><b>Supabase</b> stores account data, crew invitations and chat history and provides sign-in. It also handles live crew connections in versions configured to use Supabase for those connections.</li>
+    <li><b>Cloudflare</b> relays live presence, rider names and poses in multiplayer and crew rooms. In private crews it also relays chat and crew game events.</li>
     <li><b>The website host</b> delivers the game files. Like every web server it sees your IP address when your browser loads the page.</li>
     <li><b>jsDelivr</b> (cdn.jsdelivr.net) delivers the 3D engine and the database library. Your browser connects to it and it sees your IP address.</li>
     <li><b>Google Fonts</b> (fonts.googleapis.com, fonts.gstatic.com) delivers the fonts. Your browser connects to Google and Google sees your IP address.</li>

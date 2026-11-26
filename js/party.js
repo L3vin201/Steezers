@@ -1,37 +1,15 @@
-// ==========================================================================
-// party.js – Crew (Freunde, die zusammen fahren)
-//
-// Neu (Crew statt Host-Party): Man lädt Freunde in seine Crew ein. Jeder
-// wählt seinen Park selbst über "Drop in" – wer im gleichen Park fährt, sieht
-// die anderen dort. Es gibt keinen Host mehr, der alles beendet: jeder kann
-// kommen und gehen. (Technisch weiter eine party_sessions-Zeile + Realtime-
-// Kanal; jedes Mitglied meldet seinen aktuellen Park in der Presence.)
-//
-// Die Session liegt in der Tabelle party_sessions. Alles Live läuft über
-// einen Realtime-Kanal "party:<id>":
-//   Presence  wer ist da (Name, Outfit, Lobby/Fahren, bester Run)
-//   Broadcast pos  (Position + Pose, ~6/s), park (Host wechselt), end
-// Sicherheitsnetze: Kanal baut sich nach Fehlern neu auf, Mitglieder prüfen den
-// Status in der Datenbank, wer kurz weg ist, bleibt 12 s als "Reconnecting".
-// Jeder kann jederzeit gehen. Die Crew endet erst, wenn ihr Ersteller sie
-// allein verlässt (oder ein alter Client sie beendet).
-// ==========================================================================
+// Persistent Crew sessions and invitations use Supabase. Cloudflare carries the
+// live presence, pose batches, chat and crew events when configured.
 
 import { auth } from './auth.js';
 import { outfit } from './outfit.js';
 import { LINES, lineById } from './lines.js';
 import { cleanSpec, toLine } from './parkbuilder.js';
 import { captureRig } from './remote.js';
+import { MULTIPLAYER_URL } from './config.js';
+import { RideConnection } from './ride-connection.js';
 
-const HOST_TIMEOUT = 10000;     // ms ohne Host (nach der Wackel-Zeit GRACE) → Session vorbei
-// Supabase lässt pro Spieler nur eine begrenzte Zahl Nachrichten pro Sekunde durch.
-// Wer darüber liegt, wird gedrosselt: seine Nachrichten kommen nicht mehr an.
-// Darum: Position 6×/s (dazwischen wird weich interpoliert), still/Pause/Lift 1×/s.
-// Beim Fahren: alle 0.2 s eine Haltung aufnehmen, je 3 gebündelt senden
-// (1.7 Nachrichten/s statt 5). Die anderen spielen sie ~0.8 s verzögert flüssig ab.
-// Neu: alle 0.1 s eine Haltung, je 3 gebündelt (3.3 Nachrichten/s) – die
-// anderen spielen nur so viel verzögert ab, wie die Verbindung braucht
-// (remote.js misst das pro Fahrer, typisch 0.35–0.5 s statt fest 0.85 s).
+// Three 10 Hz poses per packet preserve the existing remote interpolation.
 const SAMPLE_EVERY = 0.1;       // s zwischen zwei aufgenommenen Haltungen
 const BATCH = 3;                // Haltungen pro Nachricht
 const SEND_EVERY = SAMPLE_EVERY;
@@ -71,7 +49,8 @@ const CHAT_KEEP = 80;   // Chat + Feed zusammen
 const msgId = () => uuid();
 
 class PartyService {
-  constructor() {
+  constructor({ publicRoom = false } = {}) {
+    this.publicRoom = publicRoom;
     this.session = null;        // Zeile aus party_sessions
     this.members = [];          // [{ id, name, outfit, state, best, bestTrick, host }]
     this.chat = [];             // Crew-Chat: [{ id, name, text, at }] (nur im Speicher, neue Crew = leer)
@@ -86,10 +65,8 @@ class PartyService {
     this.battle = null;          // laufendes Crew-Game fürs Live-Board im HUD
     this._channel = null;
     this._sendT = 0;
-    this._hostSeen = 0;
-    this._beat = 0;
     // Run im Ziel: Bestwert der Session aktualisieren
-    window.addEventListener('steezers:run', (e) => this._onRun(e.detail));
+    if (!publicRoom) window.addEventListener('steezers:run', (e) => this._onRun(e.detail));
     // neues Outfit: die anderen sehen es sofort
     outfit.subscribe(() => { if (this.active) this._track(); });
     // Seite neu geladen: zurück in die Party, falls sie noch läuft
@@ -140,14 +117,19 @@ class PartyService {
     await auth.client.from('party_sessions').update({ status: 'ended' }).eq('host', auth.user.id).eq('status', 'open').then(() => {}, () => {});
     const { error } = await auth.client.from('party_sessions').insert(row);
     if (error) return { ok: false, error: /relation|does not exist|schema cache/i.test(error.message) ? 'Party is not set up yet (run supabase/schema.sql).' : error.message };
-    await this._enter(row, { mine: true });
-    return { ok: true };
+    if (await this._enter(row, { mine: true })) return { ok: true };
+    await auth.client.from('party_sessions').update({ status: 'ended' }).eq('id', row.id);
+    return { ok: false, error: 'Could not connect to the crew. Please try again.' };
   }
 
   async join(row) {
     if (!auth.signedIn) return { ok: false, error: 'Sign in to join a party.' };
     if ((row.riders || 0) >= PARTY_MAX) return { ok: false, error: `This party is full (${PARTY_MAX}/${PARTY_MAX}).` };
-    await this._enter(row);
+    if (!await this._enter(row)) return { ok: false, error: 'Could not join the crew. It may be full or offline.' };
+    if (MULTIPLAYER_URL) {
+      this.postFeed('joined the crew');
+      return { ok: true };
+    }
     // Gleichzeitig beigetreten und schon voll? Wer zuletzt kam, geht wieder.
     await new Promise((r) => setTimeout(r, 1200));
     const order = [...this.members].sort((a, b) => (b.host - a.host) || ((a.joined || 0) - (b.joined || 0)));
@@ -163,8 +145,14 @@ class PartyService {
     return { ok: true };
   }
 
-  async _enter(row, { mine = false, had = false } = {}) {
+  async connectPublic(park) {
+    if (!this.publicRoom || !MULTIPLAYER_URL || !auth.signedIn) return false;
+    return this._enter({ id: park });
+  }
+
+  async _enter(row, { mine = false, had = false, restoring = false } = {}) {
     this._joined = Date.now();
+    this._reconnects = 0;
     this._mine = mine;
     this._hadCrew = had;
     this._aloneSince = 0;
@@ -174,19 +162,29 @@ class PartyService {
     this.best = 0;
     this.bestTrick = '';
     this._parkBests = new Map();   // Park → { best, bestTrick } in dieser Crew
-    this.chat = loadChat(row.id);   // nach einem Reload in derselben Crew ist der Verlauf wieder da
+    this.chat = this.publicRoom ? [] : loadChat(row.id);
     this.state = 'lobby';
     this.members = [];
     this.riders.clear();
-    this._hostSeen = Date.now();
     this._registerPark();
     this._seen = new Map();
     this._membersKey = '';
-    await this._openChannel();
+    const connected = await this._openChannel();
+    if (this.session !== row) return false;
+    if (!connected && MULTIPLAYER_URL && !restoring) {
+      await this._close();
+      this.session = null;
+      this.members = [];
+      this._emit('left');
+      return false;
+    }
+    if (this.publicRoom) {
+      this._emit('joined');
+      return connected;
+    }
     this._retrack = setInterval(() => this._track(), RETRACK);
     this._onVisible = () => { if (!document.hidden && this._channel) this._track(); };
     document.addEventListener('visibilitychange', this._onVisible);
-    this._watch = 0;   // Crew: kein Ende, wenn der Ersteller geht
     // Sicherheitsnetz, falls eine Nachricht verloren geht: Status und Park aus der Datenbank
     if (!this.isHost) this._statusTimer = setInterval(() => this._pollStatus(), STATUS_POLL);
     if (this.isHost) {
@@ -196,6 +194,7 @@ class PartyService {
     this._save();
     this._emit('joined');
     this._loadHistory(row.id);
+    return true;
   }
 
   /** Chat + Feed der Crew aus der Datenbank (neues Gerät / Reload). Ohne Tabelle: nur lokal. */
@@ -222,7 +221,9 @@ class PartyService {
    */
   async _openChannel() {
     const id = this.session.id;
-    const ch = auth.client.channel(`party:${id}`, { config: { presence: { key: auth.user.id }, broadcast: { self: false } } });
+    const ch = MULTIPLAYER_URL
+      ? new RideConnection(this.publicRoom ? 'park' : 'crew', id)
+      : auth.client.channel(`party:${id}`, { config: { presence: { key: auth.user.id }, broadcast: { self: false } } });
     ch.on('presence', { event: 'sync' }, () => { if (this._channel === ch) this._sync(); });
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => { if (this._channel === ch) this._onPos(payload); });
     ch.on('broadcast', { event: 'park' }, ({ payload }) => { if (this._channel === ch) this._onPark(payload); });
@@ -237,35 +238,46 @@ class PartyService {
     ch.on('broadcast', { event: 'kick' }, ({ payload }) => { if (this._channel === ch) this._onKick(payload); });
     ch.on('broadcast', { event: 'end' }, ({ payload }) => { if (this._channel === ch) this._finish(payload && payload.reason ? payload.reason : 'ended'); });
     this._channel = ch;
-    let first = true;
-    await new Promise((resolve) => {
+    const connected = await new Promise((resolve) => {
+      const timeout = setTimeout(() => { resolve(false); this._reopenSoon(ch); }, 9500);
       ch.subscribe((status) => {
-        if (this._channel !== ch) return;
+        if (this._channel !== ch) { clearTimeout(timeout); resolve(false); return; }
         if (status === 'SUBSCRIBED') {
-          // auch nach einem Wiederverbinden: Anwesenheit (neu) melden
-          if (!first) this._track();
-          first = false;
-          resolve();
+          clearTimeout(timeout);
+          if (this._reconnects) this._emit('reconnected');
+          this._reconnects = 0;
+          this._track();
+          resolve(true);
+        } else if (status === 'REMOVED') {
+          clearTimeout(timeout);
+          resolve(false);
+          this._finish('removed');
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          resolve();
+          clearTimeout(timeout);
+          resolve(false);
           this._reopenSoon(ch);
         }
       });
-      setTimeout(resolve, 5000);
     });
-    if (this._channel === ch) await this._track();
+    return connected && this._channel === ch;
   }
 
   _reopenSoon(ch) {
-    if (this._reopening) return;
-    this._reopening = true;
-    setTimeout(async () => {
-      this._reopening = false;
-      if (!this.active || this._channel !== ch) return;
+    if (this._reopenTimer || this._channel !== ch || ch.ready) return;
+    const delay = 2500 * 2 ** Math.min(this._reconnects++, 3);
+    if (this._reconnects === 1) this._emit('reconnecting');
+    this._reopenTimer = setTimeout(async () => {
+      this._reopenTimer = 0;
+      if (!this.active || this._channel !== ch || ch.ready) return;
       this._channel = null;
-      try { await auth.client.removeChannel(ch); } catch (err) { /* */ }
-      if (this.active) await this._openChannel();
-    }, 2000);
+      await this._disconnectChannel(ch);
+      if (this.active && !this._channel) await this._openChannel();
+    }, delay);
+  }
+
+  async _disconnectChannel(ch) {
+    if (ch instanceof RideConnection) { ch.close(); return; }
+    try { await auth.client.removeChannel(ch); } catch { /* offline */ }
   }
 
   /** Nach dem Neuladen: gespeicherte Session wieder betreten, wenn sie noch offen ist */
@@ -279,7 +291,7 @@ class PartyService {
       this._emit('left');
       return;
     }
-    if (!auth.signedIn || this.session || this._resuming) return;
+    if (this.publicRoom || !auth.signedIn || this.session || this._resuming) return;
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (err) { /* */ }
     if (!saved || !saved.id) return;
@@ -288,7 +300,7 @@ class PartyService {
       const { data } = await auth.client.from('party_sessions').select('*').eq('id', saved.id);
       const row = data && data[0];
       // Crew: offen = wieder beitreten (es gibt keinen Host, der sie am Leben hält)
-      if (row && row.status === 'open' && !this.session) await this._enter(row, { mine: !!saved.mine, had: !!saved.had });
+      if (row && row.status === 'open' && !this.session) await this._enter(row, { mine: !!saved.mine, had: !!saved.had, restoring: true });
       else this._forget();
     } catch (err) {
       this._forget();
@@ -298,13 +310,13 @@ class PartyService {
   }
 
   _save() {
-    if (!this.session) return;
+    if (this.publicRoom || !this.session) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ id: this.session.id, mine: !!this._mine, had: !!this._hadCrew })); } catch (err) { /* */ }
   }
 
   /** Allein übrig? Dann ist man in keiner Crew mehr (automatisch raus). */
   _checkAlone() {
-    if (!this.active || this._leavingAlone) return;
+    if (this.publicRoom || !this.active || this._leavingAlone) return;
     const others = this.members.some((m) => m.id !== this.myId);
     if (others) {
       this._aloneSince = 0;
@@ -323,6 +335,7 @@ class PartyService {
   }
 
   _forget() {
+    if (this.publicRoom) return;
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* */ }
   }
 
@@ -380,7 +393,6 @@ class PartyService {
     if (!this._graceTimer) this._graceTimer = setInterval(() => { if (this._channel) this._sync(); }, 3000);
     list.sort((a, b) => (b.host - a.host) || (b.best - a.best) || a.name.localeCompare(b.name));
     this.members = list;
-    if (list.some((m) => m.host)) this._hostSeen = Date.now();
     // Host: Anzahl Fahrer in der Liste der offenen Partys aktuell halten (x/8)
     if (this.isHost && this.session && list.length !== this._ridersSent) {
       this._ridersSent = list.length;
@@ -404,17 +416,10 @@ class PartyService {
       const { data } = await auth.client.from('party_sessions').select('*').eq('id', id);
       const row = data && data[0];
       if (!this.active || !this.session || this.session.id !== id) return;
-      if (!row || row.status !== 'open') this._finish('ended');
+      if (data && (!row || row.status !== 'open')) this._finish('ended');
     } catch (err) { /* nächster Versuch */ } finally {
       this._polling = false;
     }
-  }
-
-  _checkHost() {
-    if (!this.active || this.isHost) return;
-    // Presence meldet nur Änderungen: solange der Host in der Liste steht, ist er da
-    if (this.members.some((m) => m.host)) this._hostSeen = Date.now();
-    if (Date.now() - this._hostSeen > HOST_TIMEOUT) this._finish('host-left');
   }
 
   _heartbeat() {
@@ -447,8 +452,7 @@ class PartyService {
   /** Pro Frame im Spiel: eigene Position an die anderen senden (~10/s) */
   tick(dt, game) {
     if (!this.active || this.state === 'lobby' || !game) return;
-    // Niemand sonst im Park? Dann nichts senden (spart Supabase-Nachrichten –
-    // im Gratis-Plan gibt es nur 2 Mio. pro Monat)
+    // Ohne Empfänger im selben Park gibt es nichts zu senden.
     if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away && m.park === this.myPark)) { this._sendT = SEND_EVERY; this._frames = []; return; }
     this._sendT += dt;
     const lift = game.phase === 'lift' || game.phase === 'toLift';
@@ -524,7 +528,7 @@ class PartyService {
   /** Nachricht an die Crew. Rückgabe false = nicht gesendet (leer, zu schnell, keine Crew) */
   sendChat(text, kind = 'chat') {
     const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, kind === 'feed' ? 200 : 140);
-    if (!t || !this.active || !this._channel) return false;
+    if (this.publicRoom || !t || !this.active || !this._channel || (MULTIPLAYER_URL && !this._channel.ready)) return false;
     const now = Date.now();
     if (kind === 'chat') {
       if (now - (this._chatAt || 0) < 800) return false;   // Rate-Limit
@@ -545,7 +549,7 @@ class PartyService {
   /** Crew-Games: Nachrichten empfangen / senden (Broadcast 'cg', keine Datenbank) */
   onGame(fn) { this._cgFns.add(fn); return () => this._cgFns.delete(fn); }
   sendGame(payload) {
-    if (!this.active || !this._channel) return false;
+    if (!this.active || !this._channel || (MULTIPLAYER_URL && !this._channel.ready)) return false;
     this._channel.send({ type: 'broadcast', event: 'cg', payload: { ...payload, by: this.myId } }).catch(() => {});
     return true;
   }
@@ -553,8 +557,12 @@ class PartyService {
   /** Host: Mitglied aus der Crew werfen (Einladung löschen + Nachricht an ihn) */
   async kick(id) {
     if (!this.isHost || !this.active || !id || id === this.myId) return false;
-    auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', id).then(() => {}, () => {});
-    try { await this._channel.send({ type: 'broadcast', event: 'kick', payload: { id, by: this.myId } }); } catch (err) { return false; }
+    const { error } = await auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', id);
+    if (error) return false;
+    try {
+      const sent = await this._channel?.send({ type: 'broadcast', event: 'kick', payload: { id, by: this.myId } });
+      if (sent !== 'ok') return false;
+    } catch { return false; }
     this.members = this.members.filter((m) => m.id !== id);
     this._emit('members');
     return true;
@@ -648,6 +656,7 @@ class PartyService {
   /** Crew verlassen. Die anderen fahren weiter; allein: Crew schliessen. */
   async leave() {
     if (!this.session) return;
+    if (this.publicRoom) { this._finish('ended'); return; }
     const alone = !this.members.some((m) => m.id !== this.myId && !m.away);
     if (!alone) this.postFeed('left the crew');
     if (this._channel) this._channel.send({ type: 'broadcast', event: 'bye', payload: { id: this.myId } }).catch(() => {});
@@ -694,7 +703,8 @@ class PartyService {
   }
 
   async _close() {
-    clearInterval(this._watch);
+    clearTimeout(this._reopenTimer);
+    this._reopenTimer = 0;
     clearInterval(this._beatTimer);
     clearInterval(this._retrack);
     clearInterval(this._statusTimer);
@@ -706,11 +716,10 @@ class PartyService {
     if (this._channel) {
       const ch = this._channel;
       this._channel = null;
-      try { await ch.untrack(); } catch (err) { /* */ }
-      this._reopening = false;
-      try { await auth.client.removeChannel(ch); } catch (err) { /* */ }
+      await this._disconnectChannel(ch);
     }
   }
 }
 
 export const party = new PartyService();
+export const publicRide = new PartyService({ publicRoom: true });

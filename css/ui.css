@@ -183,7 +183,6 @@
   font: 400 calc(16 * var(--u))/1 'Anton', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .55);
 }
 #ui .hm-mode__btn.is-on { background: #fff; color: var(--ui-bg); }
-#ui .hm-mode__btn em { margin-left: calc(6 * var(--u)); font: 800 calc(11 * var(--u))/1 'Inter', sans-serif; font-style: normal; letter-spacing: .04em; color: var(--acc); }
 #ui .hm-drop {
   display: flex; align-items: center; justify-content: space-between; height: calc(104 * var(--u)); padding: 0 calc(26 * var(--u)) !important; cursor: pointer;
   border: 0; clip-path: var(--cut); background: var(--acc); color: var(--acc-ink);
@@ -910,8 +909,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(56 * var(--u))) !important; }
 
 /* Solo | Multiplayer (Multiplayer kommt später, nicht anklickbar) */
-#ui .hm-mode__btn.is-soon { display: flex; align-items: center; justify-content: center; cursor: default; color: rgba(255, 255, 255, .35); }
-#ui .hm-mode__btn.is-soon em { color: var(--ui-bg); background: rgba(255, 255, 255, .55); padding: 2px calc(5 * var(--u)); font: 800 calc(9 * var(--u))/1.2 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 #ui .hm-drop__on { font: 800 calc(12 * var(--u))/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--acc-ink); white-space: nowrap; }
 
 /* --------------------------------------------------------------------------
@@ -941,7 +938,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .crew-panel__close { border-radius: 0 !important; }
 
 /* Solo | Multiplayer: Soon-Schild lesbar */
-#ui .hm-mode__btn.is-soon em { color: var(--ui-bg) !important; background: rgba(255, 255, 255, .7) !important; }
 /* Crew auf Home: Namensschilder im neuen Stil */
 #ui .crewshow .lineup__tag { border-radius: 0 !important; clip-path: var(--cut-s); box-shadow: none !important; }
 #ui .crewshow .lineup__tag b { font-family: 'Anton', sans-serif !important; font-style: normal !important; letter-spacing: .03em; }

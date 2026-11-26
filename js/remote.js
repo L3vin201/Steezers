@@ -328,8 +328,8 @@ export class RemoteRiders {
     this.list = new Map();
   }
 
-  update(dt) {
-    const riders = party.active ? party.riders : null;
+  update(dt, ride = party) {
+    const riders = ride.active ? ride.riders : null;
     for (const [id, r] of this.list) {
       if (!riders || !riders.has(id)) {
         r.dispose();
@@ -339,7 +339,7 @@ export class RemoteRiders {
     if (!riders) return;
     const now = performance.now();
     for (const [id, d] of riders) {
-      const m = party.members.find((x) => x.id === id);
+      const m = ride.members.find((x) => x.id === id);
       if (!m) continue;
       let r = this.list.get(id);
       // Outfit geändert: neu bauen
