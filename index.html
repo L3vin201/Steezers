@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208v"></script>
+  <script src="js/domain.js?v=20261208w"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208v">
-  <link rel="stylesheet" href="css/hud.css?v=20261208v">
-  <link rel="stylesheet" href="css/theme.css?v=20261208v">
-  <link rel="stylesheet" href="css/modern.css?v=20261208v">
-  <link rel="stylesheet" href="css/ui.css?v=20261208v">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208v">
+  <link rel="stylesheet" href="css/menu.css?v=20261208w">
+  <link rel="stylesheet" href="css/hud.css?v=20261208w">
+  <link rel="stylesheet" href="css/theme.css?v=20261208w">
+  <link rel="stylesheet" href="css/modern.css?v=20261208w">
+  <link rel="stylesheet" href="css/ui.css?v=20261208w">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208w">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -199,8 +199,14 @@
         </div>
         <div class="hm__play">
           <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
-            <button class="menu__item hm-mode__btn is-on" data-action="ride-mode" data-mode="solo" aria-pressed="true">Solo</button>
-            <button class="menu__item hm-mode__btn" data-action="ride-mode" data-mode="public" aria-pressed="false">Multiplayer</button>
+            <button class="menu__item hm-mode__btn is-on" type="button" data-action="ride-mode" data-mode="solo" aria-pressed="true">
+              <span class="hm-mode__icon" aria-hidden="true"><i></i></span>
+              <span>Solo</span>
+            </button>
+            <button class="menu__item hm-mode__btn" type="button" data-action="ride-mode" data-mode="public" aria-pressed="false">
+              <span class="hm-mode__icon hm-mode__icon--group" aria-hidden="true"><i></i><i></i></span>
+              <span>Multiplayer</span>
+            </button>
           </div>
           <!-- In einer Crew statt Solo | Multiplayer: wer dabei ist und wo sie fahren (home-cards.js) -->
           <div class="hm-crew" id="hm-crew" hidden>
@@ -950,6 +956,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208v"></script>
+  <script type="module" src="js/main.js?v=20261208w"></script>
 </body>
 </html>
