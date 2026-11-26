@@ -66,6 +66,8 @@ Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierung
 
 Mit leerer `MULTIPLAYER_URL` funktioniert Solo und die Crew nutzt die bisherige Supabase-Verbindung. Der öffentliche Multiplayer wird mit der Worker-Adresse aktiviert. Beim Testen können Worker und Spiel lokal gestartet werden. Die exakte lokale Origin muss dann ebenfalls in `ALLOWED_ORIGINS` stehen.
 
+Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unter `previews`. Für WebSocket-Tests an einer eigenen Worker-Vorschau den `SUPABASE_ANON_KEY` in Cloudflare unter **Settings → Variables and secrets → Previews Base** setzen.
+
 ## Spielen
 
 - **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
