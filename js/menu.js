@@ -26,7 +26,8 @@ import { PartyView } from './party-ui.js';
 import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
-import { party } from './party.js';
+import { party, publicRide } from './party.js';
+import { MULTIPLAYER_URL } from './config.js';
 import { stats, favouritePark } from './stats.js';
 import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
@@ -147,6 +148,7 @@ export class Menu {
     syncFullscreen();
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
+    this.rideMode = 'solo';
     // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
     window.addEventListener('keydown', (e) => {
       if (this.current === 'builder' && !this.busy && !this.inGame && this.builderView.key(e)) {
@@ -520,6 +522,9 @@ export class Menu {
         // Drop in: fährt direkt im gewählten Park los (Park wählt man über die Park-Karte)
         this.startGame();
         break;
+      case 'ride-mode':
+        this._selectRideMode(el.dataset.mode);
+        break;
       case 'park-pick':
         parkPicker.open();
         break;
@@ -676,6 +681,20 @@ export class Menu {
       default:
         break;
     }
+  }
+
+  _selectRideMode(mode) {
+    if (mode === 'public') {
+      if (!MULTIPLAYER_URL) { this.confirm('Multiplayer is offline', { ok: 'OK', no: 'Close' }); return; }
+      if (this.needLogin()) return;
+    }
+    this.rideMode = mode;
+    for (const button of this.root.querySelectorAll('[data-action="ride-mode"]')) {
+      const selected = button.dataset.mode === mode;
+      button.classList.toggle('is-on', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+    window.dispatchEvent(new CustomEvent('steezers:ride-mode', { detail: mode }));
   }
 
   async _toggleFullscreen() {
@@ -848,11 +867,34 @@ export class Menu {
    */
   async startGame(withParty = false) {
     if (this.busy || this.opts.canStartGame?.() === false) return;
+    const lineId = this.lineId;
+    const online = this.rideMode === 'public' && !party.isCrew && !withParty && this.current === 'main';
+    if (online) {
+      if (this.needLogin()) return;
+      if (lineById(lineId).custom) {
+        this.confirm('Choose an official park', { sub: 'Public multiplayer is available on the official parks.', ok: 'OK', no: 'Close' });
+        return;
+      }
+      this.busy = true;
+      const drop = this.screens.main.querySelector('[data-action="drive"]');
+      const status = drop.querySelector('#hm-riding');
+      const previous = status.textContent;
+      status.textContent = 'Connecting…';
+      drop.setAttribute('aria-busy', 'true');
+      const connected = await publicRide.connectPublic(lineId).catch(() => false);
+      status.textContent = previous;
+      drop.removeAttribute('aria-busy');
+      this.busy = false;
+      if (!connected || this.opts.canStartGame?.() === false) {
+        await publicRide.leave();
+        this.confirm('Could not join multiplayer', { sub: 'The park may be full or the connection interrupted. Try again or select Solo.', ok: 'OK', no: 'Close' });
+        return;
+      }
+    }
     this.sideMenu.close();
     this.friendsView.close();
     // Crew: jeder wählt seinen Park selbst (kein Party-Park mehr)
     this.partyRide = false;
-    const lineId = this.lineId;
     this.rideLineId = lineId;
     for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = lineById(lineId).name;
     this.lastMainFocus = document.activeElement;
