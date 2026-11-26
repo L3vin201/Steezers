@@ -1,25 +1,17 @@
-// ==========================================================================
-// park-picker.js – Park-Auswahl auf Home (Wunsch des Besitzers, Neudesign Nov 2026)
-//
-// Klick auf die Park-Karte über Drop in öffnet eine grosse Vorschau:
-// Pfeile (oder ←/→) blättern durch die Parks, unten liegen alle Parks als Bild,
-// Select (oder Enter) übernimmt den Park. Esc / Close schliesst.
-// "Community & my parks" führt zur bisherigen Park-Seite (Community, eigene Parks).
-// ==========================================================================
-
 import { LINES, lineById } from './lines.js';
 import { parkPhoto } from './parkphoto.js';
-import { loadBest } from './tricks.js';
 import { audio } from './audio.js';
 
-// Parks ohne eigenes Foto: passendes Bild aus den News
-const FALLBACK = { bigair: 'assets/news/graphics-kicker.jpg' };
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
+// Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
+const PARK_POINTS = {
+  powder: { x: 18.5, y: 41.6 },
+  skyridge: { x: 66.2, y: 30 },
+  bigair: { x: 76.6, y: 78 },
+};
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || FALLBACK[line.id] || 'assets/news/graphics-kicker.jpg';
+  return line.photo || parkPhoto(line.id) || 'assets/news/graphics-kicker.jpg';
 }
 
 class ParkPicker {
@@ -27,98 +19,124 @@ class ParkPicker {
     this.menu = menu;
     this.el = document.getElementById('pp');
     if (!this.el) return;
-    this.i = 0;
-    this.el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-pp]');
-      if (b) { this._act(b.dataset.pp, b); return; }
-      if (e.target === this.el) this.close();
+    this.releaseFocus = () => { this.restoringFocus = false; };
+    this.rideButton = this.el.querySelector('[data-pp="ride"]');
+    this.name = this.el.querySelector('#pp-name');
+    this.style = this.el.querySelector('#pp-style');
+    this.lines = LINES.filter((line) => Object.hasOwn(PARK_POINTS, line.id));
+    this.pins = this.lines.map((line, index) => this._makePin(line, index));
+    this.el.querySelector('#pp-pins').append(...this.pins);
+    this.el.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-pp]');
+      if (!button) return;
+      switch (button.dataset.pp) {
+        case 'close':
+          this.close();
+          break;
+        case 'pick':
+          this._pick(Number(button.dataset.i));
+          break;
+        case 'ride':
+          this.menu.selectLine(this.lines[this.i].id);
+          this.close(false);
+          this.menu.startGame();
+          break;
+        case 'more':
+          this.close(false);
+          this.menu.openParks({ tab: 'community' });
+          break;
+      }
     });
-    window.addEventListener('keydown', (e) => {
-      if (!this.isOpen) return;
-      const k = e.code;
-      if (k === 'Escape') this.close();
-      else if (k === 'ArrowLeft' || k === 'KeyA') this.step(-1);
-      else if (k === 'ArrowRight' || k === 'KeyD') this.step(1);
-      else if (k === 'Enter' || k === 'Space') this.select();
-      else return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }, true);
-    window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'parks') this.close(); });
+    this.el.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      this.close();
+    });
+    window.addEventListener('steezers:popup', (event) => {
+      if (event.detail !== 'parks') this.close();
+    });
   }
 
-  get isOpen() { return !!(this.el && !this.el.hidden); }
+  get isOpen() { return Boolean(this.el?.open); }
 
-  open() {
-    if (!this.el) return;
+  open(opener = document.querySelector('.hm-drop')) {
+    if (!this.el || this.isOpen) return;
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'parks' }));
-    this.lines = LINES.slice();
-    const cur = this.lines.findIndex((l) => l.id === this.menu.lineId);
-    this.i = Math.max(0, cur);
-    this.el.hidden = false;
-    this.el.classList.toggle('is-single', this.lines.length < 2);
-    this._renderStrip();
+    this.opener = opener;
+    this.i = Math.max(0, this.lines.findIndex((line) => line.id === this.menu.lineId));
     this._render();
+    this.el.showModal();
     audio.play('confirm');
   }
 
-  close() {
+  close(cancelled = true) {
     if (!this.isOpen) return;
-    this.el.hidden = true;
-    audio.play('back');
-    const btn = document.querySelector('.hm-park');
-    if (btn) btn.focus({ preventScroll: true });
+    // When the dialog disappears, the stationary pointer can land on another Home button.
+    this.restoringFocus = true;
+    window.addEventListener('pointermove', this.releaseFocus, { once: true });
+    this.el.close();
+    if (cancelled) audio.play('back');
+    this.opener?.focus({ preventScroll: true });
   }
 
-  step(d) {
-    const n = this.lines.length;
-    this.i = (this.i + d + n) % n;
-    audio.play('tick');
+  navigate(action) {
+    const active = document.activeElement;
+    switch (action) {
+      case 'back':
+        this.close();
+        break;
+      case 'left':
+      case 'right': {
+        const dir = action === 'right' ? 1 : -1;
+        this._pick((this.i + dir + this.lines.length) % this.lines.length);
+        if (this.pins.includes(active)) this.pins[this.i].focus();
+        break;
+      }
+      case 'up':
+      case 'down': {
+        const buttons = Array.from(this.el.querySelectorAll('button'));
+        const dir = action === 'down' ? 1 : -1;
+        const index = buttons.indexOf(active);
+        buttons[(index + dir + buttons.length) % buttons.length].focus();
+        break;
+      }
+      case 'confirm':
+        (this.el.contains(active) ? active : this.rideButton).click();
+        break;
+    }
+  }
+
+  _makePin(line, index) {
+    const { x, y } = PARK_POINTS[line.id];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pp__pin';
+    button.dataset.pp = 'pick';
+    button.dataset.i = index;
+    button.style.setProperty('--pin-x', `${x}%`);
+    button.style.setProperty('--pin-y', `${y}%`);
+
+    const marker = document.createElement('span');
+    marker.className = 'pp__marker';
+    marker.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'pp__label';
+    label.textContent = line.name;
+    button.append(marker, label);
+    return button;
+  }
+
+  _pick(index) {
+    if (index === this.i) return;
+    this.i = index;
     this._render();
-  }
-
-  select() {
-    const line = this.lines[this.i];
-    if (line) this.menu.selectLine(line.id, true);
-    this.close();
-  }
-
-  _act(a, b) {
-    if (a === 'prev') this.step(-1);
-    else if (a === 'next') this.step(1);
-    else if (a === 'select') this.select();
-    else if (a === 'close') this.close();
-    else if (a === 'pick') { this.i = Number(b.dataset.i) || 0; audio.play('tick'); this._render(); }
-    else if (a === 'more') { this.el.hidden = true; this.menu.openParks({ tab: 'community' }); }
-  }
-
-  _renderStrip() {
-    const strip = this.el.querySelector('#pp-strip');
-    strip.innerHTML = this.lines.map((l, i) => `
-      <button class="pp__th" type="button" data-pp="pick" data-i="${i}" style="background-image:url('${esc(parkImage(l))}')">
-        ${l.id === this.menu.lineId ? '<small class="pp__cur">Current</small>' : ''}
-        <span>${esc(l.name)}</span>
-      </button>`).join('');
+    audio.play('tick');
   }
 
   _render() {
-    const l = this.lines[this.i];
-    if (!l) return;
-    const $ = (id) => this.el.querySelector(id);
-    $('#pp-big').style.backgroundImage = `url('${parkImage(l)}')`;
-    $('#pp-cnt').textContent = `${this.i + 1} / ${this.lines.length}`;
-    $('#pp-eyebrow').textContent = `Park ${l.num} · ${l.style} · ${l.level}`;
-    $('#pp-name').textContent = l.name;
-    const best = loadBest(l.id);
-    $('#pp-facts').innerHTML = `
-      <div><dt>Features</dt><dd>${l.features.length}</dd></div>
-      <div><dt>Your best</dt><dd>${best ? fmt(best) : '–'}</dd></div>
-      <div><dt>Length</dt><dd>${fmt(l.finish)} m</dd></div>`;
-    const sel = $('.pp__sel');
-    const isCur = l.id === this.menu.lineId;
-    sel.textContent = isCur ? 'Selected' : 'Select';
-    sel.classList.toggle('is-cur', isCur);
-    for (const th of this.el.querySelectorAll('.pp__th')) th.classList.toggle('is-on', Number(th.dataset.i) === this.i);
+    const line = this.lines[this.i];
+    this.name.textContent = line.name;
+    this.style.textContent = line.id === 'skyridge' ? 'Freestyle park' : line.style;
+    this.pins.forEach((pin, index) => pin.setAttribute('aria-pressed', index === this.i));
   }
 }
 
