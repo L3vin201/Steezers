@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208p"></script>
+  <script src="js/domain.js?v=20261208t"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208p">
-  <link rel="stylesheet" href="css/hud.css?v=20261208p">
-  <link rel="stylesheet" href="css/theme.css?v=20261208p">
-  <link rel="stylesheet" href="css/modern.css?v=20261208p">
-  <link rel="stylesheet" href="css/ui.css?v=20261208p">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208p">
+  <link rel="stylesheet" href="css/menu.css?v=20261208t">
+  <link rel="stylesheet" href="css/hud.css?v=20261208t">
+  <link rel="stylesheet" href="css/theme.css?v=20261208t">
+  <link rel="stylesheet" href="css/modern.css?v=20261208t">
+  <link rel="stylesheet" href="css/ui.css?v=20261208t">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208t">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -190,14 +190,6 @@
           </button>
         </div>
         <div class="hm__play">
-          <button class="menu__item hm-park" data-action="park-pick">
-            <span class="hm-park__img" aria-hidden="true"></span>
-            <span class="hm-park__text">
-              <b class="hm-park__name" id="hub-park-name">City Air</b>
-              <span class="hm-park__info"><span id="hub-park-info">City big air · 1 feature</span></span>
-            </span>
-            <span class="hm-park__chg">Change ›</span>
-          </button>
           <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
             <button class="menu__item hm-mode__btn is-on" data-action="ride-mode" data-mode="solo" aria-pressed="true">Solo</button>
             <button class="menu__item hm-mode__btn" data-action="ride-mode" data-mode="public" aria-pressed="false">Multiplayer</button>
@@ -950,6 +942,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208p"></script>
+  <script type="module" src="js/main.js?v=20261208t"></script>
 </body>
 </html>

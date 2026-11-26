@@ -10,7 +10,7 @@ import { renderShop, shopAction, shopBuy } from './shop.js';
 import { renderBoards, boardsAction } from './boards-ui.js';
 import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
-import { parkPicker, paintParkCard } from './park-picker.js';
+import { parkPicker } from './park-picker.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -217,21 +217,13 @@ export class Menu {
   _renderLine() {
     const line = lineById(this.lineId);
     const mood = MOODS[line.mood];
-    const set = (sel, text) => { for (const el of this.root.querySelectorAll(sel)) el.textContent = text; };
-    // Stimmungsfarben für Karten, Karte und Ladebildschirm
+    // Stimmungsfarben für Menüs und Ladebildschirm
     const st = document.documentElement.style;
     st.setProperty('--mood-a', mood.ui.a);
     st.setProperty('--mood-b', mood.ui.b);
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
-    // Park-Karte auf Home: Bild des Parks
-    paintParkCard(line);
-
-    const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
-    set('#hub-park-name', line.name);
-    set('#hub-park-info', `${line.custom ? numLabel : line.style} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`);
-    set('.js-line-name', line.name);
-
+    for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = line.name;
   }
 
   /** Beim Verlassen der Karte: 3D-Szene auf die gewählte Line umbauen (hinter dem Wipe) */
@@ -294,7 +286,7 @@ export class Menu {
   _focusFirst(name) {
     const items = this._focusables(name);
     let target = items[0];
-    if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
+    if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.hm-drop');
     if (name === 'pause') target = this.screens.pause.querySelector('.qm__primary');
     if (name === 'parks') {
       const sc = this.screens.parks;
@@ -523,7 +515,6 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-      case 'park-pick':
         parkPicker.open(el);
         break;
       case 'ride-mode':
