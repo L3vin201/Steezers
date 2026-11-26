@@ -1,7 +1,7 @@
 /* ==========================================================================
    STEEZERS – neues HUD beim Fahren (Wunsch des Besitzers, Nov 2026)
    Eigener Stil wie das Menü: Anton (gerade, Grossbuchstaben), Eisblau als
-   einziger Akzent, schräge Ecken. Kaum Kästen: grosse Schrift direkt auf dem
+   einziger Akzent, leicht gerundete Ecken. Kaum Kästen: grosse Schrift direkt auf dem
    Bild (mit weichem Schatten, damit sie auf Schnee lesbar bleibt).
    Anordnung (Plan des Besitzers, Variante 2):
    Links oben: Map, Score, Bestwert, Zeit untereinander
@@ -52,7 +52,7 @@
   padding: 0 calc(11 * var(--u));
   border: 1px solid var(--ui-line);
   background: var(--ui-bg);
-  clip-path: var(--cut-s);
+  border-radius: var(--radius-control);
   color: #fff;
   font: 700 calc(12 * var(--u))/1 var(--hx-body);
   pointer-events: auto;
@@ -189,7 +189,7 @@
   padding: calc(5 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u));
   background: #fff;
   color: #0b0d12;
-  clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 9 * var(--u)) 100%, 0 100%);
+  border-radius: var(--radius-small);
 }
 #hud .hx-tag:empty { display: none; }
 #hud .hx-tag.is-perfect { background: var(--hx-acc); color: var(--acc-ink, #06121a); }
@@ -221,7 +221,7 @@
   padding: calc(3 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u));
   background: var(--hx-acc);
   color: var(--acc-ink, #06121a);
-  clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 7 * var(--u)) 100%, 0 100%);
+  border-radius: var(--radius-small);
 }
 #hud .hx-combo__mult.is-bump { animation: hxPop 0.4s cubic-bezier(.2, 1.4, .4, 1); }
 #hud .hx-combo__timer {
@@ -421,13 +421,12 @@
   display: flex !important;
   align-items: center;
   gap: calc(7 * var(--u)) !important;
-  padding: 0 calc(14 * var(--u)) 0 calc(22 * var(--u)) !important;
+  padding: 0 calc(14 * var(--u)) !important;
   background: #0b0d12 !important;
   color: #fff !important;
   border: 0 !important;
-  border-radius: 0 !important;
+  border-radius: var(--radius-control) !important;
   box-shadow: none !important;
-  clip-path: polygon(calc(14 * var(--u)) 0, 100% 0, 100% 100%, 0 100%);
 }
 #ui .lodge-wrap.is-device.is-device .lodge-btn:hover,
 #ui .lodge-wrap.is-device.is-device .lodge-btn:focus-visible { background: #1a1e27 !important; outline: none; }
@@ -452,7 +451,7 @@
 #ui .lodge-wrap.is-device.is-device .lodge-btn__status,
 #ui .lodge-wrap.is-device.is-device .lodge-btn__dots { display: none !important; }
 
-/* Gerät: immer sichtbar (zu = nur Player), kantig, schräge Ecke unten rechts */
+/* Gerät: immer sichtbar (zu = nur Player), mit gerundetem Rahmen */
 #ui .lodge-wrap.is-device.is-device .lodge,
 #ui .lodge-wrap.is-device.is-device .lodge[hidden] {
   display: block !important;
@@ -463,9 +462,8 @@
   overflow-y: auto;
   background: #0b0d12 !important;
   border: 0 !important;
-  border-radius: 0 !important;
+  border-radius: var(--radius-panel) !important;
   box-shadow: none !important;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14 * var(--u)), calc(100% - 14 * var(--u)) 100%, 0 100%) !important;
   animation: none !important;
 }
 #ui .lodge-wrap.is-device.is-device .sidecard { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
@@ -489,7 +487,7 @@
   width: calc(44 * var(--u));
   height: calc(44 * var(--u));
   background: var(--acc);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8 * var(--u)), calc(100% - 8 * var(--u)) 100%, 0 100%);
+  border-radius: var(--radius-control);
 }
 #ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq { height: calc(18 * var(--u)); gap: calc(3 * var(--u)); }
 #ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq i { width: calc(4 * var(--u)); background: var(--acc-ink, #06121a); }
@@ -535,11 +533,10 @@
   width: calc(36 * var(--u)) !important;
   height: calc(36 * var(--u)) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  border-radius: 0 !important;
+  border-radius: var(--radius-control) !important;
   background: transparent !important;
   color: #fff !important;
   box-shadow: none !important;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7 * var(--u)), calc(100% - 7 * var(--u)) 100%, 0 100%);
 }
 #ui .lodge-wrap.is-device.is-device .mus-strip__play { background: #fff !important; color: #0b0d12 !important; border-color: #fff !important; }
 #ui .lodge-wrap.is-device.is-device .mus-strip__btn:hover { border-color: var(--acc) !important; }
