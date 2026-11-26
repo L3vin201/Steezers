@@ -26,6 +26,7 @@ import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { initAdvent } from './advent.js';
 import { parkPicker } from './park-picker.js';
 import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
@@ -39,10 +40,8 @@ import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
 import { GATE, setupEarlyAccess } from './gate.js';
 import { RELEASE_AT } from './news.js';
-import { initAdvent } from './advent.js';
 import { levelInfo, fmtXp } from './xp.js';
 
-initAdvent();
 import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
 
 const ui = document.getElementById('ui');
@@ -594,7 +593,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true, turn: 0 });
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.8, carry: true, turn: 0.22 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
@@ -623,6 +622,8 @@ async function boot() {
     });
     keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
+    avatar.rim.color.setHex(0xa8dbff);
+    avatar.rim.intensity = 2.05;
     lockerAvatar.setMood(MOODS[LINE.mood]);
   } catch (err) {
     avatar = null;
@@ -1159,6 +1160,7 @@ async function boot() {
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();
+  initAdvent();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {

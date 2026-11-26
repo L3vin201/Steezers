@@ -38,7 +38,6 @@ class CrewHome {
     party.subscribe(() => this.update());
     auth.subscribe(() => this.update());
     outfit.subscribe(() => this.update());
-    window.addEventListener('resize', () => { if (this.on) this._place(); });
   }
 
   /** Liste der Fahrer (eigener Fahrer mit dem aktuellen Outfit) */
@@ -65,23 +64,7 @@ class CrewHome {
       catch { this.box.hidden = true; if (this.screen) this.screen.classList.remove('has-crew'); return; }
       if (this.mood) this.lineup.setMood(this.mood);
     }
-    this._place();
     this.lineup.setMembers(list, resolveOutfit);
-  }
-
-  /** Bühne: links frei bis zur rechten Spalte (Happening now, Drop in), Höhe wie der Einzel-Fahrer */
-  _place() {
-    const cv = document.getElementById('avatar');
-    const hub = this.screen && this.screen.querySelector('.hub');
-    if (!cv || !this.screen) return;
-    const sr = this.screen.getBoundingClientRect();
-    const a = cv.getBoundingClientRect();
-    if (!a.height) return;
-    const left = sr.left + 8;
-    const right = hub ? hub.getBoundingClientRect().left - 16 : sr.right - 8;
-    // Namensschilder nicht unter der Leiste oben: Bühne etwas tiefer
-    const off = 56;
-    Object.assign(this.box.style, { top: `${a.top - sr.top + off}px`, height: `${a.height - off}px`, left: `${left - sr.left}px`, width: `${Math.max(240, right - left)}px`, right: 'auto', bottom: 'auto' });
   }
 
   setMood(mood) {
