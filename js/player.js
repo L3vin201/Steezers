@@ -60,22 +60,23 @@ export const TUNING = {
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: THREE.MathUtils.degToRad(390),  // festes Drehtempo bei gehaltener Taste
-  spinAccel: 240,       // kurzer Übergang zur festen Drehgeschwindigkeit (rad/s²)
-  flipMax: 4.7,         // rad/s solange W/S gehalten wird (~1 Flip in 1.35 s)
-  flipAccel: 24,
-  spinStop: 360,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
+  spinMax: THREE.MathUtils.degToRad(410),  // festes Drehtempo bei gehaltener Taste
+  spinAccel: 255,       // kurzer Übergang zur festen Drehgeschwindigkeit (rad/s²)
+  flipMax: 4.95,        // rad/s solange W/S gehalten wird
+  flipAccel: 28,
+  spinStop: 380,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
   flipAssist: 2.2,      // Landehilfe Flip (überall)
   flipAssistRange: THREE.MathUtils.degToRad(65),
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   airDrag: 0.0020,      // weniger Bremsen in der Luft
   airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
-  hangTime: 0.26,       // so viel weniger Schwerkraft genau am höchsten Punkt
+  hangTime: 0.30,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
   landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
   landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
-  landSpinSpeed: 0.48,  // Ausdrehen auf dem Schnee, maximal rund 187°/s
+  landSpinSpeed: 0.48,  // Ausdrehen auf dem Schnee, unabhängig vom Tempo in der Luft
+  landSpinMax: THREE.MathUtils.degToRad(187.2),
   landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
@@ -124,15 +125,22 @@ const approach = (v, target, step) => (v < target ? Math.min(target, v + step) :
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
+// Dieselbe weiche Apex-Kurve für den Flug und die Landepunkt-Vorschau.
+function airGravityAt(vy) {
+  const { gravity, airGravity, hangTime, hangSpeed } = TUNING;
+  const apex = 1 - THREE.MathUtils.smoothstep(Math.abs(vy), 0, hangSpeed);
+  return gravity * airGravity * (1 - hangTime * apex);
+}
+
 // Beim Wechsel löst sich der alte Kontakt zuerst, dann greift die Hand neu.
-function updateGripContact(contact, want, dt) {
+function updateGripContact(contact, want, dt, airborne) {
   if (want && want !== contact.def && contact.weight < 0.12) {
     contact.def = want;
     contact.solution = null;
     contact.weight = 0;
   }
   const holding = !!want && want === contact.def;
-  const rate = holding ? 13 : want ? 24 : 12;
+  const rate = holding ? (airborne ? 16 : 13) : want ? (airborne ? 28 : 24) : 12;
   contact.weight = damp(contact.weight, holding ? 1 : 0, rate, dt);
   if (!want && contact.weight < 0.01) {
     contact.def = null;
@@ -2974,8 +2982,7 @@ export class Player {
     let x = this.pos.x, y = this.pos.y, z = this.pos.z;
     let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
     for (let i = 0; i < 240; i++) {
-      const apex = 1 - Math.min(1, Math.abs(vy) / T.hangSpeed);
-      vy -= T.gravity * T.airGravity * (1 - T.hangTime * apex) * h;
+      vy -= airGravityAt(vy) * h;
       const k = 1 - T.airDrag * Math.hypot(vx, vy, vz) * h;
       vx *= k; vy *= k; vz *= k;
       x += vx * h; y += vy * h; z += vz * h;
@@ -3749,8 +3756,7 @@ export class Player {
     // Ballistik mit Luftwiderstand
     // Hang-Zeit: um den höchsten Punkt zieht die Schwerkraft etwas schwächer
     // (wirkt schwebend und kontrollierbar), schnell steigend/fallend normal
-    const apex = 1 - Math.min(1, Math.abs(this.vel.y) / T.hangSpeed);
-    this.vel.y -= T.gravity * T.airGravity * (1 - T.hangTime * apex) * dt;
+    this.vel.y -= airGravityAt(this.vel.y) * dt;
     const sp = this.vel.length();
     this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
     // Luftbremse (Idee des Besitzers): nur wenn man sonst über die Landung
@@ -3794,8 +3800,12 @@ export class Player {
     const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
     const spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
     const spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
-    this.spinVel = approach(this.spinVel, spinTarget, spinRate * dt);
-    this.spin += this.spinVel * dt;
+    const previousSpinVel = this.spinVel;
+    const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
+    this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
+    // Teil des Frames im Anlauf/Auslauf integrieren, damit kurze Tipper bei
+    // 30 Hz gleich weit drehen wie bei 120 Hz.
+    this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
     this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
     if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
     // Drehung steht still → Richtung wieder frei
@@ -3838,7 +3848,7 @@ export class Player {
     }
 
     // Grab halten und für die Trick-Wertung erfassen.
-    if (c.grab && this.airTime > 0.05) {
+    if (c.grab && this.airTime >= 0.025) {
       if (this.grab !== c.grab) this.grabTime = 0;
       this.grab = c.grab;
       this.grabTime += dt;
@@ -3979,7 +3989,7 @@ export class Player {
     this.vel.addScaledVector(n, -this.vel.dot(n));
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
-    this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / (T.spinMax * T.landSpinSpeed) : 0;
+    this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / T.landSpinMax : 0;
     if (offYaw > T.landYaw * 0.5) {
       const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
       this.vel.multiplyScalar(1 - 0.3 * sk * sk);
@@ -4712,8 +4722,8 @@ export class Player {
     // Kleine Haltungsversätze und die Neigung federn weiter weich ab.
     {
       if (this._landingTurn) {
-        const rate = Math.min(TUNING.spinMax, 1.2 + Math.abs(this.visYaw) * 8);
-        this.visYaw = approach(this.visYaw, 0, rate * TUNING.landSpinSpeed * dt);
+        const rate = Math.min(TUNING.landSpinMax, (1.2 + Math.abs(this.visYaw) * 8) * TUNING.landSpinSpeed);
+        this.visYaw = approach(this.visYaw, 0, rate * dt);
         this._landingTurn = this.visYaw !== 0;
       } else {
         const w = Math.abs(this.visYaw) > 0.5 ? 7 : 9;
@@ -4795,7 +4805,7 @@ export class Player {
       this._absV = this.state === 'ground' ? av : 0;
     }
     const railHop = this.state === 'rail' && this.railHopY > 0;
-    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, 7, dt) : 0;
+    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 5.8, dt) : 0;
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
@@ -5110,9 +5120,12 @@ export class Player {
       this._poseFlip = damp(this._poseFlip || 0, this.flipVel, 12, dt);
       const spinMotion = this._poseSpin;
       const flipMotion = this._poseFlip;
-      target.crouch = 0.37;
-      target.tuckLegs = 0.48 + this.charge * 0.24;
-      target.lean = 0.3;
+      // Auf dem Kicker erst aus der Fahrhaltung heraus strecken, dann lassen
+      // sich Knie und Oberkörper in die Flugpose gleiten.
+      const flight = this.kickerJump ? S(this.airTime, 0.04, 0.28) : 1;
+      target.crouch = lerp(0.29, 0.37, flight);
+      target.tuckLegs = lerp(0.19, 0.48, flight) + this.charge * 0.24;
+      target.lean = lerp(0.22, 0.3, flight);
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
       // und Landung ohne grosse Armbewegung ineinander übergehen
@@ -5230,7 +5243,7 @@ export class Player {
         target.crouch = lerp(target.crouch, 0.02, k);
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
-        target.lsx = lerp(target.lsx, 0.45, k); target.rsx = lerp(target.rsx, 0.45, k);   // Arme gehen nur leicht mit vor
+        target.lsx = lerp(target.lsx, 0.36, k); target.rsx = lerp(target.rsx, 0.36, k);   // Arme gehen nur leicht mit vor
         if (this.popped && !this.grab && !this.rig.isBoard) {
           // Bindungen bleiben am Fuss: eine Spitze geht hoch, die andere runter.
           // Beim Eindrehen und auf dem Weg zur Landung klingt der Versatz aus.
@@ -5305,7 +5318,8 @@ export class Player {
     // (vorher in ~80 ms – fühlte sich wie Einrasten an)
     this._landAge = (this._landAge ?? 9) + dt;
     const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? (this.grab ? lerp(8, 15, THREE.MathUtils.smoothstep(this.grabTime, 0.05, 0.3)) : 12) : lerp(4.5, 12, landSoft));
+    const airPoseRate = this.grab ? lerp(11, 16, THREE.MathUtils.smoothstep(this.grabTime, 0.03, 0.22)) : 12;
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? airPoseRate : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
@@ -5551,7 +5565,7 @@ export class Player {
     const up = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     const want = up && this.grab && this._grabDef ? this._grabDef : null;
     const contact = this._primaryContact;
-    const holding = updateGripContact(contact, want, dt);
+    const holding = updateGripContact(contact, want, dt, this.state === 'air');
     if (contact.weight < 0.01 || !contact.def) return;
     const G0 = contact.def;
     const G = { hand: G0.hand, ski: G0.ski, x: G0.grip.x, z: G0.grip.z };
@@ -5677,7 +5691,7 @@ export class Player {
     const up2 = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
     const want = up2 && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
     const contact = this._secondaryContact;
-    const holding = updateGripContact(contact, want, dt);
+    const holding = updateGripContact(contact, want, dt, this.state === 'air');
     if (contact.weight < 0.01 || !contact.def) return;
     const G0 = contact.def;
     const rig = this.rig;
