@@ -1424,8 +1424,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 
 /* Handy quer */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
-  /* Happening now nicht unter Lodge/Freunde */
-  #ui .screen--main .hm.hm { top: 58px !important; }
   /* Locker: Liste rechts beginnt neben der Bühne (nichts abgeschnitten) */
   #ui [data-screen="locker"] .panel--locker { left: calc(38vw + var(--gutter) * 1.4 + 10px) !important; }
   /* Rankings: Podest, Liste und Karten untereinander, ganze Seite scrollt */
