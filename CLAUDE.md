@@ -121,15 +121,16 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Eine Akzentfarbe: Eisblau `--acc` #38c8ff** (Schrift darauf `--acc-ink`), sonst
   Schwarz/Weiss. Kein Orange, keine bunten Verlaufs-Karten (wirkt nach KI) – Farbe
   kommt aus echten Bildern (Parks, News).
-- Flächen und Knöpfe **eckig mit schräg abgeschnittener Ecke** (`--cut`, `--cut-s`),
-  keine runden Ecken, keine Schatten, nichts durchsichtig.
+- Flächen und Knöpfe sind in Menüs, Onboarding und HUD **leicht gerundete Rechtecke**.
+  Gemeinsame CSS-Variablen: `--radius-small` (4 px) für Labels, `--radius-control`
+  (8 px) für Bedienelemente und `--radius-panel` (12 px) für grössere Flächen.
 - **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
   rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
   rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
 - **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
   Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
-  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Buttons auf Home
-  haben leicht gerundete rechteckige Ecken, Eisblau markiert die Hauptaktion.
+  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Eisblau
+  markiert die Hauptaktion.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als
