@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208t"></script>
+  <script src="js/domain.js?v=20261208u"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208t">
-  <link rel="stylesheet" href="css/hud.css?v=20261208t">
-  <link rel="stylesheet" href="css/theme.css?v=20261208t">
-  <link rel="stylesheet" href="css/modern.css?v=20261208t">
-  <link rel="stylesheet" href="css/ui.css?v=20261208t">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208t">
+  <link rel="stylesheet" href="css/menu.css?v=20261208u">
+  <link rel="stylesheet" href="css/hud.css?v=20261208u">
+  <link rel="stylesheet" href="css/theme.css?v=20261208u">
+  <link rel="stylesheet" href="css/modern.css?v=20261208u">
+  <link rel="stylesheet" href="css/ui.css?v=20261208u">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208u">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -162,31 +162,39 @@
       </button>
 
 
-      <!-- Home (Wunsch des Besitzers, Neudesign Nov 2026): links der Fahrer, rechts
-           "Happening now", darunter Park-Karte (öffnet die Park-Auswahl), Solo/Crew und Drop in.
-           Reihenfolge im DOM = Reihenfolge mit den Pfeiltasten -->
-      <nav class="menu hub hm" aria-label="Main menu">
-        <div class="hm__feed">
-          <span class="hm__eyebrow">Happening now</span>
-          <!-- Adventskalender: Countdown bis 1. Dezember (advent.js) -->
-          <div class="hm-ev hm-ev--advent" id="advent" hidden>
-            <span class="hm-ev__k">Advent calendar</span>
-            <b class="hm-ev__t">24 daily drops</b>
-            <span class="hm-ev__m"><em class="hm-ev__tm" id="advent-count">in — days</em>Starts Dec 1</span>
-          </div>
-          <!-- Wochen-Rangliste und Tages-Shop (home-cards.js) -->
-          <button class="menu__item hm-ev hm-ev--weekly" data-action="boards">
-            <span class="hm-ev__k">Weekly challenge</span>
-            <b class="hm-ev__t">Top 3 win Steez</b>
-            <span class="hm-ev__m"><em class="hm-ev__tm" id="hc-week-left">—</em>1000 · 500 · 250 Steez</span>
-            <i class="hm-ev__go" aria-hidden="true">›</i>
+      <nav class="menu hub hm" aria-label="Play">
+        <div class="hm__feed" role="group" aria-label="Happening now">
+          <button class="menu__item hm-tile hm-tile--wide hm-tile--advent" type="button" id="advent" data-action="home-highlight" data-news-tab="announcements" hidden>
+            <span class="hm-tile__copy">
+              <span class="hm-tile__label">Advent calendar</span>
+              <strong>24 daily drops</strong>
+              <span class="hm-tile__detail" id="advent-count"></span>
+            </span>
+            <span class="hm-arrow" aria-hidden="true">→</span>
           </button>
-          <button class="menu__item hm-ev hm-ev--shop" data-action="shop">
-            <span class="hm-ev__img" aria-hidden="true"><img id="hc-shop-img" alt="" draggable="false"></span>
-            <span class="hm-ev__k">Daily shop</span>
-            <b class="hm-ev__t" id="hc-shop-name">New gear</b>
-            <span class="hm-ev__m"><em class="hm-ev__tm" id="hc-shop-left">—</em>New items every day</span>
-            <i class="hm-ev__go" aria-hidden="true">›</i>
+          <button class="menu__item hm-tile hm-tile--wide hm-tile--news" type="button" id="hm-feature-fallback" data-action="home-highlight" data-news-tab="updates">
+            <span class="hm-tile__copy">
+              <span class="hm-tile__label">Game update</span>
+              <strong>Smoother riding</strong>
+            </span>
+            <span class="hm-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="menu__item hm-tile hm-tile--weekly" type="button" data-action="boards">
+            <span class="hm-tile__copy">
+              <span class="hm-tile__label">Weekly challenge</span>
+              <strong>Top 3 win Steez</strong>
+              <span class="hm-tile__detail" id="hc-week-left"></span>
+            </span>
+            <span class="hm-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="menu__item hm-tile hm-tile--shop" type="button" data-action="shop">
+            <img id="hc-shop-img" alt="" draggable="false">
+            <span class="hm-tile__copy">
+              <span class="hm-tile__label">Daily shop</span>
+              <strong id="hc-shop-name">New gear</strong>
+              <span class="hm-tile__detail" id="hc-shop-left"></span>
+            </span>
+            <span class="hm-arrow" aria-hidden="true">→</span>
           </button>
         </div>
         <div class="hm__play">
@@ -200,9 +208,12 @@
             <span class="hm-crew__txt"><b id="hm-crew-title">Your crew</b><small id="hm-crew-sub"></small></span>
             <button class="menu__item hm-crew__btn" id="hm-crew-btn" data-action="cr-lodge">Lodge</button>
           </div>
-          <button class="menu__item hm-drop" data-action="drive">
-            <span class="hm-drop__t">Drop in</span>
-            <span class="hm-drop__r"><span class="keycap">Enter</span><span class="hm-drop__on" id="hm-riding"></span></span>
+          <button class="menu__item hm-drop" type="button" data-action="drive" aria-haspopup="dialog">
+            <span class="hm-drop__copy">
+              <strong class="hm-drop__t">Drop in</strong>
+              <span class="hm-drop__on" id="hm-riding" aria-live="polite"></span>
+            </span>
+            <span class="hm-drop__r" aria-hidden="true"><kbd>Enter</kbd><span class="hm-arrow">→</span></span>
           </button>
         </div>
       </nav>
@@ -237,7 +248,7 @@
         Steezers needs a keyboard or controller.
       </p>
 
-      <!-- Avatar (eigener Renderer, bleibt scharf) + Lift-Ticket -->
+      <!-- Avatar und Crew-Lineup verwenden eigene Renderer. -->
       <!-- Crew auf Home: alle Fahrer der Crew in ihren Skins, mit Name und Aktivität (crew-home.js) -->
       <div class="crewshow" id="crewshow" hidden>
         <canvas id="crew-lineup" aria-label="Your crew"></canvas>
@@ -249,9 +260,6 @@
           <div class="avatar__plate">
             <span class="avatar__name">Guest</span>
           </div>
-        </div>
-        <div class="showcase__side">
-          <!-- Crew: Freunde, mit denen man gerade zusammen fährt (crew-ui.js) -->
         </div>
       </div>
 
@@ -942,6 +950,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208t"></script>
+  <script type="module" src="js/main.js?v=20261208u"></script>
 </body>
 </html>

@@ -126,10 +126,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
   rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
   rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
-- **Home:** Fahrer links (schaut nach rechts), links sonst frei, Nachtdorf kaum
-  abgedunkelt. Rechts „Happening now“ (Advent, Weekly, Daily shop mit Bildern),
-  darunter Solo/Crew und **Drop in**. Der Button öffnet die Skikarte
-  (`js/park-picker.js`), auf der man den gewählten Park startet.
+- **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
+  Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
+  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Buttons auf Home
+  haben leicht gerundete rechteckige Ecken, Eisblau markiert die Hauptaktion.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als

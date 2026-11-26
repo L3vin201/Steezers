@@ -618,6 +618,9 @@ export class Menu {
         // Replays: Park starten, der Ghost fährt mit
         if (el && el.dataset.id) { this.selectLine(el.dataset.id, true); this.startGame(); }
         break;
+      case 'home-highlight':
+        this.open('news', { newsTab: el.dataset.newsTab });
+        break;
       case 'boards':
       case 'replays':
       case 'shop':
@@ -782,14 +785,14 @@ export class Menu {
   // Screens wechseln
   // ------------------------------------------------------------------------
 
-  async open(name) {
+  async open(name, { newsTab } = {}) {
     if (name === 'account') { this.openAccount(); return; }
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._switch(() => {
       this.stack.push(name);
-      this._show(name);
+      this._show(name, { newsTab });
     });
   }
 
@@ -1288,7 +1291,7 @@ export class Menu {
     });
   }
 
-  _show(name) {
+  _show(name, { newsTab } = {}) {
     this.sideMenu.close();
     for (const [key, el] of Object.entries(this.screens)) {
       el.hidden = key !== name;
@@ -1297,7 +1300,7 @@ export class Menu {
     // Dock: aktiver Tab folgt dem Screen
     // Leiste oben: nur die eigenen Seiten markieren (Einstellungen, Builder … ohne Markierung)
     const tab = ['locker', 'account', 'party', 'news', 'shop', 'boards', 'replays'].includes(name) ? name : name === 'main' ? 'home' : '';
-    if (name === 'news') renderNews(el.querySelector('#nw-feed'));
+    if (name === 'news') renderNews(el.querySelector('#nw-feed'), newsTab);
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
     if (name === 'replays') renderReplays(el.querySelector('#rp-root'));
