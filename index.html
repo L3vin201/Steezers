@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208n"></script>
+  <script src="js/domain.js?v=20261208p"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208n">
-  <link rel="stylesheet" href="css/hud.css?v=20261208n">
-  <link rel="stylesheet" href="css/theme.css?v=20261208n">
-  <link rel="stylesheet" href="css/modern.css?v=20261208n">
-  <link rel="stylesheet" href="css/ui.css?v=20261208n">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208n">
+  <link rel="stylesheet" href="css/menu.css?v=20261208p">
+  <link rel="stylesheet" href="css/hud.css?v=20261208p">
+  <link rel="stylesheet" href="css/theme.css?v=20261208p">
+  <link rel="stylesheet" href="css/modern.css?v=20261208p">
+  <link rel="stylesheet" href="css/ui.css?v=20261208p">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208p">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -219,27 +219,26 @@
         <button class="menu__item hm-legal__a" data-action="controls">How to play</button>
       </nav>
 
-      <!-- Park-Auswahl (park-picker.js): grosse Vorschau, Pfeile, alle Parks unten, Select -->
-      <div class="pp" id="pp" role="dialog" aria-modal="true" aria-label="Choose your park" hidden>
-        <div class="pp__box">
-          <div class="pp__top">
-            <button class="pp__link" type="button" data-pp="more">Community &amp; my parks</button>
-            <button class="pp__link" type="button" data-pp="close">Close <span aria-hidden="true">✕</span></button>
+      <dialog class="pp" id="pp" aria-labelledby="pp-title">
+        <header class="pp__top">
+          <button class="pp__link pp__back" type="button" data-pp="close"><span aria-hidden="true">←</span> Back</button>
+          <h2 class="pp__title" id="pp-title">Choose a park</h2>
+          <button class="pp__link pp__more" type="button" data-pp="more">Community &amp; my parks</button>
+        </header>
+        <div class="pp__stage">
+          <div class="pp__map">
+            <img class="pp__panorama" src="assets/maps/park-panorama.webp" width="1672" height="941" loading="lazy" alt="">
+            <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
-          <div class="pp__big" id="pp-big">
-            <span class="pp__cnt" id="pp-cnt"></span>
-            <button class="pp__ar pp__ar--l" type="button" data-pp="prev" aria-label="Previous park">‹</button>
-            <button class="pp__ar pp__ar--r" type="button" data-pp="next" aria-label="Next park">›</button>
-            <div class="pp__info">
-              <span class="hm__eyebrow pp__eyebrow" id="pp-eyebrow"></span>
-              <h2 class="pp__name" id="pp-name"></h2>
-              <dl class="pp__facts" id="pp-facts"></dl>
-            </div>
-            <button class="pp__sel" type="button" data-pp="select">Select</button>
-          </div>
-          <div class="pp__strip" id="pp-strip"></div>
         </div>
-      </div>
+        <div class="pp__info">
+          <div class="pp__details" aria-live="polite">
+            <h3 class="pp__name" id="pp-name"></h3>
+            <p class="pp__style" id="pp-style"></p>
+          </div>
+          <button class="pp__sel" type="button" data-pp="ride" autofocus>Drop in <span aria-hidden="true">→</span></button>
+        </div>
+      </dialog>
 
       <p class="touch-note mono">
         <strong>Play on a computer.</strong>
@@ -951,6 +950,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208n"></script>
+  <script type="module" src="js/main.js?v=20261208p"></script>
 </body>
 </html>
