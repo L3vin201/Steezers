@@ -310,6 +310,10 @@ export class Menu {
       return;
     }
     if (this.inGame || this.busy || action === 'any') return;
+    if (parkPicker.isOpen) {
+      parkPicker.navigate(action);
+      return;
+    }
 
     if (action === 'back') {
       if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
@@ -519,14 +523,11 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        // Drop in: fährt direkt im gewählten Park los (Park wählt man über die Park-Karte)
-        this.startGame();
+      case 'park-pick':
+        parkPicker.open(el);
         break;
       case 'ride-mode':
         this._selectRideMode(el.dataset.mode);
-        break;
-      case 'park-pick':
-        parkPicker.open();
         break;
       case 'noop':
         break;
@@ -1410,13 +1411,13 @@ export class Menu {
     });
 
     this.root.addEventListener('pointerover', (e) => {
-      if (this.busy || this.introRunning || this.inGame) return;
+      if (this.busy || this.introRunning || this.inGame || parkPicker.restoringFocus) return;
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement !== el) this._focus(el);
     });
     // Maus verlässt den Knopf: Fokus (und damit der weisse Rand) wieder weg
     this.root.addEventListener('pointerout', (e) => {
-      if (e.pointerType !== 'mouse') return;
+      if (e.pointerType !== 'mouse' || parkPicker.restoringFocus) return;
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement === el && !el.contains(e.relatedTarget)) el.blur();
     });
