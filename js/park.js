@@ -605,7 +605,7 @@ export function snowBumpTexture() {
  * Kordsamt-Rillen der Pistenmaschine und ein leichtes Glitzern.
  * Rillen/Glitzern entstehen im Shader aus der Weltposition.
  */
-export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true } = {}) {
+export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = true, parkContrast = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: corduroy || shaped ? 0.5 : 0.62,   // gepresster Schnee glänzt in der Sonne, nicht nass
@@ -615,7 +615,10 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
     bumpScale: 0.9,
   });
   // Eigener Cache-Schlüssel: mit/ohne Kordsamt sind verschiedene Shader
-  mat.customProgramCacheKey = () => (corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain');
+  const materialKey = corduroy ? 'snow-corduroy' : shaped ? (ridges ? 'snow-shaped' : 'snow-shaped-flat') : 'snow-plain';
+  mat.customProgramCacheKey = () => parkContrast ? materialKey + '-park' : materialKey;
+  const painted = shaped && parkContrast;
+  if (painted) mat.defaultAttributeValues = { parkCue: [0, 0, 0] };
   // Rillen-Relief: auf der präparierten Piste und – genau gleich – auf
   // gebautem Schnee (Kicker, Hügel, Rampen), sofern die Line Rillen hat
   const cord = corduroy || (shaped && ridges);
@@ -623,8 +626,14 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorld;\nattribute float pisteMask;\nattribute float pisteU;\nvarying float vPiste;\nvarying float vPisteU;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPiste = pisteMask;\nvPisteU = pisteU;');
+    if (painted) {
+      shader.vertexShader = 'attribute vec3 parkCue;\nvarying vec3 vParkCue;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nvParkCue = parkCue;',
+      );
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+        ${painted ? 'varying vec3 vParkCue;' : ''}
         varying vec3 vSnowWorld;
         varying float vPiste;
         varying float vPisteU;
@@ -643,6 +652,11 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float laneV = fract(sin(lane * 91.7) * 4375.85);
           float lp = fract(vPisteU / 4.8);
           diffuseColor.rgb *= 1.0 - piste * (0.025 * laneV - 0.012);
+          ${parkContrast ? `
+          // Breite Pistenraupenbahnen bleiben auch hinter den feinen Rillen lesbar.
+          float overlap = 1.0 - smoothstep(0.01, 0.09, min(lp, 1.0 - lp));
+          diffuseColor.rgb *= 1.0 - piste * (0.10 * laneV + 0.06 * overlap);
+          ` : ''}
           ` : ''}
           ${shaped ? `
           // gebauter Schnee: feine Rillen der Pistenmaschine (längs der Fahrt),
@@ -656,9 +670,9 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           float h = snowHash(cell);
           float tw = snowHash(cell + floor(cameraPosition.xz * 0.7));
           float sparkle = step(0.9965, h) * step(0.5, tw);
-          diffuseColor.rgb += sparkle * 0.3;
+          diffuseColor.rgb += sparkle * ${parkContrast ? '0.11' : '0.3'};
         }`)
-      .replace('#include <normal_fragment_maps>', `${cord ? 'vec3 cordBase = normal;' : ''}
+      .replace('#include <normal_fragment_maps>', `${cord || painted ? 'vec3 cordBase = normal;' : ''}
         #include <normal_fragment_maps>
         ${cord ? `
         {
@@ -696,6 +710,26 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
+        ${painted ? `
+        {
+          vec3 worldUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float up = max(0.0, dot(cordBase, worldUp));
+          float wall = (1.0 - smoothstep(0.35, 0.9, up)) * step(0.5, vParkCue.z);
+          outgoingLight *= mix(vec3(1.0), vec3(0.62, 0.77, 0.92), wall);
+          float d = vParkCue.x;
+          float edge = abs(vParkCue.y);
+          float rw = clamp(fwidth(d) * 0.5, 0.09, 0.4);
+          float lip = (1.0 - smoothstep(0.31, 0.31 + rw, abs(d + 0.44))) * (1.0 - smoothstep(0.91, 0.98, edge));
+          float rampSides = (1.0 - smoothstep(0.022, 0.047, abs(edge - 0.92))) * smoothstep(-12.0, -3.0, d);
+          float landSides = (1.0 - smoothstep(0.038, 0.075, abs(edge - 0.79))) * smoothstep(-5.0, -2.0, d) * (1.0 - smoothstep(9.0, 22.0, d));
+          // Kurze Striche am Knuckle sind schon vor Beginn des Gefälles zu sehen.
+          float dash = 1.0 - smoothstep(0.24, 0.37, abs(fract(vParkCue.y * 4.0) - 0.5));
+          float crest = (1.0 - smoothstep(0.38, 0.38 + rw, abs(d + 1.35))) * dash * (1.0 - smoothstep(0.62, 0.76, edge));
+          float cue = vParkCue.z < 1.5 ? max(lip * 0.67, rampSides * 0.44) : max(landSides * 0.60, crest * 0.48);
+          cue *= step(0.5, vParkCue.z) * smoothstep(0.46, 0.75, up);
+          outgoingLight *= mix(vec3(1.0), vec3(0.39, 0.67, 0.77), cue);
+        }
+        ` : ''}
         #if NUM_DIR_LIGHTS > 0
         {
           // Glitzern in der Sonne: jeder Kristall (~4 cm) hat eine zufällige
@@ -1044,17 +1078,18 @@ function dyeMaterial() {
 function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
+  const parkContrast = LINE.id === 'skyridge';
   return {
     snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
-      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
+      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, parkContrast })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
-    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false })),   // featureRidges: false = Kicker ohne Rillen
+    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast })),   // featureRidges: false = Kicker ohne Rillen
     // Kicker-Hügel: liegt fast genau auf dem Gelände (Physik), gewinnt aber
     // den Tiefentest dank Polygon-Offset (kein Flimmern, Spuren bleiben sichtbar)
     hill: (() => {
-      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false }));
+      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast }));
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -1;
@@ -1382,6 +1417,20 @@ function slideLine(a, b, kind, feature, catchRadius) {
   return { a: a.clone(), b: b.clone(), dir, len, kind, feature, catchRadius };
 }
 
+// Die Markierung folgt dem vorhandenen Mesh, auch auf der gekrümmten Rampe.
+function setKickerCue(geometry, f, widthAt, reference, section, xOffset = f.x) {
+  if (LINE.id !== 'skyridge') return;
+  const p = geometry.attributes.position;
+  const cue = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const d = -p.getZ(i);
+    cue[i * 3] = d - reference;
+    cue[i * 3 + 1] = (p.getX(i) - centerX(d) - xOffset) / widthAt(d);
+    cue[i * 3 + 2] = section;
+  }
+  geometry.setAttribute('parkCue', new THREE.BufferAttribute(cue, 3));
+}
+
 function buildKicker(f, mats) {
   const group = new THREE.Group();
   if (KICKER_MOUND) {
@@ -1406,6 +1455,7 @@ function buildKicker(f, mats) {
     sideSlope: KICKER_FLANK,
     sharp: true,
   });
+  setKickerCue(geo, f, () => f.width / 2, f.lip, 1);
   const mesh = new THREE.Mesh(geo, mats.shaped);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -1421,7 +1471,7 @@ function buildKicker(f, mats) {
     while (end < f.lip + f.landing + 30 && kickerBuild(f, end) - baseHeight(end) > 0.06) end += 0.5;
     const strip = (start, width, xOff, prof, sharp) => {
       const L = end - start;
-      const m = new THREE.Mesh(rampGeometry({
+      const geometry = rampGeometry({
         dStart: start,
         length: L,
         width,
@@ -1435,7 +1485,9 @@ function buildKicker(f, mats) {
         colorFn: () => cSnow,
         sideSlope: sharp ? KICKER_FLANK : MOUND_SLOPE,
         sharp,
-      }), mats.shaped);
+      });
+      setKickerCue(geometry, f, (d) => width(d) / 2, f.lip + gap, 2, f.x + xOff);
+      const m = new THREE.Mesh(geometry, mats.shaped);
       m.castShadow = true;
       m.receiveShadow = true;
       m.userData.feature = f;
@@ -1720,6 +1772,7 @@ function kickerMound(f, mats, colliders) {
   g.computeVertexNormals();
   physicsNormals(g);
   g.computeBoundingSphere();
+  setKickerCue(g, f, () => K.rampHalf * sc * rampWide(f), f.lip, 1);
   const ramp = new THREE.Mesh(g, mats.shaped);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
@@ -1782,7 +1835,7 @@ function kickerMound(f, mats, colliders) {
   const d0 = f.lip - kickerRampLen(f);
   const dE = kickerLandEnd(f);
   const L = dE - d0;
-  const hill = new THREE.Mesh(rampGeometry({
+  const hillGeometry = rampGeometry({
     dStart: d0,
     length: L,
     width: (d) => kickerHillHalf(f, d) * 2,
@@ -1798,7 +1851,9 @@ function kickerMound(f, mats, colliders) {
     sideSlope: wallSlope(KICKER_HILL_SLOPE),
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
     crisp: LINE.crisp,
-  }), mats.hill);
+  });
+  setKickerCue(hillGeometry, f, (d) => kickerHillHalf(f, d), kickerTableEnd(f), 2, f.hillX ?? f.x);
+  const hill = new THREE.Mesh(hillGeometry, mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
   group.add(hill);
@@ -2732,13 +2787,14 @@ function rangeChunks(geo, rowsPer = 56) {
  * Entfernung in der Nebelfarbe der Stimmung. foot: unten in den Hang davor
  * überblenden (Querkette am Talende).
  */
-export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null, hazeK = 0.00024 } = {}) {
+export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null, hazeK = 0.00024, basinMist = 0 } = {}) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false });
   const uniforms = {
     uRock: { value: new THREE.Color(rock) },
     uSnow: { value: new THREE.Color(0xf2f5f9) },
     uHaze: { value: (haze || HAZE).clone() },
     uHazeK: { value: hazeK },
+    uBasinMist: { value: basinMist },
     uFoot: { value: veilColor() },
     uFootAmt: { value: foot },
   };
@@ -2751,7 +2807,7 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null, hazeK
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvMN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uRock; uniform vec3 uSnow; uniform vec3 uHaze; uniform float uHazeK;
+        uniform vec3 uRock; uniform vec3 uSnow; uniform vec3 uHaze; uniform float uHazeK; uniform float uBasinMist;
         uniform vec3 uFoot; uniform float uFootAmt;
         varying float vAlt; varying vec3 vMW; varying vec3 vMN;
         float mhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -2800,7 +2856,9 @@ export function mountainMaterial({ rock = 0x6c7179, foot = 0, haze = null, hazeK
         {
           float dist = length(vMW - cameraPosition);
           // Luftperspektive: je weiter weg, desto mehr verschwindet der Berg im Dunst
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-dist * uHazeK));
+          float air = 1.0 - exp(-dist * uHazeK);
+          float basin = (1.0 - smoothstep(0.05, 0.56, vAlt)) * uBasinMist;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, mix(air, 1.0, basin));
           // Fuss der Querkette: nach dem Licht in den Hang davor überblenden
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uFoot, (1.0 - smoothstep(0.0, 0.22, vAlt)) * uFootAmt);
         }
@@ -3003,7 +3061,13 @@ function buildMountains() {
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
-    const mat = mountainMaterial({ rock: L.rock, hazeK: L.hazeK });
+    const ridgeAtmosphere = LINE.id === 'skyridge';
+    const mat = mountainMaterial({
+      rock: L.rock,
+      hazeK: ridgeAtmosphere ? [0.00073, 0.00105, 0.00155][li] : L.hazeK,
+      haze: ridgeAtmosphere ? new THREE.Color([0x97afc4, 0xa7bfd3, 0xc5d6e5][li]) : null,
+      basinMist: ridgeAtmosphere ? 0.34 : 0,
+    });
     for (const side of [-1, 1]) {
       for (const g of rangeChunks(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)))) {
         group.add(new THREE.Mesh(g, mat));
