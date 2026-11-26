@@ -61,12 +61,12 @@ export function mouseRadPerPx(v) {
 
 /** Kamera-Abstand 0..1 → Meter hinter dem Fahrer */
 export function cameraDistanceMeters(v) {
-  return 3.2 + v * 4.0;   // Standard (0.5) = 5.2 m: weiter weg, man sieht den Park vor sich (Wunsch des Besitzers)
+  return 3.2 + v * (0.4 + 3.6 * v); // Standard (0.5) ≈ 4.3 m, voller Verstellbereich bleibt erhalten
 }
 
 /** Kamera-Winkel 0..1 → Höhe pro Meter Abstand (Neigung des Blicks auf den Fahrer) */
 export function cameraHeightPerMeter(v) {
-  return 0.12 + v * 0.32;   // Standard (0.5) ≈ 0.28: etwas höher, Blick den Hang hinunter auf den Park
+  return 0.08 + 0.36 * v * v; // Standard (0.5) = 0.17, steile Perspektive am oberen Ende
 }
 
 /** Anzeige: Winkel, unter dem die Kamera auf den Fahrer schaut */
