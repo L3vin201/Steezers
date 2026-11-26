@@ -16,9 +16,33 @@ async function read(url, headers) {
   return response.ok ? response.json() : null;
 }
 
+function originAllowed(env, origin) {
+  return Boolean(origin && env.ALLOWED_ORIGINS?.split(',').some((entry) => entry.trim() === origin));
+}
+
+// Public deployment check. It never reads rider data or returns configuration values.
+async function health(env, origin) {
+  const reply = (status, reason) => Response.json({ status, ...(reason ? { reason } : {}) }, {
+    status: status === 'ready' ? 200 : 503,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return reply('unavailable', 'supabase_configuration_missing');
+  if (typeof env.ROOMS?.idFromName !== 'function') return reply('unavailable', 'room_binding_missing');
+  if (origin && !originAllowed(env, origin)) return reply('unavailable', 'origin_not_allowed');
+  try {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: env.SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(4000),
+    });
+    if (response.ok) return reply('ready');
+    if (response.status === 401 || response.status === 403) return reply('unavailable', 'supabase_key_rejected');
+  } catch { /* Auth endpoint unavailable. */ }
+  return reply('unavailable', 'supabase_unreachable');
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') return health(env, url.searchParams.get('origin'));
     const [, kind, id, extra] = url.pathname.split('/');
     const isPublic = kind === 'park';
     if (extra !== undefined || !(isPublic ? parks.has(id) : kind === 'crew' && uuid.test(id))) {
@@ -28,7 +52,7 @@ export default {
       return new Response('WebSocket required', { status: 426 });
     }
     const origin = request.headers.get('Origin');
-    if (!origin || !env.ALLOWED_ORIGINS?.split(',').map((entry) => entry.trim()).includes(origin)) {
+    if (!originAllowed(env, origin)) {
       return new Response('Origin not allowed', { status: 403 });
     }
     const [version, token, third] = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map((entry) => entry.trim());
@@ -46,9 +70,19 @@ export default {
       ]);
       const name = profiles?.[0]?.username;
       if (typeof name !== 'string' || (!isPublic && !sessions?.length)) return new Response('Room unavailable', { status: 403 });
-      const verified = new Request(url.origin + '/' + kind + '/' + id, {
-        headers: { Upgrade: 'websocket', 'x-rider': user.id, 'x-name': encodeURIComponent(name.slice(0, 24)), 'x-host': sessions?.[0]?.host || '' },
+      const roomHeaders = new Headers({
+        Upgrade: 'websocket',
+        'Sec-WebSocket-Protocol': protocol,
+        'x-rider': user.id,
+        'x-name': encodeURIComponent(name.slice(0, 24)),
+        'x-host': sessions?.[0]?.host || '',
       });
+      for (const name of ['Connection', 'Sec-WebSocket-Key', 'Sec-WebSocket-Version']) {
+        const value = request.headers.get(name);
+        if (value) roomHeaders.set(name, value);
+      }
+      // Preserve the upgrade request for the room and keep the rider's token at the Worker.
+      const verified = new Request(request, { headers: roomHeaders });
       const room = (name) => env.ROOMS.get(env.ROOMS.idFromName(name));
       if (!isPublic) return room(`crew:${id}`).fetch(verified);
       for (let shard = 0; shard < publicRooms; shard++) {
