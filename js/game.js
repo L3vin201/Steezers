@@ -555,8 +555,7 @@ export class Game {
         break;
       case 'railOn':
         audio.hit(e.kind);
-        this.chase.shake(0.18);   // spürbares Einrasten
-        this.chase.dip(0.06);
+        this.chase.dip(Math.min(0.18, 0.035 + e.impact * 0.018));
         break;
       case 'railOff':
         audio.railOff(e.kind);
