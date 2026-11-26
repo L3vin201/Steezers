@@ -49,7 +49,7 @@ function valueNoise(seed) {
 
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
-const START_SLOPE = 0.04;  // kurzes, fast flaches Startstück
+const START_SLOPE = 0.075; // fast flacher Start, fällt genug zum Anrollen
 const RUN_IN = 64;         // freier Anlauf vor den ersten Auffahrten
 const FINISH = 720;
 // Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
@@ -59,11 +59,11 @@ const FINISH = 720;
 const BALL = { lip: 48 + RUN_IN, at: 15, r: 4.5, below: 1.5 };
 const END = FINISH + 60;
 // Platz für längere Rampen, Landungen und Tempoaufbau zwischen den Kickern.
-const JUMPS = [264, 426, 588];
+const JUMPS = [252, 420, 588];
 const JUMP_SIZE = { height: 7, length: 18, width: 18, landing: 96, landingWiden: 1 };
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, START_SLOPE], [12, START_SLOPE], [29, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
+const SLOPES = [[0, START_SLOPE], [5, START_SLOPE], [22, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
   [JUMPS[0], 0.36], [FINISH - 30, 0.36], [FINISH, 0.08]];
 
 // Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].

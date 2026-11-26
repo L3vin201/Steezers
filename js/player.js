@@ -3681,12 +3681,12 @@ export class Player {
     this._poseFlip = 0;
     this._poseLandPrep = 0;
     this._airBrakeK = 1;
-    // Dieselbe Rampen-Erkennung für Kamerarahmen und Luftbremse.
+    // Kamerarahmen für jede Schanze; Flugkorrektur nur bei gebauter Landung.
     const cx = this.park.centerX(this.d);
     const onKicker = (f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
-    this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
-    this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
+    this._kickF = LINE.features.find((f) => !f.hip && !f.noHill && onKicker(f)) || null;
+    this.kickerJump = !!this._kickF || LINE.features.some(onKicker);
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
@@ -4011,11 +4011,11 @@ export class Player {
     this.vel.multiplyScalar(1 - Math.min(0.2, impact * 0.012));
     // Schief gelandet: die Ski rutschen quer, bis sie gerade sind – kostet Tempo
     this._landSkid = this._landingTurn ? Math.abs(this.visYaw) / T.landSpinMax : 0;
-    if (offYaw > T.landYaw * 0.5) {
-      const sk = Math.sin(Math.min(offYaw, Math.PI / 2));
-      this.vel.multiplyScalar(1 - 0.3 * sk * sk);
-      this._landSkid = Math.max(this._landSkid, 0.15 + offYaw * 0.45);
-    }
+    const skidStart = T.landYaw * 0.5;
+    const skidBlend = THREE.MathUtils.smoothstep(offYaw, skidStart, T.landYaw * 1.5);
+    const sideways = Math.sin(Math.min(offYaw, Math.PI / 2));
+    this.vel.multiplyScalar(1 - 0.3 * sideways * sideways * skidBlend);
+    this._landSkid = Math.max(this._landSkid, (0.15 + offYaw * 0.45) * skidBlend);
     this.normal.copy(n);
     this.state = 'ground';
     this._noRail = null;
