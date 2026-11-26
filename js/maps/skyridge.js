@@ -52,29 +52,31 @@ const FIRST_ROW = 90;
 const SECOND_ROW = 145;
 const FINISH = 720;
 const END = FINISH + 60;
+const PAD_HEIGHT = 0.9;
 const PAD_APPROACH = 26;
 const PAD_RUNOUT = 13;
 
 // Höhen der Obstacles über dem jeweiligen Schnee-Deck.
 const JIBS = [
-  rail('r1', '01', 'Flat Rail', FIRST_ROW, 13, -14, { height: 0.46, padH: 1.45 }),
-  box('b1', '02', 'Wide Box', FIRST_ROW, 11, 0, { height: 0.28, width: 1.55, padH: 1.05 }),
-  tube('t1', '03', 'Flat Tube', FIRST_ROW, 13, 14, { height: 0.49, radius: 0.25, padH: 1.3 }),
+  rail('r1', '01', 'Flat Rail', FIRST_ROW, 13, -14, { height: 0.46 }),
+  box('b1', '02', 'Wide Box', FIRST_ROW, 11, 0, { height: 0.28, width: 1.55 }),
+  tube('t1', '03', 'Flat Tube', FIRST_ROW, 13, 14, { height: 0.49, radius: 0.25 }),
   rail('r2', '04', 'Kink Rail', SECOND_ROW, 17, -14, {
-    height: 0.59, padH: 1.65,
+    height: 0.59,
     profile: KINK_DOWN.map(([t, h]) => [t, 0.25 + h * 0.34]),
   }),
-  box('b2', '05', 'Down Box', SECOND_ROW, 16, 0, { height: 0.5, drop: 0.22, width: 1.25, padH: 1.12 }),
+  box('b2', '05', 'Down Box', SECOND_ROW, 16, 0, { height: 0.5, drop: 0.22, width: 1.25 }),
   tube('t2', '06', 'A-Frame Tube', SECOND_ROW, 16, 14, {
-    height: 0.42, radius: 0.26, padH: 1.47,
+    height: 0.42, radius: 0.26,
     profile: A_FRAME.map(([t, h]) => [t, 0.24 + h * 0.36]),
   }),
 ].map((f) => ({
   ...f,
   onDeck: true,
+  padH: PAD_HEIGHT,
   padLift: 0,
-  height: f.height + f.padH,
-  ...(f.profile && { profile: f.profile.map(([t, h]) => [t, h + f.padH]) }),
+  height: f.height + PAD_HEIGHT,
+  ...(f.profile && { profile: f.profile.map(([t, h]) => [t, h + PAD_HEIGHT]) }),
 }));
 
 const JUMPS = [
@@ -92,12 +94,9 @@ function padHeight(f, u, d) {
   if (d <= f.start - PAD_APPROACH || d >= end + PAD_RUNOUT) return 0;
   const rise = smooth(f.start - PAD_APPROACH, f.start - 2, d);
   const fall = 1 - smooth(end, end + PAD_RUNOUT, d);
-  // Breite Mündung mit flachen Schultern. Die äusseren Auffahrten
-  // fächern zum Feature auf und laufen danach wieder ins Gelände aus.
-  const center = f.x * (0.82 + rise * 0.18);
-  const half = (f.type === 'box' ? 4.2 : 3.6) + 1.1 * (1 - rise * fall);
-  const flank = 1 - smooth(half - 2.15, half, Math.abs(u - center));
-  return f.padH * rise * fall * flank;
+  const half = 5 - 1.1 * rise;
+  const flank = 1 - smooth(half - 1.9, half, Math.abs(u - f.x));
+  return PAD_HEIGHT * rise * fall * flank;
 }
 
 // ---- Gelände ---------------------------------------------------------------
@@ -175,8 +174,34 @@ function cloudTexture() {
   return tex;
 }
 
-function buildDecor({ heightAt, centerX }) {
+function buildDecor({ heightAt, centerX, mats }) {
   const group = new THREE.Group();
+  // Dünne blaue Linien im Schnee zeigen jede Auffahrt schon von weitem.
+  const positions = [], colors = [];
+  const dye = new THREE.Color(0x377cae);
+  for (const f of JIBS) {
+    for (const side of [-1, 1]) {
+      const point = (i, edge) => {
+        const d = f.start - 24 + i;
+        const x = centerX(d) + f.x + side * (2.5 - i * 0.045) + edge * 0.11;
+        return [x, heightAt(x, d) + 0.025, -d];
+      };
+      for (let i = 0; i < 18; i++) {
+        const a = point(i, -1), b = point(i, 1);
+        const c = point(i + 1, 1), d = point(i + 1, -1);
+        positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let j = 0; j < 6; j++) colors.push(dye.r, dye.g, dye.b);
+      }
+    }
+  }
+  const guides = new THREE.BufferGeometry();
+  guides.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  guides.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  guides.computeVertexNormals();
+  const guideMesh = new THREE.Mesh(guides, mats.dye);
+  guideMesh.receiveShadow = true;
+  group.add(guideMesh);
+
   // Wolkenmeer unter dem Grat (flach, weit)
   const y = heightAt(centerX(FINISH), FINISH) - 70;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({
