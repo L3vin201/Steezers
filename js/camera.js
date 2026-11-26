@@ -93,40 +93,29 @@ export class MenuCamera {
 
 // ==========================================================================
 // Verfolgerkamera
-// Folgt der Fahrtrichtung (nicht der Körperdrehung), damit Spins sichtbar
-// bleiben. In der Luft zoomt sie etwas heraus, bei Tempo wird das FOV weiter.
+// Richtet den Blick entlang der Fahrt aus. Die Pose des Fahrers kann sich
+// davon unabhängig drehen, etwa bei Spins und beim Switch-Fahren.
 // ==========================================================================
 
-const FOV_BASE = 56;     // Kamera ist weiter weg: etwas enger, Fahrer nicht zu klein
-const FOV_FAST = 16;     // zusätzliche Grad bei Höchsttempo (Tempogefühl statt mehr Abstand)
-const FOV_AIR = 9;       // in der Luft etwas weitwinkliger (sieht cooler aus, mehr Landung im Bild)
+const FOV_BASE = 48;
+const FOV_FAST = 8;
+const SIDE = -0.36;
+const CLEARANCE = 0.65;
+const LANDING_RETURN = 11;
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
-const _UP = new THREE.Vector3(0, 1, 0);
-const SIDE = -0.4;       // Kamera so weit links neben der Mitte (m): Fahrer leicht rechts, freie Sicht nach vorne (immer gleich)
+const UP = new THREE.Vector3(0, 1, 0);
 
 export class ChaseCamera {
   constructor(park) {
     this.park = park;
-    this.pos = new THREE.Vector3();
-    this.look = new THREE.Vector3();
     this.dir = new THREE.Vector3(0, 0, -1);
     this.focus = new THREE.Vector3();
-    this.fov = FOV_BASE;
-    this.airBlend = 0;
-    this.kickerBlend = 0;
-    this._desired = new THREE.Vector3();
-    this._lookTarget = new THREE.Vector3();
-    this._tmp = new THREE.Vector3();
-    this._needsSnap = true;
-    this.shakeAmt = 0;
-    this.dipY = 0;       // Federweg nach der Landung
-    this.dipVel = 0;
-    // Umschauen (rechte Maustaste / rechter Stick): Drehung um den Fahrer.
-    // Losgelassen gleitet die Kamera weich zurück hinter den Fahrer.
-    this.orbitYaw = 0;
-    this.orbitPitch = 0;
+    this._motion = new THREE.Vector3();
+    this._orbitDir = new THREE.Vector3();
+    this._target = new THREE.Vector3();
     this.orbiting = false;
+    this.snap();
   }
 
   /** Umschauen: dx/dy in Radiant (Maus: Pixel × Empfindlichkeit) */
@@ -137,7 +126,7 @@ export class ChaseCamera {
 
   /** Kamera federt bei der Landung kurz nach unten (Meter) */
   dip(amount) {
-    this.dipVel = Math.min(this.dipVel - amount * 3, 0);
+    this.dipVel = Math.max(this.dipVel - amount * 3, -2.8);
   }
 
   /** Kurzes Wackeln (Landung, Sturz). amount ~0..1 */
@@ -150,148 +139,142 @@ export class ChaseCamera {
     this._needsSnap = true;
     this.airBlend = 0;
     this.kickerBlend = 0;
-    this._airK = 0;
-    this._lift = 0;
+    this.lift = 0;
+    this.roll = 0;
     this.dipY = 0;
     this.dipVel = 0;
     this.shakeAmt = 0;
     this.orbitYaw = 0;
     this.orbitPitch = 0;
+    this._time = 0;
+  }
+
+  _travelPitch(player, speed) {
+    if (player.state === 'air') {
+      return Math.atan2(player.vel.y, Math.max(5, speed)) * 0.4;
+    }
+    if (player.state === 'rail' && player.rail) {
+      const d = player.rail.dir;
+      return Math.atan2(d.y, Math.hypot(d.x, d.z)) * 0.55;
+    }
+
+    // Kurz vor dem Fahrer und weiter vorne messen. So dominiert weder eine
+    // einzelne Bodenwelle noch die steile Kante der Schanze den Horizont.
+    const { x, z } = player.pos;
+    const { x: dx, z: dz } = this.dir;
+    const far = 12 + Math.min(speed * 0.25, 8);
+    const backY = this.park.heightAt(x - dx * 2, -z + dz * 2);
+    const nearY = this.park.heightAt(x + dx * 4, -z - dz * 4);
+    const farY = this.park.heightAt(x + dx * far, -z - dz * far);
+    const nearGrade = (nearY - backY) / 6;
+    const farGrade = (farY - nearY) / (far - 4);
+    return Math.atan(nearGrade * 0.6 + farGrade * 0.4) * 0.62;
   }
 
   update(dt, camera, player, distSetting, angleSetting = 0.5) {
     const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
-    this.airBlend = damp(this.airBlend, air ? 1 : 0, air ? 2.5 : 4, dt);
     const kicker = air && player.kickerJump;
-    this.kickerBlend = damp(this.kickerBlend, kicker ? 1 : 0, kicker ? 3.4 : 3, dt);
+    const snap = this._needsSnap;
+    const airborne = air ? THREE.MathUtils.smoothstep(player.airTime, 0.06, 0.48) : 0;
+    this.airBlend = damp(this.airBlend, airborne, air ? 4.5 : 3.2, dt);
+    this.kickerBlend = damp(this.kickerBlend, kicker ? 1 : 0, kicker ? 3.8 : 3.0, dt);
 
-    // Fahrtrichtung horizontal; bei Stillstand das Heading
-    const v = this._tmp.set(player.vel.x, 0, player.vel.z);
-    if (v.lengthSq() > 1) v.normalize();
-    else v.set(-Math.sin(player.heading), 0, -Math.cos(player.heading));
-    if (this._needsSnap) this.dir.copy(v);
-    else if (player.state !== 'crash') this.dir.lerp(v, 1 - Math.exp(-dt * 3.5)).normalize();
+    const motion = this._motion.set(player.vel.x, 0, player.vel.z);
+    const travelSpeed = motion.length();
+    if (travelSpeed > 0.8) motion.multiplyScalar(1 / travelSpeed);
+    else motion.set(-Math.sin(player.heading), 0, -Math.cos(player.heading));
+    if (snap) this.dir.copy(motion);
+    else if (player.state !== 'crash' && travelSpeed > 0.8) {
+      // Wrap in yaw so even a sharp reversal cannot collapse the direction.
+      const cross = this.dir.z * motion.x - this.dir.x * motion.z;
+      const turn = Math.atan2(cross, this.dir.dot(motion));
+      this.dir.applyAxisAngle(UP, turn * (1 - Math.exp(-dt * (air ? 2.2 : 3.5))));
+    }
 
-    // Abstand fix (wächst nicht mit dem Tempo), in der Luft etwas weiter weg
-    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.3 + this.kickerBlend * 0.16);
-    let height = 1.0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.3 + this.kickerBlend * 0.12;
-
-    // Umschauen loslassen → zurück in die Standardansicht (weich, ~0.4 s)
     if (!this.orbiting) {
-      const back = 1 - Math.exp(-dt * 6);
-      this.orbitYaw -= this.orbitYaw * back;
-      this.orbitPitch -= this.orbitPitch * back;
-      if (Math.abs(this.orbitYaw) < 1e-3) this.orbitYaw = 0;
-      if (Math.abs(this.orbitPitch) < 1e-3) this.orbitPitch = 0;
+      this.orbitYaw = damp(this.orbitYaw, 0, 6, dt);
+      this.orbitPitch = damp(this.orbitPitch, 0, 6, dt);
     }
-    const orb = Math.min(1, (Math.abs(this.orbitYaw) + Math.abs(this.orbitPitch)) * 3);
-    const camDir = this._orbDir || (this._orbDir = new THREE.Vector3());
-    camDir.copy(this.dir);
-    if (orb > 0) {
-      camDir.applyAxisAngle(_UP, this.orbitYaw);
-      // Neigung: Kamera auf einer Kugel um den Fahrer (Hüfthöhe)
-      const pitch = this.orbitPitch;
-      height = height * (1 - orb) + (1.0 + Math.sin(pitch) * dist) * orb;
-      dist *= 1 - orb + Math.cos(pitch) * orb;
+    const orbit = Math.min(1, Math.hypot(this.orbitYaw, this.orbitPitch) * 3);
+    const camDir = this._orbitDir.copy(this.dir).applyAxisAngle(UP, this.orbitYaw);
+
+    // Nah und tief auf der Piste, in langen Sprüngen progressiv mehr Raum.
+    let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.24 + this.kickerBlend * 0.17);
+    let height = 1.10 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.24;
+    height = THREE.MathUtils.lerp(height, 1.02 + Math.sin(this.orbitPitch) * dist, orbit);
+    dist *= THREE.MathUtils.lerp(1, Math.cos(this.orbitPitch), orbit);
+
+    // Vertikaler Anker mit Geschwindigkeitsvorsteuerung. Der begrenzte
+    // Nachlauf hält Fahrer und Ski auch am Übergang in die Landung im Bild.
+    const rise = THREE.MathUtils.clamp(player.vel.y, -32, 32);
+    if (snap) this.anchorY = player.pos.y;
+    else {
+      this.anchorY = damp(this.anchorY + rise * dt, player.pos.y, air ? 8 : 10, dt);
+      const lag = 0.22 + this.airBlend * 0.12;
+      this.anchorY = THREE.MathUtils.clamp(this.anchorY, player.pos.y - lag, player.pos.y + lag);
     }
 
-    // Der Anker folgt der Flugbahn direkt. Ein kurzer Ausgleich lässt die
-    // Kamera den Höhenimpuls am Absprung aufnehmen, bevor sie wieder folgt.
-    const rise = player.state === 'crash' ? 0 : THREE.MathUtils.clamp(player.vel.y, -30, 30);
-    if (this._needsSnap || this._refY === undefined) {
-      this._refY = player.pos.y;
-      this._takeoffRise = 0;
-    } else {
-      if (air && !this._wasAir) this._takeoffRise = Math.max(0, rise - this._lastRise);
-      this._refY = damp(this._refY + rise * dt, player.pos.y, air ? 3 : 6, dt);
-    }
-    this._lastRise = rise;
-    this._wasAir = air;
-    const takeoffOffset = air ? this._takeoffRise * player.airTime * Math.exp(-16 * player.airTime) : 0;
-    const anchorY = this._refY - takeoffOffset;
-
-    // Neigung der ganzen Kamera (Gefälle bzw. Flugbahn), geglättet. Kamera und
-    // Blickpunkt drehen zusammen um den Fahrer → er bleibt an derselben
-    // Stelle im Bild, man schaut aber den Hang hinunter.
-    let tilt = 0;
-    if (player.state === 'air') {
-      const hv = Math.max(4, Math.hypot(player.vel.x, player.vel.z));
-      tilt = Math.atan(player.vel.y / hv) * 0.45;
-    } else if (player.state === 'rail' && player.rail) {
-      // auf der Rail: Gefälle der Rail (nicht des Hangs darunter) – sonst knickt
-      // die Kamera beim Einrasten und am Ende
-      const d = player.rail.dir;
-      tilt = Math.atan2(d.y, Math.max(0.2, Math.hypot(d.x, d.z))) * 0.7;
-    } else {
-      const ax = player.pos.x + this.dir.x * 4, az = player.pos.z + this.dir.z * 4;
-      const bx = player.pos.x - this.dir.x * 2, bz = player.pos.z - this.dir.z * 2;
-      tilt = Math.atan((this.park.heightAt(ax, -az) - this.park.heightAt(bx, -bz)) / 6) * 0.7;
-    }
-    tilt = THREE.MathUtils.clamp(tilt, -0.45, 0.2) * (1 - orb);
-    this.tilt = this._needsSnap ? tilt : damp(this.tilt ?? tilt, tilt, 2.2, dt);
-    const cT = Math.cos(this.tilt), sT = Math.sin(this.tilt);
-
-    // Seitlicher Versatz: immer gleich (Fahrer bleibt an seiner Stelle im Bild)
-    const side = SIDE * (1 - orb);
-    const sideX = -this.dir.z * side;   // SIDE > 0: rechts der Fahrtrichtung, < 0: links
+    const pitchGoal = THREE.MathUtils.clamp(this._travelPitch(player, travelSpeed), -0.34, 0.075);
+    this.pitch = snap ? pitchGoal : damp(this.pitch, pitchGoal, 3, dt);
+    const pitch = this.pitch * (1 - orbit);
+    const c = Math.cos(pitch), s = Math.sin(pitch);
+    const side = SIDE * (1 - orbit);
+    const sideX = -this.dir.z * side;
     const sideZ = this.dir.x * side;
+    const back = -dist * c - height * s;
+    const up = -dist * s + height * c;
+    camera.position.set(
+      player.pos.x + camDir.x * back + sideX,
+      this.anchorY + up,
+      player.pos.z + camDir.z * back + sideZ,
+    );
 
-    // Kamera: hinter und über dem Fahrer, mit der Neigung gedreht
-    const back = -dist * cT - height * sT;   // entlang der Fahrtrichtung (negativ = hinten)
-    const up = -dist * sT + height * cT;
-    this._desired.set(player.pos.x + camDir.x * back + sideX, anchorY + up, player.pos.z + camDir.z * back + sideZ);
-    // Nie unter den Schnee (weich ausweichen)
-    const ground = this.park.heightAt(this._desired.x, -this._desired.z) + 0.7;
-    this._lift = damp(this._lift || 0, Math.max(0, ground - this._desired.y), 8, dt);
-    this._desired.y += this._lift;
+    // Der Zielpunkt liegt ungefähr auf Brusthöhe. Damit bleibt unten Platz
+    // für die Ski und oben Platz für die Strecke. In der Luft rückt er zur Mitte.
+    const aimHeight = THREE.MathUtils.lerp(1.32 - this.airBlend * 0.30, 1.02, orbit);
+    this._target.set(
+      player.pos.x - this.dir.x * aimHeight * s + sideX * 0.48,
+      this.anchorY + aimHeight * c,
+      player.pos.z - this.dir.z * aimHeight * s + sideZ * 0.48,
+    );
 
-    // Blickpunkt: fest vor dem Fahrer (gleiche Neigung) → Fahrer etwa mittig
-    const ahead = 6 * (1 - orb);
-    const lookY = 0.45 + (0.5 - angleSetting) * 0.5;
-    const lf = ahead * cT - lookY * sT;
-    const lu = ahead * sT + lookY * cT;
-    this._lookTarget.set(player.pos.x + this.dir.x * lf + sideX, anchorY + lu * (1 - orb) + 0.9 * orb, player.pos.z + this.dir.z * lf + sideZ);
+    const floor = this.park.heightAt(camera.position.x, -camera.position.z) + CLEARANCE;
+    const lift = Math.max(0, floor - camera.position.y);
+    this.lift = snap ? lift : damp(this.lift, lift, lift > this.lift ? 18 : 7, dt);
 
-    // Kamera sitzt direkt auf dem Ziel (alles oben ist schon geglättet)
-    this.pos.copy(this._desired);
-    this.look.copy(this._lookTarget);
-    if (this.pos.y < ground - 0.3) this.pos.y = ground - 0.3;
-    this._needsSnap = false;
+    // Kritisch gedämpfte Feder: ein kurzer Impuls ohne Nachschwingen.
+    const push = (this.dipVel + LANDING_RETURN * this.dipY) * dt;
+    const decay = Math.exp(-LANDING_RETURN * dt);
+    this.dipY = (this.dipY + push) * decay;
+    this.dipVel = (this.dipVel - LANDING_RETURN * push) * decay;
+    camera.position.y += this.lift + this.dipY;
 
-    // Feder für den Landungs-Dip (gedämpfte Schwingung zurück auf 0)
-    this.dipVel += (-this.dipY * 60 - this.dipVel * 11) * dt;
-    this.dipY += this.dipVel * dt;
-
-    camera.position.copy(this.pos);
-    camera.position.y += this.dipY;
-    camera.lookAt(this.look);
-    // Kurvenlage: Kamera legt sich leicht mit in die Kurve (wie eine Drohne)
-    const rollGoal = player.state === 'ground' && !this.orbiting ? THREE.MathUtils.clamp(player.lean || 0, -0.7, 0.7) * 0.05 : 0;
-    this.roll = damp(this.roll || 0, rollGoal, 3, dt);
-    if (Math.abs(this.roll) > 1e-4) camera.rotateZ(this.roll);
-    this._t = (this._t || 0) + dt;
+    const rollGoal = player.state === 'ground' ? THREE.MathUtils.clamp(player.lean || 0, -0.7, 0.7) * 0.025 * (1 - orbit) : 0;
+    this.roll = damp(this.roll, rollGoal, 4, dt);
+    this._time += dt;
     if (this.shakeAmt > 0.001) {
-      // weiches Wackeln (Rauschen statt Zufall pro Bild: kein Flimmern)
       const a = this.shakeAmt * this.shakeAmt;
-      const t = this._t;
-      const n = (f, p) => Math.sin(t * f + p) * 0.6 + Math.sin(t * f * 1.73 + p * 2.1) * 0.4;
-      camera.position.x += n(31, 0.3) * a * 0.12;
-      camera.position.y += n(37, 1.7) * a * 0.12;
-      camera.rotateZ(n(29, 2.9) * a * 0.015);
-      this.shakeAmt *= Math.exp(-dt * 7);
+      const t = this._time;
+      camera.position.y += (Math.sin(t * 31) * 0.65 + Math.sin(t * 49) * 0.35) * a * 0.09;
+      this.shakeAmt *= Math.exp(-dt * 8);
     }
 
-    // FOV steigt mit dem Tempo (früher einsetzend: Tempogefühl ohne mehr Abstand)
-    const fast = THREE.MathUtils.clamp((speed - 6) / 16, 0, 1);
-    // in der Luft (echter Sprung, nicht jeder Hüpfer) weich weiter aufziehen
-    this._airK = damp(this._airK || 0, air && player.airTime > 0.25 ? 1 : 0, air ? 2.2 : 4, dt);
-    this.fov = damp(this.fov, FOV_BASE + fast * FOV_FAST + this._airK * FOV_AIR, 3, dt);
+    // Schon vor der Mindesthöhe sanft abfangen, etwa nach einer Kante.
+    const blend = Math.max(0, 1 - Math.abs(camera.position.y - floor) / CLEARANCE);
+    camera.position.y = Math.max(camera.position.y, floor) + blend * blend * CLEARANCE * 0.25;
+    camera.lookAt(this._target);
+    camera.rotateZ(this.roll);
+
+    const fast = THREE.MathUtils.smoothstep(speed, 5, 26);
+    const fov = FOV_BASE + fast * FOV_FAST + this.airBlend * 5 + this.kickerBlend * 2;
+    this.fov = snap ? fov : damp(this.fov, fov, 3.5, dt);
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;
       camera.updateProjectionMatrix();
     }
 
+    this._needsSnap = false;
     this.focus.copy(player.pos);
   }
 }

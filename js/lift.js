@@ -154,7 +154,8 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // ziehen die Fahrer über den Schnee (statt Sessel in der Luft)
   const TBAR = LINE.liftType === 'tbar';
   const OFF = TBAR ? 1.3 : CABLE_OFF;
-  const accent = new THREE.Color(MOODS[LINE.mood].ui.a);
+  const ridge = LINE.id === 'skyridge';
+  const accent = new THREE.Color(ridge ? 0x259da6 : MOODS[LINE.mood].ui.a);
 
   // ------------------------------------------------------------------------
   // Trasse: Talstation am Rand des Zielplatzes, Bergstation direkt neben dem
@@ -277,7 +278,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // ------------------------------------------------------------------------
   // Masten: alle Masten zusammen in wenige Meshes (Stahl, Dunkel, Beton, Akzent)
   // ------------------------------------------------------------------------
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.4, metalness: 0.6 });
+  const steel = new THREE.MeshStandardMaterial({ color: ridge ? 0x758a9a : 0xc9ced4, roughness: 0.4, metalness: 0.6 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.5, metalness: 0.5 });
   const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 });
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb4b3ad, roughness: 0.95 });
@@ -296,7 +297,8 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
     const angle = q.kind === 'angle';
     // konischer Mast, Akzentring, Querträger, Kopf
     place(new THREE.CylinderGeometry(angle ? 0.3 : 0.22, angle ? 0.46 : 0.36, h, 14), 'steel', pos, yaw, 0, h / 2, 0);
-    place(new THREE.CylinderGeometry(0.39, 0.39, 0.14, 14), 'accent', pos, yaw, 0, 1.0, 0);
+    place(new THREE.CylinderGeometry(0.39, 0.39, ridge ? 0.38 : 0.14, 14), 'accent', pos, yaw, 0, 1.0, 0);
+    if (ridge) place(new THREE.BoxGeometry(OFF * 2 + 0.54, 0.12, 0.36), 'accent', pos, yaw, 0, h + 0.12, 0);
     place(new THREE.BoxGeometry(OFF * 2 + 0.5, 0.24, 0.3), 'steel', pos, yaw, 0, h, 0);
     place(new THREE.BoxGeometry(0.5, 0.42, 0.5), 'steel', pos, yaw, 0, h + 0.05, 0);
     // Rollenbatterien unter dem Seil

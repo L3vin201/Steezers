@@ -531,7 +531,7 @@ let lastRoot = null;
 function paintCurrent() { if (lastRoot) paint(lastRoot); }
 
 /** News-Seite zeichnen (beim Öffnen) */
-export function renderNews(feed) {
+export function renderNews(feed, view) {
   if (!feed) return;
   const root = feed.closest('.nw') || feed.parentElement;
   if (!root.querySelector('.nw__tabs')) {
@@ -543,7 +543,8 @@ export function renderNews(feed) {
     tabs.innerHTML = TABS.map(([k, label]) => `<button class="menu__item seg__btn" data-action="nw-tab" data-key="${k}" role="tab">${label}</button>`).join('');
     head.appendChild(tabs);
   }
-  if (!feed.dataset.view) paint(root);
+  if (view) current = view;
+  if (feed.dataset.view !== current) paint(root);
   else startReleaseTimer();
 }
 

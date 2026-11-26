@@ -24,7 +24,7 @@ function trackAlpha() {
     for (let x = 0; x < 64; x++) {
       const u = Math.abs(x / 63 - 0.5) * 2;
       const v = Math.abs(y / 63 - 0.5) * 2;
-      const a = (1 - u * u) * (1 - Math.pow(v, 6));
+      const a = (1 - u * u) ** 1.7 * (1 - Math.pow(v, 6));
       const i = (y * 64 + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(a * 255);
       img.data[i + 3] = 255;
@@ -65,10 +65,10 @@ export class SkiTracks {
     const mat = new THREE.MeshStandardMaterial({
       alphaMap: trackAlpha(),
       // gut sichtbar: kühles Blaugrau wie Schatten in einer Rille (Wunsch des Besitzers)
-      color: new THREE.Color(0x8fa5c0),
+      color: new THREE.Color(0x8196ae),
       roughness: 0.7,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.68,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -89,10 +89,11 @@ export class SkiTracks {
 
     this.index = 0;
     this.strips = null;      // letzter Punkt je Band: { p, r, w }
-    this.mode = '';
     this._fwd = new THREE.Vector3();
-    this._right = new THREE.Vector3();
-    this._p = new THREE.Vector3();
+    this._contact = [
+      { p: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(), w: 0 },
+      { p: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(), w: 0 },
+    ];
   }
 
   clear() {
@@ -103,77 +104,73 @@ export class SkiTracks {
     this.serAttr.clearUpdateRanges();
     this.serAttr.needsUpdate = true;
     this.serial = 0;
+    this.index = 0;
     this.strips = null;
   }
 
   /** Replay: nur Spuren bis zu dieser laufenden Nummer zeigen (Infinity = alle) */
   setCut(n) { this._cut.value = Number.isFinite(n) ? n : 1e9; }
 
+  _projectContact(player, contact, gear, width) {
+    const { p, n, r } = contact;
+    p.setFromMatrixPosition(gear.matrixWorld);
+    const ground = player.groundAt(p.x, p.z, p.y + 0.28, n);
+    // Ein angehobener Ski (z. B. beim Butter) zieht keine Spur.
+    if (p.y - ground > 0.46 || ground - p.y > 0.75) return false;
+    p.y = ground + 0.034;
+    r.crossVectors(this._fwd, n).normalize();
+    contact.w = width;
+    return true;
+  }
+
   update(player) {
     if (player.state !== 'ground' || player.speed < 0.8) {
       this.strips = null;
       return;
     }
-    const n = player.normal;
-    // Rutschen/Bremsen: eine breite Spur in Bewegungsrichtung; sonst zwei
-    // Rillen unter den Ski (quer zur Skirichtung versetzt)
-    const skid = Math.max(player.skid, player.braking);
-    const mode = skid > 0.45 ? 'skid' : 'carve';
-    const yaw = mode === 'skid' ? Math.atan2(-player.vel.x, -player.vel.z) : player.heading;
-    this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    this._right.crossVectors(this._fwd, n).normalize();
-    let points;
-    // Tiefschnee (Map ohne Kordsamt, z. B. Powder): breite, tiefe Spur
-    const deep = LINE.corduroy === false;
-    if (mode === 'skid') {
-      points = [{ off: 0, w: 1.3 * skid + (deep ? 0.6 : 0.3) }];
-    } else {
-      // Rillen genau unter den Ski: seitlicher Versatz aus der Figur
-      const legs = player.rig && player.rig.legs;
-      points = ['L', 'R'].map((k, i) => {
-        let off = i ? 0.13 : -0.13;
-        if (legs) {
-          this._p.setFromMatrixPosition(legs[k].ski.matrixWorld).sub(player.pos);
-          off = this._p.dot(this._right);
-        }
-        return { off, w: deep ? 0.3 : 0.16 };
-      });
-    }
 
-    if (!this.strips || mode !== this.mode) {
-      // neues Band beginnen (nach Sprung, Sturz oder Wechsel Rutschen/Carven)
-      this.mode = mode;
-      this.strips = points.map((q) => ({
-        p: player.pos.clone().addScaledVector(this._right, q.off).addScaledVector(n, 0.025),
-        r: this._right.clone(),
-        w: q.w,
-      }));
-      return;
-    }
-    // nur alle ~35 cm ein neues Stück
-    const step = this.strips[0].p.distanceTo(this._p.copy(player.pos).addScaledVector(this._right, points[0].off).addScaledVector(n, 0.025));
-    if (step < 0.35) return;
-    if (step > 3) { this.strips = null; return; } // Sprung/Teleport: keine Linie quer über den Hang
+    const rig = player.rig;
+    const board = rig.isBoard && rig.board?.visible;
+    const gear = board ? [rig.board] : [rig.legs.L.ski, rig.legs.R.ski];
+    const deep = LINE.corduroy === false;
+    const skid = THREE.MathUtils.clamp(Math.max(player.skid, player.braking), 0, 1);
+    const pressure = THREE.MathUtils.clamp(player.landSquash || 0, 0, 1);
+    const width = (board ? 0.29 : 0.13) + (deep ? 0.12 : 0) + skid * (board ? 0.48 : 0.24) + pressure * 0.11;
+    this._fwd.set(player.vel.x, 0, player.vel.z).normalize();
+    if (!this.strips || this.strips.length !== gear.length) this.strips = new Array(gear.length).fill(null);
 
     const arr = this.posAttr.array;
     const first = this.index;
-    points.forEach((q, k) => {
+    const previousSerial = this.serial;
+    gear.forEach((equipment, k) => {
+      const contact = this._contact[k];
+      if (equipment.userData.free || !this._projectContact(player, contact, equipment, width)) {
+        this.strips[k] = null;
+        return;
+      }
+      const { p, r, w } = contact;
       const st = this.strips[k];
-      const p = this._p.copy(player.pos).addScaledVector(this._right, q.off).addScaledVector(n, 0.025);
+      const distance = st ? st.p.distanceTo(p) : Infinity;
+      if (distance > 2.2) {
+        this.strips[k] = { p: p.clone(), r: r.clone(), w };
+        return;
+      }
+      if (distance < 0.21) return;
       const o = this.index * 12;
       const hw0 = st.w / 2;
-      const hw1 = q.w / 2;
+      const hw1 = w / 2;
       arr[o] = st.p.x - st.r.x * hw0; arr[o + 1] = st.p.y - st.r.y * hw0; arr[o + 2] = st.p.z - st.r.z * hw0;
       arr[o + 3] = st.p.x + st.r.x * hw0; arr[o + 4] = st.p.y + st.r.y * hw0; arr[o + 5] = st.p.z + st.r.z * hw0;
-      arr[o + 6] = p.x - this._right.x * hw1; arr[o + 7] = p.y - this._right.y * hw1; arr[o + 8] = p.z - this._right.z * hw1;
-      arr[o + 9] = p.x + this._right.x * hw1; arr[o + 10] = p.y + this._right.y * hw1; arr[o + 11] = p.z + this._right.z * hw1;
+      arr[o + 6] = p.x - r.x * hw1; arr[o + 7] = p.y - r.y * hw1; arr[o + 8] = p.z - r.z * hw1;
+      arr[o + 9] = p.x + r.x * hw1; arr[o + 10] = p.y + r.y * hw1; arr[o + 11] = p.z + r.z * hw1;
       this.serial++;
       this.serAttr.array.fill(this.serial, this.index * 4, this.index * 4 + 4);
       this.index = (this.index + 1) % this.max;
       st.p.copy(p);
-      st.r.copy(this._right);
-      st.w = q.w;
+      st.r.copy(r);
+      st.w = w;
     });
+    if (this.serial === previousSerial) return;
     // nur die neuen Vierecke hochladen (three leert die Liste nach dem Hochladen)
     if (this.index > first) {
       this.posAttr.addUpdateRange(first * 12, (this.index - first) * 12);

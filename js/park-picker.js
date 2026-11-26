@@ -1,4 +1,4 @@
-import { LINES, lineById } from './lines.js';
+import { LINES } from './lines.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 
@@ -141,9 +141,3 @@ class ParkPicker {
 }
 
 export const parkPicker = new ParkPicker();
-
-/** Park wird gewechselt: Home-Karte zeigt sein Bild */
-export function paintParkCard(line) {
-  const img = document.querySelector('.hm-park__img');
-  if (img) img.style.backgroundImage = `url('${parkImage(line || lineById())}')`;
-}

@@ -26,6 +26,7 @@ import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { initAdvent } from './advent.js';
 import { parkPicker } from './park-picker.js';
 import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
@@ -37,12 +38,9 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
-import { GATE, setupEarlyAccess } from './gate.js';
-import { RELEASE_AT } from './news.js';
-import { initAdvent } from './advent.js';
+import { GATE } from './gate.js';
 import { levelInfo, fmtXp } from './xp.js';
 
-initAdvent();
 import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
 
 const ui = document.getElementById('ui');
@@ -344,10 +342,8 @@ async function boot() {
     applyResolution();
   };
 
-  let canPlay = () => !GATE;
   const menu = new Menu(ui, {
     touchState,
-    canStartGame: () => canPlay(),
     onSelectLine: (id) => selectLine(id),
     onStartGame: (lineId) => {
       // Park beim ersten Drop in bauen (beim Seitenstart nur aufgeschoben)
@@ -594,7 +590,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.2, carry: true, turn: 0 });
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 4.8, carry: true, turn: 0.22 });
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
@@ -623,6 +619,8 @@ async function boot() {
     });
     keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
+    avatar.rim.color.setHex(0xa8dbff);
+    avatar.rim.intensity = 2.05;
     lockerAvatar.setMood(MOODS[LINE.mood]);
   } catch (err) {
     avatar = null;
@@ -955,7 +953,7 @@ async function boot() {
 
     let focus;
     let fade;
-    if (mode === 'game' && canPlay()) {
+    if (mode === 'game') {
       if (game.replay.active) {
         ghost.hide();
         if (!(vexport && vexport.active) || exportStep) game.replay.update(dt, camera);
@@ -1130,35 +1128,24 @@ async function boot() {
   initMusicUI();
   lodge.init(menu);
   parkPicker.init(menu);
-  canPlay = setupEarlyAccess(auth, ui);
-  const gateEl = document.getElementById('gate');
-  // Countdown zum Release auf der Hinweis-Seite (jede Sekunde, nur solange sie offen ist)
-  {
-    const clock = document.getElementById('gate-clock');
-    const at = Date.parse(RELEASE_AT);
-    const when = document.getElementById('gate-when');
-    if (when) {
-      const d = new Date(at);
-      when.textContent = `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} your time`;
-    }
-    const pad = (n) => String(n).padStart(2, '0');
-    const tick = () => {
-      if (!clock || !gateEl || gateEl.hidden) return;
-      const left = Math.max(0, at - Date.now());
-      const t = Math.floor(left / 1000);
-      const v = { d: Math.floor(t / 86400), h: Math.floor(t / 3600) % 24, m: Math.floor(t / 60) % 60, s: t % 60 };
-      for (const b of clock.querySelectorAll('b[data-k]')) {
-        const txt = pad(v[b.dataset.k]);
-        if (b.textContent !== txt) { b.textContent = txt; b.classList.remove('is-tick'); void b.offsetWidth; b.classList.add('is-tick'); }
-      }
-      clock.classList.toggle('is-out', left <= 0);
-    };
-    tick();
-    setInterval(tick, 1000);
+  if (GATE) {
+    auth.ready.then(() => {
+      const rider = auth.user?.id;
+      let leaving = false;
+      const checkSession = async () => {
+        if (leaving || (rider && auth.user?.id === rider)) return;
+        leaving = true;
+        ui.inert = true;
+        try { await fetch('/api/entry', { method: 'DELETE' }); } finally { location.replace('/'); }
+      };
+      auth.subscribe(checkSession);
+      checkSession();
+    });
   }
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();
+  initAdvent();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {

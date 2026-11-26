@@ -10,7 +10,7 @@ import { renderShop, shopAction, shopBuy } from './shop.js';
 import { renderBoards, boardsAction } from './boards-ui.js';
 import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
-import { parkPicker, paintParkCard } from './park-picker.js';
+import { parkPicker } from './park-picker.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -217,21 +217,13 @@ export class Menu {
   _renderLine() {
     const line = lineById(this.lineId);
     const mood = MOODS[line.mood];
-    const set = (sel, text) => { for (const el of this.root.querySelectorAll(sel)) el.textContent = text; };
-    // Stimmungsfarben für Karten, Karte und Ladebildschirm
+    // Stimmungsfarben für Menüs und Ladebildschirm
     const st = document.documentElement.style;
     st.setProperty('--mood-a', mood.ui.a);
     st.setProperty('--mood-b', mood.ui.b);
     st.setProperty('--mood-c', mood.ui.c);
     st.setProperty('--mood-ink', mood.ui.ink);
-    // Park-Karte auf Home: Bild des Parks
-    paintParkCard(line);
-
-    const numLabel = line.custom ? (line.author ? 'Community' : 'Your park') : `Park ${line.num}`;
-    set('#hub-park-name', line.name);
-    set('#hub-park-info', `${line.custom ? numLabel : line.style} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`);
-    set('.js-line-name', line.name);
-
+    for (const el of this.root.querySelectorAll('.js-line-name')) el.textContent = line.name;
   }
 
   /** Beim Verlassen der Karte: 3D-Szene auf die gewählte Line umbauen (hinter dem Wipe) */
@@ -294,7 +286,7 @@ export class Menu {
   _focusFirst(name) {
     const items = this._focusables(name);
     let target = items[0];
-    if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.card--ride');
+    if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.hm-drop');
     if (name === 'pause') target = this.screens.pause.querySelector('.qm__primary');
     if (name === 'parks') {
       const sc = this.screens.parks;
@@ -523,7 +515,6 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-      case 'park-pick':
         parkPicker.open(el);
         break;
       case 'ride-mode':
@@ -626,6 +617,9 @@ export class Menu {
       case 'rp-ride':
         // Replays: Park starten, der Ghost fährt mit
         if (el && el.dataset.id) { this.selectLine(el.dataset.id, true); this.startGame(); }
+        break;
+      case 'home-highlight':
+        this.open('news', { newsTab: el.dataset.newsTab });
         break;
       case 'boards':
       case 'replays':
@@ -791,14 +785,14 @@ export class Menu {
   // Screens wechseln
   // ------------------------------------------------------------------------
 
-  async open(name) {
+  async open(name, { newsTab } = {}) {
     if (name === 'account') { this.openAccount(); return; }
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._switch(() => {
       this.stack.push(name);
-      this._show(name);
+      this._show(name, { newsTab });
     });
   }
 
@@ -1297,7 +1291,7 @@ export class Menu {
     });
   }
 
-  _show(name) {
+  _show(name, { newsTab } = {}) {
     this.sideMenu.close();
     for (const [key, el] of Object.entries(this.screens)) {
       el.hidden = key !== name;
@@ -1306,7 +1300,7 @@ export class Menu {
     // Dock: aktiver Tab folgt dem Screen
     // Leiste oben: nur die eigenen Seiten markieren (Einstellungen, Builder … ohne Markierung)
     const tab = ['locker', 'account', 'party', 'news', 'shop', 'boards', 'replays'].includes(name) ? name : name === 'main' ? 'home' : '';
-    if (name === 'news') renderNews(el.querySelector('#nw-feed'));
+    if (name === 'news') renderNews(el.querySelector('#nw-feed'), newsTab);
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
     if (name === 'replays') renderReplays(el.querySelector('#rp-root'));

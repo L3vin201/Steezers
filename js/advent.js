@@ -13,6 +13,7 @@ export function daysUntilDec1(now = new Date()) {
 export function initAdvent() {
   const el = document.getElementById('advent');
   const out = document.getElementById('advent-count');
+  const fallback = document.getElementById('hm-feature-fallback');
   if (!el || !out) return;
   const update = () => {
     const now = new Date();
@@ -21,6 +22,7 @@ export function initAdvent() {
     // nur im Herbst/Advent zeigen (Oktober bis 24. Dezember)
     const show = (m >= 9 && m <= 10) || (m === 11 && now.getDate() <= 24);
     el.hidden = !show;
+    if (fallback) fallback.hidden = show;
     if (!show) return;
     out.textContent = adventLabel(d);
   };

@@ -1,5 +1,5 @@
 // ==========================================================================
-// home-cards.js – Karten links auf der Startseite (Wunsch des Besitzers)
+// home-cards.js – Eventkarten und Spielstatus auf der Startseite
 //
 // Weekly: Zeit bis zum Reset (Sonntag 20:00 Schweizer Zeit) und Gewinne.
 // Daily shop: Bild und Name des heutigen Top-Teils, Zeit bis zur neuen Auswahl.
@@ -67,7 +67,7 @@ export function initHomeCards() {
     paintCrew();
     if (riding && !party.isCrew) {
       const n = auth.ridingNow || 0;
-      riding.textContent = rideMode === 'public' ? 'Join a public room' : n > 0 ? `${num(n)} riding now` : 'Be the first to drop in';
+      riding.textContent = rideMode === 'public' ? 'Join a public room' : n > 0 ? `${num(n)} riding now` : '';
     }
   };
   // In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer eine Crew-Zeile
