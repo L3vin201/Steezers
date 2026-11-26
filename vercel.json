@@ -1,0 +1,13 @@
+{
+  "buildCommand": "node tools/vercel-static.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/entry.mjs": {
+      "includeFiles": "{index.html,onboarding.html}"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/entry" },
+    { "source": "/index.html", "destination": "/api/entry" }
+  ]
+}

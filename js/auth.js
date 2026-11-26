@@ -17,6 +17,9 @@ import { loadBest, storeBest } from './tricks.js';
 import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
 
+import { USERNAME_RE, friendly, nameAvailable, signInAccount, signUpAccount } from './account-form.js';
+export { USERNAME_RE };
+
 // Outfit-Änderung noch nicht beim Server angekommen (Wert = Benutzer-ID)
 // v2: der alte Merker wurde bis 19.11. auch beim Einloggen fälschlich gesetzt – ignorieren
 const OUTFIT_DIRTY = 'steezers.outfit.dirty.v2';
@@ -27,21 +30,6 @@ const PRESET_KEY = 'steezers.outfitPresets.v1';
 const safeRpc = async (client, fn, args) => {
   try { return await client.rpc(fn, args); } catch (err) { return { data: null, error: err }; }
 };
-
-export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
-
-// Fehlermeldungen von Supabase in kurze, verständliche Sätze übersetzen
-function friendly(err) {
-  const m = (err && (err.message || String(err))) || 'Something went wrong';
-  if (/invalid login credentials/i.test(m)) return 'Email or password is wrong.';
-  if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox.';
-  if (/already registered|already exists/i.test(m)) return 'There is already an account with this email.';
-  if (/password should be at least/i.test(m)) return 'Password needs at least 6 characters.';
-  if (/database error saving new user|duplicate key/i.test(m)) return 'That rider name is taken.';
-  if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.';
-  if (/failed to fetch|network/i.test(m)) return 'No connection to the server.';
-  return m;
-}
 
 /** Anonyme ID für Gäste im Online-Kanal (pro Tab, kein Name, keine Datenbank) */
 function guestId() {
@@ -826,44 +814,15 @@ class Auth {
 
   /** Ist der Name noch frei? (null = unbekannt, z. B. offline) */
   async nameAvailable(name) {
-    if (!this.client) return null;
-    const { data, error } = await this.client.from('profiles').select('id').ilike('username', name).limit(1);
-    if (error) return null;
-    return data.length === 0;
+    return nameAvailable(this.client, name);
   }
 
-  /** Neues Konto. Rückgabe { ok, error?, confirm? } – confirm: E-Mail muss bestätigt werden */
-  async signUp({ username, email, password }) {
-    if (!this.client) return { ok: false, error: 'Accounts are not connected yet.' };
-    if (!USERNAME_RE.test(username)) return { ok: false, error: 'Rider name: 3–16 letters, numbers or _.' };
-    const free = await this.nameAvailable(username);
-    if (free === false) return { ok: false, error: 'That rider name is taken.' };
-    const { data, error } = await this.client.auth.signUp({
-      email,
-      password,
-      options: { data: { username }, emailRedirectTo: window.location.origin + window.location.pathname },
-    });
-    if (error) return { ok: false, error: friendly(error) };
-    return { ok: true, confirm: !data.session };
+  async signUp(credentials) {
+    return signUpAccount(this.client, credentials);
   }
 
-  async signIn({ email, password }) {
-    if (!this.client) return { ok: false, error: 'Accounts are not connected yet.' };
-    const { error } = await this.client.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, error: friendly(error) };
-    return { ok: true };
-  }
-
-  async checkEarlyAccess() {
-    await this.ready;
-    const userId = this.user?.id;
-    if (!this.client || !userId) return { ok: false, error: 'Sign in with your invited email address.' };
-    const { data, error } = await safeRpc(this.client, 'has_early_access');
-    if (error) return { ok: false, error: 'Could not verify early access. Please try again.' };
-    if (data !== true || this.user?.id !== userId) {
-      return { ok: false, error: 'Early access requires a confirmed, invited email address.' };
-    }
-    return { ok: true, userId };
+  async signIn(credentials) {
+    return signInAccount(this.client, credentials);
   }
 
   async signOut() {

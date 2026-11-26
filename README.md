@@ -24,7 +24,7 @@ Debug: `http://localhost:8080/?cam=0.5` startet die Menü-Kamerafahrt in der Mit
 
 ## Deploy
 
-Statischer Ordner, läuft so wie er ist auf Vercel, Netlify oder Cloudflare Pages (kein Build-Befehl, Output-Verzeichnis = Projektwurzel).
+Auf Vercel baut `vercel.json` die statischen Dateien nach `dist`. Der Einstieg und der Early-Access-Check laufen über `api/entry.mjs`. Mit einem reinen lokalen Dateiserver wird das Spiel direkt geladen.
 
 ## Accounts (Supabase)
 
@@ -46,7 +46,7 @@ So schaltest du Accounts ein:
 2. Im Table Editor die eingeladenen E-Mail-Adressen kleingeschrieben in `early_access_emails` eintragen. Unter **Authentication → Providers → Email** die E-Mail-Bestätigung aktivieren, damit Spieler ihre Adresse beim Registrieren bestätigen müssen.
 3. Unter **Authentication → Hooks** den Hook **Before User Created** mit `public.early_access_before_user_created` und **Custom Access Token** mit `public.early_access_access_token` konfigurieren. Bestehende Hooks zuerst prüfen und bei Bedarf mit den Prüfungen kombinieren.
 4. In `early_access_settings` bei der einzigen Zeile `restrict_until` auf das Ende der Early-Access-Phase setzen. Solange der Zeitpunkt in der Zukunft liegt, gelten die Prüfungen für neue Registrierungen und die Ausgabe neuer bzw. erneuerter Sitzungs-Tokens im gesamten Supabase-Projekt, also auch auf `dev`. Bereits ausgestellte Tokens können bis zu ihrem Ablauf gültig bleiben.
-5. Vor dem Live-Deploy Registrierung und Login jeweils mit einer eingeladenen und einer anderen Adresse testen. Der Countdown erscheint bei `GATE = true` in `js/gate.js`. Der Button prüft auch bestehende Sitzungen gegen die Liste, bevor er das normale Spielmenü öffnet.
+5. Vor dem Live-Deploy Registrierung und Login jeweils mit einer eingeladenen und einer anderen Adresse testen. Bei `GATE = true` in `js/gate.js` liefert Vercel für Gäste den Countdown. Nach der Anmeldung prüft der Server das Konto über `has_early_access()` und liefert das Spielmenü für freigegebene Sitzungen.
 
 Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierungen und Anmeldungen wieder normal verarbeitet. Für den öffentlichen Start den Countdown per `GATE = false` ausblenden.
 
