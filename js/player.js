@@ -140,7 +140,9 @@ function updateGripContact(contact, want, dt, airborne) {
     contact.weight = 0;
   }
   const holding = !!want && want === contact.def;
-  const rate = holding ? (airborne ? 18 : 13) : want ? (airborne ? 34 : 24) : airborne ? 19 : 16;
+  // Ein Grab-Wechsel bewegt beide Arme und die Ski. Die alte Stütze etwas
+  // langsamer lösen, damit die Hände nicht in die neue Pose springen.
+  const rate = holding ? (airborne ? 16 : 13) : want ? (airborne ? 20 : 24) : 12;
   contact.weight = damp(contact.weight, holding ? 1 : 0, rate, dt);
   if (!want && contact.weight < 0.01) {
     contact.def = null;
