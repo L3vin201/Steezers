@@ -128,8 +128,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
 - **Home:** Fahrer links (schaut nach rechts), links sonst frei, Nachtdorf kaum
   abgedunkelt. Rechts „Happening now“ (Advent, Weekly, Daily shop mit Bildern),
-  darunter Park-Karte (Klick → Park-Auswahl `js/park-picker.js` mit Vorschau,
-  Pfeilen, Select), Solo/Crew, grosses **Drop in** (fährt direkt los).
+  darunter Solo/Crew und **Drop in**. Der Button öffnet die Skikarte
+  (`js/park-picker.js`), auf der man den gewählten Park startet.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als
