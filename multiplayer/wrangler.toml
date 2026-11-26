@@ -13,3 +13,11 @@ class_name = "RideRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RideRoom"]
+
+[previews.vars]
+ALLOWED_ORIGINS = "https://steezersdev-git-dev-l3vin201.vercel.app"
+SUPABASE_URL = "https://coolemotmuogewfshcei.supabase.co"
+
+[[previews.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RideRoom"
