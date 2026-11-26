@@ -3,16 +3,14 @@
 //
 // Wie die alte Skyline, nur besser: Park oben auf einem breiten Grat über
 // einem Wolkenmeer, sonniger Tag. Links und rechts fällt der Grat steil ab.
-//   – oben links: Erhöhung mit Rail-Linie mit Absätzen (flach, Knick, Absatz, runter)
-//   – oben rechts: Erhöhung mit Tube-Linie mit Absätzen (flach, Stufe, schräg, kurz)
-//   – Mitte oben: freie Piste zwischen den Erhöhungen
-//   – Absprung (ohne Hügel) über eine riesige Kugel auf einem Ständer
-//   – 3 gleich grosse Kicker hintereinander mit leicht auffächernden Landungen
+//   – zwei Rail-Reihen mit je einer linken, mittleren und rechten Spur
+//   – breite Schnee-Einläufe und Ausläufe zwischen den Reihen
+//   – ansteigende Jumpline mit drei unterschiedlichen Kickern
 //   – Ziel mit Bogen, Sessellift
-// Erhöhungen sind Teil des Geländes (gekantet: steile Seiten, scharfe Kanten).
+// Die Einläufe sind Teil des Geländes.
 // ==========================================================================
 import * as THREE from 'three';
-import { rail, tube, kicker } from './parts.js';
+import { A_FRAME, box, KINK_DOWN, rail, tube, kicker } from './parts.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => {
@@ -50,38 +48,55 @@ function valueNoise(seed) {
 // ---- Plan ------------------------------------------------------------------
 const HALF = 40;           // Grat: ±40 m flach und präpariert, danach fällt er ab
 const START_SLOPE = 0.075; // fast flacher Start, fällt genug zum Anrollen
-const RUN_IN = 64;         // freier Anlauf vor den ersten Auffahrten
+const FIRST_ROW = 90;
+const SECOND_ROW = 145;
 const FINISH = 720;
-// Kicker über die Kugel: nur der Absprung (kein Hügel/Tisch), in der Mitte der
-// Erhöhungen; dahinter steht die Kugel auf einem einbeinigen Ständer über dem
-// steilen Hang (= Landung). Die Kugel steht nah genug an der Lip für den
-// Durchflug, bevor die Skier wieder auf Höhe der Kugel fallen.
-const BALL = { lip: 48 + RUN_IN, at: 15, r: 4.5, below: 1.5 };
 const END = FINISH + 60;
-// Platz für längere Rampen, Landungen und Tempoaufbau zwischen den Kickern.
-const JUMPS = [252, 420, 588];
-const JUMP_SIZE = { height: 7, length: 18, width: 18, landing: 96, landingWiden: 1 };
+const PAD_HEIGHT = 0.9;
+const PAD_APPROACH = 26;
+const PAD_RUNOUT = 13;
+
+// Höhen der Obstacles über dem jeweiligen Schnee-Deck.
+const JIBS = [
+  rail('r1', '01', 'Flat Rail', FIRST_ROW, 13, -14, { height: 0.46 }),
+  box('b1', '02', 'Wide Box', FIRST_ROW, 11, 0, { height: 0.28, width: 1.55 }),
+  tube('t1', '03', 'Flat Tube', FIRST_ROW, 13, 14, { height: 0.49, radius: 0.25 }),
+  rail('r2', '04', 'Kink Rail', SECOND_ROW, 17, -14, {
+    height: 0.59,
+    profile: KINK_DOWN.map(([t, h]) => [t, 0.25 + h * 0.34]),
+  }),
+  box('b2', '05', 'Down Box', SECOND_ROW, 16, 0, { height: 0.5, drop: 0.22, width: 1.25 }),
+  tube('t2', '06', 'A-Frame Tube', SECOND_ROW, 16, 14, {
+    height: 0.42, radius: 0.26,
+    profile: A_FRAME.map(([t, h]) => [t, 0.24 + h * 0.36]),
+  }),
+].map((f) => ({
+  ...f,
+  onDeck: true,
+  padH: PAD_HEIGHT,
+  padLift: 0,
+  height: f.height + PAD_HEIGHT,
+  ...(f.profile && { profile: f.profile.map(([t, h]) => [t, h + PAD_HEIGHT]) }),
+}));
+
+const JUMPS = [
+  kicker('j1', '07', 'Flow Jump', 'XXL', 252, 0, { landingWiden: 1 }),
+  kicker('j2', '08', 'Ridge Jump', 'MEGA', 420, 0, { height: 7, length: 18, width: 18, landing: 96, landingWiden: 1 }),
+  kicker('j3', '09', 'Summit Jump', 'MEGA', 588, 0, { height: 8, length: 21, width: 20, landing: 110, landingWiden: 1 }),
+];
 
 // Gefälle je Abschnitt [d, m/m]
-const SLOPES = [[0, START_SLOPE], [5, START_SLOPE], [22, 0.55], [BALL.lip, 0.55], [BALL.lip + 30, 0.4],
-  [JUMPS[0], 0.36], [FINISH - 30, 0.36], [FINISH, 0.08]];
+const SLOPES = [[0, START_SLOPE], [5, START_SLOPE], [22, 0.42], [62, 0.39],
+  [SECOND_ROW + 32, 0.26], [JUMPS[0].lip, 0.36], [FINISH - 30, 0.36], [FINISH, 0.08]];
 
-// Erhöhungen (Teil des Geländes): Lage u, Breite, Höhenpunkte [d, Höhe über Hang].
-// Zwischen zwei Punkten linear: kurze Abschnitte = scharfe Absätze.
-const DECKS = [
-  // links: Rail-Linie – lange Auffahrt, oben flach, Absatz runter, flach, Ende mit Kante
-  { u: -17, w: 5, pts: [[0, 0], [0.4, 0.25], [24, 2.2], [52, 2.2], [54.5, 1.0], [80, 1.0], [81.2, 0]] },
-  // rechts: Tube-Linie – Auffahrt, flach, Stufe, schräg runter, flach, Ende
-  { u: 17, w: 5, pts: [[2, 0], [2.4, 0.25], [27, 2.4], [44, 2.4], [44.7, 1.6], [50, 1.6], [62, 0.6], [72, 0.6], [73, 0]] },
-].map(({ u, w, pts }) => ({ u, w, pts: pts.map(([d, h]) => [d + RUN_IN, h]) }));
-
-function deckAt(k, d) {
-  const P = k.pts;
-  if (d <= P[0][0] || d >= P[P.length - 1][0]) return 0;
-  for (let i = 1; i < P.length; i++) {
-    if (d <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (d - P[i - 1][0]) / (P[i][0] - P[i - 1][0]);
-  }
-  return 0;
+function padHeight(f, u, d) {
+  const end = f.start + f.length;
+  if (d <= f.start - PAD_APPROACH || d >= end + PAD_RUNOUT) return 0;
+  const rise = smooth(f.start - PAD_APPROACH, f.start - 2, d);
+  const fall = 1 - smooth(end, end + PAD_RUNOUT, d);
+  const half = 5 - 1.1 * rise;
+  const flank = 1 - smooth(half - 1.9, half, Math.abs(u - f.x));
+  return PAD_HEIGHT * rise * fall * flank;
 }
 
 // ---- Gelände ---------------------------------------------------------------
@@ -100,14 +115,7 @@ function ridgeTerrain() {
     },
     height(u, d) {
       let h = 0;
-      // Erhöhungen: steile, gekantete Seiten (0.5 m breit)
-      for (const k of DECKS) {
-        const q = Math.abs(u - k.u) - k.w / 2;
-        if (q < 0.5) {
-          const P = deckAt(k, d);
-          if (P > 0) h += P * (1 - smooth(0, 0.5, q));
-        }
-      }
+      for (const f of JIBS) h += padHeight(f, u, d);
       // Grat: flach, dann kleine Wechte und steiler Abbruch ins Wolkenmeer
       const e = Math.abs(u) - halfAt(d);
       if (e > -6) {
@@ -166,54 +174,34 @@ function cloudTexture() {
   return tex;
 }
 
-function buildDecor({ heightAt, baseHeight, centerX, LINE, mats, rampGeometry, FEATURE_SNOW }) {
+function buildDecor({ heightAt, centerX, mats }) {
   const group = new THREE.Group();
-  // Erhöhungen als scharf gekantete Schnee-Körper (das Gelände-Raster ist für
-  // so scharfe Kanten zu grob; die Physik nimmt die gleiche Form aus height())
-  for (const k of DECKS) {
-    const d0 = k.pts[0][0], d1 = k.pts[k.pts.length - 1][0];
-    const m = new THREE.Mesh(rampGeometry({
-      dStart: d0, length: d1 - d0, width: k.w,
-      x: (d) => centerX(d) + k.u,
-      segs: Math.ceil((d1 - d0) * 4),
-      profileFn: (t) => deckAt(k, d0 + t * (d1 - d0)) + 0.02,
-      colorFn: () => FEATURE_SNOW,
-      sideSlope: 0.12, sharp: true,
-    }), mats.shaped);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    group.add(m);
+  // Dünne blaue Linien im Schnee zeigen jede Auffahrt schon von weitem.
+  const positions = [], colors = [];
+  const dye = new THREE.Color(0x377cae);
+  for (const f of JIBS) {
+    for (const side of [-1, 1]) {
+      const point = (i, edge) => {
+        const d = f.start - 24 + i;
+        const x = centerX(d) + f.x + side * (2.5 - i * 0.045) + edge * 0.11;
+        return [x, heightAt(x, d) + 0.025, -d];
+      };
+      for (let i = 0; i < 18; i++) {
+        const a = point(i, -1), b = point(i, 1);
+        const c = point(i + 1, 1), d = point(i + 1, -1);
+        positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let j = 0; j < 6; j++) colors.push(dye.r, dye.g, dye.b);
+      }
+    }
   }
-  // Riesige Chrom-Kugel hinter dem Absprung auf einem einbeinigen Ständer
-  // (spiegelt Himmel und Grat). Fest: wer zu kurz springt, landet auf der Kugel
-  {
-    const k = LINE.features.find((f) => f.id === 'k1');
-    const yLip = baseHeight(BALL.lip) + k.height;
-    const d = BALL.lip + BALL.at;
-    const x = centerX(d);
-    const yc = yLip - BALL.below - BALL.r;
-    const ground = heightAt(x, d);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 64, 40), new THREE.MeshStandardMaterial({
-      color: 0xe8edf2, metalness: 1, roughness: 0.06, envMapIntensity: 1.2,
-    }));
-    ball.position.set(x, yc, -d);
-    ball.castShadow = true;
-    ball.receiveShadow = true;
-    ball.updateMatrixWorld(true);
-    group.add(ball);
-    (group.userData.colliders ||= []).push(ball);
-    // Ständer: ein dickes Stahlrohr mit Fussplatte, oben ein Teller unter der Kugel
-    const steel = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.45, metalness: 0.7 });
-    const top = yc - BALL.r * 0.92;
-    const len = top - ground + 0.5;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, len, 20), steel);
-    pole.position.set(x, ground - 0.5 + len / 2, -d);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.4, 0.5, 24), steel);
-    cup.position.set(x, top - 0.1, -d);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.3, 24), steel);
-    foot.position.set(x, ground + 0.05, -d);
-    for (const m of [pole, cup, foot]) { m.castShadow = true; m.receiveShadow = true; group.add(m); }
-  }
+  const guides = new THREE.BufferGeometry();
+  guides.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  guides.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  guides.computeVertexNormals();
+  const guideMesh = new THREE.Mesh(guides, mats.dye);
+  guideMesh.receiveShadow = true;
+  group.add(guideMesh);
+
   // Wolkenmeer unter dem Grat (flach, weit)
   const y = heightAt(centerX(FINISH), FINISH) - 70;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({
@@ -236,7 +224,7 @@ export const skyridge = {
   style: 'Park',
   level: 'Medium',
   alt: 3100,
-  desc: 'A snowpark on a ridge above the clouds: rail and tube lines with steps on both sides, a kicker over a giant ball, then three big jumps in a row.',
+  desc: 'Two rows of rails, boxes and tubes above the clouds, followed by three progressively bigger jumps.',
   width: HALF * 2,
   slope: 0.22,
   curve: [],
@@ -245,20 +233,5 @@ export const skyridge = {
   finish: FINISH,
   end: END,
   terrain: ridgeTerrain,
-  features: [
-    // links: Rail-Linie auf der Erhöhung (Höhe = über dem Hang, padH = Erhöhung darunter)
-    rail('r1', '01', 'Deck Rail', 30 + RUN_IN, 14, -17, { height: 3.0, padH: 2.2, padLift: 0 }),
-    rail('r2', '02', 'Kink Rail', 47 + RUN_IN, 14, -17, { profile: [[0, 3.0], [5 / 14, 3.0], [7.5 / 14, 1.8], [1, 1.8]], padH: 1.0, padLift: 0, noStep: true }),
-    rail('r3', '03', 'Down Rail', 66 + RUN_IN, 15, -17, { profile: [[0, 1.8], [12 / 15, 1.8], [1, 1.0]], padLift: 0, noStep: true }),
-    // rechts: Tube-Linie auf der Erhöhung
-    tube('t1', '04', 'Deck Tube', 31 + RUN_IN, 11, 17, { height: 3.1, padH: 2.4, padLift: 0 }),
-    tube('t2', '05', 'Down Tube', 49 + RUN_IN, 13, 17, { profile: [[0, 2.3], [1 / 13, 2.3], [1, 1.3]], padH: 0.6, padLift: 0, noStep: true }),
-    tube('t3', '06', 'Ledge Tube', 65 + RUN_IN, 6.5, 17, { height: 1.3, padH: 0.6, padLift: 0, noStep: true }),
-    // in der Mitte der Erhöhungen: Absprung (ohne Hügel) über die riesige Kugel auf dem Ständer
-    kicker('k1', '07', 'Ball Kicker', 'MEGA', BALL.lip, 0, {
-      height: 6.6, length: 17, width: 18, noHill: true, rampOnly: true, approachSlope: 0.48,
-    }),
-    // Jumpline: 3 gleich grosse Kicker in der Mitte (Absprung, Tisch, Landung)
-    ...JUMPS.map((lip, i) => kicker('j' + (i + 1), String(8 + i).padStart(2, '0'), 'Jump ' + (i + 1), 'MEGA', lip, 0, JUMP_SIZE)),
-  ],
+  features: [...JIBS, ...JUMPS],
 };

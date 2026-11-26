@@ -3681,12 +3681,12 @@ export class Player {
     this._poseFlip = 0;
     this._poseLandPrep = 0;
     this._airBrakeK = 1;
-    // Kamerarahmen für jede Schanze; Flugkorrektur nur bei gebauter Landung.
+    // Dieselbe Rampen-Erkennung für Kamerarahmen und Luftbremse.
     const cx = this.park.centerX(this.d);
     const onKicker = (f) => f.type === 'kicker' && this.d > f.lip - f.length - 1 && this.d < f.lip + 3
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
-    this._kickF = LINE.features.find((f) => !f.hip && !f.noHill && onKicker(f)) || null;
-    this.kickerJump = !!this._kickF || LINE.features.some(onKicker);
+    this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
+    this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
