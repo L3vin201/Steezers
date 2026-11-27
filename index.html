@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208af"></script>
+  <script src="js/domain.js?v=20261208ai"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -63,7 +63,7 @@
     }
     .boot__center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
     .boot__mark { display: block; width: 46px; height: auto; opacity: .95; }
-    .boot__name { font-family: 'Knewave', 'Anton', Impact, sans-serif; font-size: clamp(34px, 5vw, 52px); line-height: 1; letter-spacing: .01em; }
+    .boot__name { font-family: 'Permanent Marker', system-ui, sans-serif; font-size: clamp(34px, 5vw, 52px); line-height: 1; letter-spacing: .01em; }
     .boot__track { position: relative; width: min(220px, 56vw); height: 2px; margin-top: 10px; border-radius: 2px; background: #2a2f3a; overflow: hidden; }
     .boot__fill { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: 0 50%; transform: scaleX(0);
       animation: bootCreep 16s cubic-bezier(.12, .75, .25, 1) forwards; }
@@ -73,19 +73,19 @@
     @media (prefers-reduced-motion: reduce) { .boot { transition-duration: .01s; } }
   </style>
 
-  <!-- Schriften: Anton (Display) + IBM Plex Mono (Labels) -->
+  <!-- Schriften: Permanent Marker und Inter (UI), Anton und IBM Plex Mono (Park-Grafiken) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Knewave&family=Unbounded:wght@700;800&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208af">
-  <link rel="stylesheet" href="css/hud.css?v=20261208af">
-  <link rel="stylesheet" href="css/theme.css?v=20261208af">
-  <link rel="stylesheet" href="css/modern.css?v=20261208af">
-  <link rel="stylesheet" href="css/ui.css?v=20261208af">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208af">
+  <link rel="stylesheet" href="css/menu.css?v=20261208ai">
+  <link rel="stylesheet" href="css/hud.css?v=20261208ai">
+  <link rel="stylesheet" href="css/theme.css?v=20261208ai">
+  <link rel="stylesheet" href="css/modern.css?v=20261208ai">
+  <link rel="stylesheet" href="css/ui.css?v=20261208ai">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208ai">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -789,7 +789,7 @@
           <span>Menu</span><kbd aria-hidden="true">Esc</kbd>
         </button>
       </div>
-      <!-- Neues HUD (Wunsch des Besitzers): eigener Stil, Anton + Eisblau -->
+      <!-- Neues HUD (Wunsch des Besitzers): eigener Stil, Permanent Marker + Eisblau -->
       <div class="hx-left">
         <span class="hx-left__map" id="hx-map"></span>
         <span class="hx-left__score" id="hud-score">0</span>
@@ -912,6 +912,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261208af"></script>
+  <script type="module" src="js/main.js?v=20261208ai"></script>
 </body>
 </html>
