@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.js';
 import { signInAccount, signUpAccount } from './account-form.js';
-import { RELEASE_AT } from './news.js';
 
 const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const play = document.getElementById('gate-play');
@@ -83,23 +82,3 @@ form.addEventListener('submit', async (event) => {
     submit.disabled = switchMode.disabled = false;
   }
 });
-
-const clock = document.getElementById('gate-clock');
-const release = new Date(RELEASE_AT);
-document.getElementById('gate-when').textContent =
-  `${release.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${release.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} your time`;
-function tick() {
-  const seconds = Math.max(0, Math.floor((release - Date.now()) / 1000));
-  const values = { d: Math.floor(seconds / 86400), h: Math.floor(seconds / 3600) % 24, m: Math.floor(seconds / 60) % 60, s: seconds % 60 };
-  for (const digit of clock.querySelectorAll('[data-k]')) {
-    const text = String(values[digit.dataset.k]).padStart(2, '0');
-    if (digit.textContent === text) continue;
-    digit.textContent = text;
-    digit.classList.remove('is-tick');
-    void digit.offsetWidth;
-    digit.classList.add('is-tick');
-  }
-  clock.classList.toggle('is-out', seconds === 0);
-}
-tick();
-setInterval(tick, 1000);

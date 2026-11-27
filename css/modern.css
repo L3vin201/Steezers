@@ -772,7 +772,7 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 @keyframes crewPopIn { from { opacity: 0; transform: scale(.97); } }
 
 /* --------------------------------------------------------------------------
-   Countdown mit Early-Access-Anmeldung über dem Spielmenü.
+   Entwicklungsstatus mit Early-Access-Anmeldung.
    Der Schalter steht in gate.js.
    -------------------------------------------------------------------------- */
 .gate { position: fixed; inset: 0; z-index: 85; display: flex; align-items: flex-end; overflow: hidden;
@@ -785,13 +785,11 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .gate__in { position: relative; max-width: 620px; padding: 0 clamp(20px, 5vw, 72px) clamp(32px, 9vh, 88px); color: #fff; font-family: Inter, system-ui, sans-serif; }
 .gate__logo { position: fixed; top: 24px; left: clamp(20px, 5vw, 72px); display: flex; align-items: center; gap: 10px; font: 400 24px var(--m-head); }
 .gate__logo img { width: 30px; height: auto; }
-.gate__tag { display: inline-block; padding: 5px 12px; border-radius: var(--radius-small); background: #ff5a1f; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .gate__text { margin: 0 0 26px; font-size: 17px; line-height: 1.5; color: #c9ced8; }
 .gate__play { display: inline-flex; align-items: center; gap: 12px; height: 58px; padding: 0 30px; border: 0; border-radius: var(--radius-control);
   background: #fff; color: #0b0d12; font: 700 18px Inter, sans-serif; cursor: pointer; }
 .gate__play svg { width: 20px; height: 20px; fill: currentColor; }
 .gate__play:hover, .gate__play:focus-visible { background: #ffe3d6; outline: none; }
-.gate__note { margin: 12px 0 0; font-size: 14px; color: #98a0ae; }
 .gate-on .lodge-wrap { display: none !important; }
 /* niedrige Bildschirme (Handy quer): kompakter, nichts überlappt das Logo */
 @media (max-height: 560px) {
@@ -799,38 +797,18 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
   .gate__mark { height: 92vh; right: 3vw; }
   .gate__logo { top: 12px; font-size: 18px; }
   .gate__logo img { width: 22px; }
-  .gate__tag { font-size: 10px; padding: 3px 9px; }
-  .gate__title { margin: 8px 0 8px; font-size: clamp(22px, 6.5vh, 34px); }
   .gate__text { margin-bottom: 12px; font-size: 13px; line-height: 1.4; }
   .gate__play { height: 44px; padding: 0 22px; font-size: 15px; }
-  .gate__note { margin-top: 6px; font-size: 12px; }
 }
 @media (max-width: 640px) {
   .gate__mark { opacity: .35; }
   .gate__play { width: 100%; justify-content: center; }
 }
 
-/* Hinweis-Seite: Countdown zum Release (Wunsch des Besitzers), schon im neuen Stil
+/* Hinweis-Seite mit Entwicklungsstatus im neuen Stil
    (Permanent Marker, Eisblau, leicht gerundet) */
 .gate { --acc: #38c8ff; --acc-ink: #06121a; }
-.gate .gate__tag { background: var(--acc); color: var(--acc-ink); }
 .gate .gate__title { margin: 16px 0 14px; font: 400 clamp(26px, 4.6vw, 60px)/1.08 var(--m-head); text-wrap: balance; letter-spacing: .01em; text-transform: uppercase; }
-.gate__clock { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; }
-.gate__cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.gate__cell b {
-  display: grid; place-items: center; min-width: clamp(78px, 9vw, 120px); height: clamp(84px, 11vw, 132px); padding: 0 10px;
-  background: #11141b; border: 1px solid rgba(255, 255, 255, .14); color: #fff;
-  border-radius: var(--radius-panel);
-  font: 700 clamp(48px, 6.4vw, 82px)/1 var(--m-text); font-variant-numeric: tabular-nums;
-}
-.gate__cell:last-child b { color: var(--acc); }
-.gate__cell b.is-tick { animation: gateTick .35s ease-out; }
-@keyframes gateTick { from { transform: translateY(-6px); opacity: .4; } to { transform: none; opacity: 1; } }
-.gate__cell span { font: 800 11px/1 Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #98a0ae; }
-.gate__sep { padding-top: clamp(18px, 2.6vw, 34px); font: 700 clamp(36px, 4.6vw, 60px)/1 var(--m-text); font-style: normal; color: rgba(255, 255, 255, .3); }
-.gate__clock.is-out .gate__cell b { color: var(--acc); }
-.gate__when { margin: 4px 0 18px; font-size: 15px; font-weight: 600; color: #fff; }
-.gate__when::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 10px; vertical-align: middle; background: var(--acc); }
 .gate .gate__in { max-width: 760px; }
 .gate .gate__play { height: auto; min-height: 50px; padding: 10px 16px; text-align: center; justify-content: center; background: var(--acc); color: var(--acc-ink);
   font: 400 clamp(15px, 2.1vw, 22px)/1.15 var(--m-head); letter-spacing: .04em; text-transform: uppercase; }
@@ -861,16 +839,3 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .gate-account #gate-account-status { margin: 0; color: #d4e2eb; line-height: 1.4; }
 .gate-account #gate-account-status:empty { display: none; }
 .gate-account button:disabled { opacity: .65; cursor: wait; }
-@media (max-height: 560px) and (orientation: landscape) {
-  .gate__clock { gap: 6px; margin-bottom: 4px; }
-  .gate__cell b { min-width: 58px; height: 58px; font-size: 40px; }
-  .gate__sep { padding-top: 12px; font-size: 28px; }
-  .gate__cell span { font-size: 9px; }
-  .gate__when { margin: 2px 0 8px; font-size: 12px; }
-  .gate .gate__text { display: none; }
-}
-@media (max-width: 640px) {
-  .gate__clock { gap: clamp(3px, 1.2vw, 8px); }
-  .gate__cell b { min-width: clamp(46px, 16vw, 64px); height: 66px; padding-inline: 5px; font-size: clamp(30px, 11vw, 44px); }
-  .gate__sep { font-size: 30px; padding-top: 16px; }
-}
