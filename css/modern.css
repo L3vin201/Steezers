@@ -806,13 +806,13 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 }
 
 /* Hinweis-Seite mit Entwicklungsstatus im neuen Stil
-   (Permanent Marker, Eisblau, leicht gerundet) */
-.gate { --acc: #38c8ff; --acc-ink: #06121a; }
+   (Permanent Marker, Schneeweiss, leicht gerundet) */
 .gate .gate__title { margin: 16px 0 14px; font: 400 clamp(26px, 4.6vw, 60px)/1.08 var(--m-head); text-wrap: balance; letter-spacing: .01em; text-transform: uppercase; }
 .gate .gate__in { max-width: 760px; }
 .gate .gate__play { height: auto; min-height: 50px; padding: 10px 16px; text-align: center; justify-content: center; background: var(--acc); color: var(--acc-ink);
   font: 400 clamp(15px, 2.1vw, 22px)/1.15 var(--m-head); letter-spacing: .04em; text-transform: uppercase; }
-.gate .gate__play:hover, .gate .gate__play:focus-visible { background: #fff; }
+.gate .gate__play:hover { background: var(--acc-hover); }
+.gate .gate__play:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 .gate-account {
   box-sizing: border-box;
   width: min(390px, calc(100% - 28px));
@@ -834,7 +834,7 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .gate-account input { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #425362; border-radius: var(--radius-control); background: #0b1016; color: #fff; font: inherit; }
 .gate-account input:focus, .gate-account button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .gate-account .gate__play { justify-content: center; min-height: 42px; height: auto; padding: 10px; }
-.gate-account #gate-account-close, .gate-account #gate-account-mode { border: 0; border-radius: var(--radius-control); background: transparent; color: #bcecff; cursor: pointer; font: inherit; }
+.gate-account #gate-account-close, .gate-account #gate-account-mode { border: 0; border-radius: var(--radius-control); background: transparent; color: var(--acc); cursor: pointer; font: inherit; }
 .gate-account #gate-account-close { padding: 4px 9px; font-size: 22px; }
 .gate-account #gate-account-status { margin: 0; color: #d4e2eb; line-height: 1.4; }
 .gate-account #gate-account-status:empty { display: none; }
