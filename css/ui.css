@@ -328,7 +328,11 @@
   text-transform: uppercase;
   letter-spacing: 0;
 }
-#ui .hm-mode__copy small { color: #d4e0ec; font: 600 clamp(10px, .88vw, 13px)/1.2 'Inter', sans-serif !important; }
+#ui .hm-mode__copy small {
+  color: #d4e0ec;
+  font: 600 clamp(11px, .88vw, 13px)/1.2 'Inter', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
 #ui .hm .hm-mode__btn:hover { border-color: #a6bfce; }
 #ui .hm .hm-mode__btn[aria-pressed="true"] { border-color: var(--acc); box-shadow: inset 0 0 0 1px #ffffff45; }
 #ui .hm-mode__btn::after {
@@ -532,7 +536,6 @@
   #ui .hm-tile__copy { gap: 3px; }
   #ui .hm__play { padding: 6px; gap: 5px; }
   #ui .hm .hm-mode__btn { min-height: 65px; padding: 7px 8px; }
-  #ui .hm-mode__copy small { display: none; }
   #ui .hm-drop { min-height: 53px; padding-block: 6px !important; }
   #ui .hm-drop__t { font-size: 30px !important; }
 }
@@ -559,7 +562,6 @@
   #ui .hm-tile__copy { gap: 3px; }
   #ui .hm__play { padding: 6px; gap: 5px; }
   #ui .hm .hm-mode__btn { min-height: 54px; padding: 7px 8px; }
-  #ui .hm-mode__copy small { display: none; }
   #ui .hm-drop { min-height: 53px; padding-block: 6px !important; }
 }
 #ui .hm-legal { position: absolute; z-index: 4; left: var(--gutter); bottom: calc(22 * var(--u)); display: flex; gap: calc(18 * var(--u)); }

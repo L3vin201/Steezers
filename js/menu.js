@@ -689,7 +689,6 @@ export class Menu {
       button.classList.toggle('is-on', selected);
       button.setAttribute('aria-pressed', String(selected));
     }
-    window.dispatchEvent(new CustomEvent('steezers:ride-mode', { detail: mode }));
   }
 
   async _toggleFullscreen() {
@@ -860,7 +859,7 @@ export class Menu {
    * withParty = aus der Party-Lobby: fährt den Party-Park mit den anderen.
    * Sonst immer der eigene gewählte Park, solo (auch während einer Party).
    */
-  async startGame(withParty = false) {
+  async startGame(withParty = false, { watchingReplay = false } = {}) {
     if (this.busy || this.opts.canStartGame?.() === false) return;
     const lineId = this.lineId;
     const online = this.rideMode === 'public' && !party.isCrew && !withParty && this.current === 'main';
@@ -908,7 +907,7 @@ export class Menu {
     this.inGame = true;
     this.root.classList.add('is-playing');
     this.sceneLineId = lineId;
-    const ready = this.opts.onStartGame ? this.opts.onStartGame(lineId) : null;
+    const ready = this.opts.onStartGame ? this.opts.onStartGame(lineId, watchingReplay) : null;
     await this._runLoader(ready);
     // Ladebildschirm weich ausblenden (das Spiel erscheint darunter)
     const anim = this.loaderEl.animate(

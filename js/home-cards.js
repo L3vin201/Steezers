@@ -3,7 +3,7 @@
 //
 // Weekly: Zeit bis zum Reset (Sonntag 20:00 Schweizer Zeit) und Gewinne.
 // Daily shop: Bild und Name des heutigen Top-Teils, Zeit bis zur neuen Auswahl.
-// Steez oben in der Leiste. Drop in: wie viele gerade fahren ("X riding solo", auch für Gäste).
+// Auf den Moduskarten steht die Zahl der aktiven Fahrer, einschliesslich Gästen.
 // ==========================================================================
 
 import { auth } from './auth.js';
@@ -54,21 +54,21 @@ export function initHomeCards() {
   setTimeout(loadPick, 1500);
   setInterval(loadPick, 60 * 1000);
 
-  // Steez in der Leiste, Fahrer beim Drop in
+  // Steez in der Leiste, aktive Fahrer pro Modus.
   const steez = $('hub-steez');
   const riding = $('hm-riding');
-  let rideMode = 'solo';
+  const soloCount = $('hm-solo-count');
+  const multiplayerCount = $('hm-multiplayer-count');
   const paint = () => {
     if (steez) {
       const show = auth.signedIn && auth.steez != null;
       steez.hidden = !show;
       if (show) steez.querySelector('b').textContent = num(auth.steez);
     }
-    paintCrew();
-    if (riding && !party.isCrew) {
-      const n = auth.ridingNow || 0;
-      riding.textContent = rideMode === 'public' ? 'Join a public room' : n > 0 ? `${num(n)} riding now` : '';
-    }
+    const counts = auth.ridingCounts;
+    soloCount.textContent = counts ? `${num(counts.solo)} playing` : '— playing';
+    multiplayerCount.textContent = counts ? `${num(counts.multiplayer)} playing` : '— playing';
+    if (!paintCrew() && riding && !riding.closest('button').hasAttribute('aria-busy')) riding.textContent = '';
   };
   // In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer eine Crew-Zeile
   // mit Köpfen, wer wo fährt und einem Knopf: "Join <Name>" (fährt in seinen Park)
@@ -112,12 +112,9 @@ export function initHomeCards() {
       const same = ridingM.filter((m) => m.park === mine).length;
       riding.textContent = same ? `With ${same} from your crew` : 'Ride with your crew';
     }
+    return true;
   }
   party.subscribe(paint);
-  window.addEventListener('steezers:ride-mode', (event) => {
-    rideMode = event.detail;
-    paint();
-  });
   window.addEventListener('steezers:line', paint);
   auth.subscribe(paint);
   auth.onPresence(paint);

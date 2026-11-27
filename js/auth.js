@@ -54,7 +54,8 @@ class Auth {
     // jemand zuletzt da war (profiles.last_seen, dazu lokal beim Verlassen)
     this.online = new Set();
     this.onlineInfo = new Map();   // id → { act: 'menu'|'riding', park, crew } (was der Freund gerade macht)
-    this._activity = { act: 'menu', park: '', crew: false };
+    this.ridingCounts = null;
+    this._activity = { act: 'menu', park: '', crew: false, rideMode: null };
     this._leftAt = new Map();
     this._presenceFns = new Set();
     this._pingFns = new Set();
@@ -107,20 +108,14 @@ class Auth {
   /** Ist dieser Fahrer gerade online? */
   isOnline(id) { return this.online.has(id); }
 
-  /** Wie viele fahren gerade (alle, auch Gäste) */
-  get ridingNow() {
-    let n = 0;
-    for (const a of this.onlineInfo.values()) if (a.act === 'riding') n++;
-    return n;
-  }
-
   /** Was macht ein Freund gerade? { act, park, crew } oder null */
   activityOf(id) { return this.onlineInfo.get(id) || null; }
 
   /** Eigene Aktivität für die Freunde (Menü / fährt Park X / in einer Crew) */
   setActivity(patch) {
     const next = { ...this._activity, ...patch };
-    if (next.act === this._activity.act && next.park === this._activity.park && next.crew === this._activity.crew) return;
+    if (next.act === this._activity.act && next.park === this._activity.park &&
+        next.crew === this._activity.crew && next.rideMode === this._activity.rideMode) return;
     this._activity = next;
     if (this._presence && this._presenceOn) Promise.resolve(this._presence.track({ at: Date.now(), ...next })).catch(() => {});
   }
@@ -136,7 +131,7 @@ class Auth {
     this._stopPresence();
     if (!this.client) return;
     // Gäste sind anonym dabei (zufällige ID pro Tab, ohne Namen): so sieht jeder,
-    // wie viele gerade fahren ("X riding now"), und fahrende Gäste zählen mit
+    // wie viele pro Modus gerade fahren, und fahrende Gäste zählen mit.
     const me = this.user ? this.user.id : guestId();
     const ch = this.client.channel('online', { config: { presence: { key: me } } });
     this._presence = ch;
@@ -144,13 +139,22 @@ class Auth {
       if (this._presence !== ch) return;
       const st = ch.presenceState();
       const now = new Set(Object.keys(st));
+      const counts = { solo: 0, multiplayer: 0 };
       this.onlineInfo = new Map(Object.entries(st).map(([id, metas]) => {
-        const m = (metas && metas[metas.length - 1]) || {};
+        const sessions = metas || [];
+        // Ein Account zählt einmal. Ein Tab im Menü verdrängt keine laufende Fahrt.
+        const ride = sessions.reduce((latest, entry) => {
+          if (entry.act !== 'riding' || !Object.hasOwn(counts, entry.rideMode)) return latest;
+          return !latest || entry.at >= latest.at ? entry : latest;
+        }, null);
+        if (ride) counts[ride.rideMode]++;
+        const m = sessions.at(-1) || {};
         return [id, { act: m.act || 'menu', park: m.park || '', crew: !!m.crew }];
       }));
+      this.ridingCounts = counts;
       for (const id of this.online) if (!now.has(id)) this._leftAt.set(id, Date.now());
       this.online = now;
-      for (const fn of this._presenceFns) fn(this);
+      this._emitPresence();
     };
     ch.on('presence', { event: 'sync' }, sync);
     // kurze Hinweise an einen bestimmten Fahrer (z. B. "neue Crew-Einladung"):
@@ -160,7 +164,14 @@ class Auth {
       for (const fn of this._pingFns) { try { fn(payload.kind, payload); } catch (err) { /* */ } }
     });
     ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED' && this._presence === ch) { this._presenceOn = true; ch.track({ at: Date.now(), ...this._activity }); }
+      if (this._presence !== ch) return;
+      this._presenceOn = status === 'SUBSCRIBED';
+      if (this._presenceOn) {
+        ch.track({ at: Date.now(), ...this._activity });
+      } else {
+        this.ridingCounts = null;
+        this._emitPresence();
+      }
     });
     if (!this.user) return;   // Gäste: kein "zuletzt online" in der Datenbank
     // "zuletzt online": jede Minute und beim Verlassen in der Datenbank vermerken
@@ -176,11 +187,20 @@ class Auth {
   _stopPresence() {
     clearInterval(this._seenTimer);
     this._seenTimer = 0;
-    if (this._presence && this.client) this.client.removeChannel(this._presence);
+    const channel = this._presence;
     this._presence = null;
+    if (channel && this.client) this.client.removeChannel(channel);
     this._presenceOn = false;
     this.online = new Set();
     this.onlineInfo = new Map();
+    if (this.ridingCounts !== null) {
+      this.ridingCounts = null;
+      this._emitPresence();
+    }
+  }
+
+  _emitPresence() {
+    for (const fn of this._presenceFns) fn(this);
   }
 
   _touchSeen() {
@@ -286,7 +306,7 @@ class Auth {
     this.user = user;
     this.profile = null;
     if (!user) {
-      this._startPresence();   // als Gast anonym im Online-Kanal (Zähler "riding now")
+      this._startPresence();   // als Gast anonym für die Live-Spielerzahl
       outfit.setOwned([]);   // Gäste haben keine exklusiven Teile
       this.steez = null;
       this.status = 'guest';
