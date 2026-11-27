@@ -110,9 +110,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Grössen immer mit `var(--u)`** (z. B. `calc(24 * var(--u))`), nicht in festen px:
   so hat das Menü auf jedem Laptop/Monitor die gleichen Proportionen (Referenz 1440 × 900).
   Handy quer hat eigene Regeln in den `@media`-Blöcken (dort `--u: 1px`).
-- **Spielmenü-Stil, nicht Webseite:** Titel, Zahlen, Knöpfe, Tabs in **Anton**
-  (gerade, Grossbuchstaben), kleine Texte in **Inter**. Kein Knewave mehr im Menü
-  (nur Startbildschirm).
+- **Spielmenü-Stil, nicht Webseite:** Seitentitel, Kartenüberschriften und Hauptaktionen in **Permanent Marker**.
+  Navigation, Lesetext, kleine Labels und Zahlen in **Inter**.
 - **HUD beim Fahren** (`css/hudx.css`, `js/hud.js`, Plan des Besitzers Variante 2, frei auf
   dem Bild, kein Cork7-Nachbau): links oben Map, Score, Bestwert, Zeit; oben Mitte
   Fortschritt-Leiste mit Features + «Next: …»; rechts Mitte Trick gross rechtsbündig
