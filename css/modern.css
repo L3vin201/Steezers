@@ -4,7 +4,7 @@
    Wird nach theme.css geladen und überschreibt nur das Menü (Seiten, Popups,
    Dock, Knöpfe oben, Lodge) – das HUD beim Fahren bleibt unverändert.
    - Kleine Texte: Inter (ruhig, Satzschreibung), keine Mono-Grossbuchstaben mehr
-   - Grosse Titel: Anton kursiv wie bisher
+   - Grosse Titel und Hauptaktionen: Permanent Marker
    - Karten/Knöpfe: dunkler Rand + harter Versatz-Schatten (wie bisher), dazu
      getöntes Glas, feine Körnung, Lichtkante oben, weicher farbiger Schatten
    - Home links: jede Karte hat ihre eigene Farbe
@@ -14,7 +14,8 @@
 
 :root {
   --m-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --m-head: 'Knewave', 'Anton', Impact, sans-serif;   /* Handschrift-Pinsel (Wunsch des Besitzers) */
+  --m-head: 'Permanent Marker', system-ui, sans-serif;
+  --f-text: var(--m-text);
   --m-line: rgba(255, 255, 255, .08);
   --m-surface: #141822;          /* nichts durchsichtig (Wunsch des Besitzers) */
   --m-surface-strong: #0e1118;
@@ -363,13 +364,10 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
 .ui.ui .lodge-btn__n { background: #ff3b30 !important; color: #fff !important; }
 
 /* ==========================================================================
-   Schrift Knewave (Wunsch des Besitzers): alle grossen Titel, Knöpfe und die
-   Leiste unten im Menü. Das HUD beim Fahren bleibt bei Anton.
-   Knewave ist von sich aus schräg → kein künstliches Kursiv dazu.
+   Gemeinsame Schrift für Menü und HUD
    ========================================================================== */
-.ui { --f-display: 'Knewave', 'Anton', Impact, sans-serif; font-synthesis: none; }
-.ui .hud, #hud { --f-display: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-synthesis: weight style; }
-.ui .hud *, #hud * { --m-head: 'Anton', Impact, sans-serif; }
+.ui { --f-display: var(--m-head); --f-mono: var(--m-text); font-synthesis: none; }
+.ui .hud, #hud { --f-display: var(--m-text); }
 
 /* ==========================================================================
    Locker neu (Wunsch des Besitzers): keine Box, keine Tabs. Links Rider + Gear
@@ -438,7 +436,7 @@ body:has(.lodge-wrap.in-pause .lodge:not([hidden])) .adm { visibility: hidden; }
   .lodge-wrap.in-pause .lodge-btn { left: calc(12px + var(--sa-l, 0px)); }
   .lodge-wrap.in-pause .lodge { left: calc(12px + var(--sa-l, 0px)); max-height: calc(100dvh - 62px); overflow-y: auto; }
   .lg-chat { height: 120px; }
-  /* Knewave ist breit: grosse Titel etwas kleiner, damit nichts abschneidet */
+  /* Permanent Marker ist breit: grosse Titel etwas kleiner, damit nichts abschneidet */
 
   .ui.ui .screen--main .card--ride .card__title { font-size: 2rem !important; }
   .ui.ui .lk__sec { font-size: 1.4rem !important; }
@@ -490,7 +488,7 @@ body.has-menu-bg .ui.ui .screen--shop {
 .rp-card__park { font: 600 11px/1.2 var(--m-text); color: rgba(255, 255, 255, .55); text-transform: uppercase; letter-spacing: .06em; }
 .rp-card__name { margin: 0; font: 400 1.7rem/1 var(--m-head); color: #fff; }
 .rp-card__best { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 10px; }
-.rp-card__best b { font: 400 1.6rem/1 var(--m-head); color: #fff; }
+.rp-card__best b { font: 700 1.6rem/1 var(--m-text); color: #fff; }
 .rp-card__best span { font: 500 12px var(--m-text); color: rgba(255, 255, 255, .6); }
 .rp-btn { display: flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px !important; border: 2px solid rgba(4, 6, 10, .9); border-radius: 10px; background: #f4f2ee; color: #111; font: 400 1.1rem/1 var(--m-head); text-transform: uppercase; cursor: pointer; }
 .rp-btn::before { display: none !important; }
@@ -785,10 +783,9 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 .gate[hidden] { display: none; }
 
 .gate__in { position: relative; max-width: 620px; padding: 0 clamp(20px, 5vw, 72px) clamp(32px, 9vh, 88px); color: #fff; font-family: Inter, system-ui, sans-serif; }
-.gate__logo { position: fixed; top: 24px; left: clamp(20px, 5vw, 72px); display: flex; align-items: center; gap: 10px; font: 400 24px Knewave, Inter, sans-serif; }
+.gate__logo { position: fixed; top: 24px; left: clamp(20px, 5vw, 72px); display: flex; align-items: center; gap: 10px; font: 400 24px var(--m-head); }
 .gate__logo img { width: 30px; height: auto; }
 .gate__tag { display: inline-block; padding: 5px 12px; border-radius: var(--radius-small); background: #ff5a1f; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.gate__title { margin: 16px 0 14px; font: 800 clamp(34px, 5.6vw, 68px)/1 Unbounded, Inter, sans-serif; letter-spacing: -.01em; }
 .gate__text { margin: 0 0 26px; font-size: 17px; line-height: 1.5; color: #c9ced8; }
 .gate__play { display: inline-flex; align-items: center; gap: 12px; height: 58px; padding: 0 30px; border: 0; border-radius: var(--radius-control);
   background: #fff; color: #0b0d12; font: 700 18px Inter, sans-serif; cursor: pointer; }
@@ -814,29 +811,29 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 }
 
 /* Hinweis-Seite: Countdown zum Release (Wunsch des Besitzers), schon im neuen Stil
-   (Anton, Eisblau, leicht gerundet) */
+   (Permanent Marker, Eisblau, leicht gerundet) */
 .gate { --acc: #38c8ff; --acc-ink: #06121a; }
 .gate .gate__tag { background: var(--acc); color: var(--acc-ink); }
-.gate .gate__title { margin: 16px 0 14px; white-space: nowrap; font: 400 clamp(36px, 4.8vw, 66px)/.92 Anton, Impact, sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.gate .gate__title { margin: 16px 0 14px; font: 400 clamp(26px, 4.6vw, 60px)/1.08 var(--m-head); text-wrap: balance; letter-spacing: .01em; text-transform: uppercase; }
 .gate__clock { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; }
 .gate__cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .gate__cell b {
   display: grid; place-items: center; min-width: clamp(78px, 9vw, 120px); height: clamp(84px, 11vw, 132px); padding: 0 10px;
   background: #11141b; border: 1px solid rgba(255, 255, 255, .14); color: #fff;
   border-radius: var(--radius-panel);
-  font: 400 clamp(54px, 7.4vw, 96px)/1 Anton, Impact, sans-serif; font-variant-numeric: tabular-nums;
+  font: 700 clamp(48px, 6.4vw, 82px)/1 var(--m-text); font-variant-numeric: tabular-nums;
 }
 .gate__cell:last-child b { color: var(--acc); }
 .gate__cell b.is-tick { animation: gateTick .35s ease-out; }
 @keyframes gateTick { from { transform: translateY(-6px); opacity: .4; } to { transform: none; opacity: 1; } }
 .gate__cell span { font: 800 11px/1 Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #98a0ae; }
-.gate__sep { padding-top: clamp(18px, 2.6vw, 34px); font: 400 clamp(36px, 4.6vw, 60px)/1 Anton, sans-serif; font-style: normal; color: rgba(255, 255, 255, .3); }
+.gate__sep { padding-top: clamp(18px, 2.6vw, 34px); font: 700 clamp(36px, 4.6vw, 60px)/1 var(--m-text); font-style: normal; color: rgba(255, 255, 255, .3); }
 .gate__clock.is-out .gate__cell b { color: var(--acc); }
 .gate__when { margin: 4px 0 18px; font-size: 15px; font-weight: 600; color: #fff; }
 .gate__when::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 10px; vertical-align: middle; background: var(--acc); }
 .gate .gate__in { max-width: 760px; }
-.gate .gate__play { background: var(--acc); color: var(--acc-ink);
-  font: 400 22px/1 Anton, Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.gate .gate__play { height: auto; min-height: 50px; padding: 10px 16px; text-align: center; justify-content: center; background: var(--acc); color: var(--acc-ink);
+  font: 400 clamp(15px, 2.1vw, 22px)/1.15 var(--m-head); letter-spacing: .04em; text-transform: uppercase; }
 .gate .gate__play:hover, .gate .gate__play:focus-visible { background: #fff; }
 .gate-account {
   box-sizing: border-box;
@@ -852,7 +849,7 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
 }
 .gate-account::backdrop { background: rgba(8, 12, 18, .72); }
 .gate-account__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.gate-account h2 { margin: 0; font: 400 28px/1 Anton, sans-serif; text-transform: uppercase; }
+.gate-account h2 { margin: 0; font: 400 28px/1.1 var(--m-head); text-transform: uppercase; }
 .gate-account form, .gate-account label { display: grid; gap: 7px; }
 .gate-account form { gap: 14px; margin-top: 18px; }
 .gate-account label[hidden] { display: none; }
@@ -873,6 +870,7 @@ body .ui.ui.ui .dock, body.has-menu-bg .ui.ui.ui .dock { background: none !impor
   .gate .gate__text { display: none; }
 }
 @media (max-width: 640px) {
-  .gate__cell b { min-width: 64px; height: 70px; font-size: 44px; }
+  .gate__clock { gap: clamp(3px, 1.2vw, 8px); }
+  .gate__cell b { min-width: clamp(46px, 16vw, 64px); height: 66px; padding-inline: 5px; font-size: clamp(30px, 11vw, 44px); }
   .gate__sep { font-size: 30px; padding-top: 16px; }
 }
