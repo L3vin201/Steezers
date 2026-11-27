@@ -611,7 +611,7 @@
 }
 #ui .pp__title {
   margin: 0;
-  font: 400 clamp(26px, 3.6vw, 62px)/1.1 var(--m-head);
+  font: 400 clamp(26px, 3.6vw, 62px)/1.3 var(--m-head);
   letter-spacing: .03em;
   text-align: center;
   text-transform: uppercase;
