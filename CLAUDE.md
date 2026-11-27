@@ -115,11 +115,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **HUD beim Fahren** (`css/hudx.css`, `js/hud.js`, Plan des Besitzers Variante 2, frei auf
   dem Bild, kein Cork7-Nachbau): links oben Map, Score, Bestwert, Zeit; oben Mitte
   Fortschritt-Leiste mit Features + «Next: …»; rechts Mitte Trick gross rechtsbündig
-  (Kette, Name live, Wertung-Schild, Punkte Eisblau, Combo mit Balken); links unten
+  (Kette, Name live, Wertung-Schild, Punkte in Schneeweiss, Combo mit Balken); links unten
   Wechsel-Anzeige (Tempo / Airtime / Rail).
-- **Eine Akzentfarbe: Eisblau `--acc` #38c8ff** (Schrift darauf `--acc-ink`), sonst
-  Schwarz/Weiss. Kein Orange, keine bunten Verlaufs-Karten (wirkt nach KI) – Farbe
-  kommt aus echten Bildern (Parks, News).
+- **Akzentfarbe: Schneeweiss `--acc` #f7f8fa** für Hauptaktionen, aktive Auswahl und
+  Fokus. Schrift darauf nutzt `--acc-ink`. Eventbilder, Item-Seltenheiten und
+  Statusmeldungen behalten ihre eigenen Farben.
 - Flächen und Knöpfe sind in Menüs, Onboarding und HUD **leicht gerundete Rechtecke**.
   Gemeinsame CSS-Variablen: `--radius-small` (4 px) für Labels, `--radius-control`
   (8 px) für Bedienelemente und `--radius-panel` (12 px) für grössere Flächen.
@@ -128,7 +128,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Platz im linken Seitenmenü. Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
 - **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
   Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
-  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Eisblau
+  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Schneeweiss
   markiert die Hauptaktion.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
@@ -139,7 +139,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
 - **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben rechts (beim
   Fahren **unten rechts als «Funkgerät»** (Plan des Besitzers, kein Handy-Nachbau):
-  zu = Lasche «LODGE» + Player (Equalizer-Feld Eisblau, Titel, Künstler, Fortschritt,
+  zu = Lasche «LODGE» + Player (Equalizer-Feld in Schneeweiss, Titel, Künstler, Fortschritt,
   Play/Weiter); auf = wächst nach oben (Crew/Chat/Activity/Board), Player bleibt unten.
   Im **Home gleiches Gerät unten links** über «Privacy · How to play» (Klasse `is-device`).
   CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.

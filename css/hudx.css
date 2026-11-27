@@ -1,6 +1,6 @@
 /* ==========================================================================
    STEEZERS – neues HUD beim Fahren (Wunsch des Besitzers, Nov 2026)
-   Eigener Stil wie das Menü: Permanent Marker und Inter, Eisblau als
+   Eigener Stil wie das Menü: Permanent Marker und Inter, Schneeweiss als
    einziger Akzent, leicht gerundete Ecken. Kaum Kästen: grosse Schrift direkt auf dem
    Bild (mit weichem Schatten, damit sie auf Schnee lesbar bleibt).
    Anordnung (Plan des Besitzers, Variante 2):
@@ -11,7 +11,7 @@
    ========================================================================== */
 
 #hud {
-  --hx-acc: var(--acc, #38c8ff);
+  --hx-acc: var(--acc);
   --hx-head: var(--m-head);
   --hx-body: var(--m-text);
   /* kräftiger Schatten: weisse Schrift bleibt auch auf hellem Schnee lesbar */
@@ -197,7 +197,7 @@
   border-radius: var(--radius-small);
 }
 #hud .hx-tag:empty { display: none; }
-#hud .hx-tag.is-perfect { background: var(--hx-acc); color: var(--acc-ink, #06121a); }
+#hud .hx-tag.is-perfect { background: var(--hx-acc); color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink), 0 0 0 3px var(--hx-acc); }
 #hud .hx-tag.is-sketchy { background: rgba(11, 13, 18, 0.78); color: #fff; }
 
 /* Combo-Topf: eigene Zeile, sichtbar solange die Combo läuft */
@@ -229,7 +229,7 @@
   font-size: calc(20 * var(--u));
   padding: calc(3 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u));
   background: var(--hx-acc);
-  color: var(--acc-ink, #06121a);
+  color: var(--acc-ink);
   border-radius: var(--radius-small);
 }
 #hud .hx-combo__mult.is-bump { animation: hxPop 0.4s cubic-bezier(.2, 1.4, .4, 1); }
@@ -315,7 +315,8 @@
   position: relative;
   width: calc(380 * var(--u));
   height: calc(3 * var(--u));
-  background: rgba(255, 255, 255, 0.38);
+  background: rgba(14, 18, 25, 0.48);
+  box-shadow: 0 0 0 1px #ffffff40;
 }
 #hud .hx-prog__fill {
   position: absolute;
@@ -332,15 +333,16 @@
   background: rgba(255, 255, 255, 0.85);
   transform: translate(-50%, -50%);
 }
-#hud .hx-prog__marks i.is-kick { width: calc(3 * var(--u)); height: calc(13 * var(--u)); background: var(--hx-acc); }
+#hud .hx-prog__marks i.is-kick { width: calc(3 * var(--u)); height: calc(13 * var(--u)); background: var(--hx-acc); box-shadow: 0 0 0 1px #10161d99; }
 #hud .hx-prog__dot {
   position: absolute;
   top: 50%;
   left: 0;
   width: calc(12 * var(--u));
   height: calc(12 * var(--u));
-  background: #fff;
-  border: calc(2 * var(--u)) solid var(--hx-acc);
+  background: var(--hx-acc);
+  border: calc(2 * var(--u)) solid var(--acc-ink);
+  box-shadow: 0 0 0 1px var(--hx-acc);
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
@@ -505,7 +507,7 @@
   border-radius: var(--radius-control);
 }
 #ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq { height: calc(18 * var(--u)); gap: calc(3 * var(--u)); }
-#ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq i { width: calc(4 * var(--u)); background: var(--acc-ink, #06121a); }
+#ui .lodge-wrap.is-device.is-device .mus-strip__cov .np__eq i { width: calc(4 * var(--u)); background: var(--acc-ink); }
 #ui .lodge-wrap.is-device.is-device .mus-strip.is-off .mus-strip__cov { background: #2a2f3a; }
 #ui .lodge-wrap.is-device.is-device .mus-strip.is-off .mus-strip__cov .np__eq i { background: rgba(255, 255, 255, 0.45); animation: none; }
 #ui .lodge-wrap.is-device.is-device .mus-strip__meta {
@@ -555,7 +557,7 @@
 }
 #ui .lodge-wrap.is-device.is-device .mus-strip__play { background: #fff !important; color: #0b0d12 !important; border-color: #fff !important; }
 #ui .lodge-wrap.is-device.is-device .mus-strip__btn:hover { border-color: var(--acc) !important; }
-#ui .lodge-wrap.is-device.is-device .mus-strip__play:hover { background: var(--acc) !important; border-color: var(--acc) !important; }
+#ui .lodge-wrap.is-device.is-device .mus-strip__play:hover { background: var(--acc-hover) !important; border-color: var(--acc-hover) !important; }
 #ui .lodge-wrap.is-device.is-device .mus-strip__btn svg { width: calc(15 * var(--u)) !important; height: calc(15 * var(--u)) !important; }
 
 /* Home: gleiches Gerät unten links über «Privacy · How to play» */
