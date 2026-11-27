@@ -40,15 +40,15 @@ So schaltest du Accounts ein:
 3. **Authentication → URL Configuration**: Vercel-Adressen (Produktion + Vorschau) als Site URL / Redirect URLs eintragen,
    damit der Bestätigungslink aus der E-Mail zurück ins Spiel führt.
 
-## Early Access während des Countdowns
+## Early Access während der Entwicklung
 
 1. `supabase/early_access.sql` im Supabase SQL Editor ausführen. Das Skript legt die Tabellen und Funktionen an. Die Auth-Sperre ist zunächst inaktiv.
 2. Im Table Editor die eingeladenen E-Mail-Adressen kleingeschrieben in `early_access_emails` eintragen. Unter **Authentication → Providers → Email** die E-Mail-Bestätigung aktivieren, damit Spieler ihre Adresse beim Registrieren bestätigen müssen.
 3. Unter **Authentication → Hooks** den Hook **Before User Created** mit `public.early_access_before_user_created` und **Custom Access Token** mit `public.early_access_access_token` konfigurieren. Bestehende Hooks zuerst prüfen und bei Bedarf mit den Prüfungen kombinieren.
 4. In `early_access_settings` bei der einzigen Zeile `restrict_until` auf das Ende der Early-Access-Phase setzen. Solange der Zeitpunkt in der Zukunft liegt, gelten die Prüfungen für neue Registrierungen und die Ausgabe neuer bzw. erneuerter Sitzungs-Tokens im gesamten Supabase-Projekt, also auch auf `dev`. Bereits ausgestellte Tokens können bis zu ihrem Ablauf gültig bleiben.
-5. Vor dem Live-Deploy Registrierung und Login jeweils mit einer eingeladenen und einer anderen Adresse testen. Bei `GATE = true` in `js/gate.js` liefert Vercel für Gäste den Countdown. Nach der Anmeldung prüft der Server das Konto über `has_early_access()` und liefert das Spielmenü für freigegebene Sitzungen.
+5. Vor dem Live-Deploy Registrierung und Login jeweils mit einer eingeladenen und einer anderen Adresse testen. Bei `GATE = true` in `js/gate.js` zeigt Vercel Gästen die Seite „Steezers is in development“. Nach der Anmeldung prüft der Server das Konto über `has_early_access()` und liefert das Spielmenü für freigegebene Sitzungen.
 
-Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierungen und Anmeldungen wieder normal verarbeitet. Für den öffentlichen Start den Countdown per `GATE = false` ausblenden.
+Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierungen und Anmeldungen wieder normal verarbeitet. Für den öffentlichen Start die Early-Access-Seite per `GATE = false` abschalten.
 
 ## Multiplayer und Crew auf Cloudflare
 

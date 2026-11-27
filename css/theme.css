@@ -858,7 +858,7 @@ body.has-menu-bg .screen--builder {
   border: 0 !important;
   border-radius: 0 !important;
   background:
-    linear-gradient(90deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .08) 46%, rgba(60, 140, 255, .08) 54%, rgba(60, 140, 255, .55) 100%) !important;
+    linear-gradient(90deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .08) 46%, rgba(255, 255, 255, .06) 54%, rgba(255, 255, 255, .18) 100%) !important;
 }
 .vs__rider { flex-direction: column; gap: 8px !important; text-align: center; }
 .vs__rider--them { flex-direction: column !important; }
@@ -889,8 +889,8 @@ body.has-menu-bg .screen--builder {
   background: rgba(255, 255, 255, .07) !important;
 }
 .vs-bar i { border-radius: var(--radius-small); }
-.vs-bar--me i { background: linear-gradient(270deg, #ff8a4f, var(--signal)) !important; }
-.vs-bar--them i { background: linear-gradient(90deg, #6fb0ff, #3c8cff) !important; }
+.vs-bar--me i { background: #52565e !important; }
+.vs-bar--them i { background: repeating-linear-gradient(135deg, #373b44 0 5px, #484d57 5px 10px) !important; }
 .vs-bar b { font-size: 12px !important; color: #fff !important; text-shadow: 0 1px 4px rgba(0, 0, 0, .5) !important; }
 .vs-bar--me b { left: 10px !important; }
 .vs-bar--them b { right: 10px !important; }
