@@ -277,6 +277,7 @@
 #ui .hm .hm-mode__btn {
   --mode-tint: #316d88;
   position: relative;
+  container-type: inline-size;
   isolation: isolate;
   flex: 1;
   display: flex;
@@ -323,9 +324,9 @@
 #ui .hm-mode__btn--public img { width: 95%; }
 #ui .hm-mode__copy { min-width: 0; display: grid; gap: 4px; }
 #ui .hm-mode__copy strong {
-  font: 400 clamp(20px, 1.85vw, 30px)/1.05 'Anton', sans-serif !important;
+  font: 400 clamp(13px, 12cqi, 27px)/1.15 'Permanent Marker', 'Anton', sans-serif !important;
   text-transform: uppercase;
-  letter-spacing: .015em;
+  letter-spacing: 0;
 }
 #ui .hm-mode__copy small { color: #d4e0ec; font: 600 clamp(10px, .88vw, 13px)/1.2 'Inter', sans-serif !important; }
 #ui .hm .hm-mode__btn:hover { border-color: #a6bfce; }
@@ -370,9 +371,9 @@
 #ui .hm-drop:hover { filter: brightness(1.08); }
 #ui .hm-drop__copy { display: grid; gap: 4px; min-width: 0; text-align: left; }
 #ui .hm-drop__t {
-  font: 400 clamp(34px, 3.3vw, 64px)/1 'Anton', sans-serif !important;
+  font: 400 clamp(32px, 3.3vw, 62px)/1.08 'Permanent Marker', 'Anton', sans-serif !important;
   text-transform: uppercase;
-  letter-spacing: .025em;
+  letter-spacing: 0;
 }
 #ui .hm-drop__r { display: flex; align-items: center; gap: clamp(8px, 1vw, 14px); }
 #ui .hm-drop__r kbd {
