@@ -1,6 +1,6 @@
 /* ==========================================================================
    STEEZERS – neues HUD beim Fahren (Wunsch des Besitzers, Nov 2026)
-   Eigener Stil wie das Menü: Anton (gerade, Grossbuchstaben), Eisblau als
+   Eigener Stil wie das Menü: Permanent Marker und Inter, Eisblau als
    einziger Akzent, leicht gerundete Ecken. Kaum Kästen: grosse Schrift direkt auf dem
    Bild (mit weichem Schatten, damit sie auf Schnee lesbar bleibt).
    Anordnung (Plan des Besitzers, Variante 2):
@@ -12,8 +12,8 @@
 
 #hud {
   --hx-acc: var(--acc, #38c8ff);
-  --hx-head: 'Anton', Impact, sans-serif;
-  --hx-body: 'Inter', system-ui, sans-serif;
+  --hx-head: var(--m-head);
+  --hx-body: var(--m-text);
   /* kräftiger Schatten: weisse Schrift bleibt auch auf hellem Schnee lesbar */
   --hx-shadow: 0 calc(2 * var(--u)) calc(16 * var(--u)) rgba(4, 18, 34, 0.6), 0 0 calc(3 * var(--u)) rgba(4, 18, 34, 0.55), 0 calc(1 * var(--u)) 0 rgba(4, 18, 34, 0.35);
   --hx-gut: calc(44 * var(--u));
@@ -89,7 +89,8 @@
   letter-spacing: 0.02em;
 }
 #hud .hx-left__score {
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
   font-size: calc(58 * var(--u));
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -108,7 +109,7 @@
 #hud .hx-left__best:empty { display: none; }
 #hud .hx-left__time {
   margin-top: calc(6 * var(--u));
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
   font-weight: 400;
   font-size: calc(22 * var(--u));
   letter-spacing: 0.02em;
@@ -118,7 +119,9 @@
   position: static !important;
   transform: none !important;
   margin-top: calc(2 * var(--u));
-  font-family: var(--hx-head) !important;
+  font-family: var(--hx-body) !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(24 * var(--u)) !important;
   color: var(--hx-acc) !important;
   background: none !important;
@@ -163,18 +166,20 @@
 #hud .hx-trick__chain:empty { display: none; }
 #hud .hx-trick__name {
   font-family: var(--hx-head);
-  font-size: calc(72 * var(--u));
-  line-height: 0.95;
+  font-size: calc(58 * var(--u));
+  line-height: 1.08;
   text-transform: uppercase;
   text-shadow: var(--hx-shadow);
   overflow-wrap: anywhere;
 }
-#hud .hx-trick.is-live .hx-trick__name { color: rgba(255, 255, 255, 0.92); font-size: calc(60 * var(--u)); }
+#hud .hx-trick.is-live .hx-trick__name { color: rgba(255, 255, 255, 0.92); font-size: calc(50 * var(--u)); }
 #hud .hx-trick.is-bad .hx-trick__name { color: #ff8a8a; }
 #hud .hx-trick.is-pop .hx-trick__name { animation: hxPop 0.45s cubic-bezier(.2, 1.4, .4, 1); transform-origin: right center; }
 #hud .hx-trick__meta { display: flex; align-items: center; justify-content: flex-end; gap: calc(12 * var(--u)); }
 #hud .hx-trick__pts {
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(44 * var(--u));
   line-height: 1;
   color: var(--hx-acc);
@@ -211,12 +216,16 @@
 }
 #hud .hx-combo.is-active { opacity: 1; transform: none; }
 #hud .hx-combo__pot {
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(30 * var(--u));
   text-shadow: var(--hx-shadow);
 }
 #hud .hx-combo__mult {
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(20 * var(--u));
   padding: calc(3 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u));
   background: var(--hx-acc);
@@ -252,11 +261,13 @@
   display: flex;
   align-items: baseline;
   gap: calc(6 * var(--u));
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 0.9;
   text-shadow: var(--hx-shadow);
 }
-#hud .hx-stat__n b { font-weight: 400; font-size: calc(76 * var(--u)); font-variant-numeric: tabular-nums; }
+#hud .hx-stat__n b { font-weight: 700; font-size: calc(68 * var(--u)); font-variant-numeric: tabular-nums; }
 #hud .hx-stat__n i { font-style: normal; font-size: calc(20 * var(--u)); color: rgba(255, 255, 255, 0.85); }
 #hud .hx-stat[data-mode="air"] .hx-stat__n b,
 #hud .hx-stat[data-mode="rail"] .hx-stat__n b { color: var(--hx-acc); }
@@ -279,7 +290,9 @@
   display: flex;
   min-height: 1em;
   gap: calc(16 * var(--u));
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(18 * var(--u));
   text-transform: uppercase;
   text-shadow: var(--hx-shadow);
@@ -332,7 +345,7 @@
   transform: translate(-50%, -50%);
 }
 #hud .hx-prog__m {
-  font-family: var(--hx-head);
+  font-family: var(--hx-body);
   font-weight: 400;
   font-size: calc(20 * var(--u));
   line-height: 1;
@@ -355,7 +368,9 @@
 /* Pop-Balken: schlank in der Mitte unten, im gleichen Stil */
 #hud .hud__pop .hud__pop-label,
 #hud .hud__pop .hud__pop-max {
-  font-family: var(--hx-head) !important;
+  font-family: var(--hx-body) !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: calc(14 * var(--u)) !important;
   text-transform: uppercase;
   color: #fff !important;
@@ -432,7 +447,7 @@
 #ui .lodge-wrap.is-device.is-device .lodge-btn:focus-visible { background: #1a1e27 !important; outline: none; }
 #ui .lodge-wrap.is-device.is-device .lodge-btn__ico { width: calc(16 * var(--u)) !important; height: calc(16 * var(--u)) !important; color: var(--acc) !important; stroke: var(--acc) !important; }
 #ui .lodge-wrap.is-device.is-device .lodge-btn__label {
-  font-family: 'Anton', Impact, sans-serif !important;
+  font-family: var(--m-head) !important;
   font-size: calc(16 * var(--u)) !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -442,7 +457,7 @@
   position: static !important;
   min-width: calc(18 * var(--u));
   padding: calc(1 * var(--u)) calc(5 * var(--u)) !important;
-  font-family: 'Anton', Impact, sans-serif !important;
+  font-family: var(--m-text) !important;
   font-size: calc(12 * var(--u)) !important;
   text-align: center;
 }
@@ -500,7 +515,7 @@
   gap: calc(2 * var(--u));
 }
 #ui .lodge-wrap.is-device.is-device .mus-strip__meta b {
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: var(--m-head);
   font-weight: 400;
   font-size: calc(17 * var(--u)) !important;
   line-height: 1.1;
