@@ -111,7 +111,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   so hat das Menü auf jedem Laptop/Monitor die gleichen Proportionen (Referenz 1440 × 900).
   Handy quer hat eigene Regeln in den `@media`-Blöcken (dort `--u: 1px`).
 - **Spielmenü-Stil, nicht Webseite:** Seitentitel, Kartenüberschriften und Hauptaktionen in **Permanent Marker**.
-  Navigation, Lesetext, kleine Labels und Zahlen in **Inter**.
+  Seitenreiter oben ebenfalls in **Permanent Marker**, Lesetext, kleine Labels
+  und Zahlen in **Inter**.
 - **HUD beim Fahren** (`css/hudx.css`, `js/hud.js`, Plan des Besitzers Variante 2, frei auf
   dem Bild, kein Cork7-Nachbau): links oben Map, Score, Bestwert, Zeit; oben Mitte
   Fortschritt-Leiste mit Features + «Next: …»; rechts Mitte Trick gross rechtsbündig
@@ -124,8 +125,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Gemeinsame CSS-Variablen: `--radius-small` (4 px) für Labels, `--radius-control`
   (8 px) für Bedienelemente und `--radius-panel` (12 px) für grössere Flächen.
 - **Leiste oben:** Menü, Konto (bei Anmeldung als Fahrerportrait) und Freunde
-  links. Rechts Play · Locker · Shop · Rankings · Replays · News, bei wenig
-  Platz im linken Seitenmenü. Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
+  links. Rechts Play · Locker · Shop · Rankings · Replays · News frei auf dem
+  Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
+  Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
 - **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
   Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
   unten Spielmodus und **Drop in**, das die Skikarte öffnet. Schneeweiss

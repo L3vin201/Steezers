@@ -334,6 +334,18 @@ async function boot() {
   let frameCamera = () => {};
   let applyResolution = () => {};
   let vexport = null;   // Video-Export (Replay → MP4)
+  let countedRide = false;
+
+  const publishRide = (active = countedRide) => {
+    countedRide = active;
+    const rideMode = publicRide.active || party.isCrew ? 'multiplayer' : 'solo';
+    auth.setActivity({
+      act: active ? 'riding' : 'menu',
+      park: active ? LINE.id : '',
+      rideMode: active ? rideMode : null,
+      crew: party.isCrew,
+    });
+  };
 
   // Im Menü ist die Szene unscharf: dann reicht eine geringere Auflösung
   const setMenuLook = (on) => {
@@ -345,7 +357,7 @@ async function boot() {
   const menu = new Menu(ui, {
     touchState,
     onSelectLine: (id) => selectLine(id),
-    onStartGame: (lineId) => {
+    onStartGame: (lineId, watchingReplay) => {
       // Park beim ersten Drop in bauen (beim Seitenstart nur aufgeschoben)
       selectLine(lineId || shownDef.id, true);
       mode = 'game';
@@ -355,7 +367,7 @@ async function boot() {
       // Crew: jeder fährt seinen Park – wer im gleichen Park ist, sieht die anderen
       const ride = publicRide.active ? publicRide : party;
       ride.setState('riding', LINE.id);
-      auth.setActivity({ act: 'riding', park: LINE.id });
+      publishRide(!watchingReplay);
       board.render();
       audio.setAmbience(0.05);
       // Park erst hier vorwärmen (hinter dem Ladebildschirm), nicht beim Start
@@ -374,13 +386,14 @@ async function boot() {
       game.stop();
       party.setState('lobby', '');
       publicRide.leave();
-      auth.setActivity({ act: 'menu', park: '' });
+      publishRide(false);
       setMenuLook(true);
       frameCamera();
       audio.setAmbience(0);   // im Menü/Lobby still: kein Rauschen, das wie Fahren klingt
     },
     onResume: () => {
       game.paused = false;
+      publishRide(true);
     },
     onRestart: () => {
       // nach dem Ziel ("Ride again"): mit dem Lift hoch, sonst neu am Start
@@ -388,11 +401,19 @@ async function boot() {
       else game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
-    onReplay: (origin) => (auth.track('replay'), game.replay.start(() => {
-      menu.replaying = false;
-      if (origin === 'results') menu.openResults(game.results());
-      else menu.openPause(game.stats());
-    })),
+    onReplay: (origin) => {
+      auth.track('replay');
+      const started = game.replay.start(() => {
+        menu.replaying = false;
+        if (origin === 'results') menu.openResults(game.results());
+        else {
+          menu.openPause(game.stats());
+          publishRide(true);
+        }
+      });
+      if (started) publishRide(false);
+      return started;
+    },
   });
 
   // Vorschaubilder (Shop, Locker, Profil) erst nach dem Start rendern und nie
@@ -516,6 +537,7 @@ async function boot() {
     onFinish: (results) => {
       // Ziel: Spiel anhalten, Ergebnis zeigen
       game.paused = true;
+      publishRide(false);
       menu.openResults(results);
     },
   });
@@ -567,10 +589,15 @@ async function boot() {
     const park = e.detail;
     if (!park || menu.busy) return;
     menu.selectLine(park, true);
-    await menu.startGame();
+    await menu.startGame(false, { watchingReplay: true });
     game.paused = true;
     const ok = await ghost.toReplay(game, park);
-    if (!ok) { game.paused = false; menu.confirm('No replay yet', { sub: 'Finish a run in this park first – your best run is saved as a replay.', ok: 'OK', no: 'Close' }); return; }
+    if (!ok) {
+      game.paused = false;
+      publishRide(true);
+      menu.confirm('No replay yet', { sub: 'Finish a run in this park first – your best run is saved as a replay.', ok: 'OK', no: 'Close' });
+      return;
+    }
     auth.track('replay');
     menu.replaying = true;
     game.replay.start(async () => {
@@ -879,6 +906,7 @@ async function boot() {
   };
   publicRide.subscribe((event) => {
     if (mode !== 'game') return;
+    publishRide();
     if (event === 'reconnecting') showNote('Reconnecting to multiplayer…');
     if (event === 'reconnected') showNote('Multiplayer connected');
     if (event === 'ended') showNote('Multiplayer disconnected');
@@ -1164,8 +1192,8 @@ async function boot() {
   // Chat-Feld beim Fahren weg (Wunsch des Besitzers): der Chat steht in der Lodge, T öffnet ihn
   const chatHud = new CrewChat(document.getElementById('crew-chat-hud'), { hud: true, visible: () => false });
   const chatRender = () => chatHud.render();   // Home: Chat steht in der Crew-Karte (Reiter Chat)
-  party.subscribe(() => { auth.setActivity({ crew: party.isCrew }); chatRender(); });
-  auth.setActivity({ crew: party.isCrew });
+  party.subscribe(() => { publishRide(); chatRender(); });
+  publishRide();
   // Modus wechselt (Menü ↔ Spiel): Sichtbarkeit nachführen
   let chatMode = '';
   setInterval(() => { const k = `${mode}|${menu.inGame}`; if (k !== chatMode) { chatMode = k; chatRender(); } }, 400);

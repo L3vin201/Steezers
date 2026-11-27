@@ -68,13 +68,7 @@
   pointer-events: auto;
 }
 #ui .dock__tools { gap: clamp(6px, .6vw, 12px); }
-#ui .dock__nav {
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-panel);
-  background: rgba(10, 16, 25, .88);
-}
+#ui .dock__nav { gap: 4px; }
 
 #ui .dock__tab {
   height: var(--dock-control);
@@ -83,29 +77,26 @@
   gap: 8px;
   padding: 0 clamp(9px, .95vw, 18px) !important;
   border-radius: var(--radius-control);
-  font: 700 clamp(14px, 1.12vw, 19px)/1 'Inter', sans-serif !important;
-  color: #c1ceda !important;
-  letter-spacing: 0 !important;
+  font: 400 clamp(14px, 1.2vw, 21px)/1.1 var(--m-head) !important;
+  color: #e1e6ec !important;
+  letter-spacing: .01em !important;
   white-space: nowrap;
-  text-shadow: none !important;
-  text-transform: none !important;
+  text-shadow: 0 2px 8px #080d16, 0 1px 2px #080d16 !important;
+  text-transform: uppercase !important;
   background: none !important;
-  transition: background .15s, color .15s;
+  transition: color .15s;
 }
-#ui .dock__tab::after { display: none !important; }
+#ui .dock__tab::after {
+  display: block !important;
+  inset: auto 12px 5px;
+  height: 2px;
+  box-shadow: 0 1px 4px #080d16;
+}
 #ui .dock__nav .dock__tab::before {
   width: clamp(16px, 1.2vw, 22px);
   height: clamp(16px, 1.2vw, 22px);
 }
-#ui .dock__nav .dock__tab:is(:hover, :focus-visible) {
-  color: #fff !important;
-  background: #253344 !important;
-}
-#ui .dock__nav .dock__tab.is-current {
-  color: var(--acc) !important;
-  background: #ffffff24 !important;
-  box-shadow: inset 0 -2px var(--acc);
-}
+#ui .dock__nav .dock__tab:is(:hover, :focus-visible, .is-current) { color: var(--acc) !important; }
 #ui .dock :is(#side-btn, #crew-btn, .dock__account) {
   position: relative;
   inset: auto !important;
@@ -328,7 +319,11 @@
   text-transform: uppercase;
   letter-spacing: 0;
 }
-#ui .hm-mode__copy small { color: #d4e0ec; font: 600 clamp(10px, .88vw, 13px)/1.2 'Inter', sans-serif !important; }
+#ui .hm-mode__copy small {
+  color: #d4e0ec;
+  font: 600 clamp(11px, .88vw, 13px)/1.2 'Inter', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
 #ui .hm .hm-mode__btn:hover { border-color: #a6bfce; }
 #ui .hm .hm-mode__btn[aria-pressed="true"] { border-color: var(--acc); box-shadow: inset 0 0 0 1px #ffffff45; }
 #ui .hm-mode__btn::after {
@@ -532,7 +527,6 @@
   #ui .hm-tile__copy { gap: 3px; }
   #ui .hm__play { padding: 6px; gap: 5px; }
   #ui .hm .hm-mode__btn { min-height: 65px; padding: 7px 8px; }
-  #ui .hm-mode__copy small { display: none; }
   #ui .hm-drop { min-height: 53px; padding-block: 6px !important; }
   #ui .hm-drop__t { font-size: 30px !important; }
 }
@@ -559,7 +553,6 @@
   #ui .hm-tile__copy { gap: 3px; }
   #ui .hm__play { padding: 6px; gap: 5px; }
   #ui .hm .hm-mode__btn { min-height: 54px; padding: 7px 8px; }
-  #ui .hm-mode__copy small { display: none; }
   #ui .hm-drop { min-height: 53px; padding-block: 6px !important; }
 }
 #ui .hm-legal { position: absolute; z-index: 4; left: var(--gutter); bottom: calc(22 * var(--u)); display: flex; gap: calc(18 * var(--u)); }
