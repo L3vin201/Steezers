@@ -15,7 +15,7 @@
   --u: clamp(0.62px, min(calc(100vw / 1440), calc(100vh / 900)), 2.4px);
   --acc: #38c8ff;              /* Eisblau */
   --acc-ink: #06121a;          /* Schrift auf Eisblau */
-  --tb-h: calc(72 * var(--u));                /* Höhe der Leiste oben */
+  --tb-h: clamp(70px, calc(84 * var(--u)), 106px);
   --ui-bg: #0b0d12;
   --ui-s1: #11141b;
   --ui-s2: #191d26;
@@ -37,85 +37,162 @@
 }
 
 /* --------------------------------------------------------------------------
-   Leiste oben (früher Dock unten)
+   Kopfzeile: gemeinsame Bedienelemente für Home und Inhaltsseiten
    -------------------------------------------------------------------------- */
 #ui .dock {
-  top: 0; bottom: auto; height: var(--tb-h);
-  display: flex; align-items: center; gap: calc(22 * var(--u));
-  padding: 0 var(--gutter);
+  --dock-control: clamp(44px, calc(48 * var(--u)), 64px);
+  inset: 0 0 auto !important;
+  width: auto;
+  height: calc(var(--tb-h) + env(safe-area-inset-top)) !important;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 2vw, 28px);
+  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)) !important;
   background: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
   z-index: 25;
+  pointer-events: none;
 }
-/* Home: rechts Platz für die Navigation */
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + calc(236 * var(--u))); }
-#ui .dock__nav { display: flex; align-items: center; gap: calc(30 * var(--u)); height: 100%; margin-left: auto; }
+
+#ui :is(.dock__tools, .dock__nav) {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  pointer-events: auto;
+}
+#ui .dock__tools { gap: clamp(6px, .6vw, 12px); }
+#ui .dock__nav {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--radius-panel);
+  background: rgba(10, 16, 25, .88);
+}
+
 #ui .dock__tab {
-  position: relative; height: auto; padding: calc(6 * var(--u)) 0 !important;
-  font: 700 clamp(12px, calc(15 * var(--u)), 22px)/1.15 'Inter', sans-serif !important;
-  letter-spacing: 0 !important; text-transform: none !important;
-  color: rgba(255, 255, 255, .55) !important; text-shadow: none !important; background: none !important;
+  height: var(--dock-control);
+  min-height: 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 clamp(9px, .95vw, 18px) !important;
+  border-radius: var(--radius-control);
+  font: 700 clamp(14px, 1.12vw, 19px)/1 'Inter', sans-serif !important;
+  color: #c1ceda !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  text-shadow: none !important;
+  text-transform: none !important;
+  background: none !important;
+  transition: background .15s, color .15s;
 }
-#ui .dock__tab::before { display: none !important; }
-#ui .dock__tab::after {
-  content: '' !important; display: block !important; position: absolute; left: 0; right: 0; top: auto; bottom: -7px; height: 3px;
-  background: var(--acc) !important; border-radius: 2px !important; opacity: 0; transform: none !important; transition: opacity .15s;
+#ui .dock__tab::after { display: none !important; }
+#ui .dock__nav .dock__tab::before {
+  width: clamp(16px, 1.2vw, 22px);
+  height: clamp(16px, 1.2vw, 22px);
 }
-#ui .dock__tab:hover, #ui .dock__tab:focus-visible { color: #fff !important; }
-#ui .dock__tab.is-current { color: #d8f6ff !important; }
-#ui .dock__tab.is-current::after { opacity: 1; }
-#ui .dock__tab > svg, #ui .dock__tab::marker { display: none; }
-#ui .dock__clock { display: none !important; }
-/* Konto oben rechts: Fahrerportrait bei Anmeldung */
-#ui .dock__account {
-  display: flex !important; align-items: center; gap: calc(10 * var(--u)); padding: 0 !important; margin-left: 0;
-  font: 700 calc(14 * var(--u))/1 'Inter', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; color: #fff !important;
+#ui .dock__nav .dock__tab:is(:hover, :focus-visible) {
+  color: #fff !important;
+  background: #253344 !important;
 }
-#ui .dock__account::after { display: none !important; }
-#ui .dock__avatar { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; border: 2px solid var(--acc); }
-#ui .dock__account.is-in #dock-account { display: none; }
+#ui .dock__nav .dock__tab.is-current {
+  color: #c9f3ff !important;
+  background: #233a4b !important;
+  box-shadow: inset 0 -2px var(--acc);
+}
+#ui .dock :is(#side-btn, #crew-btn, .dock__account) {
+  position: relative;
+  inset: auto !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  height: var(--dock-control) !important;
+  min-width: var(--dock-control);
+  margin: 0 !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--ui-line) !important;
+  border-radius: var(--radius-control) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--ui-bg) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: #fff !important;
+}
+#ui .dock :is(#side-btn, #crew-btn, .dock__account):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--ui-s2) !important;
+  border-color: #647e94 !important;
+}
+#ui .dock #side-btn {
+  gap: 8px;
+  font: 700 clamp(14px, 1.1vw, 18px)/1 'Inter', sans-serif !important;
+}
+#ui .dock #side-btn kbd {
+  padding: 4px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--radius-small);
+  color: #bbc8d4;
+  font: 700 10px/1 'Inter', sans-serif;
+}
+#ui .dock .crew-btn svg { width: 21px; height: 21px; color: #c9eafa; }
+#ui .dock #crew-btn, #ui .dock .dock__account.is-in { padding: 0 !important; }
+#ui .dock__account.is-in #dock-account, #ui .dock__account:not(.is-in) .dock__avatar { display: none; }
 #ui .dock__account:not(.is-in) #dock-account { display: inline; }
-#ui .dock__account:not(.is-in) .dock__avatar { display: none; }
-#ui .dock__account:not(.is-in) { height: calc(36 * var(--u)); padding: 0 calc(14 * var(--u)) !important; background: #fff !important; color: var(--ui-bg) !important; border-radius: var(--radius-control); font: 400 calc(15 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em !important; text-transform: uppercase !important; }
-
-/* Steez + Level */
-#ui .tb { margin-left: auto; display: flex; align-items: center; gap: calc(22 * var(--u)); }
-#ui .tb__steez { display: flex; align-items: center; gap: calc(8 * var(--u)); font: 400 calc(19 * var(--u))/1 'Anton', sans-serif; letter-spacing: .03em; color: #fff; }
-#ui .tb__steez[hidden], #ui .tb__lv[hidden] { display: none; }
-#ui .tb__steez .sz-coin { width: calc(20 * var(--u)); height: calc(20 * var(--u)); font-size: calc(11 * var(--u)); }
-#ui .tb__lv { display: flex; align-items: center; gap: calc(10 * var(--u)); padding-left: calc(22 * var(--u)); border-left: 1px solid var(--ui-line); }
-#ui .tb__steez[hidden] + .tb__lv { padding-left: 0; border-left: 0; }
-#ui .tb__hex {
-  width: calc(32 * var(--u)); height: calc(36 * var(--u)); display: grid; place-items: center; background: #fff; color: var(--ui-bg);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); font: 400 calc(17 * var(--u))/1 'Anton', sans-serif;
+#ui .dock__avatar {
+  width: calc(var(--dock-control) - 12px);
+  height: calc(var(--dock-control) - 12px);
+  border: 1.5px solid var(--acc);
+  border-radius: 50%;
 }
-#ui .tb__lvinfo { display: grid; gap: calc(5 * var(--u)); }
-#ui .tb__lvinfo small { font: 800 calc(11 * var(--u))/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-mute); }
-#ui .tb__bar { display: block; width: calc(86 * var(--u)); height: calc(4 * var(--u)); background: rgba(255, 255, 255, .16); }
-#ui .tb__bar i { display: block; height: 100%; width: 0; background: var(--acc); }
-
-/* Knöpfe oben rechts auf Home: schlichte Symbole in der Leiste */
-#ui .crew-btn {
-  top: calc((var(--tb-h) - calc(40 * var(--u))) / 2) !important; width: calc(40 * var(--u)) !important; height: calc(40 * var(--u)) !important;
-  border: 0 !important; border-radius: var(--radius-control) !important; background: none !important; box-shadow: none !important;
-  color: rgba(255, 255, 255, .85) !important; transform: none !important;
-}
-#ui .crew-btn:hover, #ui .crew-btn:focus-visible, #ui .crew-btn[aria-expanded="true"] { color: #fff !important; box-shadow: inset 0 -3px 0 var(--acc) !important; }
-#ui .crew-btn svg { width: calc(23 * var(--u)); height: calc(23 * var(--u)); }
-#ui .crew-btn.side-btn.side-btn { right: var(--gutter) !important; }
-#ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: calc(var(--gutter) + calc(52 * var(--u))) !important; }
-#ui .acc-btn { display: none !important; }
+#ui .dock__avatar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#ui .dock__avatar:not(.has-portrait) { background: var(--ui-s2) !important; color: var(--acc) !important; }
+#ui .dock__avatar.has-portrait svg { display: none; }
+#ui .dock__clock, #ui .tb { display: none !important; }
 #ui .crew-btn__on, #ui .crew-btn__req { top: 0 !important; right: 0 !important; background: var(--acc) !important; color: var(--acc-ink) !important; border: 0 !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
-  top: calc((var(--tb-h) - calc(40 * var(--u))) / 2) !important; right: calc(var(--gutter) + calc(108 * var(--u))) !important; height: calc(40 * var(--u)) !important;
-  border-radius: var(--radius-control) !important; box-shadow: none !important; border: 0 !important;
+#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge { top: calc(var(--tb-h) + 4px) !important; right: var(--gutter) !important; }
+
+#ui :is(.dock, .quick-menu, .sp) button:focus-visible {
+  outline: 2px solid var(--acc) !important;
+  outline-offset: 2px;
 }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge { top: calc(var(--tb-h) + calc(4 * var(--u))) !important; right: var(--gutter) !important; }
+#ui #side-panel .side__link.is-current {
+  color: #c9f3ff !important;
+  background: #233a4b !important;
+}
+
+@media (max-width: 1100px) {
+  #ui .dock__tab { gap: 6px; }
+  #ui .dock #side-btn kbd { display: none; }
+}
+@media (max-width: 880px), (max-height: 560px) and (orientation: landscape) {
+  :root { --tb-h: 60px; }
+  #ui .dock__nav { display: none; }
+  #ui #side-panel .side__nav { display: grid; }
+}
+@media (max-width: 370px), (max-height: 400px) and (orientation: landscape) {
+  #ui .dock #side-btn { padding: 0 !important; }
+  #ui .dock #side-btn span { display: none; }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  :root { --tb-h: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .dock__tab { transition: none; }
+}
 
 /* Inhaltsseiten beginnen unter der Leiste */
 #ui > .screen:not(.screen--main):not(.screen--pause):not(.screen--results):not(.screen--account):not(.screen--parks) {
-  top: var(--tb-h) !important; bottom: 0 !important;
+  top: calc(var(--tb-h) + env(safe-area-inset-top)) !important; bottom: 0 !important;
 }
-#ui > .screen.sp { inset: var(--tb-h) 0 0 0 !important; }
+#ui > .screen.sp { inset: calc(var(--tb-h) + env(safe-area-inset-top)) 0 0 0 !important; }
 
 /* --------------------------------------------------------------------------
    Home
@@ -142,7 +219,7 @@
 #ui .screen--main .crewshow {
   left: var(--gutter) !important;
   right: calc(var(--home-edge) + var(--home-side) + 5vw) !important;
-  top: calc(var(--tb-h) + 12px) !important;
+  top: calc(var(--tb-h) + env(safe-area-inset-top) + 12px) !important;
   bottom: clamp(42px, 6vh, 82px) !important;
 }
 #ui .screen--main .showcase { display: flex; justify-content: center !important; pointer-events: none; }
@@ -174,7 +251,7 @@
 #ui .screen--main .hm.hm {
   position: absolute;
   z-index: 4;
-  inset: calc(var(--tb-h) + clamp(16px, 3.4vh, 46px)) var(--home-edge) clamp(44px, 7.5vh, 90px) auto !important;
+  inset: calc(var(--tb-h) + env(safe-area-inset-top) + clamp(16px, 3.4vh, 46px)) var(--home-edge) clamp(44px, 7.5vh, 90px) auto !important;
   width: var(--home-side) !important;
   display: flex !important;
   flex-direction: column;
@@ -428,7 +505,7 @@
 }
 @media (max-width: 760px), (max-height: 560px) and (orientation: landscape) {
   #ui #lodge-wrap.is-device.in-home {
-    top: calc((var(--tb-h) - 36px) / 2);
+    top: calc(env(safe-area-inset-top) + (var(--tb-h) - 36px) / 2);
     bottom: auto;
     right: var(--gutter);
     left: auto;
@@ -446,7 +523,7 @@
     --home-side: min(340px, 44vw);
     --home-edge: max(var(--gutter), 4vw);
   }
-  #ui .screen--main .hm.hm { top: calc(var(--tb-h) + 9px) !important; bottom: 18px !important; gap: 10px !important; }
+  #ui .screen--main .hm.hm { top: calc(var(--tb-h) + env(safe-area-inset-top) + 9px) !important; bottom: 18px !important; gap: 10px !important; }
   #ui .screen--main :is(.showcase, .crewshow) { bottom: 23px !important; }
   #ui .hm .hm-tile:not([hidden]) { min-height: 64px; padding: 6px 8px !important; }
   #ui .hm .hm-tile--wide:not([hidden]) { min-height: 74px; }
@@ -703,15 +780,7 @@
 /* --------------------------------------------------------------------------
    Handy quer / kleine Fenster
    -------------------------------------------------------------------------- */
-@media (max-width: 1100px) {
-  #ui .dock__nav { gap: 20px; }
-  #ui .tb__lvinfo { display: none; }
-}
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
-  :root { --tb-h: 52px; }
-  #ui .dock__nav { display: none; }
-  #ui .dock { padding-left: calc(var(--gutter) + 52px); }
-  #ui .tb { margin-left: 0; }
   #ui .hm-legal { bottom: 8px; }
 }
 
@@ -738,7 +807,7 @@
    -------------------------------------------------------------------------- */
 #ui .pg-hd { margin: 0 0 calc(18 * var(--u)); }
 #ui .pg-hd__t { margin: 0; font: 400 clamp(calc(44 * var(--u)), 4.6vw, calc(64 * var(--u)))/.95 'Anton', sans-serif !important; text-transform: uppercase; letter-spacing: .01em; color: #fff; }
-#ui .pg-hd__s { margin: calc(8 * var(--u)) 0 0; font: 500 calc(14 * var(--u))/1.4 'Inter', sans-serif; color: var(--ui-mute); }
+#ui .pg-hd__s { margin: calc(8 * var(--u)) 0 0; font: 500 clamp(13px, calc(15 * var(--u)), 20px)/1.45 'Inter', sans-serif; color: var(--ui-mute); }
 
 /* --------------------------------------------------------------------------
    Locker: links Bühne mit Fahrer (Ski/Snowboard oben, Outfits unten),
@@ -1048,21 +1117,28 @@
    Einstellungen + Steuerung: links Kategorien, rechts die Einstellungen
    -------------------------------------------------------------------------- */
 #ui .screen.sp { background: none !important; }
-#ui .sp__head { max-width: none !important; margin: 0 !important; padding: calc(20 * var(--u)) var(--gutter) calc(18 * var(--u)) !important; display: flex !important; align-items: flex-end; justify-content: space-between; }
+#ui .sp__head { max-width: none !important; margin: 0 !important; padding: calc(20 * var(--u)) var(--gutter) calc(18 * var(--u)) !important; display: flex !important; align-items: flex-end; justify-content: space-between; gap: 12px; }
 #ui .sp__head .pg-hd { margin: 0; }
 #ui .sp__body { max-width: none !important; margin: 0 !important; grid-template-columns: calc(260 * var(--u)) minmax(0, 1fr) !important; gap: calc(16 * var(--u)) !important; }
 #ui .sp__body--controls { grid-template-columns: 1fr !important; }
-#ui .sp__back { height: calc(38 * var(--u)); padding: 0 calc(14 * var(--u)) !important; border: 1px solid var(--ui-line) !important; border-radius: var(--radius-control) !important; background: var(--ui-s1) !important; color: #fff !important; box-shadow: none !important; font: 400 calc(15 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em; text-transform: uppercase; }
+#ui .sp__back { position: static; flex: none; min-height: 44px; height: calc(38 * var(--u)); padding: 0 calc(14 * var(--u)) !important; border: 1px solid var(--ui-line) !important; border-radius: var(--radius-control) !important; background: var(--ui-s1) !important; color: #fff !important; box-shadow: none !important; font: 400 calc(15 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em; text-transform: uppercase; }
 #ui .sp__back * { color: rgba(255, 255, 255, .7) !important; border-color: var(--ui-line) !important; }
 #ui .sp__nav { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
-#ui .sp__tab { min-height: 0 !important; padding: calc(12 * var(--u)) calc(14 * var(--u)) !important; border: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; }
+#ui .sp__tab { min-height: 44px !important; padding: calc(12 * var(--u)) calc(14 * var(--u)) !important; border: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; }
 #ui .sp__tab::before { display: none !important; }
-#ui .sp__tab b { font: 600 calc(15 * var(--u))/1.2 'Inter', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; color: #fff; }
+#ui .sp__tab b { font: 650 clamp(14px, calc(16 * var(--u)), 20px)/1.2 'Inter', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; color: #fff; }
 #ui .sp__tab.is-on { background: var(--ui-s1) !important; box-shadow: inset 3px 0 0 var(--acc) !important; }
 #ui .sp__tab.is-on, #ui .sp__tab.is-on * { color: #fff !important; }
 #ui .sp__tab:hover { background: rgba(255, 255, 255, .04) !important; }
 #ui .sp__card { border: 1px solid var(--ui-line) !important; background: var(--ui-s1) !important; box-shadow: none !important; }
 #ui .sp [class*="seg"] i.is-on, #ui .sp .bars i.is-on, #ui .sp .row__bars i.is-on { background: var(--acc) !important; }
+
+@media (max-width: 760px) {
+  #ui .sp__body { grid-template-columns: minmax(0, 1fr) !important; }
+  #ui .sp__nav { flex-direction: row; overflow-x: auto; scrollbar-width: thin; padding: 4px; }
+  #ui .sp__tab { flex: none; padding: 6px 10px !important; white-space: nowrap; }
+  #ui .sp__tab.is-on { box-shadow: inset 0 -2px var(--acc) !important; }
+}
 
 /* Beim Fahren, in der Pause und im Ergebnis keine Leiste oben */
 #ui.is-playing .dock, #ui.is-paused .dock { display: none !important; }
@@ -1327,10 +1403,6 @@
 #ui .rs__park { font-family: 'Anton', sans-serif !important; font-style: normal !important; }
 #ui .rs__tricks { border-radius: var(--radius-panel) !important; }
 #ui .result__xp-fill { background: var(--acc) !important; }
-/* Leiste oben: nur ihre Knöpfe fangen Klicks (darunter liegen auf Home Freunde, Menü) */
-#ui .dock { pointer-events: none; }
-#ui .dock > *, #ui .dock .dock__tab, #ui .dock .tb { pointer-events: auto; }
-
 /* --------------------------------------------------------------------------
    Ladebildschirm: Logo bleibt (Wunsch des Besitzers), Schrift und Balken neu
    -------------------------------------------------------------------------- */
@@ -1345,11 +1417,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .acc__submit, #ui .screen--account button[type="submit"] { background: var(--acc) !important; color: var(--acc-ink) !important; border: 0 !important; border-radius: var(--radius-control) !important; box-shadow: none !important; }
 #ui .screen--account button[type="submit"] * { color: var(--acc-ink) !important; }
 #ui .screen--account .field__input, #ui .screen--account input { border-radius: var(--radius-control) !important; }
-
-/* ☰ links in der Leiste (das Menü geht links auf) */
-#ui .crew-btn.side-btn.side-btn { right: auto !important; left: var(--menu-left) !important; }
-#ui .crew-btn:not(.acc-btn):not(.side-btn):not(.mus-btn) { right: var(--gutter) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(56 * var(--u))) !important; }
 
 
 /* --------------------------------------------------------------------------
@@ -1401,12 +1468,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .hm-crew__btn[data-action="cr-ride"] { background: var(--acc); color: var(--acc-ink); }
 #ui .hm-crew__btn::before { display: none !important; }
 
-/* oben rechts mehr Luft: Steez · Level · Konto · Lodge · Freunde */
-#ui .tb { gap: calc(26 * var(--u)); margin-right: calc(18 * var(--u)); }
-#ui .dock__account { margin-left: calc(8 * var(--u)) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + calc(210 * var(--u))); }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { right: calc(var(--gutter) + calc(64 * var(--u))) !important; }
-
 /* --------------------------------------------------------------------------
    Handy quer / kleine Fenster: Pause und Ergebnis kompakt (Wunsch des Besitzers)
    -------------------------------------------------------------------------- */
@@ -1437,7 +1498,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
    ========================================================================== */
 
 /* Shop: Detail deckend über dem Shop (nichts schimmert durch), Umschalter unter der Leiste */
-#ui .sz-detail:not([hidden]) { position: fixed !important; inset: var(--tb-h) 0 0 0 !important; background: var(--ui-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 30; }
+#ui .sz-detail:not([hidden]) { position: fixed !important; inset: calc(var(--tb-h) + env(safe-area-inset-top)) 0 0 0 !important; background: var(--ui-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 30; }
 #ui .sz-view { top: calc(16 * var(--u)) !important; gap: 0 !important; background: var(--ui-s1); border: 1px solid var(--ui-line); }
 #ui .sz-view .sz-tab { border: 0 !important; }
 #ui .sz-detail__back { border-radius: var(--radius-control) !important; background: var(--ui-s1) !important; border: 1px solid var(--ui-line) !important; color: #fff !important; font: 400 calc(14 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em; text-transform: uppercase; padding: calc(9 * var(--u)) calc(14 * var(--u)) !important; }
@@ -1460,7 +1521,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 
 /* Community-Parks: Leiste oben bleibt, keine grosse Hintergrundschrift, Knopf im neuen Stil */
 #ui:has(> .screen--parks:not([hidden])) .dock { display: flex !important; }
-#ui > .screen--parks { top: var(--tb-h) !important; }
+#ui > .screen--parks { top: calc(var(--tb-h) + env(safe-area-inset-top)) !important; }
 #ui .screen--parks::before { display: none !important; }
 #ui .pk-empty { border-radius: var(--radius-panel) !important; border-color: var(--ui-line) !important; background: var(--ui-s1) !important; }
 #ui .pk-empty__go { margin-top: calc(10 * var(--u)); height: calc(46 * var(--u)); padding: 0 calc(22 * var(--u)) !important; border: 0; cursor: pointer; border-radius: var(--radius-control); background: var(--acc); color: var(--acc-ink); font: 400 calc(18 * var(--u))/1 'Anton', sans-serif; letter-spacing: .05em; text-transform: uppercase; transform: none !important; }
@@ -1505,133 +1566,6 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 /* Handy quer / kleine Fenster haben eigene Grössen: dort gilt die Einheit 1px */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
   :root { --u: 1px; }
-}
-/* Lodge-Knopf oben rechts skaliert mit (sonst stösst er auf kleinen Laptops an "Sign in") */
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { height: calc(40 * var(--u)) !important; padding: 0 calc(14 * var(--u)) 0 calc(12 * var(--u)) !important; gap: calc(8 * var(--u)) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__label { font-size: calc(20 * var(--u)) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico { width: calc(20 * var(--u)) !important; height: calc(20 * var(--u)) !important; }
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 230 * var(--u)) !important; }
-
-/* --------------------------------------------------------------------------
-   Oben rechts (Home): Sign in und Lodge als gleiche Knöpfe – gleiche Höhe,
-   gleiche Schrift, flach (kein alter Rand/Schatten, kein Springen beim Hover)
-   -------------------------------------------------------------------------- */
-#ui .dock__account:not(.is-in),
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
-  height: calc(38 * var(--u)) !important; min-height: 0 !important;
-  border: 0 !important; border-radius: var(--radius-control) !important; box-shadow: none !important; transform: none !important;
-  background: #fff !important; color: var(--ui-bg) !important;
-  font: 400 calc(16 * var(--u))/1 'Anton', sans-serif !important; letter-spacing: .05em !important; text-transform: uppercase !important;
-  transition: background .15s;
-}
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn {
-  top: calc((var(--tb-h) - 38 * var(--u)) / 2) !important;
-  width: calc(124 * var(--u)) !important; padding: 0 calc(12 * var(--u)) !important; justify-content: center; gap: calc(8 * var(--u)) !important;
-}
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__label { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__chev { color: var(--ui-bg) !important; width: calc(17 * var(--u)) !important; height: calc(17 * var(--u)) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__status, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__dots { display: none !important; }
-#ui .lodge-btn__n { border-radius: var(--radius-small) !important; background: var(--acc) !important; color: var(--acc-ink) !important; }
-#ui .dock__account:not(.is-in):hover, #ui .dock__account:not(.is-in):focus-visible,
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:focus-visible,
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--acc) !important; outline: none; }
-/* Reihenfolge rechts: … Konto/Sign in · Lodge · Freunde – fester Abstand */
-#ui:has(> .screen--main:not([hidden])) .dock { padding-right: calc(var(--gutter) + 56 * var(--u) + 124 * var(--u) + 26 * var(--u)) !important; }
-
-/* Menü, Konto und Freunde links. Die Seiten-Navigation bleibt rechts. */
-#ui {
-  --menu-left: max(calc(var(--gutter) - 8 * var(--u)), calc(env(safe-area-inset-left) + 8 * var(--u)));
-  --menu-w: calc(108 * var(--u));
-  --toolbar-gap: calc(6 * var(--u));
-  --accw: calc(84 * var(--u));
-}
-#ui:has(.dock__account.is-in) { --accw: calc(40 * var(--u)); }
-#ui .tb { display: none !important; }
-#ui .dock__account { margin-left: 0 !important; }
-#ui:has(> .screen--main:not([hidden])) .dock__account {
-  position: absolute !important;
-  left: calc(var(--menu-left) + var(--menu-w) + var(--toolbar-gap));
-  top: 50%;
-  transform: translateY(-50%) !important;
-  margin: 0 !important;
-}
-#ui .dock__account:not(.is-in) { width: var(--accw); justify-content: center; }
-#ui #crew-btn {
-  left: calc(var(--menu-left) + var(--menu-w) + var(--accw) + 2 * var(--toolbar-gap));
-  right: auto !important;
-}
-#ui:has(> .screen--main:not([hidden])) .dock {
-  padding-left: calc(var(--menu-left) + var(--menu-w) + var(--accw) + 2 * var(--toolbar-gap) + 56 * var(--u));
-  padding-right: var(--gutter) !important;
-}
-
-#ui :is(#side-btn, #crew-btn, .dock__account.is-in) {
-  background: var(--ui-bg) !important;
-  border: 1px solid var(--ui-line) !important;
-}
-#ui :is(#side-btn, #crew-btn, .dock__account, #mnav, .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn) {
-  border-radius: var(--radius-control) !important;
-}
-#ui :is(#side-btn, #crew-btn, .dock__account.is-in):is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--ui-s2) !important;
-  box-shadow: inset 0 -2px var(--acc) !important;
-}
-#ui #side-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--menu-w) !important;
-  gap: calc(6 * var(--u));
-  padding: 0 calc(8 * var(--u));
-  font: 700 calc(12 * var(--u))/1 'Inter', sans-serif !important;
-}
-#ui #side-btn svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); color: var(--acc); }
-#ui #side-btn kbd { color: var(--ui-mute); font: 700 calc(10 * var(--u))/1 'Inter', sans-serif; }
-#ui .dock__account.is-in {
-  width: var(--accw);
-  height: calc(40 * var(--u));
-  justify-content: center;
-}
-#ui .dock__account.is-in .dock__avatar {
-  width: calc(30 * var(--u));
-  height: calc(30 * var(--u));
-  border-width: calc(1.5 * var(--u));
-}
-#ui .dock__avatar svg {
-  width: calc(16 * var(--u));
-  height: calc(16 * var(--u));
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-}
-#ui .dock__avatar:not(.has-portrait) { background: var(--ui-s2) !important; color: var(--acc) !important; }
-#ui .dock__avatar.has-portrait svg { display: none; }
-@media (max-height: 500px) and (orientation: landscape), (max-width: 760px) {
-  #ui { --menu-w: calc(40 * var(--u)); }
-  #ui #side-btn span, #ui #side-btn kbd { display: none; }
-}
-/* Lodge ruhig: dunkel, feiner Rand */
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn { background: var(--ui-s1) !important; color: #fff !important; box-shadow: inset 0 0 0 1px var(--ui-line) !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__ico, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn__chev { color: #fff !important; }
-#ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn:hover, #ui .lodge-wrap:not(.in-game):not(.in-pause) .lodge-btn[aria-expanded="true"] { background: var(--ui-s2) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35) !important; }
-@media (max-height: 500px) and (orientation: landscape) {
-  #ui:has(> .screen--main:not([hidden])) .dock {
-    inset: 0 0 auto 0 !important;
-    width: auto;
-    height: var(--tb-h) !important;
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-    border: 0;
-    pointer-events: none;
-  }
-  #ui .dock__account { pointer-events: auto; }
-  #ui #mnav {
-    background: var(--ui-bg) !important;
-    border: 1px solid var(--ui-line) !important;
-    box-shadow: none !important;
-    color: var(--acc);
-  }
 }
 /* Rankings: Podest darf nie schrumpfen (bei vielen Fahrern lag die Liste darunter),
    nur die Liste scrollt */
