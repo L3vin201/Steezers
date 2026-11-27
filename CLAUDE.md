@@ -124,9 +124,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - Flächen und Knöpfe sind in Menüs, Onboarding und HUD **leicht gerundete Rechtecke**.
   Gemeinsame CSS-Variablen: `--radius-small` (4 px) für Labels, `--radius-control`
   (8 px) für Bedienelemente und `--radius-panel` (12 px) für grössere Flächen.
-- **Leiste oben** (früher Dock unten): Play · Locker · Shop · Rankings · Replays · News,
-  rechts Steez, Level, Konto. Auf Home ☰ ganz links (Menü geht **links** auf),
-  rechts Freunde (Lodge ist unten links). Kein Logo oben links. Beim Fahren/Pause keine Leiste.
+- **Leiste oben:** Menü, Konto (bei Anmeldung als Fahrerportrait) und Freunde
+  links. Rechts Play · Locker · Shop · Rankings · Replays · News, bei wenig
+  Platz im linken Seitenmenü. Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
 - **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
   Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
   unten Spielmodus und **Drop in**, das die Skikarte öffnet. Eisblau

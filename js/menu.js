@@ -629,8 +629,8 @@ export class Menu {
       case 'settings':
       case 'controls':
       case 'locker':
-        // Aus der unteren Leiste: Tab wechseln statt Screens zu stapeln
-        if (el && el.classList.contains('dock__tab')) this.openTab(action);
+        // Beide Hauptnavigationen wechseln zwischen denselben Seiten.
+        if (el?.closest('.dock__nav, #side-panel .side__nav')) this.openTab(action);
         else this.open(action);
         break;
       case 'key-edit': {
@@ -1308,7 +1308,12 @@ export class Menu {
     if (this.friendsView) this.friendsView.close();
     if (name === 'builder') this.builderView.refresh();
     if (name === 'parks') this.parksView.refresh();
-    for (const t of document.querySelectorAll('.dock__tab')) t.classList.toggle('is-current', t.dataset.action === tab);
+    for (const button of this.root.querySelectorAll('.dock__nav .dock__tab, #side-panel .side__link')) {
+      const active = button.dataset.action === tab;
+      button.classList.toggle('is-current', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
     if (name !== 'main') {
       el.classList.remove('is-entering');
       void el.offsetWidth;
@@ -1866,14 +1871,6 @@ export class Menu {
       if (fill) fill.style.width = `${Math.round((p ? L.progress : 0) * 100)}%`;
     }
 
-    // Account-Kreis oben rechts: nur das Account-Symbol
-    {
-      const btn = this.root.querySelector('#acc-btn');
-      if (btn) {
-        btn.classList.toggle('is-in', Boolean(p));
-        btn.setAttribute('aria-label', p ? `Account: ${p.username}` : 'Sign in');
-      }
-    }
     // In der Leiste ist das Konto am Fahrerportrait erkennbar.
     const dockBtn = this.root.querySelector('.dock__account');
     dockBtn.classList.toggle('is-in', Boolean(p));
