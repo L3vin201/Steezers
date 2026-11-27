@@ -3,12 +3,15 @@
 //
 // Ein Bild (Abendstimmung), unabhängig vom gewählten Park:
 //   assets/bg/<Satz>/home.jpg   (z. B. assets/bg/default/home.jpg)
-// Zurzeit immer night.jpg (Skidorf bei Nacht); mit ALWAYS_NIGHT = false nur 19–6 Uhr Ortszeit.
+// Zurzeit immer home.jpg (sonniger Tag im Skigebiet, Wunsch des Besitzers).
+// BG_MODE: 'day' = immer home.jpg, 'night' = immer night.jpg, 'time' = 19–6 Uhr Nacht.
 // Für eine Saison (z. B. Weihnachten) einen neuen Ordner anlegen und unten
 // BG_SET umstellen. Fehlt das Bild, bleibt das 3D-Dorf im Hintergrund.
 // ==========================================================================
 
 export const BG_SET = 'default';
+// beim Austausch eines Bildes hochzählen (sonst zeigt der Browser das alte aus dem Cache)
+const BG_VER = '20261127';
 
 let el = null;
 let current = null;     // URL des gezeigten Bildes
@@ -40,20 +43,25 @@ function ensureEl() {
 /** Ist es beim Spieler dunkel? (Ortszeit 19:00–5:59) */
 let bgNight = null;
 let bgTimer = 0;
-// Wunsch des Besitzers: das Nachtbild immer zeigen (auf false = nur 19–6 Uhr)
-const ALWAYS_NIGHT = true;
-const isNight = () => { if (ALWAYS_NIGHT) return true; const h = new Date().getHours(); return h >= 19 || h < 6; };
+// Wunsch des Besitzers (Nov 2026): neues Tagbild immer zeigen
+const BG_MODE = 'day';
+const isNight = () => {
+  if (BG_MODE === 'day') return false;
+  if (BG_MODE === 'night') return true;
+  const h = new Date().getHours();
+  return h >= 19 || h < 6;
+};
 
 /** Hintergrundbild laden (beim Start, danach jede Minute prüfen: Tag ↔ Nacht) */
 export async function setMenuBg() {
   const night = isNight();
-  let url = `assets/bg/${BG_SET}/${night ? 'night' : 'home'}.jpg`;
+  let url = `assets/bg/${BG_SET}/${night ? 'night' : 'home'}.jpg?v=${BG_VER}`;
   let ok = await load(url);
-  if (!ok && night) { url = `assets/bg/${BG_SET}/home.jpg`; ok = await load(url); }
+  if (!ok && night) { url = `assets/bg/${BG_SET}/home.jpg?v=${BG_VER}`; ok = await load(url); }
   ensureEl();
   current = ok ? url : null;
   if (ok) el.style.backgroundImage = `url("${url}")`;
-  document.body.classList.toggle('is-night', ok && url.endsWith('/night.jpg'));
+  document.body.classList.toggle('is-night', ok && url.includes('/night.jpg'));
   apply();
   bgNight = night;
   if (!bgTimer) bgTimer = setInterval(() => { if (isNight() !== bgNight) setMenuBg(); }, 60000);
