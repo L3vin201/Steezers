@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261208ah"></script>
+  <script src="js/domain.js?v=20261208ai"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -55,34 +55,25 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261208ah">
-  <link rel="stylesheet" href="css/hud.css?v=20261208ah">
-  <link rel="stylesheet" href="css/theme.css?v=20261208ah">
-  <link rel="stylesheet" href="css/modern.css?v=20261208ah">
-  <link rel="stylesheet" href="css/ui.css?v=20261208ah">
-  <link rel="stylesheet" href="css/hudx.css?v=20261208ah">
+  <link rel="stylesheet" href="css/menu.css?v=20261208ai">
+  <link rel="stylesheet" href="css/hud.css?v=20261208ai">
+  <link rel="stylesheet" href="css/theme.css?v=20261208ai">
+  <link rel="stylesheet" href="css/modern.css?v=20261208ai">
+  <link rel="stylesheet" href="css/ui.css?v=20261208ai">
+  <link rel="stylesheet" href="css/hudx.css?v=20261208ai">
 
   <script type="importmap">
     {"imports":{"@supabase/supabase-js":"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm"}}
   </script>
 </head>
 <body class="gate-on">
-  <!-- Countdown und Login für eingeladene Early-Access-Spieler -->
+  <!-- Entwicklungsstatus und Login für eingeladene Early-Access-Spieler -->
   <div class="gate" id="gate">
     <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
     <div class="gate__in">
       <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
-      <span class="gate__tag">Big update in progress</span>
-      <h1 class="gate__title">Steezers 1.0 drops in</h1>
-      <!-- Countdown bis zum Release -->
-      <div class="gate__clock" id="gate-clock" role="timer" aria-live="off">
-        <div class="gate__cell"><b data-k="d">00</b><span>Days</span></div><i class="gate__sep">:</i>
-        <div class="gate__cell"><b data-k="h">00</b><span>Hours</span></div><i class="gate__sep">:</i>
-        <div class="gate__cell"><b data-k="m">00</b><span>Minutes</span></div><i class="gate__sep">:</i>
-        <div class="gate__cell"><b data-k="s">00</b><span>Seconds</span></div>
-      </div>
-      <p class="gate__when" id="gate-when"></p>
-      <p class="gate__text">We're rebuilding Steezers – a new look, new parks and more to ride. Your account, rider, level and Steez are safe and will be waiting for you when it's back.</p>
+      <h1 class="gate__title">Steezers is in development</h1>
+      <p class="gate__text">We're working on new parks and improving the game. Invited riders can play during early access.</p>
       <button class="gate__play" type="button" id="gate-play" aria-haspopup="dialog">Play with Early Access Account</button>
     </div>
     <dialog class="gate-account" id="gate-account" aria-labelledby="gate-account-title">
@@ -101,6 +92,6 @@
     </dialog>
   </div>
 
-  <script type="module" src="/js/onboarding.js?v=20261208ah"></script>
+  <script type="module" src="/js/onboarding.js?v=20261208ai"></script>
 </body>
 </html>
