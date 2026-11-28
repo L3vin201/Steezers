@@ -445,6 +445,12 @@ const SCENES = {
     if (m && THREE_DIR && fs.existsSync(path.join(THREE_DIR, m[1]))) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(THREE_DIR, m[1])) });
     return r.continue();
   });
+  // Early-Access-Sperre (js/gate.js, auf main an) nur im Test aus – sonst lädt
+  // die Seite ohne Anmeldung immer neu und der Test-Fahrer kommt nie ins Spiel
+  await page.route('**/js/gate.js', (r) => r.fulfill({
+    contentType: 'application/javascript',
+    body: fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gate.js'), 'utf8').replace(/export const GATE = true/, 'export const GATE = false'),
+  }));
   // Grafikstufe: Q=low|mid|high (Standard low), LITE=1 = Notbremse für schwache Geräte
   await page.addInitScript(([q, lite]) => {
     try {

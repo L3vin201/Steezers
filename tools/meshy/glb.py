@@ -17,3 +17,25 @@ def load(path):
     if a.get('normalized'): arr=arr.astype(np.float32)/np.iinfo(dt).max
     return arr
   return j,b,acc
+
+def save_with_image(j, b, img_index, data, dst, mime='image/jpeg'):
+  """GLB neu schreiben, ein Bild (images[img_index]) durch data ersetzt."""
+  import struct as _s
+  bvi = j['images'][img_index]['bufferView']
+  views = []
+  for i, v in enumerate(j['bufferViews']):
+    vo = v.get('byteOffset', 0)
+    views.append(data if i == bvi else b[vo:vo + v['byteLength']])
+  j['images'][img_index]['mimeType'] = mime
+  blob = b''
+  for i, v in enumerate(j['bufferViews']):
+    while len(blob) % 4: blob += b'\0'
+    v['byteOffset'] = len(blob); v['byteLength'] = len(views[i]); blob += views[i]
+  while len(blob) % 4: blob += b'\0'
+  j['buffers'] = [{'byteLength': len(blob)}]
+  js = json.dumps(j, separators=(',', ':')).encode()
+  while len(js) % 4: js += b' '
+  with open(dst, 'wb') as f:
+    f.write(_s.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(blob)))
+    f.write(_s.pack('<II', len(js), 0x4E4F534A)); f.write(js)
+    f.write(_s.pack('<II', len(blob), 0x004E4942)); f.write(blob)

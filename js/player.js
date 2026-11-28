@@ -892,13 +892,22 @@ const RIDER_MODELS = {
     shinK: 0.9,
     fixes: true,      // weite Hose, grosse Schuhe: Modell wird angepasst
   },
+  // Neuer Fahrer (Modell des Besitzers, Nov 2026): Skelett tools/blender/rig_rider.py,
+  // Maske tools/meshy/build_mask_snowbound.py
+  'rider_snowbound.glb': {
+    slotRef: [1.0, 0.02, 0.02, 0.9691, 0.02, 0.02, 0.0704, 0.9823, 0.7135, 1.0, 0.9554, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,      // weiter Schnitt ist im Modell: keine Baggy-Verformung im Shader
+    shadeMin: 0.9,    // Bemalung fast flach: Schattierung kaum übernehmen (keine Sprenkel)
+    vertexSlots: true, // Farbzone pro Punkt (UV-Karte stark zerstückelt)
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_sentinel.glb';
+const RIDER_URL = 'assets/models/rider_snowbound.glb';
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -929,7 +938,54 @@ export async function loadRiderModel(url = RIDER_URL) {
   model.userData.cfg = cfg;
   // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
   if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
+  // stark zerstückelte UV-Karte (Snowbound): Farbzone pro Punkt statt aus dem Bild
+  if (mixamo && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
   riderModel = model;
+}
+
+/**
+ * Farbzone (SLOTS) pro Punkt aus der Maske lesen – gemessen in der Mitte jedes
+ * Dreiecks, nie am Rand. Bei Modellen mit vielen kleinen UV-Flecken liest die
+ * Maske an den Fleckrändern sonst die Zone des Nachbarn (Sprenkel: schwarze
+ * Punkte auf der weissen Hose, weisse auf der Jacke). Ergebnis: Attribut slotId.
+ */
+function bakeVertexSlots(model, img) {
+  if (!img || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const W = cv.width, H = cv.height;
+  const zoneAt = (u, v) => {
+    const x = Math.min(W - 1, Math.max(0, Math.floor(u * W)));
+    const y = Math.min(H - 1, Math.max(0, Math.floor(v * H)));
+    return px[(y * W + x) * 4];
+  };
+  const NZ = SLOTS.length;
+  model.traverse((o) => {
+    if (!o.isMesh || !o.geometry.attributes.uv) return;
+    const g = o.geometry;
+    const uv = g.attributes.uv;
+    const n = uv.count;
+    const votes = new Uint16Array(n * NZ);
+    const index = g.index ? g.index.array : null;
+    const tris = index ? index.length / 3 : n / 3;
+    for (let t = 0; t < tris; t++) {
+      const a = index ? index[t * 3] : t * 3, b = index ? index[t * 3 + 1] : t * 3 + 1, c = index ? index[t * 3 + 2] : t * 3 + 2;
+      const z = zoneAt((uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3);
+      if (z <= 0 || z >= NZ) continue;
+      votes[a * NZ + z]++; votes[b * NZ + z]++; votes[c * NZ + z]++;
+    }
+    const slot = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let best = 0, bestN = 0;
+      for (let z = 1; z < NZ; z++) if (votes[i * NZ + z] > bestN) { bestN = votes[i * NZ + z]; best = z; }
+      slot[i] = best || zoneAt(uv.getX(i), uv.getY(i));
+    }
+    g.setAttribute('slotId', new THREE.BufferAttribute(slot, 1));
+  });
 }
 
 /**
@@ -1486,15 +1542,17 @@ function recolorMaterial(mat, mask) {
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec2 slotFit;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
+      .replace('#include <common>', '#include <common>\nattribute float slotId;\nflat varying float vSlotId;\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec2 slotFit;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBind = position;
+        vSlotId = slotId;
         vPuff = 0.0;
         #ifdef USE_MAP
         // L3vin201-Set (Muster 8): eigene Schnitte statt der Grundform –
         // Hose weit und baggy (unten am weitesten, fällt über die Schuhe,
         // Falten über dem Schuh), Jacke puffiger und lockerer
-        if (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5) {
+        // noFit (z. B. Snowbound): Modell hat den weiten Schnitt schon selbst – keine Verformung
+        if (${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.noFit ? 'false' : 'true'} && (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5)) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
@@ -1564,6 +1622,7 @@ function recolorMaterial(mat, mask) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += slotGlowE;`)
       .replace('#include <common>', `#include <common>
+        flat varying float vSlotId;
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
@@ -1839,7 +1898,8 @@ function recolorMaterial(mat, mask) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         {
-          int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          // vertexSlots: Zone pro Punkt (siehe bakeVertexSlots), sonst aus der Maske
+          int sid = ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.vertexSlots ? 'int(vSlotId + 0.5)' : 'int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5)'};
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
@@ -1850,7 +1910,7 @@ function recolorMaterial(mat, mask) {
             ivec2 msz = textureSize(slotMask, 0);
             int sidN = int(texelFetch(slotMask, clamp(ivec2(fract(vMapUv) * vec2(msz)), ivec2(0), msz - 1), 0).r * 255.0 + 0.5);
             if (sidN == 12) sidN = 2;
-            if (sidN != sid) sid = sidN;
+            if (sidN != sid && ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.vertexSlots ? 'false' : 'true'}) sid = sidN;
             // leere Einträge (0) zählen nicht – sonst bleiben unbemalte Stellen (Zone 0) als Sprenkel
             bool keep = sid > 0 && (sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w));
             // falsch bemalte Einzelpunkte am Kopf (Maske) gehören nicht zur Jacke
@@ -1885,7 +1945,9 @@ function recolorMaterial(mat, mask) {
             float ref = slotRef[sid];
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
-            float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            // shadeMin je Modell: fast flach bemalte Modelle (Snowbound) – einzelne
+            // dunkle Pixel an den Rändern der UV-Flecken werden sonst zu Sprenkeln
+            float s = mix(1.0, clamp(l / ref, ${(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shadeMin) || 0.5}, 1.6), ref < 0.05 ? 0.35 : 1.0);
             if (cuffFix) s = 1.0;
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
