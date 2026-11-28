@@ -32,8 +32,8 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }
   function apply() {
     if (sky) sky.visible = !off.sky;
     if (snow && snow.points) snow.points.visible = !off.snow;
-    renderer.shadowMap.autoUpdate = !off.shadows;
-    scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = !off.shadows; });
+    // Schatten: nur den Schatten-Durchgang auslassen (main.js), Licht nicht umschalten –
+    // sonst übersetzt die Grafikkarte alle Shader neu (Einfrieren)
     setInst(off.inst);
     if (post) post.forceOff = off.post;
     if (onResolution) onResolution(off.half ? 0.5 : 1);
@@ -82,6 +82,7 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }
 
   return {
     get open() { return !el.hidden; },
+    get shadowsOff() { return off.shadows; },
     /** Anfang des Bildes */
     begin() {
       if (el.hidden) { renderer.info.autoReset = true; return; }
