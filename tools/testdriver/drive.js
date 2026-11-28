@@ -112,7 +112,7 @@ const SCENES = {
     line: 'sunsethills',
     start: { d: 45, speed: 14, lane: 0 },
     seq: [[2.5, C({ pitch: 1 })]],
-    shots: [[2.2, 'back'], [2.2, 'side'], [2.2, 'chase']],
+    shots: [[2.2, 'back'], [2.2, 'side']],
   },
   riderlook: {
     line: 'sunsethills',

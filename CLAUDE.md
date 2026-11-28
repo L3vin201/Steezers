@@ -222,7 +222,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
-  Hocke (W, Vorlage des Besitzers): tief in den Knien (`rideCrouch` bis 0.78), Oberkörper weit vor, Arme vorne und seitlich, Ellbogen stark gebeugt.
+  Hocke (W, Vorlage des Besitzers): NICHT tief in die Knie (`rideCrouch` 0.36), Oberkörper vor mit rundem Rücken (`lean` 0.62), Arme seitlich weg (`lsz` ±0.65), Ellbogen gebeugt (1.05), Hände vorne.
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
 - **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von

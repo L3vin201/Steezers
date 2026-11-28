@@ -5096,14 +5096,14 @@ export class Player {
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
-      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.78, tuck);   // Hocke: tief in die Knie (Vorlage des Besitzers)
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.36, tuck);   // Hocke: Knie nur etwas gebeugt (Vorlage des Besitzers)
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.72, tuck);
+      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.62, tuck);   // Oberkörper vor, Rücken rund
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
@@ -5116,9 +5116,9 @@ export class Player {
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
       // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
       // stark gebeugt und nach aussen, Hände vor dem Bauch
-      target.lsx = lerp(target.lsx, 0.95, tuck); target.rsx = lerp(target.rsx, 0.95, tuck);
-      target.lsz = lerp(target.lsz, -0.5, tuck); target.rsz = lerp(target.rsz, 0.5, tuck);
-      target.lel = lerp(target.lel, 1.25, tuck); target.rel = lerp(target.rel, 1.25, tuck);
+      target.lsx = lerp(target.lsx, 0.55, tuck); target.rsx = lerp(target.rsx, 0.55, tuck);
+      target.lsz = lerp(target.lsz, -0.65, tuck); target.rsz = lerp(target.rsz, 0.65, tuck);
+      target.lel = lerp(target.lel, 1.05, tuck); target.rel = lerp(target.rel, 1.05, tuck);
       target.poleOff = lerp(target.poleOff, -1, tuck);
       target.twist = -0.06 - this.braking * 0.5;
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
