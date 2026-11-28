@@ -235,6 +235,8 @@ function slopeAt(d) {
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
 
   for (const f of LINE.features) {
+    // keepTerrain: Absprung im Hang (z. B. Sunset Hills) – das Gelände der Map bleibt, wie es ist
+    if (f.keepTerrain) continue;
     if (f.type === 'kicker') {
       // Anlauf (In-run): bei grossen Kickern steiler und länger – man braucht
       // Tempo, um über den Tisch zu kommen. Kurz vor dem Absprung etwas flacher.

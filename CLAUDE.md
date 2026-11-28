@@ -31,12 +31,13 @@ Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Sunset Hills** (`sunsethills`, Map 1 für den Release, Plan des Besitzers, `js/maps/sunsethills.js`):
-Big Air bei Sonnenuntergang (Stimmung `sunset`). Drei grosse Schneehügel, auf jedem nur ein
-Absprung (`kicker(… { rampOnly, noHill })`, kein Tisch): Anlauf leicht bergauf (Hügel-Flanke,
-`approachSlope` negativ), Absprung oben, Landung steil hinunter. Hügel 1 + 2 gross (4.5 m), Hügel 3
-riesig (7 m, `landSlope` 0.6). Pistenband mit Gefälle je Abschnitt (`slopeAt`), Contest-Banden
-links/rechts (`decor` der Map → `LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Ziel 760 m.
+**Sunset Hills** (`sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
+Big Air bei Sonnenuntergang (Stimmung `sunset`). Start flach, steil ins runde Tal, dann drei runde
+Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly, noHill, keepTerrain })`),
+man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
+Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
+das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Ziel 780 m.
 Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
 `js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
 Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).

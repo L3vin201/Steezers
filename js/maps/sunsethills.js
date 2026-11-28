@@ -1,9 +1,9 @@
 // ==========================================================================
 // Sunset Hills (Plan des Besitzers, Nov 2026) – erste Release-Map, Big Air
 //
-// Drei grosse Schneehügel hintereinander, auf jedem nur ein Absprung (kein
-// Kicker mit Tisch): man fährt den Hügel hoch, springt oben an der Kante ab
-// und landet hinten den Hügel hinunter. Die ersten zwei gleich gross, der
+// Drei grosse, runde Schneehügel hintereinander (Zeichnung des Besitzers). Der
+// Absprung ist in die Flanke gebaut: man fährt den Hügel hinauf, springt im
+// Hang ab, fliegt über die Kuppe und landet hinten den Hügel hinunter. Die ersten zwei gleich gross, der
 // letzte riesig (Finale). Links und rechts Contest-Banden, Sonnenuntergang.
 //
 // Gelände: normales Pistenband mit Gefälle je Abschnitt (slopeAt). Die
@@ -19,19 +19,51 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// Absprünge (Lippe bei d)
-const LIPS = [170, 365, 590];
-// gross (1 + 2) und riesig (3)
-const BIG = { height: 4.5, length: 12, width: 16, landing: 75, speed: 20, rampOnly: true, noHill: true, approachSlope: -0.08 };
-const HUGE = { height: 7, length: 17, width: 20, landing: 120, speed: 24, landSlope: 0.6, knuckle: 7, curve: 1.45, rampOnly: true, noHill: true, approachSlope: -0.04 };
-
-// Grundgefälle zwischen den Hügeln: steiler Anlauf, flacher Auslauf im Tal
-const SECTIONS = [[0, 0.06], [18, 0.42], [245, 0.12], [265, 0.42], [440, 0.12], [460, 0.42], [720, 0.2], [780, 0.08]];
-function slopeAt(d) {
-  let s = SECTIONS[0][1];
-  for (let i = 1; i < SECTIONS.length; i++) s += (SECTIONS[i][1] - SECTIONS[i - 1][1]) * smooth(SECTIONS[i][0] - 6, SECTIONS[i][0] + 6, d);
-  return s;
+// Höhenprofil nach der Zeichnung des Besitzers [d, Höhe]: Start flach, steil
+// ins runde Tal, den Hügel hinauf – der Absprung ist in die Flanke gebaut –,
+// über die runde Kuppe fliegen, hinten den Hügel hinunter landen. Dreimal,
+// der letzte Hügel am grössten. Zwischenwerte weich (monotone kubische Kurve).
+const PROFILE = [
+  [0, 0], [25, 0], [60, -12], [100, -34], [125, -40], [150, -37], [190, -26], [215, -20],
+  [245, -28], [290, -55], [315, -60], [340, -57], [380, -46], [405, -40],
+  [435, -50], [480, -80], [505, -85], [530, -82], [575, -70], [605, -62],
+  [640, -75], [700, -108], [740, -118], [790, -122], [1200, -150],
+];
+// Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
+const SLOPE_K = (() => {
+  const n = PROFILE.length, m = [], dk = [];
+  for (let i = 0; i < n - 1; i++) dk.push((PROFILE[i + 1][1] - PROFILE[i][1]) / (PROFILE[i + 1][0] - PROFILE[i][0]));
+  m[0] = dk[0]; m[n - 1] = dk[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = dk[i - 1] * dk[i] <= 0 ? 0 : (dk[i - 1] + dk[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (dk[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / dk[i], b = m[i + 1] / dk[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * dk[i]; m[i + 1] = t * b * dk[i]; }
+  }
+  return m;
+})();
+/** Steigung des Profils bei d (Höhe pro Meter, + = bergauf) */
+function profileSlope(d) {
+  const P = PROFILE;
+  if (d <= P[0][0]) return 0;
+  if (d >= P[P.length - 1][0]) return SLOPE_K[P.length - 1];
+  let i = 0;
+  while (d > P[i + 1][0]) i++;
+  const h = P[i + 1][0] - P[i][0], t = (d - P[i][0]) / h;
+  const y0 = P[i][1], y1 = P[i + 1][1], m0 = SLOPE_K[i] * h, m1 = SLOPE_K[i + 1] * h;
+  // Ableitung der kubischen Hermite-Kurve nach t, geteilt durch h
+  const dt = (6 * t * t - 6 * t) * y0 + (3 * t * t - 4 * t + 1) * m0 + (-6 * t * t + 6 * t) * y1 + (3 * t * t - 2 * t) * m1;
+  return dt / h;
 }
+// park.js will das Gefälle (Abfall pro Meter, + = bergab)
+const slopeAt = (d) => -profileSlope(d);
+
+// Absprünge im Hang (Lippe bei d): stehen auf der Flanke, eigener Absprung ohne
+// Hügel/Tisch, das Gelände der Map bleibt (keepTerrain). speed hoch: kein Speed-Check.
+const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
+const BIG = { ...JUMP, height: 3, length: 10, width: 16, landing: 90 };
+const HUGE = { ...JUMP, height: 4.5, length: 14, width: 20, landing: 120 };
+const LIPS = [190, 380, 575];
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -112,8 +144,8 @@ export const sunsethills = {
   sides: 'open',
   treeDensity: 0.3,
   lift: -1,
-  finish: 760,
-  end: 810,
+  finish: 780,
+  end: 830,
   features: [
     kicker('h1', '01', 'Hill 1', 'L', LIPS[0], 0, BIG),
     kicker('h2', '02', 'Hill 2', 'L', LIPS[1], 0, BIG),
