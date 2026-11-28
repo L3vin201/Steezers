@@ -918,6 +918,7 @@ const RIDER_MODELS = {
     shadeMin: 0.9,
     vertexSlots: true,
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
+    flatCloth: true,  // einfarbig, glatt (Wunsch des Besitzers: clean wie im Shop-Bild)
     headZones: { top: 1.585, band: 1.43, hair: 1.488 },   // Kopf pro Bildpunkt (headZonesShader)
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
@@ -1988,6 +1989,9 @@ function recolorMaterial(mat, mask) {
             // dunkle Pixel an den Rändern der UV-Flecken werden sonst zu Sprenkeln
             float s = mix(1.0, clamp(l / ref, ${(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shadeMin) || 0.5}, 1.6), ref < 0.05 ? 0.35 : 1.0);
             if (cuffFix) s = 1.0;
+            // flatCloth je Modell: Kleidung, Helm, Band, Schuhe einfarbig und glatt (keine
+            // Körnung der Bemalung) – die Form kommt nur noch vom Licht (clean)
+            ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.flatCloth ? 'if (sid == 1 || sid == 2 || sid == 3 || sid == 5 || sid == 7 || sid == 10 || sid == 4) s = 1.0;' : ''}
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
