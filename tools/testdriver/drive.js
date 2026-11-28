@@ -104,7 +104,7 @@ const SCENES = {
   sunsetfast: {
     line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },
-    seq: [[11, C({ pitch: 1 })], [29, C()]],
+    seq: [[9.5, C({ pitch: 1 })], [30, C()]],
     shots: [],
   },
   kicker: {

@@ -24,14 +24,14 @@ const smooth = (a, b, x) => {
 // über die runde Kuppe fliegen, hinten den Hügel hinunter landen. Dreimal,
 // der letzte Hügel am grössten. Zwischenwerte weich (monotone kubische Kurve).
 const PROFILE = [
-  // hoher Start, langer steiler Anlauf (Wunsch des Besitzers: richtig schnell)
-  [0, 0], [25, 0], [70, -22], [140, -75], [190, -102], [215, -108],
+  // Start, Anlauf ins erste Tal (~80 m Fall; kürzer – der erste Sprung war zu weit)
+  [0, 0], [20, 0], [60, -22], [120, -68], [150, -78], [170, -80],
   // Hügel 1: Flanke mit Absprung, Kuppe, lange steile Rückseite (Landung)
-  [238, -104], [258, -96], [282, -90], [320, -102], [400, -160], [440, -176],
+  [193, -76], [213, -68], [237, -62], [275, -74], [355, -132], [395, -148],
   // Hügel 2 – jede Kuppe liegt tiefer als die vorherige
-  [462, -172], [485, -162], [508, -156], [545, -168], [630, -232], [670, -248],
+  [417, -144], [440, -134], [463, -128], [500, -140], [585, -204], [625, -220],
   // Hügel 3 (riesig)
-  [694, -244], [720, -232], [748, -224], [790, -238], [900, -322], [945, -338], [1000, -344], [1400, -370],
+  [649, -216], [675, -204], [703, -196], [745, -210], [855, -294], [900, -310], [955, -316], [1355, -342],
 ];
 // Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
 const SLOPE_K = (() => {
@@ -69,7 +69,7 @@ const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
 // Luftbremse in die Landung (man landet immer im Hang, nie im Flachen)
 const BIG = { ...JUMP, height: 3.4, length: 12, width: 16, landing: 120 };
 const HUGE = { ...JUMP, height: 4.6, length: 16, width: 20, landing: 155 };
-const LIPS = [265, 492, 728];
+const LIPS = [220, 447, 683];
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -129,6 +129,7 @@ function buildDecor(ctx) {
   back.forEach(([x0, y0, d0], i) => { m.makeTranslation(x0, y0 + (H + 0.15) / 2, -d0); posts.setMatrixAt(i, m); });
   posts.castShadow = true;
   group.add(posts);
+  group.add(buildXmasTrees(ctx));
   // Absprünge gut sichtbar: blaue Farblinie über die Lippe, orange Fähnchen an den Ecken
   const lipMat = new THREE.MeshBasicMaterial({ color: 0x2f86e0 });
   const flagMat = new THREE.MeshStandardMaterial({ color: 0xff7a3c, emissive: 0xff5a1c, emissiveIntensity: 0.6, roughness: 0.5 });
@@ -152,6 +153,69 @@ function buildDecor(ctx) {
     }
   }
   return group;
+}
+
+// ---- Weihnachtsbäume neben der Strecke (Wunsch des Besitzers, Weihnachtszeit) ----
+// Tannen aus drei Kegeln, mit leuchtenden Kugeln (rot, gold, blau, weiss) und
+// einem Stern oben. Alles als InstancedMesh (wenige Draw Calls).
+function buildXmasTrees(ctx) {
+  const { heightAt, centerX, LINE } = ctx;
+  const g = new THREE.Group();
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const spots = [];
+  for (let d = -10; d < LINE.finish + 60; d += 11) {
+    for (const side of [-1, 1]) {
+      if (rnd() < 0.25) continue;
+      const u = side * (HALF + 4 + rnd() * 22);
+      const x = centerX(d) + u;
+      const sc = 0.75 + rnd() * 0.9;
+      spots.push({ x, y: heightAt(x, d), z: -d - rnd() * 6, sc, rot: rnd() * Math.PI * 2 });
+    }
+  }
+  // Tanne: drei Kegel übereinander, Stamm
+  const parts = [];
+  const cone = (r, h, y) => { const c = new THREE.ConeGeometry(r, h, 9); c.translate(0, y, 0); return c; };
+  const tree = [cone(2.2, 3.4, 2.4), cone(1.7, 2.9, 4.1), cone(1.1, 2.4, 5.6)];
+  const trunk = new THREE.CylinderGeometry(0.22, 0.28, 1.2, 6); trunk.translate(0, 0.6, 0);
+  const n = spots.length;
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1d4a34, roughness: 0.9 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.9 });
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const one = new THREE.Vector3();
+  const pos = new THREE.Vector3();
+  for (const geo of tree) parts.push(new THREE.InstancedMesh(geo, leafMat, n));
+  parts.push(new THREE.InstancedMesh(trunk, trunkMat, n));
+  // Kugeln (leuchtend) und Stern
+  const BALLS = 14;
+  const ballGeo = new THREE.SphereGeometry(0.16, 8, 6);
+  const balls = new THREE.InstancedMesh(ballGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n * BALLS);
+  const COLS = [0xff3b3b, 0xffc83d, 0x3da2ff, 0xffffff, 0xff7ad9];
+  const col = new THREE.Color();
+  const star = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xffd65a }), n);
+  spots.forEach((t, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
+    one.setScalar(t.sc);
+    m.compose(pos.set(t.x, t.y - 0.2, t.z), q, one);
+    for (const p of parts) p.setMatrixAt(i, m);
+    // Stern oben
+    m.compose(pos.set(t.x, t.y - 0.2 + 7.0 * t.sc, t.z), q, one);
+    star.setMatrixAt(i, m);
+    // Kugeln: spiralförmig über die Kegel verteilt (auf der Oberfläche)
+    for (let k = 0; k < BALLS; k++) {
+      const f = (k + 0.5) / BALLS;
+      const yy = 1.0 + f * 5.2;
+      const r = (2.2 - f * 1.75) * 0.92;
+      const a = k * 2.4 + t.rot;
+      m.compose(pos.set(t.x + Math.cos(a) * r * t.sc, t.y - 0.2 + yy * t.sc, t.z + Math.sin(a) * r * t.sc), q, one);
+      balls.setMatrixAt(i * BALLS + k, m);
+      balls.setColorAt(i * BALLS + k, col.setHex(COLS[(k + i) % COLS.length]));
+    }
+  });
+  for (const p of parts) { p.castShadow = true; p.receiveShadow = true; g.add(p); }
+  g.add(balls, star);
+  return g;
 }
 
 // Nacht mit Polarlichtern (Wunsch des Besitzers): dunkelblauer Himmel, grüne
@@ -185,8 +249,8 @@ export const sunsethills = {
   sides: 'open',
   treeDensity: 0.3,
   lift: -1,
-  finish: 990,
-  end: 1040,
+  finish: 945,
+  end: 995,
   dragK: 0.45,          // wenig Luftwiderstand: richtig schnell, weit fliegen (Wunsch des Besitzers)
   features: [
     kicker('h1', '01', 'Hill 1', 'L', LIPS[0], 0, BIG),
