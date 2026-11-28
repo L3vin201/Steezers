@@ -147,9 +147,21 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
-- Menü-Hintergrund: immer das Nachtbild `assets/bg/default/night.jpg`
-  (`ALWAYS_NIGHT` in `js/menubg.js`), auf Inhaltsseiten dunkler.
+- Menü-Hintergrund: immer das **Tagbild** `assets/bg/default/home.jpg` (sonniges
+  Skigebiet mit Hütte, Wunsch des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
+  'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
+
+## Fahrer-Modell (Nov 2026)
+
+- **Snowbound** (`assets/models/rider_snowbound.glb`, Modell des Besitzers aus Meshy):
+  Skelett selbst gebaut (`tools/blender/rig_rider.py`, Blender als Python-Modul,
+  Mixamo-Namen, Gewichte nach Lage + Bemalung), Textur ausgeblutet
+  (`tools/meshy/bleed_texture.py`), dann `repack_color.py` + `quantize.py`, zuletzt
+  Maske `tools/meshy/build_mask_snowbound.py` (ändert auch die Textur im GLB).
+  Optionen in `RIDER_MODELS`: `noFit` (keine Baggy-Verformung – der Schnitt ist im
+  Modell), `shadeMin`, `vertexSlots` (Farbzone pro Punkt, keine Sprenkel).
+- Altes Modell `rider_sentinel.glb` bleibt als Ersatz im Ordner.
 
 ## Neue Kleidung (Wunsch des Besitzers)
 
@@ -197,6 +209,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Freestyler, nie wie ein Rennfahrer. Arme/Oberkörper federn weicher nach (Trägheit
   in `_blendPose`, bleibt so), aufrechte Freestyle-Haltung (`RIDE_POSE`,
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
+  Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
+  Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
 - **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
