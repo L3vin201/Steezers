@@ -116,9 +116,12 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
-const SPIN_BACK = 0.3;        // Spin losgelassen: unter 30 % der halben Drehung → zurück statt weiter
-const SPIN_ALIGN_MAX = 2.6;   // rad/s: Ausrichten ohne Schwung (langsam, weich)
-const SPIN_ALIGN_EASE = 3;
+const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung über der Stellung → zurück drehen
+const SPIN_ALIGN_MAX = 1.8;   // rad/s: Ausrichten ohne Schwung (langsam, weich – Wunsch des Besitzers)
+const SPIN_ALIGN_EASE = 2.2;
+const GETUP_SPEED = 7;      // m/s: Grundtempo nach dem Aufstehen (Wunsch des Besitzers)
+const GETUP_T = 0.8;
+const _QI = new THREE.Quaternion();        // s: vom Liegen in die Fahrhaltung
 const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
@@ -933,7 +936,7 @@ const RIDER_MODELS = {
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb?v=2';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
+const RIDER_URL = 'assets/models/rider_arctic.glb?v=4';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -3010,7 +3013,7 @@ function fitGeoShader(g) {
         }`;
 }
 const SWITCH_LEAD = 0.15;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
-const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
+const RIDE_POSE = { lean: 0.14, sx: 0.22, sz: 0.13, el: 0.42, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
@@ -3179,7 +3182,7 @@ export class Player {
     let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
     for (let i = 0; i < 240; i++) {
       vy -= airGravityAt(vy) * h;
-      const k = 1 - T.airDrag * Math.hypot(vx, vy, vz) * h;
+      const k = 1 - T.airDrag * (LINE.dragK ?? 1) * Math.hypot(vx, vy, vz) * h;
       vx *= k; vy *= k; vz *= k;
       x += vx * h; y += vy * h; z += vz * h;
       if (vy < 0 && y <= this.park.heightAt(x, -z)) break;
@@ -3202,6 +3205,8 @@ export class Player {
 
   reset(d, speed = 0, lane = 0) {
     this._reattachSkis();
+    this._getUp = null;          // Aufstehen (recover) setzt das danach selbst
+    this._getUpSkis = null;
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
     const x = this.park.centerX(d) + lane;
     this.pos.set(x, 0, -d);
@@ -3279,12 +3284,20 @@ export class Player {
   /** Nach einem Sturz wieder aufstehen und dort weiterfahren, wo man liegt
    *  (Wunsch des Besitzers: kein Zurücksetzen ans letzte Feature) */
   recover() {
+    // Wunsch des Besitzers: kein Abblenden – im selben Bild Ski wieder an,
+    // aufstehen und weiterfahren. Rest-Tempo bleibt, mindestens GETUP_SPEED.
     const d = this.d;
     const lane = this.pos.x - this.park.centerX(d);
     const furthest = this.maxD;
-    this.reset(d, 2, lane);
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    const from = { q: this.rig.pivot.quaternion.clone(), p: this.rig.pivot.position.clone(), rootY: this.rig.root.position.y, dy: null, t: 0 };
+    // Ski liegen noch im Schnee: von dort an die Füsse gleiten lassen
+    const skis = (this._skiFree || []).map((k) => ({ obj: k.obj, wm: k.obj.matrixWorld.clone(), t: 0 }));
+    this.reset(d, Math.max(sp, GETUP_SPEED), lane);
     this.maxD = furthest;
-    this.events.push({ type: 'respawn', manual: false });
+    this._getUp = from;
+    this._getUpSkis = skis;
+    this.events.push({ type: 'getup' });
   }
 
   /** Respawn am letzten Feature, das man erreicht hat */
@@ -3655,7 +3668,8 @@ export class Player {
       this.skid = Math.max(this.skid, side * 0.75 * B.press);   // Schneespray und Rutschgeräusch
     }
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
-    const k = tuck ? T.tuckDrag : T.drag;
+    // dragK je Map (z. B. Sunset Hills: richtig schnell, Wunsch des Besitzers)
+    const k = (tuck ? T.tuckDrag : T.drag) * (LINE.dragK ?? 1);
     // langsam: etwas weniger Reibung (zügiger anfahren), ab ~12 m/s wie gehabt –
     // Endtempo und Kicker-Anfahrt bleiben gleich
     const fric = T.snowFriction * (0.8 + 0.2 * Math.min(1, speed / 12));
@@ -3974,7 +3988,7 @@ export class Player {
     // (wirkt schwebend und kontrollierbar), schnell steigend/fallend normal
     this.vel.y -= airGravityAt(this.vel.y) * dt;
     const sp = this.vel.length();
-    this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
+    this.vel.multiplyScalar(1 - T.airDrag * (LINE.dragK ?? 1) * sp * dt);
     // Luftbremse (Idee des Besitzers): nur wenn man sonst über die Landung
     // hinaus fliegen würde. Kurz nach dem Absprung wird gerade so viel
     // Vorwärtstempo weich weggenommen, dass man noch in der Landung aufkommt
@@ -4019,12 +4033,17 @@ export class Player {
     // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
     // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
     // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+    // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
+    // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
     if (steerIn) this._spinGoal = null;
     else if (!spinAgainst && this.airTime > 0.06) {
-      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, SPIN_BACK);
+      if (this._spinGoal == null) {
+        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * T.spinStop);
+        this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
+      }
       const off = this._spinGoal - this.spin;
-      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX), SPIN_ALIGN_EASE);
-      spinRate = ALIGN_ACCEL;
+      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, SPIN_ALIGN_MAX, SPIN_ALIGN_EASE);
+      spinRate = Math.abs(this.spinVel) > SPIN_ALIGN_MAX + 0.2 ? T.spinStop : ALIGN_ACCEL;
     }
     const previousSpinVel = this.spinVel;
     const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
@@ -4199,7 +4218,9 @@ export class Player {
     const spinDir = this._lastSpinDir || Math.sign(this.spinVel || spinDelta);
     this._landingTurn = spinDir !== 0 && offYaw > T.landSpinTolerance;
     if (this._landingTurn) {
-      const halfTurn = spinDir > 0 ? Math.ceil(yawDiff / Math.PI) : Math.floor(yawDiff / Math.PI);
+      // in Drehrichtung weiter nur, wenn mehr als eine Vierteldrehung (90°) fehlt –
+      // knapp überdreht (z. B. 200° statt 180°) dreht er zurück, keine ganze Extra-Drehung
+      const halfTurn = snapGoal(yawDiff, spinDir, Math.PI, LAND_BACK) / Math.PI;
       this.switch = halfTurn % 2 !== 0;
       this.visYaw = visibleYaw - halfTurn * Math.PI;
       this._landingTurn = Math.sign(this.visYaw) === -spinDir;
@@ -4945,7 +4966,8 @@ export class Player {
     // Kleine Haltungsversätze und die Neigung federn weiter weich ab.
     {
       if (this._landingTurn) {
-        const rate = Math.min(TUNING.landSpinMax, (1.2 + Math.abs(this.visYaw) * 8) * TUNING.landSpinSpeed);
+        // ruhig ausdrehen (Wunsch des Besitzers: nicht ruckartig eine halbe Drehung)
+        const rate = Math.min(TUNING.landSpinMax * 0.6, (0.9 + Math.abs(this.visYaw) * 3) * TUNING.landSpinSpeed);
         this.visYaw = approach(this.visYaw, 0, rate * dt);
         this._landingTurn = this.visYaw !== 0;
       } else {
@@ -5014,6 +5036,19 @@ export class Player {
       const pa = Math.abs(this.railPress * 0.24);
       const pressLift = PIVOT_Y * (1 - Math.cos(pa)) + 0.86 * Math.sin(pa);
       rig.pivot.position.y = PIVOT_Y + Math.sin(turning * Math.PI) * 0.12 + pressLift;
+    }
+
+    // Aufstehen nach einem Sturz: aus der Liegelage weich in die Fahrhaltung
+    if (this._getUp) {
+      const gu = this._getUp;
+      gu.t += dt;
+      const k = ease(Math.min(1, gu.t / GETUP_T));
+      q.slerpQuaternions(gu.q, q.clone(), k);
+      // liegend lag die Figur tiefer: Höhenunterschied mit ausblenden (kein Sprung)
+      if (gu.dy == null) gu.dy = gu.rootY - rig.root.position.y;
+      rig.pivot.position.lerpVectors(gu.p, rig.pivot.position.clone(), k);
+      rig.pivot.position.y += gu.dy * (1 - k);
+      if (gu.t >= GETUP_T || this.state !== 'ground') this._getUp = null;
     }
 
     this.landSquash = damp(this.landSquash, 0, 6, dt);
@@ -5647,7 +5682,7 @@ export class Player {
     // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
     // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
     updateJoints(rig);
-    if (this.state === 'ground' && !bt) {   // Butter setzt die Höhe selbst
+    if (this.state === 'ground' && !bt && !this._getUp) {   // Butter setzt die Höhe selbst; beim Aufstehen (liegend) nicht anheben
       let need = 0;
       if (rig.isBoard && rig.board && rig.board.visible) {
         // Snowboard: Nose und Tail (die unsichtbaren Ski zählen nicht – die hoben
@@ -5709,6 +5744,34 @@ export class Player {
       // nur was über die normale Anhebung (Ski nie im Schnee) hinausgeht
       const extra = (this._butterLift || 0) - (this._skiLift || 0);
       if (extra > 0) { rig.root.position.y += extra; updateJoints(rig); }
+    }
+    // Aufstehen: die Ski gleiten von ihrem Platz im Schnee an die Füsse
+    if (this._getUpSkis && this._getUpSkis.length) {
+      rig.root.updateMatrixWorld(true);
+      const sy = this.rig.skiY ?? -ANKLE_H - 0.01;
+      for (const g of this._getUpSkis) {
+        g.t += dt;
+        const k = ease(Math.min(1, g.t / GETUP_T));
+        const par = g.obj.parent;
+        if (!par) continue;
+        // in Weltkoordinaten vom Liegeplatz zum Fuss, immer über dem Schnee
+        if (!g.p0) { g.p0 = new THREE.Vector3(); g.q0 = new THREE.Quaternion(); g.wm.decompose(g.p0, g.q0, new THREE.Vector3()); }
+        const tp = this._v3gu || (this._v3gu = new THREE.Vector3());
+        tp.set(0, sy, 0).applyMatrix4(par.matrixWorld);
+        const tq = this._qgu || (this._qgu = new THREE.Quaternion());
+        par.getWorldQuaternion(tq);
+        const wp = this._v3gu2 || (this._v3gu2 = new THREE.Vector3());
+        wp.lerpVectors(g.p0, tp, k);
+        if (k < 1) wp.y = Math.max(wp.y, this.park.heightAt(wp.x, -wp.z) + (0.05 + Math.sin(k * Math.PI) * 0.3) * (1 - k));
+        const wq = this._qgu2 || (this._qgu2 = new THREE.Quaternion());
+        wq.slerpQuaternions(g.q0, tq, k);
+        par.worldToLocal(g.obj.position.copy(wp));
+        g.obj.quaternion.copy(tq.invert()).multiply(wq);
+      }
+      if (this._getUpSkis[0].t >= GETUP_T) {
+        for (const g of this._getUpSkis) { g.obj.position.set(0, sy, 0); g.obj.quaternion.identity(); }
+        this._getUpSkis = null;
+      }
     }
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
     keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);

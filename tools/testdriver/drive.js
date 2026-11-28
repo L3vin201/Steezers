@@ -59,12 +59,19 @@ const SCENES = {
     seq: [[3, C()]],
     shots: [[2.5, 'side'], [2.5, 'front'], [2.5, 'back'], [2.5, 'chase']],
   },
-  // kurz antippen in der Luft (~80°): ohne Eingabe weiter auf 180, switch landen
+  // kurz antippen in der Luft (~80°): unter 90° → ohne Eingabe langsam zurück auf vorwärts
   testspin: {
     line: 'testrun',
     start: { d: 330, speed: 11, lane: 0 },
     seq: [[3.65, C()], [0.2, C({ steer: 1 })], [3, C()]],
     shots: [3.7, 3.9, 4.1, 4.3, 4.5, 4.7, 4.85, 5.2].map((t) => [t, 'side']),
+  },
+  // ~150° gedreht und losgelassen: läuft aus und dreht langsam weiter auf 180
+  testspin150: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[3.65, C()], [0.4, C({ steer: 1 })], [3, C()]],
+    shots: [],
   },
   // nur kurz antippen (~25°): ohne Eingabe zurück auf vorwärts
   testspin0: {
@@ -73,11 +80,32 @@ const SCENES = {
     seq: [[3.65, C()], [0.07, C({ steer: 1 })], [3, C()]],
     shots: [3.9, 4.3, 4.7].map((t) => [t, 'back']),
   },
+  // Steuern bis zur Landung gehalten, knapp über 180 gedreht: dreht am Boden zurück auf 180 (nicht weiter auf 360)
+  testover: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[4.38, C()], [0.6, C({ steer: 1 })], [2, C()]],
+    shots: [4.8, 4.9, 5.0, 5.2, 5.5].map((t) => [t, 'side']),
+  },
   testkick: {
     line: 'testrun',
     start: { d: 330, speed: 11, lane: 0 },
     seq: [[16, C()]],
     shots: 'every:1:side',
+  },
+  // Sunset Hills: vom Start geradeaus über alle drei Hügel (Tempo messen)
+  sunset: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[40, C()]],
+    shots: [],
+  },
+  // Sunset Hills mit Vollgas (W gehalten): weitester Flug, Landung muss im Hang sein
+  sunsetfast: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[9.5, C({ pitch: 1 })], [30, C()]],
+    shots: [],
   },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -439,7 +467,7 @@ const SCENES = {
     line: 'skyridge',
     start: { d: 135, speed: 10, lane: 24, crash: true },
     seq: [[4.5, C()]],
-    shots: [],
+    shots: [1.4, 1.7, 1.9, 2.1, 2.3, 2.6, 3.2].map((t) => [t, "chase"]),
   },
   // Pop auf der Piste mit voll geladen und gehaltener Drehung: wie weit dreht man?
   ollie360: {

@@ -7,9 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { testrun } from './maps/testrun.js';
-import { bigair } from './maps/bigair.js';
-import { skyridge } from './maps/skyridge.js';
+import { sunsethills, aurora } from './maps/sunsethills.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -95,6 +93,9 @@ Object.defineProperty(MOODS, 'hall', {
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
 
+// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
+Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
+
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
   value: {
@@ -155,7 +156,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [testrun, skyridge, bigair];
+export const LINES = [sunsethills];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
