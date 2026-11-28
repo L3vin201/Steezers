@@ -116,6 +116,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
+const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung über der Stellung → zurück drehen
 const SPIN_BACK = 0.3;        // Spin losgelassen: unter 30 % der halben Drehung → zurück statt weiter
 const SPIN_ALIGN_MAX = 2.6;   // rad/s: Ausrichten ohne Schwung (langsam, weich)
 const SPIN_ALIGN_EASE = 3;
@@ -4199,7 +4200,9 @@ export class Player {
     const spinDir = this._lastSpinDir || Math.sign(this.spinVel || spinDelta);
     this._landingTurn = spinDir !== 0 && offYaw > T.landSpinTolerance;
     if (this._landingTurn) {
-      const halfTurn = spinDir > 0 ? Math.ceil(yawDiff / Math.PI) : Math.floor(yawDiff / Math.PI);
+      // in Drehrichtung weiter nur, wenn mehr als eine Vierteldrehung (90°) fehlt –
+      // knapp überdreht (z. B. 200° statt 180°) dreht er zurück, keine ganze Extra-Drehung
+      const halfTurn = snapGoal(yawDiff, spinDir, Math.PI, LAND_BACK) / Math.PI;
       this.switch = halfTurn % 2 !== 0;
       this.visYaw = visibleYaw - halfTurn * Math.PI;
       this._landingTurn = Math.sign(this.visYaw) === -spinDir;

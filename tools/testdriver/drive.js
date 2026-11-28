@@ -73,6 +73,13 @@ const SCENES = {
     seq: [[3.65, C()], [0.07, C({ steer: 1 })], [3, C()]],
     shots: [3.9, 4.3, 4.7].map((t) => [t, 'back']),
   },
+  // Steuern bis zur Landung gehalten, knapp über 180 gedreht: dreht am Boden zurück auf 180 (nicht weiter auf 360)
+  testover: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[4.38, C()], [0.6, C({ steer: 1 })], [2, C()]],
+    shots: [4.8, 4.9, 5.0, 5.2, 5.5].map((t) => [t, 'side']),
+  },
   testkick: {
     line: 'testrun',
     start: { d: 330, speed: 11, lane: 0 },
