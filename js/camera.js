@@ -101,7 +101,7 @@ const FOV_BASE = 48;
 const FOV_FAST = 8;
 // Speed effects (Wunsch des Besitzers): beim Spin-Boost / Absprung geht das Bild
 // schnell weit auf (~0.1 s) und weich zurück (~0.5 s). Schalter in den Einstellungen.
-const FOV_KICK = 5;   // sanfter (Wunsch des Besitzers: 10° war zu hart)
+const FOV_KICK = 7;   // sanfter (Wunsch des Besitzers: vorher ~8° in 0.1 s war zu hart, jetzt ~4° in 0.17 s)
 const SIDE = -0.36;
 const CLEARANCE = 0.65;
 const CAM_H0 = 1.3;      // Grundhöhe der Kamera über dem Fahrer (vorher 1.10)
