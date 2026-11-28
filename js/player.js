@@ -119,6 +119,9 @@ const TAU = Math.PI * 2;
 const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung über der Stellung → zurück drehen
 const SPIN_ALIGN_MAX = 1.8;   // rad/s: Ausrichten ohne Schwung (langsam, weich – Wunsch des Besitzers)
 const SPIN_ALIGN_EASE = 2.2;
+const GETUP_SPEED = 7;      // m/s: Grundtempo nach dem Aufstehen (Wunsch des Besitzers)
+const GETUP_T = 0.8;
+const _QI = new THREE.Quaternion();        // s: vom Liegen in die Fahrhaltung
 const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
@@ -3202,6 +3205,8 @@ export class Player {
 
   reset(d, speed = 0, lane = 0) {
     this._reattachSkis();
+    this._getUp = null;          // Aufstehen (recover) setzt das danach selbst
+    this._getUpSkis = null;
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
     const x = this.park.centerX(d) + lane;
     this.pos.set(x, 0, -d);
@@ -3279,12 +3284,20 @@ export class Player {
   /** Nach einem Sturz wieder aufstehen und dort weiterfahren, wo man liegt
    *  (Wunsch des Besitzers: kein Zurücksetzen ans letzte Feature) */
   recover() {
+    // Wunsch des Besitzers: kein Abblenden – im selben Bild Ski wieder an,
+    // aufstehen und weiterfahren. Rest-Tempo bleibt, mindestens GETUP_SPEED.
     const d = this.d;
     const lane = this.pos.x - this.park.centerX(d);
     const furthest = this.maxD;
-    this.reset(d, 2, lane);
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    const from = { q: this.rig.pivot.quaternion.clone(), p: this.rig.pivot.position.clone(), rootY: this.rig.root.position.y, dy: null, t: 0 };
+    // Ski liegen noch im Schnee: von dort an die Füsse gleiten lassen
+    const skis = (this._skiFree || []).map((k) => ({ obj: k.obj, wm: k.obj.matrixWorld.clone(), t: 0 }));
+    this.reset(d, Math.max(sp, GETUP_SPEED), lane);
     this.maxD = furthest;
-    this.events.push({ type: 'respawn', manual: false });
+    this._getUp = from;
+    this._getUpSkis = skis;
+    this.events.push({ type: 'getup' });
   }
 
   /** Respawn am letzten Feature, das man erreicht hat */
@@ -5024,6 +5037,19 @@ export class Player {
       rig.pivot.position.y = PIVOT_Y + Math.sin(turning * Math.PI) * 0.12 + pressLift;
     }
 
+    // Aufstehen nach einem Sturz: aus der Liegelage weich in die Fahrhaltung
+    if (this._getUp) {
+      const gu = this._getUp;
+      gu.t += dt;
+      const k = ease(Math.min(1, gu.t / GETUP_T));
+      q.slerpQuaternions(gu.q, q.clone(), k);
+      // liegend lag die Figur tiefer: Höhenunterschied mit ausblenden (kein Sprung)
+      if (gu.dy == null) gu.dy = gu.rootY - rig.root.position.y;
+      rig.pivot.position.lerpVectors(gu.p, rig.pivot.position.clone(), k);
+      rig.pivot.position.y += gu.dy * (1 - k);
+      if (gu.t >= GETUP_T || this.state !== 'ground') this._getUp = null;
+    }
+
     this.landSquash = damp(this.landSquash, 0, 6, dt);
     // Landungs-Feder: einfedern, dann leicht nachschwingend wieder aufrichten
     {
@@ -5655,7 +5681,7 @@ export class Player {
     // schiefer Landung stecken die geraden Ski vorne/hinten im Gelände – dann
     // den Fahrer so weit anheben, dass Spitzen und Enden aufliegen
     updateJoints(rig);
-    if (this.state === 'ground' && !bt) {   // Butter setzt die Höhe selbst
+    if (this.state === 'ground' && !bt && !this._getUp) {   // Butter setzt die Höhe selbst; beim Aufstehen (liegend) nicht anheben
       let need = 0;
       if (rig.isBoard && rig.board && rig.board.visible) {
         // Snowboard: Nose und Tail (die unsichtbaren Ski zählen nicht – die hoben
@@ -5717,6 +5743,34 @@ export class Player {
       // nur was über die normale Anhebung (Ski nie im Schnee) hinausgeht
       const extra = (this._butterLift || 0) - (this._skiLift || 0);
       if (extra > 0) { rig.root.position.y += extra; updateJoints(rig); }
+    }
+    // Aufstehen: die Ski gleiten von ihrem Platz im Schnee an die Füsse
+    if (this._getUpSkis && this._getUpSkis.length) {
+      rig.root.updateMatrixWorld(true);
+      const sy = this.rig.skiY ?? -ANKLE_H - 0.01;
+      for (const g of this._getUpSkis) {
+        g.t += dt;
+        const k = ease(Math.min(1, g.t / GETUP_T));
+        const par = g.obj.parent;
+        if (!par) continue;
+        // in Weltkoordinaten vom Liegeplatz zum Fuss, immer über dem Schnee
+        if (!g.p0) { g.p0 = new THREE.Vector3(); g.q0 = new THREE.Quaternion(); g.wm.decompose(g.p0, g.q0, new THREE.Vector3()); }
+        const tp = this._v3gu || (this._v3gu = new THREE.Vector3());
+        tp.set(0, sy, 0).applyMatrix4(par.matrixWorld);
+        const tq = this._qgu || (this._qgu = new THREE.Quaternion());
+        par.getWorldQuaternion(tq);
+        const wp = this._v3gu2 || (this._v3gu2 = new THREE.Vector3());
+        wp.lerpVectors(g.p0, tp, k);
+        if (k < 1) wp.y = Math.max(wp.y, this.park.heightAt(wp.x, -wp.z) + (0.05 + Math.sin(k * Math.PI) * 0.3) * (1 - k));
+        const wq = this._qgu2 || (this._qgu2 = new THREE.Quaternion());
+        wq.slerpQuaternions(g.q0, tq, k);
+        par.worldToLocal(g.obj.position.copy(wp));
+        g.obj.quaternion.copy(tq.invert()).multiply(wq);
+      }
+      if (this._getUpSkis[0].t >= GETUP_T) {
+        for (const g of this._getUpSkis) { g.obj.position.set(0, sy, 0); g.obj.quaternion.identity(); }
+        this._getUpSkis = null;
+      }
     }
     // Stöcke nie im Schnee: Spitze über dem Gelände halten (Hand bleibt am Griff)
     keepPolesAbove(rig, (x, z) => this.park.heightAt(x, -z) + 0.02);
