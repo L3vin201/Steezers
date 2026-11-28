@@ -63,6 +63,7 @@ const LOOKS = {
   sunrise: { bloom: [0.12, 0.45, 3.2], shadow: [0.46, 0.49, 0.56], high: [1.0, 0.95, 0.88], sat: 1.08, contrast: 1.06, vignette: 0.12 },
   sunset: { bloom: [0.22, 0.5, 2.2], shadow: [0.44, 0.44, 0.56], high: [1.0, 0.86, 0.72], sat: 1.1, contrast: 1.08, vignette: 0.2 },
   goldenhour: { bloom: [0.18, 0.5, 2.6], shadow: [0.44, 0.46, 0.6], high: [1.0, 0.9, 0.74], sat: 1.12, contrast: 1.08, vignette: 0.16 },   // Timberline: goldener Abend
+  aurora: { bloom: [0.32, 0.55, 1.1], shadow: [0.34, 0.42, 0.6], high: [0.9, 1.0, 0.95], sat: 1.12, contrast: 1.08, vignette: 0.26 },   // Nacht mit Polarlichtern
   night: { bloom: [0.4, 0.5, 1.0], shadow: [0.36, 0.42, 0.6], high: [1.0, 0.86, 0.66], sat: 1.0, contrast: 1.1, vignette: 0.3 },
 };
 

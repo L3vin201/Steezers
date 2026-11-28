@@ -67,7 +67,9 @@ export class Avatar {
    * outfitIds: Outfit eines anderen Fahrers (Profilseite eines Freundes);
    * ohne: der eigene Fahrer (folgt dem Locker)
    */
-  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45 } = {}) {
+  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45, still = false } = {}) {
+    // still (Home, Wunsch des Besitzers): steht ruhig, schaut gerade nach vorne, nicht drehbar
+    this.still = still;
     this.canvas = canvas;
     // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
     this.carry = carry;
@@ -123,7 +125,7 @@ export class Avatar {
     this.yawVel = 0;
     this.dragging = false;
     this.t = 0;
-    this._bindDrag();
+    if (!still) this._bindDrag();
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -396,7 +398,8 @@ export class Avatar {
     if (this.canvas.clientWidth !== this._w || this.canvas.clientHeight !== this._h) this.resize();
     this.t += dt;
     // Nach dem Ziehen ausrollen, sonst langsam zurück in die Grundstellung pendeln
-    if (!this.dragging) {
+    if (this.still) this.yaw = this.homeYaw;
+    else if (!this.dragging) {
       this.yawVel *= Math.exp(-4 * dt);
       this.yaw += this.yawVel * dt * 0.02;
       if (Math.abs(this.yawVel) < 2) this.yaw += (this.homeYaw + Math.sin(this.t * 0.35) * 0.18 - this.yaw) * (1 - Math.exp(-dt * 0.8));
@@ -405,7 +408,10 @@ export class Avatar {
 
     // Ruhiges Atmen und leichtes Gewichtverlagern
     const p = this.pose;
-    if (this.carry) {
+    if (this.still) {
+      // ruhig: keine Bewegung
+      p.lean = 0; p.crouch = 0.04; p.twist = 0;
+    } else if (this.carry) {
       // aufrecht in den Skischuhen, nur leises Atmen
       p.lean = Math.sin(this.t * 1.6) * 0.008;
       p.crouch = 0.04 + Math.sin(this.t * 0.8) * 0.01;
@@ -417,7 +423,7 @@ export class Avatar {
       p.twist = Math.sin(this.t * 0.45) * 0.08;
     }
     applyPose(this.rig, p);
-    this.rig.head.rotation.y = Math.sin(this.t * 0.6) * 0.15;
+    this.rig.head.rotation.y = this.still ? 0 : Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
     if (this.carry) {
       this._placeCarry();

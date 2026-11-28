@@ -23,10 +23,11 @@ import { audio } from './audio.js';
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
 const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten (danach nichts mehr überschreiben)
 const MAX_FRAMES = RATE * MAX_SEC;
-const EXTRA = 5;              // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s)
+const EXTRA = 13;             // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s),
+                              // Spielkamera: Position (3), Drehung (4), Bildwinkel (1) – für die Kamera «Gameplay»
 const SPEEDS = [1, 0.5, 0.25];
-const CAMS = ['auto', 'follow', 'lens', 'orbit'];
-const CAM_LABEL = { auto: 'Auto', follow: 'Follow', lens: 'Lens', orbit: 'Orbit' };
+const CAMS = ['auto', 'gameplay', 'follow', 'lens', 'orbit'];
+const CAM_LABEL = { auto: 'Auto', gameplay: 'Gameplay', follow: 'Follow', lens: 'Lens', orbit: 'Orbit' };
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -87,7 +88,7 @@ export class Replay {
   }
 
   /** Jedes Spielbild aufrufen (nach dem Fahrer-Update) */
-  record(dt) {
+  record(dt, camera) {
     if (this.active) return;
     if (!this.nodes || this.player.rig.root !== this.nodes[0]) this._setup();
     // die ersten Bilder nach dem Start auslassen: der Fahrer blendet dort noch
@@ -121,6 +122,12 @@ export class Replay {
     b[i++] = { ground: 0, air: 1, rail: 2, crash: 3 }[pl.state] ?? 0;
     b[i++] = this.tracks ? this.tracks.serial : 0;
     b[i++] = this._simT;
+    // Spielkamera genau so, wie sie beim Fahren war (Kamera «Gameplay»)
+    if (camera) {
+      b[i++] = camera.position.x; b[i++] = camera.position.y; b[i++] = camera.position.z;
+      b[i++] = camera.quaternion.x; b[i++] = camera.quaternion.y; b[i++] = camera.quaternion.z; b[i++] = camera.quaternion.w;
+      b[i++] = camera.fov;
+    } else b[i + 7] = 0;   // keine Kamera aufgenommen (Bildwinkel 0)
     this.head = (this.head + 1) % MAX_FRAMES;
     this.count = Math.min(this.count + 1, MAX_FRAMES);
   }
@@ -151,6 +158,7 @@ export class Replay {
     b[i++] = state;
     b[i++] = 0;
     b[i++] = simT;
+    b[i + 7] = 0;   // Ghost: keine Spielkamera aufgenommen
     this._simT = simT;
     this._lastT = simT;
     this.head = (this.head + 1) % MAX_FRAMES;
@@ -289,6 +297,25 @@ export class Replay {
     if (cb) cb();
   }
 
+  /** Kamera «Gameplay»: aufgenommene Spielkamera abspielen. false = keine Aufnahme */
+  _gameplayCam(camera) {
+    const k = Math.max(0, Math.min(this.count - 1, this.t));
+    const k0 = Math.floor(k), k1 = Math.min(this.count - 1, k0 + 1), f = k - k0;
+    const e0 = this._slot(k0) + this.nodes.length * 7 + 5;
+    const e1 = this._slot(k1) + this.nodes.length * 7 + 5;
+    const b = this.buf;
+    if (!(b[e0 + 7] > 1) || !(b[e1 + 7] > 1)) return false;
+    camera.position.set(b[e0] + (b[e1] - b[e0]) * f, b[e0 + 1] + (b[e1 + 1] - b[e0 + 1]) * f, b[e0 + 2] + (b[e1 + 2] - b[e0 + 2]) * f);
+    _q.set(b[e0 + 3], b[e0 + 4], b[e0 + 5], b[e0 + 6]);
+    _q2.set(b[e1 + 3], b[e1 + 4], b[e1 + 5], b[e1 + 6]);
+    camera.quaternion.copy(_q).slerp(_q2, f);
+    const fov = b[e0 + 7] + (b[e1 + 7] - b[e0 + 7]) * f;
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    this._camPos.copy(camera.position);
+    this._camInit = false;   // beim Wechsel auf eine andere Kamera dort neu ansetzen
+    return true;
+  }
+
   /** Jedes Bild während des Replays (statt game.update) */
   update(dt, camera) {
     if (!this.active) return;
@@ -382,9 +409,12 @@ export class Replay {
   }
 
   _updateCamera(dt, camera, rate) {
+    // Gameplay: genau die Spielkamera aus der Aufnahme (zwischen zwei Bildern weich)
+    if (this.cam === 'gameplay' && this._gameplayCam(camera)) return;
     const pos = this._riderPos(_p).add(_v.set(0, 0.9, 0));
     // Auto: Regisseur wählt die Einstellung, danach wie die gewählte Kamera
     let mode = this.cam;
+    if (mode === 'gameplay') mode = 'follow';   // Ghost ohne Kameraaufnahme
     if (mode === 'auto') {
       this._direct(dt, rate);
       mode = this._shot.kind;

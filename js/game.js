@@ -314,8 +314,8 @@ export class Game {
     this._updateFade(dt);
 
     if (this.phase !== 'lift') {
-      this.replay.record(dt);
       this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'));
+      this.replay.record(dt, camera);   // nach der Kamera: Replay-Kamera «Gameplay» = genau dieses Bild
       this.hud.update(player, this._nearRail(player), this.tricks, this);
     }
   }
@@ -568,8 +568,8 @@ export class Game {
         this.chase.shake(0.2);
         break;
       case 'crashOver':
-        // Kurz abblenden, dann dort aufstehen und weiterfahren, wo man liegt
-        this._fadeThen(() => this.player.recover());
+        // Kein Abblenden (Wunsch des Besitzers): im selben Bild aufstehen und weiterfahren
+        this.player.recover();
         break;
       case 'respawn':
         this.chase.snap();

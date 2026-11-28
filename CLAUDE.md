@@ -24,29 +24,24 @@ werden mit dem Besitzer geplant und neu gebaut.
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`testrun.js`, `skyridge.js`, `bigair.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`sunsethills.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Test Run** (`testrun`, Map 1, Wunsch des Besitzers, `js/maps/testrun.js`): einfache Piste
-zum Testen (Powder Face ist gelöscht). Normales Pistenband mit Gefälle je Abschnitt
-(`slopeAt(d)` in der Map → `LINE.slopeFn`): viele flache, leere Stücke, Jibs (Rail, Box,
-Tube, Rail), Kicker S/M/L, am Ende Rail + Box. Test-Fahrer-Szenen: `testrail`,
-`testkick`, `testspin`, `testspin0`, `testswitch`.
-
-**Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
-einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
-Rail-Linie mit Absätzen, rechts Tube-Linie mit Absätzen (Erhöhungen = Gelände in
-`height()` + scharf gekantete Körper in `decor()`), Mitte frei. Danach Kicker über
-eine riesige Kugel (Chrom; nur Absprung ohne Hügel, `noHill`, in der Mitte der
-Erhöhungen; Kugel auf einem einbeinigen Ständer über dem steilen Hang = Landung,
-Kugel ist Collider; Absprung mit `rampOnly`: steht ohne Hügel auf dem Schnee und
-macht die ganze Höhe) und 3 gleich grosse Kicker (XL bei 180/305/430 m), Ziel mit
-Bogen bei 520 m. Auffahrten beginnen gleich nach dem Start (lang, gekantet).
-Stand: ganze Map gebaut (erste Version).
+**Aurora Hills** (id `sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
+Big Air in der Nacht mit Polarlichtern (Stimmung `aurora` in der Map-Datei: dunkelblauer Himmel,
+grüne Vorhänge im Himmel-Shader `sky.aurora` in main.js, Mond, Flutlicht). Start flach, steil ins runde Tal, dann drei runde
+Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly, noHill, keepTerrain })`),
+man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
+Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
+das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Anlauf ~80 m Fall bis ins erste Tal (kürzer, erster Sprung war zu weit), Weihnachtsbäume (`buildXmasTrees`: echte Baum-Modelle `treeGeometry`, vorne geschmückt mit warmer Lichterkette, roten/goldenen Kugeln, Stern; dahinter natürlicher Wald), Hügel 2 landet weiter oben (`BIG2`, kurze Landezone → mehr Schwung für den letzten), jede Kuppe tiefer als die vorherige, `dragK` 0.45 (wenig Luftwiderstand → 125–145 km/h), Absprünge 3.4 / 4.6 m, gut sichtbar (blaue Farblinie über der Lippe, orange Fähnchen an den Ecken), grosse Hügel mit steiler Rückseite (~0.72), Landezone (120 / 155 m: (`landing`, bei `keepTerrain` nur der steile Teil, = Ende der Luftbremse) → man landet immer im Hang, auch mit Vollgas. Ziel 945 m. Test-Fahrer-Szenen `sunset`, `sunsetfast`.
+Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
+`js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
+Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).
 
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
 Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
@@ -162,7 +157,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Arctic** (`assets/models/rider_arctic.glb`, Nov 2026, aktuell im Spiel): Meshy-Modell
   des Besitzers **mit Meshy-Skelett** (kein eigenes Riggen nötig): `bleed_texture.py` →
   `repack_color.py` → `quantize.py` → `GOG=1.42 HELM=1.45 HELMB=1.53 WRIST=0.80 build_mask_snowbound.py` (Modell 1.70 m) → `fix_arm_weights.py`. `wristY` im Shader: gerade Grenze Fäustling/Ärmel.
-  `armMinK` 0.35 (Arme nah am Körper). Danach `fix_arm_weights.py`: Jacken-Seiten hängen im Meshy-Skelett an den Armen (Jacke wurde hinten schmal) → auf Rumpf umgelegt, `legSpread` 0 + `hipWiden` 0.04 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
+  `armMinK` 0.35 (Arme nah am Körper). Danach `fix_arm_weights.py`: Jacken-Seiten hängen im Meshy-Skelett an den Armen (Jacke wurde in der Mitte schmal wie eine Frauenjacke) → alles innen ausserhalb der gemessenen Ärmeldicke (je Stelle am Arm, ~5–10 cm) auf den Rumpf; Arme beim Fahren locker am Körper (`RIDE_POSE` sz 0.13, el 0.42), `legSpread` 0 + `hipWiden` 0.04 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
   (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
 - **Kopf pro Bildpunkt** (`headZones` in `RIDER_MODELS`, `headZonesShader`): Helm, Brillenband,
   Glas, Gesicht, Nacken/Haaransatz (→ Helmrand) und Kragen aus Bemalung + Lage – glatte Grenzen
@@ -226,14 +221,20 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
-- **Luft ohne Eingabe** (Wunsch des Besitzers): Spin dreht weich auf die nächste saubere
-  Landestellung (Vielfache von 180°, `snapGoal`, unter 30 % zurück, `SPIN_ALIGN_*`), Flip
-  richtet sich wie bisher auf. Kopf schaut in die Landung: switch über die Schulter, im
-  Fallen Blick nach unten (`_headDown`).
+- **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
+  dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
+  180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
+  ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
+- **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
+  mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
+  so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.
+- **Sturz → Aufstehen** (Wunsch des Besitzers): kein Abblenden. Nach `crashTime` steht er im selben
+  Bild auf (`recover`, `_getUp` blendet Liegelage → Fahrhaltung in `GETUP_T` 0.8 s, Ski gleiten vom
+  Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** sinnvoll sind `bigair`, `ollie`/`ollie360` (Sky Ridge) und die `test…`-Szenen
-  (Test Run); die alten Szenen zielen auf gelöschte Features.
+- **Test-Fahrer:** die alten Szenen zielen auf gelöschte Maps (Test Run, Sky Ridge, City Air) –
+  neue Szenen für Sunset Hills anlegen.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 
