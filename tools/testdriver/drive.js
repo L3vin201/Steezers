@@ -453,7 +453,7 @@ const SCENES = {
     line: 'skyridge',
     start: { d: 135, speed: 10, lane: 24, crash: true },
     seq: [[4.5, C()]],
-    shots: [],
+    shots: [1.4, 1.7, 1.9, 2.1, 2.3, 2.6, 3.2].map((t) => [t, "chase"]),
   },
   // Pop auf der Piste mit voll geladen und gehaltener Drehung: wie weit dreht man?
   ollie360: {
