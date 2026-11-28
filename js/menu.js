@@ -1025,7 +1025,7 @@ export class Menu {
         const cls = t.quality === 'fail' || t.quality === 'bad' || t.quality === 'washout' ? 'is-fail' : t.quality === 'bank' || t.quality === 'bonus' ? 'is-bank' : '';
         // Landung: grün dazu / rot ab (wie im HUD)
         const tag = t.landPts != null ? `<small class="${t.landPts >= 0 ? 'is-plus' : 'is-minus'}">${t.landPts >= 0 ? '+' : '−'}${n(Math.abs(t.landPts))} ${t.landLabel}</small>` : '';
-        const pts = t.points > 0 ? `+${n(t.points)}` : `−${n(-t.points)}`;
+        const pts = t.points > 0 ? `+${n(t.points)}` : t.points < 0 ? `−${n(-t.points)}` : '0';
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
       : '<li><span>No tricks this run</span><b>0</b></li>';
