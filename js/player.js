@@ -915,7 +915,10 @@ const RIDER_MODELS = {
     shadeMin: 0.9,
     vertexSlots: true,
     armMinK: 0.25,    // Arme eng am Körper (Wunsch des Besitzers)
-    legSpread: 0.09,  // rad je Bein: schulterbreiter Stand
+    // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
+    // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
+    legSpread: -0.04, // hebt HIP_SPREAD auf
+    hipWiden: 0.03,   // m je Seite
   },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
@@ -2146,7 +2149,7 @@ function attachMixamo(rig) {
   const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
   const cfg = riderModel.userData.cfg || {};
   const SHIN_K = cfg.shinK || 1;   // Unterschenkel je Modell
-  const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
+  const STANCE_WIDEN = cfg.hipWiden || 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
