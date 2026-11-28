@@ -538,7 +538,7 @@ function floatGeometry(mesh) {
  * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
  * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
  */
-const POLE_LEN = 0.95; // kürzer (Wunsch des Besitzers): wirkte zu lang
+const POLE_LEN = 0.84; // kürzer (Wunsch des Besitzers): wirkte zu lang
 const POLE_GRIP_R = 0.024; // Griff-Radius: was weiter weg liegt, ist Schlaufe
 export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
@@ -646,7 +646,7 @@ const _rootInv = new THREE.Matrix4();
  * Stand-Pose (Menü/Locker): Stöcke seitlich so neigen, dass die Spitzen
  * neben den Ski stehen (Abstand dist von der Körpermitte), nicht weit draussen.
  */
-export function polesBesideSkis(rig, dist = 0.3) {
+export function polesBesideSkis(rig, dist = null) {
   const tipY = rig.poleTip ?? -1.1;
   rig.root.updateMatrixWorld(true);
   _rootInv.copy(rig.root.matrixWorld).invert();
@@ -654,9 +654,12 @@ export function polesBesideSkis(rig, dist = 0.3) {
     const lx = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; };
     a.pole.rotation.z = 0;
     const x0 = lx();
+    // ohne dist: Spitze genau unter/hinter der Hand – Stöcke parallel, kein V
+    let goal = Math.sign(x0) * (dist ?? 0);
+    if (dist == null) { a.pole.updateMatrixWorld(true); goal = _tip.set(0, 0, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; }
     a.pole.rotation.z = 0.05;
     const slope = (lx() - x0) / 0.05;
-    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((Math.sign(x0) * dist - x0) / slope, -0.6, 0.6) : 0;
+    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((goal - x0) / slope, -0.6, 0.6) : 0;
   }
 }
 /**
@@ -2988,10 +2991,10 @@ export function applyPose(rig, p) {
   rig.arms.R.elbow.rotation.x = p.rel;
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
-  // seitliches Ausweichen (keepPolesAbove) gilt nur für ein Bild
-  rig.arms.L.pole.rotation.z = 0;
-  rig.arms.R.pole.rotation.z = 0;
   syncRig(rig);
+  // Stöcke gerade nach hinten, parallel (Wunsch des Besitzers: kein V);
+  // setzt auch das seitliche Ausweichen von keepPolesAbove zurück
+  polesBesideSkis(rig);
 }
 
 // ==========================================================================
