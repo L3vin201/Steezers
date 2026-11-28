@@ -584,3 +584,22 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { t
   #ui .lodge-wrap.is-device.is-device.in-game .lodge-btn__chev { transform: none; }
   #ui .lodge-wrap.is-device.is-device.in-game .lodge { max-height: calc(100dvh - 60px); }
 }
+
+/* Leistungs-Anzeige (F3, js/perfhud.js) */
+.perfhud {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 9999;
+  padding: 8px 10px;
+  border-radius: var(--radius-control, 8px);
+  background: rgba(6, 10, 20, 0.82);
+  color: #f7f8fa;
+  font: 11px/1.45 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.perfhud[hidden] { display: none; }
+.perfhud b { font-size: 14px; }
+.perfhud s { opacity: 0.45; }
