@@ -31,7 +31,7 @@ const PROFILE = [
   // Hügel 2 – jede Kuppe liegt tiefer als die vorherige
   [417, -144], [440, -134], [463, -128], [500, -140], [585, -204], [625, -220],
   // Hügel 3 (riesig)
-  [649, -216], [675, -204], [703, -196], [745, -210], [855, -294], [900, -310], [955, -316], [1355, -342],
+  [649, -217], [675, -211], [703, -206], [745, -220], [855, -304], [900, -320], [955, -326], [1355, -352],
 ];
 // Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
 const SLOPE_K = (() => {
@@ -70,6 +70,8 @@ const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
 const BIG = { ...JUMP, height: 3.4, length: 12, width: 16, landing: 120 };
 const HUGE = { ...JUMP, height: 4.6, length: 16, width: 20, landing: 155 };
 const LIPS = [220, 447, 683];
+// Hügel 2: kürzere Landezone – landet weiter oben im Hang (sonst kaum Schwung für den letzten)
+const BIG2 = { ...BIG, landing: 58 };
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -156,66 +158,107 @@ function buildDecor(ctx) {
 }
 
 // ---- Weihnachtsbäume neben der Strecke (Wunsch des Besitzers, Weihnachtszeit) ----
-// Tannen aus drei Kegeln, mit leuchtenden Kugeln (rot, gold, blau, weiss) und
-// einem Stern oben. Alles als InstancedMesh (wenige Draw Calls).
+// Echte Nadelbäume (Baum-Modelle des Spiels, teils verschneit). Vorne an den
+// Banden geschmückt: warme Lichterketten (viele kleine Lämpchen), wenige rote
+// und goldene Kugeln, ein Stern oben. Weiter hinten ein natürlicher Wald.
 function buildXmasTrees(ctx) {
-  const { heightAt, centerX, LINE } = ctx;
+  const { heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS } = ctx;
   const g = new THREE.Group();
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const spots = [];
-  for (let d = -10; d < LINE.finish + 60; d += 11) {
-    for (const side of [-1, 1]) {
-      if (rnd() < 0.25) continue;
-      const u = side * (HALF + 4 + rnd() * 22);
-      const x = centerX(d) + u;
-      const sc = 0.75 + rnd() * 0.9;
-      spots.push({ x, y: heightAt(x, d), z: -d - rnd() * 6, sc, rot: rnd() * Math.PI * 2 });
-    }
-  }
-  // Tanne: drei Kegel übereinander, Stamm
-  const parts = [];
-  const cone = (r, h, y) => { const c = new THREE.ConeGeometry(r, h, 9); c.translate(0, y, 0); return c; };
-  const tree = [cone(2.2, 3.4, 2.4), cone(1.7, 2.9, 4.1), cone(1.1, 2.4, 5.6)];
-  const trunk = new THREE.CylinderGeometry(0.22, 0.28, 1.2, 6); trunk.translate(0, 0.6, 0);
-  const n = spots.length;
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1d4a34, roughness: 0.9 });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.9 });
+  const geos = TREE_VARIANTS.map((v) => treeGeometry(v));
+  const tops = TREE_VARIANTS.map((v) => 0.9 + (v.tiers - 1) * v.step);
+  const lists = TREE_VARIANTS.map(() => []);
+  const deco = [];   // geschmückte Bäume: { x, y, z, s, v, rot }
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const one = new THREE.Vector3();
+  const sc = new THREE.Vector3();
   const pos = new THREE.Vector3();
-  for (const geo of tree) parts.push(new THREE.InstancedMesh(geo, leafMat, n));
-  parts.push(new THREE.InstancedMesh(trunk, trunkMat, n));
-  // Kugeln (leuchtend) und Stern
-  const BALLS = 14;
-  const ballGeo = new THREE.SphereGeometry(0.16, 8, 6);
-  const balls = new THREE.InstancedMesh(ballGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n * BALLS);
-  const COLS = [0xff3b3b, 0xffc83d, 0x3da2ff, 0xffffff, 0xff7ad9];
-  const col = new THREE.Color();
-  const star = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xffd65a }), n);
-  spots.forEach((t, i) => {
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
-    one.setScalar(t.sc);
-    m.compose(pos.set(t.x, t.y - 0.2, t.z), q, one);
-    for (const p of parts) p.setMatrixAt(i, m);
-    // Stern oben
-    m.compose(pos.set(t.x, t.y - 0.2 + 7.0 * t.sc, t.z), q, one);
-    star.setMatrixAt(i, m);
-    // Kugeln: spiralförmig über die Kegel verteilt (auf der Oberfläche)
-    for (let k = 0; k < BALLS; k++) {
-      const f = (k + 0.5) / BALLS;
-      const yy = 1.0 + f * 5.2;
-      const r = (2.2 - f * 1.75) * 0.92;
-      const a = k * 2.4 + t.rot;
-      m.compose(pos.set(t.x + Math.cos(a) * r * t.sc, t.y - 0.2 + yy * t.sc, t.z + Math.sin(a) * r * t.sc), q, one);
-      balls.setMatrixAt(i * BALLS + k, m);
-      balls.setColorAt(i * BALLS + k, col.setHex(COLS[(k + i) % COLS.length]));
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (let d = -20; d < LINE.finish + 80; d += 6) {
+    for (const side of [-1, 1]) {
+      // vorne (nah an den Banden): geschmückt, mit Lücken
+      if (rnd() < 0.45) {
+        const u = side * (HALF + 3.5 + rnd() * 6);
+        const x = centerX(d) + u, z = -d - rnd() * 4;
+        deco.push({ x, z, y: heightAt(x, -z), s: 0.85 + rnd() * 0.45, v: rnd() < 0.5 ? 2 : rnd() < 0.5 ? 0 : 1, rot: rnd() * 6.28 });
+      }
+      // hinten: natürlicher Wald, dichter
+      for (let k = 0; k < 2; k++) {
+        if (rnd() < 0.3) continue;
+        const u = side * (HALF + 12 + rnd() * 38);
+        const x = centerX(d) + u, z = -d - rnd() * 6;
+        const s0 = 0.9 + rnd() * 0.8;
+        q.setFromAxisAngle(UP, rnd() * 6.28);
+        sc.set(s0, s0 * (0.9 + rnd() * 0.3), s0);
+        const v = rnd() < 0.45 ? 2 : rnd() < 0.5 ? 0 : 1;
+        lists[v].push(m.compose(pos.set(x, heightAt(x, -z) - 0.3, z), q, sc).clone());
+      }
     }
+  }
+  for (const t of deco) {
+    q.setFromAxisAngle(UP, t.rot);
+    sc.setScalar(t.s);
+    lists[t.v].push(m.compose(pos.set(t.x, t.y - 0.3, t.z), q, sc).clone());
+  }
+  const mats = treeMaterials();
+  lists.forEach((list, v) => {
+    if (!list.length) return;
+    const tm = mats[TREE_VARIANTS[v].snow];
+    const inst = new THREE.InstancedMesh(geos[v], tm.mat, list.length);
+    inst.customDepthMaterial = tm.depth;
+    list.forEach((mm, k) => inst.setMatrixAt(k, mm));
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    g.add(inst);
   });
-  for (const p of parts) { p.castShadow = true; p.receiveShadow = true; g.add(p); }
-  g.add(balls, star);
+  // Schmuck: Lichterkette (warme kleine Lämpchen in Spiralen), Kugeln, Stern
+  const LIGHTS = 46, BALLS = 9;
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), deco.length * LIGHTS);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.25, emissive: 0x220000, emissiveIntensity: 0.4 }), deco.length * BALLS);
+  const star = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe07a }), deco.length);
+  const col = new THREE.Color();
+  const BALL_COLS = [0xb3121f, 0xc9a33a, 0xb3121f, 0xe8e2d0];
+  deco.forEach((t, i) => {
+    const top = tops[t.v] * t.s, rad = TREE_VARIANTS[t.v].rad * t.s;
+    const base = t.y - 0.3;
+    q.setFromAxisAngle(UP, t.rot);
+    for (let k = 0; k < LIGHTS; k++) {
+      const f = (k + 0.5) / LIGHTS;
+      const h = 1.1 * t.s + f * (top - 1.6 * t.s);
+      const r = rad * (1 - h / top) * 0.95 + 0.05;
+      const a = f * Math.PI * 2 * 4.5 + t.rot;   // 4½ Windungen
+      m.compose(pos.set(t.x + Math.cos(a) * r, base + h, t.z + Math.sin(a) * r), q, sc.setScalar(1));
+      bulbs.setMatrixAt(i * LIGHTS + k, m);
+      bulbs.setColorAt(i * LIGHTS + k, col.setHex((k + i) % 7 === 0 ? 0xffb070 : 0xfff0c8));
+    }
+    for (let k = 0; k < BALLS; k++) {
+      const f = (k + 0.3 + rnd() * 0.4) / BALLS;
+      const h = 1.2 * t.s + f * (top - 1.9 * t.s);
+      const r = rad * (1 - h / top) * 0.9 + 0.06;
+      const a = rnd() * 6.28;
+      m.compose(pos.set(t.x + Math.cos(a) * r, base + h, t.z + Math.sin(a) * r), q, sc.setScalar(1));
+      balls.setMatrixAt(i * BALLS + k, m);
+      balls.setColorAt(i * BALLS + k, col.setHex(BALL_COLS[(k + i) % BALL_COLS.length]));
+    }
+    m.compose(pos.set(t.x, base + top + 0.15 * t.s, t.z), q, sc.setScalar(t.s));
+    star.setMatrixAt(i, m);
+  });
+  g.add(bulbs, balls, star);
   return g;
+}
+
+/** fünfzackiger Stern (flach, doppelseitig) für die Baumspitze */
+function starGeometry() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.16 : 0.38;
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false });
+  geo.translate(0, 0, -0.04);
+  return geo;
 }
 
 // Nacht mit Polarlichtern (Wunsch des Besitzers): dunkelblauer Himmel, grüne
@@ -254,7 +297,7 @@ export const sunsethills = {
   dragK: 0.45,          // wenig Luftwiderstand: richtig schnell, weit fliegen (Wunsch des Besitzers)
   features: [
     kicker('h1', '01', 'Hill 1', 'L', LIPS[0], 0, BIG),
-    kicker('h2', '02', 'Hill 2', 'L', LIPS[1], 0, BIG),
+    kicker('h2', '02', 'Hill 2', 'L', LIPS[1], 0, BIG2),
     kicker('h3', '03', 'The Big One', 'L', LIPS[2], 0, HUGE),
   ],
 };
