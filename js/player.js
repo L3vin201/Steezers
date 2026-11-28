@@ -3877,9 +3877,10 @@ export class Player {
   }
 
   _pop(n) {
-    this._popSpread = 1;   // Ski gehen beim Pop kurz auseinander (siehe _blendPose)
     // Beim Abdruck führt das entlastete Bein der Kurve, geradeaus die Grundstellung.
     const steer = this._steerS || 0;
+    // Ski gehen beim Pop nur mit A/D auseinander, und dann nur leicht (Wunsch des Besitzers)
+    this._popSpread = Math.abs(steer) > 0.3 ? 0.4 : 0;
     this._popSkiLead = Math.abs(steer) > 0.15 ? -Math.sign(steer) : this.switch ? -1 : 1;
     this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
@@ -4068,7 +4069,13 @@ export class Player {
       else this._boostT += dt;
       spinTarget *= spinBoostK(this._boostT);
       // Kamera-Stoss genau beim Hochschnellen
-      if (!this._boostFired && this._boostT >= SPIN_SLOW_T) { this._boostFired = true; this.fxKick = Math.max(this.fxKick || 0, 1); }
+      // Kamera-Stoss nur bei echten Sprüngen (Kicker oder hoch über dem Boden),
+      // nicht bei Spins aus einem kleinen Hüpfer am Boden (Wunsch des Besitzers)
+      if (!this._boostFired && this._boostT >= SPIN_SLOW_T) {
+        this._boostFired = true;
+        const high = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z) > 1.5;
+        if (this.kickerJump || high) this.fxKick = Math.max(this.fxKick || 0, 1);
+      }
     } else if (!steerIn) this._boostDir = 0;
     let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
     // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
@@ -5144,10 +5151,9 @@ export class Player {
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
       if (ch > 0) {
-        // Arme nur leicht vor (Wunsch des Besitzers: nicht übertreiben), Ski etwas auseinander
+        // Arme nur leicht vor (Wunsch des Besitzers: nicht übertreiben); Ski bleiben zusammen (nur mit A/D auseinander)
         target.lsx = lerp(target.lsx, 0.42, ch); target.rsx = lerp(target.rsx, 0.42, ch);
         target.lel = lerp(target.lel, 0.55, ch); target.rel = lerp(target.rel, 0.55, ch);
-        if (!this.rig.isBoard) target.stance = (target.stance || 0) + ch * 0.1;
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
@@ -5182,7 +5188,7 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -1.2, Math.abs(wind));
         target.crouch += Math.abs(wind) * 0.08;
         // Ski gehen beim Eindrehen auseinander (breiter Stand für den Absprung)
-        if (!this.rig.isBoard) target.stance = (target.stance || 0) + Math.abs(wind) * 0.14;
+        if (!this.rig.isBoard) target.stance = (target.stance || 0) + Math.abs(wind) * 0.06;   // nur leicht, aber sichtbar
       }
       target.edge = this.edge;
       // Carven: innerer Arm geht tiefer (Stockeinsatz), äusserer öffnet sich
