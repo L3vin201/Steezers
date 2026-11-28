@@ -2901,7 +2901,7 @@ const WIND_TWIST = 0.85;
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
 // (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
-const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.12, el: 0.3, pole: -1.15 };
+const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
