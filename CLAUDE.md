@@ -126,10 +126,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   links. Rechts Play · Locker · Shop · Rankings · Replays · News frei auf dem
   Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
   Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
-- **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
-  Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
-  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Schneeweiss
-  markiert die Hauptaktion.
+- **Home:** Rider vor dem sonnigen Skigebiet. Rechts oben eine kompakte Saison-
+  oder Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander.
+  Rechts unten die anthrazitfarbenen Moduskarten mit Petrol für Solo und Violett
+  für Multiplayer. **Drop in** öffnet die Skikarte und bleibt schneeweiss.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als
