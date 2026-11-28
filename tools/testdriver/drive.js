@@ -127,7 +127,7 @@ const SCENES = {
     line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },
     seq: [[11.95, C()], [0.9, C({ steer: 1 })], [4, C()]],
-    shots: [[11.95, 'chase'], [12.07, 'chase'], [12.15, 'chase'], [12.25, 'chase'], [12.6, 'chase']],
+    shots: [[11.95, 'chase'], [12.15, 'chase'], [12.6, 'chase'], [14.3, 'chase'], [14.8, 'chase'], [15.1, 'chase']],
   },
   // Pop laden geradeaus (ohne A/D): Ski bleiben zusammen
   riderpop0: {
