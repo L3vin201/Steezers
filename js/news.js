@@ -50,7 +50,9 @@ export const UPDATES = [
     new: [
       'Brand new scoring: no more combo streak – every trick counts right away, with much bigger scores',
       'More counts: grab type, hold time, big air (height + distance), late spins, switch, both spin directions, sweet spot landings, variety',
-      'Landings now matter: Perfect, Clean, Sketchy, Bad and Washout – bad landings cost points, and you see why (over-rotated, backseat, flat landing …)',
+      'Points count up live while you are in the air',
+      'Landings now matter: a clean landing (forward or switch) adds a green bonus, a bad one takes points off in red – and you see why (over-rotated, backseat, flat landing …)',
+      'Only real airs count: butters and small hops on the ground give no points',
       'Run bonus at the finish: Clean run and Variety',
       'New grabs: Truck Driver (both hands on the tips) and Blunt, plus a bigger Iron Cross',
       'Performance overlay: press F3 while riding',

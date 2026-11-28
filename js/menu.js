@@ -1020,11 +1020,11 @@ export class Menu {
     q('res-break').innerHTML = rows.map(([label, v, sub]) => `<li class="${v < 0 ? 'is-minus' : ''}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${sign(v)}</b></li>`).join('');
     q('res-count').textContent = String(r.tricks.length);
     q('res-total').textContent = n(r.score);
-    const labels = { perfect: 'perfect', clean: 'clean', sketchy: 'sketchy', bad: 'bad', washout: 'washout' };
     q('res-list').innerHTML = r.tricks.length
       ? r.tricks.map((t) => {
         const cls = t.quality === 'fail' || t.quality === 'bad' || t.quality === 'washout' ? 'is-fail' : t.quality === 'bank' || t.quality === 'bonus' ? 'is-bank' : '';
-        const tag = labels[t.quality] ? `<small>${labels[t.quality]}${t.reason ? ` · ${t.reason}` : ''}</small>` : '';
+        // Landung: grün dazu / rot ab (wie im HUD)
+        const tag = t.landPts != null ? `<small class="${t.landPts >= 0 ? 'is-plus' : 'is-minus'}">${t.landPts >= 0 ? '+' : '−'}${n(Math.abs(t.landPts))} ${t.landLabel}</small>` : '';
         const pts = t.points > 0 ? `+${n(t.points)}` : `−${n(-t.points)}`;
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
