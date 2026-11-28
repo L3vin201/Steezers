@@ -2865,19 +2865,18 @@ const GRABS = {
       { lsx: -0.8, lsz: -0.65, lel: 0.35 },   // tief nach hinten
     ],
   },
-  // Safety: rechte Hand an den rechten Ski aussen unter dem Schuh. Kompakt,
-  // Knie zusammen hoch, Spitzen leicht hoch, freier Arm locker zur Seite.
+  // Truck Driver (Slot «safety», Wunsch des Besitzers): beide Hände an beide
+  // Skispitzen wie an ein Lenkrad. Knie hoch zur Brust, Ski parallel nach
+  // vorne-oben, Oberkörper kompakt nach vorne. Die zweite Hand (second) greift
+  // über die Arm-IK an die andere Spitze – kein freier Arm.
   safety: {
-    hand: 'R', ski: 'R', grip: { x: 0.06, z: 0.03 },
-    body: { crouch: 0.42, lean: 0.55, twist: -0.12, roll: 0.06 },
-    L: { hip: 116, knee: 138, abd: 4, rot: 4 },
-    R: { hip: 126, knee: 148, abd: 8, rot: 6, pitch: 4 },
-    tweak: { R: { pitch: 12, rollS: 10 }, L: { pitch: 8 }, body: { lean: -0.04 } },
-    free: [
-      { lsx: 0.15, lsz: -1.05, lel: 0.4 },
-      { lsx: 0.75, lsz: -0.85, lel: 0.7 },
-      { lsx: -0.4, lsz: -1.15, lel: 0.25 },
-    ],
+    hand: 'R', ski: 'R', grip: { x: 0.0, z: -0.52 }, compact: 0.3,
+    second: { hand: 'L', ski: 'L', grip: { x: 0.0, z: -0.52 } },
+    body: { crouch: 0.44, lean: 0.55, twist: 0, roll: 0 },
+    L: { hip: 128, knee: 146, abd: 3, rot: 0, pitch: 48 },
+    R: { hip: 128, knee: 146, abd: 3, rot: 0, pitch: 48 },
+    tweak: { L: { pitch: 8 }, R: { pitch: 8 }, body: { lean: 0.04 } },
+    free: [{}],
   },
   // Japan: ein Mute, der nach hinten getweakt wird – linke Hand an die
   // Aussenkante des rechten Ski vor der Bindung, rechtes Knie nach innen zur
@@ -2895,29 +2894,31 @@ const GRABS = {
       { rsx: -0.8, rsz: 0.7, rel: 0.4 },
     ],
   },
-  // Tail: rechte Hand ans Ende des rechten Ski hinter dem Körper. Knie
-  // gebeugt, Spitzen nach unten (Enden hoch), rechte Schulter dreht nach
-  // hinten, freier Arm nach vorne.
+  // Blunt (Slot «tail», Wunsch des Besitzers): rechte Hand greift ganz hinten
+  // ans Ende des rechten Ski. Das Bein zieht nach hinten-oben, der Ski steht
+  // fast senkrecht neben dem Körper (Spitze runter, Ende hoch zur Hand),
+  // Oberkörper dreht nach hinten, freier Arm nach vorne-oben.
   tail: {
-    hand: 'R', ski: 'R', grip: { x: 0.03, z: 0.64 },
-    body: { crouch: 0.42, lean: 0.3, twist: -0.36, roll: 0.08 },
-    L: { hip: 108, knee: 138, abd: 4, pitch: -10 },
-    R: { hip: 102, knee: 142, abd: 8, rot: 6, pitch: -20 },
-    tweak: { R: { pitch: -8, rot: 4 }, L: { pitch: -4 }, body: { twist: -0.08 } },
+    hand: 'R', ski: 'R', grip: { x: 0.03, z: 0.74 },
+    body: { crouch: 0.4, lean: 0.32, twist: -0.48, roll: 0.14 },
+    L: { hip: 112, knee: 140, abd: 6, rot: 4, pitch: -6 },
+    R: { hip: 70, knee: 128, abd: 18, rot: 14, pitch: -58 },
+    tweak: { R: { pitch: -12, abd: 4 }, body: { twist: -0.1, roll: 0.04 } },
     free: [
-      { lsx: 0.95, lsz: -0.5, lel: 0.25 },
-      { lsx: 1.25, lsz: -0.85, lel: 0.4 },
-      { lsx: 0.6, lsz: -1.1, lel: 0.2 },
+      { lsx: 1.1, lsz: -0.55, lel: 0.25 },
+      { lsx: 1.4, lsz: -0.8, lel: 0.35 },
+      { lsx: 0.8, lsz: -1.0, lel: 0.2 },
     ],
   },
-  // Iron Cross: Knie auseinander, Spitzen vorne gekreuzt (linker Ski oben),
+  // Iron Cross: Knie auseinander, die Ski kreuzen sich zu einem X nah vor den
+  // Schuhen (Wunsch des Besitzers: wie an der Bindung gekreuzt, linker Ski oben),
   // rechte Hand an die Kreuzung, freier Arm nach hinten raus.
   cross: {
-    hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.46 },
-    body: { crouch: 0.4, lean: 0.6, twist: 0.12 },
-    L: { hip: 128, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 18 },
-    R: { hip: 122, knee: 146, abd: 10, rot: 24, yaw: -46, pitch: 10 },
-    tweak: { L: { yaw: -4, pitch: 4 }, R: { yaw: -4 }, body: { lean: 0.04 } },
+    hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.3 },
+    body: { crouch: 0.42, lean: 0.62, twist: 0.1 },
+    L: { hip: 126, knee: 146, abd: 16, rot: 30, yaw: -66, pitch: 22 },
+    R: { hip: 120, knee: 146, abd: 16, rot: 30, yaw: -66, pitch: 12 },
+    tweak: { L: { yaw: -6, pitch: 6 }, R: { yaw: -6 }, body: { lean: 0.04 } },
     free: [
       { lsx: -0.35, lsz: -1.2, lel: 0.25 },
       { lsx: 0.4, lsz: -1.4, lel: 0.4 },
@@ -2938,6 +2939,7 @@ function mirrorGrab(G) {
   const body = (b = {}) => ({ ...b, ...(b.twist != null ? { twist: -b.twist } : {}), ...(b.roll != null ? { roll: -b.roll } : {}) });
   return {
     hand: sw(G.hand), ski: sw(G.ski), grip: G.grip, compact: G.compact,
+    second: G.second ? { hand: sw(G.second.hand), ski: sw(G.second.ski), grip: G.second.grip } : undefined,
     body: body(G.body), L: G.R, R: G.L,
     tweak: { L: G.tweak.R, R: G.tweak.L, body: body(G.tweak.body) },
     free: G.free.map(arm),
@@ -5869,6 +5871,8 @@ export class Player {
       if (!board && G2.hand === G.hand) G2 = GRABS_M[this.grab2];
       if (G2 && G2.hand === G.hand) G2 = null;
     }
+    // Zwei-Hand-Grab (Truck Driver): die zweite Hand gehört zum Grab selbst
+    if (!G2 && G.second) G2 = G.second;
     this._grabDef2 = G2;
     const t = this.grabTime;
     const seed = this._airSeed || 0;
@@ -5891,7 +5895,7 @@ export class Player {
       const TW = G.tweak[side] || {};
       const v = (k) => (L0[k] || 0) + (TW[k] || 0) * tw;
       // Double Grab: jedes Bein so weit hoch, wie einer der beiden Grabs es braucht
-      const up = (k) => Math.max(v(k), G2 ? (G2[side][k] || 0) : -Infinity);
+      const up = (k) => Math.max(v(k), G2 && G2[side] ? (G2[side][k] || 0) : -Infinity);
       target['hip' + side] = (up('hip') + compact * 8) * D2R;
       target['knee' + side] = (up('knee') + compact * 6) * D2R;
       target['abd' + side] = v('abd') * D2R;
@@ -5913,6 +5917,7 @@ export class Player {
     // hält mit kleinen Ausgleichsbewegungen die Balance
     if (G2) {
       // zweite Hand Richtung ihres Ski (die Arm-IK setzt sie genau an), kein freier Arm
+      // (Zwei-Hand-Grab: Beine kommen nur vom Grab selbst, siehe oben)
       if (G2.hand === 'R') { target.rsx = 0.85; target.rsz = 0.05; target.rel = 0.55; } else { target.lsx = 0.85; target.lsz = -0.05; target.lel = 0.55; }
       target.lean += 0.06;
       return;
@@ -6053,7 +6058,9 @@ export class Player {
    */
   _armIK(dt) {
     const up2 = this.state === 'air' || (this.state === 'rail' && this.railHopY > 0);
-    const want = up2 && this.grab2 && this._grabDef2 ? this._grabDef2 : null;
+    // zweite Hand: Double Grab (grab2) oder Zwei-Hand-Grab (Truck Driver: def.second)
+    const two = this.grab2 || (this.grab && this._grabDef && this._grabDef.second);
+    const want = up2 && two && this._grabDef2 ? this._grabDef2 : null;
     const contact = this._secondaryContact;
     const holding = updateGripContact(contact, want, dt, this.state === 'air');
     if (contact.weight < 0.01 || !contact.def) return;
@@ -6147,7 +6154,7 @@ export class Player {
     if (_d.sub(this._ptH).dot(X) < 0) X.negate();
     const grabHands = new Set();
     if (this.grab && this._grabDef) grabHands.add(this._grabDef.hand);
-    if (this.grab2 && this._grabDef2) grabHands.add(this._grabDef2.hand);
+    if ((this.grab2 || (this.grab && this._grabDef && this._grabDef.second)) && this._grabDef2) grabHands.add(this._grabDef2.hand);
     const dirs = this._poleDir || (this._poleDir = {});
     const k = 1 - Math.exp(-20 * dt);   // weich nachführen: keine Sprünge zwischen Stellungen
     for (const S of ['L', 'R']) {

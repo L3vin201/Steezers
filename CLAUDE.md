@@ -250,6 +250,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 7.5, Spitze ~6°, schnell auf, hält in der Luft,
   in den letzten ~0.45 s vor dem Boden (Zeit bis Boden aus Höhe/Fallgeschwindigkeit) weich zurück, am Boden sofort normal).
   Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).
+- **Grabs (Wunsch des Besitzers, 5 Stück):** Mute, Japan, **Truck Driver** (Slot `safety`: beide Hände an
+  beiden Spitzen, zweite Hand über `second` → Arm-IK), **Blunt** (Slot `tail`: Hand ganz hinten am Ski-Ende,
+  Ski fast senkrecht neben dem Körper), **Iron Cross** (X nah vor den Schuhen, `yaw` −66). Die Slot-Namen
+  bleiben (gespeicherte Tasten, Replays), nur Pose und Name sind neu. Snowboard-Grabs unverändert.
+  Test-Fahrer-Szene `grabpose` (GRAB=…).
 - **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
   mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
   so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.

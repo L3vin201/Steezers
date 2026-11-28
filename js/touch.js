@@ -22,9 +22,9 @@ export const touch = {
 
 const GRABS = [
   ['mute', 'Mute'],
-  ['safety', 'Safety'],
+  ['safety', 'Truck'],
   ['japan', 'Japan'],
-  ['tail', 'Tail'],
+  ['tail', 'Blunt'],
   ['cross', 'Cross'],
 ];
 

@@ -143,6 +143,13 @@ const SCENES = {
     seq: [[11.95, C()], [1.0, C({ pitch: -1 })], [4, C()]],
     shots: [],
   },
+  // Grab-Pose ansehen: GRAB=mute|safety|japan|tail|cross aus 10 m fallen lassen, Bilder aus vier Richtungen
+  grabpose: {
+    line: 'sunsethills',
+    start: { d: 60, speed: 10, lane: 0, drop: { h: 10 } },
+    seq: [[0.1, C()], [1.4, C({ grab: process.env.GRAB || 'mute' })], [1.5, C()]],
+    shots: (process.env.SHOTS || '1.1').split(',').flatMap((t) => (process.env.CAMS || 'f34,side,front,back').split(',').map((c) => [+t, c])),
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },

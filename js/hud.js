@@ -8,7 +8,8 @@ const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
 import { BOARD_GRAB_NAMES } from './snowboard.js';
-const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
+// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
+const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 
 /** 12345 → "12,345" */
 const fmt = (n) => {
