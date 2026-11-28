@@ -94,7 +94,7 @@ const SCORING = {
   // Strafen
   crashPenalty: 0,           // Sturz: keine Minuspunkte (Wunsch des Besitzers), nur der Sprung zählt nicht
   railFallPenalty: 2000,
-  respawnPenalty: 1000,
+  respawnPenalty: 0,         // Respawn: keine Minuspunkte (Wunsch des Besitzers)
 };
 
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
