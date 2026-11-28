@@ -78,7 +78,8 @@ const SCORING = {
   respawnPenalty: 100,
 };
 
-const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
+// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
+const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 // Snowboard (Locker → Gear): gleiche Punkte, Snowboard-Namen (snowboard.js)
 const onBoard = () => !!(outfit.ids && outfit.ids.gear === 'board');
 const goofy = () => !!(outfit.ids && outfit.ids.stance === 'goofy');
