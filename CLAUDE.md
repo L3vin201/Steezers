@@ -226,10 +226,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
-- **Luft ohne Eingabe** (Wunsch des Besitzers): Spin dreht weich auf die nächste saubere
-  Landestellung (Vielfache von 180°, `snapGoal`, unter 30 % zurück, `SPIN_ALIGN_*`), Flip
-  richtet sich wie bisher auf. Kopf schaut in die Landung: switch über die Schulter, im
-  Fallen Blick nach unten (`_headDown`).
+- **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
+  dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
+  180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
+  ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
 - **Test-Fahrer:** sinnvoll sind `bigair`, `ollie`/`ollie360` (Sky Ridge) und die `test…`-Szenen
