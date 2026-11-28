@@ -135,6 +135,8 @@ function buildSky(sunDir) {
       stars: { value: 0 },
       moon: { value: 0 },
       clouds: { value: 0 },
+      aurora: { value: 0 },
+      time: { value: 0 },
       sunDir: { value: sunDir.clone().normalize() },
     },
     vertexShader: `
@@ -153,6 +155,8 @@ function buildSky(sunDir) {
       uniform float stars;
       uniform float moon;
       uniform float clouds;
+      uniform float aurora;
+      uniform float time;
       uniform vec3 sunDir;
       varying vec3 vDir;
       float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -193,6 +197,25 @@ function buildSky(sunDir) {
           vec3 shade = mix(horizon, mid, 0.5) * 0.85;
           vec3 cc = mix(shade, lit, smoothstep(0.3, 0.9, n));
           col = mix(col, cc, cov * 0.7);
+        }
+        // Polarlichter (Stimmung aurora): grüne Vorhänge mit feinen senkrechten
+        // Strahlen, unten scharf, nach oben violett ausblendend, langsam wogend
+        if (aurora > 0.0 && h > 0.0) {
+          float az = atan(d.x, -d.z);
+          float tt = time * 0.04;
+          for (int k = 0; k < 2; k++) {
+            float fk = float(k);
+            float band = 0.06 + fk * 0.08 + 0.04 * sin(az * 1.7 + tt * 1.3 + fk * 2.1) + 0.035 * sin(az * 4.3 - tt * 2.1 + fk);
+            float dy = h - band;
+            float base = smoothstep(-0.012, 0.004, dy) * (1.0 - smoothstep(0.0, 0.22 - fk * 0.06, dy));
+            float rays = 0.55 + 0.45 * sin(az * (110.0 + fk * 40.0) + fbm(vec2(az * 5.0 + fk * 3.0, tt)) * 7.0);
+            float n = fbm(vec2(az * 2.2 + tt * 0.7 + fk * 9.0, fk));
+            float a = base * rays * smoothstep(0.32, 0.62, n);
+            vec3 c = mix(vec3(0.12, 1.0, 0.42), vec3(0.5, 0.22, 0.85), smoothstep(0.03, 0.2, dy));
+            col += c * a * aurora * (1.0 - fk * 0.35);
+          }
+          // grüner Schimmer am Himmel
+          col += vec3(0.02, 0.09, 0.05) * aurora * smoothstep(0.02, 0.25, h) * (1.0 - smoothstep(0.4, 0.8, h));
         }
         // Sterne: einzelne Zellen hoch am Himmel (mehr Sterne bei stars > 1)
         if (stars > 0.0) {
@@ -471,6 +494,7 @@ async function boot() {
       u.stars.value = mood.sky.stars;
       u.moon.value = mood.sky.moon || 0;
       u.clouds.value = mood.sky.clouds || 0;
+      u.aurora.value = mood.sky.aurora || 0;
       u.sunDir.value.set(...mood.sun.dir).normalize();
     }
     SUN_OFFSET.set(...mood.sun.dir);
@@ -1063,6 +1087,7 @@ async function boot() {
       snow.update(dt, camera.position, elapsed, renderer);
     }
     sky.position.copy(camera.position);
+    sky.material.uniforms.time.value = performance.now() / 1000;
 
     // Sonne folgt dem Bildausschnitt (auf Texel gerastert gegen Flimmern)
     sun.target.position.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);

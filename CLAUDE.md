@@ -31,13 +31,14 @@ Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Sunset Hills** (`sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
-Big Air bei Sonnenuntergang (Stimmung `sunset`). Start flach, steil ins runde Tal, dann drei runde
+**Aurora Hills** (id `sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
+Big Air in der Nacht mit Polarlichtern (Stimmung `aurora` in der Map-Datei: dunkelblauer Himmel,
+grüne Vorhänge im Himmel-Shader `sky.aurora` in main.js, Mond, Flutlicht). Start flach, steil ins runde Tal, dann drei runde
 Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly, noHill, keepTerrain })`),
 man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
 Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
 das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
-`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), hoher Start mit langem Anlauf (~100 m Fall bis ins erste Tal), jede Kuppe tiefer als die vorherige, `dragK` 0.45 (wenig Luftwiderstand → 125–145 km/h), flache Absprünge (2.4 / 3.4 m), Landezone (`landing`, bei `keepTerrain` = Ende der Luftbremse) endet vor dem flachen Tal → man landet immer im Hang. Ziel 990 m. Test-Fahrer-Szenen `sunset`, `sunsetfast`.
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), hoher Start mit langem Anlauf (~100 m Fall bis ins erste Tal), jede Kuppe tiefer als die vorherige, `dragK` 0.45 (wenig Luftwiderstand → 125–145 km/h), Absprünge 3.4 / 4.6 m, gut sichtbar (blaue Farblinie über der Lippe, orange Fähnchen an den Ecken), grosse Hügel mit steiler Rückseite (~0.72), Landezone (120 / 155 m: (`landing`, bei `keepTerrain` nur der steile Teil, = Ende der Luftbremse) → man landet immer im Hang, auch mit Vollgas. Ziel 990 m. Test-Fahrer-Szenen `sunset`, `sunsetfast`.
 Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
 `js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
 Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).
