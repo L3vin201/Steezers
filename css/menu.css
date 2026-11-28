@@ -2119,6 +2119,7 @@ button {
 .swatch--pat-stripes { background: repeating-linear-gradient(180deg, var(--snow) 0 4px, var(--ink) 4px 6.5px) !important; }
 .swatch--pat-check { background: repeating-linear-gradient(90deg, rgba(17,17,17,.45) 0 5px, transparent 5px 10px), repeating-linear-gradient(180deg, rgba(17,17,17,.45) 0 5px, transparent 5px 10px), var(--signal) !important; }
 .swatch--pat-fade { background: linear-gradient(180deg, var(--snow), var(--ink)) !important; }
+.swatch--pat-chevron { background: linear-gradient(160deg, var(--ink) 0 38%, var(--snow) 38% 44%, var(--ink) 44% 48%, var(--snow) 48%) !important; }
 .swatch--split { background-image: linear-gradient(180deg, var(--accent) 0 38%, transparent 38%); }
 
 .row__value--wide { min-width: 13ch; }

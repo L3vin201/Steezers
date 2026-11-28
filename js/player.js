@@ -917,6 +917,7 @@ const RIDER_MODELS = {
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
+    wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
     legSpread: 0.01,  // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
     hipWiden: 0.045,  // m je Seite: Hosenbeine berühren sich unten nicht
   },
@@ -1885,6 +1886,15 @@ function recolorMaterial(mat, mask) {
           float kk = floor(kind + 0.5);
           if (kk == 9.0) return sahurWood(p);
           if (kk == 10.0) return base;
+          // 14: Chevron – Schultern/Oberarme in der Zweitfarbe, Spitze vorne
+          // auf der Brust nach unten, dünne helle Linie als Trennung (90er-Look)
+          if (kk == 14.0) {
+            float line = 1.13 - abs(p.x) * 0.32;
+            float d = p.y - line;
+            vec3 lite = dot(base, vec3(0.2126, 0.7152, 0.0722)) > 0.55 ? vec3(0.06) : vec3(0.93, 0.93, 0.92);
+            vec3 c = mix(base, alt, smoothstep(-0.003, 0.003, d));
+            return mix(c, lite, 1.0 - smoothstep(0.009, 0.013, abs(d + 0.028)));
+          }
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
             return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
@@ -1919,6 +1929,9 @@ function recolorMaterial(mat, mask) {
         {
           // vertexSlots: Zone pro Punkt (siehe bakeVertexSlots), sonst aus der Maske
           int sid = ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.vertexSlots ? 'int(vSlotId + 0.5)' : 'int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5)'};
+          // Grenze Fäustling/Ärmel als gerade Linie (Ruhelage-Höhe wristY je Modell):
+          // Zonen pro Punkt würden dort sonst pro Dreieck zackig
+          ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.wristY ? `if ((sid == 1 || sid == 4) && abs(vBind.x) > 0.26 && abs(vBind.y - ${riderModel.userData.cfg.wristY.toFixed(3)}) < 0.05) sid = vBind.y < ${riderModel.userData.cfg.wristY.toFixed(3)} ? 4 : 1;` : ''}
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
