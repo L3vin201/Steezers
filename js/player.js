@@ -914,7 +914,7 @@ const RIDER_MODELS = {
     noFit: true,
     shadeMin: 0.9,
     vertexSlots: true,
-    armMinK: 0.25,    // Arme eng am Körper (Wunsch des Besitzers)
+    armMinK: 0.6,     // Arme nah am Körper, aber die Jacke bleibt hinten breit
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
     legSpread: 0.01,  // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
