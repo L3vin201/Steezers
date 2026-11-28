@@ -707,8 +707,13 @@ async function boot() {
     warmedDef = shownDef;
     const saved = [];
     // ganze Szene (Park, Fahrer, Ski, Schnee, Himmel): im Menü ist vieles versteckt
+    // auch Partikel/Sprites/Linien (Landungs-Schnee, Effekte) und alle
+    // Detailstufen (LOD) – sonst lädt/übersetzt die Grafikkarte sie erst beim
+    // ersten Auftauchen während der Fahrt (Ruckler)
+    const lods = [];
     scene.traverse((o) => {
-      if (o.isMesh || o.isGroup) {
+      if (o.isLOD) { lods.push([o, o.autoUpdate]); o.autoUpdate = false; }
+      if (o.isMesh || o.isGroup || o.isPoints || o.isSprite || o.isLine || o.isLOD) {
         saved.push([o, o.visible, o.frustumCulled]);
         o.visible = true;
         o.frustumCulled = false;
@@ -723,10 +728,13 @@ async function boot() {
     try {
       if (renderer.compile) renderer.compile(scene, camera);
       // genau wie im Spiel zeichnen (Schatten + Nachbearbeitung), damit auch
-      // diese Shader und Puffer schon bereit sind
+      // diese Shader und Puffer schon bereit sind – Schatten-Durchgang erzwingen
+      // (auf Performance läuft er sonst nur jedes 2. Bild)
+      renderer.shadowMap.needsUpdate = true;
       post.render(0);
     } catch (err) { /* egal */ }
     for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+    for (const [o, a] of lods) o.autoUpdate = a;
     camera.position.copy(pos);
     camera.quaternion.copy(quat);
   };
@@ -1102,6 +1110,9 @@ async function boot() {
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
     if (shadowEvery > 1 && ++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    // Leistungs-Anzeige (Taste 2): Schatten-Durchgang zum Vergleich auslassen
+    if (perfHud.shadowsOff) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; }
+    else if (shadowEvery === 1 && !renderer.shadowMap.autoUpdate) renderer.shadowMap.autoUpdate = true;
     // Leistung: durchsichtige doppelseitige Materialien zeichnet Three.js sonst in
     // zwei Durchgängen und stellt dabei jedes Bild den Shader neu ein (teuer).
     // Einmal pro Sekunde neue Objekte nachführen.
