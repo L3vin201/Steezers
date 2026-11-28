@@ -115,6 +115,20 @@ const SCENES = {
     seq: [[16.5, C()]],
     shots: [[15.1, 'back'], [15.25, 'back'], [15.25, 'side'], [15.45, 'back']],
   },
+  // Pop laden + seitwärts (A/D): Ski gehen auseinander, Arme nur angedeutet
+  riderpop: {
+    line: 'sunsethills',
+    start: { d: 10, speed: 6, lane: 0 },
+    seq: [[1.2, C()], [1.4, C({ jump: true, steer: 1 })]],
+    shots: [[2.4, 'back'], [2.4, 'front'], [2.4, 'side'], [2.4, 'chase']],
+  },
+  // Spin-Boost: auf Aurora Hills über den ersten Sprung, D 0.9 s halten (≈ 360)
+  spinboost: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[11.95, C()], [0.9, C({ steer: 1 })], [4, C()]],
+    shots: [[11.95, 'chase'], [12.07, 'chase'], [12.15, 'chase'], [12.25, 'chase'], [12.6, 'chase']],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
@@ -529,6 +543,7 @@ const SCENES = {
       if (lite) localStorage.setItem('steezers.lite.v1', '1');
     } catch (e) { /* egal */ }
   }, [process.env.Q || 'low', !!process.env.LITE]);
+  if (process.env.INIT) await page.addInitScript(process.env.INIT);   // Test-Werte vorab setzen (z. B. globalThis.__x = 1)
   await page.goto(URL);
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste

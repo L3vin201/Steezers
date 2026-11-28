@@ -44,6 +44,20 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-28-air-feel',
+    date: '2026-11-28',
+    title: 'Spin boost & smoother landings',
+    new: [
+      'Spin boost: spins start a touch slower, then kick in hard – with a wide-angle camera punch',
+      'New setting «Speed effects» (Camera) to turn the camera punch off',
+    ],
+    changed: [
+      'Landings: less knee bend and arm flailing, skis spread a little',
+      'Tuck and pop charge: not as deep in the knees, poles stay outside the legs',
+      'Charging pop while steering: skis go wider, arms stay calm',
+    ],
+  },
+  {
     id: 'u-2026-11-28-aurora-hills',
     date: '2026-11-28',
     title: 'Aurora Hills & riding feel',
