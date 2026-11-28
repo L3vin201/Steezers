@@ -55,6 +55,12 @@ print('Ärmeldicke je Abschnitt:', np.round(rad, 3))
 k = np.clip((dist - (rS + 0.012)) / 0.025, 0, 1)
 k *= (R @ nrm < -0.01)                            # nur die Innenseite (zum Körper)
 k *= np.clip((t - 0.1) / 0.06, 0, 1)              # Schulter selbst bleibt, wie Meshy sie gebunden hat
+# Handgelenk und Fäustling nie anfassen (Hand ist dünner als der Ärmel): alles
+# in der Nähe der Hand bleibt, wie es ist – der Jackensaum (gleiche Höhe) liegt weiter innen
+WR = SH + 0.72 * d                                 # Handgelenk auf der Armachse
+dh = HE - WR; th = np.clip(((P - WR) @ dh) / (dh @ dh), 0, 1)
+distH = np.linalg.norm(P - (WR + th[:, None] * dh), axis=1)
+k *= np.clip((distH - 0.1) / 0.03, 0, 1)
 k *= np.clip((YTOP - y) / 0.06, 0, 1)             # unter der Achsel
 aw = D[:, arm].sum(1)
 move = aw * k
