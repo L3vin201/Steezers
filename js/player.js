@@ -923,6 +923,8 @@ const RIDER_MODELS = {
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
     flatCloth: true,  // einfarbig, glatt (Wunsch des Besitzers: clean wie im Shop-Bild)
     headZones: { top: 1.585, band: 1.43, hair: 1.488 },   // Kopf pro Bildpunkt (headZonesShader)
+    torsoK: 0.92,     // Oberkörper etwas kürzer (Wunsch des Besitzers)
+    armK: 0.92,       // Arme etwas kürzer
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
@@ -2180,15 +2182,19 @@ function attachMixamo(rig) {
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
+  // torsoK / armK je Modell: Oberkörper bzw. Arme kürzer (Wunsch des Besitzers: wirkten von hinten zu lang)
+  const TORSO_K = cfg.torsoK || 1, ARM_K = cfg.armK || 1;
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
+  rig.head.position.y *= TORSO_K;
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
   rig.head.scale.setScalar(1);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];
     a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
-    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
-    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
+    a.shoulder.position.y *= TORSO_K;
+    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`) * ARM_K, 0);
+    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`) * ARM_K, 0);
     // Griff mitten in die Faust: Mittelpunkt der Handschuh-Punkte relativ zum
     // Handgelenk, in die Lage des Gelenks gedreht (Unterarm zeigt nach unten)
     const g = gripCenter(model, F, bones, n);
@@ -2256,10 +2262,10 @@ function attachMixamo(rig) {
         return [rig.legs[fx === 'Left' ? 'L' : 'R'].ankle, `${fx}Foot`, null];
       }
     }
-    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
+    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null, TORSO_K];
     if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
-    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
-    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`), ARM_K];
+    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`), ARM_K];
     if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`), LEG_K];
     if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`), LEG_K * SHIN_K];
@@ -3113,8 +3119,10 @@ export function applyPose(rig, p) {
   let lsz = p.lsz;
   let rsz = p.rsz;
   if (rig.armMin) {
-    lsz = Math.min(lsz, -rig.armMin * Math.max(0, Math.cos(p.lsx)));
-    rsz = Math.max(rsz, rig.armMin * Math.max(0, Math.cos(p.rsx)));
+    // armFree (0..1): Arme dürfen vor den Körper (z. B. Hocke: Hände auf den Knien)
+    const am = rig.armMin * (1 - (rig.armFree || 0));
+    lsz = Math.min(lsz, -am * Math.max(0, Math.cos(p.lsx)));
+    rsz = Math.max(rsz, am * Math.max(0, Math.cos(p.rsx)));
   }
   rig.arms.L.shoulder.rotation.set(p.lsx, 0, lsz);
   rig.arms.L.elbow.rotation.x = p.lel;
@@ -5067,6 +5075,7 @@ export class Player {
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
+    this.rig.armFree = 0;   // nur die Hocke gibt die Arme frei (unten)
     let target = basePose();
     if (this.state === 'ground' && this.poling && this.rig.isBoard) {
       // Snowboard: ohne Stöcke anschieben (snowboard.js)
@@ -5090,14 +5099,14 @@ export class Player {
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
-      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.55, tuck);
+      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.62, tuck);   // Oberkörper vor, Rücken rund
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
@@ -5108,11 +5117,15 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
+      // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
+      // stark gebeugt und nach aussen, Hände vor dem Bauch
+      // Hände vor dem Körper auf den Knien, Ellbogen leicht nach aussen (Vorlage des Besitzers)
       target.lsx = lerp(target.lsx, 0.62, tuck); target.rsx = lerp(target.rsx, 0.62, tuck);
-      target.lsz = lerp(target.lsz, -0.12, tuck); target.rsz = lerp(target.rsz, 0.12, tuck);
-      target.lel = lerp(target.lel, 0.28, tuck); target.rel = lerp(target.rel, 0.28, tuck);
+      target.lsz = lerp(target.lsz, 0.26, tuck); target.rsz = lerp(target.rsz, -0.26, tuck);   // Arme nach innen, vor den Körper
+      target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
+      this.rig.armFree = tuck;
       target.poleOff = lerp(target.poleOff, -1, tuck);
-      target.twist = -0.06 - this.braking * 0.5;
+      target.twist = lerp(-0.06, 0, tuck) - this.braking * 0.5;   // Hocke: Schultern gerade, beide Hände gleich auf den Knien
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
       // Eindrehen: Schultern und Arme gegen die Drehrichtung aufziehen, Hüfte
