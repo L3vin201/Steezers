@@ -5125,7 +5125,7 @@ export class Player {
       target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
       this.rig.armFree = tuck;
       target.poleOff = lerp(target.poleOff, -1, tuck);
-      target.twist = -0.06 - this.braking * 0.5;
+      target.twist = lerp(-0.06, 0, tuck) - this.braking * 0.5;   // Hocke: Schultern gerade, beide Hände gleich auf den Knien
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
       // Eindrehen: Schultern und Arme gegen die Drehrichtung aufziehen, Hüfte
