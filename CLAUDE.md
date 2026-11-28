@@ -152,6 +152,17 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 
+## Fahrer-Modell (Nov 2026)
+
+- **Snowbound** (`assets/models/rider_snowbound.glb`, Modell des Besitzers aus Meshy):
+  Skelett selbst gebaut (`tools/blender/rig_rider.py`, Blender als Python-Modul,
+  Mixamo-Namen, Gewichte nach Lage + Bemalung), Textur ausgeblutet
+  (`tools/meshy/bleed_texture.py`), dann `repack_color.py` + `quantize.py`, zuletzt
+  Maske `tools/meshy/build_mask_snowbound.py` (ändert auch die Textur im GLB).
+  Optionen in `RIDER_MODELS`: `noFit` (keine Baggy-Verformung – der Schnitt ist im
+  Modell), `shadeMin`, `vertexSlots` (Farbzone pro Punkt, keine Sprenkel).
+- Altes Modell `rider_sentinel.glb` bleibt als Ersatz im Ordner.
+
 ## Neue Kleidung (Wunsch des Besitzers)
 
 - Neue Kleidungsstücke bekommen eine **eigene Form**, nicht die Grundform der
