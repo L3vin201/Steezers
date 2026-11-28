@@ -44,6 +44,24 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-29-new-scoring',
+    date: '2026-11-29',
+    title: 'New scoring, new grabs, smoother game',
+    new: [
+      'Brand new scoring: no more combo streak – every trick counts right away, with much bigger scores',
+      'More counts: grab type, hold time, big air (height + distance), late spins, switch, both spin directions, sweet spot landings, variety',
+      'Landings now matter: Perfect, Clean, Sketchy, Bad and Washout – bad landings cost points, and you see why (over-rotated, backseat, flat landing …)',
+      'Run bonus at the finish: Clean run and Variety',
+      'New grabs: Truck Driver (both hands on the tips) and Blunt, plus a bigger Iron Cross',
+      'Performance overlay: press F3 while riding',
+    ],
+    changed: [
+      'Much smoother game: faster ground checks, less work for the graphics card, fewer stutters',
+      'Safety and Tail grabs are replaced by Truck Driver and Blunt (same keys)',
+      'XP and Steez per run stay the same as before',
+    ],
+  },
+  {
     id: 'u-2026-11-28-air-feel',
     date: '2026-11-28',
     title: 'Spin boost & smoother landings',
