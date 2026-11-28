@@ -143,6 +143,7 @@ export const OUTFIT_OPTIONS = {
     options: [
       { id: 'ice', name: 'Glacier Mirror', color: 0x6fb3d6, frame: CLOTH.ink },
       { id: 'signal', name: 'Fire Mirror', color: 0xff6a2a, frame: CLOTH.ink },
+      { id: 'blue', name: 'Blue Mirror', color: 0x2f86e0, frame: CLOTH.snow },
       { id: 'gold', name: 'Gold Mirror', color: 0xd9a42b, frame: CLOTH.snow },
       { id: 'smoke', name: 'Smoke', color: 0x2a2a2e, frame: CLOTH.snow },
     ],
@@ -246,7 +247,7 @@ const DEFAULT = {
   jacketCut: 'baggy',
   pantsCut: 'baggy',
   headwear: 'helmet-snow',
-  goggles: 'gold',
+  goggles: 'blue',
   gaiter: 'ink',
   gloves: 'ink',
   boots: 'white',

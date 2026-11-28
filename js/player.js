@@ -116,6 +116,9 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
+const SPIN_BACK = 0.3;        // Spin losgelassen: unter 30 % der halben Drehung → zurück statt weiter
+const SPIN_ALIGN_MAX = 2.6;   // rad/s: Ausrichten ohne Schwung (langsam, weich)
+const SPIN_ALIGN_EASE = 3;
 const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
@@ -2914,6 +2917,7 @@ const WIND_TWIST = 0.85;
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
 // (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
+const SWITCH_LEAD = 0.22;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
 const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
@@ -3126,6 +3130,7 @@ export class Player {
     this._popSpread = 0;
     this._popSkiLead = 0;
     this.spin = 0;
+    this._spinGoal = null;
     this.spinVel = 0;
     this.flip = 0;
     this.flipVel = 0;
@@ -3766,6 +3771,7 @@ export class Player {
     this.sinceGround = 0;
     this.airTime = 0;
     this.spin = 0;
+    this._spinGoal = null;
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
@@ -3916,8 +3922,18 @@ export class Player {
     this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
     // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
     const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
-    const spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
-    const spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+    let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
+    // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
+    // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+    if (steerIn) this._spinGoal = null;
+    else if (!spinAgainst && this.airTime > 0.06) {
+      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, SPIN_BACK);
+      const off = this._spinGoal - this.spin;
+      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX), SPIN_ALIGN_EASE);
+      spinRate = ALIGN_ACCEL;
+    }
     const previousSpinVel = this.spinVel;
     const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
     this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
@@ -4118,6 +4134,7 @@ export class Player {
     this.state = 'ground';
     this._noRail = null;
     this.spin = 0;
+    this._spinGoal = null;
     this.spinVel = 0;
     this.flip = 0;
     this.flipVel = 0;
@@ -4431,6 +4448,7 @@ export class Player {
       this.railPress = 0;           // -1 Tail … 1 Nose (für die Darstellung)
       this.heading = Math.atan2(-r.dir.x, -r.dir.z);
       this.spin = 0;
+    this._spinGoal = null;
       this.spinVel = 0;
       this.flip = 0;
       this.flipVel = 0;
@@ -5018,6 +5036,9 @@ export class Player {
         target.lean = 0.08 + tuck * 0.06 + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
+        // Ski versetzt (Wunsch des Besitzers): der Ski auf der Blickseite führt
+        // in Fahrtrichtung (= im Körper nach hinten), der andere bleibt zurück
+        target.footL -= SWITCH_LEAD; target.footR += SWITCH_LEAD * 0.4;
       }
       // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
       // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
@@ -5450,9 +5471,23 @@ export class Player {
       const spot = 0.82 + 0.18 * Math.cos(this.spin * 2);
       lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.07, -0.5, 0.5) * spot * (this.grab ? 0.6 : 1);
     }
+    // In die Landung schauen (Wunsch des Besitzers): kommt man switch an
+    // (oder dreht dorthin), schaut der Kopf über die Schulter in Fahrtrichtung;
+    // im Fallen (auch nach einem Flip) senkt sich der Blick auf die Landung
+    let lookDown = 0;
+    if (this.state === 'air' && !rig.isBoard) {
+      const fac = wrapAngle((this.switch ? Math.PI : 0) + this.spin);
+      const back = THREE.MathUtils.smoothstep(Math.abs(fac), 1.7, 2.7);
+      const side = Math.abs(fac) > 2.8 ? 1 : fac > 0 ? -1 : 1;
+      lookBack += back * 1.3 * side * (this.grab ? 0.5 : 1);
+      const upright = THREE.MathUtils.smoothstep(Math.cos(this.flip), 0.6, 0.95);
+      if (this.vel.y < 0) lookDown = 0.32 * upright * (1 - THREE.MathUtils.smoothstep(this._timeToLand(), 0.4, 1.1));
+    }
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
-    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
+    this._headDown = damp(this._headDown || 0, lookDown, 6, dt);
+    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0 || this._headDown > 0.002) {
       rig.head.rotation.y = this._headYaw;
+      rig.head.rotation.x += this._headDown;
       syncRig(rig);
     }
     // Snowboard: Board liegt am Boden auf dem Schnee (snowboard.js)

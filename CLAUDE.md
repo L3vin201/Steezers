@@ -24,20 +24,18 @@ werden mit dem Besitzer geplant und neu gebaut.
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`powder.js`, `bigair.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`testrun.js`, `skyridge.js`, `bigair.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Powder Face** (`powder`, Map 1, Planung mit dem Besitzer): offene, sehr breite
-Flanke (±120 m) im Tiefschnee, keine feste Line, bewölkt mit Schneefall
-(Stimmung `snowfall`), eigener Pulverschnee (Windwellen, kein Kordsamt). Klippen
-sind echte Abbrüche (Kante, dahinter steil weiter, unten flacher) und jede ist
-anders (hoch/schmal, breit/tief, gebogen, schräg, gestuft); dazu Rinnen/Rippen,
-natürliche kleine Kicker, Felsen und Steine im Hang, einzelne Bäume, unten
-riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
+**Test Run** (`testrun`, Map 1, Wunsch des Besitzers, `js/maps/testrun.js`): einfache Piste
+zum Testen (Powder Face ist gelöscht). Normales Pistenband mit Gefälle je Abschnitt
+(`slopeAt(d)` in der Map → `LINE.slopeFn`): viele flache, leere Stücke, Jibs (Rail, Box,
+Tube, Rail), Kicker S/M/L, am Ende Rail + Box. Test-Fahrer-Szenen: `testrail`,
+`testkick`, `testspin`, `testspin0`, `testswitch`.
 
 **Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
 einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
@@ -219,10 +217,15 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
+  Switch: Ski versetzt (`SWITCH_LEAD`, der Ski auf der Blickseite führt), Blick über die Schulter.
+- **Luft ohne Eingabe** (Wunsch des Besitzers): Spin dreht weich auf die nächste saubere
+  Landestellung (Vielfache von 180°, `snapGoal`, unter 30 % zurück, `SPIN_ALIGN_*`), Flip
+  richtet sich wie bisher auf. Kopf schaut in die Landung: switch über die Schulter, im
+  Fallen Blick nach unten (`_headDown`).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
-  die alten Szenen zielen auf gelöschte Features. Neue Szenen mit den neuen Maps anlegen.
+- **Test-Fahrer:** sinnvoll sind `bigair`, `ollie`/`ollie360` (Sky Ridge) und die `test…`-Szenen
+  (Test Run); die alten Szenen zielen auf gelöschte Features.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 
