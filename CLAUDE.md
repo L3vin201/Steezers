@@ -24,29 +24,22 @@ werden mit dem Besitzer geplant und neu gebaut.
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`testrun.js`, `skyridge.js`, `bigair.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`sunsethills.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Test Run** (`testrun`, Map 1, Wunsch des Besitzers, `js/maps/testrun.js`): einfache Piste
-zum Testen (Powder Face ist gelöscht). Normales Pistenband mit Gefälle je Abschnitt
-(`slopeAt(d)` in der Map → `LINE.slopeFn`): viele flache, leere Stücke, Jibs (Rail, Box,
-Tube, Rail), Kicker S/M/L, am Ende Rail + Box. Test-Fahrer-Szenen: `testrail`,
-`testkick`, `testspin`, `testspin0`, `testswitch`.
-
-**Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
-einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
-Rail-Linie mit Absätzen, rechts Tube-Linie mit Absätzen (Erhöhungen = Gelände in
-`height()` + scharf gekantete Körper in `decor()`), Mitte frei. Danach Kicker über
-eine riesige Kugel (Chrom; nur Absprung ohne Hügel, `noHill`, in der Mitte der
-Erhöhungen; Kugel auf einem einbeinigen Ständer über dem steilen Hang = Landung,
-Kugel ist Collider; Absprung mit `rampOnly`: steht ohne Hügel auf dem Schnee und
-macht die ganze Höhe) und 3 gleich grosse Kicker (XL bei 180/305/430 m), Ziel mit
-Bogen bei 520 m. Auffahrten beginnen gleich nach dem Start (lang, gekantet).
-Stand: ganze Map gebaut (erste Version).
+**Sunset Hills** (`sunsethills`, Map 1 für den Release, Plan des Besitzers, `js/maps/sunsethills.js`):
+Big Air bei Sonnenuntergang (Stimmung `sunset`). Drei grosse Schneehügel, auf jedem nur ein
+Absprung (`kicker(… { rampOnly, noHill })`, kein Tisch): Anlauf leicht bergauf (Hügel-Flanke,
+`approachSlope` negativ), Absprung oben, Landung steil hinunter. Hügel 1 + 2 gross (4.5 m), Hügel 3
+riesig (7 m, `landSlope` 0.6). Pistenband mit Gefälle je Abschnitt (`slopeAt`), Contest-Banden
+links/rechts (`decor` der Map → `LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Ziel 760 m.
+Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
+`js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
+Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).
 
 **Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
 Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
@@ -235,8 +228,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** sinnvoll sind `bigair`, `ollie`/`ollie360` (Sky Ridge) und die `test…`-Szenen
-  (Test Run); die alten Szenen zielen auf gelöschte Features.
+- **Test-Fahrer:** die alten Szenen zielen auf gelöschte Maps (Test Run, Sky Ridge, City Air) –
+  neue Szenen für Sunset Hills anlegen.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 

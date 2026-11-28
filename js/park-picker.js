@@ -4,9 +4,7 @@ import { audio } from './audio.js';
 
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
-  testrun: { x: 18.5, y: 41.6 },
-  skyridge: { x: 66.2, y: 30 },
-  bigair: { x: 76.6, y: 78 },
+  sunsethills: { x: 50, y: 45 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */

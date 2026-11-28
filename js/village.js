@@ -15,10 +15,8 @@ import { MOODS } from './lines.js';
 
 // Was in welchem Park steht (unten / oben)
 const LAYOUTS = {
-  bigair: { base: null, top: 'tower' },
   oldtown: { base: null, top: null },
-  testrun: { base: null, top: 'hut' },             // Test Run: Starthütte oben
-  skyridge: { base: null, top: 'hut' },            // Sky Ridge: Starthütte auf dem Grat, unten nur Ziel und Lift
+  sunsethills: { base: null, top: 'hut' },         // Sunset Hills: Starthütte oben
 };
 
 function rng(seed) {
