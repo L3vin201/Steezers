@@ -599,7 +599,7 @@ class PartyService {
       this._parkBests.set(lineId, { best: score, bestTrick: this.bestTrick });
       this._track();
       this._emit('best');
-      if (score >= 500) this.postFeed(`new best run on ${lineById(lineId).name}: ${Math.round(score).toLocaleString('en-US')}${this.bestTrick ? ` · ${this.bestTrick}` : ''}`);
+      if (score >= 5000) this.postFeed(`new best run on ${lineById(lineId).name}: ${Math.round(score).toLocaleString('en-US')}${this.bestTrick ? ` · ${this.bestTrick}` : ''}`);
     }
   }
 

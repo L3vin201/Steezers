@@ -8,7 +8,8 @@ const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
 import { BOARD_GRAB_NAMES } from './snowboard.js';
-const GRAB_NAMES = { mute: 'Mute', safety: 'Safety', japan: 'Japan', tail: 'Tail', cross: 'Iron Cross' };
+// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
+const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 
 /** 12345 → "12,345" */
 const fmt = (n) => {
@@ -242,11 +243,11 @@ export class Hud {
     q('lc-badge').hidden = !r.newBest;
     q('lc-tricks').textContent = String(r.trickCount);
     q('lc-falls').textContent = String(r.falls);
-    q('lc-combo').textContent = `×${r.maxMult}`;
+    q('lc-combo').textContent = String(r.perfect || 0);   // Perfect-Landungen (statt Max combo)
     q('lc-best').textContent = fmt(r.best);
     q('lc-besttrick').textContent = r.bestTrick || '—';
     // Die besten Tricks (Stürze bleiben drin, damit man sieht, was es gekostet hat)
-    const list = r.tricks.filter((t) => t.quality !== 'bank').sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 5);
+    const list = r.tricks.filter((t) => t.quality !== 'bank' && t.quality !== 'bonus').sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 5);
     q('lc-list').innerHTML = list.length
       ? list.map((t) => `<li class="${t.quality === 'fail' ? 'is-fail' : ''}"><span>${t.name}</span><b>${t.points > 0 ? '+' : ''}${fmt(t.points)}</b></li>`).join('')
       : '<li><span>No tricks this run</span><b>0</b></li>';
@@ -294,8 +295,18 @@ export class Hud {
 
   feed(f) {
     switch (f.type) {
-      case 'trick':
-        this._showTrick(f.name, f.repeat ? `${f.rating} · Repeat` : f.rating, `+${fmt(f.points)}`, f.quality, false);
+      case 'trick': {
+        // neues System: Untertitel enthält schon Landung · Grund · Boni · Repeat
+        const bad = f.quality === 'bad' || f.quality === 'washout';
+        const pts = f.points >= 0 ? `+${fmt(f.points)}` : `−${fmt(-f.points)}`;
+        this._showTrick(f.name, f.rating, pts, f.quality, bad);
+        if (f.points < 0) this._delta(pts, true);
+        this._restart(this.scoreEl, 'is-pulse');
+        break;
+      }
+      case 'bonus':
+        this._delta(`+${fmt(f.points)} · ${f.name}`, false);
+        this._restart(this.scoreEl, 'is-pulse');
         break;
       case 'bank':
         this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${f.multiplier}` : ''}`, false);
@@ -303,9 +314,8 @@ export class Hud {
         break;
       case 'fail': {
         const title = f.label === 'Respawn' ? 'Respawn' : this._crashReason;
-        const lost = f.lost > 0 ? ` · Combo −${fmt(f.lost)}` : '';
-        this._showTrick(title, '', `−${fmt(f.penalty)}${lost}`, 'fail', true);
-        this._delta(`−${fmt(f.penalty + f.lost)}`, true);
+        this._showTrick(title, '', `−${fmt(f.penalty)}`, 'fail', true);
+        this._delta(`−${fmt(f.penalty)}`, true);
         break;
       }
       case 'finish':
@@ -326,7 +336,7 @@ export class Hud {
     this.trickName.textContent = name;
     this.trickRating.textContent = rating;
     this.trickRating.classList.toggle('is-perfect', quality === 'perfect');
-    this.trickRating.classList.toggle('is-sketchy', quality === 'sketchy');
+    this.trickRating.classList.toggle('is-sketchy', quality === 'sketchy' || quality === 'bad' || quality === 'washout');
     this.trickPts.textContent = pts;
     this.trickEl.classList.toggle('is-bad', bad);
     this.trickEl.classList.remove('is-live');

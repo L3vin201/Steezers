@@ -13,7 +13,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { outfit } from './outfit.js';
 import { input } from './input.js';
-import { loadBest, storeBest } from './tricks.js';
+import { loadBest, storeBest, SCORE_SCALE } from './tricks.js';
 import { LINES } from './lines.js';
 import { stats, mergeStats } from './stats.js';
 
@@ -415,7 +415,8 @@ class Auth {
   async _claimRunSteez({ score, finished }) {
     const send = (detail) => window.dispatchEvent(new CustomEvent('steezers:steez', { detail: { finished, ...detail } }));
     try {
-      const args = { p_score: Math.max(0, Math.round(score)), p_finished: !!finished };
+      // neues Punktesystem: Steez wie früher (Punkte ÷ SCORE_SCALE)
+      const args = { p_score: Math.max(0, Math.round(score / SCORE_SCALE)), p_finished: !!finished };
       let { data, error } = await safeRpc(this.client, 'claim_run_steez', args);
       // Netz weg: einmal nachfassen (doppelt sperrt der Server mit 'too_soon')
       if (error || !data) {
@@ -768,7 +769,8 @@ class Auth {
     if (!this.signedIn) { send({ guest: true }); return; }
     const before = this.profile.xp || 0;
     try {
-      const args = { p_score: Math.max(0, Math.round(score)), p_finished: !!finished, p_new_best: !!newBest };
+      // neues Punktesystem: XP wie früher (Punkte ÷ SCORE_SCALE)
+      const args = { p_score: Math.max(0, Math.round(score / SCORE_SCALE)), p_finished: !!finished, p_new_best: !!newBest };
       let { data, error } = await safeRpc(this.client, 'award_run_xp', args);
       // Netz weg: einmal nachfassen (kam der erste Versuch doch an, sperrt der
       // Server doppelte XP mit 'too_soon')
