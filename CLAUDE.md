@@ -196,6 +196,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   über den `online`-Kanal: `auth.ping(to, kind)` / `auth.onPing(fn)`.
 - **Online-Fahrer** (`js/remote.js`): Pause = Material-Tausch gegen vorkompilierte
   durchsichtige Kopien – nie `transparent` umschalten (Shader neu → Ruckeln).
+- **Leistung (Ziel des Besitzers ~100 FPS):** F3 im Spiel = Leistungs-Anzeige (`js/perfhud.js`: FPS, ms,
+  langsamste 5 %, Logik vs. Zeichnen, GPU-Zeit falls verfügbar, Draws/Dreiecke; Tasten 1–6 schalten Himmel,
+  Schatten, Schnee, Bäume/Deko, Bildeffekte, halbe Auflösung aus). Viele gleiche Objekte (Bäume, Lämpchen)
+  immer als InstancedMesh **in Abschnitten** (`chunkedInstances` in sunsethills.js, 120 m), sonst wird die ganze
+  Strecke jedes Bild gezeichnet (Kamera und Schatten). Logik braucht ~1 ms/Bild – Bremse ist das Zeichnen.
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
