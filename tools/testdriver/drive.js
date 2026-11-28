@@ -107,6 +107,19 @@ const SCENES = {
     seq: [[9.5, C({ pitch: 1 })], [30, C()]],
     shots: [],
   },
+  // Fahrer im Spiel ansehen (geradeaus auf dem flachen Anfang von Aurora Hills)
+  ridertuck: {
+    line: 'sunsethills',
+    start: { d: 45, speed: 14, lane: 0 },
+    seq: [[2.5, C({ pitch: 1 })]],
+    shots: [[2.2, 'back'], [2.2, 'side'], [2.2, 'chase']],
+  },
+  riderlook: {
+    line: 'sunsethills',
+    start: { d: 10, speed: 6, lane: 0 },
+    seq: [[2.5, C()]],
+    shots: [[2.2, 'back'], [2.2, 'front'], [2.2, 'side'], [2.2, 'chase']],
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
