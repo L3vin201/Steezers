@@ -933,7 +933,7 @@ const RIDER_MODELS = {
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb?v=3';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
+const RIDER_URL = 'assets/models/rider_arctic.glb?v=4';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
