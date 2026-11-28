@@ -14,7 +14,6 @@ from glb import load, CT
 src, dst = sys.argv[1], sys.argv[2]
 SH = np.array([0.222, 1.225, -0.03])   # Schulter (LeftArm)
 HE = np.array([0.43, 0.62, 0.03])      # Ende des Fäustlings
-R0, R1 = 0.115, 0.15                    # Ärmel-Radius (gemessen bis ~0.13 m): darin bleibt alles, ab R1 ganz zum Rumpf
 YTOP = 1.12                            # über der Achsel nichts ändern
 
 j, b, acc = load(src)
@@ -37,8 +36,25 @@ d = HE - SH
 t = np.clip(((P - SH) @ d) / (d @ d), 0, 1)
 dist = np.linalg.norm(P - (SH + t[:, None] * d), axis=1)
 axis_x = SH[0] + t * d[0]
-k = np.clip((dist - R0) / (R1 - R0), 0, 1)
-k *= (x < axis_x)                                 # nur auf der Körperseite der Armachse
+# Ärmeldicke je Stelle t entlang des Arms: an der Aussenseite des Ärmels
+# gemessen (dort ist alles sicher Ärmel). Innen gehört nur zum Ärmel, was
+# höchstens so weit von der Achse weg ist – alles weiter innen ist Jacke.
+nrm = np.array([d[1], -d[0], 0.0]); nrm /= np.linalg.norm(nrm)
+if nrm[0] < 0: nrm = -nrm
+R = P - (SH + t[:, None] * d)
+outer = R @ nrm > 0.02
+dom_arm = D[:, arm].sum(1) > 0.5
+bins = np.linspace(0, 1, 11)
+rad = np.zeros(10)
+for i in range(10):
+    m = outer & dom_arm & (t >= bins[i]) & (t < bins[i + 1])
+    rad[i] = np.percentile(dist[m], 99) if m.sum() > 5 else 0.06
+rad = np.maximum.accumulate(rad[::-1])[::-1] * 0 + rad   # (kein Glätten nötig)
+rS = np.interp(t, (bins[:-1] + bins[1:]) / 2, rad)
+print('Ärmeldicke je Abschnitt:', np.round(rad, 3))
+k = np.clip((dist - (rS + 0.012)) / 0.025, 0, 1)
+k *= (R @ nrm < -0.01)                            # nur die Innenseite (zum Körper)
+k *= np.clip((t - 0.1) / 0.06, 0, 1)              # Schulter selbst bleibt, wie Meshy sie gebunden hat
 k *= np.clip((YTOP - y) / 0.06, 0, 1)             # unter der Achsel
 aw = D[:, arm].sum(1)
 move = aw * k
