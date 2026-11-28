@@ -25,7 +25,7 @@ function setMode(value) {
 }
 
 async function enter(session) {
-  if (!session?.access_token) return 'Sign in with your invited email address.';
+  if (!session?.access_token) return 'Sign in with your Steezers account.';
   const response = await fetch('/api/entry', {
     method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token },
   });
@@ -33,7 +33,7 @@ async function enter(session) {
     location.replace('/');
     return '';
   }
-  if (response.status === 403) return 'Early access requires a confirmed, invited email address.';
+  if (response.status === 403) return 'Confirm your email before playing.';
   if (response.status === 401) return 'Your session expired. Sign in again.';
   return 'Could not verify early access. Please try again.';
 }
@@ -43,7 +43,7 @@ play.addEventListener('click', async () => {
   let error;
   try {
     const { data } = await client.auth.getSession();
-    error = data.session ? await enter(data.session) : 'Sign in with your invited email address.';
+    error = data.session ? await enter(data.session) : 'Sign in with your Steezers account.';
   } catch {
     error = 'Could not connect. Please try again.';
   } finally {

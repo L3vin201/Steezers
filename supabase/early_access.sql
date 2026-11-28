@@ -1,5 +1,4 @@
--- Early Access. Installiert die Liste und die Hooks, aktiviert die Sperre aber
--- erst, wenn early_access_settings.restrict_until gesetzt ist.
+-- Historisches Skript für den Einladungsmodus. Für Early Access mit Konto nicht ausführen.
 begin;
 
 create table if not exists public.early_access_emails (
