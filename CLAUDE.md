@@ -145,8 +145,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
-- Menü-Hintergrund: immer das **Tagbild** `assets/bg/default/home.jpg` (sonniges
-  Skigebiet mit Hütte, Wunsch des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
+- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemalt: Bergsee mit Hütte, Mond,
+  verschneite Tannen – Bild des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 
