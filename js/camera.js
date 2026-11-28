@@ -183,7 +183,7 @@ export class ChaseCamera {
     this._kickGoal = (this._kickGoal || 0) * Math.exp(-dt * 3);
     // nur in der Luft (Wunsch des Besitzers): am Boden kein Weitwinkel-Stoss
     if (player.state !== 'air') this._kickGoal = 0;
-    this._kick = damp(this._kick || 0, this._kickGoal, this._kickGoal > (this._kick || 0) ? 9 : 4, dt);
+    this._kick = damp(this._kick || 0, this._kickGoal, this._kickGoal > (this._kick || 0) ? 9 : player.state === 'air' ? 4 : 16, dt);   // nach der Landung schnell weg
     const kickFov = speedFx ? this._kick * FOV_KICK : 0;
     const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
