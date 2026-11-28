@@ -617,7 +617,7 @@ async function boot() {
   let shopTry = null;
   let keyArt = null;
   try {
-    avatar = new Avatar(document.getElementById('avatar'), { dist: 3.75, carry: true, turn: 0.22 });   // Home: Fahrer gross und vorne
+    avatar = new Avatar(document.getElementById('avatar'), { dist: 3.75, carry: true, turn: 0 });   // Home: Fahrer gross und vorne
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
