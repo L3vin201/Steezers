@@ -105,9 +105,33 @@ export function createPost(renderer, scene, camera) {
   const bloomSetSize = bloom.setSize.bind(bloom);
   bloom.setSize = (w, h) => bloomSetSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  const grade = new ShaderPass(GradeShader);
-  composer.addPass(grade);
+  // Tonwerte (OutputPass) und Farbstimmung in EINEM Durchgang (Leistung: ein
+  // ganzer Bild-Durchgang weniger pro Bild). Die Farbstimmung rechnet wie vorher
+  // auf dem fertigen sRGB-Bild, nur ohne Zwischenbild.
+  const output = new OutputPass();
+  for (const k of ['shadowTint', 'highTint', 'saturation', 'contrast', 'vignette']) {
+    output.uniforms[k] = { value: GradeShader.uniforms[k].value.clone ? GradeShader.uniforms[k].value.clone() : GradeShader.uniforms[k].value };
+  }
+  output.material.fragmentShader = output.material.fragmentShader
+    .replace('varying vec2 vUv;', `varying vec2 vUv;
+    uniform vec3 shadowTint;
+    uniform vec3 highTint;
+    uniform float saturation;
+    uniform float contrast;
+    uniform float vignette;`)
+    .replace(/}\s*$/, `
+      vec3 c = gl_FragColor.rgb;
+      c = (c - 0.5) * contrast + 0.5;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, saturation);
+      c += (shadowTint - 0.5) * (1.0 - smoothstep(0.0, 0.55, l)) * 0.12;
+      c += (highTint - 0.5) * smoothstep(0.45, 1.0, l) * 0.06;
+      vec2 d = (vUv - 0.5) * vec2(1.0, 0.82);
+      c *= 1.0 - vignette * smoothstep(0.28, 0.78, length(d));
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`);
+  composer.addPass(output);
+  const grade = { uniforms: output.uniforms };
 
   let on = true;
   return {
