@@ -222,12 +222,20 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
-  Hocke (W, Vorlage des Besitzers): Knie wie bisher (`rideCrouch` 0.48), nur der Oberkörper ist neu: vor mit rundem Rücken (`lean` 0.62), Hände vor dem Körper auf den Knien (`lsx` 0.62, `lsz` ±0.26 nach innen, `lel` 0.55; `rig.armFree` hebt dafür die Jacken-Abstand-Regel `armMin` auf). Landung unverändert.
+  Hocke (W, Vorlage des Besitzers): nur leicht in die Knie (`TUCK_CROUCH` 0.3, Stöcke aussen an den Beinen vorbei `TUCK_PSPLAY` 0.5 – V egal), Pop laden ebenfalls nur halb (`POP_CROUCH` 0.45), nur der Oberkörper ist neu: vor mit rundem Rücken (`lean` 0.62), Hände vor dem Körper auf den Knien (`lsx` 0.62, `lsz` ±0.26 nach innen, `lel` 0.55; `rig.armFree` hebt dafür die Jacken-Abstand-Regel `armMin` auf). Landung unverändert.
+  Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.62 (Grenze in `_blendPose`,
+  ausser Pop laden), Arme sacken kaum nach, Oberkörper geht etwas ein, Ski gehen auseinander (`stance`).
+  Pop laden: Arme nur leicht vor, Ski etwas breiter; mit A/D (Eindrehen) Arme nur angedeutet (45 %), Ski noch breiter.
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
 - **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
   180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
   ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
+- **Spin-Boost + Speed effects** (Wunsch des Besitzers): beim Drehen in der Luft zuerst kurz langsamer
+  (`SPIN_SLOW_T` 0.09 s × 0.55), dann schnell hoch auf 1.22 × Tempo und weich zurück (`spinBoostK` in player.js,
+  Gesamtwinkel ≈ wie vorher). Genau beim Hochschnellen (und kleiner beim Kicker-Absprung) setzt der Fahrer
+  `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 10°, schnell auf, weich zurück).
+  Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).
 - **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
   mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
   so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.
