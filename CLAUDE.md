@@ -164,6 +164,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `repack_color.py` → `quantize.py` → `GOG=1.42 HELM=1.45 HELMB=1.53 WRIST=0.80 build_mask_snowbound.py` (Modell 1.70 m) → `fix_arm_weights.py`. `wristY` im Shader: gerade Grenze Fäustling/Ärmel.
   `armMinK` 0.35 (Arme nah am Körper). Danach `fix_arm_weights.py`: Jacken-Seiten hängen im Meshy-Skelett an den Armen (Jacke wurde hinten schmal) → auf Rumpf umgelegt, `legSpread` 0 + `hipWiden` 0.04 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
   (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
+- **Kopf pro Bildpunkt** (`headZones` in `RIDER_MODELS`, `headZonesShader`): Helm, Brillenband,
+  Glas, Gesicht, Nacken/Haaransatz (→ Helmrand) und Kragen aus Bemalung + Lage – glatte Grenzen
+  statt Zacken pro Dreieck. Höhen für Arctic: top 1.585, band 1.43, hair 1.488.
 - **Kein Baggy-Schalter mehr** (Wunsch des Besitzers): im Locker ist alles normal geschnitten
   (`jacketCut`/`pantsCut` bleiben nur in alten Outfits stehen, `slotFit` immer 0). Baggy sind nur
   bestimmte Shop-Teile mit festem Schnitt: Jacke L3vin201 (8), Park Rat (11); Hose L3vin201 (8),

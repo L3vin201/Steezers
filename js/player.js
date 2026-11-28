@@ -918,6 +918,7 @@ const RIDER_MODELS = {
     shadeMin: 0.9,
     vertexSlots: true,
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
+    headZones: { top: 1.585, band: 1.43, hair: 1.488 },   // Kopf pro Bildpunkt (headZonesShader)
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
@@ -1937,6 +1938,7 @@ function recolorMaterial(mat, mask) {
           // Grenze Fäustling/Ärmel als gerade Linie (Ruhelage-Höhe wristY je Modell):
           // Zonen pro Punkt würden dort sonst pro Dreieck zackig
           ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.wristY ? `if ((sid == 1 || sid == 4) && abs(vBind.x) > 0.26 && abs(vBind.y - ${riderModel.userData.cfg.wristY.toFixed(3)}) < 0.05) sid = vBind.y < ${riderModel.userData.cfg.wristY.toFixed(3)} ? 4 : 1;` : ''}
+          ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.headZones ? headZonesShader(riderModel.userData.cfg.headZones) : ''}
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
@@ -2928,6 +2930,36 @@ const WIND_TWIST = 0.85;
  *   leg [hx, hy, fx, fy]  Hüftgelenk → Knöchel
  *   hem                   Unterkante der Jacke
  */
+/**
+ * Kopf pro Bildpunkt (Arctic): Helm, Brillenband, Glas, Gesicht, Haaransatz
+ * und Kragen aus der Bemalung (Helligkeit/Hautton) und der Lage – glatte
+ * Grenzen statt Zacken pro Dreieck (Zone pro Punkt). h: Höhen im Modell.
+ *   top   ab hier Helm (über dem Band)     band  ab hier Brillenband
+ *   hair  Haaransatz unter dem Helm hinten (bekommt Helmfarbe, etwas dunkler)
+ */
+function headZonesShader(h) {
+  const f = (v) => v.toFixed(4);
+  return `
+          if (vBind.y > ${f(h.band - 0.07)} && length(vBind.xz) < 0.2 && sid != 4) {
+            vec3 tc = diffuseColor.rgb;
+            float hl = dot(tc, vec3(0.2126, 0.7152, 0.0722));
+            bool warm = tc.r - tc.b > 0.12 && hl > 0.3;
+            float y = vBind.y;
+            float hr = length(vBind.xz);
+            // hinten/seitlich innerhalb des Kragens (Nacken, Haare): Helmrand
+            bool nape = (vBind.z < 0.02 || (abs(vBind.x) > 0.05 && vBind.z < 0.06 && hl < 0.45 && !warm)) && hr < 0.118 && y >= ${f(h.band - 0.05)} && y < ${f(h.top)} && hl < 0.62;
+            if (nape) sid = 9;
+            else if (warm && y < ${f(h.top)}) sid = 8;                  // Gesicht
+            else if (y >= ${f(h.top)}) sid = hl > 0.62 ? 7 : 5;          // Helm (oben), helle Reste = Band
+            else if (y >= ${f(h.band)}) {
+              if (hl > 0.62) sid = 7;                                     // Band / Rahmen
+              else if (vBind.z > 0.035 && hl > 0.14 && y > ${f(h.band + 0.015)}) sid = 6;   // Glas vorne
+              else if (y > ${f(h.hair)}) sid = 9;                        // Haaransatz / Helmrand
+              else sid = 2;                                               // Kragen
+            } else sid = 2;                                               // Kragen bis zum Kinn
+          }`;
+}
+
 function fitGeoShader(g) {
   const f = (v) => v.toFixed(4);
   return `
