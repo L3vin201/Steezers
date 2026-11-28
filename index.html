@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261129l"></script>
+  <script src="js/domain.js?v=20261129m"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,12 +80,12 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261129l">
-  <link rel="stylesheet" href="css/hud.css?v=20261129l">
-  <link rel="stylesheet" href="css/theme.css?v=20261129l">
-  <link rel="stylesheet" href="css/modern.css?v=20261129l">
-  <link rel="stylesheet" href="css/ui.css?v=20261129l">
-  <link rel="stylesheet" href="css/hudx.css?v=20261129l">
+  <link rel="stylesheet" href="css/menu.css?v=20261129m">
+  <link rel="stylesheet" href="css/hud.css?v=20261129m">
+  <link rel="stylesheet" href="css/theme.css?v=20261129m">
+  <link rel="stylesheet" href="css/modern.css?v=20261129m">
+  <link rel="stylesheet" href="css/ui.css?v=20261129m">
+  <link rel="stylesheet" href="css/hudx.css?v=20261129m">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -219,7 +219,7 @@
         </header>
         <div class="pp__stage">
           <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261129l" width="1672" height="941" loading="lazy" alt="">
+            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261129m" width="1672" height="941" loading="lazy" alt="">
             <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
         </div>
@@ -486,7 +486,7 @@
           <h3 id="qm-run-title" class="qm__section-title">This run</h3>
           <div class="pz__score"><span class="mono">Style</span><b id="run-score">0</b></div>
           <dl class="pz__stats mono">
-            <div><dt>Perfect</dt><dd id="run-combo">0</dd></div>
+            <div><dt>Clean</dt><dd id="run-combo">0</dd></div>
             <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
             <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
             <div><dt>Best</dt><dd id="run-best">0</dd></div>
@@ -541,7 +541,7 @@
         <dl class="rs__mini mono">
           <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>
           <div><dt>Crashes</dt><dd id="res-falls">0</dd></div>
-          <div><dt>Perfect landings</dt><dd id="res-combo">0</dd></div>
+          <div><dt>Clean landings</dt><dd id="res-combo">0</dd></div>
         </dl>
           <!-- Level & XP aus diesem Run (wird nach dem Speichern gefüllt) -->
           <div class="result__xp" id="res-xp">
@@ -861,7 +861,7 @@
         <dl class="liftcard__grid mono">
           <div><dt>Tricks</dt><dd id="lc-tricks">0</dd></div>
           <div><dt>Crashes</dt><dd id="lc-falls">0</dd></div>
-          <div><dt>Perfect landings</dt><dd id="lc-combo">0</dd></div>
+          <div><dt>Clean landings</dt><dd id="lc-combo">0</dd></div>
           <div><dt>Best</dt><dd id="lc-best">0</dd></div>
         </dl>
         <div class="liftcard__besttrick"><span class="mono">Best trick</span><b id="lc-besttrick">—</b></div>
@@ -912,6 +912,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261129l"></script>
+  <script type="module" src="js/main.js?v=20261129m"></script>
 </body>
 </html>

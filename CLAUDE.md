@@ -259,8 +259,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   zählt sofort. Punkte ~10× höher (Top-Run Aurora ~200–400k). Zählt: Drehung/Flip/Off-Axis, Grab (Art: Truck
   Driver/Blunt/Cross mehr wert, Haltedauer, Wechsel, Double, im Spin), Amplitude (Höhe + Weite als Faktor bis
   +60 %, «Big air»), Airtime, Late Spin, Switch, «Both ways», «Sweet spot» (steil gelandet), Abwechslung (Repeat
-  weniger). Landung: Perfect ×1.2 / Clean / Sketchy ×0.7 / Bad ×0.4 −1500 / Washout 0 −2500, mit Grund
-  (over-/under-rotated, backseat, nose heavy, hard, flat landing; Daten aus `_land` in player.js). Ziel: Clean run
+  weniger). Landung (Wunsch des Besitzers, keine Wörter wie Perfect/Sketchy): Trick-Punkte weiss, darunter
+  **grün** «+X Clean landing» (vorwärts/switch, +10/20 %) oder **rot** «−X Grund» (−30/−60/−100 %; over-/under-rotated,
+  backseat, nose heavy, hard, flat landing; Daten aus `_land` in player.js). **Live:** `tricks.livePoints(player)`,
+  das HUD zählt die Punkte in der Luft hoch. Tricks am Boden (Butter, Hüpfer < `airMinTime` 0.8 s) geben nichts. Ziel: Clean run
   +5000, Variety. Sturz −3000. **XP/Steez = Punkte ÷ `SCORE_SCALE` (10)** → Wirtschaft gleich. DB-Grenzen
   (Wochenliste, Profil-Bestwerte) 10 Mio: `supabase/score_limit.sql` (vom Besitzer auszuführen).
 - **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera

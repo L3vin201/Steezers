@@ -180,7 +180,9 @@ export class Hud {
     }
     // Rail: aktueller Rail-Trick live (Boardslide, 270 On …)
     if (onRail && player.railLabel) live = player.railLabel;
-    this._updateX(player, tricks, game, live);
+    // Live-Punkte des Sprungs (zählen in der Luft sichtbar hoch)
+    const livePts = player.state === 'air' && tricks.livePoints ? tricks.livePoints(player) : 0;
+    this._updateX(player, tricks, game, live, livePts);
 
     // Score zählt sichtbar hoch/runter
     const target = tricks.total;
@@ -296,11 +298,12 @@ export class Hud {
   feed(f) {
     switch (f.type) {
       case 'trick': {
-        // neues System: Untertitel enthält schon Landung · Grund · Boni · Repeat
-        const bad = f.quality === 'bad' || f.quality === 'washout';
-        const pts = f.points >= 0 ? `+${fmt(f.points)}` : `−${fmt(-f.points)}`;
-        this._showTrick(f.name, f.rating, pts, f.quality, bad);
-        if (f.points < 0) this._delta(pts, true);
+        // Wunsch des Besitzers: Trick-Punkte weiss, darunter die Landung –
+        // sauber = grün dazu, schlecht = rot abgezogen (keine Wörter wie Perfect/Sketchy)
+        const plus = f.landPts >= 0;
+        const land = `${plus ? '+' : '−'}${fmt(Math.abs(f.landPts))} ${f.landLabel}`;
+        this._extras = (f.extras || []).join(' · ');
+        this._showTrick(f.name, land, `+${fmt(f.trickPts)}`, null, false, plus ? 'plus' : 'minus');
         this._restart(this.scoreEl, 'is-pulse');
         break;
       }
@@ -331,12 +334,16 @@ export class Hud {
     this._showTrick(title, sub, pts, 'perfect', false);
   }
 
-  _showTrick(name, rating, pts, quality, bad) {
+  _showTrick(name, rating, pts, quality, bad, tone = null) {
     this._last.liveName = undefined;
+    if (!tone) this._extras = '';
     this.trickName.textContent = name;
     this.trickRating.textContent = rating;
-    this.trickRating.classList.toggle('is-perfect', quality === 'perfect');
-    this.trickRating.classList.toggle('is-sketchy', quality === 'sketchy' || quality === 'bad' || quality === 'washout');
+    this.trickRating.classList.toggle('is-perfect', quality === 'perfect' && !tone);
+    this.trickRating.classList.toggle('is-sketchy', false);
+    // Landung: grün = Bonus dazu, rot = Abzug
+    this.trickRating.classList.toggle('is-plus', tone === 'plus');
+    this.trickRating.classList.toggle('is-minus', tone === 'minus');
     this.trickPts.textContent = pts;
     this.trickEl.classList.toggle('is-bad', bad);
     this.trickEl.classList.remove('is-live');
@@ -380,7 +387,7 @@ export class Hud {
     return best ? best.name : '';
   }
 
-  _updateX(player, tricks, game, live) {
+  _updateX(player, tricks, game, live, livePts = 0) {
     const now = performance.now();
     // oben links: Map + nächstes Feature
     this._set('map', LINE.name || '', (v) => { this.mapEl.textContent = v; });
@@ -427,30 +434,34 @@ export class Hud {
     this._set('time', Math.floor(t), (v) => { this.timeEl.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; });
 
     // Trick: live in der Luft / auf der Rail, nach der Landung der fertige Trick
-    const combo = tricks.combo;
     if (live) {
       this.trickEl.classList.add('is-on', 'is-live');
       this.trickEl.classList.remove('is-bad');
       this._set('liveName', live, (v) => {
         this.trickName.textContent = v;
         this.trickRating.textContent = '';
-        this.trickPts.textContent = '';
       });
+      // Punkte zählen live hoch (weich nachgeführt, nicht springend)
+      if (!this._liveOn) this._livePtsShown = 0;
+      const goal = livePts || 0;
+      const cur = this._livePtsShown || 0;
+      this._livePtsShown = goal <= cur ? goal : cur + Math.max(10, (goal - cur) * 0.18);
+      const shown = Math.round(this._livePtsShown / 10) * 10;
+      this._set('livePts', shown, (v) => { this.trickPts.textContent = v > 0 ? `+${fmt(v)}` : ''; });
       this._liveOn = true;
     } else {
       if (this._liveOn) {
         this._liveOn = false;
         this._last.liveName = undefined;
+        this._last.livePts = undefined;
         this.trickEl.classList.remove('is-live');
         if (now > this._trickUntil) this.trickEl.classList.remove('is-on');
       } else if (now > this._trickUntil && this.trickEl.classList.contains('is-on')) {
         this.trickEl.classList.remove('is-on');
       }
     }
-    // Combo-Kette: die Tricks davor (beim fertigen Trick ohne den letzten)
-    const names = combo ? combo.names : [];
-    const prev = live ? names : names.slice(0, -1);
-    const chain = prev.length ? `${prev.length > 3 ? '… → ' : ''}${prev.slice(-3).join(' → ')} →` : '';
+    // Zeile über dem Namen: Boni des gelandeten Tricks (Late · Big air · Sweet spot …)
+    const chain = live ? '' : (this._extras || '');
     this._set('chain', chain, (v) => { this.chainEl.textContent = v; });
   }
 
