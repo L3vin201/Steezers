@@ -117,6 +117,22 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
 const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung über der Stellung → zurück drehen
+// Spin-Boost (Wunsch des Besitzers): ganz am Anfang etwas langsamer, dann schnell
+// hoch über das normale Tempo und weich zurück – fühlt sich wie ein Schub an.
+// Gesamtwinkel nach ~0.5 s etwa gleich wie vorher (gleichmässig).
+const SPIN_SLOW_T = 0.09;    // s: langsamer Anfang
+const SPIN_SLOW_K = 0.55;    // Tempo am Anfang (× spinMax)
+const SPIN_RISE_T = 0.07;    // s: Hochschnellen
+const SPIN_PEAK_K = 1.22;    // Spitze (× spinMax)
+const SPIN_SETTLE_T = 0.34;  // s: zurück aufs normale Tempo
+function spinBoostK(t) {
+  if (t < SPIN_SLOW_T) return SPIN_SLOW_K;
+  t -= SPIN_SLOW_T;
+  if (t < SPIN_RISE_T) { const k = t / SPIN_RISE_T; return SPIN_SLOW_K + (SPIN_PEAK_K - SPIN_SLOW_K) * k * k * (3 - 2 * k); }
+  t -= SPIN_RISE_T;
+  if (t < SPIN_SETTLE_T) { const k = t / SPIN_SETTLE_T; return SPIN_PEAK_K + (1 - SPIN_PEAK_K) * k * k * (3 - 2 * k); }
+  return 1;
+}
 const SPIN_ALIGN_MAX = 1.8;   // rad/s: Ausrichten ohne Schwung (langsam, weich – Wunsch des Besitzers)
 const SPIN_ALIGN_EASE = 2.2;
 const GETUP_SPEED = 7;      // m/s: Grundtempo nach dem Aufstehen (Wunsch des Besitzers)
@@ -3898,6 +3914,8 @@ export class Player {
     this.flipVel = 0;
     this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
+    this._boostDir = 0;
+    this._boostT = 0;
     this._spinDir = 0;
     this._lastSpinDir = 0;
     this._flipDir = 0;
@@ -3912,6 +3930,8 @@ export class Player {
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
     this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
     this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
+    // kleiner Kamera-Stoss beim Absprung von der Kante
+    if (this.kickerJump) this.fxKick = Math.max(this.fxKick || 0, 0.55);
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
@@ -4044,6 +4064,14 @@ export class Player {
     // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
     const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
     let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+    // Spin-Boost: Zeit seit Beginn der Drehung in diese Richtung
+    if (spinTarget !== 0) {
+      if (this._boostDir !== steerIn) { this._boostDir = steerIn; this._boostT = 0; this._boostFired = false; }
+      else this._boostT += dt;
+      spinTarget *= spinBoostK(this._boostT);
+      // Kamera-Stoss genau beim Hochschnellen
+      if (!this._boostFired && this._boostT >= SPIN_SLOW_T) { this._boostFired = true; this.fxKick = Math.max(this.fxKick || 0, 1); }
+    } else if (!steerIn) this._boostDir = 0;
     let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
     // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
     // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder

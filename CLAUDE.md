@@ -231,6 +231,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
   180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
   ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
+- **Spin-Boost + Speed effects** (Wunsch des Besitzers): beim Drehen in der Luft zuerst kurz langsamer
+  (`SPIN_SLOW_T` 0.09 s × 0.55), dann schnell hoch auf 1.22 × Tempo und weich zurück (`spinBoostK` in player.js,
+  Gesamtwinkel ≈ wie vorher). Genau beim Hochschnellen (und kleiner beim Kicker-Absprung) setzt der Fahrer
+  `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 10°, schnell auf, weich zurück).
+  Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).
 - **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
   mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
   so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.

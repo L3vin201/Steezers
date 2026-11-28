@@ -122,6 +122,13 @@ const SCENES = {
     seq: [[1.2, C()], [1.4, C({ jump: true, steer: 1 })]],
     shots: [[2.4, 'back'], [2.4, 'front'], [2.4, 'side'], [2.4, 'chase']],
   },
+  // Spin-Boost: auf Aurora Hills über den ersten Sprung, D 0.9 s halten (≈ 360)
+  spinboost: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[11.95, C()], [0.9, C({ steer: 1 })], [4, C()]],
+    shots: [[11.95, 'chase'], [12.07, 'chase'], [12.15, 'chase'], [12.25, 'chase'], [12.6, 'chase']],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
