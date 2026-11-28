@@ -923,6 +923,8 @@ const RIDER_MODELS = {
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
     flatCloth: true,  // einfarbig, glatt (Wunsch des Besitzers: clean wie im Shop-Bild)
     headZones: { top: 1.585, band: 1.43, hair: 1.488 },   // Kopf pro Bildpunkt (headZonesShader)
+    torsoK: 0.92,     // Oberkörper etwas kürzer (Wunsch des Besitzers)
+    armK: 0.92,       // Arme etwas kürzer
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
@@ -2180,15 +2182,19 @@ function attachMixamo(rig) {
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
+  // torsoK / armK je Modell: Oberkörper bzw. Arme kürzer (Wunsch des Besitzers: wirkten von hinten zu lang)
+  const TORSO_K = cfg.torsoK || 1, ARM_K = cfg.armK || 1;
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
+  rig.head.position.y *= TORSO_K;
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
   rig.head.scale.setScalar(1);
   for (const S of ['L', 'R']) {
     const n = side[S];
     const a = rig.arms[S];
     a.shoulder.position.copy(P(`${n}Arm`)).sub(P('Spine'));
-    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`), 0);
-    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`), 0);
+    a.shoulder.position.y *= TORSO_K;
+    a.elbow.position.set(0, -d(`${n}Arm`, `${n}ForeArm`) * ARM_K, 0);
+    a.hand.position.set(0, -d(`${n}ForeArm`, `${n}Hand`) * ARM_K, 0);
     // Griff mitten in die Faust: Mittelpunkt der Handschuh-Punkte relativ zum
     // Handgelenk, in die Lage des Gelenks gedreht (Unterarm zeigt nach unten)
     const g = gripCenter(model, F, bones, n);
@@ -2256,10 +2262,10 @@ function attachMixamo(rig) {
         return [rig.legs[fx === 'Left' ? 'L' : 'R'].ankle, `${fx}Foot`, null];
       }
     }
-    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null];
+    if (/^(Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return [rig.torso, 'Spine', null, TORSO_K];
     if (/^(Neck|Head|HeadTop_End|headfront)$/.test(n)) return [rig.head, 'Head', null];
-    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`)];
-    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`)];
+    if (/Arm$/.test(n) && !/ForeArm/.test(n)) return [rig.arms[S].shoulder, `${x}Arm`, limb(`${x}Arm`, `${x}ForeArm`), ARM_K];
+    if (/ForeArm$/.test(n)) return [rig.arms[S].elbow, `${x}ForeArm`, limb(`${x}ForeArm`, `${x}Hand`), ARM_K];
     if (/Hand$/.test(n)) return [rig.arms[S].hand, `${x}Hand`, limb(`${x}ForeArm`, `${x}Hand`)];
     if (/UpLeg$/.test(n)) return [rig.legs[S].hip, `${x}UpLeg`, limb(`${x}UpLeg`, `${x}Leg`), LEG_K];
     if (/Leg$/.test(n)) return [rig.legs[S].knee, `${x}Leg`, limb(`${x}Leg`, `${x}Foot`), LEG_K * SHIN_K];

@@ -73,16 +73,12 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   // Muster: kind = Nummer im Shader (player.js, applyPattern)
+  // Im Locker nur noch das Start-Muster (Chevron) bzw. einfarbige Hose (Wunsch des Besitzers);
+  // alle anderen Muster gibt es nur noch als exklusive Shop-Teile. Alte Outfits mit
+  // entfernten Mustern fallen auf den Standard zurück.
   jacketPrint: {
     label: 'Jacket style',
     options: [
-      { id: 'solid', name: 'Two-tone', kind: 0, type: 'pat-twotone', color: 0xd9d4ca },
-      { id: 'mono', name: 'One color', kind: 5, type: 'pat-solid', color: 0xd9d4ca },
-      { id: 'logo', name: 'Steezers', kind: 6, type: 'pat-logo', color: 0xd9d4ca },
-      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
-      { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
-      { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
-      { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
       { id: 'chevron', name: 'Chevron', kind: 14, type: 'pat-chevron', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Jacket', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
@@ -95,9 +91,6 @@ export const OUTFIT_OPTIONS = {
     label: 'Pants style',
     options: [
       { id: 'solid', name: 'Solid', kind: 0, type: 'pat-solid', color: 0xd9d4ca },
-      { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
-      { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
-      { id: 'check', name: 'Check', kind: 3, type: 'pat-check', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Pants', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Baggy Pants', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Pants', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
