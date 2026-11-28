@@ -225,7 +225,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Hocke (W, Vorlage des Besitzers): nur leicht in die Knie (`TUCK_CROUCH` 0.3, Stöcke aussen an den Beinen vorbei `TUCK_PSPLAY` 0.5 – V egal), Pop laden ebenfalls nur halb (`POP_CROUCH` 0.45), nur der Oberkörper ist neu: vor mit rundem Rücken (`lean` 0.62), Hände vor dem Körper auf den Knien (`lsx` 0.62, `lsz` ±0.26 nach innen, `lel` 0.55; `rig.armFree` hebt dafür die Jacken-Abstand-Regel `armMin` auf). Landung unverändert.
   Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.62 (Grenze in `_blendPose`,
   ausser Pop laden), Arme sacken kaum nach, Oberkörper geht etwas ein, Ski gehen auseinander (`stance`).
-  Pop laden: Arme nur leicht vor, Ski etwas breiter; mit A/D (Eindrehen) Arme nur angedeutet (45 %), Ski noch breiter.
+  Pop laden: Arme nur leicht vor, Ski bleiben zusammen; nur mit A/D (Eindrehen) gehen die Ski leicht auseinander (`stance` +0.06, beim Pop `_popSpread` 0.4), Arme nur angedeutet (45 %).
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
 - **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
@@ -233,7 +233,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
 - **Spin-Boost + Speed effects** (Wunsch des Besitzers): beim Drehen in der Luft zuerst kurz langsamer
   (`SPIN_SLOW_T` 0.09 s × 0.55), dann schnell hoch auf 1.22 × Tempo und weich zurück (`spinBoostK` in player.js,
-  Gesamtwinkel ≈ wie vorher). Genau beim Hochschnellen (nur in der Luft, am Boden nie) setzt der Fahrer
+  Gesamtwinkel ≈ wie vorher). Genau beim Hochschnellen (nur bei echten Sprüngen: Kicker oder > 1.5 m über dem Boden, nie bei Hüpfern am Boden) setzt der Fahrer
   `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 7, Spitze ~4° nach 0.17 s, weich auf und zurück – vorher ~8° in 0.1 s war zu hart).
   Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).
 - **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
