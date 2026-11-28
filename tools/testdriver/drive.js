@@ -536,6 +536,7 @@ const SCENES = {
       if (lite) localStorage.setItem('steezers.lite.v1', '1');
     } catch (e) { /* egal */ }
   }, [process.env.Q || 'low', !!process.env.LITE]);
+  if (process.env.INIT) await page.addInitScript(process.env.INIT);   // Test-Werte vorab setzen (z. B. globalThis.__x = 1)
   await page.goto(URL);
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   // andere Line (z. B. LINE=skyline), sonst die gespeicherte/erste

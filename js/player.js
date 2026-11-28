@@ -676,8 +676,10 @@ export function keepPolesAbove(rig, groundY) {
   const tipY = rig.poleTip ?? -1.1;
   // groundY: feste Höhe (Podest) oder Funktion (x, z) → Bodenhöhe (Gelände)
   const floor = typeof groundY === 'function' ? groundY : () => groundY;
-  for (const a of Object.values(rig.arms)) {
+  for (const [side, a] of Object.entries(rig.arms)) {
     const p = a.pole;
+    // Hocke: Stöcke aussen an den Beinen vorbei (nicht durch den Körper)
+    if (rig.armFree > 0) p.rotation.z += (side === 'L' ? -1 : 1) * TUCK_PSPLAY * rig.armFree;
     // wie weit die Spitze unter dem Boden steckt (negativ = darüber)
     const depth = () => {
       p.updateMatrixWorld(true);
@@ -3018,6 +3020,11 @@ function fitGeoShader(g) {
           }
         }`;
 }
+// Pop laden / Hocke: nur leicht in die Knie (Wunsch des Besitzers: vorher viel zu tief)
+const POP_CROUCH = 0.45;
+const TUCK_CROUCH = 0.3;
+const TUCK_POLE = -1;
+const TUCK_PSPLAY = 0.5;   // rad: Stöcke in der Hocke klar aussen an den Beinen vorbei (V ist hier egal, Wunsch des Besitzers)
 const SWITCH_LEAD = 0.15;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
 const RIDE_POSE = { lean: 0.14, sx: 0.22, sz: 0.13, el: 0.42, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
@@ -5099,8 +5106,8 @@ export class Player {
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
-      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
-      target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.24));   // Landung: nur leicht in die Knie (Wunsch des Besitzers)
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, TUCK_CROUCH, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
+      target.crouch = Math.max(ch * POP_CROUCH, Math.min(0.95, rideCrouch + sq * 0.24));   // Landung: nur leicht in die Knie (Wunsch des Besitzers)
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
@@ -5125,7 +5132,7 @@ export class Player {
       target.lsz = lerp(target.lsz, 0.26, tuck); target.rsz = lerp(target.rsz, -0.26, tuck);   // Arme nach innen, vor den Körper
       target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
       this.rig.armFree = tuck;
-      target.poleOff = lerp(target.poleOff, -1, tuck);
+      target.poleOff = lerp(target.poleOff, TUCK_POLE, tuck);   // Stöcke flach nach hinten, aussen am Körper vorbei
       target.twist = lerp(-0.06, 0, tuck) - this.braking * 0.5;   // Hocke: Schultern gerade, beide Hände gleich auf den Knien
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
@@ -5178,7 +5185,7 @@ export class Player {
       // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
       // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
       if (this.switch && !this.rig.isBoard) {
-        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + tuck * 0.1, ch * 0.9, this.landSquash);
+        target.crouch = Math.max(0.26 + Math.abs(this.lean) * 0.2 + tuck * 0.1, ch * POP_CROUCH, this.landSquash);
         target.lean = 0.08 + tuck * 0.06 + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
@@ -5224,7 +5231,7 @@ export class Player {
       const load = THREE.MathUtils.clamp(this._rideLoad / TUNING.gravity, -0.6, 1.6);
       target.crouch += load * (load > 0 ? 0.2 : 0.16);   // Freestyle: weniger tief einfedern
       // Landung nicht übertreiben (Wunsch des Besitzers): Knie höchstens halb tief (ausser Pop laden)
-      if (!this.rig.isBoard) target.crouch = Math.min(target.crouch, Math.max(0.62, ch * 0.9));
+      if (!this.rig.isBoard) target.crouch = Math.min(target.crouch, Math.max(0.62, ch * POP_CROUCH));
       target.lean += load * 0.08;
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
