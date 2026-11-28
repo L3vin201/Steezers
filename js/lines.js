@@ -7,7 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { powder, snowfall } from './maps/powder.js';
+import { testrun } from './maps/testrun.js';
 import { bigair } from './maps/bigair.js';
 import { skyridge } from './maps/skyridge.js';
 
@@ -94,10 +94,6 @@ Object.defineProperty(MOODS, 'hall', {
 // Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
-// Schneefall (Powder-Map): bedeckter Himmel, weiches Licht ohne harte Schatten,
-// Nebel nah, dichter Schneefall
-// Powder: eigene Stimmung (Schneefall), steht in js/maps/powder.js
-Object.defineProperty(MOODS, 'snowfall', { enumerable: false, value: snowfall });
 
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
@@ -159,7 +155,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [powder, skyridge, bigair];
+export const LINES = [testrun, skyridge, bigair];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

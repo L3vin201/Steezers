@@ -83,6 +83,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'camo', name: 'Camo', kind: 1, type: 'pat-camo', color: 0xd9d4ca },
       { id: 'stripes', name: 'Stripes', kind: 2, type: 'pat-stripes', color: 0xd9d4ca },
       { id: 'fade', name: 'Fade', kind: 4, type: 'pat-fade', color: 0xd9d4ca },
+      { id: 'chevron', name: 'Chevron', kind: 14, type: 'pat-chevron', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
       { id: 'l3vin', name: 'L3vin201 Jacket', kind: 8, type: 'pat-l3vin', color: 0xf2f1ec, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Jacket', kind: 9, type: 'pat-wood', color: 0x9a4a1d, exclusive: true },
@@ -142,6 +143,7 @@ export const OUTFIT_OPTIONS = {
     options: [
       { id: 'ice', name: 'Glacier Mirror', color: 0x6fb3d6, frame: CLOTH.ink },
       { id: 'signal', name: 'Fire Mirror', color: 0xff6a2a, frame: CLOTH.ink },
+      { id: 'blue', name: 'Blue Mirror', color: 0x2f86e0, frame: CLOTH.snow },
       { id: 'gold', name: 'Gold Mirror', color: 0xd9a42b, frame: CLOTH.snow },
       { id: 'smoke', name: 'Smoke', color: 0x2a2a2e, frame: CLOTH.snow },
     ],
@@ -234,18 +236,18 @@ export const OUTFIT_OPTIONS = {
 
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
-// Start-Outfit für neue Spieler (Wunsch des Besitzers): klassisch baggy –
-// schwarze Jacke (einfarbig), weisse Hose
+// Start-Outfit für neue Spieler (Wunsch des Besitzers, Nov 2026): Schwarz-Weiss,
+// viel Weiss – weisse Chevron-Jacke mit schwarzen Schultern, weisse Hose
 const DEFAULT = {
   skin: 'fair',
-  jacket: 'ink',
+  jacket: 'snow',
   pants: 'snow',
-  jacketPrint: 'mono',
+  jacketPrint: 'chevron',
   pantsPrint: 'solid',
   jacketCut: 'baggy',
   pantsCut: 'baggy',
-  headwear: 'helmet-ink',
-  goggles: 'gold',
+  headwear: 'helmet-snow',
+  goggles: 'blue',
   gaiter: 'ink',
   gloves: 'ink',
   boots: 'white',

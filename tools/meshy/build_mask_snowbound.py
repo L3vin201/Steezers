@@ -70,7 +70,9 @@ out[lens] = 6
 # Gesicht: Haut
 out[headish & warm] = 8
 # Helm: dunkel, über der Unterkante der Brille (hinten/seitlich auch etwas tiefer)
-out[headish & ~warm & (out == 0) & (yt > GOG - 0.02) & (black | grey)] = 5
+HELM = float(os.environ.get('HELM', str(GOG - 0.02)))   # Unterkante Helm (Arctic: über dem hohen Kragen)
+HELMB = float(os.environ.get('HELMB', str(HELM)))      # hinten (Kragen dort höher)
+out[headish & ~warm & (out == 0) & (yt > np.where(zt < -0.02, HELMB, HELM)) & (black | grey)] = 5
 # Kragen/Hals unter dem Gesicht: Jacke (Akzent = hoher Kragen)
 COLLAR = float(os.environ.get('COLLAR', '1.33'))
 out[on & (out == 0) & ~warm & R_('head', 'neck', 'torso') & (yt >= COLLAR) & ~white] = 2
@@ -81,6 +83,9 @@ HEM = float(os.environ.get('HEM', '0.72'))     # Unterkante der Jacke
 BOOT = 0.12
 # Fäustlinge
 out[on & R_('hand') & (out == 0)] = 4
+# Fäustling-Oberkante, die am Unterarm hängt: dunkel und unter dem Handgelenk
+WRIST = float(os.environ.get('WRIST', '0'))
+if WRIST: out[on & R_('arm') & (out == 0) & ~white & (yt < WRIST) & (np.abs(xt) > 0.25)] = 4
 # Schuhe: ganz unten
 out[on & (out == 0) & (yt <= BOOT) & R_('leg', 'foot')] = 10
 out[on & (out == 0) & R_('foot')] = 10
