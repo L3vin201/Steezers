@@ -1744,7 +1744,73 @@ function physicsNormals(g) {
   g.setAttribute('pn', new THREE.BufferAttribute(out, 3));
 }
 
+/**
+ * Klare Schanze im Hang (cleanRamp, Wunsch des Besitzers für Aurora Hills):
+ * gleichmässige Rampe (Parabel: am Anfang tangential zum Hang, an der Kante
+ * ~30°), oben flach über die ganze Breite, scharfe Kante, senkrechte
+ * gekantete Seitenwände und eine senkrechte Rückwand bis auf den Hang.
+ * Die Oberseite ist die feste Fläche für die Physik.
+ */
+function cleanRampMesh(f, mats, colliders) {
+  const group = new THREE.Group();
+  const L = f.length, H = f.height, half = f.rampHalf ?? f.width * 0.28;
+  const N = Math.max(16, Math.ceil(L * 2));
+  const d0 = f.lip - L;
+  const X = (d) => centerX(d) + (f.x || 0);
+  const top = (d) => baseHeight(d) + H * Math.pow(Math.max(0, (d - d0) / L), 2);
+  const pos = [], wall = [];
+  const P = (d, side, y) => [X(d) + side * half, y, -d];
+  for (let i = 0; i < N; i++) {
+    const da = d0 + (i / N) * L, db = d0 + ((i + 1) / N) * L;
+    const ya = top(da), yb = top(db);
+    const a1 = P(da, -1, ya), a2 = P(da, 1, ya), b1 = P(db, -1, yb), b2 = P(db, 1, yb);
+    pos.push(...a1, ...a2, ...b2, ...a1, ...b2, ...b1);   // Normale nach oben (Raycast trifft die Vorderseite)
+    // Seitenwände: senkrecht bis knapp in den Hang
+    for (const side of [-1, 1]) {
+      const xa = X(da) + side * half, xb = X(db) + side * half;
+      const ga = heightAt(xa, da) - 0.05, gb = heightAt(xb, db) - 0.05;
+      const q = [[xa, ga, -da], [xb, gb, -db], [xb, yb, -db], [xa, ya, -da]];
+      if (side < 0) wall.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+      else wall.push(...q[0], ...q[2], ...q[1], ...q[0], ...q[3], ...q[2]);
+    }
+  }
+  // Rückwand an der Kante: senkrecht bis auf den Hang
+  {
+    const yl = top(f.lip), M = 12;
+    for (let k = 0; k < M; k++) {
+      const xa = X(f.lip) - half + (2 * half * k) / M, xb = X(f.lip) - half + (2 * half * (k + 1)) / M;
+      const ga = heightAt(xa, f.lip) - 0.05, gb = heightAt(xb, f.lip) - 0.05, z = -f.lip;
+      wall.push(xa, ga, z, xb, yl, z, xb, gb, z, xa, ga, z, xa, yl, z, xb, yl, z);
+    }
+  }
+  const mk = (arr, collide) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const n = arr.length / 3;
+    const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      uv[i * 2] = arr[i * 3] / 3; uv[i * 2 + 1] = (arr[i * 3 + 2] + arr[i * 3 + 1]) / 3;
+      col[i * 3] = FEATURE_SNOW.r; col[i * 3 + 1] = FEATURE_SNOW.g; col[i * 3 + 2] = FEATURE_SNOW.b;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    if (collide) physicsNormals(g);
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mats.shaped);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData.feature = f;
+    group.add(m);
+    if (collide) colliders.push(m);
+  };
+  mk(pos, true);
+  mk(wall, false);
+  return group;
+}
+
 function kickerMound(f, mats, colliders) {
+  if (f.cleanRamp) return cleanRampMesh(f, mats, colliders);
   const K = KICKER_MOUND;
   const sc = kickerRampScale(f);
   const group = new THREE.Group();

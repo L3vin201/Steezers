@@ -64,11 +64,11 @@ const slopeAt = (d) => -profileSlope(d);
 
 // Absprünge im Hang (Lippe bei d): stehen auf der Flanke, eigener Absprung ohne
 // Hügel/Tisch, das Gelände der Map bleibt (keepTerrain). speed hoch: kein Speed-Check.
-const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
+const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, cleanRamp: true, speed: 40 };   // cleanRamp: klare Schanze (park.js)
 // landing: bis kurz vor das flache Tal – wer weiter fliegen würde, holt die
 // Luftbremse in die Landung (man landet immer im Hang, nie im Flachen)
-const BIG = { ...JUMP, height: 3.4, length: 12, width: 16, landing: 120 };
-const HUGE = { ...JUMP, height: 4.6, length: 16, width: 20, landing: 155 };
+const BIG = { ...JUMP, height: 3.4, length: 12, width: 16, rampHalf: 4.5, landing: 120 };
+const HUGE = { ...JUMP, height: 4.6, length: 16, width: 20, rampHalf: 5.5, landing: 155 };
 const LIPS = [220, 447, 683];
 // Hügel 2: kürzere Landezone – landet weiter oben im Hang (sonst kaum Schwung für den letzten)
 const BIG2 = { ...BIG, landing: 58 };
@@ -140,12 +140,15 @@ function buildDecor(ctx) {
     if (!f.keepTerrain) continue;
     const dl = f.lip - 0.25;
     const cx = centerX(dl) + (f.x || 0);
-    const y = heightAt(cx, dl);
-    const line = new THREE.Mesh(new THREE.BoxGeometry(f.width, 0.03, 0.35), lipMat);
-    line.position.set(cx, y + 0.01, -dl);
+    const half = f.rampHalf ?? f.width * 0.28;
+    // Oberkante der Schanze (gleiche Parabel wie cleanRampMesh in park.js)
+    const y = ctx.baseHeight(dl) + f.height * Math.pow((dl - (f.lip - f.length)) / f.length, 2);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 0.03, 0.4), lipMat);
+    line.position.set(cx, y + 0.015, -dl);
+    line.rotation.x = Math.atan(2 * f.height / f.length);
     group.add(line);
     for (const side of [-1, 1]) {
-      const px = cx + side * (f.width / 2 + 0.4);
+      const px = cx + side * (half + 0.5);
       const py = heightAt(px, dl);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), poleMat);
       pole.position.set(px, py + 0.9, -dl);
