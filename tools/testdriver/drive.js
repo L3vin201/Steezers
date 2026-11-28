@@ -45,18 +45,39 @@ const SCENES = {
     seq: [[22, C()]],
     shots: 'every:2:side',
   },
-  // Powder Face: über die grosse Klippe (11 m) und die grösste (13 m), geradeaus
-  powder: {
-    line: 'powder',
-    start: { d: 200, speed: 14, lane: -46 },
-    seq: [[4.5, C()]],
+  // Test Run: flach anfahren, über die Rail (r1, links) und die drei Kicker
+  testrail: {
+    line: 'testrun',
+    start: { d: 85, speed: 9, lane: -9 },
+    seq: [[6, C()]],
     shots: 'every:0.5:side',
   },
-  powder2: {
-    line: 'powder',
-    start: { d: 520, speed: 14, lane: 6 },
-    seq: [[4.5, C()]],
-    shots: 'every:0.5:side',
+  // Switch geradeaus auf dem flachen Stück: Haltung, versetzte Ski, Blick
+  testswitch: {
+    line: 'testrun',
+    start: { d: 20, speed: 8, lane: 0, switch: true },
+    seq: [[3, C()]],
+    shots: [[2.5, 'side'], [2.5, 'front'], [2.5, 'back'], [2.5, 'chase']],
+  },
+  // kurz antippen in der Luft (~80°): ohne Eingabe weiter auf 180, switch landen
+  testspin: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[3.65, C()], [0.2, C({ steer: 1 })], [3, C()]],
+    shots: [3.7, 3.9, 4.1, 4.3, 4.5, 4.7, 4.85, 5.2].map((t) => [t, 'side']),
+  },
+  // nur kurz antippen (~25°): ohne Eingabe zurück auf vorwärts
+  testspin0: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[3.65, C()], [0.07, C({ steer: 1 })], [3, C()]],
+    shots: [3.9, 4.3, 4.7].map((t) => [t, 'back']),
+  },
+  testkick: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[16, C()]],
+    shots: 'every:1:side',
   },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
@@ -445,6 +466,12 @@ const SCENES = {
     if (m && THREE_DIR && fs.existsSync(path.join(THREE_DIR, m[1]))) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(THREE_DIR, m[1])) });
     return r.continue();
   });
+  // Early-Access-Sperre (js/gate.js, auf main an) nur im Test aus – sonst lädt
+  // die Seite ohne Anmeldung immer neu und der Test-Fahrer kommt nie ins Spiel
+  await page.route('**/js/gate.js', (r) => r.fulfill({
+    contentType: 'application/javascript',
+    body: fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gate.js'), 'utf8').replace(/export const GATE = true/, 'export const GATE = false'),
+  }));
   // Grafikstufe: Q=low|mid|high (Standard low), LITE=1 = Notbremse für schwache Geräte
   await page.addInitScript(([q, lite]) => {
     try {

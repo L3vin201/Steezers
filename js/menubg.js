@@ -11,7 +11,7 @@
 
 export const BG_SET = 'default';
 // beim Austausch eines Bildes hochzählen (sonst zeigt der Browser das alte aus dem Cache)
-const BG_VER = '20261127';
+const BG_VER = '20261128-lake';
 
 let el = null;
 let current = null;     // URL des gezeigten Bildes

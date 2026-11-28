@@ -41,9 +41,9 @@ const LOCKER_PARTS = {
   goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
   skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
   gaiter: { label: 'Gaiter', frame: 'gaiter', sections: [['gaiter', 'Color', 'gaiter'], ['skin', 'Skin tone', 'gaiter']] },
-  jacket: { label: 'Jacket', frame: 'jacket', cut: 'jacketCut', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
+  jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
-  pants: { label: 'Pants', frame: 'pants', cut: 'pantsCut', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
+  pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
   boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
   // Gear (Wunsch des Besitzers: ein Fenster): Ski oder Snowboard, Stand, Farbe/Muster
   skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
@@ -1679,7 +1679,8 @@ export class Menu {
       const builtKey = `${this._lkEdit}|${ids.gear}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
-        // Jacke/Hose: Schalter Normal | Baggy oben (gleiche Stile für beide Schnitte)
+        // Kein Schalter Normal | Baggy mehr (Wunsch des Besitzers): im Locker ist alles
+        // normal geschnitten, baggy sind nur bestimmte Shop-Teile (fester Schnitt)
         const cutSw = c.cut ? `
           <div class="seg pk__seg lk__cut" role="tablist" aria-label="Cut">${OUTFIT_OPTIONS[c.cut].options.map((o) => `
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}

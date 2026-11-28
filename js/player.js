@@ -116,6 +116,9 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
+const SPIN_BACK = 0.3;        // Spin losgelassen: unter 30 % der halben Drehung → zurück statt weiter
+const SPIN_ALIGN_MAX = 2.6;   // rad/s: Ausrichten ohne Schwung (langsam, weich)
+const SPIN_ALIGN_EASE = 3;
 const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
@@ -538,7 +541,7 @@ function floatGeometry(mesh) {
  * (dort hält die Hand), Spitze nach -y. Einfarbig über Vertex-Farben:
  * Schaft hell, Griff/Schlaufe/Teller schwarz, Spitze Metall.
  */
-const POLE_LEN = 0.95; // kürzer (Wunsch des Besitzers): wirkte zu lang
+const POLE_LEN = 0.84; // kürzer (Wunsch des Besitzers): wirkte zu lang
 const POLE_GRIP_R = 0.024; // Griff-Radius: was weiter weg liegt, ist Schlaufe
 export async function loadPoleModel(url = 'assets/models/pole.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
@@ -646,7 +649,7 @@ const _rootInv = new THREE.Matrix4();
  * Stand-Pose (Menü/Locker): Stöcke seitlich so neigen, dass die Spitzen
  * neben den Ski stehen (Abstand dist von der Körpermitte), nicht weit draussen.
  */
-export function polesBesideSkis(rig, dist = 0.3) {
+export function polesBesideSkis(rig, dist = null) {
   const tipY = rig.poleTip ?? -1.1;
   rig.root.updateMatrixWorld(true);
   _rootInv.copy(rig.root.matrixWorld).invert();
@@ -654,9 +657,12 @@ export function polesBesideSkis(rig, dist = 0.3) {
     const lx = () => { a.pole.updateMatrixWorld(true); return _tip.set(0, tipY, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; };
     a.pole.rotation.z = 0;
     const x0 = lx();
+    // ohne dist: Spitze genau unter/hinter der Hand – Stöcke parallel, kein V
+    let goal = Math.sign(x0) * (dist ?? 0);
+    if (dist == null) { a.pole.updateMatrixWorld(true); goal = _tip.set(0, 0, 0).applyMatrix4(a.pole.matrixWorld).applyMatrix4(_rootInv).x; }
     a.pole.rotation.z = 0.05;
     const slope = (lx() - x0) / 0.05;
-    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((Math.sign(x0) * dist - x0) / slope, -0.6, 0.6) : 0;
+    a.pole.rotation.z = Math.abs(slope) > 1e-4 ? THREE.MathUtils.clamp((goal - x0) / slope, -0.6, 0.6) : 0;
   }
 }
 /**
@@ -708,10 +714,11 @@ export const modelsVersion = () => (riderModel ? 1 : 0) + (skiModel ? 2 : 0) + (
  * y = -0.0425, Schuhmitte bei x = 0.125. Die klobigen Bindungen aus dem
  * Modell werden flach auf den Ski gedrückt (bleiben als dunkle Montageplatte)
  * – die eigentliche Bindung baut fitSkis() passend zum Schuh.
- * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.79 m lang.
+ * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.61 m lang.
  */
 const SKI_PLATE = 0.0155;   // Höhe der flachen Platte über dem Belag
 const SKI_WIDEN = 1.12;    // Ski etwas breiter als das Modell (Freeski)
+const SKI_LEN_K = 0.9;     // Länge: 1.79 m → 1.61 m
 export async function loadSkiModel(url = 'assets/models/ski.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -732,7 +739,8 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   }
   geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.0425, 0));   // Freestyle: Schuh in der Skimitte (Meshy hatte 12.5 cm dahinter montiert)
   geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
-  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
+  // kürzer (Wunsch des Besitzers): Spitze etwa auf Kopfhöhe des Fahrers → ~1.6 m
+  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S * SKI_LEN_K));
   geo.computeBoundingSphere();
   // Einfarbig: Oberseite (Normale zeigt nach oben) bekommt die Skifarbe,
   // Seitenwangen und Belag bleiben dunkel
@@ -892,13 +900,40 @@ const RIDER_MODELS = {
     shinK: 0.9,
     fixes: true,      // weite Hose, grosse Schuhe: Modell wird angepasst
   },
+  // Neuer Fahrer (Modell des Besitzers, Nov 2026): Skelett tools/blender/rig_rider.py,
+  // Maske tools/meshy/build_mask_snowbound.py
+  'rider_snowbound.glb': {
+    slotRef: [1.0, 0.02, 0.02, 0.9691, 0.02, 0.02, 0.0704, 0.9823, 0.7135, 1.0, 0.9554, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,      // weiter Schnitt ist im Modell: keine Baggy-Verformung im Shader
+    shadeMin: 0.9,    // Bemalung fast flach: Schattierung kaum übernehmen (keine Sprenkel)
+    vertexSlots: true, // Farbzone pro Punkt (UV-Karte stark zerstückelt)
+  },
+  // Fahrer «Arctic» (Modell des Besitzers aus Meshy, mit Meshy-Skelett, Nov 2026),
+  // Maske tools/meshy/build_mask_snowbound.py
+  'rider_arctic.glb': {
+    slotRef: [1.0, 0.02, 0.02, 0.9641, 0.02, 0.02, 0.1787, 0.9911, 0.5734, 1.0, 0.4625, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,
+    shadeMin: 0.9,
+    vertexSlots: true,
+    armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
+    flatCloth: true,  // einfarbig, glatt (Wunsch des Besitzers: clean wie im Shop-Bild)
+    headZones: { top: 1.585, band: 1.43, hair: 1.488 },   // Kopf pro Bildpunkt (headZonesShader)
+    fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
+    // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
+    // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
+    wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
+    legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
+    hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_sentinel.glb';
+const RIDER_URL = 'assets/models/rider_arctic.glb?v=2';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -915,7 +950,7 @@ export async function loadRiderModel(url = RIDER_URL) {
     // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
     // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
     try {
-      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb$/, '_mask.png'));
+      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb(\?.*)?$/, '_mask.png$1'));
       tex.flipY = false;
       tex.magFilter = tex.minFilter = THREE.NearestFilter;
       tex.generateMipmaps = false;
@@ -925,11 +960,58 @@ export async function loadRiderModel(url = RIDER_URL) {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  const cfg = RIDER_MODELS[url.split('/').pop()] || {};
+  const cfg = RIDER_MODELS[url.split('/').pop().split('?')[0]] || {};
   model.userData.cfg = cfg;
   // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
   if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
+  // stark zerstückelte UV-Karte (Snowbound): Farbzone pro Punkt statt aus dem Bild
+  if (mixamo && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
   riderModel = model;
+}
+
+/**
+ * Farbzone (SLOTS) pro Punkt aus der Maske lesen – gemessen in der Mitte jedes
+ * Dreiecks, nie am Rand. Bei Modellen mit vielen kleinen UV-Flecken liest die
+ * Maske an den Fleckrändern sonst die Zone des Nachbarn (Sprenkel: schwarze
+ * Punkte auf der weissen Hose, weisse auf der Jacke). Ergebnis: Attribut slotId.
+ */
+function bakeVertexSlots(model, img) {
+  if (!img || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const W = cv.width, H = cv.height;
+  const zoneAt = (u, v) => {
+    const x = Math.min(W - 1, Math.max(0, Math.floor(u * W)));
+    const y = Math.min(H - 1, Math.max(0, Math.floor(v * H)));
+    return px[(y * W + x) * 4];
+  };
+  const NZ = SLOTS.length;
+  model.traverse((o) => {
+    if (!o.isMesh || !o.geometry.attributes.uv) return;
+    const g = o.geometry;
+    const uv = g.attributes.uv;
+    const n = uv.count;
+    const votes = new Uint16Array(n * NZ);
+    const index = g.index ? g.index.array : null;
+    const tris = index ? index.length / 3 : n / 3;
+    for (let t = 0; t < tris; t++) {
+      const a = index ? index[t * 3] : t * 3, b = index ? index[t * 3 + 1] : t * 3 + 1, c = index ? index[t * 3 + 2] : t * 3 + 2;
+      const z = zoneAt((uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3);
+      if (z <= 0 || z >= NZ) continue;
+      votes[a * NZ + z]++; votes[b * NZ + z]++; votes[c * NZ + z]++;
+    }
+    const slot = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let best = 0, bestN = 0;
+      for (let z = 1; z < NZ; z++) if (votes[i * NZ + z] > bestN) { bestN = votes[i * NZ + z]; best = z; }
+      slot[i] = best || zoneAt(uv.getX(i), uv.getY(i));
+    }
+    g.setAttribute('slotId', new THREE.BufferAttribute(slot, 1));
+  });
 }
 
 /**
@@ -1486,15 +1568,18 @@ function recolorMaterial(mat, mask) {
     // Muster in der Ruhelage des Modells (Meter): klebt am Stoff, egal wie
     // sich der Fahrer bewegt, und läuft über die Nähte der Textur hinweg
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec2 slotFit;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
+      .replace('#include <common>', '#include <common>\nattribute float slotId;\nflat varying float vSlotId;\nvarying vec3 vBind;\nvarying float vPuff;\nuniform sampler2D slotMask;\nuniform vec3 slotPat;\nuniform vec2 slotFit;\nuniform vec4 slotOnly;\nuniform vec2 slotCut;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBind = position;
+        vSlotId = slotId;
         vPuff = 0.0;
         #ifdef USE_MAP
         // L3vin201-Set (Muster 8): eigene Schnitte statt der Grundform –
         // Hose weit und baggy (unten am weitesten, fällt über die Schuhe,
         // Falten über dem Schuh), Jacke puffiger und lockerer
-        if (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5) {
+        // noFit (z. B. Snowbound): Modell hat den weiten Schnitt schon selbst – keine Verformung
+        ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.fitGeo ? fitGeoShader(riderModel.userData.cfg.fitGeo) : ''}
+        if (${riderModel && riderModel.userData.cfg && (riderModel.userData.cfg.noFit || riderModel.userData.cfg.fitGeo) ? 'false' : 'true'} && (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5)) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
@@ -1564,6 +1649,7 @@ function recolorMaterial(mat, mask) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += slotGlowE;`)
       .replace('#include <common>', `#include <common>
+        flat varying float vSlotId;
         uniform sampler2D slotMask;
         uniform vec3 slotCol[${SLOTS.length}];
         uniform float slotRef[${SLOTS.length}];
@@ -1807,6 +1893,15 @@ function recolorMaterial(mat, mask) {
           float kk = floor(kind + 0.5);
           if (kk == 9.0) return sahurWood(p);
           if (kk == 10.0) return base;
+          // 14: Chevron – Schultern/Oberarme in der Zweitfarbe, Spitze vorne
+          // auf der Brust nach unten, dünne helle Linie als Trennung (90er-Look)
+          if (kk == 14.0) {
+            float line = 1.13 - abs(p.x) * 0.32;
+            float d = p.y - line;
+            vec3 lite = dot(base, vec3(0.2126, 0.7152, 0.0722)) > 0.55 ? vec3(0.06) : vec3(0.93, 0.93, 0.92);
+            vec3 c = mix(base, alt, smoothstep(-0.003, 0.003, d));
+            return mix(c, lite, 1.0 - smoothstep(0.009, 0.013, abs(d + 0.028)));
+          }
           if (kind > 6.5) {
             float cn = patNoise(p * vec3(6.5, 5.0, 6.5) + 11.0) * 0.75 + patNoise(p * 14.0 + 2.0) * 0.25;
             return mix(vec3(0.86), vec3(0.022), smoothstep(0.5, 0.525, cn));
@@ -1839,7 +1934,12 @@ function recolorMaterial(mat, mask) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         {
-          int sid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
+          // vertexSlots: Zone pro Punkt (siehe bakeVertexSlots), sonst aus der Maske
+          int sid = ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.vertexSlots ? 'int(vSlotId + 0.5)' : 'int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5)'};
+          // Grenze Fäustling/Ärmel als gerade Linie (Ruhelage-Höhe wristY je Modell):
+          // Zonen pro Punkt würden dort sonst pro Dreieck zackig
+          ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.wristY ? `if ((sid == 1 || sid == 4) && abs(vBind.x) > 0.26 && abs(vBind.y - ${riderModel.userData.cfg.wristY.toFixed(3)}) < 0.05) sid = vBind.y < ${riderModel.userData.cfg.wristY.toFixed(3)} ? 4 : 1;` : ''}
+          ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.headZones ? headZonesShader(riderModel.userData.cfg.headZones) : ''}
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
@@ -1850,7 +1950,7 @@ function recolorMaterial(mat, mask) {
             ivec2 msz = textureSize(slotMask, 0);
             int sidN = int(texelFetch(slotMask, clamp(ivec2(fract(vMapUv) * vec2(msz)), ivec2(0), msz - 1), 0).r * 255.0 + 0.5);
             if (sidN == 12) sidN = 2;
-            if (sidN != sid) sid = sidN;
+            if (sidN != sid && ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.vertexSlots ? 'false' : 'true'}) sid = sidN;
             // leere Einträge (0) zählen nicht – sonst bleiben unbemalte Stellen (Zone 0) als Sprenkel
             bool keep = sid > 0 && (sid == int(slotOnly.x) || sid == int(slotOnly.y) || sid == int(slotOnly.z) || sid == int(slotOnly.w));
             // falsch bemalte Einzelpunkte am Kopf (Maske) gehören nicht zur Jacke
@@ -1885,8 +1985,13 @@ function recolorMaterial(mat, mask) {
             float ref = slotRef[sid];
             float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
-            float s = mix(1.0, clamp(l / ref, 0.5, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            // shadeMin je Modell: fast flach bemalte Modelle (Snowbound) – einzelne
+            // dunkle Pixel an den Rändern der UV-Flecken werden sonst zu Sprenkeln
+            float s = mix(1.0, clamp(l / ref, ${(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shadeMin) || 0.5}, 1.6), ref < 0.05 ? 0.35 : 1.0);
             if (cuffFix) s = 1.0;
+            // flatCloth je Modell: Kleidung, Helm, Band, Schuhe einfarbig und glatt (keine
+            // Körnung der Bemalung) – die Form kommt nur noch vom Licht (clean)
+            ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.flatCloth ? 'if (sid == 1 || sid == 2 || sid == 3 || sid == 5 || sid == 7 || sid == 10 || sid == 4) s = 1.0;' : ''}
             vec3 c = slotCol[sid];
             // Jacke: "Two-tone" (0) behält die Akzent-Zone, alle anderen Stile
             // gelten für die ganze Jacke (Akzent-Zone mit eingeschlossen)
@@ -2066,8 +2171,9 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
-  const SHIN_K = (riderModel.userData.cfg && riderModel.userData.cfg.shinK) || 1;   // Unterschenkel je Modell
-  const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
+  const cfg = riderModel.userData.cfg || {};
+  const SHIN_K = cfg.shinK || 1;   // Unterschenkel je Modell
+  const STANCE_WIDEN = cfg.hipWiden || 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
@@ -2105,7 +2211,9 @@ function attachMixamo(rig) {
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
   rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot') * SHIN_K) * LEG_K;
-  rig.armMin = armClearance(model, F, bones, P);
+  // Arme eng am Körper: Modelle mit eigenem (Meshy-)Skelett verformen die Jacke selbst
+  rig.armMin = armClearance(model, F, bones, P) * (cfg.armMinK ?? 1);
+  rig.legSpread = cfg.legSpread || 0;
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
   rig.skiLift = lift;
@@ -2645,7 +2753,8 @@ export function applyOutfit(rig, o) {
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
     if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
-    if (C.fit) C.fit.value.set(o.jacketCut && o.jacketCut.fit ? 1 : 0, o.pantsCut && o.pantsCut.fit ? 1 : 0);
+    // Baggy-Schalter gibt es nicht mehr (Wunsch des Besitzers): Schnitt kommt nur vom Teil selbst
+    if (C.fit) C.fit.value.set(0, 0);
   }
 }
 
@@ -2816,7 +2925,92 @@ const WIND_TWIST = 0.85;
 // Freestyle-Haltung (Wunsch des Besitzers: wie ein Freestyler, nicht wie ein
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
-const RIDE_POSE = { lean: 0.34, sx: 0.28, sz: 0.34, el: 0.48, pole: -1.15 };
+// (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
+/**
+ * Baggy-Schnitt für Modelle mit eigenem Skelett (Arctic): glatt und clean,
+ * ohne Falten. Verschiebung nur aus der Lage (Bein-, Rumpf-, Armachse in der
+ * Ruhelage des Modells), nie aus der Normale. g: Masse des Modells.
+ *   arm [sx, sy, hx, hy]  Schulter → Fäustling-Ende (linke Seite, +x)
+ *   leg [hx, hy, fx, fy]  Hüftgelenk → Knöchel
+ *   hem                   Unterkante der Jacke
+ */
+/**
+ * Kopf pro Bildpunkt (Arctic): Helm, Brillenband, Glas, Gesicht, Haaransatz
+ * und Kragen aus der Bemalung (Helligkeit/Hautton) und der Lage – glatte
+ * Grenzen statt Zacken pro Dreieck (Zone pro Punkt). h: Höhen im Modell.
+ *   top   ab hier Helm (über dem Band)     band  ab hier Brillenband
+ *   hair  Haaransatz unter dem Helm hinten (bekommt Helmfarbe, etwas dunkler)
+ */
+function headZonesShader(h) {
+  const f = (v) => v.toFixed(4);
+  return `
+          if (vBind.y > ${f(h.band - 0.07)} && length(vBind.xz) < 0.2 && sid != 4) {
+            vec3 tc = diffuseColor.rgb;
+            float hl = dot(tc, vec3(0.2126, 0.7152, 0.0722));
+            bool warm = tc.r - tc.b > 0.12 && hl > 0.3;
+            float y = vBind.y;
+            float hr = length(vBind.xz);
+            // hinten/seitlich innerhalb des Kragens (Nacken, Haare): Helmrand
+            bool nape = (vBind.z < 0.02 || (abs(vBind.x) > 0.05 && vBind.z < 0.06 && hl < 0.45 && !warm)) && hr < 0.118 && y >= ${f(h.band - 0.05)} && y < ${f(h.top)} && hl < 0.62;
+            if (nape) sid = 9;
+            else if (warm && y < ${f(h.top)}) sid = 8;                  // Gesicht
+            else if (y >= ${f(h.top)}) sid = hl > 0.62 ? 7 : 5;          // Helm (oben), helle Reste = Band
+            else if (y >= ${f(h.band)}) {
+              if (hl > 0.62) sid = 7;                                     // Band / Rahmen
+              else if (vBind.z > 0.035 && hl > 0.14 && y > ${f(h.band + 0.015)}) sid = 6;   // Glas vorne
+              else if (y > ${f(h.hair)}) sid = 9;                        // Haaransatz / Helmrand
+              else sid = 2;                                               // Kragen
+            } else sid = 2;                                               // Kragen bis zum Kinn
+          }`;
+}
+
+function fitGeoShader(g) {
+  const f = (v) => v.toFixed(4);
+  return `
+        // baggy sind nur bestimmte Shop-Teile (fester Schnitt): Jacke L3vin201 (8),
+        // Park Rat (11); Hose L3vin201 (8), Park Rat (11), Kitty Lounge (13)
+        float kJb = floor(slotPat.x + 0.5), kPb = floor(slotPat.y + 0.5);
+        vec2 bag = vec2(kJb == 8.0 || kJb == 11.0 ? 1.0 : 0.0, kPb == 8.0 || kPb == 11.0 || kPb == 13.0 ? 1.0 : 0.0);
+        if (bag.x > 0.5 || bag.y > 0.5) {
+          int vsid = int(slotId + 0.5);
+          bool clothes = vsid == 1 || vsid == 2 || vsid == 3;
+          if (clothes) {
+            vec3 p = position;
+            float sx = p.x >= 0.0 ? 1.0 : -1.0;
+            float ax = abs(p.x);
+            // --- Hose: weit, unten am weitesten, fällt leicht über den Schuh
+            vec2 L0 = vec2(${f(g.leg[0])}, ${f(g.leg[1])}), L1 = vec2(${f(g.leg[2])}, ${f(g.leg[3])});
+            float lt = clamp((L0.y - p.y) / (L0.y - L1.y), 0.0, 1.0);
+            float lx = mix(L0.x, L1.x, lt);
+            vec2 rl = vec2(ax - lx, p.z); float rlen = max(length(rl), 0.001); vec2 dl = rl / rlen;
+            float inner = max(0.0, -dl.x);                       // Innenseite: kaum (Beine berühren sich sonst)
+            float amtP = bag.y * mix(0.022, 0.05, smoothstep(0.0, 1.0, lt)) * (1.0 - 0.8 * inner);
+            float legW = 1.0 - smoothstep(${f(g.hem - 0.06)}, ${f(g.hem + 0.08)}, p.y);   // am Bund weich auslaufen
+            vec3 dispP = vec3(dl.x * sx, 0.0, dl.y) * amtP * legW;
+            dispP.y -= bag.y * 0.014 * smoothstep(0.35, 1.0, lt) * legW;   // Stoff sackt über den Schuh
+            // --- Jacke: oversized, Rumpf und Ärmel gleichmässig weiter, Saum etwas tiefer
+            vec2 S = vec2(${f(g.arm[0])}, ${f(g.arm[1])}), H = vec2(${f(g.arm[2])}, ${f(g.arm[3])});
+            vec2 ab = H - S; float at = clamp(dot(vec2(ax, p.y) - S, ab) / dot(ab, ab), 0.0, 1.0);
+            vec2 ca = S + ab * at; vec3 rA = vec3(ax - ca.x, p.y - ca.y, p.z); float dA = length(rA);
+            vec2 rt = vec2(ax, p.z); float dT = length(rt);
+            // Ärmel = näher an der Armachse als die Rumpfachse es erlaubt
+            float wArm = smoothstep(0.02, -0.03, dA - (dT - 0.12)) * step(0.001, at);
+            vec3 outT = vec3(rt.x, 0.0, rt.y) / max(dT, 0.001);
+            vec3 outA = rA / max(dA, 0.001);
+            vec3 dirJ = normalize(mix(outT, outA, wArm) + vec3(0.0, 0.0001, 0.0));
+            dirJ.x *= sx;
+            float collar = 1.0 - 0.75 * smoothstep(${f(g.arm[1] + 0.03)}, ${f(g.arm[1] + 0.16)}, p.y);   // Kragen bleibt am Hals
+            float cuff = 1.0 - smoothstep(0.82, 0.97, at) * wArm;                                    // zum Handgelenk auslaufen
+            float amtJ = bag.x * 0.034 * collar * cuff;
+            float jacketW = smoothstep(${f(g.hem - 0.06)}, ${f(g.hem + 0.02)}, p.y);
+            vec3 dispJ = dirJ * amtJ * max(jacketW, wArm);
+            dispJ.y -= bag.x * 0.018 * (1.0 - smoothstep(${f(g.hem)}, ${f(g.hem + 0.14)}, p.y)) * jacketW * (1.0 - wArm);   // Saum tiefer
+            transformed += dispP * (vsid == 3 ? 1.0 : 0.0) + dispJ * (vsid == 3 ? jacketW : 1.0);
+          }
+        }`;
+}
+const SWITCH_LEAD = 0.15;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
+const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
@@ -2878,7 +3072,7 @@ export function applyPose(rig, p) {
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
-    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
+    const spread = HIP_SPREAD + (rig.legSpread || 0) + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
@@ -2925,10 +3119,10 @@ export function applyPose(rig, p) {
   rig.arms.R.elbow.rotation.x = p.rel;
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
-  // seitliches Ausweichen (keepPolesAbove) gilt nur für ein Bild
-  rig.arms.L.pole.rotation.z = 0;
-  rig.arms.R.pole.rotation.z = 0;
   syncRig(rig);
+  // Stöcke gerade nach hinten, parallel (Wunsch des Besitzers: kein V);
+  // setzt auch das seitliche Ausweichen von keepPolesAbove zurück
+  polesBesideSkis(rig);
 }
 
 // ==========================================================================
@@ -3028,6 +3222,7 @@ export class Player {
     this._popSpread = 0;
     this._popSkiLead = 0;
     this.spin = 0;
+    this._spinGoal = null;
     this.spinVel = 0;
     this.flip = 0;
     this.flipVel = 0;
@@ -3668,6 +3863,7 @@ export class Player {
     this.sinceGround = 0;
     this.airTime = 0;
     this.spin = 0;
+    this._spinGoal = null;
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
@@ -3818,8 +4014,18 @@ export class Player {
     this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
     // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
     const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
-    const spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
-    const spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+    let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
+    // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
+    // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+    if (steerIn) this._spinGoal = null;
+    else if (!spinAgainst && this.airTime > 0.06) {
+      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, SPIN_BACK);
+      const off = this._spinGoal - this.spin;
+      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX), SPIN_ALIGN_EASE);
+      spinRate = ALIGN_ACCEL;
+    }
     const previousSpinVel = this.spinVel;
     const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
     this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
@@ -4020,6 +4226,7 @@ export class Player {
     this.state = 'ground';
     this._noRail = null;
     this.spin = 0;
+    this._spinGoal = null;
     this.spinVel = 0;
     this.flip = 0;
     this.flipVel = 0;
@@ -4333,6 +4540,7 @@ export class Player {
       this.railPress = 0;           // -1 Tail … 1 Nose (für die Darstellung)
       this.heading = Math.atan2(-r.dir.x, -r.dir.z);
       this.spin = 0;
+    this._spinGoal = null;
       this.spinVel = 0;
       this.flip = 0;
       this.flipVel = 0;
@@ -4846,7 +5054,8 @@ export class Player {
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
-      const rideCrouch = lerp(0.42 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
+      // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
@@ -4919,6 +5128,9 @@ export class Player {
         target.lean = 0.08 + tuck * 0.06 + ch * 0.45;
         target.twist += 0.76;
         if (ch === 0) { target.lsx = 0.1; target.lsz = -0.45; target.lel = 0.45; target.rsx = 0.28; target.rsz = 0.36; target.rel = 0.6; target.poleOff = -0.5; }
+        // Ski versetzt (Wunsch des Besitzers): der Ski auf der Blickseite führt
+        // in Fahrtrichtung (= im Körper nach hinten), der andere bleibt zurück
+        target.footL -= SWITCH_LEAD; target.footR += SWITCH_LEAD * 0.4;
       }
       // Snowboard: locker, nicht tief in den Knien (Wunsch des Besitzers)
       // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
@@ -5351,9 +5563,23 @@ export class Player {
       const spot = 0.82 + 0.18 * Math.cos(this.spin * 2);
       lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.07, -0.5, 0.5) * spot * (this.grab ? 0.6 : 1);
     }
+    // In die Landung schauen (Wunsch des Besitzers): kommt man switch an
+    // (oder dreht dorthin), schaut der Kopf über die Schulter in Fahrtrichtung;
+    // im Fallen (auch nach einem Flip) senkt sich der Blick auf die Landung
+    let lookDown = 0;
+    if (this.state === 'air' && !rig.isBoard) {
+      const fac = wrapAngle((this.switch ? Math.PI : 0) + this.spin);
+      const back = THREE.MathUtils.smoothstep(Math.abs(fac), 1.7, 2.7);
+      const side = Math.abs(fac) > 2.8 ? 1 : fac > 0 ? -1 : 1;
+      lookBack += back * 1.3 * side * (this.grab ? 0.5 : 1);
+      const upright = THREE.MathUtils.smoothstep(Math.cos(this.flip), 0.6, 0.95);
+      if (this.vel.y < 0) lookDown = 0.32 * upright * (1 - THREE.MathUtils.smoothstep(this._timeToLand(), 0.4, 1.1));
+    }
     this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
-    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
+    this._headDown = damp(this._headDown || 0, lookDown, 6, dt);
+    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0 || this._headDown > 0.002) {
       rig.head.rotation.y = this._headYaw;
+      rig.head.rotation.x += this._headDown;
       syncRig(rig);
     }
     // Snowboard: Board liegt am Boden auf dem Schnee (snowboard.js)

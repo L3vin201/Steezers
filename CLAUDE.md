@@ -24,20 +24,18 @@ werden mit dem Besitzer geplant und neu gebaut.
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`powder.js`, `bigair.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`testrun.js`, `skyridge.js`, `bigair.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Powder Face** (`powder`, Map 1, Planung mit dem Besitzer): offene, sehr breite
-Flanke (±120 m) im Tiefschnee, keine feste Line, bewölkt mit Schneefall
-(Stimmung `snowfall`), eigener Pulverschnee (Windwellen, kein Kordsamt). Klippen
-sind echte Abbrüche (Kante, dahinter steil weiter, unten flacher) und jede ist
-anders (hoch/schmal, breit/tief, gebogen, schräg, gestuft); dazu Rinnen/Rippen,
-natürliche kleine Kicker, Felsen und Steine im Hang, einzelne Bäume, unten
-riesiger Auslauf **ohne Zielbogen**. Offen: Bäume haben noch keine Kollision.
+**Test Run** (`testrun`, Map 1, Wunsch des Besitzers, `js/maps/testrun.js`): einfache Piste
+zum Testen (Powder Face ist gelöscht). Normales Pistenband mit Gefälle je Abschnitt
+(`slopeAt(d)` in der Map → `LINE.slopeFn`): viele flache, leere Stücke, Jibs (Rail, Box,
+Tube, Rail), Kicker S/M/L, am Ende Rail + Box. Test-Fahrer-Szenen: `testrail`,
+`testkick`, `testspin`, `testspin0`, `testswitch`.
 
 **Sky Ridge** (`skyridge`, Map 2, Plan des Besitzers, `js/maps/skyridge.js`): Park auf
 einem breiten Grat (±40 m) über einem Wolkenmeer, Tag. Oben links Erhöhung mit
@@ -128,10 +126,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   links. Rechts Play · Locker · Shop · Rankings · Replays · News frei auf dem
   Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
   Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
-- **Home:** Rider vor dem Nachtdorf. Rechts oben eine breite Saison- oder
-  Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander. Rechts
-  unten Spielmodus und **Drop in**, das die Skikarte öffnet. Schneeweiss
-  markiert die Hauptaktion.
+- **Home:** Rider vor dem sonnigen Skigebiet. Rechts oben eine kompakte Saison-
+  oder Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander.
+  Rechts unten die anthrazitfarbenen Moduskarten mit Petrol für Solo und Violett
+  für Multiplayer. **Drop in** öffnet die Skikarte und bleibt schneeweiss.
   Unten links klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Ski/Snowboard, Outfits), rechts Rider|Gear, Teile als
@@ -147,10 +145,37 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
   Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
   Popups schliessen sich gegenseitig (Event `steezers:popup`).
-- Menü-Hintergrund: immer das **Tagbild** `assets/bg/default/home.jpg` (sonniges
-  Skigebiet mit Hütte, Wunsch des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
+- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemalt: Bergsee mit Hütte, Mond,
+  verschneite Tannen – Bild des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
+
+## Fahrer-Modell (Nov 2026)
+
+- **Snowbound** (`assets/models/rider_snowbound.glb`, Modell des Besitzers aus Meshy):
+  Skelett selbst gebaut (`tools/blender/rig_rider.py`, Blender als Python-Modul,
+  Mixamo-Namen, Gewichte nach Lage + Bemalung), Textur ausgeblutet
+  (`tools/meshy/bleed_texture.py`), dann `repack_color.py` + `quantize.py`, zuletzt
+  Maske `tools/meshy/build_mask_snowbound.py` (ändert auch die Textur im GLB).
+  Optionen in `RIDER_MODELS`: `noFit` (keine Baggy-Verformung – der Schnitt ist im
+  Modell), `shadeMin`, `vertexSlots` (Farbzone pro Punkt, keine Sprenkel).
+- **Arctic** (`assets/models/rider_arctic.glb`, Nov 2026, aktuell im Spiel): Meshy-Modell
+  des Besitzers **mit Meshy-Skelett** (kein eigenes Riggen nötig): `bleed_texture.py` →
+  `repack_color.py` → `quantize.py` → `GOG=1.42 HELM=1.45 HELMB=1.53 WRIST=0.80 build_mask_snowbound.py` (Modell 1.70 m) → `fix_arm_weights.py`. `wristY` im Shader: gerade Grenze Fäustling/Ärmel.
+  `armMinK` 0.35 (Arme nah am Körper). Danach `fix_arm_weights.py`: Jacken-Seiten hängen im Meshy-Skelett an den Armen (Jacke wurde hinten schmal) → auf Rumpf umgelegt, `legSpread` 0 + `hipWiden` 0.04 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
+  (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
+- **Kopf pro Bildpunkt** (`headZones` in `RIDER_MODELS`, `headZonesShader`): Helm, Brillenband,
+  Glas, Gesicht, Nacken/Haaransatz (→ Helmrand) und Kragen aus Bemalung + Lage – glatte Grenzen
+  statt Zacken pro Dreieck. Höhen für Arctic: top 1.585, band 1.43, hair 1.488.
+- **Kein Baggy-Schalter mehr** (Wunsch des Besitzers): im Locker ist alles normal geschnitten
+  (`jacketCut`/`pantsCut` bleiben nur in alten Outfits stehen, `slotFit` immer 0). Baggy sind nur
+  bestimmte Shop-Teile mit festem Schnitt: Jacke L3vin201 (8), Park Rat (11); Hose L3vin201 (8),
+  Park Rat (11), Kitty Lounge (13). Form für Arctic: `fitGeoShader` (glatt, ohne Falten, nur aus
+  der Lage: Bein-/Rumpf-/Armachse, `fitGeo` in `RIDER_MODELS`).
+- **Start-Outfit** (Wunsch des Besitzers): Schwarz-Weiss, viel Weiss – Jacke `snow` mit Muster
+  `chevron` (kind 14: Schultern schwarz, Spitze auf der Brust, helle Trennlinie), Hose
+  und Helm weiss, Kragen/Fäustlinge schwarz.
+- Altes Modell `rider_sentinel.glb` und `rider_snowbound.glb` bleiben als Ersatz im Ordner.
 
 ## Neue Kleidung (Wunsch des Besitzers)
 
@@ -198,10 +223,17 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Freestyler, nie wie ein Rennfahrer. Arme/Oberkörper federn weicher nach (Trägheit
   in `_blendPose`, bleibt so), aufrechte Freestyle-Haltung (`RIDE_POSE`,
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
+  Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
+  Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
+  Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
+- **Luft ohne Eingabe** (Wunsch des Besitzers): Spin dreht weich auf die nächste saubere
+  Landestellung (Vielfache von 180°, `snapGoal`, unter 30 % zurück, `SPIN_ALIGN_*`), Flip
+  richtet sich wie bisher auf. Kopf schaut in die Landung: switch über die Schulter, im
+  Fallen Blick nach unten (`_headDown`).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
-  die alten Szenen zielen auf gelöschte Features. Neue Szenen mit den neuen Maps anlegen.
+- **Test-Fahrer:** sinnvoll sind `bigair`, `ollie`/`ollie360` (Sky Ridge) und die `test…`-Szenen
+  (Test Run); die alten Szenen zielen auf gelöschte Features.
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 

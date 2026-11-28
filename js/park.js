@@ -228,7 +228,7 @@ export function halfAt(d) {
 // --------------------------------------------------------------------------
 
 function slopeAt(d) {
-  let s = LINE.terrain ? LINE.terrain.slope(d) : LINE.slope;   // Map mit eigenem Gelände: Gefälle je Abschnitt
+  let s = LINE.terrain ? LINE.terrain.slope(d) : LINE.slopeFn ? LINE.slopeFn(d) : LINE.slope;   // Map mit eigenem Gelände / eigenem Gefälle je Abschnitt
   s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
   s = mix(s, LINE.terrain?.startSlope ?? 0.1, win(d, -25, 6, 12)); // Startplattform
   // Schanze: langer, steiler Anlauf vom Startturm
@@ -340,6 +340,7 @@ export function setLine(def) {
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
   LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband
+  LINE.slopeFn = def.slopeAt || null;   // Pistenband mit Gefälle je Abschnitt (z. B. Test Run: flache Stücke)
   stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeCenter();   // zuerst: das Gefälle braucht die Richtung (tight: Querfahrten)
