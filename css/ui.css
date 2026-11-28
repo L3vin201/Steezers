@@ -225,7 +225,11 @@
   width: min(100%, 740px) !important;
   height: 100% !important;
 }
-#ui .screen--main .avatar canvas { height: 100% !important; pointer-events: auto; }
+#ui .screen--main .avatar canvas { height: 100% !important; pointer-events: none; }
+/* Fahrer in der Mitte des Bildschirms (Wunsch des Besitzers), steht ruhig, nicht drehbar */
+@media (min-width: 900px) {
+  #ui .screen--main .showcase { right: var(--gutter) !important; }
+}
 #ui .screen--main .avatar__plate {
   bottom: 0 !important;
   display: block !important;
