@@ -161,7 +161,12 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Maske `tools/meshy/build_mask_snowbound.py` (ändert auch die Textur im GLB).
   Optionen in `RIDER_MODELS`: `noFit` (keine Baggy-Verformung – der Schnitt ist im
   Modell), `shadeMin`, `vertexSlots` (Farbzone pro Punkt, keine Sprenkel).
-- Altes Modell `rider_sentinel.glb` bleibt als Ersatz im Ordner.
+- **Arctic** (`assets/models/rider_arctic.glb`, Nov 2026, aktuell im Spiel): Meshy-Modell
+  des Besitzers **mit Meshy-Skelett** (kein eigenes Riggen nötig): `bleed_texture.py` →
+  `repack_color.py` → `quantize.py` → `GOG=1.42 build_mask_snowbound.py` (Modell 1.70 m).
+  `armMinK` (Arme eng am Körper), `legSpread` −0.04 + `hipWiden` 0.03 (Beine gerade wie im Modell, kein A-Stand). Ski 1.61 m
+  (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
+- Altes Modell `rider_sentinel.glb` und `rider_snowbound.glb` bleiben als Ersatz im Ordner.
 
 ## Neue Kleidung (Wunsch des Besitzers)
 

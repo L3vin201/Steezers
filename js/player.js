@@ -711,10 +711,11 @@ export const modelsVersion = () => (riderModel ? 1 : 0) + (skiModel ? 2 : 0) + (
  * y = -0.0425, Schuhmitte bei x = 0.125. Die klobigen Bindungen aus dem
  * Modell werden flach auf den Ski gedrückt (bleiben als dunkle Montageplatte)
  * – die eigentliche Bindung baut fitSkis() passend zum Schuh.
- * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.79 m lang.
+ * Ergebnis: Spitze nach -z, Belag bei y = 0, Skimitte bei z = 0, 1.61 m lang.
  */
 const SKI_PLATE = 0.0155;   // Höhe der flachen Platte über dem Belag
 const SKI_WIDEN = 1.12;    // Ski etwas breiter als das Modell (Freeski)
+const SKI_LEN_K = 0.9;     // Länge: 1.79 m → 1.61 m
 export async function loadSkiModel(url = 'assets/models/ski.glb') {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   let mesh = null;
@@ -735,7 +736,8 @@ export async function loadSkiModel(url = 'assets/models/ski.glb') {
   }
   geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0.0425, 0));   // Freestyle: Schuh in der Skimitte (Meshy hatte 12.5 cm dahinter montiert)
   geo.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2));   // x → z (Spitze -x → -z)
-  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S));
+  // kürzer (Wunsch des Besitzers): Spitze etwa auf Kopfhöhe des Fahrers → ~1.6 m
+  geo.applyMatrix4(new THREE.Matrix4().makeScale(S, S, S * SKI_LEN_K));
   geo.computeBoundingSphere();
   // Einfarbig: Oberseite (Normale zeigt nach oben) bekommt die Skifarbe,
   // Seitenwangen und Belag bleiben dunkel
@@ -904,13 +906,27 @@ const RIDER_MODELS = {
     shadeMin: 0.9,    // Bemalung fast flach: Schattierung kaum übernehmen (keine Sprenkel)
     vertexSlots: true, // Farbzone pro Punkt (UV-Karte stark zerstückelt)
   },
+  // Fahrer «Arctic» (Modell des Besitzers aus Meshy, mit Meshy-Skelett, Nov 2026),
+  // Maske tools/meshy/build_mask_snowbound.py
+  'rider_arctic.glb': {
+    slotRef: [1.0, 0.02, 0.02, 0.9641, 0.02, 0.02, 0.1787, 0.9911, 0.5734, 1.0, 0.4625, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,
+    shadeMin: 0.9,
+    vertexSlots: true,
+    armMinK: 0.25,    // Arme eng am Körper (Wunsch des Besitzers)
+    // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
+    // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
+    legSpread: -0.04, // hebt HIP_SPREAD auf
+    hipWiden: 0.03,   // m je Seite
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_snowbound.glb';
+const RIDER_URL = 'assets/models/rider_arctic.glb';
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -2131,8 +2147,9 @@ function attachMixamo(rig) {
   // Beine etwas kürzer als im Modell (wirkte zu lang): Gelenkabstände und
   // Ober-/Unterschenkel-Knochen werden entlang der Gliedachse gestaucht
   const LEG_K = 1;      // Fahrer vom Morgen: Beine wie im Modell
-  const SHIN_K = (riderModel.userData.cfg && riderModel.userData.cfg.shinK) || 1;   // Unterschenkel je Modell
-  const STANCE_WIDEN = 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
+  const cfg = riderModel.userData.cfg || {};
+  const SHIN_K = cfg.shinK || 1;   // Unterschenkel je Modell
+  const STANCE_WIDEN = cfg.hipWiden || 0;     // m je Seite: Hüftgelenke weiter aussen (0 = Stand wie im Modell)
   // Steuer-Skelett auf die Masse des Modells
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
@@ -2170,7 +2187,9 @@ function attachMixamo(rig) {
     l.ski.position.set(0, -(P(`${n}Foot`).y - footY) - 0.01 - lift, 0);
   }
   rig.legLen = (d('LeftUpLeg', 'LeftLeg') + d('LeftLeg', 'LeftFoot') * SHIN_K) * LEG_K;
-  rig.armMin = armClearance(model, F, bones, P);
+  // Arme eng am Körper: Modelle mit eigenem (Meshy-)Skelett verformen die Jacke selbst
+  rig.armMin = armClearance(model, F, bones, P) * (cfg.armMinK ?? 1);
+  rig.legSpread = cfg.legSpread || 0;
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY) + lift;
   rig.skiY = -(P('LeftFoot').y - footY) - 0.01 - lift;
   rig.skiLift = lift;
@@ -2944,7 +2963,7 @@ export function applyPose(rig, p) {
     // breiter Stand: das ganze Bein kippt um die Vorwärtsachse des Beckens
     // nach aussen (Reihenfolge ZYX: zuerst abspreizen, dann beugen), der
     // Knöchel kippt genau zurück – Ski bleiben parallel, Schuhe gerade
-    const spread = HIP_SPREAD + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
+    const spread = HIP_SPREAD + (rig.legSpread || 0) + (p.stance || 0) + (rig.isBoard && !rig.boardHeld ? BOARD_SPREAD : 0);
     if (leg.hip.rotation.order !== 'ZYX') leg.hip.rotation.order = 'ZYX';
     const abd = spread + (dl > 0 ? p['abd' + key] * dl : 0);
     leg.hip.rotation.z = side * abd;
