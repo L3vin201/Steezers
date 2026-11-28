@@ -26,12 +26,12 @@ const smooth = (a, b, x) => {
 const PROFILE = [
   // hoher Start, langer steiler Anlauf (Wunsch des Besitzers: richtig schnell)
   [0, 0], [25, 0], [70, -20], [140, -70], [190, -95], [215, -100],
-  // Hügel 1: kurze Flanke mit Absprung, Kuppe, lange Rückseite (Landung)
-  [240, -97], [260, -92], [280, -88], [320, -100], [390, -140], [420, -150],
+  // Hügel 1: kurze Flanke mit Absprung, Kuppe, lange steile Rückseite (Landung)
+  [240, -97], [260, -92], [280, -88], [320, -100], [410, -150], [450, -162],
   // Hügel 2 – jede Kuppe liegt tiefer als die vorherige
-  [440, -147], [460, -142], [480, -138], [520, -150], [590, -192], [620, -200],
+  [470, -159], [490, -154], [510, -150], [550, -162], [640, -212], [680, -224],
   // Hügel 3 (riesig)
-  [642, -197], [665, -190], [690, -184], [735, -200], [830, -262], [870, -272], [920, -276], [1300, -300],
+  [702, -221], [725, -214], [750, -208], [795, -224], [910, -296], [950, -306], [1000, -310], [1400, -334],
 ];
 // Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
 const SLOPE_K = (() => {
@@ -65,9 +65,11 @@ const slopeAt = (d) => -profileSlope(d);
 // Absprünge im Hang (Lippe bei d): stehen auf der Flanke, eigener Absprung ohne
 // Hügel/Tisch, das Gelände der Map bleibt (keepTerrain). speed hoch: kein Speed-Check.
 const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
-const BIG = { ...JUMP, height: 3.5, length: 11, width: 16, landing: 170 };
-const HUGE = { ...JUMP, height: 5, length: 15, width: 20, landing: 220 };
-const LIPS = [260, 460, 665];
+// landing: bis kurz vor das flache Tal – wer weiter fliegen würde, holt die
+// Luftbremse in die Landung (man landet immer im Hang, nie im Flachen)
+const BIG = { ...JUMP, height: 2.4, length: 11, width: 16, landing: 172 };
+const HUGE = { ...JUMP, height: 3.4, length: 15, width: 20, landing: 207 };
+const LIPS = [260, 490, 725];
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -148,9 +150,9 @@ export const sunsethills = {
   sides: 'open',
   treeDensity: 0.3,
   lift: -1,
-  finish: 910,
-  end: 960,
-  dragK: 0.35,          // wenig Luftwiderstand: richtig schnell, weit fliegen (Wunsch des Besitzers)
+  finish: 990,
+  end: 1040,
+  dragK: 0.45,          // wenig Luftwiderstand: richtig schnell, weit fliegen (Wunsch des Besitzers)
   features: [
     kicker('h1', '01', 'Hill 1', 'L', LIPS[0], 0, BIG),
     kicker('h2', '02', 'Hill 2', 'L', LIPS[1], 0, BIG),
