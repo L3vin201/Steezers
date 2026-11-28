@@ -917,8 +917,8 @@ const RIDER_MODELS = {
     armMinK: 0.25,    // Arme eng am Körper (Wunsch des Besitzers)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
-    legSpread: -0.04, // hebt HIP_SPREAD auf
-    hipWiden: 0.03,   // m je Seite
+    legSpread: 0.01,  // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
+    hipWiden: 0.045,  // m je Seite: Hosenbeine berühren sich unten nicht
   },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
