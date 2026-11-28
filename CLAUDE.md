@@ -225,6 +225,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
   180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
   ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
+- **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
+  mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
+  so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.
 - **Sturz → Aufstehen** (Wunsch des Besitzers): kein Abblenden. Nach `crashTime` steht er im selben
   Bild auf (`recover`, `_getUp` blendet Liegelage → Fahrhaltung in `GETUP_T` 0.8 s, Ski gleiten vom
   Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.

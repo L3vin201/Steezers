@@ -270,6 +270,7 @@ export const aurora = {
   hemi: { sky: 0x4070a8, ground: 0x1a2a3a, intensity: 1.35 },
   fog: { color: 0x0f1d36, near: 140, far: 760 },
   exposure: 1.5,
+  snow: 1.8,            // dichterer Schneefall (Wunsch des Besitzers)
   lamps: true,
   ui: { a: '#3BE08A', b: '#0E1636', c: '#D8FFE9', ink: '#05081A' },
 };
