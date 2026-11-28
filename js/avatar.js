@@ -136,7 +136,7 @@ export class Avatar {
       if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
     });
     this.scene.add(this.rig.root);
-    this.pose = { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 };
+    this.pose = { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: 0.35 };
     if (this.carry) this._setupCarry();
   }
 
@@ -413,7 +413,7 @@ export class Avatar {
     } else {
       // lockerer Freestyle-Stand: Knie leicht gebeugt, Gewicht wippt
       p.lean = 0.02 + Math.sin(this.t * 1.6) * 0.02;
-      p.crouch = 0.16 + Math.sin(this.t * 0.8) * 0.025;
+      p.crouch = 0.06 + Math.sin(this.t * 0.8) * 0.02;   // aufrecht stehen (neuer Fahrer)
       p.twist = Math.sin(this.t * 0.45) * 0.08;
     }
     applyPose(this.rig, p);
@@ -646,7 +646,7 @@ export class Lineup {
         this.labels.appendChild(label);
         r = {
           rig, key: outfitKey, label, phase: Math.random() * 10, x: 0,
-          pose: { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 },
+          pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: 0.35 },
         };
         r.x = slots[i].x;
         this.riders.set(m.id, r);
@@ -779,7 +779,7 @@ export class CrewStage extends Avatar {
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
         });
         this.scene.add(rig.root);
-        r = { rig, key, phase: Math.random() * 10, pose: { ...basePose(), crouch: 0.16, lean: 0.02, lsx: -0.05, lsz: -0.32, lel: 0.25, rsx: -0.05, rsz: 0.32, rel: 0.25, poleOff: 0.35 } };
+        r = { rig, key, phase: Math.random() * 10, pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: 0.35 } };
         Avatar.prototype._setupCarry.call(r);   // gleiche Pose wie allein: Ski in der Hand
         r.floor = softFloor(0.75);
         this.scene.add(r.floor);

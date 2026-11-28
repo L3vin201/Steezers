@@ -2878,7 +2878,8 @@ const WIND_TWIST = 0.85;
 // Freestyle-Haltung (Wunsch des Besitzers: wie ein Freestyler, nicht wie ein
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
-const RIDE_POSE = { lean: 0.34, sx: 0.28, sz: 0.34, el: 0.48, pole: -1.15 };
+// (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
+const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.12, el: 0.3, pole: -1.15 };
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
@@ -4908,7 +4909,8 @@ export class Player {
       // Gas (Tuck): nicht so tief in die Knie, Hände auf die Knie (Wunsch des Besitzers)
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
-      const rideCrouch = lerp(0.42 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
+      // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,

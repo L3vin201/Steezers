@@ -209,6 +209,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Freestyler, nie wie ein Rennfahrer. Arme/Oberkörper federn weicher nach (Trägheit
   in `_blendPose`, bleibt so), aufrechte Freestyle-Haltung (`RIDE_POSE`,
   `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
+  Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
+  Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
 - **Test-Fahrer:** seit dem Löschen der Maps nur Szene `bigair` (City Air) sinnvoll;
