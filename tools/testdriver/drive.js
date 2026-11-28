@@ -115,6 +115,13 @@ const SCENES = {
     seq: [[16.5, C()]],
     shots: [[15.1, 'back'], [15.25, 'back'], [15.25, 'side'], [15.45, 'back']],
   },
+  // Pop laden + seitwärts (A/D): Ski gehen auseinander, Arme nur angedeutet
+  riderpop: {
+    line: 'sunsethills',
+    start: { d: 10, speed: 6, lane: 0 },
+    seq: [[1.2, C()], [1.4, C({ jump: true, steer: 1 })]],
+    shots: [[2.4, 'back'], [2.4, 'front'], [2.4, 'side'], [2.4, 'chase']],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
