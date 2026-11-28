@@ -918,6 +918,7 @@ const RIDER_MODELS = {
     shadeMin: 0.9,
     vertexSlots: true,
     armMinK: 0.35,    // Arme nah am Körper, aber die Jacke bleibt hinten breit
+    fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
     wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
@@ -1575,7 +1576,8 @@ function recolorMaterial(mat, mask) {
         // Hose weit und baggy (unten am weitesten, fällt über die Schuhe,
         // Falten über dem Schuh), Jacke puffiger und lockerer
         // noFit (z. B. Snowbound): Modell hat den weiten Schnitt schon selbst – keine Verformung
-        if (${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.noFit ? 'false' : 'true'} && (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5)) {
+        ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.fitGeo ? fitGeoShader(riderModel.userData.cfg.fitGeo) : ''}
+        if (${riderModel && riderModel.userData.cfg && (riderModel.userData.cfg.noFit || riderModel.userData.cfg.fitGeo) ? 'false' : 'true'} && (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5)) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
           bool other = vsid == 4 || vsid == 10 || (vsid >= 5 && vsid <= 11);
@@ -2745,7 +2747,8 @@ export function applyOutfit(rig, o) {
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
     if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
-    if (C.fit) C.fit.value.set(o.jacketCut && o.jacketCut.fit ? 1 : 0, o.pantsCut && o.pantsCut.fit ? 1 : 0);
+    // Baggy-Schalter gibt es nicht mehr (Wunsch des Besitzers): Schnitt kommt nur vom Teil selbst
+    if (C.fit) C.fit.value.set(0, 0);
   }
 }
 
@@ -2917,6 +2920,59 @@ const WIND_TWIST = 0.85;
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
 // (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
+/**
+ * Baggy-Schnitt für Modelle mit eigenem Skelett (Arctic): glatt und clean,
+ * ohne Falten. Verschiebung nur aus der Lage (Bein-, Rumpf-, Armachse in der
+ * Ruhelage des Modells), nie aus der Normale. g: Masse des Modells.
+ *   arm [sx, sy, hx, hy]  Schulter → Fäustling-Ende (linke Seite, +x)
+ *   leg [hx, hy, fx, fy]  Hüftgelenk → Knöchel
+ *   hem                   Unterkante der Jacke
+ */
+function fitGeoShader(g) {
+  const f = (v) => v.toFixed(4);
+  return `
+        // baggy sind nur bestimmte Shop-Teile (fester Schnitt): Jacke L3vin201 (8),
+        // Park Rat (11); Hose L3vin201 (8), Park Rat (11), Kitty Lounge (13)
+        float kJb = floor(slotPat.x + 0.5), kPb = floor(slotPat.y + 0.5);
+        vec2 bag = vec2(kJb == 8.0 || kJb == 11.0 ? 1.0 : 0.0, kPb == 8.0 || kPb == 11.0 || kPb == 13.0 ? 1.0 : 0.0);
+        if (bag.x > 0.5 || bag.y > 0.5) {
+          int vsid = int(slotId + 0.5);
+          bool clothes = vsid == 1 || vsid == 2 || vsid == 3;
+          if (clothes) {
+            vec3 p = position;
+            float sx = p.x >= 0.0 ? 1.0 : -1.0;
+            float ax = abs(p.x);
+            // --- Hose: weit, unten am weitesten, fällt leicht über den Schuh
+            vec2 L0 = vec2(${f(g.leg[0])}, ${f(g.leg[1])}), L1 = vec2(${f(g.leg[2])}, ${f(g.leg[3])});
+            float lt = clamp((L0.y - p.y) / (L0.y - L1.y), 0.0, 1.0);
+            float lx = mix(L0.x, L1.x, lt);
+            vec2 rl = vec2(ax - lx, p.z); float rlen = max(length(rl), 0.001); vec2 dl = rl / rlen;
+            float inner = max(0.0, -dl.x);                       // Innenseite: kaum (Beine berühren sich sonst)
+            float amtP = bag.y * mix(0.022, 0.05, smoothstep(0.0, 1.0, lt)) * (1.0 - 0.8 * inner);
+            float legW = 1.0 - smoothstep(${f(g.hem - 0.06)}, ${f(g.hem + 0.08)}, p.y);   // am Bund weich auslaufen
+            vec3 dispP = vec3(dl.x * sx, 0.0, dl.y) * amtP * legW;
+            dispP.y -= bag.y * 0.014 * smoothstep(0.35, 1.0, lt) * legW;   // Stoff sackt über den Schuh
+            // --- Jacke: oversized, Rumpf und Ärmel gleichmässig weiter, Saum etwas tiefer
+            vec2 S = vec2(${f(g.arm[0])}, ${f(g.arm[1])}), H = vec2(${f(g.arm[2])}, ${f(g.arm[3])});
+            vec2 ab = H - S; float at = clamp(dot(vec2(ax, p.y) - S, ab) / dot(ab, ab), 0.0, 1.0);
+            vec2 ca = S + ab * at; vec3 rA = vec3(ax - ca.x, p.y - ca.y, p.z); float dA = length(rA);
+            vec2 rt = vec2(ax, p.z); float dT = length(rt);
+            // Ärmel = näher an der Armachse als die Rumpfachse es erlaubt
+            float wArm = smoothstep(0.02, -0.03, dA - (dT - 0.12)) * step(0.001, at);
+            vec3 outT = vec3(rt.x, 0.0, rt.y) / max(dT, 0.001);
+            vec3 outA = rA / max(dA, 0.001);
+            vec3 dirJ = normalize(mix(outT, outA, wArm) + vec3(0.0, 0.0001, 0.0));
+            dirJ.x *= sx;
+            float collar = 1.0 - 0.75 * smoothstep(${f(g.arm[1] + 0.03)}, ${f(g.arm[1] + 0.16)}, p.y);   // Kragen bleibt am Hals
+            float cuff = 1.0 - smoothstep(0.82, 0.97, at) * wArm;                                    // zum Handgelenk auslaufen
+            float amtJ = bag.x * 0.034 * collar * cuff;
+            float jacketW = smoothstep(${f(g.hem - 0.06)}, ${f(g.hem + 0.02)}, p.y);
+            vec3 dispJ = dirJ * amtJ * max(jacketW, wArm);
+            dispJ.y -= bag.x * 0.018 * (1.0 - smoothstep(${f(g.hem)}, ${f(g.hem + 0.14)}, p.y)) * jacketW * (1.0 - wArm);   // Saum tiefer
+            transformed += dispP * (vsid == 3 ? 1.0 : 0.0) + dispJ * (vsid == 3 ? jacketW : 1.0);
+          }
+        }`;
+}
 const SWITCH_LEAD = 0.15;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
 const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
