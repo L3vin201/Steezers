@@ -111,8 +111,7 @@ export class Game {
     const t = this.tricks;
     return {
       score: t.total,
-      combo: t.combo ? t.combo.pot : 0,
-      mult: t.multiplier,
+      perfect: t.perfectCount,
       tricks: t.tricks.filter((x) => x.quality !== 'fail').length,
       falls: t.tricks.filter((x) => x.quality === 'fail').length,
       best: Math.max(t.best, t.total),
@@ -129,7 +128,8 @@ export class Game {
       best: Math.max(t.best, t.total),
       newBest: t.total > t.prevBest && t.total > 0,
       tricks: t.tricks.slice(),
-      trickCount: t.tricks.filter((x) => x.quality !== 'fail' && x.quality !== 'bank').length,
+      trickCount: t.tricks.filter((x) => x.quality !== 'fail' && x.quality !== 'bank' && x.quality !== 'bonus').length,
+      perfect: t.perfectCount,
       falls: t.tricks.filter((x) => x.quality === 'fail').length,
       maxMult: t.maxMult,
       bestTrick: t.bestTrick ? `${t.bestTrick.name} · ${t.bestTrick.points}` : null,
@@ -139,9 +139,10 @@ export class Game {
       // Aufschlüsselung der Punkte
       air: sum(t.tricks.filter((x) => x.airTime != null && x.slideTime == null)),
       rails: sum(t.tricks.filter((x) => x.slideTime != null)),
-      combo: sum(t.tricks.filter((x) => x.quality === 'bank')),
+      bonus: sum(t.tricks.filter((x) => x.quality === 'bonus')),
       penalty: sum(t.tricks.filter((x) => x.quality === 'fail')),
       clean: t.tricks.filter((x) => x.quality === 'perfect' || x.quality === 'clean').length,
+      badLandings: t.tricks.filter((x) => x.quality === 'bad' || x.quality === 'washout').length,
       topSpeed: (this.runTop || 0) * 3.6,
       airTime: this.runAir || 0,
       jumps: this.runJumps || 0,

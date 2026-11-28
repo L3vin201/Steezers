@@ -367,7 +367,7 @@ grant execute on function public.park_leaderboard(text, int) to anon, authentica
 -- ==========================================================================
 -- Schutz der Bestwerte (Ranglisten)
 -- Jeder darf nur sein eigenes Profil ändern – aber nicht beliebige Zahlen
--- eintragen: neue Bestwerte müssen plausibel sein (0 < Wert ≤ 1'000'000),
+-- eintragen: neue Bestwerte müssen plausibel sein (0 < Wert ≤ 10'000'000, neues Punktesystem),
 -- und ein Bestwert kann nur steigen, nie überschrieben oder gelöscht werden.
 -- Unplausible Einträge werden still verworfen (der Rest des Updates bleibt).
 -- ==========================================================================
@@ -387,12 +387,12 @@ begin
     select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into cleaned
     from jsonb_each(coalesce(old.bests, '{}'::jsonb)) e
     where char_length(e.key) <= 64 and jsonb_typeof(e.value) = 'number'
-      and (e.value #>> '{}')::numeric > 0 and (e.value #>> '{}')::numeric <= 1000000;
+      and (e.value #>> '{}')::numeric > 0 and (e.value #>> '{}')::numeric <= 10000000;
   end if;
   for k, v in select * from jsonb_each(coalesce(new.bests, '{}'::jsonb)) loop
     continue when char_length(k) > 64 or jsonb_typeof(v) <> 'number';
     n := (v #>> '{}')::numeric;
-    continue when n <= 0 or n > 1000000;
+    continue when n <= 0 or n > 10000000;
     if (cleaned ->> k) is null or (cleaned ->> k)::numeric < n then
       cleaned := jsonb_set(cleaned, array[k], to_jsonb(round(n)::int), true);
     end if;
@@ -416,7 +416,7 @@ update public.profiles p
 set bests = '{}'::jsonb
 where exists (
   select 1 from jsonb_each(p.bests) e
-  where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}')::numeric <= 0 or (e.value #>> '{}')::numeric > 1000000
+  where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}')::numeric <= 0 or (e.value #>> '{}')::numeric > 10000000
 );
 
 
@@ -970,10 +970,13 @@ create table if not exists public.weekly_bests (
   user_id uuid not null references auth.users on delete cascade,
   park text not null check (char_length(park) between 1 and 64),
   week text not null,
-  score integer not null check (score > 0 and score <= 1000000),
+  score integer not null check (score > 0 and score <= 10000000),
   updated_at timestamptz not null default now(),
   primary key (user_id, park, week)
 );
+-- Neues Punktesystem (~10× höhere Punkte): Grenze 1 Mio → 10 Mio (gleich wie runs.score)
+alter table public.weekly_bests drop constraint if exists weekly_bests_score_check;
+alter table public.weekly_bests add constraint weekly_bests_score_check check (score > 0 and score <= 10000000);
 create index if not exists weekly_bests_board on public.weekly_bests (park, week, score desc);
 alter table public.weekly_bests enable row level security;
 drop policy if exists "weekly readable" on public.weekly_bests;
@@ -998,7 +1001,7 @@ declare
 begin
   if auth.uid() is null then return; end if;
   if p_park is null or char_length(p_park) not between 1 and 64 then return; end if;
-  if p_score is null or p_score <= 0 or p_score > 1000000 then return; end if;
+  if p_score is null or p_score <= 0 or p_score > 10000000 then return; end if;
   insert into public.weekly_bests (user_id, park, week, score) values (auth.uid(), p_park, wk, p_score)
     on conflict (user_id, park, week) do update
       set score = excluded.score, updated_at = now()

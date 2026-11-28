@@ -14,7 +14,7 @@ import { parkPicker } from './park-picker.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
-import { loadBest } from './tricks.js';
+import { loadBest, SCORE_SCALE } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { auth, USERNAME_RE } from './auth.js';
@@ -1002,7 +1002,7 @@ export class Menu {
     q('res-badge').hidden = !r.newBest;
     q('res-tricks').textContent = String(r.trickCount);
     q('res-falls').textContent = String(r.falls);
-    q('res-combo').textContent = `×${r.maxMult}`;
+    q('res-combo').textContent = String(r.perfect || 0);   // Perfect-Landungen (statt Max combo)
     q('res-best').textContent = n(r.best);
     q('res-besttrick').textContent = r.bestTrickName || '—';
     q('res-bestpts').textContent = r.bestTrickPoints ? `+${n(r.bestTrickPoints)}` : '';
@@ -1014,17 +1014,17 @@ export class Menu {
     const rows = [
       ['Tricks & airtime', r.air || 0, `${r.clean || 0} clean landings`],
       ['Rails & boxes', r.rails || 0, ''],
-      ['Combo bonus', r.combo || 0, `Max ×${r.maxMult}`],
+      ['Run bonus', r.bonus || 0, 'Clean run · variety'],
     ];
     if (r.penalty) rows.push(['Crashes', r.penalty, `${r.falls} crash${r.falls === 1 ? '' : 'es'}`]);
     q('res-break').innerHTML = rows.map(([label, v, sub]) => `<li class="${v < 0 ? 'is-minus' : ''}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${sign(v)}</b></li>`).join('');
     q('res-count').textContent = String(r.tricks.length);
     q('res-total').textContent = n(r.score);
-    const labels = { perfect: 'perfect', clean: 'clean', sketchy: 'sketchy' };
+    const labels = { perfect: 'perfect', clean: 'clean', sketchy: 'sketchy', bad: 'bad', washout: 'washout' };
     q('res-list').innerHTML = r.tricks.length
       ? r.tricks.map((t) => {
-        const cls = t.quality === 'fail' ? 'is-fail' : t.quality === 'bank' ? 'is-bank' : '';
-        const tag = labels[t.quality] ? `<small>${labels[t.quality]}</small>` : '';
+        const cls = t.quality === 'fail' || t.quality === 'bad' || t.quality === 'washout' ? 'is-fail' : t.quality === 'bank' || t.quality === 'bonus' ? 'is-bank' : '';
+        const tag = labels[t.quality] ? `<small>${labels[t.quality]}${t.reason ? ` · ${t.reason}` : ''}</small>` : '';
         const pts = t.points > 0 ? `+${n(t.points)}` : `−${n(-t.points)}`;
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
@@ -1093,7 +1093,7 @@ export class Menu {
     const gain = q('res-xp-gain');
     gain.classList.remove('is-dim');
     const fill = q('res-xp-fill');
-    const preview = runXp({ score: r.score, finished: true, newBest: r.newBest });
+    const preview = runXp({ score: r.score / SCORE_SCALE, finished: true, newBest: r.newBest });   // XP wie früher
     q('res-xp-parts').textContent = preview.parts.filter(([, v]) => v > 0).map(([k, v]) => `${k} +${fmtXp(v)}`).join(' · ');
     if (!auth.signedIn) {
       // Gast: Level/XP gibt es nur mit Account
@@ -1203,7 +1203,7 @@ export class Menu {
     const set = (id, v) => { this.root.querySelector(`#${id}`).textContent = v; };
     const n = (v) => Math.round(v).toLocaleString('en-US');
     set('run-score', n(s.score));
-    set('run-combo', s.combo ? `${n(s.combo)} ×${s.mult}` : '—');
+    set('run-combo', String(s.perfect || 0));   // Perfect-Landungen (statt Combo)
     set('run-tricks', String(s.tricks));
     set('run-falls', String(s.falls));
     set('run-best', n(s.best));
