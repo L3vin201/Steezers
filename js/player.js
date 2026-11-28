@@ -117,9 +117,8 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2;
 const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung über der Stellung → zurück drehen
-const SPIN_BACK = 0.3;        // Spin losgelassen: unter 30 % der halben Drehung → zurück statt weiter
-const SPIN_ALIGN_MAX = 2.6;   // rad/s: Ausrichten ohne Schwung (langsam, weich)
-const SPIN_ALIGN_EASE = 3;
+const SPIN_ALIGN_MAX = 1.8;   // rad/s: Ausrichten ohne Schwung (langsam, weich – Wunsch des Besitzers)
+const SPIN_ALIGN_EASE = 2.2;
 const ALIGN_ACCEL = 40; // rad/s²: automatisches Ausrichten in der Luft (Tasten los)
 
 /** Winkel auf -PI..PI */
@@ -4020,12 +4019,17 @@ export class Player {
     // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
     // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
     // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+    // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
+    // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
     if (steerIn) this._spinGoal = null;
     else if (!spinAgainst && this.airTime > 0.06) {
-      if (this._spinGoal == null) this._spinGoal = snapGoal(this.spin, this.spinVel, Math.PI, SPIN_BACK);
+      if (this._spinGoal == null) {
+        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * T.spinStop);
+        this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
+      }
       const off = this._spinGoal - this.spin;
-      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX), SPIN_ALIGN_EASE);
-      spinRate = ALIGN_ACCEL;
+      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, SPIN_ALIGN_MAX, SPIN_ALIGN_EASE);
+      spinRate = Math.abs(this.spinVel) > SPIN_ALIGN_MAX + 0.2 ? T.spinStop : ALIGN_ACCEL;
     }
     const previousSpinVel = this.spinVel;
     const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
@@ -4948,7 +4952,8 @@ export class Player {
     // Kleine Haltungsversätze und die Neigung federn weiter weich ab.
     {
       if (this._landingTurn) {
-        const rate = Math.min(TUNING.landSpinMax, (1.2 + Math.abs(this.visYaw) * 8) * TUNING.landSpinSpeed);
+        // ruhig ausdrehen (Wunsch des Besitzers: nicht ruckartig eine halbe Drehung)
+        const rate = Math.min(TUNING.landSpinMax * 0.6, (0.9 + Math.abs(this.visYaw) * 3) * TUNING.landSpinSpeed);
         this.visYaw = approach(this.visYaw, 0, rate * dt);
         this._landingTurn = this.visYaw !== 0;
       } else {

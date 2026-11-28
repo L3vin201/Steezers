@@ -59,12 +59,19 @@ const SCENES = {
     seq: [[3, C()]],
     shots: [[2.5, 'side'], [2.5, 'front'], [2.5, 'back'], [2.5, 'chase']],
   },
-  // kurz antippen in der Luft (~80°): ohne Eingabe weiter auf 180, switch landen
+  // kurz antippen in der Luft (~80°): unter 90° → ohne Eingabe langsam zurück auf vorwärts
   testspin: {
     line: 'testrun',
     start: { d: 330, speed: 11, lane: 0 },
     seq: [[3.65, C()], [0.2, C({ steer: 1 })], [3, C()]],
     shots: [3.7, 3.9, 4.1, 4.3, 4.5, 4.7, 4.85, 5.2].map((t) => [t, 'side']),
+  },
+  // ~150° gedreht und losgelassen: läuft aus und dreht langsam weiter auf 180
+  testspin150: {
+    line: 'testrun',
+    start: { d: 330, speed: 11, lane: 0 },
+    seq: [[3.65, C()], [0.4, C({ steer: 1 })], [3, C()]],
+    shots: [],
   },
   // nur kurz antippen (~25°): ohne Eingabe zurück auf vorwärts
   testspin0: {
