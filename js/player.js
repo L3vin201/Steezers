@@ -921,8 +921,8 @@ const RIDER_MODELS = {
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
     wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
-    legSpread: 0.01,  // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
-    hipWiden: 0.045,  // m je Seite: Hosenbeine berühren sich unten nicht
+    legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
+    hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
   },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
@@ -930,7 +930,7 @@ const RIDER_MODELS = {
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb';
+const RIDER_URL = 'assets/models/rider_arctic.glb?v=2';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -947,7 +947,7 @@ export async function loadRiderModel(url = RIDER_URL) {
     // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
     // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
     try {
-      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb$/, '_mask.png'));
+      const tex = await new THREE.TextureLoader().loadAsync(url.replace(/\.glb(\?.*)?$/, '_mask.png$1'));
       tex.flipY = false;
       tex.magFilter = tex.minFilter = THREE.NearestFilter;
       tex.generateMipmaps = false;
@@ -957,7 +957,7 @@ export async function loadRiderModel(url = RIDER_URL) {
       console.warn('Farbmaske fehlt – Fahrer bleibt in Originalfarben', err);
     }
   }
-  const cfg = RIDER_MODELS[url.split('/').pop()] || {};
+  const cfg = RIDER_MODELS[url.split('/').pop().split('?')[0]] || {};
   model.userData.cfg = cfg;
   // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
   if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
@@ -2917,7 +2917,7 @@ const WIND_TWIST = 0.85;
 // Rennfahrer): aufrechter Oberkörper, Hände tief, etwas breiter und locker,
 // Ellbogen leicht gebeugt, Stöcke nach hinten
 // (Nov 2026, neuer Fahrer, Vorlage des Besitzers: aufrecht, Arme locker eng am Körper)
-const SWITCH_LEAD = 0.22;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
+const SWITCH_LEAD = 0.15;   // rad: Switch – führender Ski (Oberschenkel nach hinten)
 const RIDE_POSE = { lean: 0.14, sx: 0.2, sz: 0.26, el: 0.3, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Ski (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
