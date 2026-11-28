@@ -990,6 +990,7 @@ async function boot() {
 
   // --- Hauptschleife -----------------------------------------------------
   const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); } });
+  let singlePassAge = 1e9;
   let last = performance.now();
   let elapsed = 0;
   let fpsFrames = 0;
@@ -1101,6 +1102,16 @@ async function boot() {
     // Menü mit Hintergrundbild: die 3D-Szene ist verdeckt, Rendern sparen
     if (!(vexport && vexport.active)) applyPendingResolution();
     if (shadowEvery > 1 && ++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    // Leistung: durchsichtige doppelseitige Materialien zeichnet Three.js sonst in
+    // zwei Durchgängen und stellt dabei jedes Bild den Shader neu ein (teuer).
+    // Einmal pro Sekunde neue Objekte nachführen.
+    if (++singlePassAge > 60) {
+      singlePassAge = 0;
+      scene.traverse((o) => {
+        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null;
+        if (ms) for (const m of ms) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
+      });
+    }
     if (!hidden3d) post.render(dt);
     perfHud.end(realDt);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen

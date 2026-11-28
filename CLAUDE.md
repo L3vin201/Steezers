@@ -201,6 +201,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Schatten, Schnee, Bäume/Deko, Bildeffekte, halbe Auflösung aus). Viele gleiche Objekte (Bäume, Lämpchen)
   immer als InstancedMesh **in Abschnitten** (`chunkedInstances` in sunsethills.js, 120 m), sonst wird die ganze
   Strecke jedes Bild gezeichnet (Kamera und Schatten). Logik braucht ~1 ms/Bild – Bremse ist das Zeichnen.
+  Collider (Kicker, Boxen …) bekommen ein Raster für senkrechte Bodenstrahlen (`js/fastray.js`,
+  `accelerateCollider` in park.js, ~60× schneller, gleiche Treffer). Tonwerte + Farbstimmung in EINEM
+  Durchgang (post.js). Durchsichtige DoubleSide-Materialien bekommen `forceSinglePass` (main.js), sonst
+  stellt Three.js jedes Bild den Shader neu ein. `scrollfade.js` reagiert nur auf Listen-Änderungen (HUD
+  ändert jedes Bild Klassen). Pro Bild keine neuen Objekte anlegen (Speicher-Aufräumen = Ruckler).
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).

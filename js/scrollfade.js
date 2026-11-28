@@ -32,6 +32,17 @@ document.addEventListener('scroll', (e) => {
   if (el && el.nodeType === 1 && el.matches(FADE_SELECTOR)) update(el);
 }, true);
 // Inhalt ändert sich (Listen werden neu gezeichnet), Screens werden sichtbar
-new MutationObserver(updateAll).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+// Nur auf Änderungen reagieren, die eine Liste betreffen (Leistung: das HUD ändert
+// beim Fahren jedes Bild Klassen – sonst lief hier jedes Bild querySelectorAll
+// und Layout-Messungen)
+const relevant = (r) => {
+  const t = r.target;
+  if (!t || t.nodeType !== 1) return false;
+  if (t.closest(FADE_SELECTOR)) return true;
+  // Screen/Popup wird sichtbar: enthält er eine Liste?
+  return r.type === 'attributes' && !!t.querySelector(FADE_SELECTOR);
+};
+new MutationObserver((recs) => { if (recs.some(relevant)) updateAll(); })
+  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
 window.addEventListener('resize', updateAll);
 updateAll();

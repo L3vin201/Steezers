@@ -8,6 +8,7 @@
 // die auch gerendert wird.
 // ==========================================================================
 
+import { accelerateCollider } from './fastray.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINES, MOODS } from './lines.js';
@@ -3202,13 +3203,17 @@ const lampLight = new THREE.PointLight(0xffe9cc, 0, 30, 1.6);
 const LAMP_FADE = [130, 190]; // Lichtkegel blenden mit der Entfernung weich aus (m)
 const POOL_R2 = 520;          // Grösse eines Lichtkegels (wie im Shader)
 
+let _lampSorted = [];
+const _byD = (a, b) => a.d - b.d;
 /** Nächste Lichtkegel zur Kamera in die Uniforms (weich ein- und ausgeblendet) */
 function updateLampPools(cam) {
   if (!lampSpots.length || !cam) return;
   const strength = LINE.lampStrength ?? (MOODS[LINE.mood].sky.moon ? 0.2 : 0.16);
-  const sorted = lampSpots
-    .map((p) => ({ p, d: Math.sqrt((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2) }))
-    .sort((a, b) => a.d - b.d);
+  // ohne neue Objekte pro Bild (Leistung: weniger Speicher-Aufräumen)
+  if (_lampSorted.length !== lampSpots.length) _lampSorted = lampSpots.map((p) => ({ p, d: 0 }));
+  for (const e of _lampSorted) e.d = Math.sqrt((e.p.x - cam.x) ** 2 + (e.p.z - cam.z) ** 2);
+  _lampSorted.sort(_byD);
+  const sorted = _lampSorted;
   let here = 0;
   for (let i = 0; i < LAMP_N; i++) {
     const v = lampUniforms.lampPos.value[i];
@@ -3292,6 +3297,8 @@ export function buildPark(scene, quality, { defer = false } = {}) {
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
     }
+    // Bodenabfrage schnell: senkrechte Strahlen nur gegen die Dreiecke darunter (js/fastray.js)
+    for (const c of colliders) accelerateCollider(c);
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
