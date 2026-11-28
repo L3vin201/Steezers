@@ -170,6 +170,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Start-Outfit** (Wunsch des Besitzers): Schwarz-Weiss, viel Weiss – Jacke `snow` mit Muster
   `chevron` (kind 14: Schultern schwarz, Spitze auf der Brust, helle Trennlinie), Hose
   und Helm weiss, Kragen/Fäustlinge schwarz.
+- **Muster im Locker** (Wunsch des Besitzers): nur noch das Start-Muster `chevron` (Jacke) und `solid`
+  (Hose); alle anderen normalen Muster sind entfernt, es bleiben die exklusiven Shop-Teile.
 - Altes Modell `rider_sentinel.glb` und `rider_snowbound.glb` bleiben als Ersatz im Ordner.
 
 ## Neue Kleidung (Wunsch des Besitzers)
