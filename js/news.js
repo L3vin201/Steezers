@@ -44,13 +44,31 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-28-aurora-hills',
+    date: '2026-11-28',
+    title: 'Aurora Hills & riding feel',
+    new: [
+      'New map: Aurora Hills – Big Air at night under the northern lights, three snow hills, the last one huge',
+      'Christmas trees with lights along the course',
+      'New replay camera «Gameplay»: watch your run exactly as you played it',
+      'New tuck (hold W): upper body forward, hands on the knees',
+    ],
+    changed: [
+      'Camera at head height, closer to the rider',
+      'After a crash you get up right away and keep riding, no fade to black',
+      'Calmer landings: slightly over-rotated landings turn back instead of further',
+      'Rider: shorter upper body and arms',
+      'Rider in the menu stands still, centered and looks forward',
+      'Locker: only the starter patterns left, special patterns are shop items',
+    ],
+  },
+  {
     id: 'u-2026-11-28-new-rider',
     date: '2026-11-28',
     title: 'New rider & cleaner style',
     new: [
       'New rider model with a cleaner look',
       'New starter outfit: black & white chevron jacket, white pants, blue goggles',
-      'New map: Test Run – long flat stretches, rails, boxes and three kickers',
       'New home wallpaper',
     ],
     changed: [
@@ -333,6 +351,7 @@ export const FIXES = [
   {
     date: '2026-11-28',
     items: [
+      'Hands no longer glitch',
       'Sleeves no longer stick to the body',
       'Clean edges on helmet, goggles, face and collar',
       'Pants legs no longer touch at the bottom',
