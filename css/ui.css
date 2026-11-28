@@ -648,56 +648,56 @@
 #ui .pp__more { justify-self: end; }
 
 #ui .pp__pin {
+  --pin-surface: #0d1a2b;
+  --pin-edge: #b2c3da;
   position: absolute;
   z-index: 1;
   top: var(--pin-y);
   left: var(--pin-x);
-  transform: translate(-50%, -23px);
+  transform: translate(-50%, calc(-100% - 7px));
   display: grid;
-  justify-items: center;
-  gap: 5px;
+  align-content: center;
+  gap: 3px;
   min-width: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
+  min-height: 44px;
+  max-width: min(50vw, 210px);
+  padding: clamp(7px, 1vw, 13px) clamp(10px, 1.35vw, 20px);
+  border: 1px solid var(--pin-edge);
+  border-radius: var(--radius-control);
+  background: var(--pin-surface);
+  box-shadow: 0 3px 12px #0a192cb3;
+  color: var(--acc);
+  text-align: left;
   cursor: pointer;
 }
-#ui .pp__marker {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid #e9f5ff;
-  border-radius: 50%;
-  background: #102538;
-  box-shadow: 0 3px 12px #0a192cb3;
-  transition: color .16s, background .16s, box-shadow .16s;
-}
-#ui .pp__marker::before {
+#ui .pp__pin::after {
   content: '';
-  width: 23px;
-  height: 16px;
-  background: currentColor;
-  clip-path: polygon(0 100%, 36% 16%, 54% 55%, 73% 0, 100% 100%, 75% 66%, 64% 75%, 55% 60%, 46% 80%, 34% 59%);
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-right: 1px solid var(--pin-edge);
+  border-bottom: 1px solid var(--pin-edge);
+  background: var(--pin-surface);
+  transform: rotate(45deg);
+  pointer-events: none;
 }
-#ui .pp__label {
-  padding: 6px 9px 5px;
-  border: 1px solid #90a6b7;
-  background: #0b1b2deb;
-  font: 700 clamp(12px, 1.15vw, 20px)/1 var(--m-text);
-  letter-spacing: .065em;
+#ui .pp__pin-name {
+  font: 400 clamp(13px, 1.25vw, 20px)/1.15 var(--m-head);
   text-transform: uppercase;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-#ui .pp__pin[aria-pressed="true"] .pp__marker {
-  border-color: var(--acc);
-  background: var(--acc);
-  color: var(--acc-ink);
-  box-shadow: 0 0 0 5px #ffffff55, 0 3px 12px #0a192cb3;
+#ui .pp__pin-style {
+  font: 600 clamp(10px, .9vw, 14px)/1.2 var(--m-text);
+  color: #c8d5e7;
 }
-#ui .pp__pin:hover .pp__label,
-#ui .pp__pin[aria-pressed="true"] .pp__label { border-color: var(--acc); color: var(--acc); }
+#ui .pp__pin:hover { --pin-surface: #20324a; }
+#ui .pp__pin[aria-pressed="true"] {
+  --pin-edge: var(--acc);
+  z-index: 2;
+  box-shadow: 0 0 0 2px #ffffff50, 0 3px 12px #0a192cb3;
+}
 
 #ui .pp__info {
   position: absolute;
@@ -745,9 +745,6 @@
   box-shadow: 0 0 0 5px var(--acc);
 }
 
-@media (min-aspect-ratio: 11/5) {
-  #ui .pp__map { top: auto; bottom: 0; transform: translateX(-50%); }
-}
 @media (max-height: 480px) and (min-aspect-ratio: 7/5) {
   #ui .pp { --pp-inset: 14px; }
   #ui .pp__info { width: min(245px, 33vw); padding: 12px; }
@@ -775,8 +772,6 @@
   #ui .pp__stage { position: relative; flex: 0 0 auto; aspect-ratio: 1672 / 941; }
   #ui .pp__stage::after { display: none; }
   #ui .pp__map { width: 100%; }
-  #ui .pp__pin { transform: translate(-50%, -28px); }
-  #ui .pp__label { padding-inline: 5px; font-size: clamp(10px, 2vw, 17px); }
   #ui .pp__info {
     position: relative;
     inset: auto;

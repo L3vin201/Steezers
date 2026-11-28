@@ -4,7 +4,7 @@ import { audio } from './audio.js';
 
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
-  sunsethills: { x: 50, y: 45 },
+  sunsethills: { x: 34, y: 40 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
@@ -113,13 +113,13 @@ class ParkPicker {
     button.style.setProperty('--pin-x', `${x}%`);
     button.style.setProperty('--pin-y', `${y}%`);
 
-    const marker = document.createElement('span');
-    marker.className = 'pp__marker';
-    marker.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('span');
-    label.className = 'pp__label';
-    label.textContent = line.name;
-    button.append(marker, label);
+    const name = document.createElement('strong');
+    name.className = 'pp__pin-name';
+    name.textContent = line.name;
+    const style = document.createElement('small');
+    style.className = 'pp__pin-style';
+    style.textContent = line.style;
+    button.append(name, style);
     return button;
   }
 
