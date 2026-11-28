@@ -101,7 +101,7 @@ const FOV_BASE = 48;
 const FOV_FAST = 8;
 // Speed effects (Wunsch des Besitzers): beim Spin-Boost / Absprung geht das Bild
 // schnell weit auf (~0.1 s) und weich zurück (~0.5 s). Schalter in den Einstellungen.
-const FOV_KICK = 7;   // sanfter (Wunsch des Besitzers: vorher ~8° in 0.1 s war zu hart, jetzt ~4° in 0.17 s)
+const FOV_KICK = 7.5;   // Spitze ~6° (vorher ~4°, Wunsch des Besitzers: etwas stärker), hält in der Luft
 const SIDE = -0.36;
 const CLEARANCE = 0.65;
 const CAM_H0 = 1.3;      // Grundhöhe der Kamera über dem Fahrer (vorher 1.10)
@@ -178,13 +178,21 @@ export class ChaseCamera {
   }
 
   update(dt, camera, player, distSetting, angleSetting = 0.5, speedFx = true) {
-    // Stoss vom Fahrer übernehmen (Signal 0..1), schnell hoch, weich zurück
+    // Stoss vom Fahrer übernehmen (Signal 0..1): schnell auf, hält in der Luft fast
+    // an, geht kurz vor der Landung weich zurück, am Boden sofort normal (Wunsch des Besitzers)
     if (player.fxKick > 0) { this._kickGoal = Math.max(this._kickGoal || 0, player.fxKick); player.fxKick = 0; }
-    this._kickGoal = (this._kickGoal || 0) * Math.exp(-dt * 3);
-    // nur in der Luft (Wunsch des Besitzers): am Boden kein Weitwinkel-Stoss
-    if (player.state !== 'air') this._kickGoal = 0;
-    this._kick = damp(this._kick || 0, this._kickGoal, this._kickGoal > (this._kick || 0) ? 9 : player.state === 'air' ? 4 : 16, dt);   // nach der Landung schnell weg
-    const kickFov = speedFx ? this._kick * FOV_KICK : 0;
+    let kickFov = 0;
+    if (player.state === 'air') {
+      this._kickGoal = (this._kickGoal || 0) * Math.exp(-dt * 0.6);
+      this._kick = damp(this._kick || 0, this._kickGoal, this._kickGoal > (this._kick || 0) ? 9 : 3, dt);
+      // Zeit bis zum Boden: in den letzten ~0.45 s sauber auf normal zurück
+      const agl = Math.max(0, player.pos.y - this.park.heightAt(player.pos.x, -player.pos.z));
+      const ttg = agl / Math.max(2, -player.vel.y);
+      const near = THREE.MathUtils.smoothstep(ttg, 0.08, 0.45);
+      if (speedFx) kickFov = this._kick * near * FOV_KICK;
+    } else {
+      this._kickGoal = 0; this._kick = 0;
+    }
     const speed = player.shownSpeed ?? player.speed;
     const air = player.state === 'air';
     const kicker = air && player.kickerJump ? 1 : (player.kickerApproach || 0) * 0.72;
