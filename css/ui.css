@@ -202,8 +202,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #08101c8c 0, #08101c45 7%, transparent 19%),
-    linear-gradient(0deg, #09132199 0, transparent 24%),
+    linear-gradient(to bottom, #08101cc2, #08101c7a 9%, #08101c30 16%, transparent 26%),
+    linear-gradient(to top, #091321b8, #09132170 8%, #0913212e 17%, transparent 29%),
     radial-gradient(ellipse at 30% 72%, #0a152a22, transparent 43%);
 }
 #ui .screen--main .showcase,
