@@ -3119,8 +3119,10 @@ export function applyPose(rig, p) {
   let lsz = p.lsz;
   let rsz = p.rsz;
   if (rig.armMin) {
-    lsz = Math.min(lsz, -rig.armMin * Math.max(0, Math.cos(p.lsx)));
-    rsz = Math.max(rsz, rig.armMin * Math.max(0, Math.cos(p.rsx)));
+    // armFree (0..1): Arme dürfen vor den Körper (z. B. Hocke: Hände auf den Knien)
+    const am = rig.armMin * (1 - (rig.armFree || 0));
+    lsz = Math.min(lsz, -am * Math.max(0, Math.cos(p.lsx)));
+    rsz = Math.max(rsz, am * Math.max(0, Math.cos(p.rsx)));
   }
   rig.arms.L.shoulder.rotation.set(p.lsx, 0, lsz);
   rig.arms.L.elbow.rotation.x = p.lel;
@@ -5073,6 +5075,7 @@ export class Player {
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
+    this.rig.armFree = 0;   // nur die Hocke gibt die Arme frei (unten)
     let target = basePose();
     if (this.state === 'ground' && this.poling && this.rig.isBoard) {
       // Snowboard: ohne Stöcke anschieben (snowboard.js)
@@ -5116,10 +5119,11 @@ export class Player {
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
       // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
       // stark gebeugt und nach aussen, Hände vor dem Bauch
-      // Hände auf den Knien, Ellbogen nach aussen (Vorlage des Besitzers)
-      target.lsx = lerp(target.lsx, 0.32, tuck); target.rsx = lerp(target.rsx, 0.32, tuck);
-      target.lsz = lerp(target.lsz, -0.42, tuck); target.rsz = lerp(target.rsz, 0.42, tuck);
-      target.lel = lerp(target.lel, 0.7, tuck); target.rel = lerp(target.rel, 0.7, tuck);
+      // Hände vor dem Körper auf den Knien, Ellbogen leicht nach aussen (Vorlage des Besitzers)
+      target.lsx = lerp(target.lsx, 0.62, tuck); target.rsx = lerp(target.rsx, 0.62, tuck);
+      target.lsz = lerp(target.lsz, 0.26, tuck); target.rsz = lerp(target.rsz, -0.26, tuck);   // Arme nach innen, vor den Körper
+      target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
+      this.rig.armFree = tuck;
       target.poleOff = lerp(target.poleOff, -1, tuck);
       target.twist = -0.06 - this.braking * 0.5;
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
