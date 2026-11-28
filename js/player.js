@@ -3930,8 +3930,6 @@ export class Player {
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
     this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
     this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
-    // kleiner Kamera-Stoss beim Absprung von der Kante
-    if (this.kickerJump) this.fxKick = Math.max(this.fxKick || 0, 0.55);
     this._airBrakeOff = false;
     // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
     // Erst loslassen und neu drücken.
