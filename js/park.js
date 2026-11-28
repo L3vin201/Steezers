@@ -235,6 +235,8 @@ function slopeAt(d) {
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
 
   for (const f of LINE.features) {
+    // keepTerrain: Absprung im Hang (z. B. Sunset Hills) – das Gelände der Map bleibt, wie es ist
+    if (f.keepTerrain) continue;
     if (f.type === 'kicker') {
       // Anlauf (In-run): bei grossen Kickern steiler und länger – man braucht
       // Tempo, um über den Tisch zu kommen. Kurz vor dem Absprung etwas flacher.
@@ -340,7 +342,8 @@ export function setLine(def) {
     ridges: def.featureRidges ?? def.corduroy !== false,   // Rillen auch auf Kickern/Hügeln
   });
   LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband
-  LINE.slopeFn = def.slopeAt || null;   // Pistenband mit Gefälle je Abschnitt (z. B. Test Run: flache Stücke)
+  LINE.slopeFn = def.slopeAt || null;
+  LINE.decorFn = def.decor || null;   // Pistenband-Map mit eigener Deko (z. B. Contest-Banden)   // Pistenband mit Gefälle je Abschnitt (z. B. Test Run: flache Stücke)
   stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeCenter();   // zuerst: das Gefälle braucht die Richtung (tight: Querfahrten)
@@ -3280,8 +3283,9 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
-    if (LINE.terrain && LINE.terrain.decor) {
-      const dg = LINE.terrain.decor({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
+    const decorFn = (LINE.terrain && LINE.terrain.decor) || LINE.decorFn;
+    if (decorFn) {
+      const dg = decorFn({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
     }
