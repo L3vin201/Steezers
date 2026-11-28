@@ -82,7 +82,7 @@ const SCORING = {
     clean: { k: 0.1 },        // sauber: +10 %
     sketchy: { k: -0.3 },     // −30 %
     bad: { k: -0.6 },         // −60 %
-    washout: { k: -1 },       // Trick zählt nichts
+    washout: { k: -0.8 },     // −80 % (Wunsch des Besitzers: viel Abzug möglich, aber nie alles)
   },
   airMinTime: 0.8,           // Tricks am Boden / kleine Hüpfer geben nichts: erst ab so viel Flugzeit
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
@@ -92,7 +92,7 @@ const SCORING = {
   varietyPer: 1000,          // je verschiedenem Trick (ab dem zweiten)
   varietyMax: 10000,
   // Strafen
-  crashPenalty: 3000,
+  crashPenalty: 0,           // Sturz: keine Minuspunkte (Wunsch des Besitzers), nur der Sprung zählt nicht
   railFallPenalty: 2000,
   respawnPenalty: 1000,
 };
