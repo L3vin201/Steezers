@@ -7,7 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { sunsethills } from './maps/sunsethills.js';
+import { sunsethills, aurora } from './maps/sunsethills.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -92,6 +92,9 @@ Object.defineProperty(MOODS, 'hall', {
 // Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
+
+// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
+Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
 
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,

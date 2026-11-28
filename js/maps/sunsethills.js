@@ -25,13 +25,13 @@ const smooth = (a, b, x) => {
 // der letzte Hügel am grössten. Zwischenwerte weich (monotone kubische Kurve).
 const PROFILE = [
   // hoher Start, langer steiler Anlauf (Wunsch des Besitzers: richtig schnell)
-  [0, 0], [25, 0], [70, -20], [140, -70], [190, -95], [215, -100],
-  // Hügel 1: kurze Flanke mit Absprung, Kuppe, lange steile Rückseite (Landung)
-  [240, -97], [260, -92], [280, -88], [320, -100], [410, -150], [450, -162],
+  [0, 0], [25, 0], [70, -22], [140, -75], [190, -102], [215, -108],
+  // Hügel 1: Flanke mit Absprung, Kuppe, lange steile Rückseite (Landung)
+  [238, -104], [258, -96], [282, -90], [320, -102], [400, -160], [440, -176],
   // Hügel 2 – jede Kuppe liegt tiefer als die vorherige
-  [470, -159], [490, -154], [510, -150], [550, -162], [640, -212], [680, -224],
+  [462, -172], [485, -162], [508, -156], [545, -168], [630, -232], [670, -248],
   // Hügel 3 (riesig)
-  [702, -221], [725, -214], [750, -208], [795, -224], [910, -296], [950, -306], [1000, -310], [1400, -334],
+  [694, -244], [720, -232], [748, -224], [790, -238], [900, -322], [945, -338], [1000, -344], [1400, -370],
 ];
 // Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
 const SLOPE_K = (() => {
@@ -67,9 +67,9 @@ const slopeAt = (d) => -profileSlope(d);
 const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
 // landing: bis kurz vor das flache Tal – wer weiter fliegen würde, holt die
 // Luftbremse in die Landung (man landet immer im Hang, nie im Flachen)
-const BIG = { ...JUMP, height: 2.4, length: 11, width: 16, landing: 172 };
-const HUGE = { ...JUMP, height: 3.4, length: 15, width: 20, landing: 207 };
-const LIPS = [260, 490, 725];
+const BIG = { ...JUMP, height: 3.4, length: 12, width: 16, landing: 120 };
+const HUGE = { ...JUMP, height: 4.6, length: 16, width: 20, landing: 155 };
+const LIPS = [265, 492, 728];
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -129,19 +129,54 @@ function buildDecor(ctx) {
   back.forEach(([x0, y0, d0], i) => { m.makeTranslation(x0, y0 + (H + 0.15) / 2, -d0); posts.setMatrixAt(i, m); });
   posts.castShadow = true;
   group.add(posts);
+  // Absprünge gut sichtbar: blaue Farblinie über die Lippe, orange Fähnchen an den Ecken
+  const lipMat = new THREE.MeshBasicMaterial({ color: 0x2f86e0 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: 0xff7a3c, emissive: 0xff5a1c, emissiveIntensity: 0.6, roughness: 0.5 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5 });
+  for (const f of LINE.features) {
+    if (!f.keepTerrain) continue;
+    const dl = f.lip - 0.25;
+    const cx = centerX(dl) + (f.x || 0);
+    const y = heightAt(cx, dl);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(f.width, 0.03, 0.35), lipMat);
+    line.position.set(cx, y + 0.01, -dl);
+    group.add(line);
+    for (const side of [-1, 1]) {
+      const px = cx + side * (f.width / 2 + 0.4);
+      const py = heightAt(px, dl);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), poleMat);
+      pole.position.set(px, py + 0.9, -dl);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.7), flagMat);
+      flag.position.set(px, py + 1.55, -dl + 0.35);
+      group.add(pole, flag);
+    }
+  }
   return group;
 }
+
+// Nacht mit Polarlichtern (Wunsch des Besitzers): dunkelblauer Himmel, grüne
+// Vorhänge (Himmel-Shader, sky.aurora), Mond, Flutlicht auf der Strecke
+export const aurora = {
+  label: 'Aurora',
+  sky: { top: 0x020611, mid: 0x0a1a3c, horizon: 0x18305a, bottom: 0x0b1426, glow: 0xdde6ff, stars: 2, moon: 1, clouds: 0, aurora: 1 },
+  sun: { dir: [-20, 30, -80], color: 0xbcd8ff, intensity: 0.5 },
+  hemi: { sky: 0x4070a8, ground: 0x1a2a3a, intensity: 1.35 },
+  fog: { color: 0x0f1d36, near: 140, far: 760 },
+  exposure: 1.5,
+  lamps: true,
+  ui: { a: '#3BE08A', b: '#0E1636', c: '#D8FFE9', ink: '#05081A' },
+};
 
 export const sunsethills = {
   id: 'sunsethills',
   noStretch: true,
   num: '01',
-  name: 'Sunset Hills',
-  mood: 'sunset',
+  name: 'Aurora Hills',
+  mood: 'aurora',
   style: 'Big air',
   level: 'Medium',
   alt: 2100,
-  desc: 'Three massive snow hills at sunset, each with just a takeoff on top. Two big ones to warm up, then the biggest jump in Steezers.',
+  desc: 'Three massive snow hills under the northern lights. Hit the takeoff in the slope, fly over the crest and land deep down the back. Two big ones, then the biggest jump in Steezers.',
   width: HALF * 2,
   slope: 0.42,
   slopeAt,
