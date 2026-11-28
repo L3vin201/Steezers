@@ -66,7 +66,7 @@ export function cameraDistanceMeters(v) {
 
 /** Kamera-Winkel 0..1 → Höhe pro Meter Abstand (Neigung des Blicks auf den Fahrer) */
 export function cameraHeightPerMeter(v) {
-  return 0.08 + 0.36 * v * v; // Standard (0.5) = 0.17, steile Perspektive am oberen Ende
+  return 0.02 + 0.36 * v * v; // Standard (0.5) = 0.11 (flacher, Wunsch des Besitzers), steile Perspektive am oberen Ende
 }
 
 /** Anzeige: Winkel, unter dem die Kamera auf den Fahrer schaut */

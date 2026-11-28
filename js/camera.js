@@ -101,6 +101,9 @@ const FOV_BASE = 48;
 const FOV_FAST = 8;
 const SIDE = -0.36;
 const CLEARANCE = 0.65;
+const CAM_H0 = 1.3;      // Grundhöhe der Kamera über dem Fahrer (vorher 1.10)
+const AIM_H = 1.25;      // Blickziel-Höhe (vorher 1.32, Brust)
+const AIM_AHEAD = 0.8;   // m vor dem Fahrer
 const LANDING_RETURN = 11;
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
@@ -207,7 +210,8 @@ export class ChaseCamera {
 
     // Nah und tief auf der Piste, in langen Sprüngen progressiv mehr Raum.
     let dist = cameraDistanceMeters(distSetting) * (1 + this.airBlend * 0.24 + this.kickerBlend * 0.17);
-    let height = 1.10 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.24;
+    // tiefer, fast auf Kopfhöhe, Blick flach nach vorne (Wunsch des Besitzers)
+    let height = CAM_H0 + dist * cameraHeightPerMeter(angleSetting) + this.airBlend * 0.24;
     height = THREE.MathUtils.lerp(height, 1.02 + Math.sin(this.orbitPitch) * dist, orbit);
     dist *= THREE.MathUtils.lerp(1, Math.cos(this.orbitPitch), orbit);
 
@@ -238,12 +242,15 @@ export class ChaseCamera {
 
     // Der Zielpunkt liegt ungefähr auf Brusthöhe. Damit bleibt unten Platz
     // für die Ski und oben Platz für die Strecke. In der Luft rückt er zur Mitte.
-    const aimHeight = THREE.MathUtils.lerp(1.32 - this.airBlend * 0.30, 1.02, orbit);
+    const aimHeight = THREE.MathUtils.lerp(AIM_H - this.airBlend * 0.30, 1.02, orbit);
     this._target.set(
       player.pos.x - this.dir.x * aimHeight * s + sideX * 0.48,
       this.anchorY + aimHeight * c,
       player.pos.z - this.dir.z * aimHeight * s + sideZ * 0.48,
     );
+    // Blickziel etwas vor dem Fahrer: flacherer Blick, mehr Strecke im Bild
+    this._target.x += camDir.x * AIM_AHEAD * (1 - orbit);
+    this._target.z += camDir.z * AIM_AHEAD * (1 - orbit);
 
     const floor = this.park.heightAt(camera.position.x, -camera.position.z) + CLEARANCE;
     const lift = Math.max(0, floor - camera.position.y);
