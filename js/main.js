@@ -4,6 +4,7 @@
 // Zwei Modi: 'menu' (Kamerafahrt hinter dem Menü) und 'game' (Fahren).
 // ==========================================================================
 
+import { createPerfHud } from './perfhud.js';
 import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
@@ -758,11 +759,12 @@ async function boot() {
   // es eine Weile nicht mehr. Umgestellt wird vor dem Zeichnen (kein Flackern).
   const DYNAMIC_RES = false;   // aus (Flackern/Hänger beim Umschalten), Qualität regelt autoQuality
   const dyn = { scale: 1, t: 0, frames: 0, good: 0, bad: 0, warm: 0, pending: null, probe: null, pause: 0 };
+  let perfScale = 1;   // Leistungs-Anzeige (F3, Taste 6): halbe Auflösung zum Vergleich
   applyResolution = () => {
     const q = quality();
     const full = Math.min(window.devicePixelRatio || 1, q.pixelRatio);
     const base = mode === 'menu' ? Math.min(full, 1) : full;
-    const pr = Math.max(0.75, base * dyn.scale);
+    const pr = Math.max(0.75 * perfScale, base * dyn.scale * perfScale);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     post.setSize(window.innerWidth, window.innerHeight, pr);
@@ -987,6 +989,7 @@ async function boot() {
   };
 
   // --- Hauptschleife -----------------------------------------------------
+  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); } });
   let last = performance.now();
   let elapsed = 0;
   let fpsFrames = 0;
@@ -994,6 +997,7 @@ async function boot() {
   const texel = 110 / 2048;
 
   function frame(now) {
+    perfHud.begin();
     const realDt = Math.max(0, (now - last) / 1000);
     // Video-Export: feste Zeit pro Bild (30 oder 60 fps), egal wie schnell das Gerät rendert
     const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
@@ -1069,6 +1073,7 @@ async function boot() {
       focus = menuVillage ? menuVillage.focus : menuCam.focus;
       fade = menuVillage ? 0 : menuCam.fade;
     }
+    perfHud.logicDone();
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
@@ -1097,6 +1102,7 @@ async function boot() {
     if (!(vexport && vexport.active)) applyPendingResolution();
     if (shadowEvery > 1 && ++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     if (!hidden3d) post.render(dt);
+    perfHud.end(realDt);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
     if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {

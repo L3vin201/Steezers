@@ -157,6 +157,32 @@ function buildDecor(ctx) {
   return group;
 }
 
+// Instanzen in Abschnitte von CHUNK m teilen: ein InstancedMesh pro Abschnitt
+// fällt als Ganzes aus dem Bild (Kamera und Schatten) – sonst werden alle
+// Bäume und Lämpchen der ganzen Strecke jedes Bild gezeichnet (Leistung).
+const CHUNK = 120;
+function chunkedInstances(group, geo, mat, items, opts = {}) {
+  const bins = new Map();
+  for (const it of items) {
+    const k = Math.floor(it.d / CHUNK);
+    if (!bins.has(k)) bins.set(k, []);
+    bins.get(k).push(it);
+  }
+  for (const list of bins.values()) {
+    const inst = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((it, i) => {
+      inst.setMatrixAt(i, it.m);
+      if (it.c != null) inst.setColorAt(i, _col.setHex(it.c));
+    });
+    if (opts.depth) inst.customDepthMaterial = opts.depth;
+    inst.castShadow = !!opts.cast;
+    inst.receiveShadow = !!opts.receive;
+    inst.computeBoundingSphere();
+    group.add(inst);
+  }
+}
+const _col = new THREE.Color();
+
 // ---- Weihnachtsbäume neben der Strecke (Wunsch des Besitzers, Weihnachtszeit) ----
 // Echte Nadelbäume (Baum-Modelle des Spiels, teils verschneit). Vorne an den
 // Banden geschmückt: warme Lichterketten (viele kleine Lämpchen), wenige rote
@@ -181,7 +207,7 @@ function buildXmasTrees(ctx) {
       if (rnd() < 0.45) {
         const u = side * (HALF + 3.5 + rnd() * 6);
         const x = centerX(d) + u, z = -d - rnd() * 4;
-        deco.push({ x, z, y: heightAt(x, -z), s: 0.85 + rnd() * 0.45, v: rnd() < 0.5 ? 2 : rnd() < 0.5 ? 0 : 1, rot: rnd() * 6.28 });
+        deco.push({ d, x, z, y: heightAt(x, -z), s: 0.85 + rnd() * 0.45, v: rnd() < 0.5 ? 2 : rnd() < 0.5 ? 0 : 1, rot: rnd() * 6.28 });
       }
       // hinten: natürlicher Wald, dichter
       for (let k = 0; k < 2; k++) {
@@ -192,32 +218,25 @@ function buildXmasTrees(ctx) {
         q.setFromAxisAngle(UP, rnd() * 6.28);
         sc.set(s0, s0 * (0.9 + rnd() * 0.3), s0);
         const v = rnd() < 0.45 ? 2 : rnd() < 0.5 ? 0 : 1;
-        lists[v].push(m.compose(pos.set(x, heightAt(x, -z) - 0.3, z), q, sc).clone());
+        lists[v].push({ d, m: m.compose(pos.set(x, heightAt(x, -z) - 0.3, z), q, sc).clone() });
       }
     }
   }
   for (const t of deco) {
     q.setFromAxisAngle(UP, t.rot);
     sc.setScalar(t.s);
-    lists[t.v].push(m.compose(pos.set(t.x, t.y - 0.3, t.z), q, sc).clone());
+    lists[t.v].push({ d: t.d, m: m.compose(pos.set(t.x, t.y - 0.3, t.z), q, sc).clone() });
   }
   const mats = treeMaterials();
   lists.forEach((list, v) => {
     if (!list.length) return;
     const tm = mats[TREE_VARIANTS[v].snow];
-    const inst = new THREE.InstancedMesh(geos[v], tm.mat, list.length);
-    inst.customDepthMaterial = tm.depth;
-    list.forEach((mm, k) => inst.setMatrixAt(k, mm));
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-    g.add(inst);
+    chunkedInstances(g, geos[v], tm.mat, list, { depth: tm.depth, cast: true, receive: true });
   });
   // Schmuck: Lichterkette (warme kleine Lämpchen in Spiralen), Kugeln, Stern
   const LIGHTS = 46, BALLS = 9;
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), deco.length * LIGHTS);
-  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.25, emissive: 0x220000, emissiveIntensity: 0.4 }), deco.length * BALLS);
-  const star = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe07a }), deco.length);
-  const col = new THREE.Color();
+  // wenige Dreiecke pro Lämpchen/Kugel (Tausende Stück): Achtflächner bzw. grobe Kugel
+  const bulbItems = [], ballItems = [], starItems = [];
   const BALL_COLS = [0xb3121f, 0xc9a33a, 0xb3121f, 0xe8e2d0];
   deco.forEach((t, i) => {
     const top = tops[t.v] * t.s, rad = TREE_VARIANTS[t.v].rad * t.s;
@@ -229,8 +248,7 @@ function buildXmasTrees(ctx) {
       const r = rad * (1 - h / top) * 0.95 + 0.05;
       const a = f * Math.PI * 2 * 4.5 + t.rot;   // 4½ Windungen
       m.compose(pos.set(t.x + Math.cos(a) * r, base + h, t.z + Math.sin(a) * r), q, sc.setScalar(1));
-      bulbs.setMatrixAt(i * LIGHTS + k, m);
-      bulbs.setColorAt(i * LIGHTS + k, col.setHex((k + i) % 7 === 0 ? 0xffb070 : 0xfff0c8));
+      bulbItems.push({ d: t.d, m: m.clone(), c: (k + i) % 7 === 0 ? 0xffb070 : 0xfff0c8 });
     }
     for (let k = 0; k < BALLS; k++) {
       const f = (k + 0.3 + rnd() * 0.4) / BALLS;
@@ -238,13 +256,14 @@ function buildXmasTrees(ctx) {
       const r = rad * (1 - h / top) * 0.9 + 0.06;
       const a = rnd() * 6.28;
       m.compose(pos.set(t.x + Math.cos(a) * r, base + h, t.z + Math.sin(a) * r), q, sc.setScalar(1));
-      balls.setMatrixAt(i * BALLS + k, m);
-      balls.setColorAt(i * BALLS + k, col.setHex(BALL_COLS[(k + i) % BALL_COLS.length]));
+      ballItems.push({ d: t.d, m: m.clone(), c: BALL_COLS[(k + i) % BALL_COLS.length] });
     }
     m.compose(pos.set(t.x, base + top + 0.15 * t.s, t.z), q, sc.setScalar(t.s));
-    star.setMatrixAt(i, m);
+    starItems.push({ d: t.d, m: m.clone() });
   });
-  g.add(bulbs, balls, star);
+  chunkedInstances(g, new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), bulbItems);
+  chunkedInstances(g, new THREE.SphereGeometry(0.12, 7, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.25, emissive: 0x220000, emissiveIntensity: 0.4 }), ballItems);
+  chunkedInstances(g, starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe07a }), starItems);
   return g;
 }
 

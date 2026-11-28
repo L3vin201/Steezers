@@ -135,8 +135,9 @@ export function createPost(renderer, scene, camera) {
       composer.setPixelRatio(pixelRatio);
       composer.setSize(w, h);
     },
+    forceOff: false,   // Leistungs-Anzeige (F3): Bildeffekte zum Vergleich aus
     render(dt) {
-      if (on) composer.render(dt);
+      if (on && !this.forceOff) composer.render(dt);
       else renderer.render(scene, camera);
     },
   };

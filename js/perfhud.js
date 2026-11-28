@@ -1,0 +1,129 @@
+// ==========================================================================
+// perfhud.js – Leistungs-Anzeige (F3, Wunsch des Besitzers: Spiel muss viel
+// flüssiger werden). Zeigt FPS, Zeit pro Bild, schlimmste Bilder, wie viel
+// davon Logik (Physik, Fahrer, Kamera) und Zeichnen (CPU + Grafikkarte, falls
+// der Browser GPU-Zeiten liefert) kosten, Draw-Calls und Dreiecke.
+// Tasten bei offener Anzeige schalten einzelne Teile aus, um die Bremse zu finden:
+//   1 Himmel  2 Schatten  3 Schneefall  4 Bäume/Deko (Instanzen)  5 Bildeffekte  6 halbe Auflösung
+// ==========================================================================
+
+export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }) {
+  const el = document.createElement('div');
+  el.className = 'perfhud';
+  el.hidden = true;
+  document.body.appendChild(el);
+
+  const off = { sky: false, shadows: false, snow: false, inst: false, post: false, half: false };
+  const gl = renderer.getContext();
+  const ext = gl.getExtension && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const queries = [];
+  let gpuMs = 0;
+
+  let t0 = 0, tMark = 0;
+  const acc = { logic: 0, render: 0, frames: 0, time: 0, worst: 0, list: [] };
+  let shown = { fps: 0, ms: 0, worst: 0, logic: 0, render: 0, low1: 0 };
+
+  function setInst(hidden) {
+    scene.traverse((o) => { if (o.isInstancedMesh) o.visible = !hidden; });
+  }
+
+  function apply() {
+    if (sky) sky.visible = !off.sky;
+    if (snow && snow.points) snow.points.visible = !off.snow;
+    renderer.shadowMap.autoUpdate = !off.shadows;
+    scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = !off.shadows; });
+    setInst(off.inst);
+    if (post) post.forceOff = off.post;
+    if (onResolution) onResolution(off.half ? 0.5 : 1);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const t = document.activeElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.code === 'F3') { e.preventDefault(); el.hidden = !el.hidden; return; }
+    if (el.hidden || e.repeat) return;
+    const keys = { Digit1: 'sky', Digit2: 'shadows', Digit3: 'snow', Digit4: 'inst', Digit5: 'post', Digit6: 'half' };
+    const k = keys[e.code];
+    if (!k) return;
+    off[k] = !off[k];
+    apply();
+  });
+
+  return {
+    get open() { return !el.hidden; },
+    /** Anfang des Bildes */
+    begin() {
+      if (el.hidden) { renderer.info.autoReset = true; return; }
+      // Draw-Calls über alle Durchgänge des Bildes zählen (Schatten, Szene, Effekte)
+      renderer.info.autoReset = false;
+      renderer.info.reset();
+      t0 = tMark = performance.now();
+      if (ext && queries.length < 4) {
+        const q = gl.createQuery();
+        gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+        queries.push({ q, open: true });
+      }
+    },
+    /** nach Logik (game.update usw.) */
+    logicDone() {
+      if (el.hidden) return;
+      const n = performance.now();
+      acc.logic += n - tMark;
+      tMark = n;
+    },
+    /** Ende des Bildes (nach dem Zeichnen) */
+    end(realDt) {
+      if (el.hidden) return;
+      const n = performance.now();
+      acc.render += n - tMark;
+      if (ext) {
+        const open = queries.find((x) => x.open);
+        if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); open.open = false; }
+        // fertige Messungen abholen (kommen 1–3 Bilder später)
+        for (let i = queries.length - 1; i >= 0; i--) {
+          const x = queries[i];
+          if (x.open) continue;
+          if (gl.getQueryParameter(x.q, gl.QUERY_RESULT_AVAILABLE)) {
+            if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) gpuMs = gpuMs * 0.8 + (gl.getQueryParameter(x.q, gl.QUERY_RESULT) / 1e6) * 0.2;
+            gl.deleteQuery(x.q);
+            queries.splice(i, 1);
+          }
+        }
+      }
+      const ms = realDt * 1000;
+      acc.frames++;
+      acc.time += realDt;
+      acc.worst = Math.max(acc.worst, ms);
+      acc.list.push(ms);
+      if (acc.time >= 0.5) {
+        const f = acc.frames;
+        acc.list.sort((a, b) => b - a);
+        const low = acc.list.slice(0, Math.max(1, Math.round(f * 0.05)));
+        shown = {
+          fps: f / acc.time,
+          ms: (acc.time / f) * 1000,
+          worst: acc.worst,
+          low5: low.reduce((a, b) => a + b, 0) / low.length,
+          logic: acc.logic / f,
+          render: acc.render / f,
+        };
+        acc.logic = acc.render = acc.frames = acc.time = acc.worst = 0;
+        acc.list.length = 0;
+        const info = renderer.info.render;
+        const sz = renderer.domElement;
+        const flag = (k, label) => `${off[k] ? '<s>' : ''}${label}${off[k] ? '</s>' : ''}`;
+        el.innerHTML = [
+          `<b>${shown.fps.toFixed(0)} FPS</b>  ${shown.ms.toFixed(1)} ms`,
+          `slowest 5%: ${shown.low5.toFixed(1)} ms · worst ${shown.worst.toFixed(0)} ms`,
+          `logic ${shown.logic.toFixed(2)} ms · draw (CPU) ${shown.render.toFixed(2)} ms`,
+          ext ? `GPU ${gpuMs.toFixed(2)} ms` : 'GPU time: not available',
+          `${info.calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris`,
+          `${sz.width}×${sz.height} @ ${renderer.getPixelRatio().toFixed(2)}`,
+          `off: 1 ${flag('sky', 'sky')} · 2 ${flag('shadows', 'shadows')} · 3 ${flag('snow', 'snow')}`,
+          `4 ${flag('inst', 'trees/deco')} · 5 ${flag('post', 'post')} · 6 ${flag('half', 'half res')}`,
+        ].join('<br>');
+      }
+      t0 = n;
+    },
+  };
+}

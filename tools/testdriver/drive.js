@@ -136,6 +136,13 @@ const SCENES = {
     seq: [[1.2, C()], [1.4, C({ jump: true })]],
     shots: [[2.4, 'back'], [2.4, 'front']],
   },
+  // Backflip über den ersten Sprung von Aurora Hills: läuft die Drehung Bild für Bild gleichmässig?
+  flipsmooth: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[11.95, C()], [1.0, C({ pitch: -1 })], [4, C()]],
+    shots: [],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
