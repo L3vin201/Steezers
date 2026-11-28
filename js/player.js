@@ -5116,9 +5116,10 @@ export class Player {
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
       // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
       // stark gebeugt und nach aussen, Hände vor dem Bauch
-      target.lsx = lerp(target.lsx, 0.55, tuck); target.rsx = lerp(target.rsx, 0.55, tuck);
-      target.lsz = lerp(target.lsz, -0.65, tuck); target.rsz = lerp(target.rsz, 0.65, tuck);
-      target.lel = lerp(target.lel, 1.05, tuck); target.rel = lerp(target.rel, 1.05, tuck);
+      // Hände auf den Knien, Ellbogen nach aussen (Vorlage des Besitzers)
+      target.lsx = lerp(target.lsx, 0.32, tuck); target.rsx = lerp(target.rsx, 0.32, tuck);
+      target.lsz = lerp(target.lsz, -0.42, tuck); target.rsz = lerp(target.rsz, 0.42, tuck);
+      target.lel = lerp(target.lel, 0.7, tuck); target.rel = lerp(target.rel, 0.7, tuck);
       target.poleOff = lerp(target.poleOff, -1, tuck);
       target.twist = -0.06 - this.braking * 0.5;
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
