@@ -343,7 +343,8 @@ export function setLine(def) {
   });
   LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband
   LINE.slopeFn = def.slopeAt || null;
-  LINE.decorFn = def.decor || null;   // Pistenband-Map mit eigener Deko (z. B. Contest-Banden)   // Pistenband mit Gefälle je Abschnitt (z. B. Test Run: flache Stücke)
+  LINE.decorFn = def.decor || null;
+  LINE.dragK = def.dragK ?? 1;      // Luftwiderstand je Map (kleiner = schneller)   // Pistenband-Map mit eigener Deko (z. B. Contest-Banden)   // Pistenband mit Gefälle je Abschnitt (z. B. Test Run: flache Stücke)
   stretchJibs();
   HAZE = new THREE.Color(MOODS[def.mood].fog.color);
   computeCenter();   // zuerst: das Gefälle braucht die Richtung (tight: Querfahrten)

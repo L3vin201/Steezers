@@ -37,7 +37,7 @@ Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly,
 man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
 Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
 das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
-`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), hoher Start mit langem Anlauf (~100 m Fall bis ins erste Tal), Ziel 1020 m.
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), hoher Start mit langem Anlauf (~100 m Fall bis ins erste Tal), jede Kuppe tiefer als die vorherige, `dragK` 0.35 (wenig Luftwiderstand → bis ~130 km/h, 4–5 s Flug), Ziel 910 m. Test-Fahrer-Szene `sunset`.
 Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
 `js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
 Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).

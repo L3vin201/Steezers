@@ -3182,7 +3182,7 @@ export class Player {
     let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
     for (let i = 0; i < 240; i++) {
       vy -= airGravityAt(vy) * h;
-      const k = 1 - T.airDrag * Math.hypot(vx, vy, vz) * h;
+      const k = 1 - T.airDrag * (LINE.dragK ?? 1) * Math.hypot(vx, vy, vz) * h;
       vx *= k; vy *= k; vz *= k;
       x += vx * h; y += vy * h; z += vz * h;
       if (vy < 0 && y <= this.park.heightAt(x, -z)) break;
@@ -3668,7 +3668,8 @@ export class Player {
       this.skid = Math.max(this.skid, side * 0.75 * B.press);   // Schneespray und Rutschgeräusch
     }
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
-    const k = tuck ? T.tuckDrag : T.drag;
+    // dragK je Map (z. B. Sunset Hills: richtig schnell, Wunsch des Besitzers)
+    const k = (tuck ? T.tuckDrag : T.drag) * (LINE.dragK ?? 1);
     // langsam: etwas weniger Reibung (zügiger anfahren), ab ~12 m/s wie gehabt –
     // Endtempo und Kicker-Anfahrt bleiben gleich
     const fric = T.snowFriction * (0.8 + 0.2 * Math.min(1, speed / 12));
@@ -3987,7 +3988,7 @@ export class Player {
     // (wirkt schwebend und kontrollierbar), schnell steigend/fallend normal
     this.vel.y -= airGravityAt(this.vel.y) * dt;
     const sp = this.vel.length();
-    this.vel.multiplyScalar(1 - T.airDrag * sp * dt);
+    this.vel.multiplyScalar(1 - T.airDrag * (LINE.dragK ?? 1) * sp * dt);
     // Luftbremse (Idee des Besitzers): nur wenn man sonst über die Landung
     // hinaus fliegen würde. Kurz nach dem Absprung wird gerade so viel
     // Vorwärtstempo weich weggenommen, dass man noch in der Landung aufkommt
