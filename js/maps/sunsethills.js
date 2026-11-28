@@ -25,13 +25,13 @@ const smooth = (a, b, x) => {
 // der letzte Hügel am grössten. Zwischenwerte weich (monotone kubische Kurve).
 const PROFILE = [
   // hoher Start, langer steiler Anlauf (Wunsch des Besitzers: richtig schnell)
-  [0, 0], [25, 0], [70, -20], [140, -70], [190, -95], [215, -100], [240, -97],
-  // Hügel 1: Flanke mit Absprung, Kuppe, lange Rückseite (Landung)
-  [285, -82], [310, -76], [350, -88], [420, -130], [450, -138], [475, -135],
-  // Hügel 2
-  [520, -120], [545, -114], [585, -126], [660, -170], [690, -178], [715, -175],
+  [0, 0], [25, 0], [70, -20], [140, -70], [190, -95], [215, -100],
+  // Hügel 1: kurze Flanke mit Absprung, Kuppe, lange Rückseite (Landung)
+  [240, -97], [260, -92], [280, -88], [320, -100], [390, -140], [420, -150],
+  // Hügel 2 – jede Kuppe liegt tiefer als die vorherige
+  [440, -147], [460, -142], [480, -138], [520, -150], [590, -192], [620, -200],
   // Hügel 3 (riesig)
-  [765, -158], [795, -150], [840, -165], [930, -225], [975, -238], [1030, -242], [1400, -270],
+  [642, -197], [665, -190], [690, -184], [735, -200], [830, -262], [870, -272], [920, -276], [1300, -300],
 ];
 // Steigungen an den Stützpunkten (Fritsch-Carlson: keine Überschwinger, Kuppen und Täler rund)
 const SLOPE_K = (() => {
@@ -67,7 +67,7 @@ const slopeAt = (d) => -profileSlope(d);
 const JUMP = { rampOnly: true, noHill: true, keepTerrain: true, speed: 40 };
 const BIG = { ...JUMP, height: 3.5, length: 11, width: 16, landing: 170 };
 const HUGE = { ...JUMP, height: 5, length: 15, width: 20, landing: 220 };
-const LIPS = [285, 520, 765];
+const LIPS = [260, 460, 665];
 
 // ---- Contest-Banden links und rechts --------------------------------------
 const HALF = 22;
@@ -148,8 +148,9 @@ export const sunsethills = {
   sides: 'open',
   treeDensity: 0.3,
   lift: -1,
-  finish: 1020,
-  end: 1070,
+  finish: 910,
+  end: 960,
+  dragK: 0.35,          // wenig Luftwiderstand: richtig schnell, weit fliegen (Wunsch des Besitzers)
   features: [
     kicker('h1', '01', 'Hill 1', 'L', LIPS[0], 0, BIG),
     kicker('h2', '02', 'Hill 2', 'L', LIPS[1], 0, BIG),

@@ -93,6 +93,13 @@ const SCENES = {
     seq: [[16, C()]],
     shots: 'every:1:side',
   },
+  // Sunset Hills: vom Start geradeaus über alle drei Hügel (Tempo messen)
+  sunset: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[40, C()]],
+    shots: [],
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
