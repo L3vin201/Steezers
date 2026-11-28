@@ -3119,8 +3119,10 @@ export function applyPose(rig, p) {
   let lsz = p.lsz;
   let rsz = p.rsz;
   if (rig.armMin) {
-    lsz = Math.min(lsz, -rig.armMin * Math.max(0, Math.cos(p.lsx)));
-    rsz = Math.max(rsz, rig.armMin * Math.max(0, Math.cos(p.rsx)));
+    // armFree (0..1): Arme dürfen vor den Körper (z. B. Hocke: Hände auf den Knien)
+    const am = rig.armMin * (1 - (rig.armFree || 0));
+    lsz = Math.min(lsz, -am * Math.max(0, Math.cos(p.lsx)));
+    rsz = Math.max(rsz, am * Math.max(0, Math.cos(p.rsx)));
   }
   rig.arms.L.shoulder.rotation.set(p.lsx, 0, lsz);
   rig.arms.L.elbow.rotation.x = p.lel;
@@ -5073,6 +5075,7 @@ export class Player {
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
+    this.rig.armFree = 0;   // nur die Hocke gibt die Arme frei (unten)
     let target = basePose();
     if (this.state === 'ground' && this.poling && this.rig.isBoard) {
       // Snowboard: ohne Stöcke anschieben (snowboard.js)
@@ -5096,14 +5099,14 @@ export class Player {
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
-      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.55, tuck);
+      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.62, tuck);   // Oberkörper vor, Rücken rund
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
@@ -5114,11 +5117,15 @@ export class Player {
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
+      // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
+      // stark gebeugt und nach aussen, Hände vor dem Bauch
+      // Hände vor dem Körper auf den Knien, Ellbogen leicht nach aussen (Vorlage des Besitzers)
       target.lsx = lerp(target.lsx, 0.62, tuck); target.rsx = lerp(target.rsx, 0.62, tuck);
-      target.lsz = lerp(target.lsz, -0.12, tuck); target.rsz = lerp(target.rsz, 0.12, tuck);
-      target.lel = lerp(target.lel, 0.28, tuck); target.rel = lerp(target.rel, 0.28, tuck);
+      target.lsz = lerp(target.lsz, 0.26, tuck); target.rsz = lerp(target.rsz, -0.26, tuck);   // Arme nach innen, vor den Körper
+      target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
+      this.rig.armFree = tuck;
       target.poleOff = lerp(target.poleOff, -1, tuck);
-      target.twist = -0.06 - this.braking * 0.5;
+      target.twist = lerp(-0.06, 0, tuck) - this.braking * 0.5;   // Hocke: Schultern gerade, beide Hände gleich auf den Knien
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
       // spätere Drehrichtung (Wind-up), beim Pop löst sich das in den Spin
       // Eindrehen: Schultern und Arme gegen die Drehrichtung aufziehen, Hüfte
