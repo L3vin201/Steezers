@@ -44,6 +44,24 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-11-28-new-rider',
+    date: '2026-11-28',
+    title: 'New rider & cleaner style',
+    new: [
+      'New rider model with a cleaner look',
+      'New starter outfit: black & white chevron jacket, white pants, blue goggles',
+      'New map: Test Run – long flat stretches, rails, boxes and three kickers',
+      'New home wallpaper',
+    ],
+    changed: [
+      'Upright freestyle stance, arms close to the body',
+      'Shorter skis and poles, poles point straight back',
+      'Riding switch: skis slightly staggered, looking over your shoulder',
+      'In the air: without input you turn into a clean landing (forward or switch) and look at your landing',
+      'No more baggy switch in the Locker – baggy fits are now special shop items (L3vin201, Park Rat, Kitty Lounge)',
+    ],
+  },
+  {
     id: 'u-2026-11-18-smoother-riding',
     date: '2026-11-18',
     title: 'Smoother riding',
@@ -312,6 +330,14 @@ export const UPDATES = [
 ];
 
 export const FIXES = [
+  {
+    date: '2026-11-28',
+    items: [
+      'Sleeves no longer stick to the body',
+      'Clean edges on helmet, goggles, face and collar',
+      'Pants legs no longer touch at the bottom',
+    ],
+  },
   {
     date: '2026-11-18',
     items: [
