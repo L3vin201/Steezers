@@ -1585,3 +1585,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 
 /* Tagbild im Home (hell): kleine weisse Texte auf Schnee/Himmel brauchen einen Schatten */
 #ui .hm-legal__a { text-shadow: 0 1px 6px #050c17, 0 0 3px #050c17; color: rgba(255, 255, 255, .85); }
+
+/* Ergebnis-Liste: Landung grün dazu / rot ab (neues Punktesystem) */
+#ui .rs__list li small.is-plus { color: #3ddc84; }
+#ui .rs__list li small.is-minus { color: #ff6b6b; }
