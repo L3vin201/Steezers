@@ -164,7 +164,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Arctic** (`assets/models/rider_arctic.glb`, Nov 2026, aktuell im Spiel): Meshy-Modell
   des Besitzers **mit Meshy-Skelett** (kein eigenes Riggen nötig): `bleed_texture.py` →
   `repack_color.py` → `quantize.py` → `GOG=1.42 build_mask_snowbound.py` (Modell 1.70 m).
-  `armMinK` (Arme eng am Körper), `legSpread` −0.04 + `hipWiden` 0.03 (Beine gerade wie im Modell, kein A-Stand). Ski 1.61 m
+  `armMinK` (Arme eng am Körper), `legSpread` 0.01 + `hipWiden` 0.045 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
   (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
 - Altes Modell `rider_sentinel.glb` und `rider_snowbound.glb` bleiben als Ersatz im Ordner.
 
