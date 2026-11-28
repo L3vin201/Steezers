@@ -1,2 +1,2 @@
-// Auf main liefert der Einstieg ohne Early-Access-Freigabe nur den Countdown.
+// Auf main sehen Gäste die Entwicklungsseite, bis sie sich anmelden.
 export const GATE = true;

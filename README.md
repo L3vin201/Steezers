@@ -42,13 +42,16 @@ So schaltest du Accounts ein:
 
 ## Early Access während der Entwicklung
 
-1. `supabase/early_access.sql` im Supabase SQL Editor ausführen. Das Skript legt die Tabellen und Funktionen an. Die Auth-Sperre ist zunächst inaktiv.
-2. Im Table Editor die eingeladenen E-Mail-Adressen kleingeschrieben in `early_access_emails` eintragen. Unter **Authentication → Providers → Email** die E-Mail-Bestätigung aktivieren, damit Spieler ihre Adresse beim Registrieren bestätigen müssen.
-3. Unter **Authentication → Hooks** den Hook **Before User Created** mit `public.early_access_before_user_created` und **Custom Access Token** mit `public.early_access_access_token` konfigurieren. Bestehende Hooks zuerst prüfen und bei Bedarf mit den Prüfungen kombinieren.
-4. In `early_access_settings` bei der einzigen Zeile `restrict_until` auf das Ende der Early-Access-Phase setzen. Solange der Zeitpunkt in der Zukunft liegt, gelten die Prüfungen für neue Registrierungen und die Ausgabe neuer bzw. erneuerter Sitzungs-Tokens im gesamten Supabase-Projekt, also auch auf `dev`. Bereits ausgestellte Tokens können bis zu ihrem Ablauf gültig bleiben.
-5. Vor dem Live-Deploy Registrierung und Login jeweils mit einer eingeladenen und einer anderen Adresse testen. Bei `GATE = true` in `js/gate.js` zeigt Vercel Gästen die Seite „Steezers is in development“. Nach der Anmeldung prüft der Server das Konto über `has_early_access()` und liefert das Spielmenü für freigegebene Sitzungen.
+Bei `GATE = true` in `js/gate.js` sehen Gäste die Seite „Steezers is in development“. Nach der Anmeldung prüft der Server die Supabase-Sitzung und die E-Mail-Bestätigung. In Supabase müssen neue Registrierungen und die E-Mail-Bestätigung aktiviert sein. Für den öffentlichen Start die Entwicklungsseite per `GATE = false` abschalten.
 
-Mit `restrict_until = NULL` oder nach Ablauf des Zeitpunkts werden Registrierungen und Anmeldungen wieder normal verarbeitet. Für den öffentlichen Start die Early-Access-Seite per `GATE = false` abschalten.
+Falls das alte Einladungs-Skript `supabase/early_access.sql` ausgeführt wurde, nach dem Deploy die beiden alten Funktionen unter **Authentication → Hooks** deaktivieren. Das betrifft **Before User Created** mit `public.early_access_before_user_created` und **Custom Access Token** mit `public.early_access_access_token`. Bei kombinierten Hooks nur die Einladungsprüfung entfernen. Danach mit einer frischen Adresse testen und die alte Einladungs-Tabelle im SQL Editor löschen.
+
+```sql
+drop function if exists public.has_early_access();
+drop function if exists public.early_access_before_user_created(jsonb);
+drop function if exists public.early_access_access_token(jsonb);
+drop table if exists public.early_access_emails;
+```
 
 ## Multiplayer und Crew auf Cloudflare
 
