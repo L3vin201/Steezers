@@ -317,8 +317,9 @@ export class Hud {
         break;
       case 'fail': {
         const title = f.label === 'Respawn' ? 'Respawn' : this._crashReason;
-        this._showTrick(title, '', `−${fmt(f.penalty)}`, 'fail', true);
-        this._delta(`−${fmt(f.penalty)}`, true);
+        // Sturz ohne Minuspunkte: nur der Grund, keine Zahl
+        this._showTrick(title, '', f.penalty > 0 ? `−${fmt(f.penalty)}` : '', 'fail', true);
+        if (f.penalty > 0) this._delta(`−${fmt(f.penalty)}`, true);
         break;
       }
       case 'finish':
