@@ -5096,7 +5096,7 @@ export class Player {
       // Freestyle: lockere Knie statt tiefer Renn-Hocke, in der Kurve nur etwas tiefer
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
-      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.36, tuck);   // Hocke: Knie nur etwas gebeugt (Vorlage des Besitzers)
+      const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, 0.48, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
       target.crouch = Math.max(ch * 0.9, Math.min(0.95, rideCrouch + sq * 0.44));
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,

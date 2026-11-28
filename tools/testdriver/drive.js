@@ -108,11 +108,18 @@ const SCENES = {
     shots: [],
   },
   // Fahrer im Spiel ansehen (geradeaus auf dem flachen Anfang von Aurora Hills)
+  // Landung über Hügel 1 (Landehaltung ansehen)
+  riderland: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[16.5, C()]],
+    shots: [[15.1, 'back'], [15.25, 'back'], [15.25, 'side'], [15.45, 'back']],
+  },
   ridertuck: {
     line: 'sunsethills',
-    start: { d: 45, speed: 14, lane: 0 },
-    seq: [[2.5, C({ pitch: 1 })]],
-    shots: [[2.2, 'back'], [2.2, 'side']],
+    start: { d: 60, speed: 16, lane: 0 },
+    seq: [[2.2, C({ pitch: 1 })]],
+    shots: [[1.6, 'back'], [1.6, 'side'], [1.6, 'front'], [1.6, 'chase']],
   },
   riderlook: {
     line: 'sunsethills',
