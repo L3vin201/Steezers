@@ -14,7 +14,7 @@ from glb import load, CT
 src, dst = sys.argv[1], sys.argv[2]
 SH = np.array([0.222, 1.225, -0.03])   # Schulter (LeftArm)
 HE = np.array([0.43, 0.62, 0.03])      # Ende des Fäustlings
-R0, R1 = 0.06, 0.085                   # Ärmel-Radius: darin bleibt alles, ab R1 ganz zum Rumpf
+R0, R1 = 0.115, 0.15                    # Ärmel-Radius (gemessen bis ~0.13 m): darin bleibt alles, ab R1 ganz zum Rumpf
 YTOP = 1.12                            # über der Achsel nichts ändern
 
 j, b, acc = load(src)
