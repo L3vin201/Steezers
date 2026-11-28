@@ -1688,6 +1688,8 @@ function stepUpShape(f) {
 
 /** Ende der Landung (Distanz), wo der Hügel aufs Gelände trifft */
 export function kickerLandEnd(f) {
+  // Absprung im Hang (keepTerrain): Landezone = Rückseite des Hügels bis f.landing
+  if (f.keepTerrain && f.landing) return f.lip + f.landing;
   if (f._landEnd == null) {
     let dE = f.stepUp ? f.lip + stepUpShape(f).gap + 0.5 : f.lip + 5;
     while (dE < f.lip + 200 && kickerHill(f, dE) !== -Infinity) dE += 0.5;

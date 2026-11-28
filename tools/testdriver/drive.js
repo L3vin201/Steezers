@@ -100,6 +100,13 @@ const SCENES = {
     seq: [[40, C()]],
     shots: [],
   },
+  // Sunset Hills mit Vollgas (W gehalten): weitester Flug, Landung muss im Hang sein
+  sunsetfast: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[11, C({ pitch: 1 })], [29, C()]],
+    shots: [],
+  },
   kicker: {
     start: { d: 150, speed: 13, lane: 0 },
     seq: [[2.4, C()], [0.3, C({ jump: true })], [2.6, C()]],
