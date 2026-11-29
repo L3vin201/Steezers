@@ -220,6 +220,9 @@ export class FriendsView {
     // Crew-Einladungen (vom InviteWatcher in crew-ui.js)
     const watch = this.menu.crewBar && this.menu.crewBar.watch;
     const invites = watch ? watch.pending : [];
+    // gesendete Crew-Einladungen (zum Zurückziehen, Wunsch des Besitzers)
+    const joined = new Set(party.members.map((m) => m.id));
+    const sent = party.active ? [...this._invited].filter((x) => !joined.has(x)) : [];
     this.$('#fr-invites').innerHTML = invites.length
       ? `<span class="crew-panel__label mono">Crew invites</span>${invites.map((s) => `
         <div class="crew-row crew-row--req">
@@ -227,7 +230,19 @@ export class FriendsView {
           <span class="crew-row__text"><b>${esc(s.host_name || 'A friend')}</b><span class="mono">Crew · ${Math.max(1, s.riders || 1)}/8 riders</span></span>
           <span class="crew-row__btns">${btn('fr-inv-join', s.id, 'Join', true)}${btn('fr-inv-no', s.id, '✕')}</span>
         </div>`).join('')}`
-      : '<div class="crew-panel__empty mono">No crew invites right now. When a friend invites you, it shows up here.</div>';
+      : sent.length ? '' : '<div class="crew-panel__empty mono">No crew invites right now. When a friend invites you, it shows up here.</div>';
+    if (sent.length) {
+      this.$('#fr-invites').innerHTML += `<span class="crew-panel__label mono">Sent invites</span>${sent.map((id) => {
+        const f = this.state.friends.find((x) => x.id === id);
+        const name = f ? f.username : 'Friend';
+        return `
+        <div class="crew-row crew-row--req">
+          <span class="crew-av"><span class="fr-avatar">${esc(name[0])}</span></span>
+          <span class="crew-row__text"><b>${esc(name)}</b><span class="mono">Waiting for an answer</span></span>
+          <span class="crew-row__btns">${btn('fr-inv-cancel', id, 'Cancel')}</span>
+        </div>`;
+      }).join('')}`;
+    }
 
     // Tabs: Zahlen und welcher Bereich sichtbar ist
     const nReq = this.$('#fr-n-req');
@@ -429,6 +444,19 @@ export class FriendsView {
         el.disabled = false;
         if (r.ok) this._invited.add(id);
         this._msg(r.ok ? `${f ? f.username : 'Your friend'} is invited. Drop in anywhere – same park, same slope.` : r.error || 'Could not invite.', r.ok ? 'ok' : 'bad');
+        this._renderList();
+        return true;
+      }
+      case 'fr-inv-cancel': {
+        // gesendete Crew-Einladung zurückziehen
+        if (!id) return true;
+        el.disabled = true;
+        const left = [...this._invited].filter((x) => x !== id && !party.members.some((m) => m.id === x));
+        const ok = await party.cancelInvite(id, { last: !left.length });
+        el.disabled = false;
+        if (ok) this._invited.delete(id);
+        const f = this.state.friends.find((x) => x.id === id);
+        this._msg(ok ? `Invite to ${f ? f.username : 'your friend'} cancelled.` : 'Could not cancel the invite.', ok ? 'ok' : 'bad');
         this._renderList();
         return true;
       }
