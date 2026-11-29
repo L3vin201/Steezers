@@ -67,13 +67,13 @@
   </script>
 </head>
 <body class="gate-on">
-  <!-- Entwicklungsstatus und Login für Early Access -->
+  <!-- Entwicklungsstatus und Login für eingeladene Early-Access-Spieler -->
   <div class="gate" id="gate">
     <img class="gate__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
     <div class="gate__in">
       <div class="gate__logo"><img src="assets/logo/mark-white.png" alt="">Steezers</div>
       <h1 class="gate__title">Steezers is in development</h1>
-      <p class="gate__text">We're working on new parks and improving the game. Create an account or sign in to play during early access.</p>
+      <p class="gate__text">We're working on new parks and improving the game. Invited riders can play during early access.</p>
       <button class="gate__play" type="button" id="gate-play" aria-haspopup="dialog">Play with Early Access Account</button>
     </div>
     <dialog class="gate-account" id="gate-account" aria-labelledby="gate-account-title">
@@ -83,7 +83,7 @@
       </header>
       <form>
         <label hidden>Rider name <input name="username" autocomplete="username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" disabled></label>
-        <label>Email <input name="email" type="email" autocomplete="email" required autofocus></label>
+        <label>Invited email <input name="email" type="email" autocomplete="email" required autofocus></label>
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <p id="gate-account-status" role="status"></p>
         <button class="gate__play" id="gate-submit" type="submit">Sign in</button>
@@ -92,6 +92,6 @@
     </dialog>
   </div>
 
-  <script type="module" src="/js/onboarding.js?v=20261208am"></script>
+  <script type="module" src="/js/onboarding.js?v=20261208al"></script>
 </body>
 </html>

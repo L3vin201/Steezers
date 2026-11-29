@@ -16,38 +16,36 @@ hier steht, was für alle Sitzungen gilt.
 Alle alten Maps (Timberline, Skyline, Glasshouse, Shape Lab) und ihre Technik
 (Wald/Bäume, Skihalle, Bauminseln, Decks, Banks, Kugeln, Steilstücke,
 Gelände-Kicker, Lane-Schilder, Dorf-/Contest-/Festival-Deko) sind gelöscht.
-Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** – die Formen sind abgenommen.
-Lift, Start/Ziel-Gebäude und Bergen-Band in `park.js`/`lift.js` sind noch im Code,
-werden vom offenen Berg aber nicht mehr gebraucht (er zeichnet sein Gelände selbst);
-sie fliegen raus, sobald der Besitzer es freigibt. Neue Maps und neue Technik
+Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
+(läuft live auf der Hinweis-Seite). Lift, Start/Ziel-Gebäude und Berge sind noch
+da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
 werden mit dem Besitzer geplant und neu gebaut.
 
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`openberg.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`sunsethills.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
 snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
 (sonst das alte Pistenband).
 
-**Offener Berg** (id `openberg`, einzige Map, Nov 2026): Aurora Hills ist gelöscht.
-Die Karte ist kein Band mehr, sondern ein ganzer Berg mit Skidorf (Details im Abschnitt
-«Open World» am Ende dieser Datei). `js/maps/sunsethills.js`, `js/city.js`, `js/town.js`
-und `js/gate.js` sind entfernt; der Himmel-Shader mit Polarlichtern lebt in `js/main.js`,
-die Stimmung `aurora` in `js/lines.js`.
-Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `openberg` (muss neu deployt werden).
+**Aurora Hills** (id `sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
+Big Air in der Nacht mit Polarlichtern (Stimmung `aurora` in der Map-Datei: dunkelblauer Himmel,
+grüne Vorhänge im Himmel-Shader `sky.aurora` in main.js, Mond, Flutlicht). Start flach, steil ins runde Tal, dann drei runde
+Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly, noHill, keepTerrain })`),
+man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
+Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
+das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Anlauf ~80 m Fall bis ins erste Tal (kürzer, erster Sprung war zu weit), Weihnachtsbäume (`buildXmasTrees`: echte Baum-Modelle `treeGeometry`, vorne geschmückt mit warmer Lichterkette, roten/goldenen Kugeln, Stern; dahinter natürlicher Wald), Hügel 2 landet weiter oben (`BIG2`, kurze Landezone → mehr Schwung für den letzten), jede Kuppe tiefer als die vorherige, `dragK` 0.45 (wenig Luftwiderstand → 125–145 km/h), Absprünge 3.4 / 4.6 m, gut sichtbar (blaue Farblinie über der Lippe, orange Fähnchen an den Ecken), grosse Hügel mit steiler Rückseite (~0.72), Landezone (120 / 155 m: (`landing`, bei `keepTerrain` nur der steile Teil, = Ende der Luftbremse) → man landet immer im Hang, auch mit Vollgas. Ziel 945 m. Test-Fahrer-Szenen `sunset`, `sunsetfast`.
+Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
+`js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
+Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).
 
-**Community-Parks und der Park-Builder sind gelöscht** (Entscheid des Besitzers,
-Nov 2026): `js/parkbuilder.js`, `js/builder-ui.js`, `js/parks-ui.js`,
-`js/park-picker.js`, `js/parkpreview.js`, `js/parkphoto.js`, `js/featuredraw.js`
-und `js/party-ui.js` sind weg, ebenso Builder-/Community-Seite, Park-Auswahl und
-der Party-Tab. Es gibt nur noch den offenen Berg; `lineById` fällt für alte
-Park-IDs auf ihn zurück. **Die Supabase-Tabellen der Community-Parks bleiben
-stehen** (nichts löschen/umbenennen) – der Code liest und schreibt sie einfach
-nicht mehr. `path`, `tight`, `stairs`/`handrail`, `wallride`, `liftGap` sind
-noch als Bausteine im Code (Old-Town-Technik), `js/town.js` ist gelöscht.
+**Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
+Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
+`js/town.js`, `liftGap`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -211,7 +209,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung (Ziel des Besitzers ~100 FPS):** F3 im Spiel = Leistungs-Anzeige (`js/perfhud.js`: FPS, ms,
   langsamste 5 %, Logik vs. Zeichnen, GPU-Zeit falls verfügbar, Draws/Dreiecke; Tasten 1–6 schalten Himmel,
   Schatten, Schnee, Bäume/Deko, Bildeffekte, halbe Auflösung, 7 Gelände aus; B = automatischer Test mit Tabelle). Viele gleiche Objekte (Bäume, Lämpchen)
-  immer als InstancedMesh **in Abschnitten** (120 m, siehe `js/world/forest.js`), sonst wird die ganze
+  immer als InstancedMesh **in Abschnitten** (`chunkedInstances` in sunsethills.js, 120 m), sonst wird die ganze
   Strecke jedes Bild gezeichnet (Kamera und Schatten). Logik braucht ~1 ms/Bild – Bremse ist das Zeichnen.
   Collider (Kicker, Boxen …) bekommen ein Raster für senkrechte Bodenstrahlen (`js/fastray.js`,
   `accelerateCollider` in park.js, ~60× schneller, gleiche Treffer). Tonwerte + Farbstimmung in EINEM
@@ -307,129 +305,23 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** die Szenen in `tools/testdriver/drive.js` zeigen jetzt auf den offenen
-  Berg; alte Szenen für gelöschte Maps (Test Run, Sky Ridge, City Air, Sunset Hills) sind weg.
-- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr zum Park passen, gelten als
-  veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`). Im offenen
-  Berg gibt es kein Ziel – Replays werden zu Clips (siehe Auftrag des Besitzers).
+- **Test-Fahrer:** die alten Szenen zielen auf gelöschte Maps (Test Run, Sky Ridge, City Air) –
+  neue Szenen für Sunset Hills anlegen.
+- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
+  umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
+
+- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
+  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
+
+## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
+
+Ein offener Berg (Skidorf im Kessel, Lifte, Pisten, Tiefschnee, Clips statt Replays,
+Community-Parks/Park-Builder gelöscht) wurde gebaut (PR #739–#743) und auf Wunsch des
+Besitzers **komplett rückgängig gemacht**: der Code ist wieder auf dem Stand vor dem Umbau
+(Aurora Hills, Community-Parks, Park-Builder, Replays wie vorher). Der Zweig `openworld` liegt
+noch auf GitHub, falls Teile später gebraucht werden. Nicht ohne Auftrag wieder einbauen.
 
 ## Als Nächstes (Wunsch des Besitzers)
 
 - **Grosses Physik-Update.** Vor dem Umsetzen mit dem Besitzer planen, was genau
   (Fahrgefühl, Tempo, Kurven, Sprünge, Landungen, Rails …), dann mit dem Test-Fahrer prüfen.
-
-## Open World (offener Berg)
-
-**Ziel:** STEEZERS ist ein offener Berg statt einzelner Bänder. Einzige Map `openberg`
-(`js/maps/openberg.js`), kein `testOnly` mehr, keine Park-Auswahl: Play / Drop in startet
-im Skidorf.
-
-**Entscheide (mit dem Besitzer abgestimmt bzw. festgelegt):**
-- Koordinaten bleiben: `d = -pos.z`, der Berg wächst mit steigendem `d`, Gipfel bei
-  `d ≈ 1880` (~1125 m). Start bei `d = 100` vor der Lodge (heading 0 = bergwärts);
-  `park.js` übernimmt `def.start` nur für `area`-Maps.
-- **Skidorf im Kessel (Plan des Besitzers):** `VILLAGE` in `mountain.js` (Mitte `d = 40`,
-  flacher Boden bis r 150, Rand bis r 360, hinten ~78 m hoch), nach vorne (bergwärts) offen.
-  In der Mitte die **runde Lodge** (r 15, Terrasse rundum, Kegeldach, Türmchen), runder Platz,
-  Ringstrasse (r 70) mit Laternen + Lichterketten, zwei Ringe Chalets (r ~100 / ~143), die zur
-  Mitte schauen (Giebel, Balkone, warme Fenster). Kollision: gedrehte Kästen + Kreis.
-- **Berg = Mix aus Alpen und Voralpen (Wunsch des Besitzers):** unten sanft mit Wald,
-  oben steiler mit Graten (`ridgeA/ridgeB` in `mountainHeight`) und Fels (Vertexfarbe,
-  oben schon ab flacheren Hängen).
-- **Pisten sind Daten** (`PISTES` in `mountain.js`: Mittellinie + Breite + Farbe):
-  `pisteInfo(x, d)` gibt Abstand zum Rand und Seitenlage. Auf der Piste ist das Gelände
-  gewalzt (kleine Formen weg), Rillen im Schnee-Shader (`pisteMask`/`pisteU`), Wald rahmt
-  die Pisten ein, Markierungsstangen in `js/world/pistes.js`.
-- **Tiefschnee neben den Pisten (Wunsch des Besitzers):** Map liefert `powder(x, d)` 0..1
-  (`openberg.js`; 0 auf Pisten, im Dorf, an der Kessel-Öffnung) → `park.powderAt`. Physik in
-  `player.js`: bremst `powderBase + v²·powderDrag` (max `powderMax`), Fahrer **sinkt ein**
-  (`_sink`, nur Darstellung nach `_skiLift`: 0.36 m langsam → 0.13 m schnell, Ski verschwinden
-  im Pulver). Pulverfahne (`SnowSpray.powder`, grosse Flocken), breitere Spuren, im Shader
-  weiche Windwellen neben der Piste (Piste bleibt glatt mit Kordsamt). Szenen `powder`,
-  `pisteride` (Start mit `heading: Math.PI` = bergab).
-- **Furchen im Tiefschnee (Wunsch des Besitzers: Schnee geht auf, Spuren bleiben):**
-  `SkiTracks._buildTrench` – eine Furche pro Fahrer (Querschnitt 6 Punkte: aufgeworfener
-  Rand, schattige Rinne), Ringpuffer 9000 Stücke (~3 km), `DoubleSide`. Liegt auf dem
-  **gezeichneten** Netz (`park.surfaceAt` = `renderedHeight` in `mountain.js`: gleiche
-  4-m-Dreiecke wie `terrainfield.js`) – das Netz weicht vom Höhenfeld bis ~34 cm ab, sonst
-  verschwinden Spuren darin. Normale Spuren auch auf dem Netz, max. 12000 Stücke.
-- **Pisten quer waagrecht (Wunsch des Besitzers):** wie eine Strasse in den Hang gebaut –
-  `mountainHeight` = natürliches Gelände (`naturalHeight`), auf der Piste die Höhe der
-  Mittellinie (`pisteInfo` gibt `cx/cd`), daneben Böschung (`PISTE_SHOULDER` 13 m).
-  Bergab dürfen sie steil sein. Mittellinie als Catmull-Rom (`p.path`, ~8 m), sonst kippt
-  die Piste in Knicken. `pisteInfo` mit 40-m-Raster (`GRID`) – schnell genug fürs Bauen.
-- **Pistenmarkierung = Holzpfosten** mit farbigem Kopf (blau/rot/schwarz), keine Laternen
-  vor dem Dorf (sahen aus wie Markierungen).
-- **Lifte:** `liftline.js` rechnet die Seilführung über Stützpunkte (`makePath`): Stützen
-  ≥ 8.5 m, nur höher, wo das Gelände sonst zu nah kommt; Seil hängt dazwischen durch.
-  (Vorher: Seil als gerade Linie Tal→Berg = 40-m-Masten, und vertauschte Koordinaten = Fächer.)
-- Wald: `heightAt(x, d)` – **nicht** `-d` (war ein Fehler, Bäume standen falsch).
-- Höhenfeld mit Fritsch-Carlson-Profil (keine Überschwinger), Rinnen/Kuppen (`KNOLLS`),
-  flacher Dorf-Teller unten, Gipfelplateau oben.
-- LOD: Kacheln 240 m, 3 Stufen (4/8/16 m Maschenweite) je nach Entfernung, Ferne ab 4200 m
-  als grobe Silhouette (80-m-Raster). Weit weg = billig, nah = fein.
-- Tageszeit: ein Spieltag = 24 echte Minuten, `spielStunde = (Date.now()/60000) % 24`
-  (`js/daylight.js`) – für alle Spieler gleich, ohne Server. Stützpunkte
-  Nacht/Morgen/Tag/Abendsonne/Nacht, weich interpoliert; nur Werte werden gesetzt, keine
-  Shader neu übersetzt. Himmel-Umgebungslicht wird pro Stimmung **einmal** gerechnet und
-  gecacht (`envCache` in `js/main.js`).
-- Lifte und Gebiete sind **Daten** (`AREAS`, `LIFTS` in `js/world/mountain.js`), gebaut werden
-  sie erst in Etappe 4 – die Lage der Lifte wird vorher mit dem Besitzer festgelegt.
-
-**Dateien:**
-- `js/world/mountain.js` – Höhenfeld, Bergprofil, Kessel `VILLAGE`, `PISTES`/`pisteInfo`, `AREAS`, `LIFTS`/`liftDist`, `AREA`, `slopeAt`
-- `js/world/terrainfield.js` – Kacheln + LOD, Ferne-Streifen, Vertexfarben (Pisten/Steine)
-- `js/world/skivillage.js` – Kessel-Dorf: runde Lodge, Platz, Ringstrasse, Chalets, Laternen, Lichterketten, Leute, Tanne, Schild, `villageCollide`, `setNight`
-- `js/world/pistes.js` – Pistenmarkierungen
-- `js/world/liftline.js` – Lifte (Stationen, Stützen, Seile, Sessel, Fahr-Schnittstelle)
-- `js/world/forest.js` – Wald als Instanzen in Abschnitten (Modellbäume + billige Kegel)
-- `js/daylight.js` – Spieluhr und Stimmungen
-- `js/maps/openberg.js` – Map-Definition (`area`, `start: 100`, `finish: 1e9`, `bounds`)
-
-**Wichtig beim Weiterbauen:**
-- `heightAt(x, d)` will `d`; wer mit Welt-`z` rechnet, übergibt `-z`
-  (`H = (x, z) => height(x, -z)`). Genau hier lag ein Spiegelungsfehler (Berg hinter dem Dorf).
-- `mats.snow` braucht die Attribute `pisteMask`, `pisteU`, `color`, `normal`, `uv`.
-- Lampen-Lichtpflocken (`lampSpots`) sind **`THREE.Vector3`** – nackte Zahlen machen die
-  Lichtstärke `NaN` und die ganze Szene wird schwarz (im Dorf behoben, `park.js` hat jetzt
-  ein Sicherheitsnetz).
-- Messwerte offene Welt (F3): 82 Draws/157k Dreiecke in der Mitte, 28/88k hoch oben,
-  132/222k im Dorf bei Nacht – deutlich unter der alten Map (~470k).
-- Dev-Test: `?line=openberg&ride=1` (startet direkt im Dorf), Spieluhr im Test per
-  `addInitScript` verschieben (24-Minuten-Tag).
-
-**Offene Fragen an den Besitzer (nicht selbst entscheiden):**
-1. Was liegt zwischen den ersten Liften: Park (Kicker/Rails)? (Pisten sind gebaut)
-2. ~~Aurora Hills~~ – gelöscht (Entscheid des Besitzers).
-3. Wie sollen Rangliste, Bestwerte, Replays und Ghost im offenen Berg funktionieren
-   (pro Abfahrt, pro Park, Aufgaben)?
-4. ~~Lage der Lifte~~ – zwei Sessellifte von der Kessel-Öffnung zur Mittelstation (d ≈ 665).
-
-### Clips statt Replays (Entscheid des Besitzers, Nov 2026)
-
-- Das Spiel nimmt **immer die letzten 20 Sekunden** auf (`js/replay.js`, 30 Bilder/s,
-  Ringspeicher – kein Aufnahme-Knopf). Abgespielt wird im Spiel (Kamera Auto/Gameplay/
-  Follow/Lens/Orbit), exportiert als Video wie bisher.
-- **Speichern** nur im Pausenmenü: «Save clip». **5 Plätze**, lokal in IndexedDB
-  (`js/clips.js`), nicht in der Datenbank. Ist alles voll, fragt das Spiel, ob der
-  älteste Clip ersetzt wird.
-- Die Seite **Replays** (`js/replays-ui.js`) zeigt die Clips: Vorschaubild, Datum, Länge,
-  «Play & export» (läuft im Spiel, dort Video-Export) und «Delete». Leere Plätze werden
-  als «Free slot» angezeigt.
-- Aufnahme-Format: alle Gelenke des Fahrers (7 Werte je Gelenk) + Tempo/Zustand/Spielzeit
-  + Spielkamera. Ein Clip braucht ~40 kB bei 20 s. `stride` ändert sich mit dem Fahrer-
-  Modell – Clips eines anderen Modells werden nicht abgespielt (Meldung statt Absturz).
-- Rückmeldung über das kleine Toast unten (`#toast`, `.toast` in `css/hudx.css`).
-- Noch offen: Rangliste-Ersatz weggelassen (Entscheid), Multiplayer-Räume ohne eigene
-  Seite (nur Popup nach «Drop in» im Modus Multiplayer).
-
-### Lifte (Etappe 4, Stand)
-
-- Zwei Lifte als **Daten** in `js/world/mountain.js` (`LIFTS`: base/top als (x, d),
-  Stützenzahl, Seilhöhe). Gebaut in `js/world/liftline.js` (`buildLiftLine`):
-  Stationen mit Dach, 10 Stützen mit Traverse, zwei Seile, Sessel als ein
-  InstancedMesh. Keine Objekte pro Bild, alles statisch.
-- `park.lifts` hält die Liste (Basis, Berg, Länge, yaw) für den nächsten Schritt:
-  Einsteigen/Talstation, Fahren (Sessel sichtbar), Aussteigen oben.
-- **Noch offen:** Fahren, Pisten mit kleinen Kickern/Rails, Freeride daneben,
-  Tiefschnee-Gefühl abseits der Piste (einsinken, keine Rillen), Karte/Teleport.

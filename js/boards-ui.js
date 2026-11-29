@@ -8,8 +8,10 @@
 // ==========================================================================
 
 import { LINES, MOODS } from './lines.js';
+import { cleanSpec, toLine } from './parkbuilder.js';
 import { loadBest } from './tricks.js';
 import { auth } from './auth.js';
+import { parkPhoto } from './parkphoto.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
@@ -78,7 +80,7 @@ function paintList(root) {
   if (state.tab === 'official') {
     box.innerHTML = LINES.map((l, i) => {
       state.defs.set(l.id, l);
-      return parkCard(l.id, l, `Park ${l.num} · ${l.style}`, l.photo || 'assets/news/graphics-kicker.jpg', l.id === state.park, i);
+      return parkCard(l.id, l, `Park ${l.num} · ${l.style}`, l.photo || parkPhoto(l.id), l.id === state.park, i);
     }).join('') + commBtn;
     return;
   }

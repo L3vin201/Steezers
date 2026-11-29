@@ -16,15 +16,16 @@ async function access(token) {
   if (!validToken(token)) return 401;
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return 503;
   try {
-    const response = await fetch(SUPABASE_URL + '/auth/v1/user', {
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+    const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/has_early_access', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}',
       signal: AbortSignal.timeout(5000),
       redirect: 'error',
     });
-    if (response.status === 401 || response.status === 403) return 401;
+    if (response.status === 401 || response.status === 403) return response.status;
     if (!response.ok) return 503;
-    const user = await response.json();
-    return user?.id && !user.is_anonymous && user.email_confirmed_at ? 200 : 403;
+    return (await response.json()) === true ? 200 : 403;
   } catch {
     return 503;
   }

@@ -2,11 +2,11 @@ import { DurableObject } from 'cloudflare:workers';
 
 const protocol = 'steezers.v1';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const parks = new Set(['openberg']);
+const parks = new Set(['sunsethills']);
 const hostEvents = new Set(['park', 'kick', 'end']);
 const crewEvents = new Set(['chat', 'cg', 'bye', ...hostEvents]);
 const maxCrew = 8;
-const maxPublic = 20;   // Räume: 20 Fahrer (Entscheid des Besitzers)
+const maxPublic = 12;
 const publicRooms = 4;
 const maxMessageSize = 16_384;
 const poseJoints = 91; // 19 quaternions and 5 joint positions (js/remote.js)

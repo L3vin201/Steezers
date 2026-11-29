@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261130n"></script>
+  <script src="js/domain.js?v=20261130o"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,13 +80,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130s">
-  <link rel="stylesheet" href="css/hud.css?v=20261130s">
-  <link rel="stylesheet" href="css/theme.css?v=20261130s">
-  <link rel="stylesheet" href="css/modern.css?v=20261130s">
-  <link rel="stylesheet" href="css/ui.css?v=20261130s">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130s">
-  <link rel="stylesheet" href="css/lodge.css?v=20261130s">
+  <link rel="stylesheet" href="css/menu.css?v=20261130p">
+  <link rel="stylesheet" href="css/hud.css?v=20261130p">
+  <link rel="stylesheet" href="css/theme.css?v=20261130p">
+  <link rel="stylesheet" href="css/modern.css?v=20261130p">
+  <link rel="stylesheet" href="css/ui.css?v=20261130p">
+  <link rel="stylesheet" href="css/hudx.css?v=20261130p">
+  <link rel="stylesheet" href="css/lodge.css?v=20261130p">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -163,6 +163,14 @@
             </span>
             <span class="hm-arrow" aria-hidden="true">→</span>
           </button>
+          <button class="menu__item hm-tile hm-tile--weekly" type="button" data-action="boards">
+            <span class="hm-tile__copy">
+              <span class="hm-tile__label">Weekly challenge</span>
+              <strong>Top 3 win Steez</strong>
+              <span class="hm-tile__detail" id="hc-week-left"></span>
+            </span>
+            <span class="hm-arrow" aria-hidden="true">→</span>
+          </button>
           <button class="menu__item hm-tile hm-tile--shop" type="button" data-action="shop">
             <img id="hc-shop-img" alt="" draggable="false">
             <span class="hm-tile__copy">
@@ -206,7 +214,26 @@
         <button class="menu__item hm-legal__a" data-action="controls">How to play</button>
       </nav>
 
-      
+      <dialog class="pp" id="pp" aria-labelledby="pp-title">
+        <header class="pp__top">
+          <button class="pp__link pp__back" type="button" data-pp="close"><span aria-hidden="true">←</span> Back</button>
+          <h2 class="pp__title" id="pp-title">Choose a park</h2>
+          <button class="pp__link pp__more" type="button" data-pp="more">Community &amp; my parks</button>
+        </header>
+        <div class="pp__stage">
+          <div class="pp__map">
+            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261130o" width="1672" height="941" loading="lazy" alt="">
+            <div id="pp-pins" role="group" aria-label="Parks"></div>
+          </div>
+        </div>
+        <div class="pp__info">
+          <div class="pp__details" aria-live="polite">
+            <h3 class="pp__name" id="pp-name"></h3>
+            <p class="pp__style" id="pp-style"></p>
+          </div>
+          <button class="pp__sel" type="button" data-pp="ride" autofocus>Drop in <span aria-hidden="true">→</span></button>
+        </div>
+      </dialog>
 
       <p class="touch-note mono">
         <strong>Play on a computer.</strong>
@@ -232,7 +259,35 @@
     </section>
 
     <!-- ============ PARKS (Karte) ============ -->
-    
+    <section class="screen screen--parks" data-screen="parks" aria-label="Parks" hidden>
+      <div class="cm pk">
+        <header class="cm__head">
+          <div>
+            <span class="acc__eyebrow mono" id="pk-eyebrow">Built by riders</span>
+            <h2 class="acc__title cm__title" id="pk-title">Community</h2>
+          </div>
+          <div class="cm__tools">
+            <input class="cm__search field__input" id="pk-query" type="search" placeholder="Search park" autocomplete="off" spellcheck="false" aria-label="Search">
+            <div class="seg pk__seg" role="tablist" aria-label="Park source">
+              <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="community" role="tab">Community</button>
+              <button class="menu__item seg__btn" data-action="pk-tab" data-key="mine" role="tab">My parks</button>
+            </div>
+          </div>
+        </header>
+        <!-- Community / eigene Parks: schlichte Karten im Dock-Stil -->
+        <div class="pkl" id="pk-wall">
+          <div class="pkl__grid" id="pk-grid"></div>
+        </div>
+      </div>
+      <!-- Detailansicht eines Parks -->
+      <div class="pk-pop" id="pk-detail" role="dialog" aria-modal="true" aria-label="Park details" hidden>
+        <div class="pk-pop__box pk-pop__box--detail pkd"><div class="pk-pop__body"></div></div>
+      </div>
+      <!-- Rangliste -->
+      <div class="pk-pop pk-pop--board" id="pk-board" role="dialog" aria-modal="true" aria-label="Leaderboard" hidden>
+        <div class="pk-pop__box pk-pop__box--board pkd"><div class="pk-pop__body"></div></div>
+      </div>
+    </section>
 
     <!-- ============ NEWS ============ -->
     <section class="screen screen--news" data-screen="news" aria-label="News" hidden>
@@ -297,9 +352,33 @@
       </div>
     </section>
 
-    
+    <section class="screen screen--party" data-screen="party" aria-label="Party" hidden>
+      <div class="pt">
+        <div class="pt__left">
+          <div class="pt__top">
+            <span class="acc__eyebrow mono" id="pt-eyebrow">Ride together</span>
+            <span class="pt__beta mono" title="Party mode is new. Things may still break.">Beta</span>
+          </div>
+          <h2 class="acc__title pt__title" id="pt-title">Party</h2>
+          <div class="pt__body" id="pt-body"></div>
+          <p class="acc__msg mono" id="pt-msg" role="status"></p>
+        </div>
+        <div class="pt__right">
+          <div class="lineup">
+            <canvas id="lineup" aria-label="Riders in this party"></canvas>
+            <div class="lineup__tags" id="lineup-tags"></div>
+          </div>
+          <div class="pt__board" id="pt-board"></div>
+        </div>
+      </div>
+    </section>
 
-    
+    <section class="screen screen--builder" data-screen="builder" aria-label="Park Builder" hidden>
+      <div class="pb">
+        <nav class="pb-steps mono" id="pb-steps" aria-label="Steps"></nav>
+        <div class="pb-body" id="pb-body"></div>
+      </div>
+    </section>
 
     <section class="screen screen--account is-pop" data-screen="account" aria-label="Account" hidden>
       <div class="acc">
@@ -397,14 +476,14 @@
         </header>
         <button class="menu__item qm__action qm__primary" type="button" data-action="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Resume run</span><kbd>Esc</kbd></button>
         <div class="qm__grid" role="group" aria-label="Run actions">
-          <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay last 20 s</span></button>
-          <button class="menu__item qm__action" type="button" data-action="save-clip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11l3 3v11H5z"/><path d="M9 5v4h6M9 14h6v5H9z"/></svg><span>Save clip</span></button>
+          <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay</span></button>
           <button class="menu__item qm__action" type="button" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4.5v4h-4"/></svg><span>Restart</span></button>
         </div>
         <div class="qm__grid" role="group" aria-label="Menu">
           <button class="menu__item qm__action" type="button" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
           <button class="menu__item qm__action" type="button" data-action="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7.5 10.5v4m-2-2h4m6-1h.1m2 3h.1"/></svg><span>Controls</span></button>
           <button class="menu__item qm__action" type="button" data-action="fr-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg><span>Friends</span></button>
+          <button class="menu__item qm__action" type="button" data-action="change-park"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6.5-12 3 5 2.5-4 6 11zm4.7-8.8 1.8 1.8 1.9-1.6"/></svg><span>Change park</span></button>
         </div>
         <div class="pz__run" aria-labelledby="qm-run-title">
           <h3 id="qm-run-title" class="qm__section-title">This run</h3>
@@ -562,11 +641,14 @@
         <button class="menu__item qm__action" type="button" data-action="fr-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg><span>Friends</span></button>
       </div>
       <div class="qm__grid" role="group" aria-label="Parks">
+        <button class="menu__item qm__action" type="button" data-action="builder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M8 16l8-8m-5-3 8 8m-7-7 2-2 6 6-2 2"/></svg><span>Park Builder</span></button>
+        <button class="menu__item qm__action" type="button" data-action="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6.5-12 3 5 2.5-4 6 11zm4.7-8.8 1.8 1.8 1.9-1.6"/></svg><span>Community</span></button>
       </div>
       <nav class="side__nav side__only-m" aria-label="Navigation">
         <button class="menu__item qm__action side__link side__link--home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Play</span><i aria-hidden="true">›</i></button>
         <button class="menu__item qm__action side__link" data-action="locker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/></svg><span>Locker</span><i aria-hidden="true">›</i></button>
         <button class="menu__item qm__action side__link" data-action="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7.5a3 3 0 0 1 6 0V9"/></svg><span>Shop</span><i aria-hidden="true">›</i></button>
+        <button class="menu__item qm__action side__link" data-action="boards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3M8.5 19.5h7"/></svg><span>Rankings</span><i aria-hidden="true">›</i></button>
         <button class="menu__item qm__action side__link" data-action="replays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/></svg><span>Replays</span><i aria-hidden="true">›</i></button>
         <button class="menu__item qm__action side__link" data-action="news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg><span>News</span><i aria-hidden="true">›</i></button>
         <button class="menu__item qm__action side__link" data-action="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.6 20c.8-3.8 3.8-6 7.4-6s6.6 2.2 7.4 6"/></svg><span>Account</span><i aria-hidden="true">›</i></button>
@@ -599,6 +681,7 @@
         <button class="dock__tab is-current" data-action="home" aria-current="page">Play</button>
         <button class="dock__tab" data-action="locker">Locker</button>
         <button class="dock__tab" data-action="shop">Shop</button>
+        <button class="dock__tab" data-action="boards">Rankings</button>
         <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
@@ -826,14 +909,11 @@
     <span class="wipe__label"></span>
   </div>
 
-  <!-- Kurze Rückmeldung (z. B. «Clip saved») -->
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
   <!-- Druckkorn über allem -->
   <div class="grain" aria-hidden="true"></div>
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261130v"></script>
+  <script type="module" src="js/main.js?v=20261130p"></script>
 </body>
 </html>

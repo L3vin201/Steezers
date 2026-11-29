@@ -7,7 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { openberg } from './maps/openberg.js';
+import { sunsethills, aurora } from './maps/sunsethills.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -93,20 +93,8 @@ Object.defineProperty(MOODS, 'hall', {
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
 
-// Nacht mit Polarlichtern (Vorhänge im Himmel-Shader, Mond, Flutlicht).
-// Nicht aufzählbar: die Tageszeit-Auswahl zeigt diesen Schlüssel nicht.
-export const AURORA = {
-  label: 'Aurora',
-  sky: { top: 0x020611, mid: 0x0a1a3c, horizon: 0x18305a, bottom: 0x0b1426, glow: 0xdde6ff, stars: 2, moon: 1, clouds: 0, aurora: 1 },
-  sun: { dir: [-20, 30, -80], color: 0xbcd8ff, intensity: 0.5 },
-  hemi: { sky: 0x4070a8, ground: 0x1a2a3a, intensity: 1.35 },
-  fog: { color: 0x0f1d36, near: 140, far: 760 },
-  exposure: 1.5,
-  snow: 1.8,
-  lamps: true,
-  ui: { a: '#3BE08A', b: '#0E1636', c: '#D8FFE9', ink: '#05081A' },
-};
-Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: AURORA });
+// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
+Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
 
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
@@ -168,7 +156,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [openberg];
+export const LINES = [sunsethills];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
@@ -203,9 +191,14 @@ export const LOCKED_LINES = [];
   if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LOCKED_LINES.unshift(...LINES.splice(i, 1));
 }
 
-// Es gibt nur noch den offenen Berg – alte Park-IDs fallen auf ihn zurück.
+// Eigene Parks (Park Builder, Community): zur Laufzeit registriert
+const CUSTOM = new Map();
+export function registerLine(def) {
+  CUSTOM.set(def.id, def);
+  return def;
+}
 export function lineById(id) {
-  return LINES.find((l) => l.id === id) || LINES[0];
+  return CUSTOM.get(id) || LINES.find((l) => l.id === id) || LINES[0];
 }
 
 /** Gespeicherte Auswahl */

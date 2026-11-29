@@ -26,18 +26,6 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
   // S-Kurven auf dem flacheren Mittelteil
-  // Offener Berg: neben der Piste im Tiefschnee bergab (einsinken, Pulverfahne, Bremsen)
-  powder: {
-    start: { d: 430, speed: 9, lane: -120, heading: Math.PI },
-    seq: [[1.0, C()], [1.3, C({ steer: -1 })], [1.3, C({ steer: 1 })], [1.2, C()]],
-    shots: [[1.0, 'side'], [1.0, 'chase'], [2.5, 'front'], [4.6, 'front'], [4.6, 'chase']],
-  },
-  // zum Vergleich: auf der Piste (gewalzt, kein Einsinken)
-  pisteride: {
-    start: { d: 470, speed: 9, lane: 15, heading: Math.PI },
-    seq: [[3.5, C()]],
-    shots: [[1.0, 'side'], [2.5, 'chase']],
-  },
   carve: {
     start: { d: 290, speed: 12, lane: 10 },
     seq: [[0.6, C()], [1.4, C({ steer: -1 })], [1.4, C({ steer: 1 })], [1.0, C()]],
@@ -105,71 +93,85 @@ const SCENES = {
     seq: [[16, C()]],
     shots: 'every:1:side',
   },
-  // Fahrer im Spiel ansehen (geradeaus auf dem flachen Anfang des Skidorfs)
+  // Sunset Hills: vom Start geradeaus über alle drei Hügel (Tempo messen)
+  sunset: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[40, C()]],
+    shots: [],
+  },
+  // Sunset Hills mit Vollgas (W gehalten): weitester Flug, Landung muss im Hang sein
+  sunsetfast: {
+    line: 'sunsethills',
+    start: { d: 20, speed: 3, lane: 0 },
+    seq: [[9.5, C({ pitch: 1 })], [30, C()]],
+    shots: [],
+  },
+  // Fahrer im Spiel ansehen (geradeaus auf dem flachen Anfang von Aurora Hills)
   // Landung über Hügel 1 (Landehaltung ansehen)
   riderland: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },
     seq: [[16.5, C()]],
     shots: [[15.1, 'back'], [15.25, 'back'], [15.25, 'side'], [15.45, 'back']],
   },
   // Pop laden + seitwärts (A/D): Ski gehen auseinander, Arme nur angedeutet
   riderpop: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 10, speed: 6, lane: 0 },
     seq: [[1.2, C()], [1.4, C({ jump: true, steer: 1 })]],
     shots: [[2.4, 'back'], [2.4, 'front'], [2.4, 'side'], [2.4, 'chase']],
   },
-  // Spin-Boost: über den ersten Sprung, D 0.9 s halten (≈ 360)
+  // Spin-Boost: auf Aurora Hills über den ersten Sprung, D 0.9 s halten (≈ 360)
   spinboost: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },
     seq: [[11.95, C()], [0.9, C({ steer: 1 })], [4, C()]],
     shots: [[11.95, 'chase'], [12.15, 'chase'], [12.6, 'chase'], [14.3, 'chase'], [14.8, 'chase'], [15.1, 'chase']],
   },
   // Pop laden geradeaus (ohne A/D): Ski bleiben zusammen
   riderpop0: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 10, speed: 6, lane: 0 },
     seq: [[1.2, C()], [1.4, C({ jump: true })]],
     shots: [[2.4, 'back'], [2.4, 'front']],
   },
-  // Backflip über den ersten Sprung vom offenen Berg: läuft die Drehung Bild für Bild gleichmässig?
+  // Backflip über den ersten Sprung von Aurora Hills: läuft die Drehung Bild für Bild gleichmässig?
   flipsmooth: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },
     seq: [[11.95, C()], [1.0, C({ pitch: -1 })], [4, C()]],
     shots: [],
   },
   // Grab-Pose ansehen: GRAB=mute|safety|japan|tail|cross aus 10 m fallen lassen, Bilder aus vier Richtungen
   grabpose: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 60, speed: 10, lane: 0, drop: { h: 10 } },
     seq: [[0.1, C()], [1.4, C({ grab: process.env.GRAB || 'mute' })], [1.5, C()]],
     shots: (process.env.SHOTS || '1.1').split(',').flatMap((t) => (process.env.CAMS || 'f34,side,front,back').split(',').map((c) => [+t, c])),
   },
   // Pop auf flachem Stück: laden, loslassen – Strecken und Arme (Bilder kurz nach dem Absprung)
   popjump: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 10, speed: 6, lane: 0 },
     seq: [[1.0, C()], [0.7, C({ jump: true })], [1.5, C()]],
     shots: [[1.65, 'side'], [1.78, 'side'], [1.88, 'side'], [2.0, 'side'], [1.88, 'back'], [2.0, 'front']],
   },
   // aus der Hocke Pop laden: Hände lösen sich von den Knien und gehen an die Seite
   tuckpop: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
     seq: [[1.2, C({ pitch: 1 })], [0.8, C({ pitch: 1, jump: true })]],
     shots: [[1.1, 'side'], [1.9, 'side'], [1.9, 'front']],
   },
   ridertuck: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
     seq: [[2.2, C({ pitch: 1 })]],
     shots: [[1.6, 'back'], [1.6, 'side'], [1.6, 'front'], [1.6, 'chase']],
   },
   riderlook: {
-    line: 'openberg',
+    line: 'sunsethills',
     start: { d: 10, speed: 6, lane: 0 },
     seq: [[2.5, C()]],
     shots: [[2.2, 'back'], [2.2, 'front'], [2.2, 'side'], [2.2, 'chase']],
@@ -605,12 +607,6 @@ const SCENES = {
     game._fadeDir = 0; game.fade = 0;
     game.player.reset(st.d, st.speed, st.lane);
     if (st.switch) game.player.switch = true;
-    if (st.heading != null) {
-      // Startrichtung (offener Berg: bergab = Math.PI)
-      const p = game.player;
-      p.heading = st.heading;
-      p.vel.set(-Math.sin(st.heading) * st.speed, 0, -Math.cos(st.heading) * st.speed);
-    }
     game.chase.snap();
     if (st.drop) {
       // Testfall in der Luft starten (Höhe, Drehung)
@@ -808,7 +804,6 @@ const SCENES = {
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);
-  if (process.env.DBG) console.log("DBG", JSON.stringify(await page.evaluate(process.env.DBG)));
   const tricks = await page.evaluate(() => window.steezers.game.tricks.tricks.map((t) => `${t.name} (${t.points}${t.quality ? ', ' + t.quality : ''})`));
   console.log(`Tricks: ${tricks.join(' | ') || '—'}`);
   const combo = await page.evaluate(() => { const c = window.steezers.game.tricks.combo; return c ? `${c.names.join(' + ')} (Topf ${c.pot})` : '—'; });
