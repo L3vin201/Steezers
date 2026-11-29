@@ -640,7 +640,7 @@ function solveArm(arm, target, cache, key) {
   const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.5]];
   const err = (v) => {
     arm.shoulder.rotation.set(v[0], 0, v[1]);
-    arm.elbow.rotation.x = v[2];
+    arm.elbow.rotation.set(v[2], 0, 0);
     arm.shoulder.updateMatrixWorld(true);
     return _grip.set(0, -0.08, 0).applyMatrix4(arm.hand.matrixWorld).distanceToSquared(target);
   };
@@ -2809,6 +2809,8 @@ const POSE_KEYS = ['crouch', 'tuckLegs', 'lean', 'twist', 'lsx', 'lsz', 'lel', '
 // So weit lässt sich ein Knie im Skischuh beugen (rad, ~132°); bei Grabs
 // (Füsse unter den Hintern gezogen) bis ~152° – die Arme sind kurz, der Ski
 // muss zur Hand kommen
+// Unterarme nach unten statt in Verlängerung der Oberarme nach aussen
+const FOREARM_DOWN = 0.8;
 const KNEE_MAX = 2.3;
 const KNEE_MAX_GRAB = 2.65;
 
@@ -3183,9 +3185,11 @@ export function applyPose(rig, p) {
     rsz = Math.max(rsz, am * Math.max(0, Math.cos(p.rsx)));
   }
   rig.arms.L.shoulder.rotation.set(p.lsx, 0, lsz);
-  rig.arms.L.elbow.rotation.x = p.lel;
   rig.arms.R.shoulder.rotation.set(p.rsx, 0, rsz);
-  rig.arms.R.elbow.rotation.x = p.rel;
+  // Unterarme hängen nach unten, Hände zeigen zum Boden (Wunsch des Besitzers):
+  // der Ellbogen dreht das Abspreizen der Schulter grösstenteils zurück
+  rig.arms.L.elbow.rotation.set(p.lel, 0, -lsz * FOREARM_DOWN);
+  rig.arms.R.elbow.rotation.set(p.rel, 0, -rsz * FOREARM_DOWN);
   rig.arms.L.pole.rotation.x = -0.6 - p.lsx * 0.5 + p.poleOff;
   rig.arms.R.pole.rotation.x = -0.6 - p.rsx * 0.5 + p.poleOff;
   syncRig(rig);
@@ -6075,7 +6079,7 @@ export class Player {
     const N = LIM.length;
     const set = (v) => {
       arm.shoulder.rotation.set(v[0], 0, v[1]);
-      arm.elbow.rotation.x = v[2];
+      arm.elbow.rotation.set(v[2], 0, 0);
       leg.hip.rotation.x = v[3];
       leg.hip.rotation.z = v[4];
       leg.knee.rotation.x = v[5];
@@ -6154,7 +6158,7 @@ export class Player {
     const side = G0.ski === 'R' ? 1 : -1;
     const pose = [arm.shoulder.rotation.x, arm.shoulder.rotation.z, arm.elbow.rotation.x];
     const LIM = [[-2.6, 3.0], [-2.6, 2.6], [0, 2.4]];
-    const set = (v) => { arm.shoulder.rotation.set(v[0], 0, v[1]); arm.elbow.rotation.x = v[2]; };
+    const set = (v) => { arm.shoulder.rotation.set(v[0], 0, v[1]); arm.elbow.rotation.set(v[2], 0, 0); };
     updateJoints(rig);
     const target = this._ikT;
     const grip = this._ikG;
