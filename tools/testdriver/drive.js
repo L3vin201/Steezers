@@ -157,6 +157,13 @@ const SCENES = {
     seq: [[1.0, C()], [0.7, C({ jump: true })], [1.5, C()]],
     shots: [[1.65, 'side'], [1.78, 'side'], [1.88, 'side'], [2.0, 'side'], [1.88, 'back'], [2.0, 'front']],
   },
+  // aus der Hocke Pop laden: Hände lösen sich von den Knien und gehen an die Seite
+  tuckpop: {
+    line: 'sunsethills',
+    start: { d: 60, speed: 16, lane: 0 },
+    seq: [[1.2, C({ pitch: 1 })], [0.8, C({ pitch: 1, jump: true })]],
+    shots: [[1.1, 'side'], [1.9, 'side'], [1.9, 'front']],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
