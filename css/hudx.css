@@ -595,7 +595,7 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { t
   bottom: 8px;
   z-index: 9999;
   padding: 8px 10px;
-  border-radius: var(--radius-control, var(--radius-control));
+  border-radius: var(--radius-control);
   background: rgba(6, 10, 20, 0.82);
   color: #f7f8fa;
   font: 11px/1.45 Inter, system-ui, sans-serif;
