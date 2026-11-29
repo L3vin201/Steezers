@@ -5519,9 +5519,9 @@ export class Player {
       // Auf dem Kicker erst aus der Fahrhaltung heraus strecken, dann lassen
       // sich Knie und Oberkörper in die Flugpose gleiten.
       const flight = this.kickerJump ? S(this.airTime, 0.04, 0.28) : 1;
-      // Knie in der Luft deutlich gebeugt (Wunsch des Besitzers: nicht gestreckt)
-      target.crouch = lerp(0.36, 0.52, flight);
-      target.tuckLegs = lerp(0.19, 0.48, flight) + this.charge * 0.24;
+      // Knie in der Luft fast gestreckt, nur ganz minimal gebeugt (Wunsch des Besitzers)
+      target.crouch = lerp(0.2, 0.1, flight);
+      target.tuckLegs = lerp(0.12, 0.08, flight) + this.charge * 0.24;
       target.lean = lerp(0.22, 0.3, flight);
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
@@ -5541,9 +5541,9 @@ export class Player {
         target.lsx = lerp(target.lsx, 0.28, spinK);  target.rsx = lerp(target.rsx, 0.28, spinK);
         target.lel = lerp(target.lel, 0.95, spinK);  target.rel = lerp(target.rel, 0.95, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
-        target.tuckLegs = lerp(target.tuckLegs, 0.4, spinK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.08, spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
-        target.crouch = lerp(target.crouch, 0.46, spinK);
+        target.crouch = lerp(target.crouch, 0.1, spinK);
         target.lean = lerp(target.lean, 0.14, spinK);
       }
       // Gerader Sprung ohne Trick: locker statt starr – Hüfte und Schultern
