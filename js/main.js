@@ -549,7 +549,7 @@ async function boot() {
     scene.background.setHex(mood.fog.color);
     scene.fog.color.setHex(mood.fog.color);
     // offener Berg: viel weitere Sicht, damit Gipfel und Bergketten im Bild sind
-    const fogK = LINE.area ? 2.6 : 1;
+    const fogK = LINE.area ? 4.2 : 1;   // offener Berg: Gipfel bis ~2 km weit sichtbar
     scene.fog.near = mood.fog.near * fogK;
     scene.fog.far = mood.fog.far * fogK;
     renderer.toneMappingExposure = mood.exposure;

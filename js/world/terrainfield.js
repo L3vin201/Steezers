@@ -11,7 +11,10 @@
 // ==========================================================================
 
 import * as THREE from 'three';
+import { pisteInfo } from './mountain.js';
 
+const _pi = { dist: Infinity, u: 0 };
+let _pisteK = 0;   // Pistenanteil am aktuellen Punkt (für die Farbe)
 const COL_SNOW = new THREE.Color(0xf7f9fc);
 const COL_ICE = new THREE.Color(0xdbe6f2);
 const COL_ROCK = new THREE.Color(0x5c626b);
@@ -64,7 +67,9 @@ export function buildAreaTerrain({ height, area, material }) {
     cSnow.copy(COL_SNOW).lerp(COL_ICE, Math.min(0.5, alt / 2200));
     // Fels: steile Flächen, in Flecken (Felspartien, keine gleichmässige Wand)
     const patch = 0.5 + 0.5 * Math.sin(x * 0.019 + z * 0.011) * Math.cos(z * 0.017 - x * 0.007);
-    const rock = Math.min(1, Math.max(0, (0.72 - ny) / 0.3)) * (0.3 + 0.7 * patch);
+    // oben (alpin) zeigt sich der Fels schon an weniger steilen Flächen
+    const thr = 0.72 + 0.17 * Math.min(1, Math.max(0, (alt - 620) / 320));
+    const rock = Math.min(1, Math.max(0, (thr - ny) / 0.2)) * (0.35 + 0.65 * patch);
     if (rock > 0) {
       const shade = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(x * 0.031 + z * 0.027));
       cTmp.copy(COL_ROCK).lerp(COL_ROCK_LIGHT, shade);
@@ -78,9 +83,11 @@ export function buildAreaTerrain({ height, area, material }) {
     const k = (1 + streak * 0.028 * (1 - rock))
       * (1 - Math.min(0.2, Math.max(0, 1 - ny) * 0.42))
       * (0.94 + 0.12 * Math.min(1, Math.max(0, facing)));
-    out.r = cSnow.r * k;
-    out.g = cSnow.g * k;
-    out.b = cSnow.b * k;
+    // Piste: gewalzt, minimal kühler und matter als der Tiefschnee daneben
+    const pk = _pisteK * (1 - rock);
+    out.r = cSnow.r * k * (1 - 0.06 * pk);
+    out.g = cSnow.g * k * (1 - 0.035 * pk);
+    out.b = cSnow.b * k * (1 - 0.005 * pk);
   };
 
   // Index für eine Detailstufe (step = 1, 2, 4 Rasterzellen)
@@ -133,14 +140,17 @@ export function buildAreaTerrain({ height, area, material }) {
           nrm[i * 3 + 1] = st.ny;
           nrm[i * 3 + 2] = st.nz;
           s0.y = st.y;
+          pisteInfo(x, -z, _pi);
+          _pisteK = _pi.dist === Infinity ? 0 : 1 - Math.min(1, Math.max(0, (_pi.dist + 2) / 4));
           vertexColor(x, z, s0, st.ny, st.nx, st.nz, col);
           cls[i * 3] = col.r;
           cls[i * 3 + 1] = col.g;
           cls[i * 3 + 2] = col.b;
           uvs[i * 2] = x / 3;
           uvs[i * 2 + 1] = z / 3;
-          mask[i] = 0;
-          pisteU[i] = x;
+          // Piste: gewalzter Schnee mit Rillen entlang der Mittellinie
+          mask[i] = _pi.dist === Infinity ? 0 : 1 - Math.min(1, Math.max(0, (_pi.dist + 1.5) / 3));
+          pisteU[i] = _pi.dist === Infinity ? x : _pi.u;
           if (st.y < bounds.min.y) bounds.min.y = st.y;
           if (st.y > bounds.max.y) bounds.max.y = st.y;
         }
