@@ -5,6 +5,7 @@
 // ==========================================================================
 
 import { createPerfHud } from './perfhud.js';
+import { createDynRes } from './dynres.js';
 import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
@@ -171,6 +172,12 @@ function buildSky(sunDir) {
         for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
         return v;
       }
+      // günstiger (3 Stufen) für die Polarlichter – sieht gleich weich aus, halbe Arbeit
+      float fbm3(vec2 p) {
+        float v = 0.0; float a = 0.5;
+        for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+        return v * 1.14;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
@@ -209,8 +216,10 @@ function buildSky(sunDir) {
             float band = 0.06 + fk * 0.08 + 0.04 * sin(az * 1.7 + tt * 1.3 + fk * 2.1) + 0.035 * sin(az * 4.3 - tt * 2.1 + fk);
             float dy = h - band;
             float base = smoothstep(-0.012, 0.004, dy) * (1.0 - smoothstep(0.0, 0.22 - fk * 0.06, dy));
-            float rays = 0.55 + 0.45 * sin(az * (110.0 + fk * 40.0) + fbm(vec2(az * 5.0 + fk * 3.0, tt)) * 7.0);
-            float n = fbm(vec2(az * 2.2 + tt * 0.7 + fk * 9.0, fk));
+            // Leistung: Rauschen nur dort rechnen, wo dieses Band überhaupt sichtbar ist
+            if (base < 0.002) continue;
+            float rays = 0.55 + 0.45 * sin(az * (110.0 + fk * 40.0) + fbm3(vec2(az * 5.0 + fk * 3.0, tt)) * 7.0);
+            float n = fbm3(vec2(az * 2.2 + tt * 0.7 + fk * 9.0, fk));
             float a = base * rays * smoothstep(0.32, 0.62, n);
             vec3 c = mix(vec3(0.12, 1.0, 0.42), vec3(0.5, 0.22, 0.85), smoothstep(0.03, 0.2, dy));
             col += c * a * aurora * (1.0 - fk * 0.35);
@@ -257,7 +266,9 @@ function buildSky(sunDir) {
 
 function createRenderer() {
   try {
-    const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // antialias aus (konstant 60 FPS): das Bild läuft über die Bildeffekte (Zwischenbild ohne MSAA),
+    // die Kantenglättung des Canvas hat dort nichts gebracht, aber Speicherbandbreite gekostet
+    const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
     // AgX: neutrales Weiss im Schnee, Lichter laufen weich aus (ACES färbte
     // Schnee rosa/lila und machte Schatten zu dunkel)
@@ -997,20 +1008,51 @@ async function boot() {
   };
 
   // --- Hauptschleife -----------------------------------------------------
-  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); } });
+  // dynamische Auflösung für konstant 60 FPS (dynres.js) – misst auch die GPU-Zeit
+  const dynRes = createDynRes({ renderer, post });
+  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
   let singlePassAge = 1e9;
+  let inGameClass = false;
   let last = performance.now();
   let elapsed = 0;
   let fpsFrames = 0;
   let fpsTime = 0;
   const texel = 110 / 2048;
 
+  // Takt des Bildschirms schätzen (Median der letzten Bildzeiten, z. B. 16.7 ms bei 60 Hz)
+  const paceHist = new Float32Array(31);
+  let paceN = 0;
+  let paceInterval = 1 / 60;
+  let paceDebt = 0;
+  const paceSorted = new Float32Array(31);
+  function paceDt(raw) {
+    if (raw > 0.002 && raw < 0.1) {
+      paceHist[paceN++ % paceHist.length] = raw;
+      if (paceN % 15 === 0 && paceN >= paceHist.length) {
+        paceSorted.set(paceHist);
+        paceSorted.sort();
+        paceInterval = paceSorted[15];
+      }
+    }
+    if (!(Math.abs(raw - paceInterval) < paceInterval * 0.18)) { paceDebt = 0; return raw; }
+    // kleine Unterschiede sammeln und ausgleichen, damit die Spielzeit nicht wegläuft
+    paceDebt += raw - paceInterval;
+    const fix = Math.max(-0.0003, Math.min(0.0003, paceDebt));   // höchstens 0.3 ms pro Bild: unsichtbar
+    paceDebt -= fix;
+    return paceInterval + fix;
+  }
+
   function frame(now) {
     perfHud.begin();
     const realDt = Math.max(0, (now - last) / 1000);
     // Video-Export: feste Zeit pro Bild (30 oder 60 fps), egal wie schnell das Gerät rendert
     const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
-    const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, realDt);
+    // Gleichmässige Bewegung (konstant 60 FPS): Bildzeiten schwanken auch bei
+    // stabilen 60 FPS um ±1–2 ms (Zeitstempel des Browsers) – das gab feines
+    // Ruckeln. Liegt ein Bild nahe am Takt des Bildschirms, nehmen wir genau den
+    // Takt; ausgefallene Bilder (doppelte Zeit) zählen mit ihrer echten Zeit.
+    const paced = paceDt(realDt);
+    const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, paced);
     last = now;
     elapsed += dt;
 
@@ -1083,6 +1125,8 @@ async function boot() {
       fade = menuVillage ? 0 : menuCam.fade;
     }
     perfHud.logicDone();
+    // Klasse am body: wird gefahren (z. B. Uhren im Home ruhen dann, home-cards.js)
+    if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
@@ -1123,8 +1167,10 @@ async function boot() {
         if (ms) for (const m of ms) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
       });
     }
-    if (!hidden3d) post.render(dt);
+    if (!hidden3d) { dynRes.begin(); post.render(dt); dynRes.end(); }
     perfHud.end(realDt);
+    // nur beim Fahren nachregeln (Menü, Pause, Laden, Replay zählen nicht)
+    dynRes.update(realDt, mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy && !document.hidden);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
     if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {

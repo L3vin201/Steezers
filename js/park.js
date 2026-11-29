@@ -3103,22 +3103,37 @@ function buildMountains() {
         g.putImageData(img, 0, 0);
       });
       const night = MOODS[LINE.mood].sky.moon;
-      const fogMat = new THREE.SpriteMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: night ? 0.14 : [0.32, 0.42, 0.5][li], depthWrite: false, fog: false });
+      // Leistung (konstant 60 FPS): alle Nebelbänke einer Schicht in EINEM Mesh statt
+      // je ein Sprite (vorher ~78 Draw-Calls). Die Flächen schauen fest zur Strecke
+      // (ein Stück bergauf), nicht pro Bild zur Kamera – von der Piste aus gleich.
+      const fogMat = new THREE.MeshBasicMaterial({ map: fogTex, color: HAZE.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: night ? 0.14 : [0.32, 0.42, 0.5][li], depthWrite: false, fog: false, side: THREE.DoubleSide });
       const count = [30, 26, 22][li];
+      const quads = [];
+      const q = new THREE.Quaternion();
+      const m4 = new THREE.Matrix4();
+      const UPV = new THREE.Vector3(0, 1, 0);
       for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         const d = -300 + r() * (len + 400);
         const out = LINE.half + L.off - 40 + r() * (L.depth * 0.5);
         const x = centerX(clamp(d, D_MIN, D_MAX)) + side * out;
-        const sp = new THREE.Sprite(fogMat);
         const dd = clamp(d, D_MIN, D_MAX);
         const ground = li === 0 ? heightAt(x, dd) : baseHeight(dd) - 60;
-        sp.position.set(x, ground + [18, 60, 140][li] + r() * [20, 50, 90][li], -d);
+        const y = ground + [18, 60, 140][li] + r() * [20, 50, 90][li];
         const w = [300, 520, 800][li] * (0.7 + r() * 0.6);
-        sp.scale.set(w, w * (0.14 + r() * 0.08), 1);
-        sp.renderOrder = -1;
-        group.add(sp);
+        const h = w * (0.14 + r() * 0.08);
+        // zur Strecke 200 m bergauf drehen (dort ist die Kamera meistens)
+        const tx = centerX(clamp(d - 200, D_MIN, D_MAX)) - x;
+        const tz = 200;
+        q.setFromAxisAngle(UPV, Math.atan2(tx, tz));
+        const g = new THREE.PlaneGeometry(1, 1);
+        g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, -d), q, new THREE.Vector3(w, h, 1)));
+        quads.push(g);
       }
+      const fog = new THREE.Mesh(mergeGeometries(quads), fogMat);
+      fog.renderOrder = -1;
+      fog.userData.noAO = true;
+      group.add(fog);
     }
   });
   // Abschluss hinten im Tal: eine Querkette (gedreht), damit das Tal zu ist
@@ -3152,8 +3167,8 @@ function buildLamps(mats, lift) {
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
   });
-  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: true, opacity: 0.8 });
   const parts = { pole: [], head: [], lens: [] };
+  const glowPts = [];   // Leistung: alle Leuchten als EIN Points-Objekt statt je ein Sprite
   lampSpots = [];
   let k = 0;
   for (let d = 15; d <= LINE.end + 20; d += step) {
@@ -3181,13 +3196,19 @@ function buildLamps(mats, lift) {
       lens.translate(x - side * 0.42, y + H - 0.62, -d + dz);
       parts.lens.push(lens);
     }
-    const glow = new THREE.Sprite(glowMat);
-    glow.position.set(x - side * 0.4, y + H - 0.7, -d);
-    glow.scale.set(2.6, 2.6, 1);
-    group.add(glow);
+    glowPts.push(x - side * 0.4, y + H - 0.7, -d);
     // Lichtkegel auf der Piste, etwas zur Mitte hin
     const sx = centerX(d) + side * half * 0.35;
     lampSpots.push(new THREE.Vector3(sx, heightAt(sx, d), -d));
+  }
+  if (glowPts.length) {
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(glowPts, 3));
+    // Grösse wie vorher das Sprite (2.6 m): Points rechnen ohne tan(fov/2) → 2.6 / tan(24°) ≈ 5.8
+    const pm = new THREE.PointsMaterial({ map: glowTex, size: 5.8, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: true, opacity: 0.8 });
+    const glows = new THREE.Points(gg, pm);
+    glows.userData.noAO = true;
+    group.add(glows);
   }
   for (const [kk, mat] of [['pole', poleMat], ['head', headMat], ['lens', lensMat]]) {
     const m = new THREE.Mesh(mergeGeometries(parts[kk]), mat);
@@ -3310,6 +3331,18 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
     lampLight.intensity = 0;
     if (MOODS[LINE.mood].lamps) root.add(lampLight);
+
+    // Leistung (konstant 60 FPS): Gelände, Berge, Features, Deko, Ziel und Masten
+    // bewegen sich nie – Lage einmal rechnen, dann überspringt Three.js diese
+    // Äste beim Aktualisieren pro Bild (vorher ~600 Objekte jedes Bild).
+    // Lift, Dorf und das Licht über der Kamera bleiben beweglich.
+    const moving = new Set([lift.group, village && village.group, lampLight, city && city.group, town && town.group]);
+    for (const c of root.children) {
+      if (moving.has(c)) continue;
+      c.updateMatrixWorld(true);
+      c.traverse((o) => { o.matrixAutoUpdate = false; });
+      c.matrixWorldAutoUpdate = false;
+    }
 
     scene.add(root);
     setQuality(q);

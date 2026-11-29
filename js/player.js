@@ -2915,10 +2915,12 @@ const GRABS = {
   // Schuhen (Wunsch des Besitzers: wie an der Bindung gekreuzt, linker Ski oben),
   // rechte Hand an die Kreuzung, freier Arm nach hinten raus.
   cross: {
-    hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.3 },
+    // X genau in der Mitte (Wunsch des Besitzers): der linke Fuss ist höher und
+    // über dem rechten, sein Ski geht über den rechten Skischuh – Kreuzung an der Bindung
+    hand: 'R', ski: 'L', grip: { x: 0.0, z: -0.2 },
     body: { crouch: 0.42, lean: 0.62, twist: 0.1 },
-    L: { hip: 126, knee: 146, abd: 16, rot: 30, yaw: -66, pitch: 22 },
-    R: { hip: 120, knee: 146, abd: 16, rot: 30, yaw: -66, pitch: 12 },
+    L: { hip: 140, knee: 152, abd: -6, rot: 24, yaw: -55, pitch: 16 },
+    R: { hip: 110, knee: 136, abd: 10, rot: 24, yaw: -55, pitch: 8 },
     tweak: { L: { yaw: -6, pitch: 6 }, R: { yaw: -6 }, body: { lean: 0.04 } },
     free: [
       { lsx: -0.35, lsz: -1.2, lel: 0.25 },

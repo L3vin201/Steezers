@@ -277,3 +277,14 @@
   #ui .lx-bar__cov { width: 34px; height: 34px; }
   body:has(.lx-wrap.in-game:not([hidden])) #hud .hx-tools { right: calc(var(--gutter) + 310px); }
 }
+
+/* Leistung (konstant 60 FPS): Equalizer mit transform statt height animieren –
+   height zwang beim Fahren jedes Bild zu Layout + Neuzeichnen, transform macht der Compositor */
+#ui .lx-wrap .np__eq i {
+  height: 100%;
+  transform-origin: 50% 100%;
+  animation-name: lxEq;
+  will-change: transform;
+}
+@keyframes lxEq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+#ui .lx-wrap .is-off .np__eq i { transform: scaleY(0.3); }
