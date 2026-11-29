@@ -12,7 +12,6 @@ import { dailyPick, shopResetIn } from './shop.js';
 import { partPreview } from './portrait.js';
 import { party } from './party.js';
 import { lineById, loadLineId } from './lines.js';
-import { OUTFIT_OPTIONS } from './outfit.js';
 
 const num = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
 
@@ -76,12 +75,7 @@ export function initHomeCards() {
   // Park = zusammen auf der Piste.
   const crewRow = $('hm-crew');
   const modeRow = $('hm-mode');
-  const jacket = (o) => {
-    const it = OUTFIT_OPTIONS.jacket.options.find((x) => x.id === (o && o.jacket));
-    return it && typeof it.color === 'number' ? `#${it.color.toString(16).padStart(6, '0')}` : '#8a93a8';
-  };
   const parkName = (id) => { const l = lineById(id); return l && l.id === id ? l.name : 'a community park'; };
-  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   function paintCrew() {
     if (!crewRow || !modeRow) return;
     const on = auth.signedIn && party.isCrew;
@@ -91,23 +85,11 @@ export function initHomeCards() {
     const me = party.myId;
     const others = party.members.filter((m) => m.id !== me);
     const ridingM = others.filter((m) => m.park && m.state !== 'lobby' && !m.away);
-    $('hm-crew-faces').innerHTML = party.members.slice(0, 5).map((m) => `<i style="--c:${jacket(m.outfit)}"${m.away ? ' class="is-away"' : ''}>${esc((m.name || '?')[0].toUpperCase())}</i>`).join('');
-    $('hm-crew-title').textContent = `Crew · ${party.members.length}`;
     const mine = loadLineId();   // im Menü gewählter Park
     const lead = ridingM[0];
-    $('hm-crew-sub').textContent = lead
+    $('hm-crew-sub').textContent = `${party.members.length} riders · ${lead
       ? `${lead.name}${ridingM.length > 1 ? ` +${ridingM.length - 1}` : ''} riding ${parkName(lead.park)}`
-      : 'Everyone is in the menu';
-    const btn = $('hm-crew-btn');
-    if (lead && lead.park !== mine) {
-      btn.dataset.action = 'cr-ride';
-      btn.dataset.park = lead.park;
-      btn.textContent = `Join ${lead.name}`;
-    } else {
-      btn.dataset.action = 'cr-lodge';
-      delete btn.dataset.park;
-      btn.textContent = 'Crew chat';
-    }
+      : 'everyone in the menu'}`;
     if (riding) {
       const same = ridingM.filter((m) => m.park === mine).length;
       riding.textContent = same ? `With ${same} from your crew` : 'Ride with your crew';
