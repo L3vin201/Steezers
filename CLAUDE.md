@@ -132,14 +132,15 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
   Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
-- **Lodge** (`js/lodge.js`, Inhalt in `js/crew-ui.js`): Knopf oben rechts (beim
-  Fahren **unten rechts als «Funkgerät»** (Plan des Besitzers, kein Handy-Nachbau):
-  zu = Lasche «LODGE» + Player (Equalizer-Feld in Schneeweiss, Titel, Künstler, Fortschritt,
-  Play/Weiter); auf = wächst nach oben (Crew/Chat/Activity/Board), Player bleibt unten.
-  Im **Home gleiches Gerät unten links** über «Privacy · How to play» (Klasse `is-device`).
-  CSS in `css/hudx.css`, Klasse `is-open` am `lodge-wrap`. Handy: Lasche oben rechts; Pause oben links), Tabs Crew · Chat · Activity · Board.
-  Beim Fahren kein Crew-Board/Chat-Feld rechts, T öffnet den Chat.
-  Popups schliessen sich gegenseitig (Event `steezers:popup`).
+- **Lodge** (Neudesign des Besitzers, `js/lodge.js`, `js/music-ui.js`, `css/lodge.css`, Crew-Inhalt aus
+  `js/crew-ui.js`): **überall dasselbe Gerät** – unten die Player-Leiste (Cover mit Equalizer, Titel, Künstler,
+  Fortschritt, Play/Weiter; Home unten links über «Privacy · How to play», Fahren/Pause unten rechts, Handy
+  beim Fahren oben rechts). Klick auf die Leiste öffnet darüber das Panel: **allein** = grosser Musik-Player
+  (Cover, Spulen, Zurück/Play/Weiter, Lautstärke, Songliste); **Crew** = Reiter Music · Chat · Crew (Chat zeigt
+  auch die Activity-Meldungen); **Multiplayer** (öffentlicher Park) = Music · Chat · Players. Öffentlicher Chat
+  läuft über den Multiplayer-Server (`worker.mjs`: `chat` für Park-Fahrer, 1/s) – Worker muss neu deployt werden.
+  Ungelesene Nachrichten als rote Zahl an der Leiste. T beim Fahren öffnet den Chat. Popups schliessen sich
+  gegenseitig (Event `steezers:popup`).
 - Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemalt: Bergsee mit Hütte, Mond,
   verschneite Tannen – Bild des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.

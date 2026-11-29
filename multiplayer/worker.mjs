@@ -160,6 +160,14 @@ export class RideRoom extends DurableObject {
       } }, socket, peer.meta.park);
       return;
     }
+    // öffentlicher Park: Chat an alle im selben Park (Lodge → Chat), höchstens 1 Nachricht pro Sekunde
+    if (peer.park && event === 'chat') {
+      if (typeof payload.text !== 'string' || !payload.text.trim() || now - (peer.chatAt || 0) < 900) return;
+      peer.chatAt = now;
+      socket.serializeAttachment(peer);
+      this.roomMessage({ event, payload: { mid: String(payload.mid || '').slice(0, 40), id: peer.id, name: peer.meta.name, kind: 'chat', text: payload.text.slice(0, 140), by: peer.id } }, socket, peer.park);
+      return;
+    }
     if (peer.park || !crewEvents.has(event) || (hostEvents.has(event) && !peer.meta.host)) return;
     if (event === 'kick' && uuid.test(payload.id) && payload.id !== peer.id) {
       const target = this.ctx.getWebSockets().find((other) => other.deserializeAttachment().id === payload.id);

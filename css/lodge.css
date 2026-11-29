@@ -1,0 +1,294 @@
+/* ==========================================================================
+   lodge.css – Lodge (Neudesign des Besitzers, js/lodge.js + js/music-ui.js)
+   Überall dasselbe Gerät: unten die Player-Leiste, darüber das Panel.
+   Home unten links, beim Fahren / in der Pause unten rechts.
+   Allein: grosser Musik-Player. Crew: Music · Chat · Crew. Multiplayer:
+   Music · Chat · Players. Grössen mit var(--u), kein backdrop-filter (Leistung).
+   Wird nach allen anderen CSS-Dateien geladen.
+   ========================================================================== */
+
+#ui .lx-wrap {
+  --lx-bg: #0d1017;
+  --lx-bg2: #151a24;
+  --lx-line: rgba(255, 255, 255, 0.1);
+  --lx-dim: rgba(255, 255, 255, 0.6);
+  position: fixed;
+  right: calc(36 * var(--u));
+  bottom: calc(36 * var(--u));
+  z-index: 30;
+  width: calc(336 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(10 * var(--u));
+  font-family: Inter, system-ui, sans-serif;
+  color: #f7f8fa;
+  pointer-events: auto;   /* #ui lässt beim Fahren Klicks durch – die Lodge nicht */
+}
+#ui .lx-wrap[hidden] { display: none; }
+/* Home: unten links über «Privacy · How to play» */
+#ui .lx-wrap.in-home { left: var(--gutter); right: auto; bottom: calc(52 * var(--u)); z-index: 6; }
+/* Fahren / Pause: über dem HUD und dem Pausenmenü (sonst nicht anklickbar) */
+#ui .lx-wrap.in-game { z-index: 80; }
+
+/* --------------------------------------------------------------------------
+   Player-Leiste
+   -------------------------------------------------------------------------- */
+#ui .lx-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(10 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u));
+  border-radius: var(--radius-panel, 12px);
+  background: linear-gradient(180deg, #161b26, #0c0f15);
+  border: 1px solid var(--lx-line);
+  box-shadow: 0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  transition: border-color 0.15s, transform 0.15s;
+}
+#ui .lx-bar:hover, #ui .lx-bar:focus-visible { border-color: rgba(255, 255, 255, 0.28); outline: none; }
+#ui .lx-wrap.is-open .lx-bar { border-color: rgba(255, 255, 255, 0.32); }
+#ui .lx-bar__cov {
+  flex: none;
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  border-radius: var(--radius-control, 8px);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 120% at 20% 10%, #ffffff 0%, #dfe6f2 45%, #9fb2cf 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+#ui .lx-bar__cov .np__eq { height: calc(20 * var(--u)); gap: calc(3 * var(--u)); }
+#ui .lx-bar__cov .np__eq i { width: calc(4 * var(--u)); background: #0b0d12; }
+#ui .lx-bar.is-off .lx-bar__cov { background: #262c38; box-shadow: inset 0 0 0 1px var(--lx-line); }
+#ui .lx-bar.is-off .lx-bar__cov .np__eq i { background: rgba(255, 255, 255, 0.45); animation: none; }
+#ui .lx-bar__meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+#ui .lx-bar__title {
+  font-family: var(--m-head, 'Permanent Marker', cursive);
+  font-weight: 400;
+  font-size: calc(16 * var(--u));
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui .lx-bar__sub { display: flex; align-items: center; gap: calc(6 * var(--u)); min-width: 0; font-size: calc(11.5 * var(--u)); color: var(--lx-dim); }
+#ui .lx-bar__artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .lx-bar__status:empty { display: none; }
+#ui .lx-bar__status { color: #f7f8fa; font-weight: 600; }
+#ui .lx-bar__dots { display: inline-flex; gap: calc(3 * var(--u)); }
+#ui .lx-bar__dots[hidden] { display: none; }
+#ui .lx-bar__dots i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); border-radius: 50%; background: var(--c, #8a93a8); box-shadow: 0 0 0 1.5px var(--lx-bg); }
+/* Fortschritt ganz unten an der Leiste */
+#ui .lx-bar__prog { position: absolute; left: 0; right: 0; bottom: 0; height: calc(3 * var(--u)); background: rgba(255, 255, 255, 0.08); }
+#ui .lx-bar__prog i { display: block; height: 100%; background: #f7f8fa; transform-origin: left; transform: scaleX(0); }
+#ui .lx-bar__n {
+  position: absolute;
+  top: calc(6 * var(--u));
+  left: calc(44 * var(--u));
+  min-width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+  padding: 0 calc(5 * var(--u));
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: calc(11 * var(--u));
+  font-weight: 700;
+  line-height: calc(18 * var(--u));
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--lx-bg);
+}
+#ui .lx-bar__n[hidden] { display: none; }
+#ui .lx-bar__btn {
+  flex: none;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--lx-line);
+  border-radius: 50%;
+  background: transparent;
+  color: #f7f8fa;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+#ui .lx-bar__btn svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); fill: currentColor; }
+#ui .lx-bar__btn:hover { border-color: rgba(255, 255, 255, 0.4); }
+#ui .lx-bar__btn:active { transform: scale(0.94); }
+#ui .lx-bar__play { background: #f7f8fa; color: #0b0d12; border-color: #f7f8fa; }
+#ui .lx-bar__play:hover { background: #fff; }
+
+/* --------------------------------------------------------------------------
+   Panel (über der Leiste)
+   -------------------------------------------------------------------------- */
+#ui .lx-panel {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  max-height: min(calc(560 * var(--u)), calc(100dvh - 180 * var(--u)));
+  border-radius: var(--radius-panel, 12px);
+  background: var(--lx-bg);
+  border: 1px solid var(--lx-line);
+  box-shadow: 0 calc(18 * var(--u)) calc(48 * var(--u)) rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+#ui .lx-panel[hidden] { display: none; }
+#ui .lx-panel.is-in { animation: lxIn 0.18s ease-out; }
+@keyframes lxIn { from { opacity: 0; transform: translateY(calc(10 * var(--u))); } to { opacity: 1; transform: none; } }
+
+/* Reiter oben (Crew / Multiplayer) */
+#ui .lx-tabs {
+  display: flex;
+  gap: calc(4 * var(--u));
+  padding: calc(6 * var(--u));
+  background: var(--lx-bg2);
+  border-bottom: 1px solid var(--lx-line);
+}
+#ui .lx-tabs[hidden] { display: none; }
+#ui .lx-tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  height: calc(36 * var(--u));
+  border: 0;
+  border-radius: var(--radius-control, 8px);
+  background: transparent;
+  color: var(--lx-dim);
+  font-family: var(--m-head, 'Permanent Marker', cursive);
+  font-size: calc(14 * var(--u));
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+#ui .lx-tab svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#ui .lx-tab:hover { color: #f7f8fa; background: rgba(255, 255, 255, 0.05); }
+#ui .lx-tab.is-on { background: #f7f8fa; color: #0b0d12; }
+#ui .lx-tab__dot { position: absolute; top: calc(6 * var(--u)); right: calc(10 * var(--u)); width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: #e5484d; }
+#ui .lx-tab__dot[hidden] { display: none; }
+
+#ui .lx-pane { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#ui .lx-pane[hidden] { display: none; }
+
+/* --------------------------------------------------------------------------
+   Grosser Musik-Player
+   -------------------------------------------------------------------------- */
+#ui .lx-music { padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)); display: flex; flex-direction: column; }
+/* im scrollenden Panel nichts zusammendrücken (sonst verschwinden Cover und Balken) */
+#ui .lx-music > * { flex-shrink: 0; }
+#ui .lxm__art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-control, 8px);
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(90% 120% at 15% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(223, 232, 245, 0.9) 35%, rgba(120, 146, 190, 0.85) 75%, #2b3a57 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+}
+#ui .lxm__art .np__eq { height: calc(64 * var(--u)); gap: calc(7 * var(--u)); }
+#ui .lxm__art .np__eq i { width: calc(11 * var(--u)); border-radius: calc(3 * var(--u)); background: #0b0d12; }
+#ui .lxm__art .np__eq i:nth-child(4) { animation-delay: -.45s; animation-duration: .8s; }
+#ui .lxm__art .np__eq i:nth-child(5) { animation-delay: -.15s; animation-duration: 1s; }
+#ui .lxm__no {
+  position: absolute;
+  left: calc(12 * var(--u));
+  bottom: calc(8 * var(--u));
+  font-family: var(--m-head, 'Permanent Marker', cursive);
+  font-size: calc(26 * var(--u));
+  color: rgba(11, 13, 18, 0.55);
+}
+#ui .lx-music.is-off .lxm__art { background: linear-gradient(160deg, #2a303d, #161a23); }
+#ui .lx-music.is-off .lxm__art .np__eq i { background: rgba(255, 255, 255, 0.4); animation: none; }
+#ui .lx-music.is-off .lxm__no { color: rgba(255, 255, 255, 0.35); }
+#ui .lxm__now { display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin: calc(14 * var(--u)) 0 calc(10 * var(--u)); }
+#ui .lxm__label { font-size: calc(10.5 * var(--u)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lx-dim); font-weight: 600; }
+#ui .lxm__title { font-family: var(--m-head, 'Permanent Marker', cursive); font-weight: 400; font-size: calc(24 * var(--u)); line-height: 1.1; }
+#ui .lxm__artist { font-size: calc(13 * var(--u)); color: var(--lx-dim); }
+#ui .lxm__seek { position: relative; height: calc(6 * var(--u)); border-radius: 999px; background: rgba(255, 255, 255, 0.12); cursor: pointer; touch-action: none; }
+#ui .lxm__seek::before { content: ''; position: absolute; inset: calc(-8 * var(--u)) 0; }
+#ui .lxm__seek i { display: block; height: 100%; border-radius: inherit; background: #f7f8fa; transform-origin: left; transform: scaleX(0); }
+#ui .lxm__seek:focus-visible { outline: 2px solid #f7f8fa; outline-offset: 3px; }
+#ui .lxm__time { display: flex; justify-content: space-between; margin-top: calc(6 * var(--u)); font-size: calc(11 * var(--u)); color: var(--lx-dim); font-variant-numeric: tabular-nums; }
+#ui .lxm__ctrl { display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u)); margin: calc(8 * var(--u)) 0 calc(12 * var(--u)); }
+#ui .lxm__btn {
+  display: grid;
+  place-items: center;
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  padding: 0;
+  border: 1px solid var(--lx-line);
+  border-radius: 50%;
+  background: transparent;
+  color: #f7f8fa;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s, background 0.15s;
+}
+#ui .lxm__btn svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); fill: currentColor; }
+#ui .lxm__btn:hover { border-color: rgba(255, 255, 255, 0.45); }
+#ui .lxm__btn:active { transform: scale(0.94); }
+#ui .lxm__play { width: calc(60 * var(--u)); height: calc(60 * var(--u)); background: #f7f8fa; color: #0b0d12; border-color: #f7f8fa; }
+#ui .lxm__play svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+#ui .lxm__play:hover { background: #fff; }
+#ui .lxm__vol { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: 0 calc(4 * var(--u)); color: var(--lx-dim); }
+#ui .lxm__vol svg { flex: none; width: calc(18 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#ui .lxm__vol svg .f { fill: currentColor; stroke: none; }
+#ui .lxm__vol input { flex: 1; accent-color: #f7f8fa; height: calc(18 * var(--u)); }
+#ui .lxm__h { margin: calc(16 * var(--u)) 0 calc(6 * var(--u)); font-size: calc(10.5 * var(--u)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lx-dim); font-weight: 600; }
+#ui .lxm__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+#ui .lxm__track {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+  border: 0;
+  border-radius: var(--radius-control, 8px);
+  background: transparent;
+  color: #f7f8fa;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+#ui .lxm__track:hover { background: rgba(255, 255, 255, 0.06); }
+#ui .lxm__track.is-on { background: rgba(255, 255, 255, 0.1); }
+#ui .lxm__tn { width: calc(20 * var(--u)); font-size: calc(11 * var(--u)); color: var(--lx-dim); font-variant-numeric: tabular-nums; }
+#ui .lxm__tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#ui .lxm__tt b { font-size: calc(13 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .lxm__tt span { font-size: calc(11 * var(--u)); color: var(--lx-dim); }
+#ui .lxm__track .np__eq { display: none; height: calc(14 * var(--u)); gap: calc(2 * var(--u)); }
+#ui .lxm__track .np__eq i { width: calc(3 * var(--u)); background: #f7f8fa; }
+#ui .lxm__track .np__eq i:nth-child(n+4) { display: none; }
+#ui .lxm__track.is-playing .np__eq { display: inline-flex; }
+
+/* --------------------------------------------------------------------------
+   Crew / Chat / Players (Inhalt aus crew-ui.js, eigene Reiter von crew-ui aus)
+   -------------------------------------------------------------------------- */
+#ui .lx-crew .crewbar { display: flex; flex-direction: column; height: 100%; background: none; border: 0; box-shadow: none; padding: 0; }
+#ui .lx-crew .crewbar .lg-tabs { display: none !important; }
+#ui .lx-crew .crewbar__body, #ui .lx-players, #ui .lx-chat { padding: calc(12 * var(--u)) calc(14 * var(--u)); }
+#ui .lx-chat { display: flex; flex-direction: column; gap: calc(10 * var(--u)); }
+#ui .lx-chat .lx-chat__list { flex: 1; min-height: calc(180 * var(--u)); }
+#ui .lx-panel .lg-msg.is-feed { opacity: 0.7; font-style: italic; }
+
+/* --------------------------------------------------------------------------
+   Handy quer / schmal: beim Fahren sind unten rechts die Touch-Knöpfe →
+   Leiste oben rechts, Panel klappt darunter auf
+   -------------------------------------------------------------------------- */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .lx-wrap { width: min(300px, calc(100vw - 24px)); right: calc(12px + var(--sa-r, 0px)); bottom: 12px; }
+  #ui .lx-wrap.in-game { top: 8px; bottom: auto; }
+  #ui .lx-wrap.in-game .lx-panel { order: 1; max-height: calc(100dvh - 90px); }
+  #ui .lx-wrap.in-home { left: calc(12px + var(--sa-l, 0px)); bottom: 40px; }
+  #ui .lx-bar { padding: 7px 8px 9px; gap: 9px; }
+  #ui .lx-bar__cov { width: 34px; height: 34px; }
+  #ui .lxm__art { aspect-ratio: 16 / 7; }
+  body:has(.lx-wrap.in-game:not([hidden])) #hud .hx-tools { right: calc(var(--gutter) + 310px); }
+}
