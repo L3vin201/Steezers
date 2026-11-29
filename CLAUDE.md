@@ -214,6 +214,14 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Vorwärmen (`warmPark` in main.js) zeichnet alles einmal: auch Partikel/Sprites, alle LOD-Stufen und den
   Schatten-Durchgang – sonst lädt/übersetzt die Grafikkarte erst beim ersten Auftauchen (Ruckler).
   Gemessen beim Besitzer (Laptop, 60-Hz-Bildschirm): GPU ~9 ms, 58 FPS = Bildschirm-Grenze.
+  **Dynamische Auflösung** (`js/dynres.js`, Ziel konstant 60 FPS): misst Bildzeit + GPU-Zeit (Timer-Query, nur EINE
+  gleichzeitig – perfhud liest sie von dort), unter 60 FPS mit bremsender GPU wird die Szene intern in 10-%-Schritten
+  kleiner gerechnet (bis 60 %, `post.setScale` – nur die Zwischenbilder, Canvas bleibt → kein schwarzes Aufblitzen),
+  mit Luft wieder hoch. Nur beim Fahren. F3 zeigt «render scale».
+  Weitere Regeln: Statische Park-Äste werden nach dem Bauen eingefroren (`matrixWorldAutoUpdate = false`, park.js –
+  Lift, Dorf, Lampenlicht ausgenommen). Viele gleiche Dinge nie als einzelne Sprites/Meshes: Berg-Nebel = 1 Mesh pro
+  Schicht, Flutlicht-Leuchten = 1 Points, Kicker-Fähnchen gemerged. Polarlichter: Rauschen nur wo das Band sichtbar
+  ist (`fbm3`). Uhren im Home ruhen beim Fahren (body-Klasse `is-ingame`).
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).

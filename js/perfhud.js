@@ -8,7 +8,7 @@
 //   B = automatischer Test: jeden Teil kurz aus, GPU- und Bildzeit messen (Tabelle)
 // ==========================================================================
 
-export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }) {
+export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, gpu = null, dyn = null }) {
   const el = document.createElement('div');
   el.className = 'perfhud';
   el.hidden = true;
@@ -16,7 +16,8 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }
 
   const off = { sky: false, shadows: false, snow: false, inst: false, post: false, half: false, terrain: false };
   const gl = renderer.getContext();
-  const ext = gl.getExtension && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  // GPU-Zeit misst dynres.js (nur eine Messung gleichzeitig erlaubt); sonst selbst
+  const ext = gpu ? null : gl.getExtension && gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const queries = [];
   let gpuMs = 0;
   let gpuNew = null;
@@ -122,7 +123,7 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }
           }
         }
       }
-      if (bench && !bench.done) benchFrame(realDt, gpuNew);
+      if (bench && !bench.done) benchFrame(realDt, gpu ? gpu() : gpuNew);
       gpuNew = null;
       const ms = realDt * 1000;
       acc.frames++;
@@ -150,7 +151,8 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution }
           `<b>${shown.fps.toFixed(0)} FPS</b>  ${shown.ms.toFixed(1)} ms`,
           `slowest 5%: ${shown.low5.toFixed(1)} ms · worst ${shown.worst.toFixed(0)} ms`,
           `logic ${shown.logic.toFixed(2)} ms · draw (CPU) ${shown.render.toFixed(2)} ms`,
-          ext ? `GPU ${gpuMs.toFixed(2)} ms` : 'GPU time: not available',
+          gpu ? (gpu() != null ? `GPU ${gpu().toFixed(2)} ms` : 'GPU time: not available') : ext ? `GPU ${gpuMs.toFixed(2)} ms` : 'GPU time: not available',
+          dyn ? `render scale ${Math.round(dyn.scale * 100)} %` : '',
           `${info.calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris`,
           `${sz.width}×${sz.height} @ ${renderer.getPixelRatio().toFixed(2)}`,
           `off: 1 ${flag('sky', 'sky')} · 2 ${flag('shadows', 'shadows')} · 3 ${flag('snow', 'snow')}`,

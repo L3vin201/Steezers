@@ -29,6 +29,8 @@ export function initHomeCards() {
   if (!week) return;
 
   const tick = () => {
+    // beim Fahren unsichtbar: nicht rechnen (lief jede Sekunde mitten in der Fahrt)
+    if (document.body.classList.contains('is-ingame') || document.hidden) return;
     week.textContent = fmtLeft(weeklyResetIn());
     if (shopLeft) shopLeft.textContent = shopResetIn();
   };

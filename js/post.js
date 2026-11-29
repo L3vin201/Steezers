@@ -134,6 +134,8 @@ export function createPost(renderer, scene, camera) {
   const grade = { uniforms: output.uniforms };
 
   let on = true;
+  let scale = 1;
+  let size0 = null;
   return {
     /** Grafikstufe: 'low' | 'mid' | 'high' */
     setQuality(level) {
@@ -156,9 +158,23 @@ export function createPost(renderer, scene, camera) {
       u.vignette.value = L.vignette;
     },
     setSize(w, h, pixelRatio) {
-      composer.setPixelRatio(pixelRatio);
+      size0 = [w, h, pixelRatio];
+      composer.setPixelRatio(pixelRatio * scale);
       composer.setSize(w, h);
     },
+    /**
+     * Interne Auflösung der Szene (0.5..1, dynamische Auflösung für konstant 60 FPS).
+     * Nur die Zwischenbilder werden kleiner, der Canvas bleibt gleich gross –
+     * darum kein schwarzes Aufblitzen wie beim alten Umschalten der Canvas-Grösse.
+     */
+    setScale(k) {
+      k = Math.max(0.5, Math.min(1, k));
+      if (Math.abs(k - scale) < 0.01) return;
+      scale = k;
+      if (size0) { composer.setPixelRatio(size0[2] * scale); composer.setSize(size0[0], size0[1]); }
+    },
+    get scale() { return scale; },
+    get active() { return on && !this.forceOff; },
     forceOff: false,   // Leistungs-Anzeige (F3): Bildeffekte zum Vergleich aus
     render(dt) {
       if (on && !this.forceOff) composer.render(dt);
