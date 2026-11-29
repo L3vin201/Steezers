@@ -166,6 +166,40 @@ export function buildLiftLine(def, { heightAt, mats }) {
     yaw,
     group,
   };
+  // Schnittstelle wie beim Band-Lift (game.js: frameAt, setRide, makeChair …)
+  const sideV = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const dirV = new THREE.Vector3().subVectors(top, base).setY(0).normalize();
+  data.type = 'chair';
+  data.mountain = true;
+  data.rideLength = len;
+  data.rideTime = Math.min(36, Math.max(16, len / 5.2));
+  data.zone = data.base;
+  data.zoneRadius = 10;
+  data.makeChair = () => {
+    const m = new THREE.Mesh(chairGeo, seatMat);
+    m.castShadow = true;
+    return m;
+  };
+  data.frameAt = (u) => {
+    const t = Math.min(1, Math.max(0, u));
+    return {
+      pos: pointOn(def.base, def.top, t, heightAt, lift),
+      yaw,
+      dir: dirV,
+      outward: sideV,
+    };
+  };
+  data.setRide = () => {};
+  data.near = (x, d, r) => {
+    const px = x; const pd = d;
+    const ax = def.base.x; const ad = def.base.d;
+    const bx = def.top.x; const bd = def.top.d;
+    const vx = bx - ax; const vd = bd - ad;
+    const t = Math.min(1, Math.max(0, ((px - ax) * vx + (pd - ad) * vd) / (vx * vx + vd * vd)));
+    return Math.hypot(px - (ax + vx * t), pd - (ad + vd * t)) < r + 3;
+  };
+  // Ausstieg: zwei Meter talwärts neben der Bergstation
+  data.exit = data.top.clone().addScaledVector(dirV, -6);
   return data;
 }
 
