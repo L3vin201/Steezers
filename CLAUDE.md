@@ -387,3 +387,14 @@ im Skidorf.
 - Rückmeldung über das kleine Toast unten (`#toast`, `.toast` in `css/hudx.css`).
 - Noch offen: Rangliste-Ersatz weggelassen (Entscheid), Multiplayer-Räume ohne eigene
   Seite (nur Popup nach «Drop in» im Modus Multiplayer).
+
+### Lifte (Etappe 4, Stand)
+
+- Zwei Lifte als **Daten** in `js/world/mountain.js` (`LIFTS`: base/top als (x, d),
+  Stützenzahl, Seilhöhe). Gebaut in `js/world/liftline.js` (`buildLiftLine`):
+  Stationen mit Dach, 10 Stützen mit Traverse, zwei Seile, Sessel als ein
+  InstancedMesh. Keine Objekte pro Bild, alles statisch.
+- `park.lifts` hält die Liste (Basis, Berg, Länge, yaw) für den nächsten Schritt:
+  Einsteigen/Talstation, Fahren (Sessel sichtbar), Aussteigen oben.
+- **Noch offen:** Fahren, Pisten mit kleinen Kickern/Rails, Freeride daneben,
+  Tiefschnee-Gefühl abseits der Piste (einsinken, keine Rillen), Karte/Teleport.

@@ -3281,13 +3281,16 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
     const decorFn = (LINE.terrain && LINE.terrain.decor) || LINE.decorFn;
     let decorLampSpots = null;
+    let decorLifts = null;
     if (decorFn) {
       const dg = decorFn({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
       if (dg.userData.lampSpots) decorLampSpots = dg.userData.lampSpots;      // Dorf-Laternen: Lichtpflocken
       if (dg.userData.setNight) decorNight = dg.userData.setNight;            // Dorf: Fenster/Laternen in der Nacht
+      if (dg.userData.lifts) decorLifts = dg.userData.lifts;                  // Lifte des offenen Berges (Fahren kommt später)
     }
+    park.lifts = decorLifts;   // null bei Bändern, Liste beim offenen Berg
     // Bodenabfrage schnell: senkrechte Strahlen nur gegen die Dreiecke darunter (js/fastray.js)
     for (const c of colliders) accelerateCollider(c);
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen

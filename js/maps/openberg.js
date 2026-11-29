@@ -11,7 +11,8 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { mountainHeight, AREA } from '../world/mountain.js';
+import { mountainHeight, AREA, LIFTS } from '../world/mountain.js';
+import { buildMountainLifts } from '../world/liftline.js';
 import { buildAreaTerrain } from '../world/terrainfield.js';
 import { buildSkiVillage, villageCollide } from '../world/skivillage.js';
 import { buildForest } from '../world/forest.js';
@@ -54,8 +55,12 @@ export const openberg = {
       const village = buildSkiVillage(ctx);
       g.add(village);
       g.add(buildForest(ctx));
+      // Zwei Lifte vom Dorf zur Mittelstation (Stationen, Stützen, Seile, Sessel)
+      const lifts = buildMountainLifts(ctx, LIFTS);
+      g.add(lifts);
       g.userData.setNight = village.userData.setNight;
       g.userData.lampSpots = village.userData.lampSpots;
+      g.userData.lifts = lifts.userData.lifts;
       return g;
     },
   }),

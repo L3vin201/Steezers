@@ -96,12 +96,12 @@ export const AREAS = [
   { id: 'summit', name: 'Summit', from: 1300, to: 1800, x0: -900, x1: 900, open: false },
 ];
 
-// Lifte: unten/oben als Weltpunkte (x, d). Gebaut werden sie in Etappe 4 –
-// die Daten stehen schon, damit Gebiete und Karte darauf zugreifen können.
+// Lifte: Talstation unten (base) und Bergstation oben (top) als Weltpunkte
+// (x, d). Zwei Lifte vom Dorf zur Mittelstation (Entscheid des Besitzers);
+// weitere Lifte ab der Mittelstation kommen später als Daten dazu.
 export const LIFTS = [
-  { id: 'L1', name: 'Village Chair', type: 'chair', bottom: { x: -150, d: 120 }, top: { x: -320, d: 620 }, open: true },
-  { id: 'L2', name: 'Plaza Gondola', type: 'gondola', bottom: { x: 120, d: 60 }, top: { x: 240, d: 700 }, open: true },
-  { id: 'L3', name: 'North Chair', type: 'chair', bottom: { x: 260, d: 150 }, top: { x: 60, d: 560 }, open: true },
+  { id: 'L1', name: 'Village Chair', type: 'chair', base: { x: -120, d: 170 }, top: { x: -300, d: 640 }, towers: 10, clearance: 9.5 },
+  { id: 'L2', name: 'Plaza Chair', type: 'chair', base: { x: 130, d: 120 }, top: { x: 300, d: 620 }, towers: 10, clearance: 9.5 },
 ];
 
 /** Gelände-Ausschnitt, der gezeichnet wird (Welt: x, z = -d) */
