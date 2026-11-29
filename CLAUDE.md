@@ -317,3 +317,55 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 
 - **Grosses Physik-Update.** Vor dem Umsetzen mit dem Besitzer planen, was genau
   (Fahrgefühl, Tempo, Kurven, Sprünge, Landungen, Rails …), dann mit dem Test-Fahrer prüfen.
+
+## Open World (offener Berg)
+
+**Ziel:** STEEZERS wird ein offener Berg statt einzelner Bänder. Neue Map `openberg`
+(`js/maps/openberg.js`, `testOnly: true`), die alte `sunsethills` bleibt unverändert und
+läuft normal weiter (auf `main` ist nur sie zu sehen).
+
+**Entscheide (mit dem Besitzer abgestimmt bzw. festgelegt):**
+- Koordinaten bleiben: `d = -pos.z`, der Berg wächst mit steigendem `d`, Gipfel bei
+  `d ≈ 1860`, Dorf bei `d ∈ [-60, 210]`, Start bei `d = 60` (heading 0 = bergwärts).
+- Die Höhe ist ein **analytisches Feld** (`mountainHeight(x, d)` in `js/world/mountain.js`);
+  Physik (`heightAt`) und Zeichnen fragen dieselbe Funktion. Kacheln sind nur zum Zeichnen da.
+- Gelände zeichnen wandert in die Map: `terrain().build({ mats })`; `park.js` bleibt generisch.
+  Dorf und Wald entstehen in `terrain().decor(ctx)`; Dorf-Kollision über `openberg.collide`.
+- Höhenfeld mit Fritsch-Carlson-Profil (keine Überschwinger), Rinnen/Kuppen (`KNOLLS`),
+  flacher Dorf-Teller unten, Gipfelplateau oben.
+- LOD: Kacheln 240 m, 3 Stufen (4/8/16 m Maschenweite) je nach Entfernung, Ferne ab 4200 m
+  als grobe Silhouette (80-m-Raster). Weit weg = billig, nah = fein.
+- Tageszeit: ein Spieltag = 24 echte Minuten, `spielStunde = (Date.now()/60000) % 24`
+  (`js/daylight.js`) – für alle Spieler gleich, ohne Server. Stützpunkte
+  Nacht/Morgen/Tag/Abendsonne/Nacht, weich interpoliert; nur Werte werden gesetzt, keine
+  Shader neu übersetzt. Himmel-Umgebungslicht wird pro Stimmung **einmal** gerechnet und
+  gecacht (`envCache` in `js/main.js`).
+- Lifte und Gebiete sind **Daten** (`AREAS`, `LIFTS` in `js/world/mountain.js`), gebaut werden
+  sie erst in Etappe 4 – die Lage der Lifte wird vorher mit dem Besitzer festgelegt.
+
+**Dateien:**
+- `js/world/mountain.js` – Höhenfeld, Bergprofil, `AREAS`, `LIFTS`, `AREA`, `slopeAt`
+- `js/world/terrainfield.js` – Kacheln + LOD, Ferne-Streifen, Vertexfarben (Pisten/Steine)
+- `js/world/skivillage.js` – 18 Häuser, Lodge, Laternen, Lichterketten, Leute, Tanne, Schild, `villageCollide`, `setNight`
+- `js/world/forest.js` – Wald als Instanzen in Abschnitten (Modellbäume + billige Kegel)
+- `js/daylight.js` – Spieluhr und Stimmungen
+- `js/maps/openberg.js` – Map-Definition (`area`, `start: 60`, `finish: 1e9`, `bounds`)
+
+**Wichtig beim Weiterbauen:**
+- `heightAt(x, d)` will `d`; Dorf/Wald rechnen mit Welt-`z` → immer `-z` übergeben
+  (`H = (x, z) => height(x, -z)`). Genau hier lag ein Spiegelungsfehler (Berg hinter dem Dorf).
+- `mats.snow` braucht die Attribute `pisteMask`, `pisteU`, `color`, `normal`, `uv`.
+- Lampen-Lichtpflocken (`lampSpots`) sind **`THREE.Vector3`** – nackte Zahlen machen die
+  Lichtstärke `NaN` und die ganze Szene wird schwarz (im Dorf behoben, `park.js` hat jetzt
+  ein Sicherheitsnetz).
+- Messwerte offene Welt (F3): 82 Draws/157k Dreiecke in der Mitte, 28/88k hoch oben,
+  132/222k im Dorf bei Nacht – deutlich unter der alten Map (~470k).
+- Dev-Test: `?line=openberg&ride=1` (startet direkt im Dorf), Spieluhr im Test per
+  `addInitScript` verschieben (24-Minuten-Tag).
+
+**Offene Fragen an den Besitzer (nicht selbst entscheiden):**
+1. Was liegt zwischen den ersten Liften: Piste, Park (Kicker/Rails), Freeride, Wald?
+2. Wird Aurora Hills ein Gebiet auf dem Berg oder bleibt sie eine eigene Map?
+3. Wie sollen Rangliste, Bestwerte, Replays und Ghost im offenen Berg funktionieren
+   (pro Abfahrt, pro Park, Aufgaben)?
+4. Wo genau starten die ersten 2–3 Lifte und wo enden sie (Mittelstation)?

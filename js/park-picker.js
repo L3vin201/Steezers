@@ -5,6 +5,7 @@ import { audio } from './audio.js';
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
   sunsethills: { x: 34, y: 40 },
+  openberg: { x: 63, y: 36 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */

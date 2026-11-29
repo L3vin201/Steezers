@@ -3489,7 +3489,7 @@ export class Player {
     else this._updateCrash(dt);
 
     this.maxD = Math.max(this.maxD, this.d);
-    if (!this.finished && this.d > LINE.finish + 3) {
+    if (!this.finished && LINE.finish < 1e8 && this.d > LINE.finish + 3) {
       this.finished = true;
       this.events.push({ type: 'finish' });
     }
@@ -5034,6 +5034,14 @@ export class Player {
       this.pos.x = cx + Math.sign(u) * m;
       // nur den Anteil nach aussen wegnehmen, Tempo entlang der Piste bleibt
       if (Math.sign(this.vel.x) === Math.sign(u)) this.vel.x = 0;
+    }
+    // Offener Berg: Rand der Fläche (dahinter steigen die Bergketten an)
+    const B = this.park.bounds;
+    if (B) {
+      if (this.pos.x < B.x0) { this.pos.x = B.x0; if (this.vel.x < 0) this.vel.x = 0; }
+      else if (this.pos.x > B.x1) { this.pos.x = B.x1; if (this.vel.x > 0) this.vel.x = 0; }
+      if (this.pos.z < B.z0) { this.pos.z = B.z0; if (this.vel.z < 0) this.vel.z = 0; }
+      else if (this.pos.z > B.z1) { this.pos.z = B.z1; if (this.vel.z > 0) this.vel.z = 0; }
     }
   }
 

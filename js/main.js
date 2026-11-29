@@ -9,7 +9,8 @@ import { createDynRes } from './dynres.js';
 import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
-import { lineById, loadLineId, MOODS } from './lines.js';
+import { lineById, loadLineId, MOODS, LINES } from './lines.js';
+import { sample as sampleDay, gameHour } from './daylight.js';
 import { registerStoredParks } from './parkbuilder.js';
 
 registerStoredParks();
@@ -492,24 +493,26 @@ async function boot() {
   const envSky = buildSky(SUN_OFFSET);
   envScene.add(envSky);
 
-  // Stimmung der Line: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung
-  function applyMood(mood) {
+  // Stimmung: Himmel, Sonne, Nebel, Umgebungslicht, Belichtung.
+  // Setzt nur Werte (kein neuer Shader, keine neuen Objekte) – so kann die
+  // Tageszeit sie jedes Bild weich überblenden, ohne Ruckler.
+  let envKey = null;
+  const envCache = new Map();   // Umgebungslicht je Stimmung: einmal gerechnet, dann getauscht
+  function applyMoodFast(mood, key) {
     // auch versteckte Stimmungen (z. B. goldenhour) finden: getOwnPropertyNames statt keys
-    post.setMood(Object.getOwnPropertyNames(MOODS).find((k) => MOODS[k] === mood));
-    for (const m of [sky.material, envSky.material]) {
-      const u = m.uniforms;
-      u.top.value.setHex(mood.sky.top);
-      u.mid.value.setHex(mood.sky.mid);
-      u.horizon.value.setHex(mood.sky.horizon);
-      u.bottom.value.setHex(mood.sky.bottom);
-      u.glow.value.setHex(mood.sky.glow);
-      u.stars.value = mood.sky.stars;
-      u.moon.value = mood.sky.moon || 0;
-      u.clouds.value = mood.sky.clouds || 0;
-      u.aurora.value = mood.sky.aurora || 0;
-      u.sunDir.value.set(...mood.sun.dir).normalize();
-    }
-    SUN_OFFSET.set(...mood.sun.dir);
+    const k = key || Object.getOwnPropertyNames(MOODS).find((x) => MOODS[x] === mood) || 'day';
+    const u = sky.material.uniforms;
+    u.top.value.setHex(mood.sky.top);
+    u.mid.value.setHex(mood.sky.mid);
+    u.horizon.value.setHex(mood.sky.horizon);
+    u.bottom.value.setHex(mood.sky.bottom);
+    u.glow.value.setHex(mood.sky.glow);
+    u.stars.value = mood.sky.stars || 0;
+    u.moon.value = mood.sky.moon || 0;
+    u.clouds.value = mood.sky.clouds || 0;
+    u.aurora.value = mood.sky.aurora || 0;
+    u.sunDir.value.set(mood.sun.dir[0], mood.sun.dir[1], mood.sun.dir[2]).normalize();
+    SUN_OFFSET.set(mood.sun.dir[0], mood.sun.dir[1], mood.sun.dir[2]);
     sun.color.setHex(mood.sun.color);
     sun.intensity = mood.sun.intensity;
     hemi.color.setHex(mood.hemi.sky);
@@ -517,16 +520,44 @@ async function boot() {
     hemi.intensity = mood.hemi.intensity;
     scene.background.setHex(mood.fog.color);
     scene.fog.color.setHex(mood.fog.color);
-    scene.fog.near = mood.fog.near;
-    scene.fog.far = mood.fog.far;
+    // offener Berg: viel weitere Sicht, damit Gipfel und Bergketten im Bild sind
+    const fogK = LINE.area ? 2.6 : 1;
+    scene.fog.near = mood.fog.near * fogK;
+    scene.fog.far = mood.fog.far * fogK;
     renderer.toneMappingExposure = mood.exposure;
+    // Grobe Dinge nur beim Stimmungswechsel (nicht jedes Bild): Farbstimmung,
+    // Schneeflocken-Farbe, Umgebungslicht, Blendenfarbe
+    if (k !== envKey) applyMoodFull(mood, k);
+  }
+  function applyMoodFull(mood, k) {
+    envKey = k;
+    post.setMood(k);
     try { snow.setMood(mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
     // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
     document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    if (scene.environment) scene.environment.dispose();
-    scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-    pmrem.dispose();
+    let tex = envCache.get(k);
+    if (!tex) {
+      const u = envSky.material.uniforms;
+      u.top.value.setHex(mood.sky.top);
+      u.mid.value.setHex(mood.sky.mid);
+      u.horizon.value.setHex(mood.sky.horizon);
+      u.bottom.value.setHex(mood.sky.bottom);
+      u.glow.value.setHex(mood.sky.glow);
+      u.stars.value = mood.sky.stars || 0;
+      u.moon.value = mood.sky.moon || 0;
+      u.clouds.value = mood.sky.clouds || 0;
+      u.aurora.value = mood.sky.aurora || 0;
+      u.sunDir.value.set(mood.sun.dir[0], mood.sun.dir[1], mood.sun.dir[2]).normalize();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      tex = pmrem.fromScene(envScene, 0.02).texture;
+      pmrem.dispose();
+      envCache.set(k, tex);
+    }
+    scene.environment = tex;
+  }
+  function applyMood(mood) {
+    envKey = null;
+    applyMoodFast(mood);
   }
   sun.shadow.camera.left = -55;
   sun.shadow.camera.right = 55;
@@ -762,6 +793,12 @@ async function boot() {
     // gebaut und vorgewärmt – das liess schwache Laptops sekundenlang hängen.
     if (menuVillage && mode === 'menu' && !now) return;
     shownDef = def;
+    // offener Berg: viel weitere Sicht (Gipfel und umliegende Ketten im Bild)
+    camera.far = def.area ? 8000 : 2500;
+    camera.updateProjectionMatrix();
+    const skyScale = def.area ? 4 : 1;
+    sky.scale.setScalar(skyScale);
+    envSky.scale.setScalar(skyScale);
     park.load(def);
     menuCam.rebuild(park);
     applyMood(MOODS[def.mood]);
@@ -1058,6 +1095,14 @@ async function boot() {
 
     input.poll(dt);
 
+    // Tageszeit (offener Berg): ein Spieltag = 24 echte Minuten, für alle
+    // Spieler gleich (js/daylight.js). Überblendet nur Werte.
+    if (LINE.dynamicTime) {
+      const day = sampleDay(gameHour());
+      applyMoodFast(day, day.key);
+      park.setNight(day.night);
+    }
+
     let focus;
     let fade;
     if (mode === 'game') {
@@ -1304,6 +1349,15 @@ async function boot() {
     if (mode === 'game' && menu.inGame && !game.paused && party.isCrew) { e.preventDefault(); lodge.openTab('chat'); }
   });
   setMenuLook(true);
+
+  // Test-Zugang zur offenen Welt: ?line=openberg (mit &ride=1 direkt losfahren)
+  const devParams = new URLSearchParams(location.search);
+  const devLine = devParams.get('line');
+  if (devLine && LINES.some((l) => l.id === devLine)) {
+    menu.selectLine(devLine, true);
+    selectLine(devLine, true);
+    if (devParams.has('ride')) menu.startGame();
+  }
 }
 
 // Fehler beim Start: Startbildschirm trotzdem weg, sonst hängt man fest

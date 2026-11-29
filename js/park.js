@@ -125,6 +125,12 @@ function rawCenter(d) {
  * Übergänge über 14 m. Im Zielbereich läuft die Piste gerade aus.
  */
 function computeCenter() {
+  if (LINE.area) {
+    // offene Fläche: keine Pistenmitte, die Achse ist gerade (x = 0).
+    // Kleine Tabelle – das Gelände kommt ganz aus dem Höhenfeld.
+    cxTable = new Float32Array(4);
+    return;
+  }
   if (LINE.tight && LINE.path) {
     const n = Math.ceil(LINE.end + 400 - CX_FROM) + 2;
     cxTable = new Float32Array(n);
@@ -333,6 +339,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
+    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null,
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
@@ -511,6 +518,7 @@ export function heightAt(x, d) {
   const half = halfAt(d);
   const a = Math.max(0, ax - half);
   const base0 = baseHeight(d);
+  if (LINE.area) return LINE.terrain.height(u, d);   // offene Fläche: die Höhe kommt ganz aus dem Höhenfeld
   if (LINE.terrain) return featureHeight(u, d, base0) + LINE.terrain.height(u, d);   // Map mit eigenem Gelände (js/maps/…)
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
@@ -3246,7 +3254,9 @@ function updateLampPools(cam) {
     here += w * Math.exp(-(e.d * e.d) / POOL_R2);
   }
   lampLight.position.set(cam.x, cam.y + 7, cam.z);
-  lampLight.intensity += (Math.min(1, here / strength) * 8 - lampLight.intensity) * 0.05;
+      lampLight.intensity += (Math.min(1, here / strength) * 8 - lampLight.intensity) * 0.05;
+    // Sicherheitsnetz: ein einziger kaputter Wert darf nicht das ganze Licht ausfallen lassen
+    if (!Number.isFinite(lampLight.intensity)) lampLight.intensity = 0;
 }
 
 /**
@@ -3261,6 +3271,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   let city = null;
   let town = null;
   let q = quality;
+  let decorNight = null;   // Dorf der offenen Welt: Fenster/Laternen in der Nacht
   const park = {};
 
   function dispose(obj) {
@@ -3282,8 +3293,13 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     colliders.length = 0;
     rails.length = 0;
 
-    root.add(buildTerrain(mats));
-    if (!LINE.city) root.add(buildMountains());
+    if (LINE.area) {
+      // offene Fläche: die Map zeichnet ihr Gelände selbst (Kacheln mit Detailstufen)
+      root.add(LINE.terrain.build({ mats }));
+    } else {
+      root.add(buildTerrain(mats));
+      if (!LINE.city) root.add(buildMountains());
+    }
 
     for (const f of LINE.features) {
       let built;
@@ -3298,12 +3314,17 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     }
 
 
-    lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
-    root.add(lift.group);
+    if (LINE.area) {
+      // offener Berg: mehrere Lifte kommen aus den Daten (Etappe 4), Dorf aus der Map-Deko
+      lift = null;
+      village = null;
+    } else {
+      lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
+      root.add(lift.group);
+      village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
+      root.add(village.group);
+    }
     park.lift = lift;
-
-    village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
-    root.add(village.group);
     // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
     city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (city) root.add(city.group);
@@ -3313,10 +3334,13 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
     const decorFn = (LINE.terrain && LINE.terrain.decor) || LINE.decorFn;
+    let decorLampSpots = null;
     if (decorFn) {
       const dg = decorFn({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
+      if (dg.userData.lampSpots) decorLampSpots = dg.userData.lampSpots;      // Dorf-Laternen: Lichtpflocken
+      if (dg.userData.setNight) decorNight = dg.userData.setNight;            // Dorf: Fenster/Laternen in der Nacht
     }
     // Bodenabfrage schnell: senkrechte Strahlen nur gegen die Dreiecke darunter (js/fastray.js)
     for (const c of colliders) accelerateCollider(c);
@@ -3324,19 +3348,21 @@ export function buildPark(scene, quality, { defer = false } = {}) {
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
     if (!LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
-    lampSpots = [];
-    if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
+    lampSpots = decorLampSpots ? decorLampSpots.slice() : [];
+    if (!LINE.area && MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
     // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
     if (city) lampSpots = city.spots;
-    lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
+    const lit = !!MOODS[LINE.mood].lamps || !!LINE.dynamicTime;   // Tageszeit: Lampen immer gebaut, nur an/aus
+    lampUniforms.lampOn.value = 0;
     lampLight.intensity = 0;
-    if (MOODS[LINE.mood].lamps) root.add(lampLight);
+    if (lit) root.add(lampLight);
+    setNight(MOODS[LINE.mood].lamps ? 1 : 0);
 
     // Leistung (konstant 60 FPS): Gelände, Berge, Features, Deko, Ziel und Masten
     // bewegen sich nie – Lage einmal rechnen, dann überspringt Three.js diese
     // Äste beim Aktualisieren pro Bild (vorher ~600 Objekte jedes Bild).
     // Lift, Dorf und das Licht über der Kamera bleiben beweglich.
-    const moving = new Set([lift.group, village && village.group, lampLight, city && city.group, town && town.group]);
+    const moving = new Set([lift && lift.group, village && village.group, lampLight, city && city.group, town && town.group]);
     for (const c of root.children) {
       if (moving.has(c)) continue;
       c.updateMatrixWorld(true);
@@ -3352,9 +3378,21 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     q = quality2;
   }
 
+  /**
+   * Nacht-Anteil 0..1 (Tageszeit): Lampen und Dorf-Lichter an/aus.
+   * Setzt nur Werte – kein neuer Shader, kein Ruckeln beim Übergang.
+   */
+  function setNight(k) {
+    const n = clamp(k, 0, 1);
+    park.night = n;
+    lampUniforms.lampOn.value = n;
+    if (decorNight) decorNight(n);
+    if (n < 0.02) lampLight.intensity = 0;
+  }
+
   function update(dt, elapsed, camPos) {
     if (!root) return;
-    lift.update(dt);
+    if (lift) lift.update(dt);
     if (village) village.update(dt);
     if (lampUniforms.lampOn.value) updateLampPools(camPos);
   }
@@ -3372,9 +3410,15 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   // der Park wird erst beim Drop in hinter dem Ladebildschirm gebraucht)
   if (!defer) build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0, town ? town.collide(pos, vel) : 0);
+  const collide = (pos, vel) => Math.max(
+    village ? village.collide(pos, vel) : 0,
+    city ? city.collide(pos, vel) : 0,
+    town ? town.collide(pos, vel) : 0,
+    LINE.collideFn ? LINE.collideFn(pos, vel) : 0,
+  );
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
   Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
-  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
+  Object.defineProperty(park, 'bounds', { get: () => LINE.bounds, enumerable: true });
+  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight });
   return park;
 }
