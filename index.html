@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261129w"></script>
+  <script src="js/domain.js?v=20261129x"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -80,13 +80,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261129w">
-  <link rel="stylesheet" href="css/hud.css?v=20261129w">
-  <link rel="stylesheet" href="css/theme.css?v=20261129w">
-  <link rel="stylesheet" href="css/modern.css?v=20261129w">
-  <link rel="stylesheet" href="css/ui.css?v=20261129w">
-  <link rel="stylesheet" href="css/hudx.css?v=20261129w">
-  <link rel="stylesheet" href="css/lodge.css?v=20261129w">
+  <link rel="stylesheet" href="css/menu.css?v=20261129x">
+  <link rel="stylesheet" href="css/hud.css?v=20261129x">
+  <link rel="stylesheet" href="css/theme.css?v=20261129x">
+  <link rel="stylesheet" href="css/modern.css?v=20261129x">
+  <link rel="stylesheet" href="css/ui.css?v=20261129x">
+  <link rel="stylesheet" href="css/hudx.css?v=20261129x">
+  <link rel="stylesheet" href="css/lodge.css?v=20261129x">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -197,9 +197,7 @@
           <div class="hm-mode hm-crew" id="hm-crew" role="group" aria-label="Crew" hidden>
             <div class="hm-mode__btn hm-mode__btn--crew" aria-pressed="true">
               <img src="assets/menu/multiplayer.webp" alt="" draggable="false">
-              <span class="hm-crew__faces" id="hm-crew-faces"></span>
               <span class="hm-mode__copy"><strong>Crew</strong><small id="hm-crew-sub"></small></span>
-              <button class="menu__item hm-crew__btn" id="hm-crew-btn" data-action="cr-lodge" hidden>Join</button>
             </div>
           </div>
           <button class="menu__item hm-drop" type="button" data-action="drive" aria-haspopup="dialog">
@@ -224,7 +222,7 @@
         </header>
         <div class="pp__stage">
           <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261129w" width="1672" height="941" loading="lazy" alt="">
+            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261129x" width="1672" height="941" loading="lazy" alt="">
             <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
         </div>
@@ -916,6 +914,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261129w"></script>
+  <script type="module" src="js/main.js?v=20261129x"></script>
 </body>
 </html>

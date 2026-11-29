@@ -189,7 +189,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 ## Stand & Erfahrungen (für neue Sitzungen)
 
 - **Home in einer Crew** (Wunsch des Besitzers): statt Solo | Multiplayer nur EINE Moduskarte «Crew» (gleicher
-  Stil, `hm-mode__btn--crew`, Köpfe, «3 riders · …», «Join X» nur wenn jemand in einem anderen Park fährt) –
+  Stil, `hm-mode__btn--crew`, nur «Crew» + «3 riders · …», keine Profilbilder und kein «Join» (Wunsch des Besitzers)) –
   man fährt nur mit der Crew (`home-cards.js` paintCrew).
 - **Crew statt Party:** Freunde lädt man in der Freundesliste mit „+ Crew" ein,
   jeder fährt über Drop in seinen Park selbst, gleicher Park = zusammen.
