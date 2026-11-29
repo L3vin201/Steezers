@@ -8,11 +8,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // Menü-Stand (Wunsch des Besitzers): aufrecht und stark – Beine fast gestreckt
-// (crouch negativ hebt die Grundbeugung des Skischuhs auf), Brust raus, Kopf hoch
+// (crouch negativ hebt die Grundbeugung des Skischuhs auf), Oberkörper wie im Modell
 const STAND_CROUCH = -0.13;
-const STAND_LEAN = -0.06;
-const STAND_HEAD = -0.07;   // Kinn leicht hoch
-const STAND_STANCE = 0.09;
+const STAND_LEAN = 0;
+const STAND_HEAD = 0;       // Kopf gerade (wie im Modell)
+const STAND_STANCE = 0;
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
@@ -92,8 +92,7 @@ export class Avatar {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    // Kamera auf Hüfthöhe, leicht von unten: Fahrer wirkt gross und stark (Wunsch des Besitzers)
-    this.camera.position.set(0, 0.72 * dist / 5.2, dist);
+    this.camera.position.set(0, 1.15 * dist / 5.2, dist);
     // Blick etwas höher: Fahrer steht unten im Bild (Ski nahe am unteren Rand)
     this._look0 = dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98;   // Home (gross): etwas höher im Bild, Ski unten nicht abgeschnitten
     this.camera.lookAt(0, this._look0, 0);
@@ -139,7 +138,7 @@ export class Avatar {
 
   _buildRig(data) {
     if (this.rig) this.scene.remove(this.rig.root);
-    this.rig = buildRider(data, { fullLength: true });
+    this.rig = buildRider(data);
     this.rig.root.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
       if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
@@ -651,7 +650,7 @@ export class Lineup {
         r = null;
       }
       if (!r) {
-        const rig = buildRider(resolve(m.outfit), { fullLength: true });
+        const rig = buildRider(resolve(m.outfit));
         rig.root.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
@@ -790,7 +789,7 @@ export class CrewStage extends Avatar {
       let r = this.crew.get(m.id);
       if (r && r.key !== key) { this._drop(m.id); r = null; }
       if (!r) {
-        const rig = buildRider(resolve(m.outfit), { fullLength: true });
+        const rig = buildRider(resolve(m.outfit));
         rig.root.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
