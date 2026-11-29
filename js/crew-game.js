@@ -18,7 +18,6 @@ import { party } from './party.js';
 import { auth } from './auth.js';
 import { outfit } from './outfit.js';
 import { lineById } from './lines.js';
-import { cleanSpec, toLine } from './parkbuilder.js';
 import { audio } from './audio.js';
 
 const DURS = [2, 3, 5];          // Minuten zur Auswahl
@@ -185,7 +184,7 @@ class CrewGame {
   _hostStart(park, dur = this.dur) {
     if (!party.isHost || !park) return;
     const def = lineById(park);
-    const spec = def && def.custom ? def._spec || null : null;
+    const spec = null;   // nur noch der offene Berg
     const msg = { t: 'start', gid: gidNew(), park, spec, dur: dur * 60000, in: LEAD, name: myName() };
     if (!party.sendGame(msg)) return;
     this._newGame(msg, party.myId);

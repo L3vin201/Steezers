@@ -392,7 +392,7 @@ export class Hud {
     const now = performance.now();
     // oben links: Map + nächstes Feature
     this._set('map', LINE.name || '', (v) => { this.mapEl.textContent = v; });
-    this._set('next', this._nextFeature(player), (v) => {
+    this._set('next', LINE.area ? '' : this._nextFeature(player), (v) => {
       this.nextEl.textContent = v;
       this.nextEl.classList.toggle('is-on', v !== '');
     });
@@ -401,14 +401,18 @@ export class Hud {
 
     // Fortschritt bis ins Ziel (links)
     if (LINE.id !== this._marksFor) this._buildMarks();
+    // offener Berg: kein Ziel, also keine Fortschrittsleiste, nur «Free ride»
+    const area = !!LINE.area;
     const fin = LINE.finish || 1;
     const d = Math.max(0, player.d);
-    const k = Math.max(0, Math.min(1, d / fin));
+    const k = area ? 0 : Math.max(0, Math.min(1, d / fin));
     this._set('prog', Math.round(k * 400), () => {
       this.progFill.style.transform = `scaleX(${k.toFixed(3)})`;
       this.progDot.style.left = `${(k * 100).toFixed(2)}%`;
     });
-    this._set('progM', Math.max(0, Math.round(fin - d)), (v) => { this.progM.textContent = v > 0 ? `${fmt(v)} m` : 'Finish'; });
+    this._set('progM', area ? -1 : Math.max(0, Math.round(fin - d)), (v) => {
+      this.progM.textContent = area ? 'Free ride' : v > 0 ? `${fmt(v)} m` : 'Finish';
+    });
 
     // Wechsel-Anzeige unten rechts: Luft = Airtime, Rail = Rail-Zeit, sonst Tempo
     const kmh = Math.max(0, this._kmhShown || 0);

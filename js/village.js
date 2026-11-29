@@ -14,10 +14,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MOODS } from './lines.js';
 
 // Was in welchem Park steht (unten / oben)
-const LAYOUTS = {
-  oldtown: { base: null, top: null },
-  sunsethills: { base: null, top: 'hut' },         // Sunset Hills: Starthütte oben
-};
+// Kein Park mehr mit Start-/Zielbereich: der offene Berg hat sein Dorf in
+// js/world/skivillage.js. Die Tabelle bleibt für künftige Bänder leer.
+const LAYOUTS = {};
 
 function rng(seed) {
   let s = seed >>> 0;

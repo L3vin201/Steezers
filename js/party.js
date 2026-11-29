@@ -4,7 +4,6 @@
 import { auth } from './auth.js';
 import { outfit } from './outfit.js';
 import { LINES, lineById } from './lines.js';
-import { cleanSpec, toLine } from './parkbuilder.js';
 import { captureRig } from './remote.js';
 import { MULTIPLAYER_URL } from './config.js';
 import { RideConnection } from './ride-connection.js';
@@ -339,14 +338,8 @@ class PartyService {
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* */ }
   }
 
-  /** Park der Session bekannt machen (eigene Parks mit Spec registrieren) */
-  _registerPark() {
-    const s = this.session;
-    if (s && s.park_spec) {
-      const spec = cleanSpec({ ...s.park_spec, id: s.park });
-      if (spec) toLine(spec);
-    }
-  }
+  /** Nur noch der offene Berg: nichts mehr zu registrieren. */
+  _registerPark() {}
 
   _meta() {
     return {
@@ -612,7 +605,7 @@ class PartyService {
   async changePark(lineId) {
     if (!this.isHost || !this.active || lineId === this.parkId) return;
     const def = lineById(lineId);
-    const spec = def.custom ? def._spec || null : null;
+    const spec = null;   // nur noch der offene Berg: kein Park-Rezept mehr
     this.session = { ...this.session, park: lineId, park_spec: spec };
     await auth.client.from('party_sessions').update({ park: lineId, park_spec: spec }).eq('id', this.session.id);
     try { await this._channel.send({ type: 'broadcast', event: 'park', payload: { park: lineId, park_spec: spec } }); } catch (err) { /* Mitglieder holen den Park sonst aus der Datenbank */ }
