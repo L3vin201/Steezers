@@ -40,7 +40,7 @@ export class SkiTracks {
    * Stück verbindet den letzten Punkt mit dem aktuellen, so folgt die Spur
    * jeder Kurve sauber. Ringpuffer aus Vierecken, ein Draw-Call.
    */
-  constructor(scene, max = 4000) {
+  constructor(scene, max = 12000) {
     this.max = max;
     const pos = new Float32Array(max * 4 * 3);
     const uv = new Float32Array(max * 4 * 2);
@@ -89,6 +89,7 @@ export class SkiTracks {
 
     this.index = 0;
     this.strips = null;      // letzter Punkt je Band: { p, r, w }
+    this._buildTrench(scene);
     this._fwd = new THREE.Vector3();
     this._contact = [
       { p: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(), w: 0 },
@@ -106,6 +107,13 @@ export class SkiTracks {
     this.serial = 0;
     this.index = 0;
     this.strips = null;
+    if (this.trench) {
+      this.trench.pos.array.fill(0);
+      this.trench.pos.clearUpdateRanges();
+      this.trench.pos.needsUpdate = true;
+      this.trench.index = 0;
+      this.trench.last = null;
+    }
   }
 
   /** Replay: nur Spuren bis zu dieser laufenden Nummer zeigen (Infinity = alle) */
@@ -118,12 +126,129 @@ export class SkiTracks {
     // Ein angehobener Ski (z. B. beim Butter) zieht keine Spur.
     if (p.y - ground > 0.46 || ground - p.y > 0.75) return false;
     p.y = ground + 0.034;
+    if (player.park && player.park.surfaceAt) p.y = Math.max(p.y, player.park.surfaceAt(p.x, -p.z) + 0.03);
     r.crossVectors(this._fwd, n).normalize();
     contact.w = width;
     return true;
   }
 
+  // --------------------------------------------------------------------------
+  // Furche im Tiefschnee (Wunsch des Besitzers): der Schnee geht auf und die
+  // Spur bleibt liegen. Querschnitt (6 Punkte): flach auslaufender, aufgeworfener
+  // Rand links/rechts, dazwischen die schattige Rinne. Ringpuffer, ein Draw-Call.
+  // --------------------------------------------------------------------------
+  _buildTrench(scene) {
+    const MAX = 9000;                       // Stücke à ~0.35 m ≈ 3 km Spur
+    const N = 6;                            // Punkte im Querschnitt
+    const pos = new Float32Array(MAX * 2 * N * 3);
+    const nor = new Float32Array(MAX * 2 * N * 3);
+    const col = new Float32Array(MAX * 2 * N * 3);
+    const ser = new Float32Array(MAX * 2 * N);
+    const idx = new Uint32Array(MAX * (N - 1) * 6);
+    // Farbe je Querschnitt-Punkt: Rand weiss, Wände kühler, Rinne schattig blau
+    const C = [[0.97, 0.98, 1.0], [1.0, 1.0, 1.0], [0.64, 0.72, 0.86], [0.64, 0.72, 0.86], [1.0, 1.0, 1.0], [0.97, 0.98, 1.0]];
+    for (let i = 0; i < MAX; i++) {
+      for (let e = 0; e < 2; e++) for (let k = 0; k < N; k++) col.set(C[k], ((i * 2 + e) * N + k) * 3);
+      const v = i * 2 * N;
+      for (let k = 0; k < N - 1; k++) {
+        const a = v + k, b = v + k + 1, c = v + N + k, d = v + N + k + 1;
+        idx.set([a, c, b, b, c, d], (i * (N - 1) + k) * 6);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    const posA = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
+    const norA = new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage);
+    const serA = new THREE.BufferAttribute(ser, 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', posA);
+    geo.setAttribute('normal', norA);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aSerial', serA);
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCut = this._cut;
+      sh.vertexShader = 'attribute float aSerial;\nuniform float uCut;\n' + sh.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\n  if (aSerial > uCut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
+      );
+    };
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    this.trench = { mesh, pos: posA, nor: norA, ser: serA, MAX, N, index: 0, last: null,
+      p: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(), ring: new Float32Array(N * 6) };
+  }
+
+  /** Querschnitt an einem Punkt in T.ring schreiben (6 Punkte: Position + Normale) */
+  _trenchRing(T, p, n, r, depthK, out) {
+    // Abstand zur Mitte (m) und Höhe über dem Schnee (m); Normale im Querschnitt (seitlich, hoch)
+    const W = 0.42 + 0.22 * depthK;         // äusserer Rand
+    const w = 0.26 + 0.12 * depthK;         // Kamm des Walls
+    const f = 0.12 + 0.05 * depthK;         // Rinne
+    const h = 0.05 + 0.13 * depthK;         // Wall-Höhe
+    const PROF = [[-W, 0.025, -0.25, 1], [-w, h, 0.0, 1], [-f, 0.022, 0.75, 0.66], [f, 0.022, -0.75, 0.66], [w, h, 0.0, 1], [W, 0.025, 0.25, 1]];
+    const surf = T.surf;
+    for (let k = 0; k < 6; k++) {
+      const [u, y, ns, nu] = PROF[k];
+      const x = p.x + r.x * u, z = p.z + r.z * u;
+      out[k * 6] = x;
+      // auf das gezeichnete Gelände legen (sonst verschwindet die Furche im Netz)
+      out[k * 6 + 1] = (surf ? Math.max(p.y + r.y * u, surf(x, -z)) : p.y + r.y * u) + y + 0.015;
+      out[k * 6 + 2] = z;
+      const nx = r.x * ns + n.x * nu, ny = r.y * ns + n.y * nu, nz = r.z * ns + n.z * nu;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      out[k * 6 + 3] = nx / l; out[k * 6 + 4] = ny / l; out[k * 6 + 5] = nz / l;
+    }
+  }
+
+  _updateTrench(player) {
+    const T = this.trench;
+    const pk = player._powderK || 0;
+    if (!T || player.state !== 'ground' || pk < 0.25 || player.speed < 0.6) { if (T) T.last = null; return; }
+    const { p, n, r } = T;
+    T.surf = player.park && player.park.surfaceAt ? player.park.surfaceAt : null;
+    p.copy(player.pos);
+    const ground = player.groundAt(p.x, p.z, p.y + 0.4, n);
+    if (Math.abs(ground - p.y) > 0.6) { T.last = null; return; }
+    p.y = ground;
+    this._fwd.set(player.vel.x, 0, player.vel.z).normalize();
+    r.crossVectors(this._fwd, n).normalize();
+    const depthK = Math.min(1, (pk - 0.25) / 0.6) * (1 - Math.min(0.45, player.speed / 45));
+    if (!T.last) {
+      T.last = { p: p.clone(), ring: new Float32Array(36) };
+      this._trenchRing(T, p, n, r, depthK, T.last.ring);
+      return;
+    }
+    if (T.last.p.distanceTo(p) < 0.35) return;
+    if (T.last.p.distanceTo(p) > 3) { T.last.p.copy(p); this._trenchRing(T, p, n, r, depthK, T.last.ring); return; }
+    this._trenchRing(T, p, n, r, depthK, T.ring);
+    const i = T.index;
+    const N = T.N;
+    const pa = T.pos.array, na = T.nor.array;
+    const base = i * 2 * N * 3;
+    for (let k = 0; k < N; k++) {
+      pa[base + k * 3] = T.last.ring[k * 6]; pa[base + k * 3 + 1] = T.last.ring[k * 6 + 1]; pa[base + k * 3 + 2] = T.last.ring[k * 6 + 2];
+      na[base + k * 3] = T.last.ring[k * 6 + 3]; na[base + k * 3 + 1] = T.last.ring[k * 6 + 4]; na[base + k * 3 + 2] = T.last.ring[k * 6 + 5];
+      const o = base + (N + k) * 3;
+      pa[o] = T.ring[k * 6]; pa[o + 1] = T.ring[k * 6 + 1]; pa[o + 2] = T.ring[k * 6 + 2];
+      na[o] = T.ring[k * 6 + 3]; na[o + 1] = T.ring[k * 6 + 4]; na[o + 2] = T.ring[k * 6 + 5];
+    }
+    this.serial++;
+    T.ser.array.fill(this.serial, i * 2 * N, (i + 1) * 2 * N);
+    T.pos.addUpdateRange(base, 2 * N * 3);
+    T.nor.addUpdateRange(base, 2 * N * 3);
+    T.ser.addUpdateRange(i * 2 * N, 2 * N);
+    T.pos.needsUpdate = T.nor.needsUpdate = T.ser.needsUpdate = true;
+    T.index = (i + 1) % T.MAX;
+    T.last.p.copy(p);
+    T.last.ring.set(T.ring);
+  }
+
   update(player) {
+    this._updateTrench(player);
     if (player.state !== 'ground' || player.speed < 0.8) {
       this.strips = null;
       return;
@@ -137,7 +262,8 @@ export class SkiTracks {
     const pressure = THREE.MathUtils.clamp(player.landSquash || 0, 0, 1);
     // Tiefschnee am offenen Berg: breite Furchen statt feiner Striche
     const pk = player._powderK || 0;
-    const width = (board ? 0.29 : 0.13) + (deep ? 0.12 : 0) + pk * (board ? 0.3 : 0.24) + skid * (board ? 0.48 : 0.24) + pressure * 0.11;
+    if (pk > 0.35) { this.strips = null; return; }   // im Tiefschnee zieht die Furche die Spur
+    const width = (board ? 0.29 : 0.13) + (deep ? 0.12 : 0) + skid * (board ? 0.48 : 0.24) + pressure * 0.11;
     this._fwd.set(player.vel.x, 0, player.vel.z).normalize();
     if (!this.strips || this.strips.length !== gear.length) this.strips = new Array(gear.length).fill(null);
 

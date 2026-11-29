@@ -337,7 +337,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null, powderFn: def.powder || null,
+    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null, powderFn: def.powder || null, surfaceFn: def.surface || null,
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
@@ -3380,6 +3380,8 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   Object.defineProperty(park, 'bounds', { get: () => LINE.bounds, enumerable: true });
   /** Tiefschnee 0..1 an (x, d) – nur Maps mit eigener Funktion (offener Berg) */
 const powderAt = (x, d) => (LINE.powderFn ? LINE.powderFn(x, d) : 0);
-Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight, powderAt });
+/** Höhe des gezeichneten Geländes (offener Berg: Netz weicht vom Höhenfeld ab) */
+const surfaceAt = (x, d) => (LINE.surfaceFn ? LINE.surfaceFn(x, d) : heightAt(x, d));
+Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight, powderAt, surfaceAt });
   return park;
 }

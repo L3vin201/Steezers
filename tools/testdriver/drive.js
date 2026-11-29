@@ -29,8 +29,8 @@ const SCENES = {
   // Offener Berg: neben der Piste im Tiefschnee bergab (einsinken, Pulverfahne, Bremsen)
   powder: {
     start: { d: 430, speed: 9, lane: -120, heading: Math.PI },
-    seq: [[3.5, C()]],
-    shots: [[1.0, 'side'], [1.0, 'chase'], [2.5, 'front'], [3.2, 'side']],
+    seq: [[1.0, C()], [1.3, C({ steer: -1 })], [1.3, C({ steer: 1 })], [1.2, C()]],
+    shots: [[1.0, 'side'], [1.0, 'chase'], [2.5, 'front'], [4.6, 'front'], [4.6, 'chase']],
   },
   // zum Vergleich: auf der Piste (gewalzt, kein Einsinken)
   pisteride: {
@@ -808,6 +808,7 @@ const SCENES = {
   }
   const lands = log.filter((r, i) => i && r.state === 'ground' && log[i - 1].state === 'air').length;
   console.log(`Landungen: ${lands}`);
+  if (process.env.DBG) console.log("DBG", JSON.stringify(await page.evaluate(process.env.DBG)));
   const tricks = await page.evaluate(() => window.steezers.game.tricks.tricks.map((t) => `${t.name} (${t.points}${t.quality ? ', ' + t.quality : ''})`));
   console.log(`Tricks: ${tricks.join(' | ') || '—'}`);
   const combo = await page.evaluate(() => { const c = window.steezers.game.tricks.combo; return c ? `${c.names.join(' + ')} (Topf ${c.pot})` : '—'; });

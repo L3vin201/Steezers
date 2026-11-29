@@ -11,7 +11,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { mountainHeight, AREA, LIFTS, VILLAGE, pisteInfo, villageRadius, liftDist } from '../world/mountain.js';
+import { mountainHeight, renderedHeight, AREA, LIFTS, VILLAGE, pisteInfo, villageRadius, liftDist } from '../world/mountain.js';
 import { buildMountainLifts } from '../world/liftline.js';
 import { buildAreaTerrain } from '../world/terrainfield.js';
 import { buildSkiVillage, villageCollide } from '../world/skivillage.js';
@@ -44,6 +44,8 @@ export const openberg = {
   bareFinish: true,
   bounds: { x0: AREA.x0 + 4, x1: AREA.x1 - 4, z0: AREA.z0 + 4, z1: AREA.z1 - 4 },
   collide: villageCollide,
+  // Höhe des gezeichneten Netzes (Spuren/Furchen legen sich darauf)
+  surface: (x, d) => renderedHeight(x, d),
   // Tiefschnee (0..1): überall neben den Pisten; im Dorf, an der Kessel-Öffnung
   // und unter den Liftstationen ist der Schnee festgetreten
   powder: (x, d) => {
