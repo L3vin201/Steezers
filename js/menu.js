@@ -9,8 +9,6 @@ import { renderNews, newsAction } from './news.js';
 import { renderShop, shopAction, shopBuy } from './shop.js';
 import { renderBoards, boardsAction } from './boards-ui.js';
 import { renderReplays } from './replays-ui.js';
-import { parkPhoto } from './parkphoto.js';
-import { parkPicker } from './park-picker.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -18,11 +16,8 @@ import { loadBest, SCORE_SCALE } from './tricks.js';
 import { outfit, OUTFIT_OPTIONS, OUTFIT_KEYS } from './outfit.js';
 import { LINES, MOODS, lineById, loadLineId, saveLineId } from './lines.js';
 import { auth, USERNAME_RE } from './auth.js';
-import { BuilderView } from './builder-ui.js';
-import { ParksView } from './parks-ui.js';
 import { FriendsView } from './friends-ui.js';
 import { initSideMenu } from './side-menu.js';
-import { PartyView } from './party-ui.js';
 import { CrewBar } from './crew-ui.js';
 import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
@@ -77,7 +72,6 @@ const WIPE_LABELS = {
   parks: 'Parks',
   account: 'Account',
   friends: 'Friends',
-  builder: 'Park Builder',
   community: 'Community',
   party: 'Party',
 };
@@ -116,9 +110,6 @@ export class Menu {
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.profile, this);
-    this.builderView = new BuilderView(this.screens.builder, this);
-    this.parksView = new ParksView(this.screens.parks, this);
-    this.partyView = new PartyView(this.screens.party, this);
     this.crewBar = new CrewBar(this);
     // ein anderes Popup geht auf (Lodge, Friends, Menü, Musik) → Account-Popup zu
     window.addEventListener('steezers:popup', (e) => {
@@ -149,13 +140,6 @@ export class Menu {
     this.returnTo = null;          // nach dem Run zurück in den Builder (Test ride)
     this.partyRide = false;        // Run gestartet über "Ride" in der Party-Lobby
     this.rideMode = 'solo';
-    // Builder: Pfeiltasten / Entf / Esc bewegen das gewählte Feature (vor der Menü-Navigation)
-    window.addEventListener('keydown', (e) => {
-      if (this.current === 'builder' && !this.busy && !this.inGame && this.builderView.key(e)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      }
-    }, true);
 
     // Shop: im Set mit ← / → durch die Teile blättern
     window.addEventListener('keydown', (e) => {
@@ -265,12 +249,9 @@ export class Menu {
 
   _focusables(name = this.current) {
     let screen = this.screens[name];
-    // Park-Seite: Detailansicht/Rangliste offen → nur darin navigieren
-    if (name === 'parks' && this.parksView && this.parksView.popupOpen) screen = screen.querySelector(this.parksView.board ? '#pk-board' : '#pk-detail');
     // Freundesliste offen: Tastatur/Gamepad bleiben in der Liste
     if (this.friendsView?.isOpen) screen = this.root.querySelector('#crew-panel');
     // Popup offen: Tastatur/Gamepad bleiben im Popup
-    if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     if (!this.sideMenu.panel.hidden) screen = this.sideMenu.panel;
     // Nur sichtbare Elemente (Account-Seite blendet Teile aus)
     return [...screen.querySelectorAll('.menu__item, .row, .pin, .field__input, .lk-card, .lk-random, .lk-back, .lk-opt, .lk__redeem-input')].filter((el) => el.offsetParent !== null || el.closest('.dock'));
@@ -288,10 +269,6 @@ export class Menu {
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.hm-drop');
     if (name === 'pause') target = this.screens.pause.querySelector('.qm__primary');
-    if (name === 'parks') {
-      const sc = this.screens.parks;
-      target = sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkc__open') || target;
-    }
     this._focus(target, true);
   }
 
@@ -302,18 +279,10 @@ export class Menu {
       return;
     }
     if (this.inGame || this.busy || action === 'any') return;
-    if (parkPicker.isOpen) {
-      parkPicker.navigate(action);
-      return;
-    }
 
     if (action === 'back') {
       if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
       if (this.friendsView.isOpen) { audio.play('back'); this.friendsView.close(true); return; }
-      // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
-      if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
-      // Park-Auswahl der Party offen: nur das Popup schliessen
-      if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       // Locker: offenes Teil schliessen, zurück zur Übersicht
       if (this.current === 'shop') {
         const sz = this.root.querySelector('#sz-root');
@@ -379,31 +348,10 @@ export class Menu {
       return;
     }
 
-    // Park-Seite
-    if (action && action.startsWith('pk-')) {
-      audio.play('tick');
-      this.parksView.action(action, el);
-      return;
-    }
-
     // News-Seite: Tabs
     if (action && action.startsWith('nw-')) {
       audio.play('tick');
       newsAction(action, el);
-      return;
-    }
-
-    // Party-Seite
-    if (action && action.startsWith('pt-')) {
-      audio.play('tick');
-      this.partyView.action(action, el);
-      return;
-    }
-
-    // Park Builder hat eigene Aktionen
-    if (action && action.startsWith('pb-')) {
-      audio.play('tick');
-      this.builderView.action(action, el);
       return;
     }
 
@@ -570,17 +518,6 @@ export class Menu {
           const ok = await auth.deleteAccount();
           if (!ok) this.confirm('Could not delete right now', { sub: 'Please try again in a moment.', ok: 'OK' });
         });
-        break;
-      case 'builder':
-        // Parks bauen nur mit Konto (Parks gehören dir und lassen sich teilen)
-        if (this.needLogin()) break;
-        this.open('builder');
-        break;
-      case 'community':
-        this.openParks({ tab: 'community' });
-        break;
-      case 'parks':
-        this.openParks();
         break;
       case 'shop-cat':
       case 'shop-view':
@@ -783,12 +720,6 @@ export class Menu {
     });
   }
 
-  /** Park-Seite öffnen. opts.tab = parks|community|mine, opts.pick = Auswahl-Modus (Party) */
-  openParks(opts = {}) {
-    this.parksView.setup(opts);
-    return this.open('parks');
-  }
-
   /** Account als Popup (Kreis oben rechts): liegt über der aktuellen Seite */
   openAccount() {
     const el = this.screens.account;
@@ -853,10 +784,6 @@ export class Menu {
     const online = this.rideMode === 'public' && !party.isCrew && !withParty && this.current === 'main';
     if (online) {
       if (this.needLogin()) return;
-      if (lineById(lineId).custom) {
-        this.confirm('Choose an official park', { sub: 'Public multiplayer is available on the official parks.', ok: 'OK', no: 'Close' });
-        return;
-      }
       this.busy = true;
       const drop = this.screens.main.querySelector('[data-action="drive"]');
       const status = drop.querySelector('#hm-riding');
@@ -912,7 +839,7 @@ export class Menu {
   _fillLoader(lineId = this.lineId) {
     const line = lineById(lineId);
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
-    this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`;
+    this.loaderEl.querySelector('#loader-line').textContent = line.style || 'Open world';
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
@@ -1255,14 +1182,7 @@ export class Menu {
       this.root.classList.remove('is-playing', 'is-paused');
       this.sceneEl.classList.remove('is-paused');
       this.stack = ['main'];
-      if (this.returnTo === 'builder') {
-        // nach der Testfahrt direkt zurück in den Builder
-        this.returnTo = null;
-        this.stack = ['main', 'builder'];
-        this._show('builder');
-      } else {
-        this._show('main');
-      }
+      this._show('main');
     });
   }
 
@@ -1290,10 +1210,7 @@ export class Menu {
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
     if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
     if (name === 'replays') renderReplays(el.querySelector('#rp-root'));
-    if (name === 'party') this.partyView.refresh();
     if (this.friendsView) this.friendsView.close();
-    if (name === 'builder') this.builderView.refresh();
-    if (name === 'parks') this.parksView.refresh();
     for (const button of this.root.querySelectorAll('.dock__nav .dock__tab, #side-panel .side__link')) {
       const active = button.dataset.action === tab;
       button.classList.toggle('is-current', active);
@@ -1396,13 +1313,13 @@ export class Menu {
     });
 
     this.root.addEventListener('pointerover', (e) => {
-      if (this.busy || this.introRunning || this.inGame || parkPicker.restoringFocus) return;
+      if (this.busy || this.introRunning || this.inGame) return;
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement !== el) this._focus(el);
     });
     // Maus verlässt den Knopf: Fokus (und damit der weisse Rand) wieder weg
     this.root.addEventListener('pointerout', (e) => {
-      if (e.pointerType !== 'mouse' || parkPicker.restoringFocus) return;
+      if (e.pointerType !== 'mouse') return;
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
       if (el && document.activeElement === el && !el.contains(e.relatedTarget)) el.blur();
     });
@@ -1906,7 +1823,7 @@ export class Menu {
       ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
       // Bestwert pro Park, mit Foto
       scr.querySelector('#acc-parks').innerHTML = `<span class="acc__sub mono">Best runs</span><div class="acc__parkgrid">${LINES.map((l) => {
-        const photo = l.photo || parkPhoto(l.id);
+        const photo = l.photo || 'assets/news/graphics-kicker.jpg';
         const best = p.bests[l.id] || 0;
         return `<div class="acc__park">${photo ? `<img src="${photo}" alt="" loading="lazy">` : ''}<span><i class="mono">Park ${l.num}</i><b>${l.name}</b><em>${best ? n(best) : '—'}</em></span></div>`;
       }).join('')}</div>`;

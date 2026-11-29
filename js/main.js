@@ -11,11 +11,7 @@ import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
 import { lineById, loadLineId, MOODS, LINES } from './lines.js';
 import { sample as sampleDay, gameHour } from './daylight.js';
-import { registerStoredParks } from './parkbuilder.js';
-
-registerStoredParks();
 import { Snow } from './snow.js';
-import { hasParkPhoto, captureParkPhoto } from './parkphoto.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
@@ -30,7 +26,6 @@ import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
 import { initAdvent } from './advent.js';
-import { parkPicker } from './park-picker.js';
 import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
 import { crewGame } from './crew-game.js';
@@ -1163,7 +1158,6 @@ async function boot() {
         shopTry = null;
       }
       if (shopAvatar && shopTry && menu.current === 'shop') shopAvatar.render(dt);
-      if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
       focus = menuVillage ? menuVillage.focus : menuCam.focus;
       fade = menuVillage ? 0 : menuCam.fade;
@@ -1219,7 +1213,6 @@ async function boot() {
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
     if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {
       const def = lineById(LINE.id);
-      if (def && def.custom && !def.photo && !hasParkPhoto(LINE.id)) captureParkPhoto(LINE.id, renderer.domElement);
     }
     if (exportStep) vexport.capture();
     // Touch-Knöpfe nur beim Fahren (nicht in Pause, Replay, Ladebildschirm, Ergebnis)
@@ -1298,7 +1291,6 @@ async function boot() {
   soundtrack.subscribe(() => showNow());
   initMusicUI();
   lodge.init(menu);
-  parkPicker.init(menu);
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();

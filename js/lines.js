@@ -203,14 +203,9 @@ export const LOCKED_LINES = [];
   if (!test) for (let i = LINES.length - 1; i >= 0; i--) if (LINES[i].testOnly) LOCKED_LINES.unshift(...LINES.splice(i, 1));
 }
 
-// Eigene Parks (Park Builder, Community): zur Laufzeit registriert
-const CUSTOM = new Map();
-export function registerLine(def) {
-  CUSTOM.set(def.id, def);
-  return def;
-}
+// Es gibt nur noch den offenen Berg – alte Park-IDs fallen auf ihn zurück.
 export function lineById(id) {
-  return CUSTOM.get(id) || LINES.find((l) => l.id === id) || LINES[0];
+  return LINES.find((l) => l.id === id) || LINES[0];
 }
 
 /** Gespeicherte Auswahl */

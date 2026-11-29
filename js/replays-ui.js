@@ -11,7 +11,7 @@ import { LINES, MOODS } from './lines.js';
 import { loadBest } from './tricks.js';
 import { auth } from './auth.js';
 import { ghost } from './ghost.js';
-import { parkImage } from './park-picker.js';
+const parkImage = (line) => line.photo || 'assets/news/graphics-kicker.jpg';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');

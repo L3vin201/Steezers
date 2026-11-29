@@ -206,26 +206,7 @@
         <button class="menu__item hm-legal__a" data-action="controls">How to play</button>
       </nav>
 
-      <dialog class="pp" id="pp" aria-labelledby="pp-title">
-        <header class="pp__top">
-          <button class="pp__link pp__back" type="button" data-pp="close"><span aria-hidden="true">←</span> Back</button>
-          <h2 class="pp__title" id="pp-title">Choose a park</h2>
-          <button class="pp__link pp__more" type="button" data-pp="more">Community &amp; my parks</button>
-        </header>
-        <div class="pp__stage">
-          <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261130k" width="1672" height="941" loading="lazy" alt="">
-            <div id="pp-pins" role="group" aria-label="Parks"></div>
-          </div>
-        </div>
-        <div class="pp__info">
-          <div class="pp__details" aria-live="polite">
-            <h3 class="pp__name" id="pp-name"></h3>
-            <p class="pp__style" id="pp-style"></p>
-          </div>
-          <button class="pp__sel" type="button" data-pp="ride" autofocus>Drop in <span aria-hidden="true">→</span></button>
-        </div>
-      </dialog>
+      
 
       <p class="touch-note mono">
         <strong>Play on a computer.</strong>
@@ -251,35 +232,7 @@
     </section>
 
     <!-- ============ PARKS (Karte) ============ -->
-    <section class="screen screen--parks" data-screen="parks" aria-label="Parks" hidden>
-      <div class="cm pk">
-        <header class="cm__head">
-          <div>
-            <span class="acc__eyebrow mono" id="pk-eyebrow">Built by riders</span>
-            <h2 class="acc__title cm__title" id="pk-title">Community</h2>
-          </div>
-          <div class="cm__tools">
-            <input class="cm__search field__input" id="pk-query" type="search" placeholder="Search park" autocomplete="off" spellcheck="false" aria-label="Search">
-            <div class="seg pk__seg" role="tablist" aria-label="Park source">
-              <button class="menu__item seg__btn is-on" data-action="pk-tab" data-key="community" role="tab">Community</button>
-              <button class="menu__item seg__btn" data-action="pk-tab" data-key="mine" role="tab">My parks</button>
-            </div>
-          </div>
-        </header>
-        <!-- Community / eigene Parks: schlichte Karten im Dock-Stil -->
-        <div class="pkl" id="pk-wall">
-          <div class="pkl__grid" id="pk-grid"></div>
-        </div>
-      </div>
-      <!-- Detailansicht eines Parks -->
-      <div class="pk-pop" id="pk-detail" role="dialog" aria-modal="true" aria-label="Park details" hidden>
-        <div class="pk-pop__box pk-pop__box--detail pkd"><div class="pk-pop__body"></div></div>
-      </div>
-      <!-- Rangliste -->
-      <div class="pk-pop pk-pop--board" id="pk-board" role="dialog" aria-modal="true" aria-label="Leaderboard" hidden>
-        <div class="pk-pop__box pk-pop__box--board pkd"><div class="pk-pop__body"></div></div>
-      </div>
-    </section>
+    
 
     <!-- ============ NEWS ============ -->
     <section class="screen screen--news" data-screen="news" aria-label="News" hidden>
@@ -344,33 +297,9 @@
       </div>
     </section>
 
-    <section class="screen screen--party" data-screen="party" aria-label="Party" hidden>
-      <div class="pt">
-        <div class="pt__left">
-          <div class="pt__top">
-            <span class="acc__eyebrow mono" id="pt-eyebrow">Ride together</span>
-            <span class="pt__beta mono" title="Party mode is new. Things may still break.">Beta</span>
-          </div>
-          <h2 class="acc__title pt__title" id="pt-title">Party</h2>
-          <div class="pt__body" id="pt-body"></div>
-          <p class="acc__msg mono" id="pt-msg" role="status"></p>
-        </div>
-        <div class="pt__right">
-          <div class="lineup">
-            <canvas id="lineup" aria-label="Riders in this party"></canvas>
-            <div class="lineup__tags" id="lineup-tags"></div>
-          </div>
-          <div class="pt__board" id="pt-board"></div>
-        </div>
-      </div>
-    </section>
+    
 
-    <section class="screen screen--builder" data-screen="builder" aria-label="Park Builder" hidden>
-      <div class="pb">
-        <nav class="pb-steps mono" id="pb-steps" aria-label="Steps"></nav>
-        <div class="pb-body" id="pb-body"></div>
-      </div>
-    </section>
+    
 
     <section class="screen screen--account is-pop" data-screen="account" aria-label="Account" hidden>
       <div class="acc">
@@ -632,8 +561,6 @@
         <button class="menu__item qm__action" type="button" data-action="fr-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5m1-12.6a2.7 2.7 0 0 1 0 5.2m1 3c2 .4 3.4 1.9 4 4.4"/></svg><span>Friends</span></button>
       </div>
       <div class="qm__grid" role="group" aria-label="Parks">
-        <button class="menu__item qm__action" type="button" data-action="builder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M8 16l8-8m-5-3 8 8m-7-7 2-2 6 6-2 2"/></svg><span>Park Builder</span></button>
-        <button class="menu__item qm__action" type="button" data-action="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6.5-12 3 5 2.5-4 6 11zm4.7-8.8 1.8 1.8 1.9-1.6"/></svg><span>Community</span></button>
       </div>
       <nav class="side__nav side__only-m" aria-label="Navigation">
         <button class="menu__item qm__action side__link side__link--home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Play</span><i aria-hidden="true">›</i></button>
@@ -903,6 +830,6 @@
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261130r"></script>
+  <script type="module" src="js/main.js?v=20261130s"></script>
 </body>
 </html>

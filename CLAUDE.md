@@ -16,15 +16,16 @@ hier steht, was für alle Sitzungen gilt.
 Alle alten Maps (Timberline, Skyline, Glasshouse, Shape Lab) und ihre Technik
 (Wald/Bäume, Skihalle, Bauminseln, Decks, Banks, Kugeln, Steilstücke,
 Gelände-Kicker, Lane-Schilder, Dorf-/Contest-/Festival-Deko) sind gelöscht.
-Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
-(läuft live auf der Hinweis-Seite). Lift, Start/Ziel-Gebäude und Berge sind noch
-da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
+Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** – die Formen sind abgenommen.
+Lift, Start/Ziel-Gebäude und Bergen-Band in `park.js`/`lift.js` sind noch im Code,
+werden vom offenen Berg aber nicht mehr gebraucht (er zeichnet sein Gelände selbst);
+sie fliegen raus, sobald der Besitzer es freigibt. Neue Maps und neue Technik
 werden mit dem Besitzer geplant und neu gebaut.
 
 **Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
 nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
 Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
-**Jede Map hat eine eigene Datei** in `js/maps/` (`sunsethills.js`);
+**Jede Map hat eine eigene Datei** in `js/maps/` (`openberg.js`);
 Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
 `lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
 Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
@@ -38,9 +39,15 @@ und `js/gate.js` sind entfernt; der Himmel-Shader mit Polarlichtern lebt in `js/
 die Stimmung `aurora` in `js/lines.js`.
 Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `openberg` (muss neu deployt werden).
 
-**Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
-Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
-`js/town.js`, `liftGap`.
+**Community-Parks und der Park-Builder sind gelöscht** (Entscheid des Besitzers,
+Nov 2026): `js/parkbuilder.js`, `js/builder-ui.js`, `js/parks-ui.js`,
+`js/park-picker.js`, `js/parkpreview.js`, `js/parkphoto.js`, `js/featuredraw.js`
+und `js/party-ui.js` sind weg, ebenso Builder-/Community-Seite, Park-Auswahl und
+der Party-Tab. Es gibt nur noch den offenen Berg; `lineById` fällt für alte
+Park-IDs auf ihn zurück. **Die Supabase-Tabellen der Community-Parks bleiben
+stehen** (nichts löschen/umbenennen) – der Code liest und schreibt sie einfach
+nicht mehr. `path`, `tight`, `stairs`/`handrail`, `wallride`, `liftGap` sind
+noch als Bausteine im Code (Old-Town-Technik), `js/town.js` ist gelöscht.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -204,7 +211,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung (Ziel des Besitzers ~100 FPS):** F3 im Spiel = Leistungs-Anzeige (`js/perfhud.js`: FPS, ms,
   langsamste 5 %, Logik vs. Zeichnen, GPU-Zeit falls verfügbar, Draws/Dreiecke; Tasten 1–6 schalten Himmel,
   Schatten, Schnee, Bäume/Deko, Bildeffekte, halbe Auflösung, 7 Gelände aus; B = automatischer Test mit Tabelle). Viele gleiche Objekte (Bäume, Lämpchen)
-  immer als InstancedMesh **in Abschnitten** (`chunkedInstances` in sunsethills.js, 120 m), sonst wird die ganze
+  immer als InstancedMesh **in Abschnitten** (120 m, siehe `js/world/forest.js`), sonst wird die ganze
   Strecke jedes Bild gezeichnet (Kamera und Schatten). Logik braucht ~1 ms/Bild – Bremse ist das Zeichnen.
   Collider (Kicker, Boxen …) bekommen ein Raster für senkrechte Bodenstrahlen (`js/fastray.js`,
   `accelerateCollider` in park.js, ~60× schneller, gleiche Treffer). Tonwerte + Farbstimmung in EINEM
@@ -300,13 +307,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.
 - **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
   Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
-- **Test-Fahrer:** die alten Szenen zielen auf gelöschte Maps (Test Run, Sky Ridge, City Air) –
-  neue Szenen für Sunset Hills anlegen.
-- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
-  umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
-
-- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
-  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
+- **Test-Fahrer:** die Szenen in `tools/testdriver/drive.js` zeigen jetzt auf den offenen
+  Berg; alte Szenen für gelöschte Maps (Test Run, Sky Ridge, City Air, Sunset Hills) sind weg.
+- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr zum Park passen, gelten als
+  veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`). Im offenen
+  Berg gibt es kein Ziel – Replays werden zu Clips (siehe Auftrag des Besitzers).
 
 ## Als Nächstes (Wunsch des Besitzers)
 
@@ -315,9 +320,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 
 ## Open World (offener Berg)
 
-**Ziel:** STEEZERS wird ein offener Berg statt einzelner Bänder. Neue Map `openberg`
-(`js/maps/openberg.js`, `testOnly: true`), die alte `sunsethills` bleibt unverändert und
-läuft normal weiter (auf `main` ist nur sie zu sehen).
+**Ziel:** STEEZERS ist ein offener Berg statt einzelner Bänder. Einzige Map `openberg`
+(`js/maps/openberg.js`), kein `testOnly` mehr, keine Park-Auswahl: Play / Drop in startet
+im Skidorf.
 
 **Entscheide (mit dem Besitzer abgestimmt bzw. festgelegt):**
 - Koordinaten bleiben: `d = -pos.z`, der Berg wächst mit steigendem `d`, Gipfel bei
