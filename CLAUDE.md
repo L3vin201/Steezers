@@ -140,8 +140,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   läuft über den Multiplayer-Server (`worker.mjs`: `chat` für Park-Fahrer, 1/s) – Worker muss neu deployt werden.
   Ungelesene Nachrichten als rote Zahl an der Leiste. T beim Fahren öffnet den Chat. Popups schliessen sich
   gegenseitig (Event `steezers:popup`).
-- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemalt: Bergsee mit Hütte, Mond,
-  verschneite Tannen – Bild des Besitzers Nov 2026; `BG_MODE` in `js/menubg.js`:
+- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemaltes Skigebiet mit
+  Lifthütte und Nachmittagslicht; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 
