@@ -18,20 +18,21 @@
   accent-color: var(--acc);
   --tb-h: clamp(70px, calc(84 * var(--u)), 106px);
   --ui-bg: #0b0d12;
-  --ui-s1: #11141b;
-  --ui-s2: #191d26;
+  --ui-s1: #15181e;
+  --ui-s2: #20242c;
   --ui-line: rgba(255, 255, 255, .12);
   --ui-mute: #9aa1ad;
   --signal: var(--acc);
   --ice: var(--acc-hover);
-  --radius-small: 4px;
-  --radius-control: 8px;
-  --radius-panel: 12px;
+  /* Kompakte Ecken für Labels, Bedienelemente und Flächen. */
+  --radius-small: 3px;
+  --radius-control: 5px;
+  --radius-panel: 7px;
 }
 
-#ui .screen .hc__title, #ui .screen .sz-set__name,
+#ui .screen .hc__title,
 #ui .screen .sp__title, #ui .screen .cm__title, #ui .lodge-btn__label, #ui .acc__title,
-#ui .rp-title, #ui .rp-card__name, #ui .crew-panel__title, #ui .side__title {
+#ui .rp-title, #ui .crew-panel__title, #ui .side__title {
   font-family: var(--m-head) !important; font-style: normal !important; letter-spacing: .01em !important;
 }
 
@@ -671,7 +672,7 @@
   pointer-events: none;
 }
 #ui .pp__pin-name {
-  font: 400 clamp(13px, 1.25vw, 20px)/1.15 var(--m-head);
+  font: 700 clamp(13px, calc(16 * var(--u)), 20px)/1.2 var(--m-text);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -721,7 +722,7 @@
   background: var(--acc);
   color: var(--acc-ink);
   cursor: pointer;
-  font: 400 clamp(18px, 1.65vw, 27px)/1 var(--m-head);
+  font: 700 clamp(14px, calc(16 * var(--u)), 20px)/1.2 var(--m-text);
   letter-spacing: .045em;
   text-transform: uppercase;
 }
@@ -802,7 +803,7 @@
    Seitenkopf (Titel + Untertitel) wie im Entwurf
    -------------------------------------------------------------------------- */
 #ui .pg-hd { margin: 0 0 calc(18 * var(--u)); }
-#ui .pg-hd__t { margin: 0; font: 400 clamp(calc(40 * var(--u)), 3.9vw, calc(58 * var(--u)))/1.08 var(--m-head) !important; text-transform: uppercase; letter-spacing: .01em; color: #fff; }
+#ui .pg-hd__t { margin: 0; font: 400 clamp(29px, calc(43 * var(--u)), 58px)/1.1 var(--m-head) !important; text-transform: uppercase; letter-spacing: .01em; color: #fff; }
 #ui .pg-hd__s { margin: calc(8 * var(--u)) 0 0; font: 500 clamp(13px, calc(15 * var(--u)), 20px)/1.45 'Inter', sans-serif; color: var(--ui-mute); }
 
 /* --------------------------------------------------------------------------
@@ -927,7 +928,7 @@
 }
 #ui .sz-hero__body { display: flex; flex-direction: column; justify-content: flex-end; padding: calc(28 * var(--u)) calc(30 * var(--u)); }
 #ui .sz-hero__tag { align-self: flex-start; padding: 3px calc(8 * var(--u)); background: var(--acc); color: var(--acc-ink); font: 800 calc(11 * var(--u))/1.3 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-#ui .sz-hero__name { margin: calc(12 * var(--u)) 0 calc(6 * var(--u)); font: 400 clamp(calc(40 * var(--u)), 4.5vw, calc(66 * var(--u)))/1.1 var(--m-head) !important; text-transform: uppercase; color: #fff; }
+#ui .sz-hero__name { margin: calc(12 * var(--u)) 0 calc(6 * var(--u)); font: 400 clamp(31px, calc(49 * var(--u)), 58px)/1.1 var(--m-head) !important; text-transform: uppercase; color: #fff; }
 #ui .sz-hero__note { margin: 0 0 calc(18 * var(--u)); max-width: 44ch; font: 500 calc(14 * var(--u))/1.45 'Inter', sans-serif; color: #c9ced8; }
 #ui .sz-hero__buy { display: flex; align-items: center; gap: calc(10 * var(--u)); flex-wrap: wrap; }
 #ui .sz-hero__price { display: flex; align-items: center; gap: calc(8 * var(--u)); margin-right: calc(8 * var(--u)); font: 700 calc(26 * var(--u))/1 var(--m-text); color: #fff; }
@@ -954,7 +955,7 @@
 
 #ui .sz-block { margin-bottom: calc(26 * var(--u)); }
 #ui .sz-sec { display: flex; align-items: baseline; gap: calc(12 * var(--u)); margin: 0 0 calc(12 * var(--u)); flex-wrap: wrap; }
-#ui .sz-sec h3 { margin: 0; font: 400 calc(26 * var(--u))/1 var(--m-head) !important; text-transform: uppercase; color: #fff; }
+#ui .sz-sec h3 { margin: 0; font: 700 calc(20 * var(--u))/1.2 var(--m-text) !important; text-transform: uppercase; color: #fff; }
 #ui .sz-sec__s { font: 500 calc(13 * var(--u))/1 'Inter', sans-serif; color: var(--ui-mute); }
 #ui .sz-tabs { display: flex; gap: calc(6 * var(--u)); margin-left: auto; flex-wrap: wrap; }
 #ui .sz-tab { height: calc(32 * var(--u)); padding: 0 calc(12 * var(--u)) !important; border: 1px solid var(--ui-line) !important; border-radius: var(--radius-control) !important; background: var(--ui-s1) !important; color: rgba(255, 255, 255, .75) !important; font: 700 calc(13 * var(--u))/1 var(--m-text) !important; letter-spacing: .06em !important; text-transform: uppercase !important; box-shadow: none !important; }
@@ -966,7 +967,7 @@
 #ui .sz-grid .sz-card__img, #ui .sz-card__img { margin: calc(8 * var(--u)) calc(8 * var(--u)) 0; background: none !important; }
 #ui .sz-card__rar { border-radius: var(--radius-small) !important; }
 #ui .sz-card__body { padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u)) !important; }
-#ui .sz-card__name { font: 400 calc(14 * var(--u))/1.2 var(--m-head) !important; font-style: normal !important; }
+#ui :is(.sz-card__name, .sz-set__name) { font: 700 calc(14 * var(--u))/1.2 var(--m-text) !important; font-style: normal !important; }
 #ui .sz-card__price, #ui .sz-set__price { font: 700 calc(16 * var(--u))/1 var(--m-text) !important; }
 #ui .sz-card__own { color: #3ccf7a !important; }
 #ui .sz-earn { color: var(--ui-mute) !important; font: 500 calc(12 * var(--u))/1.5 'Inter', sans-serif !important; }
@@ -1022,7 +1023,7 @@
 #ui .lb-card { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); padding: calc(16 * var(--u)); background: var(--ui-s1); border: 1px solid var(--ui-line); border-radius: var(--radius-panel); }
 #ui .lb-card__tag { padding: 3px calc(7 * var(--u)); background: var(--acc); color: var(--acc-ink); font: 800 calc(11 * var(--u))/1.2 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 #ui .lb-card__k { font: 800 calc(11 * var(--u))/1 'Inter', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ui-mute); }
-#ui .lb-card__t { font: 400 calc(24 * var(--u))/1 var(--m-head); text-transform: uppercase; color: #fff; }
+#ui .lb-card__t { font: 700 calc(19 * var(--u))/1.2 var(--m-text); text-transform: uppercase; color: #fff; }
 #ui .lb-card__p { margin: 0; font: 500 calc(13 * var(--u))/1.5 'Inter', sans-serif; color: #c9ced8; }
 #ui .lb-card__bar { display: block; width: 100%; height: calc(4 * var(--u)); margin-top: calc(6 * var(--u)); background: rgba(255, 255, 255, .14); }
 #ui .lb-card__bar i { display: block; height: 100%; background: var(--acc); }
@@ -1059,12 +1060,12 @@
 #ui .rp-play:hover, #ui .rp-play:focus-visible { background: var(--acc-hover); outline: 2px solid var(--acc-ink); outline-offset: -4px; }
 #ui .rp-card__body { flex: 1; justify-content: center; padding: calc(16 * var(--u)) calc(18 * var(--u)) !important; gap: calc(6 * var(--u)) !important; }
 #ui .rp-card__park { font: 800 calc(11 * var(--u))/1 'Inter', sans-serif !important; letter-spacing: .12em !important; color: var(--ui-mute) !important; }
-#ui .rp-card__name { font: 400 calc(34 * var(--u))/1 var(--m-head) !important; color: #fff !important; }
-#ui .rp-card:not(.has-replay) .rp-card__name { font-size: calc(26 * var(--u)) !important; color: rgba(255, 255, 255, .8) !important; }
+#ui .rp-card__name { font: 700 calc(23 * var(--u))/1.15 var(--m-text) !important; color: #fff !important; }
+#ui .rp-card:not(.has-replay) .rp-card__name { font-size: calc(20 * var(--u)) !important; color: rgba(255, 255, 255, .8) !important; }
 #ui .rp-card__best { margin: 0 0 calc(8 * var(--u)) !important; }
 #ui .rp-card__best span { font: 500 calc(13 * var(--u))/1.4 'Inter', sans-serif !important; color: var(--ui-mute) !important; }
 #ui .rp-btns { display: flex; gap: calc(8 * var(--u)); flex-wrap: wrap; }
-#ui .rp-btn { height: calc(38 * var(--u)) !important; padding: 0 calc(16 * var(--u)) !important; border: 0 !important; border-radius: var(--radius-control); font: 400 calc(15 * var(--u))/1 var(--m-head) !important; letter-spacing: .05em; text-transform: uppercase; transform: none !important; }
+#ui .rp-btn { height: calc(38 * var(--u)) !important; padding: 0 calc(16 * var(--u)) !important; border: 0 !important; border-radius: var(--radius-control); font: 700 calc(15 * var(--u))/1 var(--m-text) !important; letter-spacing: .05em; text-transform: uppercase; transform: none !important; }
 #ui .rp-btn--ghost { background: var(--ui-s2) !important; color: #fff !important; }
 #ui .rp-soon { margin-top: calc(18 * var(--u)) !important; border: 1px dashed rgba(255, 255, 255, .18) !important; background: rgba(17, 20, 27, .8) !important; }
 #ui .rp-soon__title { font-family: var(--m-head) !important; font-style: normal !important; text-transform: uppercase; }
@@ -1091,7 +1092,7 @@
 #ui .nw-advent__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 9, 13, .96) 0%, rgba(7, 9, 13, .55) 40%, rgba(7, 9, 13, 0) 70%); }
 #ui .nw-advent__ribbon { z-index: 2; border-radius: var(--radius-small) !important; background: var(--acc) !important; color: var(--acc-ink) !important; }
 #ui .nw-advent__body { position: absolute !important; z-index: 2; left: 0; right: 0; bottom: 0; padding: calc(24 * var(--u)) calc(26 * var(--u)) !important; background: none !important; }
-#ui .nw-advent__title { font: 400 clamp(calc(40 * var(--u)), 4vw, calc(56 * var(--u)))/.95 var(--m-head) !important; font-style: normal !important; }
+#ui .nw-advent__title { font: 400 clamp(27px, calc(41 * var(--u)), 56px)/1.08 var(--m-head) !important; font-style: normal !important; }
 #ui .nw-advent__doors { display: none !important; }
 #ui .nw-advent__count b, #ui .nw-advent__count strong { font-family: var(--m-text) !important; font-style: normal !important; color: var(--acc) !important; }
 /* rechts: kompakte Beiträge */
@@ -1459,7 +1460,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .hm-crew__faces i:first-child { margin-left: 0; }
 #ui .hm-crew__faces i.is-away { opacity: .45; }
 #ui .hm-crew__txt { display: grid; gap: 3px; min-width: 0; }
-#ui .hm-crew__txt b { font: 400 calc(16 * var(--u))/1 var(--m-head); letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+#ui .hm-crew__txt b { font: 700 calc(16 * var(--u))/1 var(--m-text); letter-spacing: .05em; text-transform: uppercase; color: #fff; }
 #ui .hm-crew__txt small { font: 600 calc(12 * var(--u))/1.2 'Inter', sans-serif; color: var(--ui-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .hm-crew__btn {
   margin-left: auto; flex: none; height: calc(40 * var(--u)); padding: 0 calc(14 * var(--u)) !important; border: 0; cursor: pointer; border-radius: var(--radius-control); transform: none !important;
@@ -1517,7 +1518,7 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .nw__feed > * { flex: none !important; }
 
 /* Steuerung: Überschriften gerade */
-#ui .board__title, #ui .sp__boards h3, #ui .boards h3 { font-family: var(--m-head) !important; font-style: normal !important; }
+#ui :is(.board__title, .sp__boards h3, .boards h3) { font-family: var(--m-text) !important; font-weight: 700 !important; font-style: normal !important; }
 
 /* Community-Parks: Leiste oben bleibt, keine grosse Hintergrundschrift, Knopf im neuen Stil */
 #ui:has(> .screen--parks:not([hidden])) .dock { display: flex !important; }
@@ -1529,12 +1530,12 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 #ui .cm__search { border-radius: var(--radius-control) !important; }
 
 /* Park Builder: Titel wie alle Seiten */
-#ui .pbx-title { font: 400 clamp(calc(40 * var(--u)), 3.9vw, calc(58 * var(--u)))/1.08 var(--m-head) !important; font-style: normal !important; text-transform: uppercase; }
+#ui .pbx-title { font: 400 clamp(29px, calc(43 * var(--u)), 58px)/1.1 var(--m-head) !important; font-style: normal !important; text-transform: uppercase; }
 
 /* Pause: Werte der Run-Karte passen in die Karte */
 
 /* Ergebnis: Sponsorenwand */
-#ui .rs__wall-row b { font-family: var(--m-head) !important; font-style: normal !important; letter-spacing: .04em; }
+#ui .rs__wall-row b { font-family: var(--m-text) !important; font-style: normal !important; letter-spacing: .04em; }
 
 /* Konto-Popup: Zahlen in Inter */
 #ui .screen--account .acc__stat b, #ui .screen--account [class*="stat"] b { font-family: var(--m-text) !important; font-weight: 700 !important; }
