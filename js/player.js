@@ -85,13 +85,6 @@ export const TUNING = {
   hardImpact: 20,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
-  // Tiefschnee am offenen Berg (Wunsch des Besitzers): bremst mit dem Tempo,
-  // man sinkt ein – langsam tief, schnell schwimmt man obenauf
-  powderBase: 0.8,      // m/s² Grundbremse
-  powderDrag: 0.011,    // · v² (m/s²)
-  powderMax: 3.4,       // höchstens (m/s²)
-  powderSinkSlow: 0.36, // m eingesunken bei Schritttempo
-  powderSinkFast: 0.13, // m bei hohem Tempo (schwimmt auf)
   pisteAssist: 0.035,   // höchstens ~2°/s Randhilfe ohne Lenkung
   crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
@@ -3496,7 +3489,7 @@ export class Player {
     else this._updateCrash(dt);
 
     this.maxD = Math.max(this.maxD, this.d);
-    if (!this.finished && LINE.finish < 1e8 && this.d > LINE.finish + 3) {
+    if (!this.finished && this.d > LINE.finish + 3) {
       this.finished = true;
       this.events.push({ type: 'finish' });
     }
@@ -5024,14 +5017,6 @@ export class Player {
       this._crash('aufprall', { impact: hit });
       return;
     }
-    // Offener Berg: Tiefschnee neben den Pisten (Karte liefert 0..1)
-    const pk = this.park.powderAt ? this.park.powderAt(this.pos.x, -this.pos.z) : 0;
-    this._powderK = this.state === 'ground' ? damp(this._powderK || 0, pk, 6, dt) : damp(this._powderK || 0, 0, 10, dt);
-    if (pk > 0 && this.state === 'ground') {
-      const sp = this.vel.length();
-      const decel = pk * Math.min(TUNING.powderMax, TUNING.powderBase + sp * sp * TUNING.powderDrag) * dt;
-      if (sp > 0.01) this.vel.multiplyScalar(Math.max(0, sp - decel) / sp);
-    }
     // Neben der Piste: Tiefschnee bremst sanft (pro Sekunde, nicht pro Schritt),
     // am Waldrand wird man weich abgefangen – ohne Umdrehen
     const d = this.d;
@@ -5049,14 +5034,6 @@ export class Player {
       this.pos.x = cx + Math.sign(u) * m;
       // nur den Anteil nach aussen wegnehmen, Tempo entlang der Piste bleibt
       if (Math.sign(this.vel.x) === Math.sign(u)) this.vel.x = 0;
-    }
-    // Offener Berg: Rand der Fläche (dahinter steigen die Bergketten an)
-    const B = this.park.bounds;
-    if (B) {
-      if (this.pos.x < B.x0) { this.pos.x = B.x0; if (this.vel.x < 0) this.vel.x = 0; }
-      else if (this.pos.x > B.x1) { this.pos.x = B.x1; if (this.vel.x > 0) this.vel.x = 0; }
-      if (this.pos.z < B.z0) { this.pos.z = B.z0; if (this.vel.z < 0) this.vel.z = 0; }
-      else if (this.pos.z > B.z1) { this.pos.z = B.z1; if (this.vel.z > 0) this.vel.z = 0; }
     }
   }
 
@@ -5915,13 +5892,6 @@ export class Player {
       // nur was über die normale Anhebung (Ski nie im Schnee) hinausgeht
       const extra = (this._butterLift || 0) - (this._skiLift || 0);
       if (extra > 0) { rig.root.position.y += extra; updateJoints(rig); }
-    }
-    // Tiefschnee: Fahrer sinkt ein (Ski verschwinden im Pulver) – nur Darstellung
-    {
-      const v = Math.min(1, Math.max(0, (this.speed - 4) / 16));
-      const target = this.state === 'ground' ? (this._powderK || 0) * (TUNING.powderSinkSlow + (TUNING.powderSinkFast - TUNING.powderSinkSlow) * v) : 0;
-      this._sink = damp(this._sink || 0, target, target < (this._sink || 0) ? 14 : 5, dt);
-      if (this._sink > 0.002) { rig.root.position.y -= this._sink; updateJoints(rig); }
     }
     // Aufstehen: die Ski gleiten von ihrem Platz im Schnee an die Füsse
     if (this._getUpSkis && this._getUpSkis.length) {

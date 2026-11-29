@@ -15,6 +15,8 @@ import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
+import { buildCity, cityGround, cityShelf } from './city.js';
+import { buildTown } from './town.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -123,12 +125,6 @@ function rawCenter(d) {
  * Übergänge über 14 m. Im Zielbereich läuft die Piste gerade aus.
  */
 function computeCenter() {
-  if (LINE.area) {
-    // offene Fläche: keine Pistenmitte, die Achse ist gerade (x = 0).
-    // Kleine Tabelle – das Gelände kommt ganz aus dem Höhenfeld.
-    cxTable = new Float32Array(4);
-    return;
-  }
   if (LINE.tight && LINE.path) {
     const n = Math.ceil(LINE.end + 400 - CX_FROM) + 2;
     cxTable = new Float32Array(n);
@@ -333,11 +329,10 @@ function stretchJibs() {
 export function setLine(def) {
   Object.assign(LINE, {
     id: def.id, name: def.name, alt: def.alt, mood: def.mood,
-    start: def.area ? def.start || 0 : 0, finish: def.finish, end: def.end,   // offener Berg: eigener Startpunkt (Kessel)
+    start: 0, finish: def.finish, end: def.end,
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null, powderFn: def.powder || null, surfaceFn: def.surface || null,
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
@@ -516,10 +511,29 @@ export function heightAt(x, d) {
   const half = halfAt(d);
   const a = Math.max(0, ax - half);
   const base0 = baseHeight(d);
-  if (LINE.area) return LINE.terrain.height(u, d);   // offene Fläche: die Höhe kommt ganz aus dem Höhenfeld
   if (LINE.terrain) return featureHeight(u, d, base0) + LINE.terrain.height(u, d);   // Map mit eigenem Gelände (js/maps/…)
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
+  if (LINE.city && d > LINE.end + 8) {
+    // City Air: hinter dem Zielplatz geht es auf Strassenhöhe weiter
+    const g = Math.min(base0, cityGround(LINE, baseHeight, d));
+    const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
+    return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
+  }
+  if (a > 0 && LINE.town && LINE.town.decks) {
+    // Holzstege/Gerüst (Start-Turm, Brücken): neben dem Steg geht es tief hinunter
+    for (const [b0, b1, drop] of LINE.town.decks) {
+      const k = smooth(b0 - 4, b0, d) * (1 - smooth(b1, b1 + 4, d));
+      if (k > 0) return h - drop * k * smooth(0, 1, a);
+    }
+  }
+  if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
+    // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
+    // auf der Lift-Seite ein Deck auf Rampenhöhe für den Lift
+    const sh = cityShelf(LINE, Math.sign(u) || 1);
+    if (a <= sh) return base0;
+    return base0 + (Math.min(base0, cityGround(LINE, baseHeight, d)) - base0) * smooth(sh, sh + 1.2, a);
+  }
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -699,20 +713,6 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           // Furchen deutlich dunkler (Schatten im Kordsamt), in der Ferne gemittelt
           float furrow = (1.0 - c) * (1.0 - c);
           cordShade = 1.0 - piste * (0.24 * furrow * fade + 0.05 * (1.0 - fade));   // Rillen etwas ruhiger
-        }
-        ` : ''}
-        ${corduroy ? `
-        {
-          // Tiefschnee neben der Piste (Wunsch des Besitzers): weiche Windwellen
-          // und Mulden im Pulver statt Kordsamt – die Piste bleibt glatt gewalzt
-          float pw = 1.0 - vPiste;
-          vec3 w = vSnowWorld;
-          vec3 sideV = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
-          vec3 fwdV = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-          float gx = 0.55 * cos(w.x * 0.9 + w.z * 0.35 + sin(w.z * 0.21) * 2.0) + 0.3 * cos(w.x * 2.3 - w.z * 1.7);
-          float gz = 0.45 * cos(w.z * 0.75 - w.x * 0.3 + sin(w.x * 0.17) * 2.0) + 0.3 * cos(w.z * 2.1 + w.x * 1.3);
-          float fadeP = 1.0 - smoothstep(0.6, 2.5, fwidth(w.x * 2.3));
-          normal = normalize(normal - (sideV * gx + fwdV * gz) * pw * 0.11 * (0.4 + 0.6 * fadeP));
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
@@ -1084,17 +1084,18 @@ function dyeMaterial() {
 function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
+  const parkContrast = LINE.id === 'skyridge';
   return {
     snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
-      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
+      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, parkContrast })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
-    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false })),   // featureRidges: false = Kicker ohne Rillen
+    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast })),   // featureRidges: false = Kicker ohne Rillen
     // Kicker-Hügel: liegt fast genau auf dem Gelände (Physik), gewinnt aber
     // den Tiefentest dank Polygon-Offset (kein Flimmern, Spuren bleiben sichtbar)
     hill: (() => {
-      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false }));
+      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast }));
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -1;
@@ -1422,6 +1423,19 @@ function slideLine(a, b, kind, feature, catchRadius) {
   return { a: a.clone(), b: b.clone(), dir, len, kind, feature, catchRadius };
 }
 
+// Die Markierung folgt dem vorhandenen Mesh, auch auf der gekrümmten Rampe.
+function setKickerCue(geometry, f, widthAt, reference, section, xOffset = f.x) {
+  if (LINE.id !== 'skyridge') return;
+  const p = geometry.attributes.position;
+  const cue = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const d = -p.getZ(i);
+    cue[i * 3] = d - reference;
+    cue[i * 3 + 1] = (p.getX(i) - centerX(d) - xOffset) / widthAt(d);
+    cue[i * 3 + 2] = section;
+  }
+  geometry.setAttribute('parkCue', new THREE.BufferAttribute(cue, 3));
+}
 
 function buildKicker(f, mats) {
   const group = new THREE.Group();
@@ -1447,6 +1461,7 @@ function buildKicker(f, mats) {
     sideSlope: KICKER_FLANK,
     sharp: true,
   });
+  setKickerCue(geo, f, () => f.width / 2, f.lip, 1);
   const mesh = new THREE.Mesh(geo, mats.shaped);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -1477,6 +1492,7 @@ function buildKicker(f, mats) {
         sideSlope: sharp ? KICKER_FLANK : MOUND_SLOPE,
         sharp,
       });
+      setKickerCue(geometry, f, (d) => width(d) / 2, f.lip + gap, 2, f.x + xOff);
       const m = new THREE.Mesh(geometry, mats.shaped);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -1764,6 +1780,7 @@ function kickerMound(f, mats, colliders) {
   g.computeVertexNormals();
   physicsNormals(g);
   g.computeBoundingSphere();
+  setKickerCue(g, f, () => K.rampHalf * sc * rampWide(f), f.lip, 1);
   const ramp = new THREE.Mesh(g, mats.shaped);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
@@ -1843,6 +1860,7 @@ function kickerMound(f, mats, colliders) {
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
     crisp: LINE.crisp,
   });
+  setKickerCue(hillGeometry, f, (d) => kickerHillHalf(f, d), kickerTableEnd(f), 2, f.hillX ?? f.x);
   const hill = new THREE.Mesh(hillGeometry, mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
@@ -3051,7 +3069,13 @@ function buildMountains() {
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
-    const mat = mountainMaterial({ rock: L.rock, hazeK: L.hazeK, haze: null, basinMist: 0 });
+    const ridgeAtmosphere = LINE.id === 'skyridge';
+    const mat = mountainMaterial({
+      rock: L.rock,
+      hazeK: ridgeAtmosphere ? [0.00073, 0.00105, 0.00155][li] : L.hazeK,
+      haze: ridgeAtmosphere ? new THREE.Color([0x97afc4, 0xa7bfd3, 0xc5d6e5][li]) : null,
+      basinMist: ridgeAtmosphere ? 0.34 : 0,
+    });
     for (const side of [-1, 1]) {
       for (const g of rangeChunks(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)))) {
         group.add(new THREE.Mesh(g, mat));
@@ -3222,9 +3246,7 @@ function updateLampPools(cam) {
     here += w * Math.exp(-(e.d * e.d) / POOL_R2);
   }
   lampLight.position.set(cam.x, cam.y + 7, cam.z);
-      lampLight.intensity += (Math.min(1, here / strength) * 8 - lampLight.intensity) * 0.05;
-    // Sicherheitsnetz: ein einziger kaputter Wert darf nicht das ganze Licht ausfallen lassen
-    if (!Number.isFinite(lampLight.intensity)) lampLight.intensity = 0;
+  lampLight.intensity += (Math.min(1, here / strength) * 8 - lampLight.intensity) * 0.05;
 }
 
 /**
@@ -3236,8 +3258,9 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   const rails = [];
   let root = null;
   let lift = null;
+  let city = null;
+  let town = null;
   let q = quality;
-  let decorNight = null;   // Dorf der offenen Welt: Fenster/Laternen in der Nacht
   const park = {};
 
   function dispose(obj) {
@@ -3259,13 +3282,8 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     colliders.length = 0;
     rails.length = 0;
 
-    if (LINE.area) {
-      // offene Fläche: die Map zeichnet ihr Gelände selbst (Kacheln mit Detailstufen)
-      root.add(LINE.terrain.build({ mats }));
-    } else {
-      root.add(buildTerrain(mats));
-      if (!LINE.city) root.add(buildMountains());
-    }
+    root.add(buildTerrain(mats));
+    if (!LINE.city) root.add(buildMountains());
 
     for (const f of LINE.features) {
       let built;
@@ -3280,50 +3298,45 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     }
 
 
-    if (LINE.area) {
-      // offener Berg: mehrere Lifte kommen aus den Daten (Etappe 4), Dorf aus der Map-Deko
-      lift = null;
-      village = null;
-    } else {
-      lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
-      root.add(lift.group);
-      village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
-      root.add(village.group);
-    }
+    lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
+    root.add(lift.group);
     park.lift = lift;
+
+    village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
+    root.add(village.group);
+    // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
+    city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (city) root.add(city.group);
+    // Old Town: Häuser, Brücke, Wallride-Wand, Lichter, Videowand (LINE.town)
+    town = LINE.town ? buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
+    if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
     const decorFn = (LINE.terrain && LINE.terrain.decor) || LINE.decorFn;
-    let decorLampSpots = null;
-    let decorLifts = null;
     if (decorFn) {
       const dg = decorFn({ mats, rampGeometry, FEATURE_SNOW, baseHeight, heightAt, centerX, LINE, treeGeometry, treeMaterials, TREE_VARIANTS, mergeGeometries });
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
-      if (dg.userData.lampSpots) decorLampSpots = dg.userData.lampSpots;      // Dorf-Laternen: Lichtpflocken
-      if (dg.userData.setNight) decorNight = dg.userData.setNight;            // Dorf: Fenster/Laternen in der Nacht
-      if (dg.userData.lifts) decorLifts = dg.userData.lifts;                  // Lifte des offenen Berges (Fahren kommt später)
     }
-    park.lifts = decorLifts;   // null bei Bändern, Liste beim offenen Berg
     // Bodenabfrage schnell: senkrechte Strahlen nur gegen die Dreiecke darunter (js/fastray.js)
     for (const c of colliders) accelerateCollider(c);
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
     if (!LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
-    lampSpots = decorLampSpots ? decorLampSpots.slice() : [];
-    if (!LINE.area && MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
-    const lit = !!MOODS[LINE.mood].lamps || !!LINE.dynamicTime;   // Tageszeit: Lampen immer gebaut, nur an/aus
-    lampUniforms.lampOn.value = 0;
+    lampSpots = [];
+    if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
+    // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
+    if (city) lampSpots = city.spots;
+    lampUniforms.lampOn.value = MOODS[LINE.mood].lamps ? 1 : 0;
     lampLight.intensity = 0;
-    if (lit) root.add(lampLight);
-    setNight(MOODS[LINE.mood].lamps ? 1 : 0);
+    if (MOODS[LINE.mood].lamps) root.add(lampLight);
 
     // Leistung (konstant 60 FPS): Gelände, Berge, Features, Deko, Ziel und Masten
     // bewegen sich nie – Lage einmal rechnen, dann überspringt Three.js diese
     // Äste beim Aktualisieren pro Bild (vorher ~600 Objekte jedes Bild).
     // Lift, Dorf und das Licht über der Kamera bleiben beweglich.
-    const moving = new Set([lift && lift.group, village && village.group, lampLight]);
+    const moving = new Set([lift.group, village && village.group, lampLight, city && city.group, town && town.group]);
     for (const c of root.children) {
       if (moving.has(c)) continue;
       c.updateMatrixWorld(true);
@@ -3339,21 +3352,9 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     q = quality2;
   }
 
-  /**
-   * Nacht-Anteil 0..1 (Tageszeit): Lampen und Dorf-Lichter an/aus.
-   * Setzt nur Werte – kein neuer Shader, kein Ruckeln beim Übergang.
-   */
-  function setNight(k) {
-    const n = clamp(k, 0, 1);
-    park.night = n;
-    lampUniforms.lampOn.value = n;
-    if (decorNight) decorNight(n);
-    if (n < 0.02) lampLight.intensity = 0;
-  }
-
   function update(dt, elapsed, camPos) {
     if (!root) return;
-    if (lift) lift.update(dt);
+    lift.update(dt);
     if (village) village.update(dt);
     if (lampUniforms.lampOn.value) updateLampPools(camPos);
   }
@@ -3371,17 +3372,9 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   // der Park wird erst beim Drop in hinter dem Ladebildschirm gebraucht)
   if (!defer) build();
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
-  const collide = (pos, vel) => Math.max(
-    village ? village.collide(pos, vel) : 0,
-    LINE.collideFn ? LINE.collideFn(pos, vel) : 0,
-  );
+  const collide = (pos, vel) => Math.max(village ? village.collide(pos, vel) : 0, city ? city.collide(pos, vel) : 0, town ? town.collide(pos, vel) : 0);
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
   Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
-  Object.defineProperty(park, 'bounds', { get: () => LINE.bounds, enumerable: true });
-  /** Tiefschnee 0..1 an (x, d) – nur Maps mit eigener Funktion (offener Berg) */
-const powderAt = (x, d) => (LINE.powderFn ? LINE.powderFn(x, d) : 0);
-/** Höhe des gezeichneten Geländes (offener Berg: Netz weicht vom Höhenfeld ab) */
-const surfaceAt = (x, d) => (LINE.surfaceFn ? LINE.surfaceFn(x, d) : heightAt(x, d));
-Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight, powderAt, surfaceAt });
+  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide });
   return park;
 }

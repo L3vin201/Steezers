@@ -15,14 +15,13 @@
 // ==========================================================================
 
 import { canExportFrames, EXPORT_QUALITY } from './videoexport.js';
-import * as clips from './clips.js';
 import * as THREE from 'three';
 import { syncRig } from './player.js';
 import { heightAt } from './park.js';
 import { audio } from './audio.js';
 
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
-const MAX_SEC = 20;           // immer die letzten 20 Sekunden (Ringspeicher, läuft ohne Knopf mit)
+const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten (danach nichts mehr überschreiben)
 const MAX_FRAMES = RATE * MAX_SEC;
 const EXTRA = 13;             // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s),
                               // Spielkamera: Position (3), Drehung (4), Bildwinkel (1) – für die Kamera «Gameplay»
@@ -100,7 +99,7 @@ export class Replay {
     // abgespielt wird darum nach dieser Zeit und nicht nach der Bildnummer
     this._simT = (this._simT || 0) + dt;
     if (this.count > 0 && this._simT - this._lastT < 1 / RATE - 1e-4) return;
-    // voll: der Ring überschreibt ab jetzt das älteste Bild (immer die letzten 20 s)
+    if (this.count >= MAX_FRAMES) return;   // voll: der Anfang bleibt erhalten (kein Ringpuffer mehr)
     this._lastT = this._simT;
     const o = this.head * this.stride;
     const b = this.buf;
@@ -213,59 +212,6 @@ export class Replay {
 
   get duration() { return this.count > 1 ? this._stamp(this.count - 1) - this._stamp(0) : 0; }
   get canPlay() { return this.duration > 1; }   // mindestens 1 s
-
-  // ------------------------------------------------------------------------
-  // Clips: die letzten 20 s als Kopie nehmen, speichern, wieder laden
-  // ------------------------------------------------------------------------
-
-  /** Kopie der Aufnahme (ältestes Bild zuerst) */
-  snapshot(score = 0) {
-    const n = this.count;
-    const st = this.stride;
-    const frames = new Float32Array(n * st);
-    for (let k = 0; k < n; k++) {
-      const o = this._slot(k);
-      frames.set(this.buf.subarray(o, o + st), k * st);
-    }
-    return { frames, stride: st, framesN: n, dur: this.duration, score };
-  }
-
-  /** Kleines Vorschaubild aus dem 3D-Bild (für die Clip-Liste) */
-  thumbnail() {
-    try {
-      const src = document.getElementById('scene');
-      if (!src) return '';
-      const c = document.createElement('canvas');
-      c.width = 320;
-      c.height = 180;
-      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', 0.72);
-    } catch (err) {
-      return '';
-    }
-  }
-
-  /** Die letzten Sekunden als Clip speichern (5 Plätze, lokal im Browser) */
-  async saveClip({ score = 0, replaceId = null } = {}) {
-    const snap = this.snapshot(score);
-    if (!(snap.dur > 0.5)) return { ok: false, empty: true };
-    snap.thumb = this.thumbnail();
-    return clips.saveClip(snap, replaceId);
-  }
-
-  /** Gespeicherten Clip in den Ringpuffer legen (danach start() aufrufen) */
-  loadClip(clip) {
-    if (!clip || !clip.frames) return false;
-    if (!this.nodes || this.player.rig.root !== this.nodes[0]) this._setup();
-    if (clip.stride !== this.stride) return false;   // anderes Modell: alte Clips nicht abspielbar
-    const n = Math.min(clip.framesN || 0, MAX_FRAMES);
-    if (n < 2) return false;
-    this.buf.set(clip.frames.subarray(0, n * this.stride), 0);
-    this.count = n;
-    this.head = n % MAX_FRAMES;
-    this._rec = null;
-    return true;
-  }
 
   /** Gelenke auf die Zeit t (in Bildern) setzen, zwischen zwei Bildern weich */
   _apply(t) {

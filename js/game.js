@@ -91,8 +91,7 @@ export class Game {
 
   /** Neu starten (aus dem Pausenmenü) */
   /** Aus der Zusammenfassung: mit dem Lift nach oben (Überspringen möglich) */
-  takeLift(lift = null) {
-    this._liftWanted = lift || null;
+  takeLift() {
     this.paused = false;
     if (this.phase === 'lift' || this.phase === 'toLift') return;
     this.phase = 'toLift';
@@ -315,22 +314,6 @@ export class Game {
 
     this._updateFade(dt);
 
-    // Offener Berg: in der Talstation einsteigen (kurz stehen bleiben)
-    if (this.phase === 'run' && this.park.lifts) {
-      let near = null;
-      for (const L of this.park.lifts) {
-        const dx = player.pos.x - L.base.x;
-        const dz = player.pos.z - L.base.z;
-        if (dx * dx + dz * dz < 12 * 12) { near = L; break; }
-      }
-      const ready = near && player.state === 'ground' && player.speed < 14;
-      this.hud.setLiftHint(Boolean(ready));
-      if (ready) {
-        this._boardT = (this._boardT || 0) + dt;
-        if (this._boardT > 0.45) { this._boardT = 0; this.takeLift(near); return; }
-      } else this._boardT = 0;
-    }
-
     if (this.phase !== 'lift') {
       this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'), settings.get('speedFx') !== false);
       this.replay.record(dt, camera);   // nach der Kamera: Replay-Kamera «Gameplay» = genau dieses Bild
@@ -358,8 +341,7 @@ export class Game {
   // ------------------------------------------------------------------------
 
   _startLift() {
-    this._lift = this._liftWanted || this.park.lift;
-    const lift = this._lift;
+    const lift = this.park.lift;
     this.phase = 'lift';
     this.liftT = 0;
     this.liftDur = lift.rideTime || THREE.MathUtils.clamp(lift.rideLength / 46, 18, 28);
@@ -374,7 +356,7 @@ export class Game {
   }
 
   _updateLift(dt, camera, c) {
-    const lift = this._lift || this.park.lift;
+    const lift = this.park.lift;
     this.liftT += dt;
     this._skipLock -= dt;
     const k = Math.min(1, this.liftT / this.liftDur);
@@ -448,30 +430,9 @@ export class Game {
     camera.lookAt(cam.look);
     this.chase.focus.copy(grip);
 
-    // Oben angekommen oder übersprungen
+    // Oben angekommen oder übersprungen: neuer Run am Start
     const skip = (this._skipLock <= 0 && c.skip) || this._skipClick;
-    if ((k >= 1 || skip) && this._fadeDir <= 0) this._fadeThen(() => this._exitLift());
-  }
-
-  /** Nach der Fahrt: am offenen Berg oben aussteigen, sonst neuer Run am Start */
-  _exitLift() {
-    const lift = this._lift;
-    this._endLift();
-    this._lift = null;
-    this._liftWanted = null;
-    this.phase = 'run';
-    if (lift && lift.mountain && lift.exit) {
-      const ex = lift.exit;
-      const d = -ex.z;
-      const gy = this.park.heightAt(ex.x, d);
-      this.player.reset(d);
-      this.player.pos.set(ex.x, gy + 0.05, ex.z);
-      this.player.heading = Math.PI;   // talwärts
-      this.chase.snap();
-      this.hud.setLiftHint(false);
-      return;
-    }
-    this._newRun();
+    if ((k >= 1 || skip) && this._fadeDir <= 0) this._fadeThen(() => this._newRun());
   }
 
   _endLift() {
@@ -479,8 +440,7 @@ export class Game {
       this.scene.remove(this.liftChair);
       this.liftChair = null;
     }
-    const l = this._lift || this.park.lift;
-    if (l && l.setRide) l.setRide(null);
+    if (this.park.lift) this.park.lift.setRide(null);
     this._liftSeg = undefined;
     audio.liftRide(false);
     this.hud.hideLiftCard();

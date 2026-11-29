@@ -1,65 +1,71 @@
 // ==========================================================================
-// replays-ui.js – Seite „Replays“: deine fünf Clips (nur für dich)
+// replays-ui.js – Seite „Replays“ (Wunsch des Besitzers)
 //
-// Das Spiel nimmt immer die letzten 20 Sekunden auf. Gespeichert wird im
-// Pausenmenü; hier siehst du Vorschaubild, Datum und Länge, kannst abspielen
-// (im Spiel, dort auch als Video exportieren) oder löschen.
-// Die Clips liegen lokal in IndexedDB (js/clips.js), nicht in der Datenbank.
+// Pro offiziellem Park: dein bester Run (Punkte aus dem Konto bzw. Browser)
+// und ob dein Ghost bereit ist (Backend: Bucket "ghosts", sonst Browser).
+// „Ride vs ghost“ startet den Park, dein Bestwert fährt als Ghost mit.
+// Unten: was beim Replay noch kommt (Soon).
 // ==========================================================================
 
-import { listClips, MAX_CLIPS } from './clips.js';
+import { LINES, MOODS } from './lines.js';
+import { loadBest } from './tricks.js';
+import { auth } from './auth.js';
+import { ghost } from './ghost.js';
+import { parkImage } from './park-picker.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
 const ago = (at) => {
   if (!at) return '';
-  const mins = Math.floor((Date.now() - at) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const d = Math.floor(mins / 1440);
-  return d <= 0 ? `${Math.floor(mins / 60)} h ago` : d === 1 ? 'yesterday' : `${d} days ago`;
+  const d = Math.floor((Date.now() - at) / 86400000);
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 };
+
+const SOON = [
+  ['Your top 3', 'Keep your three best runs in every park, not only the best one.'],
+  ['Save your clips', 'Keep your favourite runs, not only the best one.'],
+  ['Race friends', 'Ride against the ghost of a friend.'],
+  ['Chase #1', 'Take on the ghost of the top rider of each park.'],
+];
 
 let req = 0;
 
 export async function renderReplays(root) {
   if (!root) return;
   const my = ++req;
-  const clips = await listClips();
+  const parks = LINES.filter((l) => !l.testOnly);
+  const info = await ghost.overview(parks.map((l) => l.id));
   if (my !== req) return;
-
-  const cards = clips.map((c, i) => `
-      <article class="rp-card has-replay" style="--i:${i}">
-        <div class="rp-card__img">
-          ${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}
-          <button class="menu__item rp-play" data-action="clip-play" data-id="${esc(c.id)}" aria-label="Play clip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+  const bests = (auth.profile && auth.profile.bests) || {};
+  const cards = parks.map((l, i) => {
+    const m = MOODS[l.mood] || MOODS.day;
+    const g = info.get(l.id);
+    const best = Math.max(bests[l.id] || 0, loadBest(l.id) || 0, (g && g.score) || 0);
+    const photo = parkImage(l);
+    return `
+      <article class="rp-card${g ? ' has-replay' : ''}" style="--a:${m.ui.a};--b:${m.ui.b};--i:${i}">
+        <div class="rp-card__img">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : ''}
+          ${g ? `<button class="menu__item rp-play" data-action="rp-watch" data-id="${esc(l.id)}" aria-label="Watch replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>` : ''}
         </div>
         <div class="rp-card__body">
-          <span class="rp-card__park">Clip ${i + 1} · ${(c.dur || 0).toFixed(1)} s</span>
-          <h3 class="rp-card__name">${c.score ? num(c.score) : 'Free ride'}</h3>
-          <div class="rp-card__best"><span>${esc(ago(c.at))}</span></div>
+          <span class="rp-card__park">${esc(l.name)} · ${g ? 'Best run' : 'No replay yet'}</span>
+          <h3 class="rp-card__name">${best ? num(best) : 'No run yet'}</h3>
+          <div class="rp-card__best"><span>${best ? `Your best${g && g.at ? ` · ${ago(g.at)}` : ''}` : 'Finish a run to save your replay.'}</span></div>
           <div class="rp-btns">
-            <button class="menu__item rp-btn" data-action="clip-play" data-id="${esc(c.id)}">▶ Play &amp; export</button>
-            <button class="menu__item rp-btn rp-btn--ghost" data-action="clip-del" data-id="${esc(c.id)}">Delete</button>
+            ${g ? `<button class="menu__item rp-btn" data-action="rp-watch" data-id="${esc(l.id)}">▶ Watch replay</button>` : ''}
+            ${g ? '' : `<button class="menu__item rp-btn rp-btn--ghost" data-action="rp-ride" data-id="${esc(l.id)}">Ride ${esc(l.name)}</button>`}
           </div>
         </div>
-      </article>`).join('');
-
-  const free = Math.max(0, MAX_CLIPS - clips.length);
-  const empty = Array.from({ length: free }, (_, i) => `
-      <article class="rp-card" style="--i:${clips.length + i}">
-        <div class="rp-card__img rp-card__img--empty"></div>
-        <div class="rp-card__body">
-          <span class="rp-card__park">Free slot</span>
-          <h3 class="rp-card__name">Empty</h3>
-          <div class="rp-card__best"><span>Save the last 20 seconds in the pause menu.</span></div>
-        </div>
-      </article>`).join('');
-
+      </article>`;
+  }).join('');
   root.innerHTML = `
     <header class="pg-hd rp-head">
-      <h2 class="pg-hd__t">Clips</h2>
-      <p class="pg-hd__s">The last 20 seconds are always recorded. Save a clip in the pause menu, then watch it here${free ? '' : ' – all 5 slots are full'}. Clips stay on this device.</p>
+      <h2 class="pg-hd__t">Replays</h2>
+      <p class="pg-hd__s">Your best run in every park. Watch it, beat it, race your ghost${auth.signedIn ? '' : ' – sign in to keep it on every device'}.</p>
     </header>
-    <div class="rp-grid">${cards}${empty}</div>`;
+    <div class="rp-grid">${cards}</div>
+    <section class="rp-soon">
+      <h3 class="rp-soon__title">More replay features <em>coming soon</em></h3>
+      <ul>${SOON.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><em>Soon</em></li>`).join('')}</ul>
+    </section>`;
 }
