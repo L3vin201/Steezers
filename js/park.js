@@ -337,7 +337,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
-    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null,
+    area: !!def.area, dynamicTime: !!def.dynamicTime, bounds: def.bounds || null, collideFn: def.collide || null, powderFn: def.powder || null,
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
@@ -699,6 +699,20 @@ export function snowMaterial(bump, { corduroy = false, shaped = false, ridges = 
           // Furchen deutlich dunkler (Schatten im Kordsamt), in der Ferne gemittelt
           float furrow = (1.0 - c) * (1.0 - c);
           cordShade = 1.0 - piste * (0.24 * furrow * fade + 0.05 * (1.0 - fade));   // Rillen etwas ruhiger
+        }
+        ` : ''}
+        ${corduroy ? `
+        {
+          // Tiefschnee neben der Piste (Wunsch des Besitzers): weiche Windwellen
+          // und Mulden im Pulver statt Kordsamt – die Piste bleibt glatt gewalzt
+          float pw = 1.0 - vPiste;
+          vec3 w = vSnowWorld;
+          vec3 sideV = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+          vec3 fwdV = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+          float gx = 0.55 * cos(w.x * 0.9 + w.z * 0.35 + sin(w.z * 0.21) * 2.0) + 0.3 * cos(w.x * 2.3 - w.z * 1.7);
+          float gz = 0.45 * cos(w.z * 0.75 - w.x * 0.3 + sin(w.x * 0.17) * 2.0) + 0.3 * cos(w.z * 2.1 + w.x * 1.3);
+          float fadeP = 1.0 - smoothstep(0.6, 2.5, fwidth(w.x * 2.3));
+          normal = normalize(normal - (sideV * gx + fwdV * gz) * pw * 0.11 * (0.4 + 0.6 * fadeP));
         }
         ` : ''}`)
       .replace('#include <opaque_fragment>', `${cord ? 'outgoingLight *= cordShade;' : ''}
@@ -3364,6 +3378,8 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
   Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
   Object.defineProperty(park, 'bounds', { get: () => LINE.bounds, enumerable: true });
-  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight });
+  /** Tiefschnee 0..1 an (x, d) – nur Maps mit eigener Funktion (offener Berg) */
+const powderAt = (x, d) => (LINE.powderFn ? LINE.powderFn(x, d) : 0);
+Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load, collide, setNight, powderAt });
   return park;
 }

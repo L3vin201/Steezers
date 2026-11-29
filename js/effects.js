@@ -135,7 +135,9 @@ export class SkiTracks {
     const deep = LINE.corduroy === false;
     const skid = THREE.MathUtils.clamp(Math.max(player.skid, player.braking), 0, 1);
     const pressure = THREE.MathUtils.clamp(player.landSquash || 0, 0, 1);
-    const width = (board ? 0.29 : 0.13) + (deep ? 0.12 : 0) + skid * (board ? 0.48 : 0.24) + pressure * 0.11;
+    // Tiefschnee am offenen Berg: breite Furchen statt feiner Striche
+    const pk = player._powderK || 0;
+    const width = (board ? 0.29 : 0.13) + (deep ? 0.12 : 0) + pk * (board ? 0.3 : 0.24) + skid * (board ? 0.48 : 0.24) + pressure * 0.11;
     this._fwd.set(player.vel.x, 0, player.vel.z).normalize();
     if (!this.strips || this.strips.length !== gear.length) this.strips = new Array(gear.length).fill(null);
 
@@ -227,6 +229,8 @@ export class SnowSpray {
     this._right = new THREE.Vector3();
     // feiner Schneestaub an den Skienden: eigene, kleine und zarte Partikel
     this.tail = fine ? new SnowSpray(scene, 1600, { size: 0.16, opacity: 0.9, fine: false }) : null;
+    // Pulverfahne im Tiefschnee: grössere, weichere Flocken (eigene Wolke)
+    this.powder = fine ? new SnowSpray(scene, 1400, { size: 0.32, opacity: 0.75, fine: false }) : null;
   }
 
   /** count Partikel bei pos, Grundrichtung dir (m/s), Streuung spread */
@@ -273,6 +277,23 @@ export class SnowSpray {
         }
       }
     }
+    // Tiefschnee: Pulver stäubt hinter und neben den Ski hoch (mehr mit Tempo)
+    const pk = player._powderK || 0;
+    if (pk > 0.15 && sp > 2.5 && this.powder) {
+      this._powAcc = (this._powAcc || 0) + pk * (60 + sp * 16) * dt;
+      if (this._powAcc >= 1) {
+        const n = Math.floor(this._powAcc);
+        this._powAcc -= n;
+        const yaw = player.heading;
+        const f = this._fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const r = this._right.crossVectors(f, player.normal).normalize();
+        for (let k = 0; k < n; k++) {
+          const at = player.pos.clone().addScaledVector(f, -0.2 - Math.random() * 0.7).addScaledVector(r, (Math.random() - 0.5) * 0.9);
+          const dir = f.clone().multiplyScalar(sp * 0.25).addScaledVector(r, (Math.random() - 0.5) * 2.2);
+          this.powder.emit(at, dir, 1, 1.0 + pk * 1.0, 1.4 + Math.min(3.0, sp * 0.13));
+        }
+      }
+    }
     const skid = Math.max(player.skid, player.braking * Math.min(1, sp / 6));
     const carve = Math.min(1, Math.abs(player.edge) * 2) * Math.min(1, sp / 12);
     const rate = skid * 260 + carve * 60; // Partikel pro Sekunde
@@ -299,6 +320,7 @@ export class SnowSpray {
 
   update(dt) {
     if (this.tail) this.tail.update(dt);
+    if (this.powder) this.powder.update(dt);
     const p = this.pos;
     const v = this.vel;
     for (let i = 0; i < this.max; i++) {

@@ -11,12 +11,14 @@
 // ==========================================================================
 
 import * as THREE from 'three';
-import { mountainHeight, AREA, LIFTS } from '../world/mountain.js';
+import { mountainHeight, AREA, LIFTS, VILLAGE, pisteInfo, villageRadius, liftDist } from '../world/mountain.js';
 import { buildMountainLifts } from '../world/liftline.js';
 import { buildAreaTerrain } from '../world/terrainfield.js';
 import { buildSkiVillage, villageCollide } from '../world/skivillage.js';
 import { buildForest } from '../world/forest.js';
 import { buildPisteMarkers } from '../world/pistes.js';
+
+const _pi = { dist: Infinity, u: 0 };
 
 export const openberg = {
   id: 'openberg',
@@ -42,6 +44,17 @@ export const openberg = {
   bareFinish: true,
   bounds: { x0: AREA.x0 + 4, x1: AREA.x1 - 4, z0: AREA.z0 + 4, z1: AREA.z1 - 4 },
   collide: villageCollide,
+  // Tiefschnee (0..1): überall neben den Pisten; im Dorf, an der Kessel-Öffnung
+  // und unter den Liftstationen ist der Schnee festgetreten
+  powder: (x, d) => {
+    const pd = pisteInfo(x, d, _pi).dist;
+    if (pd < 1) return 0;
+    const vr = villageRadius(x, d);
+    const packed = Math.max(vr < VILLAGE.floor + 40 ? 1 - Math.max(0, vr - VILLAGE.floor - 10) / 30 : 0,
+      d > 140 && d < 230 && Math.abs(x) < 130 ? 1 : 0);
+    const k = Math.min(1, (pd - 1) / 8);
+    return k * (1 - packed);
+  },
   features: [],
   terrain: () => ({
     slope: () => 0,

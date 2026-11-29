@@ -340,6 +340,15 @@ im Skidorf.
   `pisteInfo(x, d)` gibt Abstand zum Rand und Seitenlage. Auf der Piste ist das Gelände
   gewalzt (kleine Formen weg), Rillen im Schnee-Shader (`pisteMask`/`pisteU`), Wald rahmt
   die Pisten ein, Markierungsstangen in `js/world/pistes.js`.
+- **Tiefschnee neben den Pisten (Wunsch des Besitzers):** Map liefert `powder(x, d)` 0..1
+  (`openberg.js`; 0 auf Pisten, im Dorf, an der Kessel-Öffnung) → `park.powderAt`. Physik in
+  `player.js`: bremst `powderBase + v²·powderDrag` (max `powderMax`), Fahrer **sinkt ein**
+  (`_sink`, nur Darstellung nach `_skiLift`: 0.36 m langsam → 0.13 m schnell, Ski verschwinden
+  im Pulver). Pulverfahne (`SnowSpray.powder`, grosse Flocken), breitere Spuren, im Shader
+  weiche Windwellen neben der Piste (Piste bleibt glatt mit Kordsamt). Szenen `powder`,
+  `pisteride` (Start mit `heading: Math.PI` = bergab).
+- **Pistenmarkierung = Holzpfosten** mit farbigem Kopf (blau/rot/schwarz), keine Laternen
+  vor dem Dorf (sahen aus wie Markierungen).
 - **Lifte:** `liftline.js` rechnet die Seilführung über Stützpunkte (`makePath`): Stützen
   ≥ 8.5 m, nur höher, wo das Gelände sonst zu nah kommt; Seil hängt dazwischen durch.
   (Vorher: Seil als gerade Linie Tal→Berg = 40-m-Masten, und vertauschte Koordinaten = Fächer.)
