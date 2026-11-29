@@ -528,7 +528,8 @@ class PartyService {
   /** Nachricht an die Crew. Rückgabe false = nicht gesendet (leer, zu schnell, keine Crew) */
   sendChat(text, kind = 'chat') {
     const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, kind === 'feed' ? 200 : 140);
-    if (this.publicRoom || !t || !this.active || !this._channel || (MULTIPLAYER_URL && !this._channel.ready)) return false;
+    // öffentlicher Park: Chat nur über den Multiplayer-Server (Lodge → Chat), kein Feed, nichts in der Datenbank
+    if ((this.publicRoom && (kind !== 'chat' || !MULTIPLAYER_URL)) || !t || !this.active || !this._channel || (MULTIPLAYER_URL && !this._channel.ready)) return false;
     const now = Date.now();
     if (kind === 'chat') {
       if (now - (this._chatAt || 0) < 800) return false;   // Rate-Limit
@@ -537,6 +538,7 @@ class PartyService {
     const msg = { mid: msgId(), id: auth.user.id, name: auth.profile ? auth.profile.username : 'Rider', kind, text: t, at: now };
     this._addChat(msg);   // eigene Nachricht lokal (broadcast.self ist aus)
     this._channel.send({ type: 'broadcast', event: 'chat', payload: msg }).catch(() => {});
+    if (this.publicRoom) return true;
     // Verlauf in der Datenbank (andere Geräte, Reload); fehlt die Tabelle: egal
     auth.client.from('crew_messages').insert({ id: msg.mid, session_id: this.session.id, user_id: msg.id, name: String(msg.name).slice(0, 24), kind, body: t })
       .then(() => {}, () => {});
