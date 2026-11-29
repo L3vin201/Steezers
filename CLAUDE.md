@@ -222,6 +222,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Lift, Dorf, Lampenlicht ausgenommen). Viele gleiche Dinge nie als einzelne Sprites/Meshes: Berg-Nebel = 1 Mesh pro
   Schicht, Flutlicht-Leuchten = 1 Points, Kicker-Fähnchen gemerged. Polarlichter: Rauschen nur wo das Band sichtbar
   ist (`fbm3`). Uhren im Home ruhen beim Fahren (body-Klasse `is-ingame`).
+  Gleichmässige Bildzeit (`paceDt` in main.js): Bildzeiten nahe am Bildschirm-Takt werden genau auf den Takt gesetzt
+  (Median der letzten 31 Bilder), Rest wird mit max. 0.3 ms/Bild ausgeglichen – kein Mikro-Ruckeln. Renderer ohne
+  `antialias` (Bild läuft über das Zwischenbild ohne MSAA, Canvas-MSAA kostete nur Bandbreite). CSS-Animationen beim
+  Fahren nur mit `transform`/`opacity` (Equalizer der Lodge: scaleY statt height – height = Layout jedes Bild).
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).

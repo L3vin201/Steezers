@@ -266,7 +266,9 @@ function buildSky(sunDir) {
 
 function createRenderer() {
   try {
-    const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // antialias aus (konstant 60 FPS): das Bild läuft über die Bildeffekte (Zwischenbild ohne MSAA),
+    // die Kantenglättung des Canvas hat dort nichts gebracht, aber Speicherbandbreite gekostet
+    const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
     // AgX: neutrales Weiss im Schnee, Lichter laufen weich aus (ACES färbte
     // Schnee rosa/lila und machte Schatten zu dunkel)
@@ -1017,12 +1019,40 @@ async function boot() {
   let fpsTime = 0;
   const texel = 110 / 2048;
 
+  // Takt des Bildschirms schätzen (Median der letzten Bildzeiten, z. B. 16.7 ms bei 60 Hz)
+  const paceHist = new Float32Array(31);
+  let paceN = 0;
+  let paceInterval = 1 / 60;
+  let paceDebt = 0;
+  const paceSorted = new Float32Array(31);
+  function paceDt(raw) {
+    if (raw > 0.002 && raw < 0.1) {
+      paceHist[paceN++ % paceHist.length] = raw;
+      if (paceN % 15 === 0 && paceN >= paceHist.length) {
+        paceSorted.set(paceHist);
+        paceSorted.sort();
+        paceInterval = paceSorted[15];
+      }
+    }
+    if (!(Math.abs(raw - paceInterval) < paceInterval * 0.18)) { paceDebt = 0; return raw; }
+    // kleine Unterschiede sammeln und ausgleichen, damit die Spielzeit nicht wegläuft
+    paceDebt += raw - paceInterval;
+    const fix = Math.max(-0.0003, Math.min(0.0003, paceDebt));   // höchstens 0.3 ms pro Bild: unsichtbar
+    paceDebt -= fix;
+    return paceInterval + fix;
+  }
+
   function frame(now) {
     perfHud.begin();
     const realDt = Math.max(0, (now - last) / 1000);
     // Video-Export: feste Zeit pro Bild (30 oder 60 fps), egal wie schnell das Gerät rendert
     const exportStep = !!(vexport && vexport.active && vexport.ready && !vexport.busy);
-    const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, realDt);
+    // Gleichmässige Bewegung (konstant 60 FPS): Bildzeiten schwanken auch bei
+    // stabilen 60 FPS um ±1–2 ms (Zeitstempel des Browsers) – das gab feines
+    // Ruckeln. Liegt ein Bild nahe am Takt des Bildschirms, nehmen wir genau den
+    // Takt; ausgefallene Bilder (doppelte Zeit) zählen mit ihrer echten Zeit.
+    const paced = paceDt(realDt);
+    const dt = vexport && vexport.active ? (exportStep ? vexport.dt : 0) : Math.min(0.05, paced);
     last = now;
     elapsed += dt;
 
