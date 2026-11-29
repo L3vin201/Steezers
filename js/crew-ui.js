@@ -184,7 +184,8 @@ export class CrewBar {
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       const k = b.dataset.tab;
-      const cnt = (k === 'chat' || k === 'feed') && !(on && lodge.isOpen) ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
+      // Lodge-Neudesign: nur noch Chat (Feed-Meldungen stehen im Chat) zählt als ungelesen
+      const cnt = k === 'chat' && !(on && lodge.isOpen) ? party.chat.filter((m) => (m.kind || 'chat') === k && m.id !== me && m.at > this._seen[k]).length : 0;
       unread += cnt;
       b.querySelector('.lg-tab__dot').hidden = !cnt;
     }
@@ -250,15 +251,18 @@ export class CrewBar {
         </form>`;
       this._key = '';
     }
-    const msgs = party.chat.filter((m) => (m.kind || 'chat') === 'chat');
+    // Chat zeigt auch die Activity-Meldungen (neuer Bestwert, beigetreten …) – eigener Reiter fällt weg
+    const msgs = party.chat;
     const key = JSON.stringify(['chat', msgs.length, msgs.length ? msgs[msgs.length - 1].mid || msgs[msgs.length - 1].at : 0, Math.floor(Date.now() / 60000)]);
     if (key === this._key) return;
     this._key = key;
     const ol = body.querySelector('.lg-chat');
     const me = party.myId;
-    ol.innerHTML = msgs.length ? msgs.map((m) => m.id === me
+    ol.innerHTML = msgs.length ? msgs.map((m) => (m.kind === 'feed'
+      ? `<li class="lg-msg is-feed"><small>${esc(m.name)} · ${ago(m.at)}</small>${esc(m.text)}</li>`
+      : m.id === me
       ? `<li class="lg-msg is-me">${esc(m.text)}</li>`
-      : `<li class="lg-msg"><small>${esc(m.name)} · ${ago(m.at)}</small>${esc(m.text)}</li>`).join('')
+      : `<li class="lg-msg"><small>${esc(m.name)} · ${ago(m.at)}</small>${esc(m.text)}</li>`)).join('')
       : '<li class="lg-empty">No messages yet. Say hi to your crew.</li>';
     ol.scrollTop = ol.scrollHeight;
   }
@@ -365,9 +369,8 @@ export class CrewBar {
     }
     if (action === 'cr-lodge') {
       // Home, Crew-Zeile: Lodge mit dem Chat öffnen
-      this.tab = 'chat';
       this._key = '';
-      lodge.open();
+      lodge.openTab('chat');
       this.render();
       return true;
     }
