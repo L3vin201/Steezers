@@ -13,6 +13,7 @@ const STAND_CROUCH = -0.13;
 const STAND_LEAN = 0;
 const STAND_HEAD = 0;       // Kopf gerade (wie im Modell)
 const STAND_STANCE = 0;
+const POLE_TILT = 0.17;     // Stöcke ~10° nach aussen
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
@@ -338,9 +339,9 @@ export class Avatar {
       B.copy(ski.userData.baseTail).applyQuaternion(ski.quaternion);
       ski.position.copy(axisTail).sub(B);
     });
-    // --- Stöcke: beide senkrecht in der linken Hand, Spitzen auf dem Boden
+    // --- Stöcke: in der linken Hand, Spitzen leicht zur Seite (Wunsch des Besitzers), auf dem Boden
     const hq = rig.arms.L.hand.getWorldQuaternion(this._q1).invert();
-    const rq = rig.root.getWorldQuaternion(this._q2);
+    const rq = rig.root.getWorldQuaternion(this._q2).multiply(this._poleTilt || (this._poleTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -POLE_TILT)));
     const tipY = rig.poleTip ?? -1.1;
     this.carryPoles.forEach((pole, i) => {
       pole.quaternion.copy(hq).multiply(rq);
