@@ -515,7 +515,9 @@ export class Menu {
 
     switch (action) {
       case 'drive':
-        parkPicker.open(el);
+        // Offener Berg: Drop in / Play startet direkt im Skidorf (keine Park-Auswahl)
+        this.selectLine(lineById(this.lineId).id);
+        this.startGame();
         break;
       case 'ride-mode':
         this._selectRideMode(el.dataset.mode);
@@ -530,9 +532,6 @@ export class Menu {
         break;
       case 'resume':
         this.resume();
-        break;
-      case 'change-park':
-        this._changeRunPark();
         break;
       case 'replay':
         this.openReplay();
@@ -698,17 +697,6 @@ export class Menu {
     } catch {
       this.confirm('Fullscreen unavailable', { ok: 'OK', no: 'Close' });
     }
-  }
-
-  async _changeRunPark() {
-    if (this.busy || this.current !== 'pause' || this.returnTo === 'builder') return;
-    const leave = await this.confirm('Change park?', {
-      sub: 'This ends your current run and opens the park selector.',
-      ok: 'Change park',
-    });
-    if (!leave) return;
-    await this.exitGame();
-    parkPicker.open();
   }
 
   /**
@@ -979,7 +967,6 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
-    this.screens.pause.querySelector('[data-action="change-park"]').hidden = this.returnTo === 'builder';
     this.screens.pause.querySelector('.quick-menu').scrollTop = 0;
     renderAdmin(this.root);
     this.stack = ['pause'];

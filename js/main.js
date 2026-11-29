@@ -41,7 +41,6 @@ import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
 import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
-import { GATE } from './gate.js';
 import { levelInfo, fmtXp } from './xp.js';
 
 import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
@@ -1300,20 +1299,6 @@ async function boot() {
   initMusicUI();
   lodge.init(menu);
   parkPicker.init(menu);
-  if (GATE) {
-    auth.ready.then(() => {
-      const rider = auth.user?.id;
-      let leaving = false;
-      const checkSession = async () => {
-        if (leaving || (rider && auth.user?.id === rider)) return;
-        leaving = true;
-        ui.inert = true;
-        try { await fetch('/api/entry', { method: 'DELETE' }); } finally { location.replace('/'); }
-      };
-      auth.subscribe(checkSession);
-      checkSession();
-    });
-  }
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();

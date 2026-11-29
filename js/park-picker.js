@@ -4,7 +4,6 @@ import { audio } from './audio.js';
 
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
-  sunsethills: { x: 34, y: 40 },
   openberg: { x: 63, y: 36 },
 };
 
@@ -134,7 +133,7 @@ class ParkPicker {
   _render() {
     const line = this.lines[this.i];
     this.name.textContent = line.name;
-    this.style.textContent = line.id === 'skyridge' ? 'Freestyle park' : line.style;
+    this.style.textContent = line.style;
     this.pins.forEach((pin, index) => pin.setAttribute('aria-pressed', index === this.i));
   }
 }

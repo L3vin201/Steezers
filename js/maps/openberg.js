@@ -19,7 +19,6 @@ import { buildForest } from '../world/forest.js';
 export const openberg = {
   id: 'openberg',
   noStretch: true,
-  testOnly: true,        // vorerst nur auf dem Test-Link
   area: true,            // ganze Fläche statt Pistenband
   dynamicTime: true,     // Tageszeit läuft (js/daylight.js)
   num: '02',

@@ -154,8 +154,7 @@ export function buildLift({ heightAt, centerX, halfAt, LINE }) {
   // ziehen die Fahrer über den Schnee (statt Sessel in der Luft)
   const TBAR = LINE.liftType === 'tbar';
   const OFF = TBAR ? 1.3 : CABLE_OFF;
-  const ridge = LINE.id === 'skyridge';
-  const accent = new THREE.Color(ridge ? 0x259da6 : MOODS[LINE.mood].ui.a);
+  const accent = new THREE.Color(MOODS[LINE.mood].ui.a);
 
   // ------------------------------------------------------------------------
   // Trasse: Talstation am Rand des Zielplatzes, Bergstation direkt neben dem

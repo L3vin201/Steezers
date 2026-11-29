@@ -7,7 +7,6 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { sunsethills, aurora } from './maps/sunsethills.js';
 import { openberg } from './maps/openberg.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
@@ -94,8 +93,20 @@ Object.defineProperty(MOODS, 'hall', {
 // schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
 // tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
 
-// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
-Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
+// Nacht mit Polarlichtern (Vorhänge im Himmel-Shader, Mond, Flutlicht).
+// Nicht aufzählbar: die Tageszeit-Auswahl zeigt diesen Schlüssel nicht.
+export const AURORA = {
+  label: 'Aurora',
+  sky: { top: 0x020611, mid: 0x0a1a3c, horizon: 0x18305a, bottom: 0x0b1426, glow: 0xdde6ff, stars: 2, moon: 1, clouds: 0, aurora: 1 },
+  sun: { dir: [-20, 30, -80], color: 0xbcd8ff, intensity: 0.5 },
+  hemi: { sky: 0x4070a8, ground: 0x1a2a3a, intensity: 1.35 },
+  fog: { color: 0x0f1d36, near: 140, far: 760 },
+  exposure: 1.5,
+  snow: 1.8,
+  lamps: true,
+  ui: { a: '#3BE08A', b: '#0E1636', c: '#D8FFE9', ink: '#05081A' },
+};
+Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: AURORA });
 
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
@@ -157,7 +168,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [sunsethills, openberg];
+export const LINES = [openberg];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

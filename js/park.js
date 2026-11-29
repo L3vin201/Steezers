@@ -15,8 +15,6 @@ import { LINES, MOODS } from './lines.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
-import { buildCity, cityGround, cityShelf } from './city.js';
-import { buildTown } from './town.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
 // Schnee der Features: gleiche Farbe wie die Piste (siehe buildTerrain)
@@ -522,26 +520,6 @@ export function heightAt(x, d) {
   if (LINE.terrain) return featureHeight(u, d, base0) + LINE.terrain.height(u, d);   // Map mit eigenem Gelände (js/maps/…)
   const S = SIDES[LINE.sides] || SIDES.trees;
   let h = (ax < half ? featureHeight(u, d, base0) : base0);
-  if (LINE.city && d > LINE.end + 8) {
-    // City Air: hinter dem Zielplatz geht es auf Strassenhöhe weiter
-    const g = Math.min(base0, cityGround(LINE, baseHeight, d));
-    const near = a > 0 ? base0 + (g - base0) * smooth(0, 1.2, a) : h;
-    return near + (g - near) * smooth(LINE.end + 8, LINE.end + 12, d);
-  }
-  if (a > 0 && LINE.town && LINE.town.decks) {
-    // Holzstege/Gerüst (Start-Turm, Brücken): neben dem Steg geht es tief hinunter
-    for (const [b0, b1, drop] of LINE.town.decks) {
-      const k = smooth(b0 - 4, b0, d) * (1 - smooth(b1, b1 + 4, d));
-      if (k > 0) return h - drop * k * smooth(0, 1, a);
-    }
-  }
-  if (a > 0 && LINE.city && d > (LINE.city.from ?? -60) && d < (LINE.city.to ?? LINE.end + 60)) {
-    // City Air: die Rampe steht auf einem Gerüst, daneben (tief unten) die Stadt;
-    // auf der Lift-Seite ein Deck auf Rampenhöhe für den Lift
-    const sh = cityShelf(LINE, Math.sign(u) || 1);
-    if (a <= sh) return base0;
-    return base0 + (Math.min(base0, cityGround(LINE, baseHeight, d)) - base0) * smooth(sh, sh + 1.2, a);
-  }
   if (a > 0) {
     // Gefräster Pistenrand: kleiner Schneewall, dann sanft wellig ansteigend
     const berm = 0.55 * smooth(0, 1.8, a) * (1 - smooth(3.5, 9, a));
@@ -1092,18 +1070,17 @@ function dyeMaterial() {
 function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
-  const parkContrast = LINE.id === 'skyridge';
   return {
     snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
-      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, parkContrast })),   // corduroy: false = ohne Rillen
+      : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
     // Kicker, Rampen und Absprünge: gebauter Schnee (wie das Gelände)
-    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast })),   // featureRidges: false = Kicker ohne Rillen
+    shaped: addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false })),   // featureRidges: false = Kicker ohne Rillen
     // Kicker-Hügel: liegt fast genau auf dem Gelände (Physik), gewinnt aber
     // den Tiefentest dank Polygon-Offset (kein Flimmern, Spuren bleiben sichtbar)
     hill: (() => {
-      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false, parkContrast }));
+      const m = addLampPools(snowMaterial(bump, { shaped: true, ridges: LINE.ridges !== false }));
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -1;
@@ -1431,19 +1408,6 @@ function slideLine(a, b, kind, feature, catchRadius) {
   return { a: a.clone(), b: b.clone(), dir, len, kind, feature, catchRadius };
 }
 
-// Die Markierung folgt dem vorhandenen Mesh, auch auf der gekrümmten Rampe.
-function setKickerCue(geometry, f, widthAt, reference, section, xOffset = f.x) {
-  if (LINE.id !== 'skyridge') return;
-  const p = geometry.attributes.position;
-  const cue = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const d = -p.getZ(i);
-    cue[i * 3] = d - reference;
-    cue[i * 3 + 1] = (p.getX(i) - centerX(d) - xOffset) / widthAt(d);
-    cue[i * 3 + 2] = section;
-  }
-  geometry.setAttribute('parkCue', new THREE.BufferAttribute(cue, 3));
-}
 
 function buildKicker(f, mats) {
   const group = new THREE.Group();
@@ -1469,7 +1433,6 @@ function buildKicker(f, mats) {
     sideSlope: KICKER_FLANK,
     sharp: true,
   });
-  setKickerCue(geo, f, () => f.width / 2, f.lip, 1);
   const mesh = new THREE.Mesh(geo, mats.shaped);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -1500,7 +1463,6 @@ function buildKicker(f, mats) {
         sideSlope: sharp ? KICKER_FLANK : MOUND_SLOPE,
         sharp,
       });
-      setKickerCue(geometry, f, (d) => width(d) / 2, f.lip + gap, 2, f.x + xOff);
       const m = new THREE.Mesh(geometry, mats.shaped);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -1788,7 +1750,6 @@ function kickerMound(f, mats, colliders) {
   g.computeVertexNormals();
   physicsNormals(g);
   g.computeBoundingSphere();
-  setKickerCue(g, f, () => K.rampHalf * sc * rampWide(f), f.lip, 1);
   const ramp = new THREE.Mesh(g, mats.shaped);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
@@ -1868,7 +1829,6 @@ function kickerMound(f, mats, colliders) {
     sharp: true,          // saubere, scharfe Kante oben am Tisch (nicht abgerundet)
     crisp: LINE.crisp,
   });
-  setKickerCue(hillGeometry, f, (d) => kickerHillHalf(f, d), kickerTableEnd(f), 2, f.hillX ?? f.x);
   const hill = new THREE.Mesh(hillGeometry, mats.hill);
   hill.castShadow = true;
   hill.receiveShadow = true;
@@ -3077,13 +3037,7 @@ function buildMountains() {
   const len = LINE.end + 600;
   layers.forEach((L, li) => {
     // Fels/Schnee pro Pixel, Dunst nach Entfernung (siehe mountainMaterial)
-    const ridgeAtmosphere = LINE.id === 'skyridge';
-    const mat = mountainMaterial({
-      rock: L.rock,
-      hazeK: ridgeAtmosphere ? [0.00073, 0.00105, 0.00155][li] : L.hazeK,
-      haze: ridgeAtmosphere ? new THREE.Color([0x97afc4, 0xa7bfd3, 0xc5d6e5][li]) : null,
-      basinMist: ridgeAtmosphere ? 0.34 : 0,
-    });
+    const mat = mountainMaterial({ rock: L.rock, hazeK: L.hazeK, haze: null, basinMist: 0 });
     for (const side of [-1, 1]) {
       for (const g of rangeChunks(rangeGeometry(side, L, 900 + li * 31 + (side > 0 ? 17 : 0)))) {
         group.add(new THREE.Mesh(g, mat));
@@ -3268,8 +3222,6 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   const rails = [];
   let root = null;
   let lift = null;
-  let city = null;
-  let town = null;
   let q = quality;
   let decorNight = null;   // Dorf der offenen Welt: Fenster/Laternen in der Nacht
   const park = {};
@@ -3325,12 +3277,6 @@ export function buildPark(scene, quality, { defer = false } = {}) {
       root.add(village.group);
     }
     park.lift = lift;
-    // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
-    city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
-    if (city) root.add(city.group);
-    // Old Town: Häuser, Brücke, Wallride-Wand, Lichter, Videowand (LINE.town)
-    town = LINE.town ? buildTown({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
-    if (town) root.add(town.group);
     // Zielbereich: Bogen, Ziellinie, Netze, Fahnen, Anzeigetafel
     // Map mit eigenem Gelände: eigene Umgebung (Fels, Steine, Bäume …)
     const decorFn = (LINE.terrain && LINE.terrain.decor) || LINE.decorFn;
@@ -3349,9 +3295,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
     if (!LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
     lampSpots = decorLampSpots ? decorLampSpots.slice() : [];
-    if (!LINE.area && MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
-    // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
-    if (city) lampSpots = city.spots;
+    if (!LINE.area && MOODS[LINE.mood].lamps) root.add(buildLamps(mats, lift));
     const lit = !!MOODS[LINE.mood].lamps || !!LINE.dynamicTime;   // Tageszeit: Lampen immer gebaut, nur an/aus
     lampUniforms.lampOn.value = 0;
     lampLight.intensity = 0;
@@ -3362,7 +3306,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     // bewegen sich nie – Lage einmal rechnen, dann überspringt Three.js diese
     // Äste beim Aktualisieren pro Bild (vorher ~600 Objekte jedes Bild).
     // Lift, Dorf und das Licht über der Kamera bleiben beweglich.
-    const moving = new Set([lift && lift.group, village && village.group, lampLight, city && city.group, town && town.group]);
+    const moving = new Set([lift && lift.group, village && village.group, lampLight]);
     for (const c of root.children) {
       if (moving.has(c)) continue;
       c.updateMatrixWorld(true);
@@ -3412,8 +3356,6 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
   const collide = (pos, vel) => Math.max(
     village ? village.collide(pos, vel) : 0,
-    city ? city.collide(pos, vel) : 0,
-    town ? town.collide(pos, vel) : 0,
     LINE.collideFn ? LINE.collideFn(pos, vel) : 0,
   );
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
