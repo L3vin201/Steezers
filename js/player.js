@@ -5181,7 +5181,7 @@ export class Player {
       this._absV = this.state === 'ground' ? av : 0;
     }
     const railHop = this.state === 'rail' && this.railHopY > 0;
-    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 5.8, dt) : 0;
+    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 4.2, dt) : 0;   // Strecken hält etwas länger (sichtbar)
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
@@ -5631,10 +5631,14 @@ export class Player {
       // Direkt nach dem Pop: Körper gestreckt, Arme schwingen hoch
       if (this._popExt > 0.01) {
         const k = this._popExt;
-        target.crouch = lerp(target.crouch, 0.02, k);
+        target.crouch = lerp(target.crouch, -0.05, k);   // ganz gestreckt (Absprung)
         target.tuckLegs = lerp(target.tuckLegs, 0, k);
         target.lean = lerp(target.lean, 0.05, k);
-        target.lsx = lerp(target.lsx, 0.36, k); target.rsx = lerp(target.rsx, 0.36, k);   // Arme gehen nur leicht mit vor
+        // Pop (Wunsch des Besitzers): Beine strecken sich zum Absprung, Arme gehen etwas
+        // vom Körper weg zur Seite, bleiben aber unten (nicht hochreissen)
+        target.lsx = lerp(target.lsx, 0.24, k); target.rsx = lerp(target.rsx, 0.24, k);
+        target.lsz = lerp(target.lsz, -0.58, k); target.rsz = lerp(target.rsz, 0.58, k);
+        target.lel = lerp(target.lel, 0.3, k); target.rel = lerp(target.rel, 0.3, k);
         if (this.popped && !this.grab && !this.rig.isBoard) {
           // Bindungen bleiben am Fuss: eine Spitze geht hoch, die andere runter.
           // Beim Eindrehen und auf dem Weg zur Landung klingt der Versatz aus.
@@ -5711,7 +5715,9 @@ export class Player {
     // (vorher in ~80 ms – fühlte sich wie Einrasten an)
     const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
     const airPoseRate = this.grab ? lerp(11, 16, THREE.MathUtils.smoothstep(this.grabTime, 0.03, 0.22)) : 12;
-    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? airPoseRate : lerp(4.5, 12, landSoft));
+    // Pop: explosiv strecken – direkt nach dem Absprung schneller in die gestreckte Haltung
+    const popRate = this.state === 'air' && this._popExt > 0.25 && !this.grab ? lerp(airPoseRate, 34, Math.min(1, (this._popExt - 0.25) * 2)) : airPoseRate;
+    this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? popRate : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     this._armIK(dt);
     this._tidyPoles(dt);
