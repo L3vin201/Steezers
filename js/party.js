@@ -655,6 +655,19 @@ class PartyService {
     return { ok, error: ok ? null : /row-level|policy/i.test(error.message) ? 'Only the rider who started the crew can invite right now.' : error.message };
   }
 
+  /**
+   * Gesendete Einladung zurückziehen (Freunde → Invites, Wunsch des Besitzers).
+   * Ohne Crew-Mitglieder und ohne weitere Einladungen: Crew schliessen.
+   */
+  async cancelInvite(friendId, { last = false } = {}) {
+    if (!this.session || !friendId || this.publicRoom) return false;
+    const { error } = await auth.client.from('party_invites').delete().eq('session_id', this.session.id).eq('invitee', friendId);
+    if (error) return false;
+    if (last && !this.isCrew) await this.leave();
+    this._emit('change');
+    return true;
+  }
+
   /** Crew verlassen. Die anderen fahren weiter; allein: Crew schliessen. */
   async leave() {
     if (!this.session) return;
