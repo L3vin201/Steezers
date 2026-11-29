@@ -247,10 +247,10 @@ export function buildSkiVillage(ctx) {
   };
   // Ring um den Platz
   for (let i = 0; i < 12; i++) { const p = at((i / 12) * Math.PI * 2 + 0.26, 37.5); lampAt(p.x, p.z); }
-  // Ringstrasse (nur wo Häuser stehen) + Weg nach vorne zu den Liften
+  // Ringstrasse (nur wo Häuser stehen); vorne zu den Liften keine Laternen (sahen aus wie Pistenstangen)
   const ring = [];
   for (let a = 70; a <= 290; a += 14) { const p = at(a * DEG, 70); lampAt(p.x, p.z); ring.push(lampPosts[lampPosts.length - 1]); }
-  for (const sx of [-1, 1]) for (let r = 52; r <= 128; r += 19) { const p = at(sx * 9 * DEG, r); lampAt(p.x + sx * 3, p.z); }
+
 
   // ---- Lichterketten zwischen den Laternen der Ringstrasse -----------------
   for (let i = 0; i < ring.length - 1; i++) {

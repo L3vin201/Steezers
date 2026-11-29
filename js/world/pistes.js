@@ -1,10 +1,10 @@
 // ==========================================================================
 // pistes.js – Pistenmarkierungen am offenen Berg
 //
-// Stangen links und rechts jeder Piste (Farbe = Schwierigkeit: blau, rot,
-// schwarz), alle 26 m, damit man von weitem sieht, wo die Pisten verlaufen.
-// Eine einzige InstancedMesh für alle Stangen (ein Zeichnen-Aufruf), die
-// farbigen Spitzen als zweite.
+// Holzpfosten links und rechts jeder Piste wie im echten Skigebiet (Wunsch des
+// Besitzers): kantiger Holzpfosten, oben farbig (blau, rot, schwarz = Schwierigkeit),
+// alle 26 m, leicht schief eingeschlagen. Eine InstancedMesh für das Holz, eine
+// für die farbigen Köpfe (zwei Zeichnen-Aufrufe für alle Pisten).
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -37,22 +37,30 @@ export function buildPisteMarkers({ heightAt }) {
       if (carry < 0) carry += STEP;
     }
   }
-  const poleGeo = new THREE.CylinderGeometry(0.045, 0.05, 1.5, 6);
-  poleGeo.translate(0, 0.75, 0);
-  const tipGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.45, 6);
-  tipGeo.translate(0, 1.72, 0);
-  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), spots.length);
-  const tips = new THREE.InstancedMesh(tipGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, emissive: 0x222222 }), spots.length);
+  const poleGeo = new THREE.BoxGeometry(0.11, 1.3, 0.11);
+  poleGeo.translate(0, 0.65 - 0.25, 0);
+  const tipGeo = new THREE.BoxGeometry(0.12, 0.42, 0.12);
+  tipGeo.translate(0, 1.26, 0);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), spots.length);
+  const tips = new THREE.InstancedMesh(tipGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }), spots.length);
   const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const one = new THREE.Vector3(1, 1, 1);
+  const pos = new THREE.Vector3();
   const c = new THREE.Color();
-  const white = new THREE.Color(0xf2f2f2);
+  const wood = new THREE.Color();
   spots.forEach((s, i) => {
-    m.makeTranslation(s.x, heightAt(s.x, s.d) - 0.15, -s.d);
+    // leicht schief und gedreht, jeder Pfosten etwas anders
+    const r1 = Math.sin(i * 12.9898) * 43758.5453 % 1, r2 = Math.sin(i * 78.233) * 12345.678 % 1;
+    q.setFromEuler(e.set(r1 * 0.06, r2 * 3.14, r2 * 0.06));
+    m.compose(pos.set(s.x, heightAt(s.x, s.d), -s.d), q, one);
     poles.setMatrixAt(i, m);
     tips.setMatrixAt(i, m);
+    wood.setHSL(0.08, 0.38, 0.27 + Math.abs(r1) * 0.08);
+    poles.setColorAt(i, wood);
     c.set(s.color);
-    poles.setColorAt(i, c);
-    tips.setColorAt(i, i % 2 ? c : white.clone().lerp(c, 0.15));
+    tips.setColorAt(i, c);
   });
   for (const im of [poles, tips]) { im.computeBoundingSphere(); group.add(im); }
   group.userData.noAO = true;

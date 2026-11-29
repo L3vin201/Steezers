@@ -26,6 +26,18 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
   // S-Kurven auf dem flacheren Mittelteil
+  // Offener Berg: neben der Piste im Tiefschnee bergab (einsinken, Pulverfahne, Bremsen)
+  powder: {
+    start: { d: 430, speed: 9, lane: -120, heading: Math.PI },
+    seq: [[3.5, C()]],
+    shots: [[1.0, 'side'], [1.0, 'chase'], [2.5, 'front'], [3.2, 'side']],
+  },
+  // zum Vergleich: auf der Piste (gewalzt, kein Einsinken)
+  pisteride: {
+    start: { d: 470, speed: 9, lane: 15, heading: Math.PI },
+    seq: [[3.5, C()]],
+    shots: [[1.0, 'side'], [2.5, 'chase']],
+  },
   carve: {
     start: { d: 290, speed: 12, lane: 10 },
     seq: [[0.6, C()], [1.4, C({ steer: -1 })], [1.4, C({ steer: 1 })], [1.0, C()]],
@@ -593,6 +605,12 @@ const SCENES = {
     game._fadeDir = 0; game.fade = 0;
     game.player.reset(st.d, st.speed, st.lane);
     if (st.switch) game.player.switch = true;
+    if (st.heading != null) {
+      // Startrichtung (offener Berg: bergab = Math.PI)
+      const p = game.player;
+      p.heading = st.heading;
+      p.vel.set(-Math.sin(st.heading) * st.speed, 0, -Math.cos(st.heading) * st.speed);
+    }
     game.chase.snap();
     if (st.drop) {
       // Testfall in der Luft starten (Höhe, Drehung)
