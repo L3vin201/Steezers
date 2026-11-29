@@ -195,7 +195,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   jeder fährt über Drop in seinen Park selbst, gleicher Park = zusammen.
   Logik in `js/party.js` (Tabelle `party_sessions`/`party_invites`, Realtime-Kanal
   `party:<id>`), Home-Karte + Einladungs-Popup in `js/crew-ui.js`, Freunde-Popup
-  mit Tabs Friends/Requests/Invites in `js/friends-ui.js`. Der alte Party-Tab ist
+  mit Tabs Friends/Requests/Invites in `js/friends-ui.js` (Invites zeigt auch «Sent invites» mit Cancel →
+  `party.cancelInvite`, letzte Einladung ohne Crew schliesst die Crew). Der alte Party-Tab ist
   weg (`party-ui.js` nur noch Rest). Live-Hinweise (Einladung, Anfrage) laufen
   über den `online`-Kanal: `auth.ping(to, kind)` / `auth.onPing(fn)`.
 - **Online-Fahrer** (`js/remote.js`): Pause = Material-Tausch gegen vorkompilierte
