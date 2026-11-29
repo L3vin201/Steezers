@@ -5,6 +5,7 @@
 // ==========================================================================
 
 import { createPerfHud } from './perfhud.js';
+import { createDynRes } from './dynres.js';
 import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
@@ -171,6 +172,12 @@ function buildSky(sunDir) {
         for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
         return v;
       }
+      // günstiger (3 Stufen) für die Polarlichter – sieht gleich weich aus, halbe Arbeit
+      float fbm3(vec2 p) {
+        float v = 0.0; float a = 0.5;
+        for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+        return v * 1.14;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
@@ -209,8 +216,10 @@ function buildSky(sunDir) {
             float band = 0.06 + fk * 0.08 + 0.04 * sin(az * 1.7 + tt * 1.3 + fk * 2.1) + 0.035 * sin(az * 4.3 - tt * 2.1 + fk);
             float dy = h - band;
             float base = smoothstep(-0.012, 0.004, dy) * (1.0 - smoothstep(0.0, 0.22 - fk * 0.06, dy));
-            float rays = 0.55 + 0.45 * sin(az * (110.0 + fk * 40.0) + fbm(vec2(az * 5.0 + fk * 3.0, tt)) * 7.0);
-            float n = fbm(vec2(az * 2.2 + tt * 0.7 + fk * 9.0, fk));
+            // Leistung: Rauschen nur dort rechnen, wo dieses Band überhaupt sichtbar ist
+            if (base < 0.002) continue;
+            float rays = 0.55 + 0.45 * sin(az * (110.0 + fk * 40.0) + fbm3(vec2(az * 5.0 + fk * 3.0, tt)) * 7.0);
+            float n = fbm3(vec2(az * 2.2 + tt * 0.7 + fk * 9.0, fk));
             float a = base * rays * smoothstep(0.32, 0.62, n);
             vec3 c = mix(vec3(0.12, 1.0, 0.42), vec3(0.5, 0.22, 0.85), smoothstep(0.03, 0.2, dy));
             col += c * a * aurora * (1.0 - fk * 0.35);
@@ -997,8 +1006,11 @@ async function boot() {
   };
 
   // --- Hauptschleife -----------------------------------------------------
-  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); } });
+  // dynamische Auflösung für konstant 60 FPS (dynres.js) – misst auch die GPU-Zeit
+  const dynRes = createDynRes({ renderer, post });
+  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
   let singlePassAge = 1e9;
+  let inGameClass = false;
   let last = performance.now();
   let elapsed = 0;
   let fpsFrames = 0;
@@ -1083,6 +1095,8 @@ async function boot() {
       fade = menuVillage ? 0 : menuCam.fade;
     }
     perfHud.logicDone();
+    // Klasse am body: wird gefahren (z. B. Uhren im Home ruhen dann, home-cards.js)
+    if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
     // Ladebildschirm: Fahrer im Sprung
@@ -1123,8 +1137,10 @@ async function boot() {
         if (ms) for (const m of ms) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
       });
     }
-    if (!hidden3d) post.render(dt);
+    if (!hidden3d) { dynRes.begin(); post.render(dt); dynRes.end(); }
     perfHud.end(realDt);
+    // nur beim Fahren nachregeln (Menü, Pause, Laden, Replay zählen nicht)
+    dynRes.update(realDt, mode === 'game' && !game.paused && !game.replay.active && menu.inGame && menu.loaderEl.hidden && !menu.busy && !document.hidden);
     // eigener / Community-Park ohne Foto: im ersten guten Sprung ein Bild machen
     // (direkt nach dem Zeichnen, sonst ist das Bild schon gelöscht)
     if (mode === 'game' && LINE.id && !game.paused && game.player.state === 'air' && game.player.airTime > 0.45) {

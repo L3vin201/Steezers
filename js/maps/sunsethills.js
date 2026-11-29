@@ -136,23 +136,24 @@ function buildDecor(ctx) {
   const lipMat = new THREE.MeshBasicMaterial({ color: 0x2f86e0 });
   const flagMat = new THREE.MeshStandardMaterial({ color: 0xff7a3c, emissive: 0xff5a1c, emissiveIntensity: 0.6, roughness: 0.5 });
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5 });
+  // Leistung: alle Linien / Stangen / Fähnchen je in EINEM Mesh (statt 5 Meshes pro Absprung)
+  const lines = [], poles = [], flags = [];
   for (const f of LINE.features) {
     if (!f.keepTerrain) continue;
     const dl = f.lip - 0.25;
     const cx = centerX(dl) + (f.x || 0);
     const y = heightAt(cx, dl);
-    const line = new THREE.Mesh(new THREE.BoxGeometry(f.width, 0.03, 0.35), lipMat);
-    line.position.set(cx, y + 0.01, -dl);
-    group.add(line);
+    lines.push(new THREE.BoxGeometry(f.width, 0.03, 0.35).translate(cx, y + 0.01, -dl));
     for (const side of [-1, 1]) {
       const px = cx + side * (f.width / 2 + 0.4);
       const py = heightAt(px, dl);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), poleMat);
-      pole.position.set(px, py + 0.9, -dl);
-      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.7), flagMat);
-      flag.position.set(px, py + 1.55, -dl + 0.35);
-      group.add(pole, flag);
+      poles.push(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6).translate(px, py + 0.9, -dl));
+      flags.push(new THREE.BoxGeometry(0.03, 0.45, 0.7).translate(px, py + 1.55, -dl + 0.35));
     }
+  }
+  const { mergeGeometries } = ctx;
+  for (const [list, mat] of [[lines, lipMat], [poles, poleMat], [flags, flagMat]]) {
+    if (list.length) group.add(new THREE.Mesh(mergeGeometries(list), mat));
   }
   return group;
 }
@@ -160,7 +161,7 @@ function buildDecor(ctx) {
 // Instanzen in Abschnitte von CHUNK m teilen: ein InstancedMesh pro Abschnitt
 // fällt als Ganzes aus dem Bild (Kamera und Schatten) – sonst werden alle
 // Bäume und Lämpchen der ganzen Strecke jedes Bild gezeichnet (Leistung).
-const CHUNK = 120;
+const CHUNK = 200;   // m: grösser = weniger Draw-Calls, kleiner = mehr fällt aus dem Bild (200 = Mitte)
 function chunkedInstances(group, geo, mat, items, opts = {}) {
   const bins = new Map();
   for (const it of items) {

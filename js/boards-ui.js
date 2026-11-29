@@ -20,10 +20,13 @@ const LIMIT = 50;
 const PRIZE = [1000, 500, 250];
 
 /** Zeit bis zum nächsten Reset: Sonntag 20:00 Schweizer Zeit (ms) */
+// einmal anlegen (neu anlegen kostet jedes Mal spürbar Zeit – lief jede Sekunde, auch beim Fahren)
+let _zurichFmt = null;
 export function weeklyResetIn(now = Date.now()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+  if (!_zurichFmt) _zurichFmt = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Europe/Zurich', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  });
+  const parts = Object.fromEntries(_zurichFmt.formatToParts(new Date(now)).map((p) => [p.type, p.value]));
   const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
   const sec = wd * 86400 + Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second);
   let left = 20 * 3600 - sec;
