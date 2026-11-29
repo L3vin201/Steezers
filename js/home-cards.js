@@ -92,21 +92,22 @@ export function initHomeCards() {
     const others = party.members.filter((m) => m.id !== me);
     const ridingM = others.filter((m) => m.park && m.state !== 'lobby' && !m.away);
     $('hm-crew-faces').innerHTML = party.members.slice(0, 5).map((m) => `<i style="--c:${jacket(m.outfit)}"${m.away ? ' class="is-away"' : ''}>${esc((m.name || '?')[0].toUpperCase())}</i>`).join('');
-    $('hm-crew-title').textContent = `Crew · ${party.members.length}`;
     const mine = loadLineId();   // im Menü gewählter Park
     const lead = ridingM[0];
-    $('hm-crew-sub').textContent = lead
+    $('hm-crew-sub').textContent = `${party.members.length} riders · ${lead
       ? `${lead.name}${ridingM.length > 1 ? ` +${ridingM.length - 1}` : ''} riding ${parkName(lead.park)}`
-      : 'Everyone is in the menu';
+      : 'everyone in the menu'}`;
     const btn = $('hm-crew-btn');
     if (lead && lead.park !== mine) {
       btn.dataset.action = 'cr-ride';
       btn.dataset.park = lead.park;
       btn.textContent = `Join ${lead.name}`;
+      btn.hidden = false;
     } else {
+      // Chat ist in der Lodge: hier nur «Join», wenn jemand woanders fährt
       btn.dataset.action = 'cr-lodge';
       delete btn.dataset.park;
-      btn.textContent = 'Crew chat';
+      btn.hidden = true;
     }
     if (riding) {
       const same = ridingM.filter((m) => m.park === mine).length;
