@@ -226,6 +226,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   (Median der letzten 31 Bilder), Rest wird mit max. 0.3 ms/Bild ausgeglichen – kein Mikro-Ruckeln. Renderer ohne
   `antialias` (Bild läuft über das Zwischenbild ohne MSAA, Canvas-MSAA kostete nur Bandbreite). CSS-Animationen beim
   Fahren nur mit `transform`/`opacity` (Equalizer der Lodge: scaleY statt height – height = Layout jedes Bild).
+  Schatten auf Performance jedes Bild (`shadowEvery` 1): «jedes 2. Bild» gab abwechselnd schwere/leichte Bilder = Ruckeln.
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
