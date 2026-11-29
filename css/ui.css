@@ -22,6 +22,8 @@
   --ui-s2: #20242c;
   --ui-line: rgba(255, 255, 255, .12);
   --ui-mute: #9aa1ad;
+  --ui-shadow-control: 0 2px 5px #05080e33;
+  --ui-shadow-card: 0 3px 10px #05080e40;
   --signal: var(--acc);
   --ice: var(--acc-hover);
   /* Kompakte Ecken für Labels, Bedienelemente und Flächen. */
@@ -261,7 +263,6 @@
   border: 1px solid var(--home-border);
   border-radius: var(--radius-panel);
   background: #111419f2;
-  box-shadow: 0 calc(12 * var(--u)) calc(30 * var(--u)) #080d1638;
 }
 #ui .hm-mode { display: flex; gap: calc(8 * var(--u)); }
 #ui .hm .hm-mode__btn {
@@ -1579,3 +1580,22 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 /* Ergebnis-Liste: Landung grün dazu / rot ab (neues Punktesystem) */
 #ui .rs__list li small.is-plus { color: #3ddc84; }
 #ui .rs__list li small.is-minus { color: #ff6b6b; }
+
+/* Dezente Tiefe für sichtbare Karten und Buttons im Menü. */
+#ui :is(.hm-tile, .hm__play, .sp__card, .sp .board, .sz-hero, .sz-card, .sz-set,
+  .lb-card, .lb-board, .rp-card, .rp-soon, .nw__feed > *, .pkl__grid > *,
+  .pbx-card, .pbx-new, .pp__pin:not([aria-pressed="true"], :focus-visible), .pp__info, .confirm__box, .pz__run,
+  .rs__board, .rs__tricks, .screen--account .acc, .crew-panel, .lx-panel, .lx-bar),
+.gate-account {
+  box-shadow: var(--ui-shadow-card) !important;
+}
+#ui :is(.hm-mode__btn, .hm-drop, .sp__back, .sp__reset, .sz-hero__btn,
+  .sz-tab, .sz-detail .sz-btn, .lb-ride, .rp-btn, .rp-play,
+  .pp__link:not(:focus-visible), .pp__sel:not(:focus-visible), .pbx-btn, .pbx-cta, .pbx-back, .confirm__btn,
+  .qm__action:not(:hover, :focus-visible), .qm__close:not(:hover, :focus-visible),
+  .rs__again, .rs__btn, .lx-bar__btn, .lxm__btn),
+#ui .dock :is(#side-btn, #crew-btn, .dock__account),
+#ui [data-screen="locker"] :is(.lk-card, .lk-opt:not(.is-on), .lk-random),
+#ui .screen--account button[type="submit"], #hud .hx-tools button, .gate__play {
+  box-shadow: var(--ui-shadow-control) !important;
+}
