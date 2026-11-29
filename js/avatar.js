@@ -7,6 +7,12 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// Menü-Stand (Wunsch des Besitzers): aufrecht und stark – Beine fast gestreckt
+// (crouch negativ hebt die Grundbeugung des Skischuhs auf), Brust raus, Kopf hoch
+const STAND_CROUCH = -0.13;
+const STAND_LEAN = -0.06;
+const STAND_HEAD = -0.07;   // Kinn leicht hoch
+const STAND_STANCE = 0.09;
 import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
@@ -86,7 +92,8 @@ export class Avatar {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    this.camera.position.set(0, 1.15 * dist / 5.2, dist);
+    // Kamera auf Hüfthöhe, leicht von unten: Fahrer wirkt gross und stark (Wunsch des Besitzers)
+    this.camera.position.set(0, 0.72 * dist / 5.2, dist);
     // Blick etwas höher: Fahrer steht unten im Bild (Ski nahe am unteren Rand)
     this._look0 = dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98;   // Home (gross): etwas höher im Bild, Ski unten nicht abgeschnitten
     this.camera.lookAt(0, this._look0, 0);
@@ -132,7 +139,7 @@ export class Avatar {
 
   _buildRig(data) {
     if (this.rig) this.scene.remove(this.rig.root);
-    this.rig = buildRider(data);
+    this.rig = buildRider(data, { fullLength: true });
     this.rig.root.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
       if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
@@ -307,7 +314,7 @@ export class Avatar {
     this.carryPoles = [lp, rp];
     // Pose: aufrecht in den Schuhen; links Ellbogen ~90° (Stöcke), rechts
     // Arm leicht seitlich (Ski stehen neben dem Fahrer)
-    Object.assign(this.pose, { crouch: 0.05, lean: 0, lsx: 0.22, lsz: -0.2, lel: 0.75, rsx: 0.12, rsz: 0.36, rel: 0.45, poleOff: 0 });
+    Object.assign(this.pose, { crouch: 0.05, lean: 0, lsx: 0.06, lsz: -0.34, lel: 0.15, rsx: 0.12, rsz: 0.36, rel: 0.45, poleOff: 0 });
     this._m4 = new THREE.Matrix4();
     this._v = new THREE.Vector3();
     this._q1 = new THREE.Quaternion();
@@ -410,19 +417,22 @@ export class Avatar {
     const p = this.pose;
     if (this.still) {
       // ruhig: keine Bewegung
-      p.lean = 0; p.crouch = 0.04; p.twist = 0;
+      p.lean = STAND_LEAN; p.crouch = STAND_CROUCH; p.twist = 0; p.stance = STAND_STANCE;
     } else if (this.carry) {
       // aufrecht in den Skischuhen, nur leises Atmen
-      p.lean = Math.sin(this.t * 1.6) * 0.008;
-      p.crouch = 0.04 + Math.sin(this.t * 0.8) * 0.01;
+      p.lean = STAND_LEAN + Math.sin(this.t * 1.6) * 0.008;
+      p.crouch = STAND_CROUCH + Math.sin(this.t * 0.8) * 0.008;
+      p.stance = STAND_STANCE;
       p.twist = Math.sin(this.t * 0.45) * 0.03;
     } else {
       // lockerer Freestyle-Stand: Knie leicht gebeugt, Gewicht wippt
-      p.lean = 0.02 + Math.sin(this.t * 1.6) * 0.02;
-      p.crouch = 0.06 + Math.sin(this.t * 0.8) * 0.02;   // aufrecht stehen (neuer Fahrer)
+      p.lean = STAND_LEAN + Math.sin(this.t * 1.6) * 0.015;
+      p.crouch = STAND_CROUCH + Math.sin(this.t * 0.8) * 0.01;   // aufrecht stehen
+      p.stance = STAND_STANCE;
       p.twist = Math.sin(this.t * 0.45) * 0.08;
     }
     applyPose(this.rig, p);
+    this.rig.head.rotation.x = STAND_HEAD;
     this.rig.head.rotation.y = this.still ? 0 : Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
     if (this.carry) {
@@ -641,7 +651,7 @@ export class Lineup {
         r = null;
       }
       if (!r) {
-        const rig = buildRider(resolve(m.outfit));
+        const rig = buildRider(resolve(m.outfit), { fullLength: true });
         rig.root.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
@@ -714,8 +724,9 @@ export class Lineup {
       // zur Kamera schauen, leicht zur Mitte gedreht
       rig.root.rotation.y = Math.PI - r.x * 0.12 + Math.sin(t * 0.35) * 0.12;
       const p = r.pose;
-      p.lean = 0.05 + Math.sin(t * 1.6) * 0.02;
-      p.crouch = 0.06 + Math.sin(t * 0.8) * 0.02;
+      p.lean = STAND_LEAN + Math.sin(t * 1.6) * 0.015;
+      p.crouch = STAND_CROUCH + Math.sin(t * 0.8) * 0.01;
+      p.stance = STAND_STANCE;
       p.twist = Math.sin(t * 0.45) * 0.08;
       applyPose(rig, p);
       rig.head.rotation.y = Math.sin(t * 0.6) * 0.2;
@@ -779,7 +790,7 @@ export class CrewStage extends Avatar {
       let r = this.crew.get(m.id);
       if (r && r.key !== key) { this._drop(m.id); r = null; }
       if (!r) {
-        const rig = buildRider(resolve(m.outfit));
+        const rig = buildRider(resolve(m.outfit), { fullLength: true });
         rig.root.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
@@ -839,8 +850,9 @@ export class CrewStage extends Avatar {
       // leicht schräg zur Kamera wie allein, ruhiges Atmen
       rig.root.rotation.y = Math.PI - r.x * 0.05 + Math.sin(t * 0.35) * 0.08;   // schaut nach vorne (wie allein)
       const p = r.pose;
-      p.lean = Math.sin(t * 1.6) * 0.008;
-      p.crouch = 0.04 + Math.sin(t * 0.8) * 0.01;
+      p.lean = STAND_LEAN + Math.sin(t * 1.6) * 0.008;
+      p.crouch = STAND_CROUCH + Math.sin(t * 0.8) * 0.008;
+      p.stance = STAND_STANCE;
       p.twist = Math.sin(t * 0.45) * 0.03;
       applyPose(rig, p);
       rig.head.rotation.y = Math.sin(t * 0.6) * 0.15;

@@ -362,7 +362,10 @@ const SHIN = [[-0.49, 0.165], [-0.4, 0.156], [-0.22, 0.14], [-0.04, 0.126], [0.0
  * Gelenk-Struktur (hips, torso, head, arms, legs) bleibt für die Posen gleich.
  * Farben kommen aus dem Outfit (applyOutfit).
  */
-export function buildRider(outfitData) {
+// Menü-Fahrer (Wunsch des Besitzers): Modell in voller Länge wie gebaut (ohne torsoK/armK-Kürzung)
+let _fullLength = false;
+export function buildRider(outfitData, opts = {}) {
+  _fullLength = !!opts.fullLength;
   const fabric = fabricTexture();
   const cloth = (extra = {}) => new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -2206,7 +2209,7 @@ function attachMixamo(rig) {
   rig.hips.position.set(0, P('Hips').y, 0);
   rig.torso.position.copy(P('Spine')).sub(P('Hips')).setX(0);
   // torsoK / armK je Modell: Oberkörper bzw. Arme kürzer (Wunsch des Besitzers: wirkten von hinten zu lang)
-  const TORSO_K = cfg.torsoK || 1, ARM_K = cfg.armK || 1;
+  const TORSO_K = _fullLength ? 1 : cfg.torsoK || 1, ARM_K = _fullLength ? 1 : cfg.armK || 1;
   rig.head.position.copy(P('Head')).sub(P('Spine')).setX(0);
   rig.head.position.y *= TORSO_K;
   // Kopf etwas grösser (stilisiert, wirkt sympathischer und typisch für Spiele)
