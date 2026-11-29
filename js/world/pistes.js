@@ -18,7 +18,7 @@ export function buildPisteMarkers({ heightAt }) {
   const spots = [];   // { x, d, color }
   const STEP = 26;
   for (const p of PISTES) {
-    const pts = p.pts;
+    const pts = p.path || p.pts;   // weiche Mittellinie
     let carry = STEP * 0.5;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, ad] = pts[i];

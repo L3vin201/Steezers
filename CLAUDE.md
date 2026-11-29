@@ -347,6 +347,17 @@ im Skidorf.
   im Pulver). Pulverfahne (`SnowSpray.powder`, grosse Flocken), breitere Spuren, im Shader
   weiche Windwellen neben der Piste (Piste bleibt glatt mit Kordsamt). Szenen `powder`,
   `pisteride` (Start mit `heading: Math.PI` = bergab).
+- **Furchen im Tiefschnee (Wunsch des Besitzers: Schnee geht auf, Spuren bleiben):**
+  `SkiTracks._buildTrench` – eine Furche pro Fahrer (Querschnitt 6 Punkte: aufgeworfener
+  Rand, schattige Rinne), Ringpuffer 9000 Stücke (~3 km), `DoubleSide`. Liegt auf dem
+  **gezeichneten** Netz (`park.surfaceAt` = `renderedHeight` in `mountain.js`: gleiche
+  4-m-Dreiecke wie `terrainfield.js`) – das Netz weicht vom Höhenfeld bis ~34 cm ab, sonst
+  verschwinden Spuren darin. Normale Spuren auch auf dem Netz, max. 12000 Stücke.
+- **Pisten quer waagrecht (Wunsch des Besitzers):** wie eine Strasse in den Hang gebaut –
+  `mountainHeight` = natürliches Gelände (`naturalHeight`), auf der Piste die Höhe der
+  Mittellinie (`pisteInfo` gibt `cx/cd`), daneben Böschung (`PISTE_SHOULDER` 13 m).
+  Bergab dürfen sie steil sein. Mittellinie als Catmull-Rom (`p.path`, ~8 m), sonst kippt
+  die Piste in Knicken. `pisteInfo` mit 40-m-Raster (`GRID`) – schnell genug fürs Bauen.
 - **Pistenmarkierung = Holzpfosten** mit farbigem Kopf (blau/rot/schwarz), keine Laternen
   vor dem Dorf (sahen aus wie Markierungen).
 - **Lifte:** `liftline.js` rechnet die Seilführung über Stützpunkte (`makePath`): Stützen

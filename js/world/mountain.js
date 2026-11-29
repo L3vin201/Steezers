@@ -129,12 +129,30 @@ export const LIFTS = [
   { id: 'L2', name: 'Plaza Chair', type: 'chair', base: { x: 78, d: 172 }, top: { x: 262, d: 664 }, towers: 9, clearance: 7 },
 ];
 
+// Mittellinie als weiche Kurve (Catmull-Rom, ~8 m Stücke): keine Knicke, sonst
+// springt der nächste Mittelpunkt in den Kurven und die Piste kippt dort
+for (const p of PISTES) {
+  const P = p.pts;
+  const path = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    const n = Math.max(2, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      path.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  path.push(P[P.length - 1]);
+  p.path = path;
+}
+
 // Pisten-Segmente vorbereiten (schnelle Abstandsabfrage)
 const SEGS = [];
 for (const p of PISTES) {
-  for (let i = 0; i < p.pts.length - 1; i++) {
-    const [ax, ad] = p.pts[i];
-    const [bx, bd] = p.pts[i + 1];
+  for (let i = 0; i < p.path.length - 1; i++) {
+    const [ax, ad] = p.path[i];
+    const [bx, bd] = p.path[i + 1];
     const dx = bx - ax, dd = bd - ad;
     const len2 = dx * dx + dd * dd;
     SEGS.push({ ax, ad, dx, dd, len2, half: p.width / 2,
@@ -143,15 +161,31 @@ for (const p of PISTES) {
   }
 }
 
+// Raster für schnelle Abfragen: je 40-m-Feld die Segmente in der Nähe (≤ 40 m)
+const GRID_CELL = 40;
+const GRID = new Map();
+const gridKey = (cx, cd) => cx * 100003 + cd;
+SEGS.forEach((g, i) => {
+  for (let cx = Math.floor((g.x0 - 40) / GRID_CELL); cx <= Math.floor((g.x1 + 40) / GRID_CELL); cx++) {
+    for (let cd = Math.floor((g.d0 - 40) / GRID_CELL); cd <= Math.floor((g.d1 + 40) / GRID_CELL); cd++) {
+      const k = gridKey(cx, cd);
+      if (!GRID.has(k)) GRID.set(k, []);
+      GRID.get(k).push(i);
+    }
+  }
+});
+
 /**
  * Lage zur nächsten Piste: { dist: Abstand vom Rand (negativ = auf der Piste),
  * u: seitliche Lage zur Mittellinie (m, mit Vorzeichen) }. Ohne Piste in der
  * Nähe: dist = Infinity.
  */
-export function pisteInfo(x, d, out = { dist: Infinity, u: 0 }) {
+export function pisteInfo(x, d, out = { dist: Infinity, u: 0, cx: 0, cd: 0 }) {
   out.dist = Infinity; out.u = 0;
-  for (let i = 0; i < SEGS.length; i++) {
-    const g = SEGS[i];
+  const list = GRID.get(gridKey(Math.floor(x / GRID_CELL), Math.floor(d / GRID_CELL)));
+  if (!list) return out;
+  for (let j = 0; j < list.length; j++) {
+    const g = SEGS[list[j]];
     if (x < g.x0 - 40 || x > g.x1 + 40 || d < g.d0 - 40 || d > g.d1 + 40) continue;
     let t = ((x - g.ax) * g.dx + (d - g.ad) * g.dd) / g.len2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -160,6 +194,7 @@ export function pisteInfo(x, d, out = { dist: Infinity, u: 0 }) {
     const dist = Math.hypot(ex, ed) - g.half;
     if (dist < out.dist) {
       out.dist = dist;
+      out.cx = px; out.cd = pd;
       // Vorzeichen: links/rechts der Fahrtrichtung
       out.u = Math.sign(ex * g.dd - ed * g.dx || 1) * Math.hypot(ex, ed);
     }
@@ -195,8 +230,27 @@ export const AREA = {
 };
 
 const _pi = { dist: Infinity, u: 0 };
+// Pisten quer waagrecht (Wunsch des Besitzers): wie eine Strasse in den Hang
+// gebaut – quer zur Fahrt gleich hoch wie die Mitte, bergab dürfen sie steil sein.
+// Daneben eine kurze Böschung (Anschnitt/Aufschüttung) zum natürlichen Hang.
+const PISTE_SHOULDER = 13;
+const _pc = { dist: Infinity, u: 0, cx: 0, cd: 0 };
+
 /** Höhe des Berges an Weltkoordinaten (x, d). d = -z. */
 export function mountainHeight(x, d) {
+  const nat = naturalHeight(x, d);
+  const pi = pisteInfo(x, d, _pc);
+  if (pi.dist >= PISTE_SHOULDER) return nat;
+  const cx = pi.cx, cd = pi.cd;
+  const hc = naturalHeight(cx, cd);
+  // auf der Piste ganz eben quer, an der Böschung weich zum Hang
+  const t = Math.min(1, Math.max(0, (pi.dist + 1) / (PISTE_SHOULDER + 1)));
+  const k = 1 - t * t * (3 - 2 * t);
+  return nat + (hc - nat) * k;
+}
+
+/** Natürliches Gelände (ohne die eingebauten Pisten) */
+function naturalHeight(x, d) {
   const s = d;                     // d wächst bergwärts (z = -d), wie im übrigen Spiel
   // Grundprofil; hinter dem Kessel bleibt der Talboden flach (der Rand kommt vom Kessel)
   const h0 = s < 0 ? Math.max(profile(s), -6 * smooth(-300, -900, s) - 120 * smooth(-900, -3600, s)) : profile(s);
@@ -261,6 +315,26 @@ export function mountainHeight(x, d) {
 
   const rough = (med + fine + gully) * (1 - groom) + spikes * (1 - groom * 0.7) + shapes * (1 - groom * 0.5) + big * (1 - groom * 0.35);
   return h0 + rim + (wall + range + back + below + rough) * wild;
+}
+
+/**
+ * Höhe des GEZEICHNETEN Geländes (feinste Stufe, 4-m-Raster, gleiche Dreiecke wie
+ * terrainfield.js). Weicht vom genauen Höhenfeld um einige cm ab – Spuren und
+ * Furchen im Schnee legen sich darauf, sonst verschwinden sie im Netz.
+ */
+export function renderedHeight(x, d) {
+  const cell = AREA.chunk / AREA.seg;
+  const fx = (x - AREA.x0) / cell;
+  const fz = (-d - AREA.z0) / cell;
+  const c = Math.floor(fx), r = Math.floor(fz);
+  const u = fx - c, v = fz - r;
+  const H = (cc, rr) => mountainHeight(AREA.x0 + cc * cell, -(AREA.z0 + rr * cell));
+  if (u + v <= 1) {
+    const ha = H(c, r);
+    return ha + (H(c + 1, r) - ha) * u + (H(c, r + 1) - ha) * v;
+  }
+  const hd = H(c + 1, r + 1);
+  return hd + (H(c, r + 1) - hd) * (1 - u) + (H(c + 1, r) - hd) * (1 - v);
 }
 
 /**
