@@ -947,7 +947,7 @@ const RIDER_MODELS = {
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
     // Schultern rund statt eckig (Wunsch des Besitzers, von hinten): fallen vom Kragen schräg ab,
     // Ecke abgerundet (shoulderShader). Masse aus dem Modell: Kragen x 0.145, Schulterkante x ~0.25 auf y 1.345
-    shoulder: { neckX: 0.14, edgeX: 0.275, top: 1.345, drop: 0.045, round: 0.016 },
+    shoulder: { neckX: 0.14, edgeX: 0.275, top: 1.345, drop: 0.052, round: 0.018 },
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
     wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
@@ -3015,11 +3015,13 @@ function shoulderShader(c) {
           if (shid == 1 || shid == 2) {
             vec3 sp = position;
             float sax = abs(sp.x);
-            float sOut = smoothstep(${f(c.neckX)}, ${f(c.edgeX)}, sax);
-            float sUp = smoothstep(${f(c.top - 0.13)}, ${f(c.top - 0.01)}, sp.y);
+            // weiche, lange Übergänge (Wunsch des Besitzers: glatt, kein Einknick)
+            float sOut = smoothstep(${f(c.neckX)}, ${f(c.edgeX + 0.03)}, sax);
+            float sUp = smoothstep(${f(c.top - 0.24)}, ${f(c.top + 0.01)}, sp.y);
+            sUp = sUp * sUp * (3.0 - 2.0 * sUp);   // noch weicher auslaufen
             transformed.y -= ${f(c.drop)} * sOut * sOut * sUp;
-            float sCorner = smoothstep(${f(c.edgeX - 0.06)}, ${f(c.edgeX + 0.01)}, sax) * smoothstep(${f(c.top - 0.09)}, ${f(c.top - 0.02)}, sp.y);
-            transformed.x -= sign(sp.x) * ${f(c.round)} * sCorner;
+            float sCorner = smoothstep(${f(c.edgeX - 0.11)}, ${f(c.edgeX + 0.05)}, sax) * smoothstep(${f(c.top - 0.18)}, ${f(c.top + 0.01)}, sp.y);
+            transformed.x -= sign(sp.x) * ${f(c.round)} * sCorner * sCorner;
           }
         }`;
 }
