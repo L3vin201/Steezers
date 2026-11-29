@@ -1443,9 +1443,31 @@ html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right
 
 /* Solo | Multiplayer: Soon-Schild lesbar */
 /* Crew auf Home: Namensschilder im neuen Stil */
-#ui .crewshow .lineup__tag { border-radius: var(--radius-small) !important; box-shadow: none !important; }
-#ui .crewshow .lineup__tag b { font-family: var(--m-text) !important; font-style: normal !important; letter-spacing: .03em; }
-#ui .crewshow .lineup__tag.is-riding span { color: var(--acc) !important; }
+#ui .crewshow .lineup__tag {
+  width: max-content;
+  max-width: min(42vw, calc(164 * var(--u)));
+  gap: calc(2 * var(--u));
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border: 1px solid #ffffff30 !important;
+  border-radius: var(--radius-small) !important;
+  background: #12171feb !important;
+  color: var(--acc) !important;
+  box-shadow: var(--ui-shadow-control) !important;
+}
+#ui .crewshow .lineup__tag.is-me { border-color: #afbecb !important; }
+#ui .crewshow .lineup__tag.is-small { max-width: min(30vw, calc(118 * var(--u))); }
+#ui .crewshow .lineup__tag b {
+  max-width: 100%;
+  font: 500 clamp(13px, calc(14 * var(--u)), 17px)/1.2 var(--m-text) !important;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#ui .crewshow .lineup__tag span {
+  max-width: 100%;
+  font: 400 clamp(10px, calc(11 * var(--u)), 13px)/1.25 var(--m-text) !important;
+  color: #c5ced8;
+}
+#ui .crewshow .lineup__tag.is-small b { font-size: clamp(12px, calc(13 * var(--u)), 15px) !important; }
 
 /* Crew-Zeile auf Home (statt Solo | Multiplayer) */
 /* In einer Crew (Wunsch des Besitzers): EINE Moduskarte «Crew» über die ganze Breite,
