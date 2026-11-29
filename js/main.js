@@ -10,6 +10,22 @@ import * as THREE from 'three';
 import { settings, QUALITY, mouseRadPerPx } from './settings.js';
 import { buildPark, setLine, LINE, COLORS, loadRailModel } from './park.js';
 import { lineById, loadLineId, MOODS, LINES } from './lines.js';
+import * as clips from './clips.js';
+
+// Kurze Rückmeldung («Clip saved»)
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function toast(text) {
+  if (!toastEl) return;
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  toastEl.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove('is-on');
+    setTimeout(() => { toastEl.hidden = true; }, 220);
+  }, 1900);
+}
 import { sample as sampleDay, gameHour } from './daylight.js';
 import { Snow } from './snow.js';
 import { MenuCamera } from './camera.js';
@@ -444,6 +460,24 @@ async function boot() {
       if (started) publishRide(false);
       return started;
     },
+    // «Save clip» in der Pause: die letzten 20 s lokal ablegen (5 Plätze)
+    onSaveClip: async () => {
+      const score = (() => { try { return game.stats().total || 0; } catch (err) { return 0; } })();
+      const res = await game.replay.saveClip({ score });
+      if (res.ok) { toast('Clip saved · Replays'); return; }
+      if (res.empty) { toast('Ride a few seconds first'); return; }
+      if (res.full) {
+        const oldest = res.clips[res.clips.length - 1];
+        const replace = await menu.confirm('5 clips saved', {
+          sub: `Replace the oldest one (${Math.round(oldest.dur)} s, ${new Date(oldest.at).toLocaleDateString()})?`,
+          ok: 'Replace',
+          no: 'Cancel',
+        });
+        if (!replace) return;
+        const again = await game.replay.saveClip({ score, replaceId: oldest.id });
+        toast(again.ok ? 'Oldest clip replaced' : 'Could not save');
+      }
+    },
   });
 
   // Vorschaubilder (Shop, Locker, Profil) erst nach dem Start rendern und nie
@@ -666,6 +700,36 @@ async function boot() {
       await menu.exitGame();
       menu.openTab('replays');
     });
+  });
+
+  // Clip von der Replays-Seite abspielen (läuft im Spiel, dort auch Video-Export)
+  window.addEventListener('steezers:clip-play', async (e) => {
+    const id = e.detail;
+    if (!id || menu.busy || menu.inGame) return;
+    const clip = await clips.getClip(id);
+    if (!clip) return;
+    await menu.startGame(false, { watchingReplay: true });
+    game.paused = true;
+    if (!game.replay.loadClip(clip)) {
+      game.paused = false;
+      publishRide(true);
+      menu.confirm('Clip can not be played', { sub: 'It was recorded with an older rider model.', ok: 'OK', no: 'Close' });
+      return;
+    }
+    menu.replaying = true;
+    game.replay.start(async () => {
+      menu.replaying = false;
+      await menu.exitGame();
+      menu.openTab('replays');
+    });
+  });
+
+  window.addEventListener('steezers:clip-del', async (e) => {
+    const id = e.detail;
+    if (!id) return;
+    await clips.deleteClip(id);
+    toast('Clip deleted');
+    if (menu.current === 'replays') menu._show('replays');
   });
 
   // Eigener Fahrer im Hauptmenü (eigener Renderer, bleibt scharf)

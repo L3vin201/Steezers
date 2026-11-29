@@ -80,13 +80,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130p">
-  <link rel="stylesheet" href="css/hud.css?v=20261130p">
-  <link rel="stylesheet" href="css/theme.css?v=20261130p">
-  <link rel="stylesheet" href="css/modern.css?v=20261130p">
-  <link rel="stylesheet" href="css/ui.css?v=20261130p">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130p">
-  <link rel="stylesheet" href="css/lodge.css?v=20261130p">
+  <link rel="stylesheet" href="css/menu.css?v=20261130s">
+  <link rel="stylesheet" href="css/hud.css?v=20261130s">
+  <link rel="stylesheet" href="css/theme.css?v=20261130s">
+  <link rel="stylesheet" href="css/modern.css?v=20261130s">
+  <link rel="stylesheet" href="css/ui.css?v=20261130s">
+  <link rel="stylesheet" href="css/hudx.css?v=20261130s">
+  <link rel="stylesheet" href="css/lodge.css?v=20261130s">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
   <script type="importmap">
@@ -397,7 +397,8 @@
         </header>
         <button class="menu__item qm__action qm__primary" type="button" data-action="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Resume run</span><kbd>Esc</kbd></button>
         <div class="qm__grid" role="group" aria-label="Run actions">
-          <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay</span></button>
+          <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay last 20 s</span></button>
+          <button class="menu__item qm__action" type="button" data-action="save-clip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11l3 3v11H5z"/><path d="M9 5v4h6M9 14h6v5H9z"/></svg><span>Save clip</span></button>
           <button class="menu__item qm__action" type="button" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4.5v4h-4"/></svg><span>Restart</span></button>
         </div>
         <div class="qm__grid" role="group" aria-label="Menu">
@@ -825,11 +826,14 @@
     <span class="wipe__label"></span>
   </div>
 
+  <!-- Kurze Rückmeldung (z. B. «Clip saved») -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
   <!-- Druckkorn über allem -->
   <div class="grain" aria-hidden="true"></div>
 
   <noscript><p class="noscript mono">Steezers needs JavaScript.</p></noscript>
 
-  <script type="module" src="js/main.js?v=20261130s"></script>
+  <script type="module" src="js/main.js?v=20261130t"></script>
 </body>
 </html>

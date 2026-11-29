@@ -369,3 +369,21 @@ im Skidorf.
 3. Wie sollen Rangliste, Bestwerte, Replays und Ghost im offenen Berg funktionieren
    (pro Abfahrt, pro Park, Aufgaben)?
 4. Wo genau starten die ersten 2–3 Lifte und wo enden sie (Mittelstation)?
+
+### Clips statt Replays (Entscheid des Besitzers, Nov 2026)
+
+- Das Spiel nimmt **immer die letzten 20 Sekunden** auf (`js/replay.js`, 30 Bilder/s,
+  Ringspeicher – kein Aufnahme-Knopf). Abgespielt wird im Spiel (Kamera Auto/Gameplay/
+  Follow/Lens/Orbit), exportiert als Video wie bisher.
+- **Speichern** nur im Pausenmenü: «Save clip». **5 Plätze**, lokal in IndexedDB
+  (`js/clips.js`), nicht in der Datenbank. Ist alles voll, fragt das Spiel, ob der
+  älteste Clip ersetzt wird.
+- Die Seite **Replays** (`js/replays-ui.js`) zeigt die Clips: Vorschaubild, Datum, Länge,
+  «Play & export» (läuft im Spiel, dort Video-Export) und «Delete». Leere Plätze werden
+  als «Free slot» angezeigt.
+- Aufnahme-Format: alle Gelenke des Fahrers (7 Werte je Gelenk) + Tempo/Zustand/Spielzeit
+  + Spielkamera. Ein Clip braucht ~40 kB bei 20 s. `stride` ändert sich mit dem Fahrer-
+  Modell – Clips eines anderen Modells werden nicht abgespielt (Meldung statt Absturz).
+- Rückmeldung über das kleine Toast unten (`#toast`, `.toast` in `css/hudx.css`).
+- Noch offen: Rangliste-Ersatz weggelassen (Entscheid), Multiplayer-Räume ohne eigene
+  Seite (nur Popup nach «Drop in» im Modus Multiplayer).

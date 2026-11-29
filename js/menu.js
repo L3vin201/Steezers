@@ -547,6 +547,16 @@ export class Menu {
         // Kreis oben rechts: auf/zu
         if (this.screens.account && !this.screens.account.hidden) this.closeAccount(); else this.openAccount();
         break;
+      case 'save-clip':
+        // die letzten 20 s als Clip speichern (5 Plätze, lokal)
+        this.opts.onSaveClip?.();
+        break;
+      case 'clip-play':
+        if (el && el.dataset.id) window.dispatchEvent(new CustomEvent('steezers:clip-play', { detail: el.dataset.id }));
+        break;
+      case 'clip-del':
+        if (el && el.dataset.id) window.dispatchEvent(new CustomEvent('steezers:clip-del', { detail: el.dataset.id }));
+        break;
       case 'rp-watch':
         if (el && el.dataset.id) window.dispatchEvent(new CustomEvent('steezers:watch', { detail: el.dataset.id }));
         break;
