@@ -3072,7 +3072,7 @@ function fitGeoShader(g) {
         }`;
 }
 // Pop laden / Hocke: nur leicht in die Knie (Wunsch des Besitzers: vorher viel zu tief)
-const POP_CROUCH = 0.45;
+const POP_CROUCH = 0.58;   // Pop laden: etwas mehr in die Knie (Wunsch des Besitzers)
 const TUCK_CROUCH = 0.3;
 const TUCK_POLE = -1;
 const TUCK_PSPLAY = 0.5;   // rad: Stöcke in der Hocke klar aussen an den Beinen vorbei (V ist hier egal, Wunsch des Besitzers)
@@ -5210,30 +5210,34 @@ export class Player {
       const sq = this.landSquash;
       // aufrecht: nur leicht in den Knien (Vorlage des Besitzers), in der Kurve etwas tiefer
       const rideCrouch = lerp(0.2 + Math.abs(this._visLean) * 0.16, TUCK_CROUCH, tuck);   // Hocke: Knie wie bisher, nur der Oberkörper ist neu (Vorlage des Besitzers)
-      target.crouch = Math.max(ch * POP_CROUCH, Math.min(0.95, rideCrouch + sq * 0.24));   // Landung: nur leicht in die Knie (Wunsch des Besitzers)
+      target.crouch = Math.max(ch * POP_CROUCH, Math.min(0.95, rideCrouch + sq * 0.32));   // Landung: nur leicht in die Knie (Wunsch des Besitzers)
       if (this.charge >= 1) target.crouch -= Math.abs(Math.sin(performance.now() / 45)) * 0.04;
       // Freestyle-Haltung: Knie gebeugt, Oberkörper aufrecht und locker,
       // Arme tief und weg vom Körper, Stöcke nach hinten gezogen
       // Freestyle-Stance: Oberkörper leicht vor, Hände vorne über den Knien,
       // Ellbogen locker gebeugt, Stöcke ziehen flach nach hinten
-      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.62, tuck);   // Oberkörper vor, Rücken rund
+      target.lean = lerp(RIDE_POSE.lean + ch * 0.3, 0.62, tuck * (1 - ch * 0.6));   // Oberkörper vor, Rücken rund (beim Laden etwas auf)
       target.lsx = RIDE_POSE.sx; target.lsz = -RIDE_POSE.sz; target.lel = RIDE_POSE.el;
       target.rsx = RIDE_POSE.sx + 0.05; target.rsz = RIDE_POSE.sz; target.rel = RIDE_POSE.el;
       target.poleOff = RIDE_POSE.pole;
       if (ch > 0) {
-        // Arme nur leicht vor (Wunsch des Besitzers: nicht übertreiben); Ski bleiben zusammen (nur mit A/D auseinander)
-        target.lsx = lerp(target.lsx, 0.42, ch); target.rsx = lerp(target.rsx, 0.42, ch);
-        target.lel = lerp(target.lel, 0.55, ch); target.rel = lerp(target.rel, 0.55, ch);
+        // Pop laden (Wunsch des Besitzers, nicht robotisch): Hände an die Seite, leicht
+        // vom Körper weg, Ellbogen locker; Ski bleiben zusammen (nur mit A/D auseinander)
+        target.lsx = lerp(target.lsx, 0.24, ch); target.rsx = lerp(target.rsx, 0.24, ch);
+        target.lsz = lerp(target.lsz, -0.5, ch); target.rsz = lerp(target.rsz, 0.5, ch);
+        target.lel = lerp(target.lel, 0.45, ch); target.rel = lerp(target.rel, 0.45, ch);
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
       // Hände gleiten vor die Knie und beim Loslassen zurück zur Fahrhaltung.
       // Hocke (Vorlage des Besitzers): Arme nach vorne und seitlich, Ellbogen
       // stark gebeugt und nach aussen, Hände vor dem Bauch
       // Hände vor dem Körper auf den Knien, Ellbogen leicht nach aussen (Vorlage des Besitzers)
-      target.lsx = lerp(target.lsx, 0.62, tuck); target.rsx = lerp(target.rsx, 0.62, tuck);
-      target.lsz = lerp(target.lsz, 0.26, tuck); target.rsz = lerp(target.rsz, -0.26, tuck);   // Arme nach innen, vor den Körper
-      target.lel = lerp(target.lel, 0.55, tuck); target.rel = lerp(target.rel, 0.55, tuck);
-      this.rig.armFree = tuck;
+      // Pop laden aus der Hocke: Hände lösen sich weich von den Knien und gehen an die Seite
+      const tuckArm = tuck * (1 - ch);
+      target.lsx = lerp(target.lsx, 0.62, tuckArm); target.rsx = lerp(target.rsx, 0.62, tuckArm);
+      target.lsz = lerp(target.lsz, 0.26, tuckArm); target.rsz = lerp(target.rsz, -0.26, tuckArm);   // Arme nach innen, vor den Körper
+      target.lel = lerp(target.lel, 0.55, tuckArm); target.rel = lerp(target.rel, 0.55, tuckArm);
+      this.rig.armFree = tuckArm;
       target.poleOff = lerp(target.poleOff, TUCK_POLE, tuck);   // Stöcke flach nach hinten, aussen am Körper vorbei
       target.twist = lerp(-0.06, 0, tuck) - this.braking * 0.5;   // Hocke: Schultern gerade, beide Hände gleich auf den Knien
       // Ausholen: beim Aufladen mit A/D drehen die Schultern gegen die
@@ -5305,7 +5309,7 @@ export class Player {
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
       const ab = this._abs || 0;
       if (Math.abs(ab) > 0.005) {
-        target.crouch = Math.min(1.15, target.crouch + ab * 0.25);   // weniger tief (Wunsch des Besitzers)
+        target.crouch = Math.min(1.15, target.crouch + ab * 0.32);   // Landung: etwas in die Knie (Wunsch des Besitzers)
         target.lean += ab * 0.35;
         // Ski gehen beim Einfedern etwas auseinander (Board: nur einfedern, dafür tiefer)
         if (this.rig.isBoard) {
@@ -5333,7 +5337,7 @@ export class Player {
       const load = THREE.MathUtils.clamp(this._rideLoad / TUNING.gravity, -0.6, 1.6);
       target.crouch += load * (load > 0 ? 0.2 : 0.16);   // Freestyle: weniger tief einfedern
       // Landung nicht übertreiben (Wunsch des Besitzers): Knie höchstens halb tief (ausser Pop laden)
-      if (!this.rig.isBoard) target.crouch = Math.min(target.crouch, Math.max(0.62, ch * POP_CROUCH));
+      if (!this.rig.isBoard) target.crouch = Math.min(target.crouch, Math.max(0.7, ch * POP_CROUCH));
       target.lean += load * 0.08;
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
@@ -5529,9 +5533,11 @@ export class Player {
       const spinK = S(Math.abs(spinMotion), 0.2, 5);
       if (spinK > 0) {
         // Arme locker leicht weg vom Körper (nicht steif angezogen, Wunsch des Besitzers)
-        target.lsz = lerp(target.lsz, -0.46, spinK); target.rsz = lerp(target.rsz, 0.46, spinK);
-        target.lsx = lerp(target.lsx, 0.2, spinK);   target.rsx = lerp(target.rsx, 0.2, spinK);
-        target.lel = lerp(target.lel, 0.32, spinK);  target.rel = lerp(target.rel, 0.32, spinK);
+        // Drehen (Wunsch des Besitzers): Oberarme weiter nach aussen, Unterarme zeigen eher
+        // nach unten-vorne (Ellbogen gebeugt) – nicht nach aussen gestreckt
+        target.lsz = lerp(target.lsz, -0.78, spinK); target.rsz = lerp(target.rsz, 0.78, spinK);
+        target.lsx = lerp(target.lsx, 0.28, spinK);  target.rsx = lerp(target.rsx, 0.28, spinK);
+        target.lel = lerp(target.lel, 0.95, spinK);  target.rel = lerp(target.rel, 0.95, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
         target.tuckLegs = lerp(target.tuckLegs, 0.4, spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
@@ -5731,7 +5737,8 @@ export class Player {
     // zwischen halben Umdrehungen stetig und folgt der entspannten Drehpose.
     if (this.state === 'air') {
       const spot = 0.82 + 0.18 * Math.cos(this.spin * 2);
-      lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.07, -0.5, 0.5) * spot * (this.grab ? 0.6 : 1);
+      // Kopf schaut in die Drehrichtung (Wunsch des Besitzers: deutlich)
+      lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.12, -0.85, 0.85) * spot * (this.grab ? 0.6 : 1);
     }
     // In die Landung schauen (Wunsch des Besitzers): kommt man switch an
     // (oder dreht dorthin), schaut der Kopf über die Schulter in Fahrtrichtung;
@@ -6439,7 +6446,7 @@ export class Player {
     // Landung (Wunsch des Besitzers): am Boden nie tiefer in die Knie als halb,
     // ausser die Haltung will es selbst (Pop laden)
     if (this.state === 'ground' && !this.rig.isBoard) {
-      const cap = Math.max(0.62, target.crouch ?? 0);
+      const cap = Math.max(0.7, target.crouch ?? 0);
       if (p.crouch > cap) { p.crouch = cap; v.crouch = Math.min(0, v.crouch || 0); }
     }
     applyPose(this.rig, p);

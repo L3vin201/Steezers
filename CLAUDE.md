@@ -257,12 +257,16 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
   Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
   Hocke (W, Vorlage des Besitzers): nur leicht in die Knie (`TUCK_CROUCH` 0.3, Stöcke aussen an den Beinen vorbei `TUCK_PSPLAY` 0.5 – V egal), Pop laden ebenfalls nur halb (`POP_CROUCH` 0.45), nur der Oberkörper ist neu: vor mit rundem Rücken (`lean` 0.62), Hände vor dem Körper auf den Knien (`lsx` 0.62, `lsz` ±0.26 nach innen, `lel` 0.55; `rig.armFree` hebt dafür die Jacken-Abstand-Regel `armMin` auf). Landung unverändert.
-  Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.62 (Grenze in `_blendPose`,
+  Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.7 (Grenze in `_blendPose`,
   ausser Pop laden), Arme sacken kaum nach, Oberkörper geht etwas ein, Ski gehen auseinander (`stance`).
   Pop laden: Arme nur leicht vor, Ski bleiben zusammen; nur mit A/D (Eindrehen) gehen die Ski leicht auseinander (`stance` +0.06, beim Pop `_popSpread` 0.4), Arme nur angedeutet (45 %).
   Pop loslassen (Wunsch des Besitzers): explosiv strecken (`_popExt`: Hocke bis −0.05, in der Luft kurz schnellere
   Haltungs-Feder `popRate` bis 34, Abklingen 4.2/s), Arme gehen etwas vom Körper weg zur Seite (`lsz` ±0.58), bleiben
   aber unten (`lsx` 0.24). Test-Fahrer-Szene `popjump`.
+  Weniger robotisch (Wunsch des Besitzers): Pop laden etwas tiefer (`POP_CROUCH` 0.58), Hände an die Seite (`lsz` ±0.5);
+  aus der Hocke lösen sich die Hände weich von den Knien (`tuckArm = tuck·(1−charge)`). Drehen in der Luft: Oberarme weiter
+  aussen (`lsz` ±0.78), Ellbogen gebeugt (`lel` 0.95) → Unterarme vorne-unten, nicht aussen; Kopf deutlich in die
+  Drehrichtung (`_poseSpin·0.12`, max 0.85). Landung etwas tiefer (Grenze `crouch` 0.7). Szene `tuckpop`.
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
 - **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
