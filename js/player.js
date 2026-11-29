@@ -5181,7 +5181,7 @@ export class Player {
       this._absV = this.state === 'ground' ? av : 0;
     }
     const railHop = this.state === 'rail' && this.railHopY > 0;
-    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 4.2, dt) : 0;   // Strecken hält etwas länger (sichtbar)
+    this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 5.5, dt) : 0;   // Strecken hält etwas länger (sichtbar)
     const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
@@ -5222,9 +5222,10 @@ export class Player {
       target.poleOff = RIDE_POSE.pole;
       if (ch > 0) {
         // Pop laden (Wunsch des Besitzers, nicht robotisch): Hände an die Seite, leicht
-        // vom Körper weg, Ellbogen locker; Ski bleiben zusammen (nur mit A/D auseinander)
-        target.lsx = lerp(target.lsx, 0.24, ch); target.rsx = lerp(target.rsx, 0.24, ch);
-        target.lsz = lerp(target.lsz, -0.5, ch); target.rsz = lerp(target.rsz, 0.5, ch);
+        // Ellbogen locker; Ski bleiben zusammen (nur mit A/D auseinander)
+        // Hände an der Hüfte, aber nah am Körper (Wunsch des Besitzers)
+        target.lsx = lerp(target.lsx, 0.17, ch); target.rsx = lerp(target.rsx, 0.17, ch);
+        target.lsz = lerp(target.lsz, -0.24, ch); target.rsz = lerp(target.rsz, 0.24, ch);
         target.lel = lerp(target.lel, 0.45, ch); target.rel = lerp(target.rel, 0.45, ch);
         target.poleOff = lerp(target.poleOff, -0.9, ch);
       }
@@ -5518,8 +5519,9 @@ export class Player {
       // Auf dem Kicker erst aus der Fahrhaltung heraus strecken, dann lassen
       // sich Knie und Oberkörper in die Flugpose gleiten.
       const flight = this.kickerJump ? S(this.airTime, 0.04, 0.28) : 1;
-      target.crouch = lerp(0.29, 0.37, flight);
-      target.tuckLegs = lerp(0.19, 0.48, flight) + this.charge * 0.24;
+      // Knie in der Luft fast gestreckt, nur ganz minimal gebeugt (Wunsch des Besitzers)
+      target.crouch = lerp(0.2, 0.1, flight);
+      target.tuckLegs = lerp(0.12, 0.08, flight) + this.charge * 0.24;
       target.lean = lerp(0.22, 0.3, flight);
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
@@ -5539,9 +5541,9 @@ export class Player {
         target.lsx = lerp(target.lsx, 0.28, spinK);  target.rsx = lerp(target.rsx, 0.28, spinK);
         target.lel = lerp(target.lel, 0.95, spinK);  target.rel = lerp(target.rel, 0.95, spinK);
         target.poleOff = lerp(target.poleOff, -1.3, spinK);
-        target.tuckLegs = lerp(target.tuckLegs, 0.4, spinK);
+        target.tuckLegs = lerp(target.tuckLegs, 0.08, spinK);
         // aufrecht drehen (Wunsch des Besitzers): Brust hoch, Rücken gerade
-        target.crouch = lerp(target.crouch, 0.24, spinK);
+        target.crouch = lerp(target.crouch, 0.1, spinK);
         target.lean = lerp(target.lean, 0.14, spinK);
       }
       // Gerader Sprung ohne Trick: locker statt starr – Hüfte und Schultern
@@ -5663,7 +5665,7 @@ export class Player {
         const k = Math.min(1, t * 3);
         // Steigen: gestreckt, Arme gehen mit hoch; Fallen: Körper öffnet sich
         const rise = THREE.MathUtils.clamp(this.vel.y / 5, -1, 1);
-        target.crouch -= Math.max(0, rise) * 0.1 * k;
+        target.crouch -= Math.max(0, rise) * 0.04 * k;
         target.lsx += Math.max(0, rise) * 0.03 * k; target.rsx += Math.max(0, rise) * 0.03 * k;
         target.lsz -= Math.max(0, -rise) * 0.05 * k; target.rsz += Math.max(0, -rise) * 0.05 * k;
         // Ski arbeiten einzeln in der Höhe und vor/zurück. Ein breiterer Stand
