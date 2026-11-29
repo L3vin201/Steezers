@@ -244,9 +244,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
   180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
   ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
-- **Spin-Boost + Speed effects** (Wunsch des Besitzers): beim Drehen in der Luft zuerst kurz langsamer
-  (`SPIN_SLOW_T` 0.09 s × 0.55), dann schnell hoch auf 1.22 × Tempo und weich zurück (`spinBoostK` in player.js,
-  Gesamtwinkel ≈ wie vorher). Genau beim Hochschnellen (nur bei echten Sprüngen: Kicker oder > 1.5 m über dem Boden, nie bei Hüpfern am Boden) setzt der Fahrer
+- **Drehen fliessend** (Wunsch des Besitzers, «ineinander verflossen»): Spin läuft weich an (`spinAccel` 48),
+  runder Schub bis 1.12 × Tempo (`spinBoostK`, sin²-Bogen, keine Stufen). Loslassen: kein harter Stopp mehr –
+  läuft mit Schwung aus (`SPIN_RELEASE_DECEL` 15, Bremskurve √(2·a·Rest)) bis in die Stellung, wo er natürlich
+  anhält; mit Schwung nie rückwärts, nie näher als sanft erreichbar.
+- **Spin-Boost + Speed effects** (Wunsch des Besitzers): Schub siehe oben. Genau beim Hochschnellen (nur bei echten Sprüngen: Kicker oder > 1.5 m über dem Boden, nie bei Hüpfern am Boden) setzt der Fahrer
   `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 7.5, Spitze ~6°, schnell auf, hält in der Luft,
   in den letzten ~0.45 s vor dem Boden (Zeit bis Boden aus Höhe/Fallgeschwindigkeit) weich zurück, am Boden sofort normal).
   Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).

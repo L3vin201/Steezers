@@ -61,7 +61,7 @@ export const TUNING = {
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
   spinMax: THREE.MathUtils.degToRad(410),  // festes Drehtempo bei gehaltener Taste
-  spinAccel: 255,       // kurzer Übergang zur festen Drehgeschwindigkeit (rad/s²)
+  spinAccel: 48,        // weich anlaufen statt Ruck (~0.15 s bis voll, Wunsch des Besitzers: Tricks fliessen ineinander)
   flipMax: 4.95,        // rad/s solange W/S gehalten wird
   flipAccel: 28,
   spinStop: 380,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
@@ -120,19 +120,20 @@ const LAND_BACK = 0.5;        // Landung schräg: unter einer Vierteldrehung üb
 // Spin-Boost (Wunsch des Besitzers): ganz am Anfang etwas langsamer, dann schnell
 // hoch über das normale Tempo und weich zurück – fühlt sich wie ein Schub an.
 // Gesamtwinkel nach ~0.5 s etwa gleich wie vorher (gleichmässig).
-const SPIN_SLOW_T = 0.09;    // s: langsamer Anfang
-const SPIN_SLOW_K = 0.55;    // Tempo am Anfang (× spinMax)
-const SPIN_RISE_T = 0.07;    // s: Hochschnellen
-const SPIN_PEAK_K = 1.22;    // Spitze (× spinMax)
-const SPIN_SETTLE_T = 0.34;  // s: zurück aufs normale Tempo
+const SPIN_SLOW_T = 0.12;    // s: ab hier der Schub (Kamera-Stoss), vorher weiches Anlaufen (spinAccel)
+const SPIN_PEAK_K = 1.12;    // kleine, weiche Spitze (× spinMax) – kein Tempo-Sprung mitten in der Drehung
+const SPIN_BUMP_T = 0.5;     // s: Dauer des weichen Schubs
+/**
+ * Spin-Boost (Wunsch des Besitzers, fliessend): weiches Anlaufen (spinAccel), dann
+ * ein runder Schub bis 1.12 × Tempo und weich zurück – eine durchgehende Kurve ohne Stufen.
+ */
 function spinBoostK(t) {
-  if (t < SPIN_SLOW_T) return SPIN_SLOW_K;
-  t -= SPIN_SLOW_T;
-  if (t < SPIN_RISE_T) { const k = t / SPIN_RISE_T; return SPIN_SLOW_K + (SPIN_PEAK_K - SPIN_SLOW_K) * k * k * (3 - 2 * k); }
-  t -= SPIN_RISE_T;
-  if (t < SPIN_SETTLE_T) { const k = t / SPIN_SETTLE_T; return SPIN_PEAK_K + (1 - SPIN_PEAK_K) * k * k * (3 - 2 * k); }
-  return 1;
+  if (t < SPIN_SLOW_T * 0.5) return 1;
+  const u = Math.min(1, (t - SPIN_SLOW_T * 0.5) / SPIN_BUMP_T);
+  const b = Math.sin(Math.PI * u);
+  return 1 + (SPIN_PEAK_K - 1) * b * b;
 }
+const SPIN_RELEASE_DECEL = 15;   // rad/s²: Spin läuft beim Loslassen weich aus (statt hartem Stopp), Auslauf ~100°
 const SPIN_ALIGN_MAX = 1.8;   // rad/s: Ausrichten ohne Schwung (langsam, weich – Wunsch des Besitzers)
 const SPIN_ALIGN_EASE = 2.2;
 const GETUP_SPEED = 7;      // m/s: Grundtempo nach dem Aufstehen (Wunsch des Besitzers)
@@ -4095,13 +4096,31 @@ export class Player {
     // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
     if (steerIn) this._spinGoal = null;
     else if (!spinAgainst && this.airTime > 0.06) {
+      // Fliessend (Wunsch des Besitzers, wie aus einem Guss): kein harter Stopp mehr –
+      // der Spin läuft mit Schwung aus (SPIN_RELEASE_DECEL) und gleitet in einem Zug
+      // in die Stellung, bei der er natürlich anhalten würde (Vielfache von 180°)
       if (this._spinGoal == null) {
-        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * T.spinStop);
+        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * SPIN_RELEASE_DECEL);
         this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
+        // mit Schwung nie rückwärts drehen (sah wie Schaukeln aus): nächste Stellung in Drehrichtung
+        if (Math.abs(this.spinVel) > 3 && Math.sign(this._spinGoal - this.spin) !== Math.sign(this.spinVel)) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+        // nicht näher als mit sanftem Bremsen erreichbar (sonst schiesst er drüber und dreht zurück)
+        if (Math.abs(this.spinVel) > 1) {
+          const minOff = (this.spinVel * this.spinVel) / (2 * SPIN_RELEASE_DECEL * 1.5);
+          while (Math.sign(this._spinGoal - this.spin) === Math.sign(this.spinVel) && Math.abs(this._spinGoal - this.spin) < minOff) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+        }
       }
       const off = this._spinGoal - this.spin;
-      spinTarget = Math.abs(off) < 0.003 ? 0 : this._alignVel(off, SPIN_ALIGN_MAX, SPIN_ALIGN_EASE);
-      spinRate = Math.abs(this.spinVel) > SPIN_ALIGN_MAX + 0.2 ? T.spinStop : ALIGN_ACCEL;
+      if (Math.abs(off) < 0.003) spinTarget = 0;
+      else {
+        // Bremskurve: v = √(2·a·Rest) – gleichmässig langsamer, genau in der Stellung bei 0
+        const brake = Math.min(Math.sqrt(2 * SPIN_RELEASE_DECEL * Math.abs(off)), Math.abs(off) * 9);
+        // rechtzeitig vor dem Aufsetzen fertig
+        const need = Math.abs(off) / Math.max(0.12, this._timeToLand() - 0.12);
+        const cap = Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX);
+        spinTarget = Math.sign(off) * Math.min(cap, Math.max(brake, need));
+      }
+      spinRate = SPIN_RELEASE_DECEL * 1.8;
     }
     const previousSpinVel = this.spinVel;
     const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
