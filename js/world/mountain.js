@@ -27,8 +27,9 @@ const smooth = (a, b, x) => {
 const PROFILE = [
   [-3600, -120], [-1400, -60], [-600, -22], [-260, -4], [0, 0], [90, 1.0],
   [200, 6], [300, 24], [420, 70], [560, 160], [700, 265], [860, 390],
-  [1020, 510], [1180, 615], [1340, 710], [1500, 795], [1640, 852],
-  [1760, 882], [1900, 896], [2150, 860], [2600, 720], [3600, 500],
+  // oben alpin (Mix aus Alpen und Voralpen, Wunsch des Besitzers): steiler, mit Fels
+  [1020, 510], [1180, 640], [1340, 790], [1500, 935], [1640, 1040],
+  [1760, 1100], [1880, 1125], [2150, 1040], [2600, 820], [3600, 560],
 ];
 
 // Steigungen an den Stützpunkten (Fritsch–Carlson): keine Überschwinger,
@@ -87,22 +88,99 @@ const KNOLLS = [
 ];
 
 // --------------------------------------------------------------------------
-// Das Skigebiet als Daten (Gebiete und Lifte, einfach erweiterbar)
+// Das Skidorf liegt in einem runden Kessel (Plan des Besitzers): flacher
+// Boden, ringsum sanft ansteigende Wände, nach vorne (bergwärts) öffnet er
+// sich zu Liften und Pisten. In der Mitte steht das runde Gebäude.
+// --------------------------------------------------------------------------
+export const VILLAGE = {
+  x: 0, d: 40,        // Mitte des Kessels (rundes Gebäude)
+  floor: 150,         // so weit ist der Boden flach (m)
+  rim: 360,           // hier ist der Rand oben
+  rimH: 78,           // Höhe des Randes hinten
+  open: [0.22, 0.78], // Öffnung nach vorne (cos des Winkels zur Bergrichtung)
+};
+
+// --------------------------------------------------------------------------
+// Das Skigebiet als Daten (Gebiete, Pisten und Lifte, einfach erweiterbar)
 // --------------------------------------------------------------------------
 export const AREAS = [
-  { id: 'village', name: 'Skidorf', from: -220, to: 210, x0: -460, x1: 460, open: true },
+  { id: 'village', name: 'Skidorf', from: -320, to: 210, x0: -460, x1: 460, open: true },
   { id: 'lower', name: 'Lower Mountain', from: 210, to: 760, x0: -900, x1: 900, open: true },
   { id: 'mid', name: 'Mid Mountain', from: 760, to: 1300, x0: -900, x1: 900, open: false },
   { id: 'summit', name: 'Summit', from: 1300, to: 1800, x0: -900, x1: 900, open: false },
 ];
 
+// Pisten: Mittellinie (x, d) von oben nach unten, Breite in m. Auf der Piste
+// ist das Gelände gewalzt (keine kleinen Buckel) und hat Rillen.
+export const PISTES = [
+  { id: 'P1', name: 'Village Run', color: 'blue', width: 46,
+    pts: [[-265, 660], [-330, 585], [-300, 500], [-215, 420], [-150, 340], [-95, 262], [-40, 196]] },
+  { id: 'P2', name: 'Sunny Side', color: 'red', width: 40,
+    pts: [[285, 645], [345, 560], [300, 470], [210, 400], [165, 320], [105, 250], [45, 196]] },
+  { id: 'P3', name: 'Middle Way', color: 'blue', width: 52,
+    pts: [[-230, 650], [-120, 620], [-20, 560], [20, 470], [0, 380], [10, 290], [0, 200]] },
+];
+
 // Lifte: Talstation unten (base) und Bergstation oben (top) als Weltpunkte
-// (x, d). Zwei Lifte vom Dorf zur Mittelstation (Entscheid des Besitzers);
+// (x, d). Zwei Sessellifte von der Kessel-Öffnung zur Mittelstation;
 // weitere Lifte ab der Mittelstation kommen später als Daten dazu.
 export const LIFTS = [
-  { id: 'L1', name: 'Village Chair', type: 'chair', base: { x: -120, d: 170 }, top: { x: -300, d: 640 }, towers: 10, clearance: 9.5 },
-  { id: 'L2', name: 'Plaza Chair', type: 'chair', base: { x: 130, d: 120 }, top: { x: 300, d: 620 }, towers: 10, clearance: 9.5 },
+  { id: 'L1', name: 'Village Chair', type: 'chair', base: { x: -78, d: 172 }, top: { x: -250, d: 668 }, towers: 9, clearance: 7 },
+  { id: 'L2', name: 'Plaza Chair', type: 'chair', base: { x: 78, d: 172 }, top: { x: 262, d: 664 }, towers: 9, clearance: 7 },
 ];
+
+// Pisten-Segmente vorbereiten (schnelle Abstandsabfrage)
+const SEGS = [];
+for (const p of PISTES) {
+  for (let i = 0; i < p.pts.length - 1; i++) {
+    const [ax, ad] = p.pts[i];
+    const [bx, bd] = p.pts[i + 1];
+    const dx = bx - ax, dd = bd - ad;
+    const len2 = dx * dx + dd * dd;
+    SEGS.push({ ax, ad, dx, dd, len2, half: p.width / 2,
+      x0: Math.min(ax, bx) - p.width, x1: Math.max(ax, bx) + p.width,
+      d0: Math.min(ad, bd) - p.width, d1: Math.max(ad, bd) + p.width });
+  }
+}
+
+/**
+ * Lage zur nächsten Piste: { dist: Abstand vom Rand (negativ = auf der Piste),
+ * u: seitliche Lage zur Mittellinie (m, mit Vorzeichen) }. Ohne Piste in der
+ * Nähe: dist = Infinity.
+ */
+export function pisteInfo(x, d, out = { dist: Infinity, u: 0 }) {
+  out.dist = Infinity; out.u = 0;
+  for (let i = 0; i < SEGS.length; i++) {
+    const g = SEGS[i];
+    if (x < g.x0 - 40 || x > g.x1 + 40 || d < g.d0 - 40 || d > g.d1 + 40) continue;
+    let t = ((x - g.ax) * g.dx + (d - g.ad) * g.dd) / g.len2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = g.ax + g.dx * t, pd = g.ad + g.dd * t;
+    const ex = x - px, ed = d - pd;
+    const dist = Math.hypot(ex, ed) - g.half;
+    if (dist < out.dist) {
+      out.dist = dist;
+      // Vorzeichen: links/rechts der Fahrtrichtung
+      out.u = Math.sign(ex * g.dd - ed * g.dx || 1) * Math.hypot(ex, ed);
+    }
+  }
+  return out;
+}
+
+/** Abstand zur nächsten Liftachse (m), für freie Schneisen im Wald */
+export function liftDist(x, d) {
+  let best = Infinity;
+  for (const l of LIFTS) {
+    const ax = l.base.x, ad = l.base.d, dx = l.top.x - ax, dd = l.top.d - ad;
+    let t = ((x - ax) * dx + (d - ad) * dd) / (dx * dx + dd * dd);
+    t = t < -0.03 ? -0.03 : t > 1.03 ? 1.03 : t;
+    best = Math.min(best, Math.hypot(x - ax - dx * t, d - ad - dd * t));
+  }
+  return best;
+}
+
+/** Abstand zur Kessel-Mitte und wie weit «vorne» (offen) der Punkt liegt */
+export function villageRadius(x, d) { return Math.hypot(x - VILLAGE.x, d - VILLAGE.d); }
 
 /** Gelände-Ausschnitt, der gezeichnet wird (Welt: x, z = -d) */
 export const AREA = {
@@ -116,18 +194,30 @@ export const AREA = {
   farTo: 4200,
 };
 
+const _pi = { dist: Infinity, u: 0 };
 /** Höhe des Berges an Weltkoordinaten (x, d). d = -z. */
 export function mountainHeight(x, d) {
   const s = d;                     // d wächst bergwärts (z = -d), wie im übrigen Spiel
-  const h0 = profile(s);
-  // Im Dorf bleibt alles flach (keine Wellen unter den Häusern): von der
-  // Talsohle hinter dem Dorf bis zum Beginn der Hänge
-  const wild = Math.max(smooth(200, 320, s), smooth(-60, -200, s));
-  if (wild <= 0.001) return h0;
+  // Grundprofil; hinter dem Kessel bleibt der Talboden flach (der Rand kommt vom Kessel)
+  const h0 = s < 0 ? Math.max(profile(s), -6 * smooth(-300, -900, s) - 120 * smooth(-900, -3600, s)) : profile(s);
+  // Kessel: flacher Boden, ringsum Wände, nach vorne offen
+  const vr = Math.hypot(x - VILLAGE.x, s - VILLAGE.d);
+  const cosA = vr > 1 ? (s - VILLAGE.d) / vr : 0;
+  const openK = smooth(VILLAGE.open[0], VILLAGE.open[1], cosA);
+  const rimT = smooth(VILLAGE.floor, VILLAGE.rim, vr);
+  const rimShape = rimT * rimT * (1.6 - 0.6 * rimT);
+  const rim = (1 - openK) * VILLAGE.rimH * rimShape * (0.82 + 0.18 * Math.sin(Math.atan2(x, s - VILLAGE.d) * 5 + 0.7))
+    + (1 - openK) * 40 * smooth(VILLAGE.rim, VILLAGE.rim + 500, vr);
+  // auf dem Kesselboden flach (keine Wellen unter den Häusern), vorne erst ab dem Bergfuss
+  const wild = Math.max(smooth(VILLAGE.floor, VILLAGE.floor + 90, vr) * (1 - openK), smooth(200, 320, s));
+  if (wild <= 0.001) return h0 + rim;
   const ax = Math.abs(x);
+  // Piste in der Nähe? Dort ist der Schnee gewalzt (kleine Formen weg)
+  const pi = pisteInfo(x, s, _pi);
+  const groom = pi.dist === Infinity ? 0 : 1 - smooth(-6, 22, pi.dist);
 
   // Talwände links/rechts, weiter draussen die umliegenden Bergketten
-  const wall = Math.pow(Math.max(0, (ax - 420) / 600), 1.55) * 150;
+  const wall = Math.pow(Math.max(0, (ax - 470) / 600), 1.55) * 150 * smooth(150, 320, s);
   // Bergketten ringsum: mehrere Wellenlängen, damit die Kulisse Zacken hat
   const range = smooth(960, 2300, ax) * (330
     + 130 * Math.sin(s * 0.0016 + 0.6)
@@ -153,7 +243,11 @@ export function mountainHeight(x, d) {
 
   // Gipfelregion: gröbere Grate und Zacken (die Silhouette soll nicht rund sein)
   const upper = smooth(1000, 1500, s);
-  const spikes = upper * (58 * Math.sin(x * 0.0083 + s * 0.0021 + 1.2) + 34 * Math.sin(x * 0.0171 - s * 0.0035));
+  // Grate in der Falllinie (scharf oben, Rinnen dazwischen) und Zacken an der Silhouette
+  const ridgeA = 1 - Math.abs(Math.sin(x * 0.0072 + s * 0.0011 + 0.4));
+  const ridgeB = 1 - Math.abs(Math.sin(x * 0.0157 - s * 0.0019 + 2.2));
+  const spikes = upper * (95 * ridgeA * ridgeA + 42 * ridgeB * ridgeB - 60
+    + 40 * Math.sin(x * 0.0083 + s * 0.0021 + 1.2) + 24 * Math.sin(x * 0.0171 - s * 0.0035));
 
   // Kuppen/Mulden (nur wo sie liegen, sonst billig)
   let shapes = 0;
@@ -165,7 +259,8 @@ export function mountainHeight(x, d) {
     if (q2 < 2.6) shapes += k.h * Math.exp(-q2 * 1.55);
   }
 
-  return h0 + (wall + range + back + below + big + med + fine + gully + spikes + shapes) * wild;
+  const rough = (med + fine + gully) * (1 - groom) + spikes * (1 - groom * 0.7) + shapes * (1 - groom * 0.5) + big * (1 - groom * 0.35);
+  return h0 + rim + (wall + range + back + below + rough) * wild;
 }
 
 /**

@@ -333,7 +333,7 @@ function stretchJibs() {
 export function setLine(def) {
   Object.assign(LINE, {
     id: def.id, name: def.name, alt: def.alt, mood: def.mood,
-    start: 0, finish: def.finish, end: def.end,
+    start: def.area ? def.start || 0 : 0, finish: def.finish, end: def.end,   // offener Berg: eigener Startpunkt (Kessel)
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,

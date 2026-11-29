@@ -326,11 +326,24 @@ im Skidorf.
 
 **Entscheide (mit dem Besitzer abgestimmt bzw. festgelegt):**
 - Koordinaten bleiben: `d = -pos.z`, der Berg wächst mit steigendem `d`, Gipfel bei
-  `d ≈ 1860`, Dorf bei `d ∈ [-60, 210]`, Start bei `d = 60` (heading 0 = bergwärts).
-- Die Höhe ist ein **analytisches Feld** (`mountainHeight(x, d)` in `js/world/mountain.js`);
-  Physik (`heightAt`) und Zeichnen fragen dieselbe Funktion. Kacheln sind nur zum Zeichnen da.
-- Gelände zeichnen wandert in die Map: `terrain().build({ mats })`; `park.js` bleibt generisch.
-  Dorf und Wald entstehen in `terrain().decor(ctx)`; Dorf-Kollision über `openberg.collide`.
+  `d ≈ 1880` (~1125 m). Start bei `d = 100` vor der Lodge (heading 0 = bergwärts);
+  `park.js` übernimmt `def.start` nur für `area`-Maps.
+- **Skidorf im Kessel (Plan des Besitzers):** `VILLAGE` in `mountain.js` (Mitte `d = 40`,
+  flacher Boden bis r 150, Rand bis r 360, hinten ~78 m hoch), nach vorne (bergwärts) offen.
+  In der Mitte die **runde Lodge** (r 15, Terrasse rundum, Kegeldach, Türmchen), runder Platz,
+  Ringstrasse (r 70) mit Laternen + Lichterketten, zwei Ringe Chalets (r ~100 / ~143), die zur
+  Mitte schauen (Giebel, Balkone, warme Fenster). Kollision: gedrehte Kästen + Kreis.
+- **Berg = Mix aus Alpen und Voralpen (Wunsch des Besitzers):** unten sanft mit Wald,
+  oben steiler mit Graten (`ridgeA/ridgeB` in `mountainHeight`) und Fels (Vertexfarbe,
+  oben schon ab flacheren Hängen).
+- **Pisten sind Daten** (`PISTES` in `mountain.js`: Mittellinie + Breite + Farbe):
+  `pisteInfo(x, d)` gibt Abstand zum Rand und Seitenlage. Auf der Piste ist das Gelände
+  gewalzt (kleine Formen weg), Rillen im Schnee-Shader (`pisteMask`/`pisteU`), Wald rahmt
+  die Pisten ein, Markierungsstangen in `js/world/pistes.js`.
+- **Lifte:** `liftline.js` rechnet die Seilführung über Stützpunkte (`makePath`): Stützen
+  ≥ 8.5 m, nur höher, wo das Gelände sonst zu nah kommt; Seil hängt dazwischen durch.
+  (Vorher: Seil als gerade Linie Tal→Berg = 40-m-Masten, und vertauschte Koordinaten = Fächer.)
+- Wald: `heightAt(x, d)` – **nicht** `-d` (war ein Fehler, Bäume standen falsch).
 - Höhenfeld mit Fritsch-Carlson-Profil (keine Überschwinger), Rinnen/Kuppen (`KNOLLS`),
   flacher Dorf-Teller unten, Gipfelplateau oben.
 - LOD: Kacheln 240 m, 3 Stufen (4/8/16 m Maschenweite) je nach Entfernung, Ferne ab 4200 m
@@ -344,15 +357,17 @@ im Skidorf.
   sie erst in Etappe 4 – die Lage der Lifte wird vorher mit dem Besitzer festgelegt.
 
 **Dateien:**
-- `js/world/mountain.js` – Höhenfeld, Bergprofil, `AREAS`, `LIFTS`, `AREA`, `slopeAt`
+- `js/world/mountain.js` – Höhenfeld, Bergprofil, Kessel `VILLAGE`, `PISTES`/`pisteInfo`, `AREAS`, `LIFTS`/`liftDist`, `AREA`, `slopeAt`
 - `js/world/terrainfield.js` – Kacheln + LOD, Ferne-Streifen, Vertexfarben (Pisten/Steine)
-- `js/world/skivillage.js` – 18 Häuser, Lodge, Laternen, Lichterketten, Leute, Tanne, Schild, `villageCollide`, `setNight`
+- `js/world/skivillage.js` – Kessel-Dorf: runde Lodge, Platz, Ringstrasse, Chalets, Laternen, Lichterketten, Leute, Tanne, Schild, `villageCollide`, `setNight`
+- `js/world/pistes.js` – Pistenmarkierungen
+- `js/world/liftline.js` – Lifte (Stationen, Stützen, Seile, Sessel, Fahr-Schnittstelle)
 - `js/world/forest.js` – Wald als Instanzen in Abschnitten (Modellbäume + billige Kegel)
 - `js/daylight.js` – Spieluhr und Stimmungen
-- `js/maps/openberg.js` – Map-Definition (`area`, `start: 60`, `finish: 1e9`, `bounds`)
+- `js/maps/openberg.js` – Map-Definition (`area`, `start: 100`, `finish: 1e9`, `bounds`)
 
 **Wichtig beim Weiterbauen:**
-- `heightAt(x, d)` will `d`; Dorf/Wald rechnen mit Welt-`z` → immer `-z` übergeben
+- `heightAt(x, d)` will `d`; wer mit Welt-`z` rechnet, übergibt `-z`
   (`H = (x, z) => height(x, -z)`). Genau hier lag ein Spiegelungsfehler (Berg hinter dem Dorf).
 - `mats.snow` braucht die Attribute `pisteMask`, `pisteU`, `color`, `normal`, `uv`.
 - Lampen-Lichtpflocken (`lampSpots`) sind **`THREE.Vector3`** – nackte Zahlen machen die
@@ -364,11 +379,11 @@ im Skidorf.
   `addInitScript` verschieben (24-Minuten-Tag).
 
 **Offene Fragen an den Besitzer (nicht selbst entscheiden):**
-1. Was liegt zwischen den ersten Liften: Piste, Park (Kicker/Rails), Freeride, Wald?
-2. Wird Aurora Hills ein Gebiet auf dem Berg oder bleibt sie eine eigene Map?
+1. Was liegt zwischen den ersten Liften: Park (Kicker/Rails)? (Pisten sind gebaut)
+2. ~~Aurora Hills~~ – gelöscht (Entscheid des Besitzers).
 3. Wie sollen Rangliste, Bestwerte, Replays und Ghost im offenen Berg funktionieren
    (pro Abfahrt, pro Park, Aufgaben)?
-4. Wo genau starten die ersten 2–3 Lifte und wo enden sie (Mittelstation)?
+4. ~~Lage der Lifte~~ – zwei Sessellifte von der Kessel-Öffnung zur Mittelstation (d ≈ 665).
 
 ### Clips statt Replays (Entscheid des Besitzers, Nov 2026)
 

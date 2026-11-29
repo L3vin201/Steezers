@@ -16,6 +16,7 @@ import { buildMountainLifts } from '../world/liftline.js';
 import { buildAreaTerrain } from '../world/terrainfield.js';
 import { buildSkiVillage, villageCollide } from '../world/skivillage.js';
 import { buildForest } from '../world/forest.js';
+import { buildPisteMarkers } from '../world/pistes.js';
 
 export const openberg = {
   id: 'openberg',
@@ -37,7 +38,7 @@ export const openberg = {
   lift: -1,
   finish: 1e9,           // kein Ziel
   end: 1e9,
-  start: 60,             // im Dorf, Blick bergwärts
+  start: 100,            // vor der Lodge im Kessel, Blick bergwärts zu den Liften
   bareFinish: true,
   bounds: { x0: AREA.x0 + 4, x1: AREA.x1 - 4, z0: AREA.z0 + 4, z1: AREA.z1 - 4 },
   collide: villageCollide,
@@ -55,6 +56,7 @@ export const openberg = {
       const village = buildSkiVillage(ctx);
       g.add(village);
       g.add(buildForest(ctx));
+      g.add(buildPisteMarkers(ctx));   // Pistenstangen (blau/rot)
       // Zwei Lifte vom Dorf zur Mittelstation (Stationen, Stützen, Seile, Sessel)
       const lifts = buildMountainLifts(ctx, LIFTS);
       g.add(lifts);
