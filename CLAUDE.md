@@ -260,6 +260,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.62 (Grenze in `_blendPose`,
   ausser Pop laden), Arme sacken kaum nach, Oberkörper geht etwas ein, Ski gehen auseinander (`stance`).
   Pop laden: Arme nur leicht vor, Ski bleiben zusammen; nur mit A/D (Eindrehen) gehen die Ski leicht auseinander (`stance` +0.06, beim Pop `_popSpread` 0.4), Arme nur angedeutet (45 %).
+  Pop loslassen (Wunsch des Besitzers): explosiv strecken (`_popExt`: Hocke bis −0.05, in der Luft kurz schnellere
+  Haltungs-Feder `popRate` bis 34, Abklingen 4.2/s), Arme gehen etwas vom Körper weg zur Seite (`lsz` ±0.58), bleiben
+  aber unten (`lsx` 0.24). Test-Fahrer-Szene `popjump`.
   Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
 - **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
   dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von

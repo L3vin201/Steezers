@@ -150,6 +150,13 @@ const SCENES = {
     seq: [[0.1, C()], [1.4, C({ grab: process.env.GRAB || 'mute' })], [1.5, C()]],
     shots: (process.env.SHOTS || '1.1').split(',').flatMap((t) => (process.env.CAMS || 'f34,side,front,back').split(',').map((c) => [+t, c])),
   },
+  // Pop auf flachem Stück: laden, loslassen – Strecken und Arme (Bilder kurz nach dem Absprung)
+  popjump: {
+    line: 'sunsethills',
+    start: { d: 10, speed: 6, lane: 0 },
+    seq: [[1.0, C()], [0.7, C({ jump: true })], [1.5, C()]],
+    shots: [[1.65, 'side'], [1.78, 'side'], [1.88, 'side'], [2.0, 'side'], [1.88, 'back'], [2.0, 'front']],
+  },
   ridertuck: {
     line: 'sunsethills',
     start: { d: 60, speed: 16, lane: 0 },
