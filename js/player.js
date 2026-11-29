@@ -945,6 +945,9 @@ const RIDER_MODELS = {
     torsoK: 0.92,     // Oberkörper etwas kürzer (Wunsch des Besitzers)
     armK: 0.92,       // Arme etwas kürzer
     fitGeo: { arm: [0.222, 1.225, 0.43, 0.62], leg: [0.074, 0.684, 0.117, 0.124], hem: 0.72 },   // Baggy-Schnitt (fitGeoShader)
+    // Schultern rund statt eckig (Wunsch des Besitzers, von hinten): fallen vom Kragen schräg ab,
+    // Ecke abgerundet (shoulderShader). Masse aus dem Modell: Kragen x 0.145, Schulterkante x ~0.25 auf y 1.345
+    shoulder: { neckX: 0.14, edgeX: 0.275, top: 1.345, drop: 0.045, round: 0.016 },
     // Beine gerade nach unten wie im Modell (Bild des Besitzers), kein A-Stand
     // (Abspreizen liess die Knie nach innen wirken); Füsse etwas auseinander
     wristY: 0.805,    // Fäustling/Ärmel: gerade Grenze im Shader (Ruhelage)
@@ -1603,6 +1606,7 @@ function recolorMaterial(mat, mask) {
         // Falten über dem Schuh), Jacke puffiger und lockerer
         // noFit (z. B. Snowbound): Modell hat den weiten Schnitt schon selbst – keine Verformung
         ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.fitGeo ? fitGeoShader(riderModel.userData.cfg.fitGeo) : ''}
+        ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shoulder ? shoulderShader(riderModel.userData.cfg.shoulder) : ''}
         if (${riderModel && riderModel.userData.cfg && (riderModel.userData.cfg.noFit || riderModel.userData.cfg.fitGeo) ? 'false' : 'true'} && (slotPat.x > 7.5 || slotPat.y > 7.5 || slotFit.x > 0.5 || slotFit.y > 0.5)) {
           int vsid = int(texture2D(slotMask, vMapUv).r * 255.0 + 0.5);
           // Schuhe, Handschuhe, Kopf bleiben wie sie sind
@@ -2994,6 +2998,30 @@ function headZonesShader(h) {
               else sid = 2;                                               // Kragen
             } else sid = 2;                                               // Kragen bis zum Kinn
           }`;
+}
+
+/**
+ * Schultern rund (Wunsch des Besitzers: von hinten waren sie eckig – waagrecht vom
+ * Kragen nach aussen, dann ein harter Knick in den Arm). Nur aus der Lage in der
+ * Ruhestellung (nie aus der Normale – Nähte bleiben zu): je weiter aussen, desto
+ * tiefer (vom Hals schräg abfallend, aussen runder), die äusserste Ecke etwas nach
+ * innen. Gilt für Jacke und Kragen (gleiche Verschiebung → keine Lücke dazwischen).
+ */
+function shoulderShader(c) {
+  const f = (v) => v.toFixed(4);
+  return `
+        {
+          int shid = int(slotId + 0.5);
+          if (shid == 1 || shid == 2) {
+            vec3 sp = position;
+            float sax = abs(sp.x);
+            float sOut = smoothstep(${f(c.neckX)}, ${f(c.edgeX)}, sax);
+            float sUp = smoothstep(${f(c.top - 0.13)}, ${f(c.top - 0.01)}, sp.y);
+            transformed.y -= ${f(c.drop)} * sOut * sOut * sUp;
+            float sCorner = smoothstep(${f(c.edgeX - 0.06)}, ${f(c.edgeX + 0.01)}, sax) * smoothstep(${f(c.top - 0.09)}, ${f(c.top - 0.02)}, sp.y);
+            transformed.x -= sign(sp.x) * ${f(c.round)} * sCorner;
+          }
+        }`;
 }
 
 function fitGeoShader(g) {
