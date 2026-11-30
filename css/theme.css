@@ -3349,7 +3349,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
   top: 12px;
   left: 28px;
   padding-left: 18px;
-  background: url('../assets/logo/mark-white.png') left center / 13px auto no-repeat;
+  background: url('../assets/logo/mark-white.png?v=20261130-skate') left center / 13px auto no-repeat;
   font: 600 9px/14px var(--f-mono);
   letter-spacing: .18em;
   text-transform: uppercase;
