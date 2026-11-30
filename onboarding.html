@@ -24,7 +24,7 @@
   <meta name="twitter:title" content="Steezers – skateboarding in your browser">
   <meta name="twitter:description" content="Kickers, rails, grabs and party mode with friends. Free, no download.">
   <meta name="twitter:image" content="https://steezers.app/assets/og.jpg?v=20261130-skate">
-  <meta name="theme-color" content="#0d1220">
+  <meta name="theme-color" content="#ffffff">
   <!-- Google: was das ist (Spiel im Browser, gratis) -->
   <script type="application/ld+json">
   {
@@ -47,33 +47,21 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261130-skate">
   <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png?v=20261130-skate">
 
-  <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
-  <!-- Schriften: Permanent Marker und Inter (UI), Anton und IBM Plex Mono (Park-Grafiken) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
-
-  <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
-       alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130y">
-  <link rel="stylesheet" href="css/hud.css?v=20261130y">
-  <link rel="stylesheet" href="css/theme.css?v=20261130y">
-  <link rel="stylesheet" href="css/modern.css?v=20261130y">
-  <link rel="stylesheet" href="css/ui.css?v=20261130y">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130y">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/onboarding.css?v=1">
 
   <script type="importmap">
     {"imports":{"@supabase/supabase-js":"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm"}}
   </script>
 </head>
-<body class="gate-on">
+<body>
   <!-- Entwicklungsstatus und Login für Early Access -->
-  <div class="gate" id="gate">
-    <img class="gate__mark" src="assets/logo/logo-1024.png?v=20261130-skate" alt="" aria-hidden="true">
+  <main class="gate">
     <div class="gate__in">
-      <div class="gate__logo"><img src="assets/logo/mark-white.png?v=20261130-skate" alt="">Steezers</div>
+      <img class="gate__logo" src="assets/logo/mark-white.png?v=20261130-skate" width="200" height="205" alt="">
       <h1 class="gate__title">Steezers is in development</h1>
-      <p class="gate__text">We're working on new parks and improving the game. Create an account or sign in to play during early access.</p>
       <button class="gate__play" type="button" id="gate-play" aria-haspopup="dialog">Play with Early Access Account</button>
     </div>
     <dialog class="gate-account" id="gate-account" aria-labelledby="gate-account-title">
@@ -90,7 +78,7 @@
         <button id="gate-account-mode" type="button">Create an account</button>
       </form>
     </dialog>
-  </div>
+  </main>
 
   <script type="module" src="/js/onboarding.js?v=20261208am"></script>
 </body>
