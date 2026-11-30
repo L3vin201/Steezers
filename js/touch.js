@@ -88,7 +88,7 @@ function down(e) {
   t.classList.add('is-down');
   if (t.dataset.tap) touch.edges.add(t.dataset.tap);
   if (t.dataset.grab) touch.edges.add(t.dataset.grab);
-  if (t.dataset.hold === 'jump') touch.edges.add('skip');   // Pop überspringt auch die Liftfahrt
+  if (t.dataset.hold === 'jump') { touch.edges.add('jump'); touch.edges.add('skip'); }   // Pop überspringt auch die Liftfahrt
   refresh();
 }
 

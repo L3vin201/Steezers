@@ -27,9 +27,9 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 const SCENES = {
   // Skate-Spiel: Concrete Plaza – oben anschieben, über die Plaza rollen
   skatepush: {
-    start: { d: 14, speed: 1, lane: 0 },
+    start: { d: 14, speed: 1, lane: 0, switch: process.env.SWITCH === '1' },
     seq: [[6, C({ pitch: 1 })], [6, C()]],
-    shots: [[0.6, 'side'], [0.6, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
+    shots: [[0.32, 'side'], [0.32, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
   },
   // Skate: Flip-Trick nach dem Ollie (FLIP=mute|japan|safety|tail|cross)
   skateflip: {
@@ -39,14 +39,14 @@ const SCENES = {
   },
   // Skate: Ollie auf die Flat Rail (d 90, x 6)
   skaterail: {
-    start: { d: 79, speed: 8, lane: 6 },
-    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.5, C()]],
-    shots: [[2.1, 'side'], [2.1, 'f34'], [2.4, 'chase']],
+    start: { d: 83.93, speed: 5.5, lane: 6 },
+    seq: [[0.5, C({ jump: true })], [3.5, C()]],
+    shots: [[1.6, 'side'], [1.6, 'f34'], [2.4, 'chase']],
   },
   // Skate: auf die Ledge (d 55, x −7) ollien und grinden
   skateledge: {
-    start: { d: 44, speed: 8, lane: -7 },
-    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.2, C()]],
+    start: { d: 51.57, speed: 5.5, lane: -7.28 },
+    seq: [[0.5, C({ jump: true })], [2.8, C()]],
     shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
   },
   // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
