@@ -24,7 +24,7 @@ export const BINDINGS = [
   { group: 'Grabs', action: 'Hold Shift or LB + a trick button in the air (Indy, Melon, Method, Tail Grab, Stalefish)', keys: ['Shift', '+', 'Q / E / F / C / V'], pad: ['LB', '+', 'X / B / Y / RB / LT'] },
   { group: 'Rails & Ledges', action: 'Ollie onto the rail or ledge edge, straight for a grind or sideways for a slide', keys: ['—'], pad: ['—'] },
   { group: 'Rails & Ledges', action: 'Lean sideways to drop off', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Rails & Ledges', action: 'Ollie off (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Rails & Ledges', action: 'Ollie off at the end', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
