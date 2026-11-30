@@ -240,6 +240,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   `onboarding.html`, `l3vin201/index.html` zeigt auf `/js/vendor/three-0.160.0/…`. Grund: jsDelivr
   lieferte Three.js ohne CORS-Header → Browser blockt, Spiel hängt im Ladebildschirm. Neues
   `three/addons/…`-Modul nutzen = Datei (und ihre relativen Importe) aus npm three@0.160.0 dazukopieren.
+  **Ausweich-Laden** (`index.html`, Inline-Skript vor dem Spiel): testet per HEAD (CORS) nacheinander eigener
+  Server → jsDelivr → unpkg, setzt dann die Importmap und lädt erst danach `js/main.js` (kein statisches
+  `<script type=module>` mehr; `?v=` steht im Inline-Skript). Beim Besitzer scheiterte erst jsDelivr (CORS),
+  dann der eigene Server (Vercel-Firewall «challenge», `x-vercel-mitigated`) – so reicht eine Quelle.
 - **Hotfixes:** keinen eigenen Zweig pro Hotfix anlegen (Wunsch des Besitzers) – den
   Arbeitszweig auf `origin/main` bringen und von dort den PR auf `main` machen.
 - **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
