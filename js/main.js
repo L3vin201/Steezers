@@ -19,7 +19,7 @@ import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar } from './avatar.js';
-import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
+import { loadRiderModel } from './player.js';
 import { loadSkateModel } from './snowboard.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
@@ -39,7 +39,6 @@ import { ghost } from './ghost.js';
 import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
-import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
 import { GATE } from './gate.js';
 import { levelInfo, fmtXp } from './xp.js';
@@ -432,8 +431,7 @@ async function boot() {
       publishRide(true);
     },
     onRestart: () => {
-      // nach dem Ziel ("Ride again"): mit dem Lift hoch, sonst neu am Start
-      if (game.phase === 'base') game.takeLift();
+      if (!LINE.skate && game.phase === 'base') game.takeLift();
       else game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
@@ -521,7 +519,7 @@ async function boot() {
     scene.fog.near = mood.fog.near;
     scene.fog.far = mood.fog.far;
     renderer.toneMappingExposure = mood.exposure;
-    try { snow.setMood(mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
+    try { snow.setMood(LINE.skate ? { ...mood, noSnow: true } : mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
     // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
     document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -545,27 +543,20 @@ async function boot() {
   setLine(shownDef);
   // Rail-Modell (Stützen, Endkappen) vor dem Park laden; ohne Modell: gebaute Ständer
   await loadRailModel().catch((err) => console.warn('Rail model not loaded, using fallback', err));
-  // Mit Menü-Dorf ist der Park im Menü nicht zu sehen: erst beim Drop in bauen
+  // Das Menü zeigt ein Wallpaper. Der Park wird erst beim Drop-in gebaut.
   const deferPark = !new URLSearchParams(location.search).has('cam');
   const park = buildPark(scene, quality(), { defer: deferPark });
   const snow = new Snow(scene, QUALITY.high.snow * 2);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
-  // Startseite: Skidorf statt Kamerafahrt durch den Park (?cam=… zeigt weiter den Park)
-  const menuVillage = new URLSearchParams(location.search).has('cam') ? null : new MenuVillage(scene);
-  if (menuVillage) menuVillage.setMood(LINE.mood);
-  // Hintergrundbild der Menüs (assets/bg/…/home.jpg); ohne Bild bleibt das 3D-Dorf
   setMenuBg();
   showMenuBg(mode === 'menu');
-  bootStep(62, 'Waxing skis');
+  bootStep(62, 'Loading gear');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
-  // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
   await Promise.all([
     loadRiderModel().catch((err) => console.warn('Rider model not loaded, using fallback', err)),
-    loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
     loadSkateModel().catch((err) => console.warn('Skateboard model not loaded, using fallback', err)),
-    loadPoleModel().catch((err) => console.warn('Pole model not loaded, using fallback', err)),
   ]);
   bootStep(88, 'Fitting your rider');
   game = new Game({
@@ -753,12 +744,8 @@ async function boot() {
     for (const r of [avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
-    if (menuVillage) menuVillage.setMood(def.mood);
     if (def === shownDef && park.root) return;
-    // Im Menü steht das Dorf vor dem Park: den Park erst beim Losfahren bauen
-    // (hinter dem Ladebildschirm). Vorher wurde er bei jedem Seitenwechsel
-    // gebaut und vorgewärmt – das liess schwache Laptops sekundenlang hängen.
-    if (menuVillage && mode === 'menu' && !now) return;
+    if (deferPark && mode === 'menu' && !now) return;
     shownDef = def;
     park.load(def);
     menuCam.rebuild(park);
@@ -1092,8 +1079,7 @@ async function boot() {
       focus = game.replay.active ? game.replay.focus : game.focus;
       fade = game.replay.active ? 0 : game.fade;
     } else {
-      if (menuVillage) menuVillage.update(dt, camera);
-      else menuCam.update(dt, camera, elapsed);
+      if (!deferPark) menuCam.update(dt, camera, elapsed);
       if (menu.current === 'main' && !menu.inGame) {
         // in einer Crew: alle Fahrer der Crew statt nur dem eigenen
         if (crewHome.on) crewHome.render(dt);
@@ -1119,19 +1105,14 @@ async function boot() {
       if (shopAvatar && shopTry && menu.current === 'shop') shopAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
-      focus = menuVillage ? menuVillage.focus : menuCam.focus;
-      fade = menuVillage ? 0 : menuCam.fade;
+      focus = menuCam.focus;
+      fade = deferPark ? 0 : menuCam.fade;
     }
     perfHud.logicDone();
     // Klasse am body: wird gefahren (z. B. Uhren im Home ruhen dann, home-cards.js)
     if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
-    if (menuVillage) {
-      const inMenu = mode === 'menu';
-      menuVillage.setActive(inMenu);
-      if (park.root) park.root.visible = !inMenu;
-    }
     // Menü mit Hintergrundbild: 3D-Szene ist verdeckt → nichts berechnen
     const hidden3d = mode === 'menu' && menuBgCovers();
     canvas.style.visibility = hidden3d ? 'hidden' : '';
@@ -1201,12 +1182,8 @@ async function boot() {
   // Shader vorab übersetzen und ein paar Bilder rendern, solange der
   // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
   // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
-  // Ohne Menü-Dorf ist der Park im Menü zu sehen: dann schon jetzt vorwärmen.
-  // Mit Dorf erst beim Drop in (hinter dem Ladebildschirm) – die Seite ist so
-  // auf schwachen Geräten deutlich schneller im Menü.
-  if (!menuVillage) warmPark();
-  if (menuVillage) menuVillage.update(0, camera);
-  else menuCam.update(0, camera, 0);
+  if (!deferPark) warmPark();
+  menuCam.update(0, camera, 0);
   if (renderer.compile) renderer.compile(scene, camera);
   renderer.render(scene, camera);
   requestAnimationFrame((t) => {

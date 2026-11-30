@@ -951,14 +951,6 @@ export class Menu {
     const line = lineById(lineId);
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
     this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`;
-    // Zwei Aufnahmen aus Concrete Plaza wechseln sich bei jedem Start ab.
-    if (line.skate && !line.custom) {
-      const next = this._loaderArt === 'air' ? 'street' : 'air';
-      this._loaderArt = next;
-      this.loaderEl.dataset.art = next;
-    } else {
-      delete this.loaderEl.dataset.art;
-    }
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;

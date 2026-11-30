@@ -21,7 +21,7 @@ const smooth = (a, b, x) => {
 // --------------------------------------------------------------------------
 // Beton: grau, matt, Fugen alle 4 m (aus der Weltlage, keine Textur nötig)
 // --------------------------------------------------------------------------
-function concreteMaterial(bump) {
+export function concreteMaterial(bump) {
   const mat = new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.88, metalness: 0, bumpMap: bump, bumpScale: 0.25 });
   mat.customProgramCacheKey = () => 'skate-concrete';
   mat.onBeforeCompile = (sh) => {
