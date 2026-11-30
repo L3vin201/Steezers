@@ -177,7 +177,10 @@ export class Hud {
       // Butter live: Ende + bisher gedrehte Grad
       const B = player.butter;
       const deg = Math.floor(Math.abs(B.yaw) / Math.PI + 0.2) * 180;
-      live = `${SKATE ? (B.end > 0 ? 'Nose Manual' : 'Manual') : B.end > 0 ? 'Nose Butter' : 'Tail Butter'}${deg ? ` ${deg}` : ''}`;
+      const name = SKATE
+        ? (B.pivot ? (B.end > 0 ? 'Nose Pivot' : 'Tail Pivot') : (B.end > 0 ? 'Nose Manual' : 'Manual'))
+        : (B.end > 0 ? 'Nose Butter' : 'Tail Butter');
+      live = SKATE || !deg ? name : `${name} ${deg}`;
     }
     // Rail: aktueller Rail-Trick live (Boardslide, 270 On …)
     if (onRail && player.railLabel) live = player.railLabel;

@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFoot, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFeet, skateContactZ, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -3352,7 +3352,8 @@ export class Player {
     this.poling = false;
     this.poleT = 0;
     this.rig.skatePush = null;
-    this.rig.pushFootSet = false;
+    this.rig.skatePushBlend = 0;
+    this.rig.pushBoardY = null;
     this.crashT = 0;
     this.finished = false;
     this.maxD = d;
@@ -3670,7 +3671,8 @@ export class Player {
     if (c.steer === 0 && Math.abs(this._steerS) < 0.003) this._steerS = 0;
     // Butter (Shift/LB): Ski drehen auf Spitze oder Ende über den Schnee,
     // Fahrtrichtung bleibt – dafür kein Carven (A/D dreht den Butter)
-    this._updateButter(dt, c, speed);
+    if (LINE.skate) this._updateSkateManual(dt, c, speed);
+    else this._updateButter(dt, c, speed);
     const steer = this.butter ? 0 : this._steerS;
     const carveRate = speed / T.carveRadius;
     const pivot = T.pivotRate * Math.max(0, 1 - speed / 7);
@@ -3733,7 +3735,10 @@ export class Player {
     const thrust = LINE.skate ? T.skatePush : T.poleThrust;
     // Switch (rückwärts) gibt es keinen Stockschub – das sah falsch aus (Wunsch
     // des Besitzers). W schiebt dann nur sanft an, ohne Stock-Animation.
-    if (this.switch && !LINE.skate) {
+    if (LINE.skate && (this.butter || c.jump)) {
+      this.poling = false;
+      this.poleT = 0;
+    } else if (this.switch && !LINE.skate) {
       this.poling = false;
       this.poleT = 0;
       if (wantsGo && vf < pushMax) vf += thrust * 0.35 * dt;
@@ -3760,7 +3765,8 @@ export class Player {
       // Butter bremst: etwas über das belastete Ende, quer stehend deutlich mehr
       const B = this.butter;
       const side = Math.abs(Math.sin(B.yaw));
-      vf -= Math.sign(vf) * Math.min(Math.abs(vf), (T.butterDrag * B.press + T.butterSide * side) * dt);
+      const drag = LINE.skate ? 0.22 * B.press + 3.8 * side : T.butterDrag * B.press + T.butterSide * side;
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), drag * dt);
       this.skid = Math.max(this.skid, side * 0.75 * B.press);   // Schneespray und Rutschgeräusch
     }
     // --- Widerstände: Schneereibung + Luft (immer gegen die Bewegung)
@@ -3930,10 +3936,46 @@ export class Player {
     B.max = Math.max(B.max, Math.abs(B.yaw));
   }
 
+  _updateSkateManual(dt, c, speed) {
+    const end = c.slide && !c.jump && speed > TUNING.butterMin && Math.abs(c.pitch) > 0.3 ? Math.sign(c.pitch) : 0;
+    if (end && !this.butter) {
+      this.butter = { end, press: 0, time: 0, yaw: 0, vel: 0, pivot: 0, pivotTime: 0, steerLatched: false };
+    }
+    const B = this.butter;
+    if (!B) return;
+    if (!B.pivot && end && end !== B.end && B.press === 0) {
+      B.end = end;
+      B.time = 0;
+    }
+    B.time += dt;
+    const loaded = end === B.end || B.pivot !== 0;
+    B.press = approach(B.press, loaded ? 1 : 0, dt * (loaded ? 7 : 8));
+    if (Math.abs(c.steer) < 0.3) B.steerLatched = false;
+    if (end === B.end && !B.pivot && !B.steerLatched && B.press > 0.5 && Math.abs(c.steer) >= 0.5) {
+      B.pivot = -Math.sign(c.steer);
+      B.pivotTime = 0;
+      B.steerLatched = true;
+    }
+    if (B.pivot) {
+      const before = this._butterOffset(B, B.yaw);
+      B.pivotTime = Math.min(1, B.pivotTime + dt / 0.38);
+      const previousYaw = B.yaw;
+      B.yaw = B.pivot * Math.PI * ease(B.pivotTime);
+      B.vel = (B.yaw - previousYaw) / dt;
+      const after = this._butterOffset(B, B.yaw);
+      this.pos.x += after.x - before.x;
+      this.pos.z += after.z - before.z;
+      if (B.pivotTime === 1) {
+        this.switch = !this.switch;
+        B.pivot = B.yaw = B.vel = 0;
+      }
+    } else if (!end && B.press === 0) this.butter = null;
+  }
+
   /** Versatz der Körpermitte bei Drehung um das belastete Ende (Butter) */
   _butterOffset(B, yaw) {
     const y0 = this.heading + (this.switch ? Math.PI : 0);
-    const r = 0.62 * B.end;
+    const r = LINE.skate ? -skateContactZ(this.rig.board, B.end) : 0.62 * B.end;
     const ex = -Math.sin(y0) * r;
     const ez = -Math.cos(y0) * r;
     const c = Math.cos(yaw);
@@ -5133,9 +5175,15 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
-    rig.skatePush = SKATE && this.state === 'ground' && this.poling
-      ? (rig.goofy !== this.switch ? 'L' : 'R') : null;
-    rig.pushFootSet = false;
+    const pushing = SKATE && this.state === 'ground' && this.poling;
+    rig.skatePushBlend = damp(rig.skatePushBlend, pushing ? 1 : 0, 8, dt);
+    if (this.state !== 'ground' || rig.skatePushBlend < 0.005) rig.skatePushBlend = 0;
+    rig.skatePush = rig.skatePushBlend > 0 ? (rig.goofy !== this.switch ? 'L' : 'R') : null;
+    rig.pushBoardY = null;
+    if (SKATE && !rig.boardHeld) {
+      const side = rig.goofy ? 1 : -1;
+      rig.body.rotation.y = side * Math.PI / 2 * (1 - rig.skatePushBlend * (this.switch ? -1 : 1));
+    }
     // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
     if (this.flipTrick && this.state === 'air') {
       const fs = rig.flipState || (rig.flipState = {});
@@ -5207,8 +5255,14 @@ export class Player {
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
     // Butter: ganzer Fahrer kippt auf Spitze (Enden hoch) bzw. Ende
     const bt = this.state === 'ground' && this.butter ? this.butter : null;
-    const butterPitch = bt ? bt.end * bt.press * TUNING.butterPitch : 0;
-    q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
+    const butterPitch = bt ? bt.end * bt.press * (LINE.skate ? 0.105 : TUNING.butterPitch) : 0;
+    if (LINE.skate && bt) {
+      const contactZ = skateContactZ(rig.board, bt.end);
+      this._tmp.set(0, -PIVOT_Y, contactZ).applyQuaternion(q);
+      q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
+      this._tmp2.set(0, -PIVOT_Y, contactZ).applyQuaternion(q);
+      rig.pivot.position.add(this._tmp).sub(this._tmp2);
+    } else q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
     // angezeigte Kurvenlage (geglättet, in der Luft gegen 0) – springt bei der Landung nie
     this._visLean = damp(this._visLean ?? 0, this.state === 'ground' ? this.lean * (this.switch ? -1 : 1) : 0, 9, dt);
     // in der Luft klingt die Kurvenlage weich aus (vorher fiel sie beim Abheben
@@ -5462,14 +5516,24 @@ export class Player {
         const k = Math.min(1, B.time * 6);
         const e = B.end;
         const pk = k * B.press;
-        // Nose: Oberkörper über die Spitzen, Knie vor; Tail: Gewicht nach hinten, tief
-        target.lean = lerp(target.lean, e > 0 ? 0.42 : 0.05, pk);
-        target.crouch = lerp(target.crouch, e > 0 ? 0.62 : 0.8, pk);
-        target.lsz = lerp(target.lsz, -0.75, k); target.rsz = lerp(target.rsz, 0.75, k);
-        target.lsx = lerp(target.lsx, 0.35, k); target.rsx = lerp(target.rsx, 0.35, k);
-        // Oberkörper führt die Drehung an
-        target.twist += THREE.MathUtils.clamp(B.vel * 0.12, -0.45, 0.45);
-        target.poleOff = -1.0;
+        if (LINE.skate) {
+          const frontSide = rig.goofy ? 1 : -1;
+          target.roll += e * frontSide * 0.25 * pk;
+          target.crouch = lerp(target.crouch, 0.26, pk);
+          target.lsz -= pk * 0.18;
+          target.rsz += pk * 0.18;
+          target.lsx -= B.vel * 0.02;
+          target.rsx += B.vel * 0.02;
+        } else {
+          // Nose: Oberkörper über die Spitzen, Knie vor; Tail: Gewicht nach hinten, tief
+          target.lean = lerp(target.lean, e > 0 ? 0.42 : 0.05, pk);
+          target.crouch = lerp(target.crouch, e > 0 ? 0.62 : 0.8, pk);
+          target.lsz = lerp(target.lsz, -0.75, k); target.rsz = lerp(target.rsz, 0.75, k);
+          target.lsx = lerp(target.lsx, 0.35, k); target.rsx = lerp(target.rsx, 0.35, k);
+          // Oberkörper führt die Drehung an
+          target.twist += THREE.MathUtils.clamp(B.vel * 0.12, -0.45, 0.45);
+          target.poleOff = -1.0;
+        }
       }
       // Ausgleichen nach der Landung (gedämpfte Schwingung)
       if (this._landWob > 0) {
@@ -5827,7 +5891,7 @@ export class Player {
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
     let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
     // Snowboard: Kopf schaut immer in Fahrtrichtung – normal zur Nose, switch zum Tail
-    if (rig.isBoard && !rig.boardHeld) lookBack = boardLook(rig, this.switch);
+    if (rig.isBoard && !rig.boardHeld) lookBack = boardLook(rig, this.switch) * (1 - rig.skatePushBlend);
     // Kopf schaut in die Kurve voraus
     if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
     // Der Blick eilt dem Körper voraus. Die Betonung bleibt beim Übergang
@@ -5861,12 +5925,16 @@ export class Player {
       let gap = 0;
       if (rig.boardGround && this.state === 'ground') {
         const w = this._bgW || (this._bgW = new THREE.Vector3());
-        w.set(0, 0, 0).applyMatrix4(rig.board.matrixWorld);
+        const contactZ = LINE.skate && bt ? skateContactZ(rig.board, bt.end) : 0;
+        w.set(0, 0, contactZ).applyMatrix4(rig.board.matrixWorld);
         gap = w.y - this.groundAt(w.x, w.z, w.y + 0.5, this._bgG || (this._bgG = new THREE.Vector3()));
       }
       const settled = settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt);
-      if (rig.skatePush) skatePushFoot(rig, this.poleT, ANKLE_H);
-      if (settled || rig.skatePush) syncRig(rig);
+      if (settled) syncRig(rig);
+      if (rig.skatePush) {
+        skatePushFeet(rig, this.poling ? this.poleT : 1, ANKLE_H, this.switch);
+        syncRig(rig);
+      }
       // Skateboard: Räder drehen mit dem Tempo (am Boden), in der Luft laufen sie aus
       const wh = rig.board.userData.wheels;
       if (wh) {
@@ -5936,7 +6004,8 @@ export class Player {
       if (rig.isBoard && rig.board && rig.board.visible) {
         // Snowboard: Nose und Tail (die unsichtbaren Ski zählen nicht – die hoben
         // den Fahrer in Kurven bis 20 cm an, das Board schwebte)
-        for (const z of [-0.62, 0.62]) {
+        const contacts = LINE.skate ? [skateContactZ(rig.board, 1), skateContactZ(rig.board, -1)] : [-0.62, 0.62];
+        for (const z of contacts) {
           _skiPt.set(0, 0, z).applyMatrix4(rig.board.matrixWorld);
           need = Math.max(need, this.park.heightAt(_skiPt.x, -_skiPt.z) - _skiPt.y - 0.02);
         }
@@ -5960,7 +6029,7 @@ export class Player {
     }
     // Butter: genau so hoch, dass der gebogene Ski mit dem belasteten Ende auf
     // dem Schnee liegt (Gelände an mehreren Punkten entlang des Ski abgefragt)
-    if (bt) {
+    if (bt && !rig.isBoard) {
       let need = -Infinity;
       for (const S of ['L', 'R']) {
         const leg = rig.legs[S];

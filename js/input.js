@@ -13,7 +13,7 @@ export const BINDINGS = [
   { group: 'Ground', action: 'Brake (powerslide)', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
   { group: 'Ground', action: 'Turn', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
   { group: 'Ground', action: 'Ollie: crouch (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
-  { group: 'Ground', action: 'Manual (hold): W nose, S tail, A/D pivot', keys: ['Shift'], pad: ['LB'] },
+  { group: 'Ground', action: 'Hold for manuals: forward = nose, back = rear. Steer once to pivot 180°.', keys: ['Shift'], pad: ['LB'] },
   { group: 'Air', action: 'Spin (hold, let go to stop clean)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Flip tricks', action: 'Tap in the air – catch the board before you land', keys: ['—'], pad: ['—'] },
   { group: 'Flip tricks', action: 'Kickflip', keys: ['Q'], pad: ['X'] },

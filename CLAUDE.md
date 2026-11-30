@@ -331,8 +331,9 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 STEEZERS wird ein **Skateboard-Spiel mit dem gleichen Aufbau** (Menü, Map-Auswahl, Parks,
 Locker, Shop, Crew, Lodge, Punkte, Replays …), direkt auf `dev`. Der Besitzer macht einen
 neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
-- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, regular/goofy,
-  Anschieben = `boardPushPose` und `skatePushFoot`, mit einem Fuss auf dem Deck).
+- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, Regular/Goofy).
+  Beim Anschieben (`boardPushPose` und `skatePushFeet`) schaut der Skater nach vorne,
+  ein Fuss bleibt auf dem Deck, der andere drückt seitlich am Boden nach hinten.
   `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
   4 Räder (drehen mit dem Tempo, `player.js`). Ursprung = Boden unter den Rädern, Deck-Oberseite
   `DECK_TOP` (~0.106 m); `settleBoard` hebt den Fahrer darauf (Grenze 0.22 m).
@@ -353,6 +354,8 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
 - **Deck-Grabs:** Shift bzw. LB in der Luft plus dieselben Trick-Tasten. Auf Touch schaltet
   «Grab» die Tasten um. Greifpunkt und Pose folgen dem Skateboard. W/S bleiben für Push,
   Bremsen, Manuals und Presses am Boden bzw. auf dem Obstacle.
+- **Manuals:** Shift + W für Nose Manual, Shift + S für Manual auf der Hinterachse.
+  A/D löst pro Tastendruck einen 180°-Pivot über die belastete Achse aus.
 - Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
 - **3D-Modelle des Besitzers (Nov 2026):** Skater `assets/models/rider_skater.glb` (Meshy, Mixamo-Skelett,
   1.70 m; `bleed_texture.py` → `repack_color.py` → `quantize.py` → `tools/meshy/build_mask_skater.py`):
