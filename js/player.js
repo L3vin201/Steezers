@@ -4638,6 +4638,8 @@ export class Player {
       const dy = this.pos.y - py;
       const above = this.state === 'air' ? Math.max(0.12, -this.vel.y * 0.04) : 0.3;
       if (dy < (this.state === 'air' ? -0.42 : -0.62) || dy > above) continue;
+      // Skate: vom Boden aus kein Hochziehen auf Ledge/Rail – man muss ollien
+      if (LINE.skate && this.state === 'ground' && dy < -0.18) continue;
       if (this.state === 'air' && this.vel.y > 0.5) continue;   // noch im Steigen: nicht einrasten
       if (this.state === 'air' && this.vel.y > 1.5 && dy < 0) continue;
       // Im Sprung erst im Fallen einrasten: so bleibt Zeit, vorher anzudrehen

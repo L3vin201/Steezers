@@ -43,6 +43,18 @@ const SCENES = {
     seq: [[0.4, C()], [0.45, C({ jump: true })], [2.5, C()]],
     shots: [[2.1, 'side'], [2.1, 'f34'], [2.4, 'chase']],
   },
+  // Skate: auf die Ledge (d 55, x −7) ollien und grinden
+  skateledge: {
+    start: { d: 44, speed: 8, lane: -7 },
+    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.2, C()]],
+    shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
+  },
+  // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
+  skateledgehit: {
+    start: { d: 47, speed: 6, lane: -7 },
+    seq: [[2.5, C()]],
+    shots: [[1.4, 'side']],
+  },
   // Skate: Ollie auf flachem Beton
   skateollie: {
     start: { d: 40, speed: 7, lane: -2 },

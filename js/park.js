@@ -1097,6 +1097,8 @@ function makeMaterials() {
     hill.polygonOffsetFactor = -1;
     hill.polygonOffsetUnits = -1;
     m.hill = hill;
+    // Ledges: matter Beton statt glänzender Stahlwanne
+    m.boxBody = addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, vertexColors: true }));
   }
   return m;
 }
@@ -2149,9 +2151,10 @@ function jibStep(f, mats, d0, h) {
 
 function buildBox(f, mats) {
   const group = new THREE.Group();
-  const cPlate = new THREE.Color(0xd9dde1); // Kunststoff-Deck (abgefahren)
-  const cSide = new THREE.Color(f.color || 0x2b3036); // lackierte Stahlwanne
-  const cEdge = new THREE.Color(0xffffff);
+  // Skate-Spiel: Ledge aus Beton mit Metallkante (Coping) statt Schnee-Box
+  const cPlate = new THREE.Color(LINE.skate ? 0xb3b0aa : 0xd9dde1); // Kunststoff-Deck (abgefahren) / Beton oben
+  const cSide = new THREE.Color(LINE.skate ? 0x9c9993 : f.color || 0x2b3036); // lackierte Stahlwanne / Beton-Seite
+  const cEdge = new THREE.Color(LINE.skate ? 0xc9cdd2 : 0xffffff);
   const pieces = jibPieces(f);
   const colliders = [];
   const lines = [];
@@ -2170,7 +2173,7 @@ function buildBox(f, mats) {
         const S = stepShape(g, piece[0].h);
         rampDye(group, g, mats, d0 - S.gap - S.len, S.len, 3.2, (t) => S.h * Math.pow(t, S.pow));
       }
-    } else if (k === 0 && !f.onDeck && !f.log) {
+    } else if (k === 0 && !f.onDeck && !f.log && !LINE.skate) {   // Skate: kein Anlauf-Keil, Ollie drauf
       const ramp = jibRamp(f, mats, d0, piece[0].h, f.width + 0.9);
       group.add(ramp);
       colliders.push(ramp);
@@ -2197,10 +2200,10 @@ function buildBox(f, mats) {
       group.add(new THREE.Mesh(rampGeometry({
         dStart: d0,
         length: len,
-        width: 0.035,
-        x: (d) => centerX(d) + f.x + sx * (f.width / 2),
+        width: LINE.skate ? 0.06 : 0.035,   // Skate: breitere Metallkante (Winkelstahl)
+        x: (d) => centerX(d) + f.x + sx * (f.width / 2 - (LINE.skate ? 0.02 : 0)),
         segs,
-        profileFn: (t) => profile(t) + 0.012,
+        profileFn: (t) => profile(t) + (LINE.skate ? 0.006 : 0.012),
         colorFn: () => cEdge,
         bury: 0.05,
       }), mats.steel));

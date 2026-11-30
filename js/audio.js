@@ -5,6 +5,7 @@
 // ==========================================================================
 
 import { sfxJobs } from './sfx.js';
+import { LINE } from './park.js';   // Skate-Spiel: Beton-Geräusche statt Schnee
 
 class AudioEngine {
   constructor() {
@@ -297,11 +298,42 @@ class AudioEngine {
     if (!L) return;
     // Stock sticht in den Schnee (beim Anschieben, einmal pro Schub)
     const pole = state.pole ?? -1;
-    if (pole >= 0.38 && (this._prev.pole ?? -1) < 0.38 && (this._prev.pole ?? -1) >= 0) this._playBuf('pole', 0.6);
+    if (!LINE.skate && pole >= 0.38 && (this._prev.pole ?? -1) < 0.38 && (this._prev.pole ?? -1) >= 0) this._playBuf('pole', 0.6);   // Skate: kein Stock
     this._prev.pole = pole;
 
     const v = state.speed;
     const vN = Math.min(1, v / 14);                  // 0..1 bis ~50 km/h
+    // Skate: Räder auf Beton statt Ski auf Schnee
+    const skate = !!LINE.skate && !!L.roll;
+    if (skate) {
+      const on = state.ground ? 1 : 0;
+      L.roll.g.gain.setTargetAtTime(on * Math.min(1, v / 3) * (0.3 + vN * 0.45), t, 0.04);
+      L.roll.f.frequency.setTargetAtTime(1800 + vN * 5000, t, 0.08);
+      L.roll.src.playbackRate.setTargetAtTime(0.7 + vN * 0.6, t, 0.12);
+      // Fugen alle 4 m: Klack-Klack der Räder
+      this._joint = (this._joint || 0) + (on ? v * dt : 0);
+      if (this._joint >= 4) { this._joint %= 4; if (v > 1.5) this._playBuf('clack', 0.18 + vN * 0.25, 0.9 + vN * 0.25); }
+      for (const k of ['snow', 'carve', 'skid', 'deep', 'butter']) if (L[k]) L[k].g.gain.setTargetAtTime(0, t, 0.05);
+      if (this.cord) this.cord.depth.gain.setTargetAtTime(0, t, 0.05);
+      // Powerslide (Bremsen): Räder rutschen quer – raues Schaben (Skid-Schleife, dunkler)
+      const skidS = Math.min(1, Math.max(state.skid || 0, (state.brake || 0) * Math.min(1, v / 4)));
+      L.skid.g.gain.setTargetAtTime(on * skidS * Math.min(1, 0.25 + v / 9) * 0.5, t, 0.035);
+      L.skid.f.frequency.setTargetAtTime(900 + Math.min(1, v / 10) * 2500, t, 0.06);
+    } else if (L.roll) L.roll.g.gain.setTargetAtTime(0, t, 0.05);
+    if (skate) {
+      // Kleidung flattert, Grinden je Material (Ledge = Achse auf Metallkante)
+      const flut = Math.max(0, (v - 8) / 14);
+      L.flutter.g.gain.setTargetAtTime(Math.min(1, flut) * (state.air ? 0.22 : 0.08), t, 0.12);
+      const amp = 0.45 + Math.min(1, v / 12) * 0.4;
+      const rate = 0.85 + Math.min(1, v / 14) * 0.3;
+      for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindLedge'], ['tube', 'grindTube'], ['x', 'grindBox']]) {
+        if (!L[name]) continue;
+        L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, state.rail === kind ? 0.03 : 0.012);
+        L[name].src.playbackRate.setTargetAtTime(rate, t, 0.1);
+      }
+      L.crowd.g.gain.setTargetAtTime((state.crowd || 0) * 0.32, t, 0.5);
+      return;
+    }
     const onSnow = state.ground ? 1 : 0;
     const deep = onSnow * Math.min(1, (state.deep || 0) / 2.5);
     const piste = onSnow * (1 - deep);
@@ -362,6 +394,8 @@ class AudioEngine {
   takeoff(speed, popped) {
     if (!this._live()) return;
     const s = Math.min(1, speed / 16);
+    // Skate: Ollie-Pop (Tail auf Beton); ohne Pop (über eine Kante) nur leise
+    if (LINE.skate && this._playBuf('skatePop', popped ? 0.7 + s * 0.2 : 0.25, 1)) return;
     this._playBuf('lip', 0.25 + s * 0.45 + (popped ? 0.1 : 0), 1.05 - s * 0.1);
   }
 
@@ -430,6 +464,7 @@ class AudioEngine {
   land(impact, deep = 0) {
     if (!this._live()) return;
     const s = Math.min(1, impact / 12);
+    if (LINE.skate && this._playBuf(s > 0.5 ? 'skateLandHard' : 'skateLandSoft', 0.5 + s * 0.5, 1.02 - s * 0.08)) return;
     // im Tiefschnee: dumpfer und tiefer (Pulver schluckt die Höhen)
     if (deep > 0.3) { if (this._playBuf('landSoft', 0.4 + s * 0.4, 0.78 - s * 0.08)) return; }
     else if (this._playBuf(s > 0.55 ? 'landHard' : 'landSoft', 0.45 + s * 0.55, 1.05 - s * 0.1)) return;
@@ -450,6 +485,8 @@ class AudioEngine {
   /** Aufsetzen auf Rail/Box/Tube: Klang je nach Material */
   hit(kind) {
     if (!this._live()) return;
+    // Skate: Achse schlägt auf die Metallkante der Ledge (heller Metall-Klonk)
+    if (LINE.skate && kind === 'box' && this._playBuf('hitRail', 0.5, 1.45)) return;
     if (this._playBuf(kind === 'rail' ? 'hitRail' : kind === 'tube' ? 'hitTube' : 'hitBox', 0.8)) return;
     if (kind === 'rail') {
       // Stahlrohr: unharmonische Teiltöne, klingen kurz nach

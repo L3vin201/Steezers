@@ -189,7 +189,25 @@ function buildSkateboard() {
   if (skateModel) {
     const g = new THREE.Group();
     g.name = 'skateboard';
-    const m = new THREE.Mesh(skateModel.geo, skateModel.mat);
+    // Deck-Farbe aus dem Locker: nur das Holz (warme Töne) wird eingefärbt –
+    // Griptape (schwarz), Räder und Achsen (hell/grau) bleiben, wie gemalt
+    const tint = { value: new THREE.Color(0xd9b98a) };
+    const mat = skateModel.mat.clone();
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.deckTint = tint;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 deckTint;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            vec3 c = diffuseColor.rgb;
+            float wood = smoothstep(0.04, 0.12, c.r - c.b) * smoothstep(0.03, 0.1, c.r);
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = mix(c, deckTint * (0.55 + 1.6 * l), wood);
+          }`);
+    };
+    mat.customProgramCacheKey = () => 'skate-deck';
+    g.userData.top = { color: tint.value };
+    const m = new THREE.Mesh(skateModel.geo, mat);
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);

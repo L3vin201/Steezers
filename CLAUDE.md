@@ -345,8 +345,19 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
   Skateboard `assets/models/skateboard.glb` (Meshy, ein Teil, Räder fest): `loadSkateModel` in
   `snowboard.js` dreht es längs z, skaliert auf 0.82 m, Ursprung unter den Rädern, misst die
   Deck-Oberseite (`deckTop`). Ohne Modell bleibt das Platzhalter-Brett.
-- **Als Nächstes:** Texte im Menü (Ski → Skate), Roll-Geräusch, Locker/Shop-Gear (Decks statt
-  Ski), Ledges aus Beton statt Schnee-Boxen, dann die 3D-Modelle des Besitzers.
+- **Ledges:** Box-Features sind beim Skaten Beton mit Metallkante (`buildBox`, `LINE.skate`), ohne
+  Schnee-Anlaufkeil. Vom Boden aus rastet man nicht mehr auf Ledge/Rail ein (`_tryLockRail`: dy < −0.18 →
+  nein) – man muss ollien, sonst ist die Ledge eine Wand. Szenen `skateledge`, `skateledgehit`.
+- **Geräusche Beton** (`sfx.js`, alles berechnet): Schleife `roll` (Rumpeln + Beton-Korn + Lager), `clack`
+  (Fuge alle 4 m, beide Achsen), `skatePop` (Ollie), `skateLandSoft/Hard`, Schleife `grindLedge`.
+  `audio.js` schaltet bei `LINE.skate` Schnee/Carve/Tiefschnee/Butter/Stock-Geräusche aus.
+- **Texte/Locker/Shop:** Locker-Reiter Head (Beanie, Face), Body (Hoodie, Pants), Gear (Deck, Shoes);
+  Brille, Halstuch, Handschuhe, Stöcke und die Wahl Ski/Snowboard sind weg. Deck-Farbe färbt nur das
+  Holz des Brett-Modells (Shader: warme Töne), Griptape/Räder bleiben. Outfit-IDs bleiben (gespeicherte
+  Outfits, Shop, DB), nur Namen (`outfit.js` `if (SKATE)`). Shop: Hoodies, Pants, Beanies, Decks. Ladetipps,
+  Steuerung, Seitentitel/Beschreibung (index.html, onboarding.html) auf Skate.
+- **Offen:** neues Menü-Wallpaper des Besitzers (Skatepark bei Sonnenuntergang) – Datei fehlt noch;
+  Moduskarten-Bilder (Solo/Multiplayer) zeigen noch Skifahrer.
 
 ## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
 

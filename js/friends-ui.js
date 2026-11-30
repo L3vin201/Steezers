@@ -427,7 +427,7 @@ export class FriendsView {
         if (!watch) return true;
         if (action === 'fr-inv-join') {
           const r = await watch.joinRow(id);
-          if (r && r.ok) { this._msg('You are in the crew. Drop in anywhere – same park, same slope.', 'ok'); this.tab = 'friends'; }
+          if (r && r.ok) { this._msg('You are in the crew. Drop in anywhere – same park, same spot.', 'ok'); this.tab = 'friends'; }
           else if (r && r.error) this._msg(r.error, 'bad');
         } else {
           await watch.decline(id);
@@ -443,7 +443,7 @@ export class FriendsView {
         const r = await party.invite(id);
         el.disabled = false;
         if (r.ok) this._invited.add(id);
-        this._msg(r.ok ? `${f ? f.username : 'Your friend'} is invited. Drop in anywhere – same park, same slope.` : r.error || 'Could not invite.', r.ok ? 'ok' : 'bad');
+        this._msg(r.ok ? `${f ? f.username : 'Your friend'} is invited. Drop in anywhere – same park, same spot.` : r.error || 'Could not invite.', r.ok ? 'ok' : 'bad');
         this._renderList();
         return true;
       }

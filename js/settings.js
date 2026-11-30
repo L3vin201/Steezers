@@ -24,7 +24,7 @@ const DEFAULTS = {
 // Beschreibung für das Einstellungs-Menü (Reihenfolge = Anzeige)
 export const SETTINGS_SCHEMA = [
   { key: 'master', cat: 'audio', desc: 'Overall loudness of the game', label: 'Master volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
-  { key: 'sfx', cat: 'audio', desc: 'Snow, landings, rails and menu sounds', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'sfx', cat: 'audio', desc: 'Wheels, landings, grinds and menu sounds', label: 'Effects volume', type: 'range', steps: 10, format: (v) => `${Math.round(v * 100)} %` },
   {
     key: 'quality', cat: 'graphics', desc: 'Performance runs smoother on older phones and laptops', label: 'Graphics', type: 'choice',
     options: [['low', 'Performance'], ['mid', 'Balanced'], ['high', 'Quality']],
@@ -32,7 +32,7 @@ export const SETTINGS_SCHEMA = [
   { key: 'camDistance', cat: 'camera', desc: 'How far the camera follows behind you', label: 'Camera distance', type: 'range', steps: 10, format: (v) => `${cameraDistanceMeters(v).toFixed(1)} m` },
   { key: 'camAngle', cat: 'camera', desc: 'Look down on the run or more from behind', label: 'Camera angle', type: 'range', steps: 10, format: (v) => `${Math.round(cameraAngleDeg(v))}°` },
   { key: 'mouseSens', cat: 'camera', desc: 'Speed when you look around with the right mouse button', label: 'Mouse sensitivity', type: 'range', steps: 10, format: (v) => `${(0.2 + v * 1.6).toFixed(1)}×` },
-  { key: 'speedFx', cat: 'camera', desc: 'Wide-angle punch when you spin or hit a kicker', label: 'Speed effects', type: 'toggle' },
+  { key: 'speedFx', cat: 'camera', desc: 'Wide-angle punch when you spin or hit a ramp', label: 'Speed effects', type: 'toggle' },
   { key: 'ghost', cat: 'graphics', desc: 'Your best run rides along as a see-through ghost', label: 'Ghost', type: 'toggle' },
   { key: 'showFps', cat: 'graphics', desc: 'Show frames per second while riding', label: 'FPS counter', type: 'toggle' },
 ];
