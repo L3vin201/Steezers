@@ -20,6 +20,7 @@ import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar, KeyArt } from './avatar.js';
 import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
+import { loadSkateModel } from './snowboard.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { auth } from './auth.js';
@@ -564,6 +565,7 @@ async function boot() {
   await Promise.all([
     loadRiderModel().catch((err) => console.warn('Rider model not loaded, using fallback', err)),
     loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
+    loadSkateModel().catch((err) => console.warn('Skateboard model not loaded, using fallback', err)),
     loadPoleModel().catch((err) => console.warn('Pole model not loaded, using fallback', err)),
   ]);
   bootStep(88, 'Fitting your rider');

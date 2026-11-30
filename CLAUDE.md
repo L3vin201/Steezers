@@ -337,6 +337,14 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
   `airMinTime` 0.25 s (Ollie auf flachem Beton zählt). Grinds: 50-50/Boardslide/Lipslide,
   Press → Nosegrind/5-0, Box heisst Ledge. Steuerungshilfe/Tasten in `input.js` auf Skate umgeschrieben.
 - Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
+- **3D-Modelle des Besitzers (Nov 2026):** Skater `assets/models/rider_skater.glb` (Meshy, Mixamo-Skelett,
+  1.70 m; `bleed_texture.py` → `repack_color.py` → `quantize.py` → `tools/meshy/build_mask_skater.py`):
+  Zonen Hoodie = Jacke (1), Hose (3), Beanie = Kopfbedeckung (5), Haut inkl. Hände (8), Schuhe (10),
+  Augen/Haare = 0 (Originalfarbe; Zone 9 würde im Shader die Kopfbedeckungs-Farbe bekommen →
+  gekritzelte Augen). `RIDER_URL` zeigt auf den Skater (Arctic bleibt im Ordner).
+  Skateboard `assets/models/skateboard.glb` (Meshy, ein Teil, Räder fest): `loadSkateModel` in
+  `snowboard.js` dreht es längs z, skaliert auf 0.82 m, Ursprung unter den Rädern, misst die
+  Deck-Oberseite (`deckTop`). Ohne Modell bleibt das Platzhalter-Brett.
 - **Als Nächstes:** Texte im Menü (Ski → Skate), Roll-Geräusch, Locker/Shop-Gear (Decks statt
   Ski), Ledges aus Beton statt Schnee-Boxen, dann die 3D-Modelle des Besitzers.
 
