@@ -278,6 +278,7 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - (b.userData.deckTop ?? 0.035);   // Sohle auf dem Deck
   // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
   b.position.x += (rig.goofy ? -1 : 1) * 0.0725;
+  applyBoardFlip(b, rig.flipState);   // Skate: Flip-Trick in der Luft
   b.updateMatrixWorld(true);
 }
 
@@ -334,7 +335,40 @@ export function boardUpperBody(rig) {
 // --------------------------------------------------------------------------
 
 /** Grab-Namen: gleiche Taste, gleiche Punkte, Snowboard-Name */
-export const BOARD_GRAB_NAMES = { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+// Skate-Spiel: die fünf Grab-Tasten sind Flip-Tricks (Antippen in der Luft)
+export const BOARD_GRAB_NAMES = SKATE
+  ? { mute: 'Kickflip', japan: 'Heelflip', safety: 'Pop Shove-it', tail: '360 Flip', cross: 'Varial Flip' }
+  : { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+// Flip-Tricks: Dauer (s), Drehung um die Längsachse (Umdrehungen, + = Kickflip-Richtung)
+// und um die Hochachse (halbe Drehungen = Shove-it)
+export const SKATE_FLIPS = {
+  mute: { T: 0.36, roll: 1, yaw: 0 },        // Kickflip
+  japan: { T: 0.36, roll: -1, yaw: 0 },      // Heelflip
+  safety: { T: 0.32, roll: 0, yaw: 1 },      // Pop Shove-it (180°)
+  tail: { T: 0.46, roll: 1, yaw: 2 },        // 360 Flip (Tre Flip)
+  cross: { T: 0.42, roll: 1, yaw: 1 },       // Varial Flip
+};
+const _fq = new THREE.Quaternion();
+const _fq2 = new THREE.Quaternion();
+const _fAxisY = new THREE.Vector3(0, 1, 0);
+const _fAxisZ = new THREE.Vector3(0, 0, 1);
+const _fPiv = new THREE.Vector3();
+const _fPiv2 = new THREE.Vector3();
+/** Flip-Trick: Brett unter den Füssen drehen (um die Deck-Mitte) und etwas absinken lassen */
+function applyBoardFlip(b, fs) {
+  if (!fs) return;
+  const p = Math.min(1, Math.max(0, fs.p));
+  const e = p * p * (3 - 2 * p);                       // weich anlaufen, sauber fangen
+  const yaw = fs.yaw * Math.PI * e * (fs.goofy ? -1 : 1);
+  const roll = fs.roll * Math.PI * 2 * e * (fs.goofy ? -1 : 1);
+  _fq.setFromAxisAngle(_fAxisY, yaw).multiply(_fq2.setFromAxisAngle(_fAxisZ, roll));
+  // um die Mitte des Decks drehen, nicht um den Boden unter den Rädern
+  _fPiv.set(0, 0.1, 0).applyQuaternion(b.quaternion);
+  b.quaternion.multiply(_fq);
+  _fPiv2.set(0, 0.1, 0).applyQuaternion(b.quaternion);
+  b.position.add(_fPiv).sub(_fPiv2);
+  b.position.y -= Math.sin(Math.PI * p) * 0.16;          // Brett fällt kurz unter die Füsse
+}
 
 /**
  * Frontside oder Backside: Regular schaut nach rechts der Fahrtrichtung – dreht

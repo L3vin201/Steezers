@@ -31,6 +31,18 @@ const SCENES = {
     seq: [[6, C({ pitch: 1 })], [6, C()]],
     shots: [[0.6, 'side'], [0.6, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
   },
+  // Skate: Flip-Trick nach dem Ollie (FLIP=mute|japan|safety|tail|cross)
+  skateflip: {
+    start: { d: 40, speed: 7, lane: -2 },
+    seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: process.env.FLIP || 'mute' })], [1.4, C()]],
+    shots: [[0.6, 'side'], [0.68, 'side'], [0.76, 'side'], [0.84, 'side'], [0.68, 'f34'], [0.76, 'f34']],
+  },
+  // Skate: Ollie auf die Flat Rail (d 90, x 6)
+  skaterail: {
+    start: { d: 79, speed: 8, lane: 6 },
+    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.5, C()]],
+    shots: [[2.1, 'side'], [2.1, 'f34'], [2.4, 'chase']],
+  },
   // Skate: Ollie auf flachem Beton
   skateollie: {
     start: { d: 40, speed: 7, lane: -2 },
