@@ -102,7 +102,7 @@ const TIPS = SKATE ? [
   'Ollie onto ledges and rails – the grind locks on by itself.',
   'Mixing up your tricks scores more than repeating the same one.',
   'Hold A/D in the air to spin. Let go and you stop clean.',
-  'A kickflip on flat ground already counts – just ollie and tap.',
+  'Hold Shift + W for a nose manual or Shift + S for a manual.',
 ] : [
   'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
   'Too fast for the kicker? Tap S: skis sideways, speed out.',
@@ -938,7 +938,7 @@ export class Menu {
     // Ladebildschirm weich ausblenden (das Spiel erscheint darunter)
     const anim = this.loaderEl.animate(
       [{ opacity: 1 }, { opacity: 0 }],
-      { duration: 380, easing: 'ease-in-out', fill: 'forwards' },
+      { duration: reducedMotion() ? 1 : 380, easing: 'ease-in-out', fill: 'forwards' },
     );
     await anim.finished;
     this.loaderEl.hidden = true;
@@ -951,6 +951,14 @@ export class Menu {
     const line = lineById(lineId);
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
     this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`;
+    // Zwei Aufnahmen aus Concrete Plaza wechseln sich bei jedem Start ab.
+    if (line.skate && !line.custom) {
+      const next = this._loaderArt === 'air' ? 'street' : 'air';
+      this._loaderArt = next;
+      this.loaderEl.dataset.art = next;
+    } else {
+      delete this.loaderEl.dataset.art;
+    }
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
@@ -967,7 +975,6 @@ export class Menu {
     fill.style.animation = 'none';
     void fill.offsetWidth;
     fill.style.animation = '';
-    this.loaderEl.classList.remove('is-done');
   }
 
   /**
@@ -978,7 +985,8 @@ export class Menu {
    */
   _runLoader(ready = null) {
     const fill = this.loaderEl.querySelector('#loader-fill');
-    const minMs = reducedMotion() ? 1200 : LOAD_MS;
+    const reduce = reducedMotion();
+    const minMs = reduce ? 1200 : LOAD_MS;
     return Promise.all([
       Promise.resolve(ready).catch(() => {}),
       // Mindestzeit ab dem Erscheinen des Ladebildschirms (nicht erst ab hier)
@@ -989,9 +997,9 @@ export class Menu {
       fill.style.animation = 'none';
       fill.style.transform = now && now !== 'none' ? now : 'scaleX(0)';
       void fill.offsetWidth;
-      fill.style.transition = 'transform .3s ease-out';
+      fill.style.transition = reduce ? 'none' : 'transform .3s ease-out';
       fill.style.transform = 'scaleX(1)';
-      setTimeout(() => { this.loaderEl.classList.add('is-done'); resolve(); }, 320);
+      setTimeout(resolve, reduce ? 0 : 320);
     }));
   }
 

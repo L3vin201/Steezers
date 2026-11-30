@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261130-skate-manual"></script>
+  <script src="js/domain.js?v=20261130-loading"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -55,22 +55,32 @@
        der Balken friert nie ein. */
     .boot {
       position: fixed; inset: 0; z-index: 9999; overflow: hidden;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: #0e1118; color: #fff;
-      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      display: grid; place-items: center;
+      background: radial-gradient(ellipse at 50% 40%, #242424, #111 70%);
+      color: #fff;
+      font: 500 13px/1.4 'Inter', system-ui, sans-serif;
       transition: opacity .45s ease;
       will-change: opacity;
     }
-    .boot__center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .boot__mark { display: block; width: 46px; height: auto; opacity: .95; }
-    .boot__name { font-family: 'Permanent Marker', system-ui, sans-serif; font-size: clamp(34px, 5vw, 52px); line-height: 1; letter-spacing: .01em; }
-    .boot__track { position: relative; width: min(220px, 56vw); height: 2px; margin-top: 10px; border-radius: 2px; background: #2a2f3a; overflow: hidden; }
-    .boot__fill { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: 0 50%; transform: scaleX(0);
+    .boot::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(145deg, transparent 0 68px, #ffffff0b 69px 70px, transparent 71px 112px);
+      mask-image: radial-gradient(ellipse at center, transparent 24%, #000 90%);
+    }
+    .boot__center { position: relative; width: min(320px, 78vw); }
+    .boot__brand { display: flex; align-items: center; justify-content: center; gap: 13px; }
+    .boot__mark { display: block; width: clamp(44px, 9vw, 58px); height: auto; }
+    .boot__name { font: 400 clamp(34px, 8vw, 54px)/1 'Permanent Marker', system-ui, sans-serif; }
+    .boot__track { position: relative; height: 3px; margin-top: 28px; border-radius: 2px; background: #ffffff26; overflow: hidden; }
+    .boot__fill { position: absolute; inset: 0; border-radius: inherit; background: #fff; transform-origin: left center; transform: scaleX(0);
       animation: bootCreep 16s cubic-bezier(.12, .75, .25, 1) forwards; }
-    @keyframes bootCreep { 0% { transform: scaleX(0); } 100% { transform: scaleX(.92); } }
-    .boot__foot { position: absolute; bottom: max(28px, 5vh); left: 0; right: 0; text-align: center; font-size: 13px; color: #8b93a3; }
+    @keyframes bootCreep { to { transform: scaleX(.92); } }
+    .boot__status { margin: 10px 0 0; text-align: center; color: #bbb; }
     .boot.is-out { opacity: 0; pointer-events: none; }
-    @media (prefers-reduced-motion: reduce) { .boot { transition-duration: .01s; } }
+    @media (prefers-reduced-motion: reduce) {
+      .boot { transition-duration: .01s; }
+      .boot__fill { animation: none; transform: scaleX(.25); }
+    }
   </style>
 
   <!-- Schriften: Permanent Marker und Inter (UI), Anton und IBM Plex Mono (Park-Grafiken) -->
@@ -80,24 +90,26 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/hud.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/theme.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/modern.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/ui.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130-skate-manual">
-  <link rel="stylesheet" href="css/lodge.css?v=20261130-skate-manual">
+  <link rel="stylesheet" href="css/menu.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/hud.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/theme.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/modern.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/ui.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/hudx.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/lodge.css?v=20261130-loading">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
 <body>
   <div class="boot" id="boot" role="status" aria-label="Loading Steezers">
     <div class="boot__center">
-      <img class="boot__mark" src="assets/logo/mark-white.png" alt="">
-      <div class="boot__name">Steezers</div>
-      <div class="boot__track"><span class="boot__fill" id="boot-fill"></span></div>
+      <div class="boot__brand">
+        <img class="boot__mark" src="assets/logo/mark-white.png" alt="">
+        <span class="boot__name">Steezers</span>
+      </div>
+      <div class="boot__track" aria-hidden="true"><span class="boot__fill" id="boot-fill"></span></div>
+      <p class="boot__status">Starting the game…</p>
     </div>
-    <div class="boot__foot">Skateboarding in your browser</div>
   </div>
   <script>
     // Startbildschirm: der Balken kriecht als CSS-Animation (friert nie ein).
@@ -112,17 +124,18 @@
       window.bootDone = function (onLeave) {
         if (done) return;
         done = true;
+        var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
         var now = getComputedStyle(fill).transform;
         fill.style.animation = 'none';
         fill.style.transform = now && now !== 'none' ? now : 'scaleX(0)';
         void fill.offsetWidth;
-        fill.style.transition = 'transform .35s ease-out';
+        fill.style.transition = reduce ? 'none' : 'transform .35s ease-out';
         fill.style.transform = 'scaleX(1)';
         setTimeout(function () {
           el.classList.add('is-out');
           if (onLeave) onLeave();
-          setTimeout(function () { el.remove(); }, 520);
-        }, 420);
+          setTimeout(function () { el.remove(); }, reduce ? 16 : 520);
+        }, reduce ? 0 : 420);
       };
     })();
   </script>
@@ -872,25 +885,19 @@
   </div>
 
   <!-- Ladebildschirm vor dem Run -->
-  <div class="loader" aria-live="polite" hidden>
-    <!-- Key Art: gezeichnete Szene in den Farben des Parks + der eigene Fahrer (3D) -->
-    <div class="loader__art" aria-hidden="true">
-      <svg class="loader__scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
-        <circle class="ls-sun" cx="1180" cy="250" r="88"/>
-        <path class="ls-far" d="M0 600 L220 470 L400 540 L620 420 L840 530 L1060 440 L1300 540 L1600 450 L1600 900 L0 900 Z"/>
-        <path class="ls-slope" d="M0 900 L0 800 C 480 780, 980 720, 1600 600 L1600 900 Z"/>
-      </svg>
-      <canvas id="loader-rider"></canvas>
-    </div>
-    <img class="loader__mark" src="assets/logo/logo-1024.png" alt="" aria-hidden="true">
-    <!-- ohne Kopfzeile und ohne Stimmung (Wunsch des Besitzers) -->
-    <div class="loader__main">
-      <h2 class="loader__title" id="loader-name">City Air</h2>
-      <p class="loader__sub mono" id="loader-line">Park 01</p>
-    </div>
-    <div class="loader__foot">
-      <div class="loader__bar"><span class="loader__fill" id="loader-fill"></span></div>
-      <p class="loader__tip"><b class="mono">Tip</b> <span id="loader-tip"></span></p>
+  <div class="loader" role="status" hidden>
+    <div class="loader__art" aria-hidden="true"></div>
+    <div class="loader__content">
+      <img class="loader__mark" src="assets/logo/mark-white.png" alt="Steezers">
+      <div class="loader__main">
+        <p class="loader__sub" id="loader-line"></p>
+        <h2 class="loader__title" id="loader-name"></h2>
+      </div>
+      <div class="loader__foot">
+        <p class="loader__status">Loading park…</p>
+        <div class="loader__bar" aria-hidden="true"><span class="loader__fill" id="loader-fill"></span></div>
+        <p class="loader__tip"><b>Tip</b><span id="loader-tip"></span></p>
+      </div>
     </div>
   </div>
 
@@ -920,7 +927,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261130-skate-manual';
+        main.src = 'js/main.js?v=20261130-loading';
         document.body.appendChild(main);
       }
       function tryAt(i) {

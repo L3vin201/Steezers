@@ -84,20 +84,3 @@ function apply() {
   el.classList.toggle('is-on', on);
   document.body.classList.toggle('has-menu-bg', !!current);
 }
-
-/**
- * Ladebildschirm im eigenen Stil (dunkel, Logo statt KI-Bild). Die Klasse
- * has-img bleibt: dann rendert der 3D-Fahrer nicht (spart Leistung beim Laden).
- */
-export async function setLoaderBg() {
-  const loader = document.querySelector('.loader');
-  if (!loader) return false;
-  loader.classList.add('has-img', 'is-brand');
-  return true;
-}
-
-/** Hat der Ladebildschirm ein Bild? (dann muss der 3D-Fahrer nicht rendern) */
-export function loaderHasImage() {
-  const loader = document.querySelector('.loader');
-  return !!(loader && loader.classList.contains('has-img'));
-}
