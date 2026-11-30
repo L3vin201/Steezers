@@ -332,7 +332,8 @@ STEEZERS wird ein **Skateboard-Spiel mit dem gleichen Aufbau** (Menü, Map-Auswa
 Locker, Shop, Crew, Lodge, Punkte, Replays …), direkt auf `dev`. Der Besitzer macht einen
 neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
 - **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, regular/goofy,
-  Anschieben = `boardPushPose`). `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
+  Anschieben = `boardPushPose` und `skatePushFoot`, mit einem Fuss auf dem Deck).
+  `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
   4 Räder (drehen mit dem Tempo, `player.js`). Ursprung = Boden unter den Rädern, Deck-Oberseite
   `DECK_TOP` (~0.106 m); `settleBoard` hebt den Fahrer darauf (Grenze 0.22 m).
 - **Map:** `js/maps/skatepark.js` – «Concrete Plaza» (einzige Map, `skate: true`, Stimmung
@@ -343,12 +344,15 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
 - **`LINE.skate`:** keine Schneeberge, kein Sessellift (ausgeblendet), kein Grat hinter dem
   Start, kein Schneespray/Skispuren (`effects.js`).
 - **Physik Beton:** `rollFriction` 0.016, Anschieben `skatePush` 6.4 bis `skatePushMax` 9.5 m/s.
-- **Flip-Tricks** (Grab-Tasten, Antippen in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
+- **Flip-Tricks** (Trick-Tasten, Antippen um den Absprung oder in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
   Pop Shove-it, Blunt = 360 Flip, Iron Cross = Varial Flip (`SKATE_FLIPS` in `snowboard.js`: Dauer,
   Längs-/Hochachse). Brett dreht um die Deck-Mitte und sinkt kurz unter die Füsse (`applyBoardFlip`),
   Beine ziehen an. Landen vor 80 % des Flips = Sturz. Punkte über `airGrabs` (Namen `BOARD_GRAB_NAMES`),
   `airMinTime` 0.25 s (Ollie auf flachem Beton zählt). Grinds: 50-50/Boardslide/Lipslide,
   Press → Nosegrind/5-0, Box heisst Ledge. Steuerungshilfe/Tasten in `input.js` auf Skate umgeschrieben.
+- **Deck-Grabs:** Shift bzw. LB in der Luft plus dieselben Trick-Tasten. Auf Touch schaltet
+  «Grab» die Tasten um. Greifpunkt und Pose folgen dem Skateboard. W/S bleiben für Push,
+  Bremsen, Manuals und Presses am Boden bzw. auf dem Obstacle.
 - Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
 - **3D-Modelle des Besitzers (Nov 2026):** Skater `assets/models/rider_skater.glb` (Meshy, Mixamo-Skelett,
   1.70 m; `bleed_texture.py` → `repack_color.py` → `quantize.py` → `tools/meshy/build_mask_skater.py`):

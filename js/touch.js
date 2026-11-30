@@ -16,16 +16,17 @@ export const touch = {
   pitch: 0,
   jump: false,
   grab: null,
+  grabMode: false,
   respawnHeld: false,
   edges: new Set(),        // in diesem Frame angetippt: respawn, pause, lift, skip, cam
 };
 
-const GRABS = [
-  ['mute', 'Mute'],
-  ['safety', 'Truck'],
-  ['japan', 'Japan'],
-  ['tail', 'Blunt'],
-  ['cross', 'Cross'],
+const TRICKS = [
+  ['mute', 'Kickflip', 'Indy'],
+  ['safety', 'Shove-it', 'Melon'],
+  ['japan', 'Heelflip', 'Method'],
+  ['tail', '360 Flip', 'Tail Grab'],
+  ['cross', 'Varial', 'Stalefish'],
 ];
 
 let root = null;
@@ -42,6 +43,7 @@ function build() {
     <div class="touch__top">
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="pause" aria-label="Pause">II</button>
       <button class="touch__btn touch__btn--sys mono" type="button" data-hold="respawn" aria-label="Hold to restart the run">↺</button>
+      <button class="touch__btn touch__btn--sys touch__btn--grab-mode mono" type="button" data-tap="grab-mode" aria-pressed="false">Grab</button>
     </div>
     <div class="touch__ctx">
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="cam" data-show="ride">Camera</button>
@@ -49,8 +51,8 @@ function build() {
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="lift" data-show="hint">Lift</button>
     </div>
     <div class="touch__pad">
-      ${GRABS.map(([id, name], i) => `<button class="touch__btn touch__btn--grab mono" type="button" data-grab="${id}" style="--i:${i}">${name}</button>`).join('')}
-      <button class="touch__btn touch__btn--pop mono" type="button" data-hold="jump">Pop</button>
+      ${TRICKS.map(([id, name], i) => `<button class="touch__btn touch__btn--grab mono" type="button" data-grab="${id}" style="--i:${i}">${name}</button>`).join('')}
+      <button class="touch__btn touch__btn--pop mono" type="button" data-hold="jump">Ollie</button>
     </div>`;
   document.body.appendChild(root);
 
@@ -78,9 +80,14 @@ function down(e) {
     setKnob(0, 0);
     return;
   }
+  if (t.dataset.tap === 'grab-mode') {
+    setGrabMode(!touch.grabMode);
+    return;
+  }
   held.set(e.pointerId, t);
   t.classList.add('is-down');
   if (t.dataset.tap) touch.edges.add(t.dataset.tap);
+  if (t.dataset.grab) touch.edges.add(t.dataset.grab);
   if (t.dataset.hold === 'jump') touch.edges.add('skip');   // Pop überspringt auch die Liftfahrt
   refresh();
 }
@@ -126,6 +133,14 @@ function refresh() {
   touch.grab = g ? g.dataset.grab : null;
 }
 
+function setGrabMode(on) {
+  touch.grabMode = on;
+  root.querySelector('[data-tap="grab-mode"]').setAttribute('aria-pressed', String(on));
+  for (const [slot, flip, grab] of TRICKS) {
+    root.querySelector(`[data-grab="${slot}"]`).textContent = on ? grab : flip;
+  }
+}
+
 /** alles loslassen (Pause, Menü) */
 function release() {
   for (const t of held.values()) t.classList.remove('is-down');
@@ -135,7 +150,10 @@ function release() {
   touch.jump = touch.respawnHeld = false;
   touch.grab = null;
   touch.edges.clear();
-  if (root) root.querySelector('.touch__stick').classList.remove('is-active');
+  if (root) {
+    root.querySelector('.touch__stick').classList.remove('is-active');
+    setGrabMode(false);
+  }
 }
 
 /**

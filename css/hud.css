@@ -715,6 +715,8 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
   gap: 10px;
 }
 .touch__btn--sys { width: 40px; height: 40px; border-radius: var(--radius-control); font-size: 14px; letter-spacing: 0; }
+.touch__btn--grab-mode { width: 54px; font-size: 11px; }
+.touch__btn--grab-mode[aria-pressed="true"] { background: var(--signal); color: var(--ink); }
 
 /* rechts: Pop gross, Grabs klein im Viertelkreis darum (oben/links) */
 .touch__pad {
@@ -760,7 +762,7 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
 .touch[data-ctx="ride"] [data-show="ride"],
 .touch[data-ctx="hint"] [data-show="hint"] { display: block; }
 /* auf der Liftfahrt keine Fahr-Knöpfe */
-.touch[data-ctx="ride"] .touch__btn--grab { display: none; }
+.touch[data-ctx="ride"] :is(.touch__btn--grab, .touch__btn--grab-mode) { display: none; }
 
 /* Tablet: etwas grösser */
 @media (min-height: 600px) {

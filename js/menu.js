@@ -2103,12 +2103,13 @@ export class Menu {
     };
 
     // Tastatur: frei belegbar (zwei Plätze je Aktion), darunter feste Tasten
-    const kbGroups = [...new Set(KEY_ACTIONS.map((a) => a.group))];
+    const kbActions = KEY_ACTIONS.filter((action) => action.ctx === 'ride');
+    const kbGroups = [...new Set(kbActions.map((a) => a.group))];
     let kb = `<div class="board board--keys" style="--i:0">
       <div class="board__head"><span class="board__title">Keyboard</span><span class="mono">Click a key to change it</span></div>`;
     kbGroups.forEach((g, gi) => {
       kb += `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>`;
-      for (const a of KEY_ACTIONS.filter((x) => x.group === g)) {
+      for (const a of kbActions.filter((x) => x.group === g)) {
         const slots = input.keymap[a.id].map((code, i) => `<button class="key-edit menu__item${code ? '' : ' is-empty'}" data-action="key-edit" data-id="${a.id}" data-slot="${i}" aria-label="${a.label}, key ${i + 1}: ${keyLabel(code)}">${keyLabel(code)}</button>`).join('');
         kb += `<div class="bind mono"><span class="bind__action">${a.label}</span><span class="bind__keys">${slots}</span></div>`;
       }
@@ -2116,15 +2117,15 @@ export class Menu {
     kb += `<div class="board__group mono"><span>Fixed</span><span>${pad2(kbGroups.length + 1)}</span></div>
       <div class="bind mono"><span class="bind__action">Pause</span><span class="bind__keys">${keycaps(['Esc'], false)}</span></div>
       <div class="bind mono"><span class="bind__action">Look around (hold)</span><span class="bind__keys">${keycaps(['Right mouse'], false)}</span></div>
-      <p class="keys-note mono">Esc cancels, Delete clears a key. One key can only do one thing while riding.</p>
+      <p class="keys-note mono">Tap a trick key for a board flip. Hold the Manual key plus a trick key in the air to grab the deck. Esc cancels a key edit, Delete clears it.</p>
     </div>`;
     // Touch (Handy/Tablet): eigene Tafel statt Tastatur
     const touch = `<div class="board" style="--i:0">
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
-      ${[['Ground', [['Steer, carve, speed up, brake', 'Left stick'], ['Charge jump (hold), pop (release)', 'Pop']]],
-        ['Air', [['Spin', 'Stick ←→'], ['Front- / backflip', 'Stick ↑↓'], ['Grabs (hold)', 'Mute · Safety · Japan · Tail · Cross']]],
-        ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Pop'], ['Pop off at the end', 'Hold Pop']]],
-        ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺'], ['Skip the lift ride', 'Skip']]]]
+      ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie']]],
+        ['Air', [['Spin', 'Stick ←→'], ['Flip the board (tap a trick)', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
+        ['Rails & Ledges', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Ollie'], ['Pop off at the end', 'Hold Ollie']]],
+        ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;
     const isTouch = document.body.classList.contains('has-touch-ui');

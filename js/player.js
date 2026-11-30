@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFoot, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -3326,6 +3326,9 @@ export class Player {
     this.grab2 = null;
     this.grabTime = 0;
     this.airGrabs = {};
+    this.flipTrick = null;
+    this._flipSlots = [];
+    this._queuedFlip = null;
     this.lean = 0;
     this.edge = 0;           // Aufkanten (für Optik und Spuren)
     this.skid = 0;           // wie stark gerade gerutscht wird (0..1)
@@ -3348,6 +3351,8 @@ export class Player {
     this._steerS = 0;
     this.poling = false;
     this.poleT = 0;
+    this.rig.skatePush = null;
+    this.rig.pushFootSet = false;
     this.crashT = 0;
     this.finished = false;
     this.maxD = d;
@@ -3498,6 +3503,7 @@ export class Player {
     this._railCooldown = Math.max(0, this._railCooldown - dt);
     this._landAge += dt;
     this.kickerApproach = 0;
+    if (SKATE) this._queueSkateFlip(dt, c);
     if (this.state === 'ground' || this.state === 'air') this._tryLockRail();
 
     if (this.state === 'ground') this._updateGround(dt, c);
@@ -3727,7 +3733,7 @@ export class Player {
     const thrust = LINE.skate ? T.skatePush : T.poleThrust;
     // Switch (rückwärts) gibt es keinen Stockschub – das sah falsch aus (Wunsch
     // des Besitzers). W schiebt dann nur sanft an, ohne Stock-Animation.
-    if (this.switch) {
+    if (this.switch && !LINE.skate) {
       this.poling = false;
       this.poleT = 0;
       if (wantsGo && vf < pushMax) vf += thrust * 0.35 * dt;
@@ -3748,7 +3754,7 @@ export class Player {
         vf += thrust * push * dt;
       }
     }
-    const tuck = wantsGo && !this.poling;
+    const tuck = !LINE.skate && wantsGo && !this.poling;
 
     if (this.butter) {
       // Butter bremst: etwas über das belastete Ende, quer stehend deutlich mehr
@@ -4123,7 +4129,7 @@ export class Player {
     // damit ein leicht schräger Daumen keinen ungewollten Flip auslöst)
     const digital = (v, th) => (Math.abs(v) >= th ? Math.sign(v) : 0);
     const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
-    const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
+    const pitchIn = SKATE || this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
     // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
     const cork = steerIn !== 0 && pitchIn !== 0;
@@ -4226,14 +4232,14 @@ export class Player {
       }
     }
 
-    // Skate: Grab-Tasten = Flip-Tricks. Antippen startet den Flip, er läuft fest
-    // durch (Dauer je Trick); erst danach geht der nächste.
+    let grab = c.grab;
+    let grab2 = c.grab2;
     if (SKATE) {
-      const press = c.grab && !this._flipKey;
-      this._flipKey = !!c.grab;
-      if (press && !this.flipTrick && this.airTime >= 0.02) {
-        const def = SKATE_FLIPS[c.grab];
-        if (def) this.flipTrick = { slot: c.grab, t: 0, ...def };
+      const grabMode = c.grabMode ?? c.slide;
+      const slot = this._queuedFlip?.slot ?? (this.airTime <= dt && SKATE_FLIPS[c.grab] ? c.grab : null);
+      if (!grabMode && !this.flipTrick && slot) {
+        this.flipTrick = { slot, t: 0, ...SKATE_FLIPS[slot] };
+        this._queuedFlip = null;
       }
       const ft = this.flipTrick;
       if (ft) {
@@ -4242,18 +4248,18 @@ export class Player {
         if (!this.airGrabOrder.includes(ft.slot)) this.airGrabOrder.push(ft.slot);
         if (ft.t >= ft.T) this.flipTrick = null;
       }
-      this.grab = null;
-      this.grab2 = null;
-    } else
-    // Grab halten und für die Trick-Wertung erfassen.
-    if (c.grab && this.airTime >= 0.025) {
-      if (this.grab !== c.grab) this.grabTime = 0;
-      this.grab = c.grab;
+      const canGrab = !this.flipTrick && grabMode;
+      grab = canGrab && grab ? 'grab-' + grab : null;
+      grab2 = canGrab && grab2 ? 'grab-' + grab2 : null;
+    }
+    if (grab && (SKATE || this.airTime >= 0.025)) {
+      if (this.grab !== grab) this.grabTime = 0;
+      this.grab = grab;
       this.grabTime += dt;
-      this.airGrabs[c.grab] = (this.airGrabs[c.grab] || 0) + dt;
-      if (!this.airGrabOrder.includes(c.grab)) this.airGrabOrder.push(c.grab);
+      this.airGrabs[grab] = (this.airGrabs[grab] || 0) + dt;
+      if (!this.airGrabOrder.includes(grab)) this.airGrabOrder.push(grab);
       // zweite Grab-Taste dazu = Double Grab (andere Hand)
-      this.grab2 = c.grab2 && c.grab2 !== c.grab ? c.grab2 : null;
+      this.grab2 = grab2 && grab2 !== grab ? grab2 : null;
       if (this.grab2) {
         this.airGrabs[this.grab2] = (this.airGrabs[this.grab2] || 0) + dt;
         if (!this.airGrabOrder.includes(this.grab2)) this.airGrabOrder.push(this.grab2);
@@ -4312,7 +4318,18 @@ export class Player {
     if (this.pos.y <= h && (this.vel.y <= 0.5 || this.vel.dot(this._n) < 0.3)) this._land(h, this._n);
   }
 
+  _queueSkateFlip(dt, c) {
+    if (this._queuedFlip && (this._queuedFlip.time -= dt) <= 0) this._queuedFlip = null;
+    const slots = [c.grab, c.grab2].filter((slot) => SKATE_FLIPS[slot]);
+    if (!(c.grabMode ?? c.slide) && (this.state === 'ground' || this.state === 'air')) {
+      const fresh = slots.filter((slot) => !this._flipSlots.includes(slot)).at(-1);
+      if (fresh) this._queuedFlip = { slot: fresh, time: 0.18 };
+    } else this._queuedFlip = null;
+    this._flipSlots = slots;
+  }
+
   _land(h, n) {
+    this._queuedFlip = null;
     // Skate: Flip nicht fertig (Brett noch nicht gefangen) = Sturz
     if (this.flipTrick) {
       const done = this.flipTrick.t / this.flipTrick.T;
@@ -4372,9 +4389,10 @@ export class Player {
 
     // Sturz, wenn man nicht auf den Ski landet (Kopf/Rücken voran), viel zu
     // hart aufkommt oder beim Aufsetzen noch den Ski in der Hand hält
-    if (!pitchOk || impact > T.hardImpact || this.grab) {
+    const heldSkiGrab = !SKATE && this.grab;
+    if (!pitchOk || impact > T.hardImpact || heldSkiGrab) {
       this.normal.copy(n);
-      this._crash(!pitchOk ? 'flip' : this.grab ? 'grab' : 'aufprall', info);
+      this._crash(!pitchOk ? 'flip' : heldSkiGrab ? 'grab' : 'aufprall', info);
       return;
     }
 
@@ -4471,7 +4489,7 @@ export class Player {
     this._crashRollVel = (fall === 'side' ? 1 : 0.4) * Math.min(1, sp / 10) * 9 * (Math.random() < 0.5 ? -1 : 1);
     this._crashRestRoll = fall === 'back' ? 0 : fall === 'front' ? Math.PI : this._crashSideSign * Math.PI / 2;
     this._startTumble(fall, sp, flipDir, info);
-    this._ejectSkis(sp, reason);
+    if (!this.rig.isBoard) this._ejectSkis(sp, reason);
     this.events.push({ type: 'crash', reason, ...info });
   }
 
@@ -4854,12 +4872,15 @@ export class Player {
       }
     }
     // Grab im Pop auf der Rail (Taste gehalten, solange man in der Luft ist)
-    if (this.railHopY > 0 && c.grab) {
-      if (this.grab !== c.grab) this.grabTime = 0;
-      this.grab = c.grab;
+    const grab = SKATE
+      ? ((c.grabMode ?? c.slide) && c.grab ? 'grab-' + c.grab : null)
+      : c.grab;
+    if (this.railHopY > 0 && grab) {
+      if (this.grab !== grab) this.grabTime = 0;
+      this.grab = grab;
       this.grabTime += dt;
-      this.grab2 = c.grab2 && c.grab2 !== c.grab ? c.grab2 : null;
-      info.grabs[c.grab] = (info.grabs[c.grab] || 0) + dt;
+      this.grab2 = !SKATE && c.grab2 && c.grab2 !== c.grab ? c.grab2 : null;
+      info.grabs[grab] = (info.grabs[grab] || 0) + dt;
     } else {
       this.grab = null;
       this.grab2 = null;
@@ -5112,6 +5133,9 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
+    rig.skatePush = SKATE && this.state === 'ground' && this.poling
+      ? (rig.goofy !== this.switch ? 'L' : 'R') : null;
+    rig.pushFootSet = false;
     // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
     if (this.flipTrick && this.state === 'air') {
       const fs = rig.flipState || (rig.flipState = {});
@@ -5243,14 +5267,14 @@ export class Player {
     }
     const railHop = this.state === 'rail' && this.railHopY > 0;
     this._popExt = this.state === 'air' || railHop ? damp(this._popExt || 0, 0, railHop ? 7 : 5.5, dt) : 0;   // Strecken hält etwas länger (sichtbar)
-    const tuckGoal = this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
+    const tuckGoal = !SKATE && this.state === 'ground' && !this.butter && !this.poling && c.pitch > 0.3;
     this._tuckPose = damp(this._tuckPose, tuckGoal ? 1 : 0, 9, dt);
     this._rideLoad = damp(this._rideLoad, this.state === 'ground' ? this._load || 0 : 0, 9, dt);
     this.rig.armFree = 0;   // nur die Hocke gibt die Arme frei (unten)
     let target = basePose();
     if (this.state === 'ground' && this.poling && this.rig.isBoard) {
       // Snowboard: ohne Stöcke anschieben (snowboard.js)
-      boardPushPose(this.poleT, target);
+      boardPushPose(this.poleT, target, rig.skatePush);
     } else if (this.state === 'ground' && this.poling) {
       polePose(this.poleT, target);
       // ohne Stöcke (Locker → Poles Off): gleicher Anschub, aber die Arme
@@ -5336,7 +5360,7 @@ export class Player {
       target.rsz += Math.max(0, l) * 0.25 * carvePose;
       target.twist += l * 0.12 * carvePose;
       // Landung: Skispitzen werden kurz in den Schnee gedrückt (links/rechts leicht verschieden)
-      if (sq > 0.03) {
+      if (!rig.isBoard && sq > 0.03) {
         target.skiPL -= sq * 0.1; target.skiPR -= sq * 0.07;
         target.footL += sq * 0.04; target.footR -= sq * 0.03;
       }
@@ -5508,63 +5532,65 @@ export class Player {
       target.headRoll = -target.roll * 0.5;
       target.lean += wobble(rt, sd + 9.7, 0.8) * 0.06 * bal;
       target.crouch += wobble(rt, sd + 12.3, 1.6) * 0.04 * bal;
-      // --- Ski arbeiten einzeln (nicht starr parallel wie ein Brett)
-      const skiBase = SKI_POSE_KEYS.map((k) => target[k] || 0);
-      {
-        const tube = this.rail && this.rail.kind === 'tube';
-        const sideL = this._railLandSide || 1;
-        // Aufsetzen: Spitzen tauchen ab und federn nach, links und rechts leicht versetzt
-        const land = (this._railLand || 0) * Math.exp(-rt * 5.5);
-        const osc = (ph) => Math.cos(rt * 15 + ph);
-        target.skiPL -= land * 0.13 * osc(0);
-        target.skiPR -= land * 0.13 * osc(0.9);
-        target.footL += land * 0.05 * sideL * osc(0.4);
-        target.footR -= land * 0.05 * sideL * osc(0.4);
-        target.skiRL += land * 0.07 * sideL * osc(1.3);
-        target.skiRR += land * 0.07 * sideL * osc(1.8);
-        // Balancieren: jeder Ski bewegt sich ein wenig selbst – Spitze, Kante,
-        // Fuss vor/zurück; auf der runden Tube kippen die Kanten mehr
-        const bk = bal;
-        const edgeW = tube ? 0.09 : 0.05;
-        const e0 = wobble(rt, sd + 21.1, 1.3) * edgeW;
-        target.skiRL += (e0 + wobble(rt, sd + 23.7, 2.1) * edgeW * 0.35) * bk;
-        target.skiRR += (e0 + wobble(rt, sd + 26.3, 2.1) * edgeW * 0.35) * bk;
-        target.skiPL += wobble(rt, sd + 29.9, 1.5) * 0.045 * bk;
-        target.skiPR += wobble(rt, sd + 31.4, 1.5) * 0.045 * bk;
-        const sc = wobble(rt, sd + 34.2, 0.9) * 0.045 * bk;
-        target.footL += sc; target.footR -= sc;
-        target.skiYL += wobble(rt, sd + 37.5, 1.1) * 0.025 * bk;
-        target.skiYR += wobble(rt, sd + 39.8, 1.1) * 0.025 * bk;
-        // Pop laden: ein Ski kippt nach hinten (Spitze hoch), der andere nach
-        // vorne, die Füsse verschieben sich gegeneinander – wie beim Abdrücken
-        const ch = ease(this.charge);
-        // (dezent: zu viel wirkt unruhig – Wunsch des Besitzers)
-        if (ch > 0) {
-          target.skiPL += ch * 0.07;
-          target.skiPR -= ch * 0.05;
-          target.footL += ch * 0.05;
-          target.footR -= ch * 0.035;
-          target.skiRL += ch * 0.015; target.skiRR -= ch * 0.015;
+      if (!rig.isBoard) {
+        // --- Ski arbeiten einzeln (nicht starr parallel wie ein Brett)
+        const skiBase = SKI_POSE_KEYS.map((k) => target[k] || 0);
+        {
+          const tube = this.rail && this.rail.kind === 'tube';
+          const sideL = this._railLandSide || 1;
+          // Aufsetzen: Spitzen tauchen ab und federn nach, links und rechts leicht versetzt
+          const land = (this._railLand || 0) * Math.exp(-rt * 5.5);
+          const osc = (ph) => Math.cos(rt * 15 + ph);
+          target.skiPL -= land * 0.13 * osc(0);
+          target.skiPR -= land * 0.13 * osc(0.9);
+          target.footL += land * 0.05 * sideL * osc(0.4);
+          target.footR -= land * 0.05 * sideL * osc(0.4);
+          target.skiRL += land * 0.07 * sideL * osc(1.3);
+          target.skiRR += land * 0.07 * sideL * osc(1.8);
+          // Balancieren: jeder Ski bewegt sich ein wenig selbst – Spitze, Kante,
+          // Fuss vor/zurück; auf der runden Tube kippen die Kanten mehr
+          const bk = bal;
+          const edgeW = tube ? 0.09 : 0.05;
+          const e0 = wobble(rt, sd + 21.1, 1.3) * edgeW;
+          target.skiRL += (e0 + wobble(rt, sd + 23.7, 2.1) * edgeW * 0.35) * bk;
+          target.skiRR += (e0 + wobble(rt, sd + 26.3, 2.1) * edgeW * 0.35) * bk;
+          target.skiPL += wobble(rt, sd + 29.9, 1.5) * 0.045 * bk;
+          target.skiPR += wobble(rt, sd + 31.4, 1.5) * 0.045 * bk;
+          const sc = wobble(rt, sd + 34.2, 0.9) * 0.045 * bk;
+          target.footL += sc; target.footR -= sc;
+          target.skiYL += wobble(rt, sd + 37.5, 1.1) * 0.025 * bk;
+          target.skiYR += wobble(rt, sd + 39.8, 1.1) * 0.025 * bk;
+          // Pop laden: ein Ski kippt nach hinten (Spitze hoch), der andere nach
+          // vorne, die Füsse verschieben sich gegeneinander – wie beim Abdrücken
+          const ch = ease(this.charge);
+          // (dezent: zu viel wirkt unruhig – Wunsch des Besitzers)
+          if (ch > 0) {
+            target.skiPL += ch * 0.07;
+            target.skiPR -= ch * 0.05;
+            target.footL += ch * 0.05;
+            target.footR -= ch * 0.035;
+            target.skiRL += ch * 0.015; target.skiRR -= ch * 0.015;
+          }
+          // Drehen auf der Rail (Swap / frei): ein Ski läuft voraus, der andere
+          // hängt nach – Füsse scheren, Spitzen heben sich leicht, Kanten kippen mit
+          const rv = THREE.MathUtils.clamp(this._railRotVel || 0, -12, 12);
+          target.skiYL += rv * 0.022;
+          target.skiYR -= rv * 0.012;
+          target.footL += rv * 0.012;
+          target.footR -= rv * 0.012;
+          target.skiPL += Math.abs(rv) * 0.008;
+          target.skiPR -= Math.abs(rv) * 0.005;
+          target.skiRL += rv * 0.006; target.skiRR += rv * 0.006;
+          // Press: der vordere/hintere Ski geht etwas mehr mit als der andere
+          const pr = this.railPress || 0;
+          target.skiPL -= pr * 0.05;
+          target.skiPR -= pr * 0.02;
+          target.footL += pr * 0.04;
+          target.footR -= pr * 0.02;
         }
-        // Drehen auf der Rail (Swap / frei): ein Ski läuft voraus, der andere
-        // hängt nach – Füsse scheren, Spitzen heben sich leicht, Kanten kippen mit
-        const rv = THREE.MathUtils.clamp(this._railRotVel || 0, -12, 12);
-        target.skiYL += rv * 0.022;
-        target.skiYR -= rv * 0.012;
-        target.footL += rv * 0.012;
-        target.footR -= rv * 0.012;
-        target.skiPL += Math.abs(rv) * 0.008;
-        target.skiPR -= Math.abs(rv) * 0.005;
-        target.skiRL += rv * 0.006; target.skiRR += rv * 0.006;
-        // Press: der vordere/hintere Ski geht etwas mehr mit als der andere
-        const pr = this.railPress || 0;
-        target.skiPL -= pr * 0.05;
-        target.skiPR -= pr * 0.02;
-        target.footL += pr * 0.04;
-        target.footR -= pr * 0.02;
+        // alles etwas deutlicher, damit man es im Spiel gut sieht (Wunsch des Besitzers)
+        SKI_POSE_KEYS.forEach((k, i) => { target[k] = skiBase[i] + (target[k] - skiBase[i]) * SKI_MOVE; });
       }
-      // alles etwas deutlicher, damit man es im Spiel gut sieht (Wunsch des Besitzers)
-      SKI_POSE_KEYS.forEach((k, i) => { target[k] = skiBase[i] + (target[k] - skiBase[i]) * SKI_MOVE; });
       // Grab im Pop auf der Rail: gleiche Haltung wie in der Luft
       if (railHop && this.grab) this._grabPose(target);
     } else {
@@ -5735,19 +5761,21 @@ export class Player {
         target.crouch -= Math.max(0, rise) * 0.04 * k;
         target.lsx += Math.max(0, rise) * 0.03 * k; target.rsx += Math.max(0, rise) * 0.03 * k;
         target.lsz -= Math.max(0, -rise) * 0.05 * k; target.rsz += Math.max(0, -rise) * 0.05 * k;
-        // Ski arbeiten einzeln in der Höhe und vor/zurück. Ein breiterer Stand
-        // hält sowohl Spitzen als auch Enden auseinander.
-        target.skiPL += (wobble(t, sd, 0.7) * 0.05 + rise * 0.05) * k;
-        target.skiPR += (wobble(t, sd + 4.7, 0.7) * 0.05 + rise * 0.05) * k;
-        const sc = wobble(t, sd + 9.1, 0.6) * 0.04 * k;
-        target.footL += sc; target.footR -= sc;
-        if (!this.grab && !this.rig.isBoard) target.stance += 0.035 * k;
-        target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
-        target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
-        // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
         const sv = spinMotion;
-        const lag = THREE.MathUtils.clamp(-sv * 0.007, -0.035, 0.035) * k;
-        target.skiYL -= lag; target.skiYR += lag;
+        if (!rig.isBoard) {
+          // Ski arbeiten einzeln in der Höhe und vor/zurück. Ein breiterer Stand
+          // hält sowohl Spitzen als auch Enden auseinander.
+          target.skiPL += (wobble(t, sd, 0.7) * 0.05 + rise * 0.05) * k;
+          target.skiPR += (wobble(t, sd + 4.7, 0.7) * 0.05 + rise * 0.05) * k;
+          const sc = wobble(t, sd + 9.1, 0.6) * 0.04 * k;
+          target.footL += sc; target.footR -= sc;
+          if (!this.grab) target.stance += 0.035 * k;
+          target.skiRL += wobble(t, sd + 18.8, 0.6) * 0.03 * k;
+          target.skiRR += wobble(t, sd + 21.4, 0.6) * 0.03 * k;
+          // Drehung: Ski hängen nach, Körper legt sich in die Drehung, ein Bein zieht mehr an
+          const lag = THREE.MathUtils.clamp(-sv * 0.007, -0.035, 0.035) * k;
+          target.skiYL -= lag; target.skiYR += lag;
+        }
         target.roll = (target.roll || 0) + THREE.MathUtils.clamp(sv * 0.012, -0.08, 0.08);
         target.legDiff = (target.legDiff || 0) + THREE.MathUtils.clamp(sv * 0.003, -0.02, 0.02);
         target.headRoll = (target.headRoll || 0) + THREE.MathUtils.clamp(-sv * 0.015, -0.1, 0.1);
@@ -5789,7 +5817,7 @@ export class Player {
     // nach der Landung: Beine und Körper gleiten weich aus der Luft-Haltung
     // (vorher in ~80 ms – fühlte sich wie Einrasten an)
     const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
-    const airPoseRate = this.grab ? lerp(11, 16, THREE.MathUtils.smoothstep(this.grabTime, 0.03, 0.22)) : 12;
+    const airPoseRate = this.grab ? (SKATE ? 30 : lerp(11, 16, THREE.MathUtils.smoothstep(this.grabTime, 0.03, 0.22))) : 12;
     // Pop: explosiv strecken – direkt nach dem Absprung schneller in die gestreckte Haltung
     const popRate = this.state === 'air' && this._popExt > 0.25 && !this.grab ? lerp(airPoseRate, 34, Math.min(1, (this._popExt - 0.25) * 2)) : airPoseRate;
     this._blendPose(target, dt, this.poling ? 18 : this.state === 'air' ? popRate : lerp(4.5, 12, landSoft));
@@ -5836,7 +5864,9 @@ export class Player {
         w.set(0, 0, 0).applyMatrix4(rig.board.matrixWorld);
         gap = w.y - this.groundAt(w.x, w.z, w.y + 0.5, this._bgG || (this._bgG = new THREE.Vector3()));
       }
-      if (settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt)) syncRig(rig);
+      const settled = settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt);
+      if (rig.skatePush) skatePushFoot(rig, this.poleT, ANKLE_H);
+      if (settled || rig.skatePush) syncRig(rig);
       // Skateboard: Räder drehen mit dem Tempo (am Boden), in der Luft laufen sie aus
       const wh = rig.board.userData.wheels;
       if (wh) {
@@ -6113,7 +6143,14 @@ export class Player {
     // Snowboard: Bein nicht bewegen – das Board hängt an beiden Füssen, sonst
     // wandert der Griffpunkt mit jedem Schritt mit (Zittern in der Luft)
     // auch der Oberkörper bleibt (sonst zittert der Kopf mit, der am Oberkörper hängt) – nur der Arm greift
-    if (G0.board) for (const i of [3, 4, 5, 6, 7, 8]) LIM[i] = [pose[i], pose[i]];
+    if (G0.board) {
+      for (const i of [3, 4, 5]) LIM[i] = [pose[i], pose[i]];
+      if (SKATE) {
+        LIM[6] = [Math.max(-1.18, pose[6] - 0.30), pose[6] + 0.08];
+        LIM[7] = [pose[7] - 0.18, pose[7] + 0.18];
+        LIM[8] = [pose[8] - 0.18, pose[8] + 0.18];
+      } else for (const i of [6, 7, 8]) LIM[i] = [pose[i], pose[i]];
+    }
     // Kein Ski durch ein Bein: Abstand Ski ↔ Bein-Achsen (Hose ~16 cm dick)
     const legs = ['L', 'R'].map((S) => ({ S, l: rig.legs[S] }));
     const J = { L: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
@@ -6127,6 +6164,7 @@ export class Player {
     };
     const _pt = this._ikPt || (this._ikPt = new THREE.Vector3());
     const clash = () => {
+      if (G0.board) return 0;
       for (const { S, l } of legs) { l.hip.getWorldPosition(J[S][0]); l.knee.getWorldPosition(J[S][1]); l.ankle.getWorldPosition(J[S][2]); }
       let c = 0;
       for (const { S: SK, l: lk } of legs) {
@@ -6461,7 +6499,7 @@ export class Player {
    */
   _blendPose(target, dt, rate) {
     // Pop: den Stand kurz verbreitern, ohne Spitzen oder Enden zusammenzudrehen.
-    if (this._popSpread > 0.01) {
+    if (!this.rig.isBoard && this._popSpread > 0.01) {
       const k = Math.sin(Math.min(1, this._popSpread) * Math.PI * 0.5);
       target.stance = (target.stance || 0) + 0.09 * k;
       this._popSpread *= Math.exp(-dt * 2.6);

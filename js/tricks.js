@@ -99,9 +99,10 @@ const SCORING = {
 
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 // Snowboard (Locker → Gear): gleiche Punkte, Snowboard-Namen (snowboard.js)
-const onBoard = () => !!(outfit.ids && outfit.ids.gear === 'board');
+const onBoard = () => SKATE || !!(outfit.ids && outfit.ids.gear === 'board');
 const goofy = () => !!(outfit.ids && outfit.ids.stance === 'goofy');
 const gn = (g) => (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[g];
+const grabMinimum = (slot) => slot.startsWith('grab-') ? 0.12 : SCORING.grabMinTime;
 const BEST_KEY = 'steezers.best.v1';
 
 /** Punkte für eine Drehung; Zwischenwerte (90er von Rails) werden interpoliert */
@@ -283,9 +284,9 @@ export class TrickSystem {
     // Grabs in der Reihenfolge, in der sie kamen (nur lange genug gehaltene).
     // Längster = Haupt-Grab; weitere = Grab-Wechsel; zwei gleichzeitig = Double
     const held = e.grabs || {};
-    const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= S.grabMinTime);
+    const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= grabMinimum(g));
     const holdTime = grabs.reduce((m, g) => Math.max(m, held[g]), 0);
-    const dbl = Object.entries(e.doubles || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
+    const dbl = Object.entries(e.doubles || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
     if (dbl) grabs.double = dbl[0].split('+').sort((x, y) => grabs.indexOf(x) - grabs.indexOf(y));
     const mainGrab = grabs.length ? grabs[0] : null;
 
@@ -418,7 +419,7 @@ export class TrickSystem {
     else if (e.turned > 2) name += ` · ${e.turned * 90} ${swap}`;
     if (press[1] > 0.35) name += ` · ${press[0]}`;
     // Grab im Pop auf der Rail
-    const rg = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
+    const rg = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
     if (rg) {
       base += S.grabBase + Math.min(rg[1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
       name += ` · ${gn(rg[0])}`;
@@ -433,7 +434,7 @@ export class TrickSystem {
   /** Landung nach dem Absprung von einer Rail: Spin raus (90 / 270 / 450 Out) und Grabs */
   _onRailExit(e) {
     const S = SCORING;
-    const grabs = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1]);
+    const grabs = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((a, b) => b[1] - a[1]);
     const grab = grabs.length ? grabs[0][0] : null;
     if (e.spin < 90 && !grab) return; // einfach runtergesprungen
     let base = spinPoints(e.spin) * S.spinOutFactor + e.airTime * S.airtimePerSec;

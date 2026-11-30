@@ -171,12 +171,13 @@ export class Hud {
       // Snowboard: Board-Namen (Indy, Melon …)
       const GN = player.rig && player.rig.isBoard ? BOARD_GRAB_NAMES : GRAB_NAMES;
       if (player.grab) parts.push(GN[player.grab] + (player.grab2 ? ` + ${GN[player.grab2]}` : ''));
+      if (player.flipTrick) parts.push(GN[player.flipTrick.slot]);
       live = parts.join(' · ');
     } else if (player.state === 'ground' && player.butter && player.butter.time > 0.15) {
       // Butter live: Ende + bisher gedrehte Grad
       const B = player.butter;
       const deg = Math.floor(Math.abs(B.yaw) / Math.PI + 0.2) * 180;
-      live = `${B.end > 0 ? 'Nose' : 'Tail'} Butter${deg ? ` ${deg}` : ''}`;
+      live = `${SKATE ? (B.end > 0 ? 'Nose Manual' : 'Manual') : B.end > 0 ? 'Nose Butter' : 'Tail Butter'}${deg ? ` ${deg}` : ''}`;
     }
     // Rail: aktueller Rail-Trick live (Boardslide, 270 On …)
     if (onRail && player.railLabel) live = player.railLabel;
