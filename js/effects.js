@@ -124,6 +124,7 @@ export class SkiTracks {
   }
 
   update(player) {
+    if (LINE.skate) { this.strips = null; return; }   // Beton: keine Spuren
     if (player.state !== 'ground' || player.speed < 0.8) {
       this.strips = null;
       return;
@@ -247,7 +248,7 @@ export class SnowSpray {
 
   /** Laufendes Spray je nach Fahrsituation */
   fromPlayer(dt, player) {
-    if (player.state !== 'ground') return;
+    if (player.state !== 'ground' || LINE.skate) return;   // Beton: kein Schneestaub
     const sp = player.speed;
     // leichter, feiner Schneestaub hinten an den Skienden, wächst mit dem Tempo
     // (Tempogefühl) – nur auf dem Schnee, nicht auf Rails, Tubes, Boxen oder
@@ -293,6 +294,7 @@ export class SnowSpray {
 
   /** Schneewolke bei Landung oder Sturz */
   burst(pos, vel, strength) {
+    if (LINE.skate) return;   // Beton: kein Schnee bei Landung/Sturz
     const dir = new THREE.Vector3(vel.x * 0.3, 0, vel.z * 0.3);
     this.emit(pos, dir, Math.round(20 + strength * 12), 3 + strength * 0.4, 1.5 + strength * 0.25);
   }

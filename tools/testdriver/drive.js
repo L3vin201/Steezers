@@ -25,6 +25,18 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // Eine Szene: Start (d, Tempo, Spur), dann Abschnitte mit Dauer und Eingabe.
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
+  // Skate-Spiel: Concrete Plaza – oben anschieben, über die Plaza rollen
+  skatepush: {
+    start: { d: 14, speed: 1, lane: 0 },
+    seq: [[6, C({ pitch: 1 })], [6, C()]],
+    shots: [[0.6, 'side'], [0.6, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
+  },
+  // Skate: Ollie auf flachem Beton
+  skateollie: {
+    start: { d: 40, speed: 7, lane: -2 },
+    seq: [[0.4, C({ jump: true })], [1.6, C()]],
+    shots: [[0.55, 'side'], [0.7, 'side'], [0.7, 'f34']],
+  },
   // S-Kurven auf dem flacheren Mittelteil
   carve: {
     start: { d: 290, speed: 12, lane: 10 },
