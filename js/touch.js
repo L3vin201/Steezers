@@ -18,7 +18,7 @@ export const touch = {
   grab: null,
   grabMode: false,
   respawnHeld: false,
-  edges: new Set(),        // in diesem Frame angetippt: respawn, pause, lift, skip, cam
+  edges: new Set(),        // Inputs tapped this frame
 };
 
 const TRICKS = [
@@ -47,8 +47,6 @@ function build() {
     </div>
     <div class="touch__ctx">
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="cam" data-show="ride">Camera</button>
-      <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="skip" data-show="ride">Skip</button>
-      <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="lift" data-show="hint">Lift</button>
     </div>
     <div class="touch__pad">
       ${TRICKS.map(([id, name], i) => `<button class="touch__btn touch__btn--grab mono" type="button" data-grab="${id}" style="--i:${i}">${name}</button>`).join('')}
@@ -88,7 +86,7 @@ function down(e) {
   t.classList.add('is-down');
   if (t.dataset.tap) touch.edges.add(t.dataset.tap);
   if (t.dataset.grab) touch.edges.add(t.dataset.grab);
-  if (t.dataset.hold === 'jump') { touch.edges.add('jump'); touch.edges.add('skip'); }   // Pop überspringt auch die Liftfahrt
+  if (t.dataset.hold === 'jump') touch.edges.add('jump');
   refresh();
 }
 
@@ -167,11 +165,7 @@ export function updateTouch(active) {
     root.hidden = !active;
     if (!active) release();
   }
-  if (!active) return;
-  const hud = document.getElementById('hud');
-  const hint = document.getElementById('hud-lifthint');
-  const riding = !!(hud && hud.classList.contains('is-lift'));
-  root.dataset.ctx = riding ? 'ride' : hint && hint.classList.contains('is-active') ? 'hint' : '';
+
 }
 
 /** nach dem Auslesen: Antipp-Ereignisse gelten nur ein Bild */
@@ -197,7 +191,7 @@ export function enableTouch(on) {
   const bal = document.querySelector('.hud__balance-keys');
   if (bal) {
     if (!keyText.has('bal')) keyText.set('bal', bal.innerHTML);
-    bal.innerHTML = on ? 'Stick <b>←→</b> swap · <b>↑↓</b> press · <b>Pop</b> hop · stick + <b>Pop</b> off' : keyText.get('bal');
+    bal.innerHTML = on ? '<b>Ollie</b> hop · stick to turn in the air · ollie off at the edge' : keyText.get('bal');
   }
   if (on && !document.querySelector('.rotate-note')) {
     const n = document.createElement('div');

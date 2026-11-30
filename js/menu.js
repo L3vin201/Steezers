@@ -28,7 +28,6 @@ import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party, publicRide } from './party.js';
 import { MULTIPLAYER_URL } from './config.js';
-import { SKATE } from './snowboard.js';
 import { stats, favouritePark } from './stats.js';
 import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
@@ -38,36 +37,23 @@ const pad2 = (n) => String(n).padStart(2, '0');
 
 // Locker: Teile und ihre Abschnitte [Outfit-Schlüssel, Titel, Bildausschnitt]
 const LOCKER_PARTS = {
-  helmet: { label: 'Helmet', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
+  helmet: { label: 'Beanie', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
   goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
   skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
   gaiter: { label: 'Gaiter', frame: 'gaiter', sections: [['gaiter', 'Color', 'gaiter'], ['skin', 'Skin tone', 'gaiter']] },
-  jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
+  jacket: { label: 'Hoodie', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
-  boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
-  // Gear (Wunsch des Besitzers: ein Fenster): Ski oder Snowboard, Stand, Farbe/Muster
-  skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
-  poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
+  boots: { label: 'Shoes', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
+  skis: { label: 'Deck', frame: 'skis', sections: [['skis', 'Deck color', 'skis'], ['stance', 'Stance', 'skis']] },
 };
-// Skate-Spiel: Skater ohne Brille, Halstuch, Handschuhe, Stöcke – Beanie, Hoodie,
-// Hose, Schuhe, Deck (Farbe der Unterseite) und Stand (Regular/Goofy)
-if (SKATE) {
-  LOCKER_PARTS.helmet = { label: 'Beanie', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] };
-  LOCKER_PARTS.jacket = { label: 'Hoodie', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] };
-  LOCKER_PARTS.boots = { label: 'Shoes', frame: 'boots', sections: [['boots', 'Color', 'boots']] };
-  LOCKER_PARTS.skis = { label: 'Deck', frame: 'skis', sections: [['skis', 'Deck color', 'skis'], ['stance', 'Stance', 'skis']] };
-}
+
 // Locker-Tabs (Wunsch des Besitzers): wenige Karten pro Tab, Farben direkt darunter
-const LOCKER_TABS = SKATE ? [
+const LOCKER_TABS = ([
   { id: 'head', label: 'Head', parts: ['helmet', 'skin'] },
   { id: 'body', label: 'Body', parts: ['jacket', 'pants'] },
   { id: 'gear', label: 'Gear', parts: ['skis', 'boots'] },
-] : [
-  { id: 'head', label: 'Head', parts: ['helmet', 'goggles', 'gaiter'] },
-  { id: 'body', label: 'Body', parts: ['jacket', 'gloves', 'pants'] },
-  { id: 'gear', label: 'Gear', parts: ['skis', 'boots', 'poles'] },
-];
+]);
 // Outfit-Presets: 3 Plätze, im Browser und (eingeloggt) im Konto (auth.savePresets)
 const PRESET_KEY = 'steezers.outfitPresets.v1';
 function loadPresets() {
@@ -96,36 +82,22 @@ const WIPE_LABELS = {
 };
 
 // Ladebildschirm: Schritte und Tipps
-const TIPS = SKATE ? [
+const TIPS = ([
   'Tap Q, F, E, C or V just before or after the ollie for a board flip.',
   'Hold W to push. Tap S to powerslide and scrub speed.',
   'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
   'Steer as you charge the ollie to start a spin with more momentum.',
   'Hold Shift + W for a nose manual or Shift + S for a manual.',
-] : [
-  'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
-  'Too fast for the kicker? Tap S: skis sideways, speed out.',
-  'Rails and boxes lock on by themselves. Keep your balance with A/D.',
-  'Mixing up your tricks scores more than repeating the same one.',
-  'A crash costs your whole combo. Sometimes clean beats big.',
-  'Hold grabs longer for more style, but let go before you land.',
-];
+]);
 // Tipps für Handy/Tablet (ohne Tastatur)
-const TOUCH_TIPS = SKATE ? [
+const TOUCH_TIPS = ([
   'Tap a trick button just before or after the ollie for a board flip.',
-  'Push the stick up to push, pull it back to powerslide.',
+  'Push the stick up to push, pull it back to foot brake.',
   'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
   'Move the stick left or right as you charge the ollie to wind up a spin.',
-] : [
-  'Push the stick left or right in the air to spin, up or down to flip. Let go and you stop clean.',
-  'Too fast for the kicker? Pull the stick back to brake.',
-  'Rails and boxes lock on by themselves. Tap Pop to hop and stay on the rail.',
-  'Mixing up your tricks scores more than repeating the same one.',
-  'A crash costs your whole combo. Sometimes clean beats big.',
-  'Hold a grab button longer for more style, but let go before you land.',
-];
+]);
 const LOAD_MS = 2400;
 
 export class Menu {
@@ -471,12 +443,6 @@ export class Menu {
       this._lkGroup = el.dataset.key;
       audio.play('tick');
       this._lockerOpen(el.dataset.key === 'gear' ? 'skis' : 'jacket');
-      return;
-    }
-    if (action === 'lk-gear') {
-      outfit.set('gear', el.dataset.value);
-      this._lkBuilt = null;
-      this._renderLocker(true);
       return;
     }
     if (action === 'lk-tab') {
@@ -1073,7 +1039,6 @@ export class Menu {
       '<span>Season 26/27</span>',
       '<img src="assets/logo/mark-white.png?v=20261130-skate" alt="">',
       '<b>STEEZERS</b>',
-      '<span>Freeski Tour</span>',
     ];
     let html = '';
     for (let r = 0; r < 9; r++) {
@@ -1496,10 +1461,6 @@ export class Menu {
         </div>
         <div class="lk__pills" id="lk-strip-rider"></div>
         <div class="lk__pills" id="lk-strip-gear"></div>
-        <div class="lk__gear" role="tablist" aria-label="Ski or snowboard"${SKATE ? ' hidden style="display:none"' : ''}>
-          <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="ski" role="tab">Skis</button>
-          <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="board" role="tab">Snowboard</button>
-        </div>
         <div class="lk__presets">
           <span class="lk__presets-label mono">Outfits</span>
           ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset mono" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
@@ -1657,12 +1618,6 @@ export class Menu {
       }
     }
 
-    // Snowboard: keine Stöcke (Karte aus)
-    const board = outfit.ids.gear === 'board';
-    // nur die Karten des gewählten Tabs; Snowboard: keine Stöcke
-    for (const card of scr.querySelectorAll('.lk-card')) card.hidden = card.dataset.part === 'poles' && board;
-    for (const b of scr.querySelectorAll('.lk-gear')) b.classList.toggle('is-on', b.dataset.value === (board ? 'board' : 'ski'));
-    if (board && this._lkEdit === 'poles') { this._lkEdit = 'skis'; this._lkBuilt = null; }
     // Übersicht: Karten mit Bild, Name und Farbpunkt
     for (const card of scr.querySelectorAll('.lk-card')) {
       const c = LOCKER_PARTS[card.dataset.part];
@@ -1677,7 +1632,7 @@ export class Menu {
         if (!so.exclusive && c.cut && outfit.ids[c.cut] === 'baggy') name = `Baggy · ${name}`;
       }
       if (card.dataset.part === 'skis') {
-        card.querySelector('.lk-card__label').textContent = SKATE ? 'Deck' : board ? 'Snowboard' : 'Skis';
+        card.querySelector('.lk-card__label').textContent = ('Deck');
         const so = OUTFIT_OPTIONS.skis.options[outfit.index('skis')];
         name = so ? so.name : name;
       }
@@ -1699,7 +1654,7 @@ export class Menu {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
         return so.exclusive ? so : null;
       };
-      const builtKey = `${this._lkEdit}|${ids.gear}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
+      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
         // Kein Schalter Normal | Baggy mehr (Wunsch des Besitzers): im Locker ist alles
@@ -1709,7 +1664,7 @@ export class Menu {
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
           </div>` : '';
         // Snowboard-Stand nur, wenn Snowboard gewählt ist
-        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'gear' && (k !== 'stance' || ids.gear === 'board')).map(([k, title, frame]) => {
+        body.innerHTML = cutSw + c.sections.map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `
@@ -2121,7 +2076,7 @@ export class Menu {
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie']]],
         ['Air', [['Spin', 'Stick ←→'], ['Flip the board (tap a trick)', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
-        ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Pop off (release)', 'Ollie']]],
+        ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
         ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;

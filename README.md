@@ -77,7 +77,7 @@ Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unte
 - **Leertaste** halten und loslassen, um einen Ollie zu machen.
 - In der Luft **A/D** zum Drehen halten. **Q, E, F, C, V** lösen Boardflips aus. **Shift** plus eine Trick-Taste löst einen Grab aus.
 - **Shift + W** startet einen Nose Manual, **Shift + S** einen Manual. Während des Manuals löst **A/D** einen 180°-Pivot aus.
-- Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **A/D** verlagert auf dem Rail das Gewicht zur Seite. **Leertaste** halten und loslassen, um abzuspringen.
+- Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **Leertaste** löst einen Hop auf dem Hindernis aus. Beim Hop ist mit **A/D** ein Wechsel der Grind-Stellung möglich. Am Ende kannst du mit der Leertaste vom Hindernis abspringen.
 - **R** zwei Sekunden halten, um den Run neu zu starten. **Esc** pausiert.
 - Am Ziel erscheint die Zusammenfassung mit Score, Tempo, Airtime und dem besten Trick. **Ride again** startet wieder oben.
 - Controller werden unterstützt. Die Belegung steht im Spiel unter **How to play**.
@@ -102,13 +102,13 @@ js/menu.js        Menülogik, Navigation, Pause, Ergebnis, Ladebildschirm
 js/avatar.js      3D-Avatar im Hauptmenü (eigener Renderer)
 js/park.js        Gelände, Beton, Rampen, Ledges und Rails
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
+js/skateboard.js  Deck, Trucks, Stance und Boardflips
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
 js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes) und Stimmung
 js/post.js        Nachbearbeitung je Grafikstufe: Bloom, Farbkorrektur je Park, Vignette, GTAO
 js/sfx.js         Spielsounds, beim Start physikalisch berechnet (Metall, Schnee, Grinden)
 js/village.js     Start- und Zielbereich je Park: Restaurant, Hütten, Container-Bar, Lodge, Sternwarte …
-js/lift.js        Lift-Renderer und Kamerafahrt aus der früheren Version
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-/Statistik-Abgleich, Freunde
 js/stats.js       Statistiken des Fahrers (Runs, Tricks, Airtime, Rails, Distanz, Topspeed …)
 js/friends-ui.js  Freunde-Seite: Suche, Anfragen, Liste, Vergleich der Statistiken, Party (bald)
@@ -120,13 +120,10 @@ tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
 js/game.js        Ablauf eines Runs
 js/hud.js         HUD im Spiel
-js/effects.js     Skispuren + Schneespray
-js/snow.js        Schneefall
 js/input.js       Tastatur + Gamepad, Tastenbelegung
 js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
 js/xp.js          Level-Kurve (50 Level) und XP-Formel eines Runs
 tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
-tools/testdriver/grablab.js Grab-Labor der früheren Version mit Ansichten aus mehreren Winkeln
 tools/testdriver/perf.js    Performance: Spiellogik pro Bild (aufgeteilt, schlimmstes Bild) und Dreiecke/Zeichenaufrufe
 ```

@@ -11,13 +11,11 @@ import { Replay } from './replay.js';
 import * as THREE from 'three';
 import { LINE } from './park.js';
 import { Player } from './player.js';
-import { TBAR_BAR_Y } from './lift.js';
 
 const sum = (list) => list.reduce((a, x) => a + (x.points || 0), 0);
 import { ChaseCamera } from './camera.js';
 import { Hud } from './hud.js';
 import { TrickSystem } from './tricks.js';
-import { SkiTracks, SnowSpray } from './effects.js';
 import { settings } from './settings.js';
 import { audio } from './audio.js';
 import { stats } from './stats.js';
@@ -26,13 +24,6 @@ const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: '
 
 // Kamera-Einstellungen auf dem Lift, relativ zum Sitz:
 // p/l = [entlang Seil bergauf, nach aussen (weg von der Mastmitte), Höhe]
-const LIFT_SHOTS = [
-  { p: [-5.5, 1.2, 2.0], l: [10, 0.4, 0.2] },     // von hinten, Blick bergauf über die Schulter
-  { p: [1.2, 5.2, 0.9], l: [0, -2, -1.2] },       // seitlich, Fahrer im Profil, Park dahinter
-  { p: [6.5, 4.5, 1.4], l: [-14, -7, -6] },       // von vorne, Blick zurück auf den Park
-  { p: [-9, 13, 7], l: [3, 0, -1] },              // weit, schräg von oben
-];
-const LIFT_SHOT_TIME = 7;
 
 const RESTART_HOLD = 2; // Sekunden R halten für einen Neustart (kurz drücken macht nichts mehr)
 
@@ -41,10 +32,7 @@ export class Game {
     this.onFinish = onFinish;
     this.scene = scene;
     this.park = park;
-    this.phase = 'run';      // 'run' | 'base' (Zielbereich) | 'lift'
-    this.liftT = 0;
-    this.liftChair = null;
-    this._liftCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false, shot: 0, t: 0, blend: 1 };
+    this.phase = 'run';      // 'run' | 'base'
     this._up = new THREE.Vector3();
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
@@ -53,10 +41,7 @@ export class Game {
     this.chase = new ChaseCamera(park);
     this.hud = new Hud(document.getElementById('hud'));
     this.tricks = new TrickSystem();
-    this.tracks = new SkiTracks(scene);
-    this.spray = new SnowSpray(scene);
     this.replay = new Replay(this.player);
-    this.replay.tracks = this.tracks;
     this.active = false;
     this.paused = false;
     this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
@@ -81,7 +66,6 @@ export class Game {
   stop() {
     // Run mittendrin verlassen (Hauptmenü): zählt als abgebrochen (halbe XP)
     if (this.phase === 'run') this._reportRun(false);
-    this._endLift();
     this.active = false;
     audio.ride(null);
     this.player.setVisible(false);
@@ -90,14 +74,6 @@ export class Game {
   }
 
   /** Neu starten (aus dem Pausenmenü) */
-  /** Aus der Zusammenfassung: mit dem Lift nach oben (Überspringen möglich) */
-  takeLift() {
-    this.paused = false;
-    if (this.phase === 'lift' || this.phase === 'toLift') return;
-    this.phase = 'toLift';
-    this.hud.setLiftHint(false);
-    this._fadeThen(() => this._startLift());
-  }
 
   restart() {
     this._newRun();
@@ -170,9 +146,7 @@ export class Game {
     this._xpSent = false;
     window.dispatchEvent(new CustomEvent('steezers:runStart'));   // Zähler "Runs started" (main.js)
     stats.jump();
-    this._endLift();
     this.phase = 'run';
-    this.hud.setLiftHint(false);
     this.runTime = 0;
     this.runTop = 0;
     this.runAir = 0;
@@ -182,7 +156,6 @@ export class Game {
     this.player.reset(LINE.start);
     this.player.events.length = 0;
     this.tricks.reset();
-    this.tracks.clear();
     this.replay.clear();
     this.hud.resetScore();
     this.chase.snap();
@@ -194,7 +167,6 @@ export class Game {
    * Pistenmitte). Der Run zählt danach nicht mehr (kein Bestwert, keine XP).
    */
   teleport(d, speed = 8, lane = 0) {
-    this._endLift();
     this.phase = 'run';
     this._finishTimer = 0;
     this.player.reset(d, speed, lane);
@@ -202,7 +174,6 @@ export class Game {
     this.tricks.reset();
     this.tricks.noScore = true;
     this._xpSent = true;   // keine XP für diesen Run
-    this.tracks.clear();
     this.chase.snap();
   }
 
@@ -217,7 +188,7 @@ export class Game {
     const player = this.player;
 
     // R halten: nach 2 s ganzer Run neu (einen Respawn per Taste gibt es nicht mehr)
-    if (controls.restartHold && this.phase !== 'lift' && !this._rLock) {
+    if (controls.restartHold && !this._rLock) {
       // echte Zeit (nicht dt): auch bei Rucklern genau 3 s
       const now = performance.now();
       if (!this._rStart) this._rStart = now;
@@ -236,22 +207,17 @@ export class Game {
     }
     this.hud.setRestart(this._rHold > 0.25 ? (this._rHold - 0.25) / (RESTART_HOLD - 0.25) : 0);
 
-    // Im Sessellift: keine Fahrphysik, eigene Kamera
-    if (this.phase === 'lift') {
-      this._updateLift(dt, camera, controls);
-      this._updateFade(dt);
-      return;
-    }
-
     // Während der Blende keine Eingaben
-    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, jumpTap: false, grab: null, grab2: null, respawn: false } : controls;
+    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, jumpTap: false, grab: null, grab2: null, flipTap: null, respawn: false } : controls;
     // Physik in festen kleinen Schritten (max. 1/120 s): gleiches Fahrgefühl
     // bei 30 wie bei 144 FPS, und stabile Landungen auch bei Rucklern.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       player.update(h, c);
-      if (i === 0 && (c.respawn || c.jumpTap)) c = { ...c, respawn: false, jumpTap: false };
+      if (i === 0 && (c.respawn || c.jumpTap || c.flipTap)) {
+        c = { ...c, respawn: false, jumpTap: false, flipTap: null };
+      }
     }
     // Figur einmal pro Bild (nach der Physik)
     player.updateVisual(dt, c);
@@ -273,9 +239,6 @@ export class Game {
     player.events.length = 0;
 
     // Spuren und Schneespray (auf Rails/Boxen kein Spray – Wunsch des Besitzers)
-    this.tracks.update(player);
-    this.spray.fromPlayer(dt, player);
-    this.spray.update(dt);
 
     // Trick-System: Combo-Zeitfenster, Bremsen
     this.tricks.update(dt, player, c);
@@ -299,7 +262,6 @@ export class Game {
     if (this.phase === 'base' && !player.finished) {
       // Nach dem Ziel gestürzt und zurückgesetzt: wieder normale Fahrt
       this.phase = 'run';
-      this.hud.setLiftHint(false);
     }
     // Im Zielbereich: kurz ausrollen lassen, dann die Zusammenfassung
     if (this.phase === 'base' && !this._reported) {
@@ -314,11 +276,9 @@ export class Game {
 
     this._updateFade(dt);
 
-    if (this.phase !== 'lift') {
-      this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'), settings.get('speedFx') !== false);
-      this.replay.record(dt, camera);   // nach der Kamera: Replay-Kamera «Gameplay» = genau dieses Bild
-      this.hud.update(player, this._nearRail(player), this.tricks, this);
-    }
+    this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'), settings.get('speedFx') !== false);
+    this.replay.record(dt, camera);   // nach der Kamera: Replay-Kamera «Gameplay» = genau dieses Bild
+    this.hud.update(player, this._nearRail(player), this.tricks, this);
   }
 
   _updateFade(dt) {
@@ -340,112 +300,8 @@ export class Game {
   // Sessellift
   // ------------------------------------------------------------------------
 
-  _startLift() {
-    const lift = this.park.lift;
-    this.phase = 'lift';
-    this.liftT = 0;
-    this.liftDur = lift.rideTime || THREE.MathUtils.clamp(lift.rideLength / 46, 18, 28);
-    this._skipLock = 0.6; // derselbe Tastendruck soll nicht gleich überspringen
-    this.player.enterLift();
-    audio.ride(null);
-    this.hud.showLiftSkip(LINE.name, () => { this._skipClick = true; });
-    this._skipClick = false;
-    this.liftChair = lift.makeChair();
-    this.scene.add(this.liftChair);
-    Object.assign(this._liftCam, { init: false, shot: 0, t: 0, blend: 1 });
-  }
 
-  _updateLift(dt, camera, c) {
-    const lift = this.park.lift;
-    this.liftT += dt;
-    this._skipLock -= dt;
-    const k = Math.min(1, this.liftT / this.liftDur);
-    // Start knapp nach der Talstation, Ende kurz vor der Bergstation (dort wird abgeblendet)
-    const u = 0.04 + 0.93 * (k * k * (3 - 2 * k));
-    // Die ganze Bahn läuft mit: der Spieler sitzt in einem der Sessel
-    lift.setRide(u);
-    // Ton: Kabel summt, an jeder Stütze rattern die Rollen
-    // (Stützen nur grob über die Strecke verteilt; nicht öfter als alle 3 s)
-    const nPosts = (lift.debug && lift.debug.posts.length) || 8;
-    const seg = Math.floor(u * (nPosts - 1) + 0.5);
-    this._liftClack = (this._liftClack || 0) - dt;
-    const pass = this._liftSeg !== undefined && seg !== this._liftSeg && this._liftClack <= 0;
-    if (pass) this._liftClack = 3;
-    audio.liftRide(true, pass);
-    this._liftSeg = seg;
-    const fr = lift.frameAt(u);
-    const grip = (this._tmpGrip || (this._tmpGrip = new THREE.Vector3())).copy(fr.pos);
-    this.liftChair.position.copy(grip);
-    this.liftChair.rotation.y = fr.yaw;
-    // leichtes Schaukeln
-    this.liftChair.rotation.x = lift.type === 'elevator' ? 0 : Math.sin(this.liftT * 1.4) * 0.03;
-    let seat;
-    if (lift.type === 'elevator') {
-      // Aufzug: steht in der Kabine, schaut auf die Stadt
-      this.player.tbarAt(grip, this._up.set(0, 1, 0).clone(), fr.yaw, this.liftT, null);
-      seat = grip.clone().add(this._up.set(0, 1, 0));
-    } else if (lift.type === 'tbar') {
-      // Schlepplift: Fahrer steht auf einer Hälfte des T-Bügels – Bügel hinter
-      // den Oberschenkeln, die innere Hand hält die Stange
-      const fx = grip.x + fr.dir.x * 0.14 + fr.outward.x * 0.3;
-      const fz = grip.z + fr.dir.z * 0.14 + fr.outward.z * 0.3;
-      const n = this._tmpN || (this._tmpN = new THREE.Vector3());
-      const gy = this.player.groundAt(fx, fz, grip.y, n);
-      const stemY = this.player.groundAt(grip.x, grip.z, grip.y, this._tmpN2 || (this._tmpN2 = new THREE.Vector3())) + TBAR_BAR_Y + 0.42;
-      const stem = (this._tmpStem || (this._tmpStem = new THREE.Vector3())).set(grip.x, stemY, grip.z);
-      this.player.tbarAt(new THREE.Vector3(fx, gy, fz), n, fr.yaw, this.liftT, stem);
-      seat = new THREE.Vector3(fx, gy + 1.0, fz);
-    } else {
-      seat = grip.clone().add(new THREE.Vector3(0, -2.42, 0)).addScaledVector(fr.dir, 0.2);
-      this.player.seatAt(seat, fr.yaw, this.liftT);
-    }
-    this.hud.setLiftProgress(k);
 
-    // Kamera: fest am Sessel (kein Nachziehen), mehrere Einstellungen.
-    // Wechselt alle paar Sekunden selbst, mit C / Y von Hand; weicher Übergang.
-    const cam = this._liftCam;
-    const SH = lift.shots || LIFT_SHOTS;
-    cam.t += dt;
-    if (c.cam) { cam.shot = (cam.shot + 1) % SH.length; cam.t = 0; cam.blend = 0; }
-    else if (cam.t > LIFT_SHOT_TIME) { cam.shot = (cam.shot + 1) % SH.length; cam.t = 0; cam.blend = 0; }
-    cam.blend = Math.min(1, cam.blend + dt / 0.8);
-    const shotPos = (i, out) => {
-      const o = SH[i];
-      return out.copy(seat).addScaledVector(fr.dir, o.p[0]).addScaledVector(fr.outward, o.p[1]).add(this._up.set(0, o.p[2], 0));
-    };
-    const shotLook = (i, out) => {
-      const o = SH[i];
-      return out.copy(seat).addScaledVector(fr.dir, o.l[0]).addScaledVector(fr.outward, o.l[1]).add(this._up.set(0, o.l[2], 0));
-    };
-    const kb = cam.blend * cam.blend * (3 - 2 * cam.blend);
-    const prev = (cam.shot + SH.length - 1) % SH.length;
-    shotPos(cam.shot, cam.pos);
-    shotLook(cam.shot, cam.look);
-    if (kb < 1 && cam.init) {
-      cam.pos.lerp(shotPos(prev, this._tmpA), 1 - kb);
-      cam.look.lerp(shotLook(prev, this._tmpB), 1 - kb);
-    }
-    cam.init = true;
-    camera.position.copy(cam.pos);
-    camera.lookAt(cam.look);
-    this.chase.focus.copy(grip);
-
-    // Oben angekommen oder übersprungen: neuer Run am Start
-    const skip = (this._skipLock <= 0 && c.skip) || this._skipClick;
-    if ((k >= 1 || skip) && this._fadeDir <= 0) this._fadeThen(() => this._newRun());
-  }
-
-  _endLift() {
-    if (this.liftChair) {
-      this.scene.remove(this.liftChair);
-      this.liftChair = null;
-    }
-    if (this.park.lift) this.park.lift.setRide(null);
-    this._liftSeg = undefined;
-    audio.liftRide(false);
-    this.hud.hideLiftCard();
-    this.hud.hideLiftSkip();
-  }
 
   /** Steht eine Rail/Box direkt vor dem Fahrer? (für den Shift-Hinweis) */
   _nearRail(player) {
@@ -465,11 +321,6 @@ export class Game {
     const deep = Math.max(0, Math.abs(player.pos.x - this.park.centerX(d)) - this.park.halfAt(d));
     // Umgebung: Publikum ab ~150 m vor dem Ziel, Liftkabel in der Nähe
     const crowd = THREE.MathUtils.smoothstep(d, LINE.finish - 160, LINE.finish - 10);
-    this._liftNearT = (this._liftNearT || 0) - dt;
-    if (this._liftNearT <= 0) {
-      this._liftNearT = 0.3;
-      this._liftNear = this._liftDistance(player.pos.x, d);
-    }
     const B = player.butter;
     return {
       speed: player.speed,
@@ -486,8 +337,6 @@ export class Game {
       spin: player.state === 'air' ? player.spinVel : 0,
       flip: player.state === 'air' ? player.flipVel : 0,
       crowd,
-      lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
-      pole: player.poling && ground ? player.poleT : -1,
       space: 'open',
     };
   }
@@ -497,34 +346,17 @@ export class Game {
     return Math.max(0, Math.abs(p.pos.x - this.park.centerX(p.d)) - this.park.halfAt(p.d));
   }
 
-  /** Abstand (m) zur Liftlinie (Seil zwischen den Stützen) */
-  _liftDistance(x, d) {
-    const posts = this.park.lift && this.park.lift.debug && this.park.lift.debug.posts;
-    if (!posts || posts.length < 2) return 1e9;
-    let best = 1e9;
-    for (let i = 0; i < posts.length - 1; i++) {
-      const a = posts[i].p;
-      const b = posts[i + 1].p;
-      const abx = b.x - a.x;
-      const aby = b.y - a.y;
-      const t = Math.min(1, Math.max(0, ((x - a.x) * abx + (d - a.y) * aby) / (abx * abx + aby * aby || 1)));
-      best = Math.min(best, Math.hypot(a.x + abx * t - x, a.y + aby * t - d));
-    }
-    return best;
-  }
 
   _onEvent(e) {
     this.tricks.onEvent(e);
     switch (e.type) {
       case 'crash':
         this.hud.setCrashReason(CRASH_TEXT[e.reason] || 'Crash');
-        this.spray.burst(this.player.pos, this.player.vel, 10);
         this.chase.shake(0.6);
         audio.crash();
         break;
       case 'crashHit':
         // Körper prallt beim Sturz auf: Schnee spritzt, kurzer Ruck
-        this.spray.burst(this.player.pos, this.player.vel, Math.min(10, 3 + e.impact * 1.5));
         this.chase.shake(Math.min(0.45, 0.1 + e.impact * 0.06));
         audio.land(Math.min(8, e.impact * 1.5));
         break;
@@ -533,7 +365,6 @@ export class Game {
           this.runAir = (this.runAir || 0) + (e.airTime || 0);
           if ((e.airTime || 0) > 0.6) this.runJumps = (this.runJumps || 0) + 1;
         }
-        this.spray.burst(this.player.pos, this.player.vel, e.impact || 4);
         // Leichte Landungen federn weich. Wackeln bleibt harten Treffern vorbehalten.
         this.chase.shake(Math.min(0.4, Math.max(0, (e.impact || 0) - 5) / 24));
         this.chase.dip(0.05 + (e.impact || 0) * 0.03);

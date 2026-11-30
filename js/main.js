@@ -13,14 +13,13 @@ import { lineById, loadLineId, MOODS } from './lines.js';
 import { registerStoredParks } from './parkbuilder.js';
 
 registerStoredParks();
-import { Snow } from './snow.js';
 import { hasParkPhoto, captureParkPhoto } from './parkphoto.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { Avatar } from './avatar.js';
 import { loadRiderModel } from './player.js';
-import { loadSkateModel } from './snowboard.js';
+import { loadSkateModel } from './skateboard.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { auth } from './auth.js';
@@ -95,7 +94,7 @@ async function fontsReady() {
 const unlockAudio = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('steezers:run', () => auth.track('run_finish'));
-// jeder Run zählt (auch Neustart mit R und neuer Run nach dem Lift) – vorher
+
 // nur der Drop in, darum war die Finish-Rate zu hoch (bis über 100 %)
 window.addEventListener('steezers:runStart', () => auth.track(party.isCrew ? 'party_ride' : 'run_start'));
 window.addEventListener('keydown', unlockAudio);
@@ -269,8 +268,8 @@ function createRenderer() {
     // die Kantenglättung des Canvas hat dort nichts gebracht, aber Speicherbandbreite gekostet
     const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    // AgX: neutrales Weiss im Schnee, Lichter laufen weich aus (ACES färbte
-    // Schnee rosa/lila und machte Schatten zu dunkel)
+    // AgX: neutrales Weiss im Boden, Lichter laufen weich aus (ACES färbte
+    // Boden rosa/lila und machte Schatten zu dunkel)
     r.toneMapping = THREE.AgXToneMapping;
     r.toneMappingExposure = 1.2;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -430,8 +429,7 @@ async function boot() {
       publishRide(true);
     },
     onRestart: () => {
-      if (!LINE.skate && game.phase === 'base') game.takeLift();
-      else game.restart();
+      game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
     onReplay: (origin) => {
@@ -479,11 +477,11 @@ async function boot() {
 
   // Licht: kühler Himmel, warme tiefe Sonne
   const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // wird von der Stimmung gesetzt
-  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
+  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.concrete, 0.7);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.9);
 
-  // Himmel + daraus gerechnetes Umgebungslicht (weiche Reflexe auf Schnee, Metall, Brille)
+  // Himmel + daraus gerechnetes Umgebungslicht (weiche Reflexe auf Boden, Metall, Brille)
   const sky = buildSky(SUN_OFFSET);
   scene.add(sky);
   const envScene = new THREE.Scene();
@@ -518,7 +516,6 @@ async function boot() {
     scene.fog.near = mood.fog.near;
     scene.fog.far = mood.fog.far;
     renderer.toneMappingExposure = mood.exposure;
-    try { snow.setMood(LINE.skate ? { ...mood, noSnow: true } : mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
     // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
     document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -545,7 +542,6 @@ async function boot() {
   // Das Menü zeigt ein Wallpaper. Der Park wird erst beim Drop-in gebaut.
   const deferPark = !new URLSearchParams(location.search).has('cam');
   const park = buildPark(scene, quality(), { defer: deferPark });
-  const snow = new Snow(scene, QUALITY.high.snow * 2);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
@@ -686,7 +682,7 @@ async function boot() {
     if (resAvatar) resAvatar.render(dt);
   };
 
-  // Umgebungslicht vom Himmel: hellt Schatten im Schnee hellblau auf (wie echt),
+  // Umgebungslicht vom Himmel: hellt Schatten im Boden hellblau auf (wie echt),
   // Metall (Rails) spiegelt den Himmel deutlich
   const tuneEnv = () => scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -705,8 +701,8 @@ async function boot() {
     if (!park.root) return;
     warmedDef = shownDef;
     const saved = [];
-    // ganze Szene (Park, Fahrer, Ski, Schnee, Himmel): im Menü ist vieles versteckt
-    // auch Partikel/Sprites/Linien (Landungs-Schnee, Effekte) und alle
+    // ganze Szene (Park, Fahrer, Board, Boden, Himmel): im Menü ist vieles versteckt
+    // auch Partikel/Sprites/Linien (Landungs-Boden, Effekte) und alle
     // Detailstufen (LOD) – sonst lädt/übersetzt die Grafikkarte sie erst beim
     // ersten Auftauchen während der Fahrt (Ruckler)
     const lods = [];
@@ -852,7 +848,6 @@ async function boot() {
     // Performance: Fahrer wirft keinen Schatten (sein Schatten hinkte sonst ein Bild hinterher)
     if (game && game.player && game.player.rig) game.player.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = shadowEvery === 1; });
     renderer.shadowMap.needsUpdate = true;
-    snow.setCount(q.snow);
     park.setQuality(q);
   }
   applyQuality();
@@ -889,7 +884,7 @@ async function boot() {
   // --- Umschauen: rechte Maustaste halten und Maus bewegen -------------------
   // Maus wird dabei gefangen (Pointer Lock), damit sie nicht aus dem Fenster läuft.
   // Loslassen → Kamera gleitet zurück hinter den Fahrer.
-  const canLook = () => mode === 'game' && !game.paused && menu.inGame && game.phase !== 'lift';
+  const canLook = () => mode === 'game' && !game.paused && menu.inGame;
   window.addEventListener('contextmenu', (e) => { if (mode === 'game') e.preventDefault(); });
   window.addEventListener('mousedown', (e) => {
     if (e.button !== 2 || !canLook()) return;
@@ -955,7 +950,7 @@ async function boot() {
     }
   });
   const liteCheck = (realDt) => {
-    if (!liteQ || autoQ || settings.get('quality') !== 'low' || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
+    if (!liteQ || autoQ || settings.get('quality') !== 'low' || mode !== 'game' || game.paused || menu.busy) return;
     if (liteQ.warm < 2) { liteQ.warm += realDt; return; }
     liteQ.t += realDt;
     liteQ.frames++;
@@ -971,7 +966,7 @@ async function boot() {
     liteQ = null;
   };
   const autoQuality = (realDt) => {
-    if (!autoQ || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
+    if (!autoQ || mode !== 'game' || game.paused || menu.busy) return;
     // die ersten 2 s überspringen (Shader kompilieren, Laden)
     if (autoQ.warm < 2) { autoQ.warm += realDt; return; }
     autoQ.t += realDt;
@@ -994,7 +989,7 @@ async function boot() {
   // --- Hauptschleife -----------------------------------------------------
   // dynamische Auflösung für konstant 60 FPS (dynres.js) – misst auch die GPU-Zeit
   const dynRes = createDynRes({ renderer, post });
-  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
+  const perfHud = createPerfHud({ renderer, scene, post, sky, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
   let singlePassAge = 1e9;
   let inGameClass = false;
   let last = performance.now();
@@ -1117,7 +1112,6 @@ async function boot() {
     canvas.style.visibility = hidden3d ? 'hidden' : '';
     if (!hidden3d) {
       park.update(dt, elapsed, camera.position);
-      snow.update(dt, camera.position, elapsed, renderer);
     }
     sky.position.copy(camera.position);
     sky.material.uniforms.time.value = performance.now() / 1000;

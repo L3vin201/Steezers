@@ -7,7 +7,6 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { aurora } from './maps/sunsethills.js';   // Stimmung bleibt (Nacht); die Schnee-Map ist raus
 import { skatepark } from './maps/skatepark.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
@@ -28,8 +27,6 @@ export const MOODS = {
     hemi: { sky: 0xa9c8ea, ground: 0xb8b2a6, intensity: 0.8 },
     fog: { color: 0xd9dbd8, near: 180, far: 900 },
     exposure: 1.0,
-    snow: 0,
-    noSnow: true,      // kein Schneefall
     ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
   },
   day: {
@@ -41,7 +38,6 @@ export const MOODS = {
     hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.85 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
     exposure: 0.98,
-    snow: 0.08,          // sonniger Tag: kaum Flocken
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
@@ -83,31 +79,6 @@ export const MOODS = {
     ui: { a: '#4C6BFF', b: '#0E1636', c: '#E6ECFF', ink: '#05081A' },
   },
 };
-
-// Skihalle: Tageslicht fällt durch das Glasdach (hoch, weich), helles Innenlicht,
-// leichter Hallendunst statt Bergnebel. Nicht aufzählbar (nur für die Halle).
-Object.defineProperty(MOODS, 'hall', {
-  enumerable: false,
-  value: {
-    label: 'Hall',
-    // Abenddämmerung draussen (durchs Glasdach), drinnen gedämpft und warm –
-    // wie der erste Stand, nur ganz wenig heller (Wunsch des Besitzers)
-    sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
-    sun: { dir: [-55, 16, 35], color: 0xffa868, intensity: 1.35 },
-    hemi: { sky: 0x5c6582, ground: 0x2e2f37, intensity: 0.9 },
-    fog: { color: 0x3c3a46, near: 110, far: 520 },
-    exposure: 1.16,
-    noSnow: true,
-    ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
-  },
-});
-
-// Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
-// schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
-// tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
-
-// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
-Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
 
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,

@@ -133,7 +133,6 @@ const PARTS = {
   pantsPrint: { at: 'hips', yaw: Math.PI - 0.4, dist: 1.6, dy: -0.25, ly: -0.38 },
   boots: { at: 'feet', yaw: -0.75, dist: 0.8, dy: 0.32, ly: 0.1 },
   skis: { at: 'feet', yaw: -1.1, dist: 1.25, dy: 1.25, ly: 0 },
-  poles: { at: 'handR', yaw: -0.5, dist: 1.1, dy: 0.1, ly: -0.3 },
   full: { at: 'hips', yaw: -0.45, dist: 3.4, dy: 0.25, ly: 0.12 },   // ganzer Fahrer (Shop: Featured-Set)
 };
 
@@ -168,7 +167,7 @@ function partSetup() {
 
 // Shop: einzelne Teile ohne Körper. slots = Zonen der Fahrer-Maske, die
 // sichtbar bleiben (siehe SLOTS in player.js), extra = Teile des Rigs, die
-// mit gezeigt werden (Ski, Masken-Köpfe)
+// mit gezeigt werden (Board, Masken-Köpfe)
 export const PIECES = {
   jacketPrint: { slots: [1, 2], cut: [0.86, 0], at: 'torso', yaw: -0.5, dist: 1.95, dy: 0.16, ly: 0.1 },
   pantsPrint: { slots: [3], cut: [0, 0.16], at: 'hips', yaw: -0.45, dist: 1.75, dy: -0.25, ly: -0.42 },
@@ -188,20 +187,16 @@ function renderPiece(ids, key) {
   // nur das Teil: Körper-Zonen ausblenden, Rig-Teile ein-/ausblenden
   const keep = [];
   const hideObj = (obj, show) => { if (obj) { keep.push([obj, obj.visible]); obj.visible = show; } };
-  for (const S of ['L', 'R']) {
-    hideObj(rig.legs[S].ski, P.extra === 'skis' && !rig.isBoard);
-    hideObj(rig.arms[S].pole, false);
-  }
   hideObj(rig.gaiter, false);
-  if (rig.board) hideObj(rig.board, P.extra === 'skis' && !!rig.isBoard);
+  if (rig.board) hideObj(rig.board, P.extra === 'skis');
   // alle anderen kleinen Teile (Brillen-/Stockreste, Bindungsteile …) aus –
-  // nur der bemalte Fahrer und bei Ski die Ski bleiben (sonst Sprenkel in der Luft)
+  // nur der bemalte Fahrer und bei Board die Board bleiben (sonst Sprenkel in der Luft)
   rig.root.traverse((m) => {
     if (!m.isMesh || !m.visible) return;
     const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
-    let onSki = false;
-    for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski || o === rig.board) onSki = true;
-    if (!rider && !(onSki && P.extra === 'skis')) hideObj(m, false);
+    let onBoard = false;
+    for (let o = m; o; o = o.parent) if (o === rig.board) onBoard = true;
+    if (!rider && !(onBoard && P.extra === 'skis')) hideObj(m, false);
   });
   hideObj(rig.cowHead, key === 'headwear' && o.headwear.type === 'cowhead');
   hideObj(rig.sahurHead, key === 'headwear' && o.headwear.type === 'sahurhead');

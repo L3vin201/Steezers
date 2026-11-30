@@ -9,7 +9,7 @@ import { K } from './lines.js';
 import { SHAPES, CATALOG, laneX, centerOf } from './parkbuilder.js';
 
 const DYE = '#2f6be8';          // blaue Markierung an Kanten (wie im Spiel)
-const SNOW = '#fbfcfe';
+const CONCRETE_HIGHLIGHT = '#fbfcfe';
 const SNOW_SHADE = '#dfe6f0';
 
 function rng(seed) {
@@ -85,7 +85,7 @@ export function drawRun(ctx, P, spec, mood, opts = {}) {
   ctx.fill();
   // Piste
   strip(ctx, P, -6, L + 20, -half, half);
-  ctx.fillStyle = SNOW;
+  ctx.fillStyle = CONCRETE_HIGHLIGHT;
   ctx.fill();
   // Präparier-Spuren (Cord)
   ctx.save();
@@ -454,7 +454,7 @@ function drawSymbol(ctx, P, item, x, opts) {
       path(0); ctx.strokeStyle = '#1c1f26'; ctx.lineWidth = thick; ctx.stroke();
       if ((f.height || 0.85) > 1.3) { ctx.fillStyle = DYE; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.arc(len, 0, 2, 0, Math.PI * 2); ctx.fill(); }
       if (f.parts > 1) {
-        ctx.strokeStyle = SNOW; ctx.lineWidth = thick + 2;
+        ctx.strokeStyle = CONCRETE_HIGHLIGHT; ctx.lineWidth = thick + 2;
         for (let i = 1; i < f.parts; i++) { ctx.beginPath(); ctx.moveTo((len * i) / f.parts - 1, 0); ctx.lineTo((len * i) / f.parts + 1, 0); ctx.stroke(); }
       }
     }

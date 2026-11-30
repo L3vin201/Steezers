@@ -1,6 +1,6 @@
 // ==========================================================================
 // camera.js – Kameras
-// MenuCamera:  filmische Fahrt durch den Park (Intro eines Ski-Movies).
+// MenuCamera:  filmische Fahrt durch den Park (Intro eines Board-Movies).
 // ChaseCamera: Third-Person hinter dem Fahrer, weich nachgeführt.
 // ==========================================================================
 
@@ -234,7 +234,7 @@ export class ChaseCamera {
     dist *= THREE.MathUtils.lerp(1, Math.cos(this.orbitPitch), orbit);
 
     // Vertikaler Anker mit Geschwindigkeitsvorsteuerung. Der begrenzte
-    // Nachlauf hält Fahrer und Ski auch am Übergang in die Landung im Bild.
+    // Nachlauf hält Fahrer und Board auch am Übergang in die Landung im Bild.
     const rise = THREE.MathUtils.clamp(player.vel.y, -32, 32);
     if (snap) this.anchorY = player.pos.y;
     else {
@@ -259,7 +259,7 @@ export class ChaseCamera {
     );
 
     // Der Zielpunkt liegt ungefähr auf Brusthöhe. Damit bleibt unten Platz
-    // für die Ski und oben Platz für die Strecke. In der Luft rückt er zur Mitte.
+
     const aimHeight = THREE.MathUtils.lerp(AIM_H - this.airBlend * 0.30, 1.02, orbit);
     this._target.set(
       player.pos.x - this.dir.x * aimHeight * s + sideX * 0.48,

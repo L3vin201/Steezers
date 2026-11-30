@@ -51,11 +51,11 @@ export const QUALITY = {
   // Schatten jedes Bild (konstant 60 FPS): «jedes 2. Bild» sparte im Schnitt, machte aber jedes
   // zweite Bild schwerer → abwechselnd schnell/langsam = Ruckeln. Fehlt Leistung, regelt dynres.js
   // die Auflösung nach. Dafür wirft auch der Fahrer wieder einen Schatten.
-  low:  { pixelRatio: 1,    shadows: true,  shadowSize: 1024, softShadows: false, shadowEvery: 1, post: 'lite', snow: 1500, trees: 260 },
+  low:  { pixelRatio: 1,    shadows: true,  shadowSize: 1024, softShadows: false, shadowEvery: 1, post: 'lite' },
   // Notbremse für sehr schwache Geräte (automatisch, wenn Performance zu langsam läuft)
-  lite: { pixelRatio: 1,    shadows: false, shadowSize: 0,    post: 'off', snow: 1500, trees: 260 },
-  mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024, snow: 4000, trees: 560 },
-  high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048, snow: 7000, trees: 900 },
+  lite: { pixelRatio: 1,    shadows: false, shadowSize: 0,    post: 'off' },
+  mid:  { pixelRatio: 1.5,  shadows: true,  shadowSize: 1024 },
+  high: { pixelRatio: 2,    shadows: true,  shadowSize: 2048 },
 };
 
 /** Maus-Empfindlichkeit 0..1 → Radiant pro Pixel (Standard 0.5 → 0.005) */
