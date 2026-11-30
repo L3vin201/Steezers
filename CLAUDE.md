@@ -319,8 +319,12 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 
-- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
-  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
+- **Sperre (`js/gate.js`, Wunsch des Besitzers, Nov 2026):** gleiche Datei auf `dev` und `main`.
+  `GATE` = Live-Spiel (Server: `VERCEL_ENV === 'production'`, Browser: Adresse `steezers.app`).
+  Live kommen nur Konten aus der Tabelle `admins` rein (`OWNER_ONLY`, Prüfung in `api/entry.mjs`
+  über Supabase-REST mit dem Token des Spielers, RLS «see own admin row»); alle anderen sehen die
+  Entwicklungsseite. Test-Link (Vorschau) und lokal: offen. Zum Öffnen für alle: `OWNER_ONLY = false`
+  (dann wieder jedes bestätigte Konto) bzw. `GATE` aus. **`js/gate.js` nie löschen** (Vercel-Funktion).
 
 ## Umbau zum Skateboard-Spiel (Entscheid des Besitzers, Nov 2026)
 

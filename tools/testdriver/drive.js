@@ -603,7 +603,7 @@ const SCENES = {
   // die Seite ohne Anmeldung immer neu und der Test-Fahrer kommt nie ins Spiel
   await page.route('**/js/gate.js', (r) => r.fulfill({
     contentType: 'application/javascript',
-    body: fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gate.js'), 'utf8').replace(/export const GATE = true/, 'export const GATE = false'),
+    body: 'export const GATE = false; export const OWNER_ONLY = false;',
   }));
   // Grafikstufe: Q=low|mid|high (Standard low), LITE=1 = Notbremse für schwache Geräte
   await page.addInitScript(([q, lite]) => {
