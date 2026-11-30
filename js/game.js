@@ -244,7 +244,7 @@ export class Game {
     }
 
     // Während der Blende keine Eingaben
-    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, respawn: false } : controls;
+    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, grab: null, grab2: null, respawn: false } : controls;
     // Physik in festen kleinen Schritten (max. 1/120 s): gleiches Fahrgefühl
     // bei 30 wie bei 144 FPS, und stabile Landungen auch bei Rucklern.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)));

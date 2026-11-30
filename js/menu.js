@@ -102,7 +102,7 @@ const TIPS = SKATE ? [
   'Ollie onto ledges and rails – the grind locks on by itself.',
   'Mixing up your tricks scores more than repeating the same one.',
   'Hold A/D in the air to spin. Let go and you stop clean.',
-  'A kickflip on flat ground already counts – just ollie and tap.',
+  'Hold Shift + W for a nose manual or Shift + S for a manual.',
 ] : [
   'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
   'Too fast for the kicker? Tap S: skis sideways, speed out.',
@@ -938,7 +938,7 @@ export class Menu {
     // Ladebildschirm weich ausblenden (das Spiel erscheint darunter)
     const anim = this.loaderEl.animate(
       [{ opacity: 1 }, { opacity: 0 }],
-      { duration: 380, easing: 'ease-in-out', fill: 'forwards' },
+      { duration: reducedMotion() ? 1 : 380, easing: 'ease-in-out', fill: 'forwards' },
     );
     await anim.finished;
     this.loaderEl.hidden = true;
@@ -951,6 +951,14 @@ export class Menu {
     const line = lineById(lineId);
     this.loaderEl.querySelector('#loader-name').textContent = line.name;
     this.loaderEl.querySelector('#loader-line').textContent = `${line.custom ? (line.author ? `By ${line.author}` : 'Your park') : `Park ${line.num}`} · ${line.features.length} feature${line.features.length === 1 ? '' : 's'}`;
+    // Zwei Aufnahmen aus Concrete Plaza wechseln sich bei jedem Start ab.
+    if (line.skate && !line.custom) {
+      const next = this._loaderArt === 'air' ? 'street' : 'air';
+      this._loaderArt = next;
+      this.loaderEl.dataset.art = next;
+    } else {
+      delete this.loaderEl.dataset.art;
+    }
     // Tipp gleich mit (vor der schweren Arbeit sichtbar);
     // jedes Mal ein anderer Tipp (nie zweimal derselbe hintereinander)
     const tips = document.body.classList.contains('has-touch-ui') ? TOUCH_TIPS : TIPS;
@@ -967,7 +975,6 @@ export class Menu {
     fill.style.animation = 'none';
     void fill.offsetWidth;
     fill.style.animation = '';
-    this.loaderEl.classList.remove('is-done');
   }
 
   /**
@@ -978,7 +985,8 @@ export class Menu {
    */
   _runLoader(ready = null) {
     const fill = this.loaderEl.querySelector('#loader-fill');
-    const minMs = reducedMotion() ? 1200 : LOAD_MS;
+    const reduce = reducedMotion();
+    const minMs = reduce ? 1200 : LOAD_MS;
     return Promise.all([
       Promise.resolve(ready).catch(() => {}),
       // Mindestzeit ab dem Erscheinen des Ladebildschirms (nicht erst ab hier)
@@ -989,9 +997,9 @@ export class Menu {
       fill.style.animation = 'none';
       fill.style.transform = now && now !== 'none' ? now : 'scaleX(0)';
       void fill.offsetWidth;
-      fill.style.transition = 'transform .3s ease-out';
+      fill.style.transition = reduce ? 'none' : 'transform .3s ease-out';
       fill.style.transform = 'scaleX(1)';
-      setTimeout(() => { this.loaderEl.classList.add('is-done'); resolve(); }, 320);
+      setTimeout(resolve, reduce ? 0 : 320);
     }));
   }
 
@@ -2103,12 +2111,13 @@ export class Menu {
     };
 
     // Tastatur: frei belegbar (zwei Plätze je Aktion), darunter feste Tasten
-    const kbGroups = [...new Set(KEY_ACTIONS.map((a) => a.group))];
+    const kbActions = KEY_ACTIONS.filter((action) => action.ctx === 'ride');
+    const kbGroups = [...new Set(kbActions.map((a) => a.group))];
     let kb = `<div class="board board--keys" style="--i:0">
       <div class="board__head"><span class="board__title">Keyboard</span><span class="mono">Click a key to change it</span></div>`;
     kbGroups.forEach((g, gi) => {
       kb += `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>`;
-      for (const a of KEY_ACTIONS.filter((x) => x.group === g)) {
+      for (const a of kbActions.filter((x) => x.group === g)) {
         const slots = input.keymap[a.id].map((code, i) => `<button class="key-edit menu__item${code ? '' : ' is-empty'}" data-action="key-edit" data-id="${a.id}" data-slot="${i}" aria-label="${a.label}, key ${i + 1}: ${keyLabel(code)}">${keyLabel(code)}</button>`).join('');
         kb += `<div class="bind mono"><span class="bind__action">${a.label}</span><span class="bind__keys">${slots}</span></div>`;
       }
@@ -2116,15 +2125,15 @@ export class Menu {
     kb += `<div class="board__group mono"><span>Fixed</span><span>${pad2(kbGroups.length + 1)}</span></div>
       <div class="bind mono"><span class="bind__action">Pause</span><span class="bind__keys">${keycaps(['Esc'], false)}</span></div>
       <div class="bind mono"><span class="bind__action">Look around (hold)</span><span class="bind__keys">${keycaps(['Right mouse'], false)}</span></div>
-      <p class="keys-note mono">Esc cancels, Delete clears a key. One key can only do one thing while riding.</p>
+      <p class="keys-note mono">Tap a trick key for a board flip. Hold the Manual key plus a trick key in the air to grab the deck. Esc cancels a key edit, Delete clears it.</p>
     </div>`;
     // Touch (Handy/Tablet): eigene Tafel statt Tastatur
     const touch = `<div class="board" style="--i:0">
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
-      ${[['Ground', [['Steer, carve, speed up, brake', 'Left stick'], ['Charge jump (hold), pop (release)', 'Pop']]],
-        ['Air', [['Spin', 'Stick ←→'], ['Front- / backflip', 'Stick ↑↓'], ['Grabs (hold)', 'Mute · Safety · Japan · Tail · Cross']]],
-        ['Rails & Boxes', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Pop'], ['Pop off at the end', 'Hold Pop']]],
-        ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺'], ['Skip the lift ride', 'Skip']]]]
+      ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie']]],
+        ['Air', [['Spin', 'Stick ←→'], ['Flip the board (tap a trick)', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
+        ['Rails & Ledges', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Ollie'], ['Pop off at the end', 'Hold Ollie']]],
+        ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;
     const isTouch = document.body.classList.contains('has-touch-ui');

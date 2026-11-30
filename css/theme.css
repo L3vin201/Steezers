@@ -223,63 +223,6 @@ body.has-menu-bg .screen--builder {
 }
 
 /* --------------------------------------------------------------------------
-   Ladebildschirm: Bild (assets/bg/…/loading.jpg), unten Park-Name,
-   schlanker Ladebalken, darunter ein Tipp
-   -------------------------------------------------------------------------- */
-.loader.has-img { background-color: #0b1220; background-position: center; background-size: cover; background-repeat: no-repeat; }
-.loader.has-img .loader__art { display: none; }
-.loader.has-img::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(0deg, rgba(6, 10, 22, .82) 0%, rgba(6, 10, 22, .38) 32%, transparent 58%),
-    linear-gradient(180deg, rgba(6, 10, 22, .35) 0%, transparent 18%);
-  pointer-events: none;
-}
-.loader.has-img .loader__main { margin-top: auto; margin-bottom: 18px; padding-top: 0; }
-.loader.has-img .loader__title { font-size: clamp(3rem, 7.5vw, 6.5rem); color: #fff; text-shadow: 0 4px 24px rgba(6, 10, 22, .45); }
-.loader.has-img .loader__sub,
-.loader.has-img .loader__top { color: #fff; text-shadow: 0 1px 8px rgba(6, 10, 22, .5); }
-.loader.has-img .loader__kicker { box-shadow: var(--sticker); }
-
-/* schlanker Balken (auch ohne Bild) */
-.loader__foot { width: min(760px, 100%); color: #fff; }
-.loader__row { margin-bottom: 8px; font-size: 11px; justify-content: flex-end; }
-.loader__step { display: none; }
-.loader__bar {
-  height: 6px;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: rgba(255, 255, 255, .22);
-  overflow: hidden;
-  box-shadow: none;
-}
-.loader__bar::after { display: none; }
-.loader__fill {
-  border-radius: var(--radius-small);
-  background: linear-gradient(90deg, #ff8a4f, var(--signal));
-  box-shadow: 0 0 14px rgba(0, 0, 0, .7);
-}
-.loader__tip {
-  margin-top: 14px;
-  color: rgba(255, 255, 255, .9);
-  font-size: 12px;
-  line-height: 1.5;
-  text-shadow: 0 1px 6px rgba(6, 10, 22, .5);
-}
-.loader__tip b {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 1px 7px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--signal);
-  color: #fff;
-  box-shadow: var(--sticker);
-}
-
-/* --------------------------------------------------------------------------
    Dunkles Glas für alle Panels, Formulare und Dialoge
    Trick: in diesen Flächen werden Tinte und Schnee getauscht – Schrift,
    Linien, Eingabefelder, Tasten und Knöpfe drehen automatisch mit.
@@ -1070,22 +1013,6 @@ body.has-menu-bg .screen--builder {
 
 /* Spielstart / zurück ins Menü: kurze Abblende statt Wisch-Fläche */
 .menu-fade { position: fixed; inset: 0; z-index: 9000; background: #0d1220; opacity: 0; pointer-events: none; }
-
-/* Ladebalken: Lichtschimmer läuft rein per CSS (Compositor) weiter, auch wenn
-   der Rechner beim ersten Bild der Strecke kurz beschäftigt ist */
-.loader__bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .55) 50%, transparent 100%);
-  width: 35%;
-  transform: translateX(-120%);
-  animation: loaderShine 1.1s ease-in-out infinite;
-  will-change: transform;
-}
-@keyframes loaderShine { to { transform: translateX(320%); } }
-@media (prefers-reduced-motion: reduce) { .loader__bar::before { animation: none; display: none; } }
 
 /* ==========================================================================
    Freunde ("Crew"): eine Wand aus Kacheln wie die Menü-Karten (Jackenfarbe
@@ -3365,66 +3292,13 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
    Lesbarkeit: seit --signal weiss ist, stand an diesen Stellen weisse Schrift
    auf weissem Grund (oder dunkle auf dunklem Glas) – Schrift jetzt dunkel/hell
    ========================================================================== */
-.hud .hud__trick-pts, .loader__tip b, .result__badge, .panel--results .result__badge, .result__lvup, .result__lvup b,
+.hud .hud__trick-pts, .result__badge, .panel--results .result__badge, .result__lvup, .result__lvup b,
 .invite__av, .moved__tag, .moved__go, .prof__lv, .pol__btn--go, .pk-note__ride, .fr__count { color: #111 !important; }
 .hud__trick.is-bad .hud__trick-pts { color: #fff !important; }
 .pass:not(.is-member) .pass__stamp { color: #111 !important; border-color: #111 !important; }
 .prof__vs .vs__mid i { color: #fff; }
 .screen .key-edit.is-empty { color: rgba(255, 255, 255, .4) !important; }
 @keyframes lkSaved { 0% { background: var(--signal); color: #111; border-color: var(--signal); opacity: 1; } 100% { opacity: .55; } }
-
-/* ==========================================================================
-   Ladebildschirm vor dem Run: eigener Stil statt KI-Bild – dunkel wie das
-   Dock, unser Logo gross als Bild, Park-Name gross, Tipp als gelbe Notiz
-   ========================================================================== */
-.loader.is-brand { background: #0e1118 !important; }
-.loader.is-brand::before { display: none; }
-.loader__mark { display: none; }
-.loader.is-brand .loader__mark {
-  display: block;
-  position: absolute;
-  z-index: 0;
-  right: 5vw;
-  top: 50%;
-  height: min(86vh, 58vw);
-  width: auto;
-  transform: translateY(-54%) rotate(-6deg);
-  opacity: .92;
-  mix-blend-mode: screen;   /* Logo ist weiss auf schwarz: Schwarz verschwindet */
-  animation: loaderMark 6s ease-out both;
-  pointer-events: none;
-}
-@keyframes loaderMark { from { transform: translateY(-50%) rotate(-2deg) scale(.96); opacity: 0; } 12% { opacity: .92; } to { transform: translateY(-54%) rotate(-6deg) scale(1); } }
-.loader.is-brand .loader__top { border-bottom-color: rgba(255, 255, 255, .12); text-shadow: none; }
-.loader__brand { display: inline-flex; align-items: center; gap: 8px; }
-.loader__brand img { display: none; }
-.loader.is-brand .loader__brand img { display: block; width: 18px; height: auto; }
-.loader.is-brand .loader__title { text-shadow: none; }
-.loader.is-brand .loader__sub { text-shadow: none; opacity: .7; }
-.loader.is-brand .loader__kicker { background: #fff; color: #111; box-shadow: none; }
-.loader.is-brand .loader__bar { height: 4px; background: rgba(255, 255, 255, .12); }
-.loader.is-brand .loader__fill { background: #fff; box-shadow: none; }
-.loader.is-brand .loader__bar::before { display: none; }
-.loader.is-brand .loader__tip {
-  max-width: 560px;
-  margin-top: 18px;
-  font-family: var(--f-hand);
-  font-size: 17px;
-  line-height: 1.35;
-  color: #ffb02e;
-  text-shadow: none;
-  transform: rotate(-1.5deg);
-  transform-origin: left;
-}
-.loader.is-brand .loader__tip b { padding: 2px 7px; margin-right: 8px; border-radius: 4px; background: #ffb02e; color: #111 !important; font-size: 10px; letter-spacing: .12em; vertical-align: 3px; box-shadow: none; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .loader.is-brand .loader__mark { height: 70vh; right: 3vw; }
-  .loader.is-brand .loader__tip { font-size: 14px; margin-top: 10px; }
-}
-@media (orientation: portrait) {
-  .loader.is-brand .loader__mark { height: auto; width: 70vw; top: 38%; right: 50%; transform: translate(50%, -50%) rotate(-6deg); animation: none; }
-}
-@media (prefers-reduced-motion: reduce) { .loader.is-brand .loader__mark { animation: none; } }
 
 /* Hotfix (Wunsch des Besitzers): kein Filzstift-Strich mehr unter den Seiten-Titeln */
 .screen .acc__title::after { display: none !important; }

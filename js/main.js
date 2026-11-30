@@ -18,7 +18,7 @@ import { hasParkPhoto, captureParkPhoto } from './parkphoto.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
-import { Avatar, KeyArt } from './avatar.js';
+import { Avatar } from './avatar.js';
 import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { loadSkateModel } from './snowboard.js';
 import { input } from './input.js';
@@ -44,7 +44,7 @@ import { holdPortraits } from './portrait.js';
 import { GATE } from './gate.js';
 import { levelInfo, fmtXp } from './xp.js';
 
-import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
+import { setMenuBg, showMenuBg, menuBgCovers } from './menubg.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -557,7 +557,6 @@ async function boot() {
   if (menuVillage) menuVillage.setMood(LINE.mood);
   // Hintergrundbild der Menüs (assets/bg/…/home.jpg); ohne Bild bleibt das 3D-Dorf
   setMenuBg();
-  setLoaderBg();
   showMenuBg(mode === 'menu');
   bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
@@ -653,7 +652,6 @@ async function boot() {
   let resAvatar = null;   // Ergebnis-Screen: eigener Fahrer vor der Sponsorenwand (erst beim ersten Ergebnis gebaut)
   let shopAvatar = null;
   let shopTry = null;
-  let keyArt = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'), { dist: 3.75, carry: true, turn: 0, still: true });   // Home: Fahrer gross und vorne
     lockerAvatar = new Avatar(document.getElementById('avatar-locker'));
@@ -665,7 +663,6 @@ async function boot() {
     accAvatar.setMood(MOODS[LINE.mood]);
     crewHome.setMood(MOODS[LINE.mood]);
     profAvatar.setMood(MOODS[LINE.mood]);
-    keyArt = new KeyArt(document.getElementById('loader-rider'));
     // Shop: Teil am eigenen Fahrer (Canvas wird beim Öffnen des Shops gebaut)
     window.addEventListener('steezers:shop-try', (e) => {
       shopTry = e.detail;
@@ -682,7 +679,6 @@ async function boot() {
       shopAvatar.setPiece(shopTry.piece || null);
       shopAvatar.resize();
     });
-    keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
     avatar.rim.color.setHex(0xa8dbff);
     avatar.rim.intensity = 2.05;
@@ -753,8 +749,8 @@ async function boot() {
   };
 
   selectLine = (id, now = false) => {
-    // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
-    for (const r of [keyArt, avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
+    // Fahrer im Menü und im Locker im Licht des Parks
+    for (const r of [avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
     if (menuVillage) menuVillage.setMood(def.mood);
@@ -1131,9 +1127,6 @@ async function boot() {
     if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
-    // Ladebildschirm: Fahrer im Sprung
-    if (keyArt && !menu.loaderEl.hidden && !loaderHasImage()) keyArt.render(dt);
-
     if (menuVillage) {
       const inMenu = mode === 'menu';
       menuVillage.setActive(inMenu);
