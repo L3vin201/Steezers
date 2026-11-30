@@ -530,7 +530,9 @@
   #ui .hm-drop__t { font-size: 30px !important; }
 }
 @media (max-height: 400px) and (orientation: landscape) {
-  #ui .hm-pass { min-height: 68px; }
+  #ui .screen--main .hm.hm { gap: 7px !important; bottom: 12px !important; }
+  #ui .hm-pass { min-height: 65px; padding: 8px 12px; gap: 3px; }
+  #ui .hm .hm-tile:not([hidden]) { min-height: 54px; padding-block: 4px !important; }
   #ui .hm .hm-mode__btn { min-height: 54px; }
 }
 @media (orientation: portrait) {
