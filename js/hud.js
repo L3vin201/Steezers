@@ -7,9 +7,8 @@
 const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
-import { BOARD_GRAB_NAMES, SKATE } from './snowboard.js';
-// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
-const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
+import { BOARD_GRAB_NAMES } from './skateboard.js';
+
 
 /** 12345 → "12,345" */
 const fmt = (n) => {
@@ -41,7 +40,6 @@ export class Hud {
     this.trickName = q('hud-trick-name');
     this.trickRating = q('hud-trick-rating');
     this.trickPts = q('hud-trick-pts');
-    this.liftHintEl = q('hud-lifthint');
     // neues HUD
     this.mapEl = q('hx-map');
     this.nextEl = q('hx-next');
@@ -59,7 +57,6 @@ export class Hud {
     this.progMarks = q('hx-prog-marks');
     this.progM = q('hx-prog-m');
     this._trickUntil = 0;
-    this.liftCard = q('liftcard');
 
     this._last = {};
     this._shownScore = 0;
@@ -128,7 +125,7 @@ export class Hud {
       const shown = Math.max(0, this._kmhShown);
       this._set('speed', shown, (v) => { this.speedEl.textContent = String(v); });
     }
-    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : SKATE ? 'Ledge' : 'Box') : STATE_LABELS[player.state];
+    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : ('Ledge')) : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
     this._set('state', label, (v) => {
       this.stateEl.textContent = v;
@@ -168,8 +165,8 @@ export class Hud {
         if (deg >= 180) parts.push(String(deg));
         if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
       }
-      // Snowboard: Board-Namen (Indy, Melon …)
-      const GN = player.rig && player.rig.isBoard ? BOARD_GRAB_NAMES : GRAB_NAMES;
+      // Board: Board-Namen (Indy, Melon …)
+      const GN = BOARD_GRAB_NAMES;
       if (player.grab) parts.push(GN[player.grab] + (player.grab2 ? ` + ${GN[player.grab2]}` : ''));
       if (player.flipTrick) parts.push(GN[player.flipTrick.slot]);
       live = parts.join(' · ');
@@ -177,10 +174,8 @@ export class Hud {
       // Butter live: Ende + bisher gedrehte Grad
       const B = player.butter;
       const deg = Math.floor(Math.abs(B.yaw) / Math.PI + 0.2) * 180;
-      const name = SKATE
-        ? (B.pivot ? (B.end > 0 ? 'Nose Pivot' : 'Tail Pivot') : (B.end > 0 ? 'Nose Manual' : 'Manual'))
-        : (B.end > 0 ? 'Nose Butter' : 'Tail Butter');
-      live = SKATE || !deg ? name : `${name} ${deg}`;
+      const name = (B.pivot ? (B.end > 0 ? 'Nose Pivot' : 'Tail Pivot') : (B.end > 0 ? 'Nose Manual' : 'Manual'));
+      live = (name);
     }
     // Rail: aktueller Rail-Trick live (Boardslide, 270 On …)
     if (onRail && player.railLabel) live = player.railLabel;
@@ -235,69 +230,11 @@ export class Hud {
     }
   }
 
-  setLiftHint(on) {
-    this._set('liftHint', on, (v) => this.liftHintEl.classList.toggle('is-active', v));
-  }
 
-  /** Liftfahrt: Karte mit der letzten Fahrt links anzeigen */
-  showLiftCard(r, lineName) {
-    const q = (id) => this.liftCard.querySelector(`#${id}`);
-    const min = Math.floor(r.time / 60);
-    q('lc-line').textContent = lineName;
-    q('lc-time').textContent = `${min}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
-    q('lc-score').textContent = fmt(r.score);
-    q('lc-badge').hidden = !r.newBest;
-    q('lc-tricks').textContent = String(r.trickCount);
-    q('lc-falls').textContent = String(r.falls);
-    q('lc-combo').textContent = String(r.perfect || 0);   // Perfect-Landungen (statt Max combo)
-    q('lc-best').textContent = fmt(r.best);
-    q('lc-besttrick').textContent = r.bestTrick || '—';
-    // Die besten Tricks (Stürze bleiben drin, damit man sieht, was es gekostet hat)
-    const list = r.tricks.filter((t) => t.quality !== 'bank' && t.quality !== 'bonus').sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 5);
-    q('lc-list').innerHTML = list.length
-      ? list.map((t) => `<li class="${t.quality === 'fail' ? 'is-fail' : ''}"><span>${t.name}</span><b>${t.points > 0 ? '+' : ''}${fmt(t.points)}</b></li>`).join('')
-      : '<li><span>No tricks this run</span><b>0</b></li>';
-    q('lc-progress').style.width = '0%';
-    this.el.classList.add('is-lift');
-    this.liftCard.classList.add('is-active');
-    this.setLiftHint(false);
-  }
 
-  /** Liftfahrt: nur ein Knopf zum Überspringen (mit Fortschritt) */
-  showLiftSkip(lineName, onSkip) {
-    if (!this.liftSkip) {
-      this.liftSkip = document.createElement('div');
-      this.liftSkip.className = 'liftskip';
-      this.liftSkip.innerHTML = `
-        <span class="liftskip__info mono"><span class="liftskip__line"></span> · Lift up</span>
-        <button class="liftskip__btn mono" type="button">Skip lift <b>Space</b></button>
-        <span class="liftskip__bar"><span class="liftskip__fill"></span></span>`;
-      this.el.appendChild(this.liftSkip);
-      this.liftSkip.querySelector('.liftskip__btn').addEventListener('click', () => { if (this._onSkip) this._onSkip(); });
-    }
-    this._onSkip = onSkip;
-    this.liftSkip.querySelector('.liftskip__line').textContent = lineName;
-    this.liftSkip.querySelector('.liftskip__fill').style.transform = 'scaleX(0)';
-    this.el.classList.add('is-lift');
-    this.liftSkip.classList.add('is-active');
-    this.setLiftHint(false);
-  }
 
-  hideLiftSkip() {
-    if (!this.liftSkip) return;
-    this.liftSkip.classList.remove('is-active');
-    this.el.classList.remove('is-lift');
-  }
 
-  setLiftProgress(k) {
-    this.liftCard.querySelector('#lc-progress').style.width = `${(k * 100).toFixed(1)}%`;
-    if (this.liftSkip) this.liftSkip.querySelector('.liftskip__fill').style.transform = `scaleX(${k.toFixed(3)})`;
-  }
 
-  hideLiftCard() {
-    this.el.classList.remove('is-lift');
-    this.liftCard.classList.remove('is-active');
-  }
 
   feed(f) {
     switch (f.type) {
@@ -424,7 +361,7 @@ export class Hud {
       row = `${h.toFixed(1)} m · ${kmh} km/h`;
     } else if (player.state === 'rail' && player.rail) {
       mode = 'rail';
-      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? (SKATE ? 'Ledge' : 'Box') : 'Rail';
+      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? (('Ledge')) : 'Rail';
       n = (player.railTime || 0).toFixed(1); unit = 's';
       bar = Math.max(0, Math.min(1, player.railS / player.rail.len));
       row = `${kmh} km/h`;

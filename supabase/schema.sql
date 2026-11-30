@@ -990,7 +990,7 @@ create table if not exists public.weekly_reward_parks (
 alter table public.weekly_reward_parks enable row level security;
 drop policy if exists "reward parks readable" on public.weekly_reward_parks;
 create policy "reward parks readable" on public.weekly_reward_parks for select using (true);
-insert into public.weekly_reward_parks (park) values ('timberline'), ('skyline'), ('glasshouse')
+insert into public.weekly_reward_parks (park) values ('skatepark')
   on conflict (park) do nothing;
 
 -- Run eintragen (nur wenn besser als der Wochenbestwert)

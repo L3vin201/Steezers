@@ -8,13 +8,13 @@
 //   B = automatischer Test: jeden Teil kurz aus, GPU- und Bildzeit messen (Tabelle)
 // ==========================================================================
 
-export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, gpu = null, dyn = null }) {
+export function createPerfHud({ renderer, scene, post, sky, onResolution, gpu = null, dyn = null }) {
   const el = document.createElement('div');
   el.className = 'perfhud';
   el.hidden = true;
   document.body.appendChild(el);
 
-  const off = { sky: false, shadows: false, snow: false, inst: false, post: false, half: false, terrain: false };
+  const off = { sky: false, shadows: false, inst: false, post: false, half: false, terrain: false };
   const gl = renderer.getContext();
   // GPU-Zeit misst dynres.js (nur eine Messung gleichzeitig erlaubt); sonst selbst
   const ext = gpu ? null : gl.getExtension && gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -32,7 +32,6 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, 
 
   function apply() {
     if (sky) sky.visible = !off.sky;
-    if (snow && snow.points) snow.points.visible = !off.snow;
     // Schatten: nur den Schatten-Durchgang auslassen (main.js), Licht nicht umschalten –
     // sonst übersetzt die Grafikkarte alle Shader neu (Einfrieren)
     setInst(off.inst);
@@ -42,7 +41,7 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, 
   }
 
   // Automatischer Test (Taste B): jeden Teil kurz aus, GPU- und Bildzeit messen
-  const BENCH = [['all on', null], ['sky', 'sky'], ['shadows', 'shadows'], ['snow', 'snow'], ['trees/deco', 'inst'], ['post', 'post'], ['terrain', 'terrain'], ['half res', 'half']];
+  const BENCH = [['all on', null], ['sky', 'sky'], ['shadows', 'shadows'], ['trees/deco', 'inst'], ['post', 'post'], ['terrain', 'terrain'], ['half res', 'half']];
   let bench = null;
   function benchStep(i) {
     for (const k in off) off[k] = false;
@@ -74,7 +73,7 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, 
     if (e.code === 'F3') { e.preventDefault(); el.hidden = !el.hidden; return; }
     if (el.hidden || e.repeat) return;
     if (e.code === 'KeyB') { bench = { rows: [] }; benchStep(0); return; }
-    const keys = { Digit1: 'sky', Digit2: 'shadows', Digit3: 'snow', Digit4: 'inst', Digit5: 'post', Digit6: 'half', Digit7: 'terrain' };
+    const keys = { Digit1: 'sky', Digit2: 'shadows', Digit4: 'inst', Digit5: 'post', Digit6: 'half', Digit7: 'terrain' };
     const k = keys[e.code];
     if (!k) return;
     off[k] = !off[k];
@@ -155,7 +154,7 @@ export function createPerfHud({ renderer, scene, post, sky, snow, onResolution, 
           dyn ? `render scale ${Math.round(dyn.scale * 100)} %` : '',
           `${info.calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris`,
           `${sz.width}×${sz.height} @ ${renderer.getPixelRatio().toFixed(2)}`,
-          `off: 1 ${flag('sky', 'sky')} · 2 ${flag('shadows', 'shadows')} · 3 ${flag('snow', 'snow')}`,
+          `off: 1 ${flag('sky', 'sky')} · 2 ${flag('shadows', 'shadows')}`,
           `4 ${flag('inst', 'trees/deco')} · 5 ${flag('post', 'post')} · 6 ${flag('half', 'half res')} · 7 ${flag('terrain', 'terrain')}`,
           bench && !bench.done ? `<b>test running… ${BENCH[bench.i][0]}</b>` : bench && bench.done ? `<br>${bench.result}` : 'B = automatic test (~25 s, ride normally)',
         ].join('<br>');

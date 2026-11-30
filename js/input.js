@@ -50,8 +50,6 @@ export const KEY_ACTIONS = [
   { id: 'tail', group: 'Flip tricks', ctx: 'ride', label: '360 Flip', def: ['KeyC', null] },
   { id: 'cross', group: 'Flip tricks', ctx: 'ride', label: 'Varial Flip', def: ['KeyV', null] },
   { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run (hold 2 s)', def: ['KeyR', null] },
-  { id: 'lift', group: 'System', ctx: 'base', label: 'Skip the lift ride', def: ['KeyE', 'Enter'] },
-  { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
 ];
 // fest belegt (nicht änderbar)
 const RESERVED = new Set(['Escape', 'Tab', 'MetaLeft', 'MetaRight']);
@@ -316,11 +314,8 @@ class Input {
     // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
     const respawn = false;
     let restartHold = held('respawn');
-    let lift = hit('lift') || this.pressed.has('NumpadEnter');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
-    let skip = lift || hit('jump');
     let pause = this.pressed.has('Escape');
-    let cam = hit('camera');
     let lookX = 0;
     let lookY = 0;
 
@@ -343,10 +338,7 @@ class Input {
       if (b[PAD.RB]) grabHeld.add('tail');
       if (b[PAD.LT]) grabHeld.add('cross');
       restartHold = restartHold || !!b[PAD.SELECT];
-      lift = lift || this.padEdges[PAD.UP];
-      skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
-      cam = cam || this.padEdges[PAD.Y];
       // rechter Stick: umschauen (losgelassen → Kamera zurück)
       lookX = dz(pad.axes[2] || 0);
       lookY = dz(pad.axes[3] || 0);
@@ -361,17 +353,14 @@ class Input {
       jumpTap = jumpTap || e.has('jump');
       for (const slot of GRAB_IDS) if (e.has(slot)) grabHeld.add(slot);
       restartHold = restartHold || touch.respawnHeld;
-      lift = lift || e.has('lift');
-      skip = skip || lift || e.has('skip');
       pause = pause || e.has('pause');
-      cam = cam || e.has('cam');
     }
     // Reihenfolge merken: neu gedrückte hinten anhängen, losgelassene raus
     this._grabSeq = (this._grabSeq || []).filter((g) => grabHeld.has(g));
     for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
     const grab = this._grabSeq[0] || null;
     const grab2 = this._grabSeq[1] || null;
-    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
+    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lookX, lookY };
   }
 }
 

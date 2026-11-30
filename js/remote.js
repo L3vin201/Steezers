@@ -18,15 +18,15 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
 
 /** Gelenke in fester Reihenfolge: [Knoten, mit Position?] */
-function joints(rig) {
+export function riderPoseJoints(rig) {
   const out = [[rig.hips, true], [rig.torso, false], [rig.head, false]];
   for (const S of ['L', 'R']) {
     const a = rig.arms[S];
-    out.push([a.shoulder, false], [a.elbow, false], [a.hand, false], [a.pole, true]);
+    out.push([a.shoulder, false], [a.elbow, false], [a.hand, false], [null, true]);
   }
   for (const S of ['L', 'R']) {
     const l = rig.legs[S];
-    out.push([l.hip, false], [l.knee, false], [l.ankle, false], [l.ski, true]);
+    out.push([l.hip, false], [l.knee, false], [l.ankle, false], [null, true]);
   }
   return out;
 }
@@ -39,19 +39,18 @@ export const JOINT_POS = [true, false, false, false, false, false, true, false, 
 /** Eigener Fahrer → flaches Array (für den Versand) */
 export function captureRig(rig) {
   const arr = [];
-  for (const [o, withPos] of joints(rig)) {
-    // weggeflogene Ski (Sturz) hängen nicht mehr am Fuss: Grundstellung senden
-    const free = o.userData && o.userData.free;
-    const q = free ? _q0 : o.quaternion;
-    arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w));
-    if (withPos) {
-      if (free) arr.push(0, r3(rig.skiY ?? -0.1), 0);
-      else arr.push(r3(o.position.x), r3(o.position.y), r3(o.position.z));
+  for (const [o, withPos] of riderPoseJoints(rig)) {
+    if (!o) {
+      // Reserved positions keep saved replays and older clients readable.
+      arr.push(0, 0, 0, 1, 0, 0, 0);
+      continue;
     }
+    const q = o.quaternion;
+    arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w));
+    if (withPos) arr.push(r3(o.position.x), r3(o.position.y), r3(o.position.z));
   }
   return arr;
 }
-const _q0 = new THREE.Quaternion();
 
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
@@ -106,7 +105,7 @@ class Remote {
       const gh = Array.isArray(norm) ? norm.map(ghost) : ghost(norm);
       this.swaps.push([o, norm, gh, !!o.castShadow]);
     });
-    this.joints = joints(this.rig);
+    this.joints = riderPoseJoints(this.rig);
     this.name = member.name;
     this.ghost = '';
     this.tag = nameTag(member.name);
@@ -212,6 +211,7 @@ class Remote {
       let i = 0;
       for (const [o, withPos] of this.joints) {
         if (i + 4 > ja.length) break;
+        if (!o) { i += 7; continue; }
         _q.set(ja[i], ja[i + 1], ja[i + 2], ja[i + 3]);
         if (jb && i + 4 <= jb.length) {
           _q2.set(jb[i], jb[i + 1], jb[i + 2], jb[i + 3]);
@@ -355,7 +355,7 @@ export class RemoteRiders {
       r.setName(m.name);
       // im Lift oder länger nichts gehört (Tab im Hintergrund): ausblenden,
       // beim Wiederauftauchen direkt an die neue Stelle (kein Durchs-Bild-Gleiten)
-      if (d.lift || now - d.at > 15000) {
+      if (now - d.at > 15000) {
         r.rig.root.visible = false;
         r.fresh = true;
         continue;

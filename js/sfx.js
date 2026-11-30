@@ -4,7 +4,7 @@
 // Statt Sinustönen werden die Klänge physikalisch angenähert:
 //  - Metall/Kunststoff: ein kurzer Anstoss regt die Eigenschwingungen
 //    (Moden) eines Rohrs oder einer Platte an, jede klingt eigen ab
-//  - Schnee: hunderte winzige Knackser (Eiskristalle) über breitem Rauschen
+//  - Boden: hunderte winzige Knackser (Eiskristalle) über breitem Rauschen
 //  - Grinden: unregelmässiges Haften und Rutschen (stick-slip) der Kanten
 //    regt die Moden dauernd an, dazu Kratzen
 // Jeder Klang gibt es in mehreren Varianten; beim Abspielen leicht
@@ -225,17 +225,17 @@ export function sfxJobs(sr) {
     for (let i = 0; i < n; i++) jobs.push(() => { out[name][i] = fn(makeDSP(sr, name.length * 1000 + i * 77 + 1), i); });
   };
 
-  // --- Landung: dumpfer Schlag in den Schnee + Knirschen + Ski-Klatschen ----
+  // --- Landung: dumpfer Schlag in den Boden + Knirschen + Board-Klatschen ----
   for (const [name, hard] of [['landSoft', 0], ['landHard', 1]]) {
     variants(name, 6, (D) => {
       const len = 0.55 + hard * 0.25;
       const x = D.buf(len);
-      // Körper: tiefes, kurzes Rauschen (Schnee verdichtet sich)
+      // Körper: tiefes, kurzes Rauschen (Boden verdichtet sich)
       const thud = D.lp(D.lp(D.noiseEnv(len, 0.003, 0.05 + hard * 0.05 + D.r() * 0.03), 190 + hard * 60 + D.r() * 70), 260);
       D.add(x, thud, 5.5 + hard * 3);
-      // Ski klatschen flach auf (kurz, hell)
+      // Board klatschen flach auf (kurz, hell)
       D.add(x, D.bp(D.noiseEnv(0.06, 0.0005, 0.008), 2400, 0.9), 0.5 + hard * 0.2, 0.004);
-      // zweiter Ski kommt ein paar Millisekunden später auf
+      // zweiter Board kommt ein paar Millisekunden später auf
       D.add(x, D.bp(D.noiseEnv(0.06, 0.0005, 0.007), 2100 + D.r() * 600, 0.9), 0.35 + hard * 0.15, 0.012 + D.r() * 0.02);
       // Knirschen: viele Körner über 0.15–0.3 s
       const cr = D.crackles(len, 160 + hard * 220, 0.18 + hard * 0.12, 0.005, 0.7);
@@ -251,7 +251,7 @@ export function sfxJobs(sr) {
     const len = 0.9;
     const f0 = 420 + D.r() * 140;
     const exc = D.noiseEnv(len, 0.0002, 0.0012);
-    // Park-Rail ist auf Stützen verschraubt und mit Schnee belegt: klingt kurz
+    // Park-Rail ist auf Stützen verschraubt und mit Boden belegt: klingt kurz
     // ("Klonk"), nicht wie eine Glocke
     const gains = [0.6, 1, 0.9, 0.7, 0.45, 0.3];
     const decs = [0.26, 0.22, 0.16, 0.11, 0.08, 0.05];
@@ -311,14 +311,14 @@ export function sfxJobs(sr) {
     });
   }
 
-  // --- Absprung (Pop): Ski klacken, kurzer Luftzug ---------------------------
+  // --- Absprung (Pop): Board klacken, kurzer Luftzug ---------------------------
   variants('pop', 5, (D) => {
     const x = D.buf(0.3);
-    // Skienden schnappen vom Schnee: gedämpfter Klack (Holzkern), nicht hell
+    // Skienden schnappen vom Boden: gedämpfter Klack (Holzkern), nicht hell
     const fp = 1150 + D.r() * 400;
     D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0003, 0.005), fp, 1.4)), 0.55);
     D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0003, 0.004), fp * (1.12 + D.r() * 0.15), 1.4)), 0.35 + D.r() * 0.2, 0.018 + D.r() * 0.015);
-    D.add(x, D.norm(D.lp(D.hp(D.noiseEnv(0.3, 0.04, 0.07), 500), 2500)), 0.18); // Schnee stäubt
+    D.add(x, D.norm(D.lp(D.hp(D.noiseEnv(0.3, 0.04, 0.07), 500), 2500)), 0.18); // Boden stäubt
     D.add(x, D.norm(D.lp2(D.noiseEnv(0.1, 0.001, 0.02), 200)), 0.8);       // Beine drücken ab
     return D.finish(x, 0.7, 0.05);
   });
@@ -332,11 +332,11 @@ export function sfxJobs(sr) {
       D.add(x, D.lp(D.lp(D.noiseEnv(0.3, 0.003, 0.07), 200), 240), 7 * g, t);
       D.add(x, D.lp(D.hp(D.crackles(0.4, 120, 0.2, 0, 0.6), 800), 6000), 0.5 * g, t);
     }
-    D.add(x, D.lp(D.hp(D.noiseEnv(len, 0.1, 0.45, 0.15), 500), 3000), 0.28); // Rutschen im Schnee
+    D.add(x, D.lp(D.hp(D.noiseEnv(len, 0.1, 0.45, 0.15), 500), 3000), 0.28); // Rutschen im Boden
     return D.finish(x, 0.95, 0.15);
   });
 
-  // --- Kante greift beim Abbremsen: kurzer Schwall Schnee (Einsatz des Stopps)
+  // --- Kante greift beim Abbremsen: kurzer Schwall Boden (Einsatz des Stopps)
   variants('spray', 4, (D) => {
     const len = 0.32;
     const x = D.lp2(D.hp(D.noiseEnv(len, 0.04, 0.07), 600), 4200);
@@ -344,10 +344,10 @@ export function sfxJobs(sr) {
     return D.finish(x, 0.5, 0.06);
   });
 
-  // --- Grab: Handschuh schlägt auf den Ski (dumpfer Klaps + Stoffrascheln) ---
+  // --- Grab: Handschuh schlägt auf den Board (dumpfer Klaps + Stoffrascheln) ---
   variants('grab', 5, (D) => {
     const x = D.buf(0.25);
-    // Handschuh auf Ski-Oberfläche: gedämpfter Kunststoff-Klaps
+    // Handschuh auf Board-Oberfläche: gedämpfter Kunststoff-Klaps
     const f0 = 380 + D.r() * 140;
     D.add(x, D.norm(D.modal(D.noiseEnv(0.25, 0.0004, 0.003), [[f0, 0.035, 1], [f0 * 1.9, 0.02, 0.5], [f0 * 3.3, 0.012, 0.3]])), 0.7);
     D.add(x, D.lp(D.noiseEnv(0.1, 0.0005, 0.012), 900), 0.9);
@@ -356,7 +356,7 @@ export function sfxJobs(sr) {
     return D.finish(x, 0.55, 0.04);
   });
 
-  // --- Absprung von der Kicker-Kante: Ski lösen sich, Schnee stäubt weg -----
+  // --- Absprung von der Kicker-Kante: Board lösen sich, Boden stäubt weg -----
   variants('lip', 4, (D) => {
     const len = 0.55;
     const x = D.buf(len);
@@ -365,19 +365,19 @@ export function sfxJobs(sr) {
     // Schneestaub fliegt weg (weiches Zischen, ausklingend)
     D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(len, 0.03, 0.18, 0.02), 1500), 5000)), 0.12);
     D.add(x, D.norm(D.lp2(D.hp(D.crackles(len, 140, 0.12, 0.0, 0.8), 900), 5000)), 0.25);
-    // dumpfer Druck aus den Beinen und die Ski entlasten
+    // dumpfer Druck aus den Beinen und die Board entlasten
     D.add(x, D.norm(D.lp2(D.noiseEnv(0.14, 0.002, 0.035), 180)), 0.9);
     return D.finish(x, 0.75, 0.08);
   });
 
-  // --- Ausrüstung beim Sturz: Ski klappern, Stöcke rasseln ------------------
+  // --- Ausrüstung beim Sturz: Board klappern, Stöcke rasseln ------------------
   variants('gear', 4, (D) => {
     const len = 1.2;
     const x = D.buf(len);
     const knocks = 5 + Math.floor(D.r() * 4);
     for (let k = 0; k < knocks; k++) {
       const t = 0.05 + D.r() * 0.75;
-      const f0 = 260 + D.r() * 260;   // Ski (Holzkern/Kunststoff): hohler Klack
+      const f0 = 260 + D.r() * 260;   // Board (Holzkern/Kunststoff): hohler Klack
       D.add(x, D.norm(D.modal(D.noiseEnv(0.25, 0.0003, 0.002), [[f0, 0.05, 1], [f0 * 2.3, 0.03, 0.6], [f0 * 4.1, 0.015, 0.3]])), 0.55 * (1 - t * 0.6), t);
       if (D.r() < 0.5) {   // Alu-Stock klingt hell
         const fp = 1700 + D.r() * 700;
@@ -447,18 +447,6 @@ export function sfxJobs(sr) {
   });
 
   // --- Lift: Rollen an der Stütze (Kabel rattert über die Rollenbatterie) -----
-  variants('liftTower', 3, (D) => {
-    const len = 1.1;
-    const x = D.buf(len);
-    const rolls = 8 + Math.floor(D.r() * 3);
-    for (let k = 0; k < rolls; k++) {
-      const t = 0.05 + k * (0.075 + D.r() * 0.01);
-      const f0 = 180 + D.r() * 40;
-      D.add(x, D.norm(D.modal(D.noiseEnv(0.2, 0.0003, 0.002), [[f0, 0.06, 1], [f0 * 2.6, 0.03, 0.5], [f0 * 5.2, 0.015, 0.25]])), 0.5 * Math.sin(Math.PI * (k + 0.5) / rolls), t);
-    }
-    D.add(x, D.lp(D.noiseEnv(len, 0.1, 0.4), 220), 0.6);
-    return D.finish(x, 0.55, 0.15);
-  });
 
   // --- Schleifen ---------------------------------------------------------------
   const loops = {};
@@ -483,8 +471,8 @@ export function sfxJobs(sr) {
     for (let i = 0; i < exc.length; i += 40 + Math.floor(D.r() * 220)) exc[i] = (D.r() - 0.5) * (0.4 + D.r());
     const f0 = 410;
     const ring = D.norm(D.modal(exc, PIPE.slice(0, 5).map((m, k) => [f0 * m * (1 + (D.r() - 0.5) * 0.01), 0.045 / (1 + k * 0.4), (1 + k * 0.5) / (1 + k * 0.25)])));
-    D.add(x, ring, 0.45);   // Stahl klingt hörbar mit (klar anders als Schnee)
-    // Ski vibriert auf dem Rohr: leises, tiefes Rumpeln
+    D.add(x, ring, 0.45);   // Stahl klingt hörbar mit (klar anders als Boden)
+    // Board vibriert auf dem Rohr: leises, tiefes Rumpeln
     D.add(x, D.norm(D.lp2(D.noiseEnv(L, 0.001, 99), 160)), 0.2);
     return D.finish(D.loopify(x), 0.7, 0);
   });
@@ -510,52 +498,12 @@ export function sfxJobs(sr) {
     D.add(x, D.norm(D.lp2(D.bp(D.noiseEnv(sec + 0.12, 0.001, 99), 1100, 0.55), 5000)), 0.55);
     return D.finish(D.loopify(x), 0.65, 0);
   });
-  // Ski auf präpariertem Schnee: breites "Schhh" (Belag gleitet), feines,
-  // dichtes Knirschen der Kristalle und tiefes Rumpeln (Ski vibriert auf den
+  // Board auf präpariertem Boden: breites "Schhh" (Belag gleitet), feines,
+  // dichtes Knirschen der Kristalle und tiefes Rumpeln (Board vibriert auf den
   // kleinen Unebenheiten). Kein Ton, nur Geräusch.
-  loop('snow', 2.0, (D, sec) => {
-    const L = sec + 0.12;
-    const x = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 300), 6500);
-    const even = D.buf(L);
-    for (let k = 0; k < L * 1400; k++) {
-      const s0 = Math.floor(D.r() * even.length);
-      const n = 5 + Math.floor(D.r() * 24);
-      const amp = 0.2 + D.r() * D.r() * 1.6;
-      for (let i = 0; i < n && s0 + i < even.length; i++) even[s0 + i] += (D.r() * 2 - 1) * amp * (1 - i / n);
-    }
-    D.add(x, D.lp2(D.hp(even, 1500), 7500), 0.4);
-    // Rumpeln 40–150 Hz, langsam schwankend (Unebenheiten)
-    const rum = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 40), 150);
-    for (let i = 0; i < rum.length; i++) rum[i] *= 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 0.7) ** 2;
-    D.add(x, D.norm(rum), 0.22);
-    return D.finish(D.loopify(x), 0.6, 0);
-  });
 
   // Carven: die Kante schneidet – gerichtetes, dichtes Zischen mit feinem
-  // Rattern (Ski-Vibration ~ 60–120 Hz), heller als Gleiten
-  loop('carve', 2.0, (D, sec) => {
-    const n = D.noiseEnv(sec + 0.12, 0.001, 99);
-    const x = D.lp2(D.bp(n, 2100, 0.9), 7000);
-    const rumble = D.lp2(D.noiseEnv(sec + 0.12, 0.001, 99), 140);
-    D.add(x, rumble, 2.2);
-    // Kante rattert leicht (unregelmässig, 25–45 Hz)
-    let ph = 0;
-    let fr = 30;
-    for (let i = 0; i < x.length; i++) {
-      if ((i & 255) === 0) fr = 25 + D.r() * 20;
-      ph += 2 * Math.PI * fr / sr;
-      x[i] *= 0.82 + 0.18 * Math.sin(ph);
-    }
-    const cr = D.buf(sec + 0.12);
-    for (let k = 0; k < (sec + 0.12) * 600; k++) {
-      const s0 = Math.floor(D.r() * cr.length);
-      const len = 4 + Math.floor(D.r() * 18);
-      const a = 0.4 + D.r();
-      for (let i = 0; i < len && s0 + i < cr.length; i++) cr[s0 + i] += (D.r() * 2 - 1) * a * (1 - i / len);
-    }
-    D.add(x, D.lp2(D.hp(cr, 2500), 9000), 0.25);
-    return D.finish(D.loopify(x), 0.6, 0);
-  });
+  // Rattern (Board-Vibration ~ 60–120 Hz), heller als Gleiten
   // Rutschen/Bremsen: Kante kratzt quer, Eis- und Schneebrocken fliegen weg –
   // breit, rau, mit unregelmässigem Rattern (Haften und Gleiten der Kante)
   loop('skid', 2.0, (D, sec) => {
@@ -580,24 +528,8 @@ export function sfxJobs(sr) {
     D.add(x, D.lp2(D.noiseEnv(L, 0.001, 99), 220), 3.0);   // Körper
     return D.finish(D.loopify(x), 0.7, 0);
   });
-  // Tiefschnee neben der Piste: weich, dumpf, "whumpf"-artig wogend
-  loop('deep', 2.4, (D, sec) => {
-    const L = sec + 0.12;
-    const x = D.lp2(D.noiseEnv(L, 0.001, 99), 700);
-    for (let i = 0; i < x.length; i++) x[i] *= 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 1.25) ** 2;
-    D.add(x, D.lp2(D.hp(D.crackles(L, 300, L, 0, 0.4), 600), 2500), 0.12);
-    return D.finish(D.loopify(x), 0.6, 0);
-  });
-  // Butter: Schaufel/Ende presst Schnee – gedrücktes Quietschen und Schieben
-  loop('butter', 2.0, (D, sec) => {
-    const L = sec + 0.12;
-    const x = D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 300), 3200);
-    // Quietschen kalter Schnee: kurze, tonal gefärbte Körner um 1–2 kHz
-    const sq = D.buf(L);
-    for (let i = 0; i < sq.length; i += 300 + Math.floor(D.r() * 900)) sq[i] = (D.r() - 0.5) * 2;
-    D.add(x, D.norm(D.modal(sq, [[1250, 0.012, 1], [1900, 0.009, 0.6], [2600, 0.006, 0.3]])), 0.35);
-    return D.finish(D.loopify(x), 0.55, 0);
-  });
+  // Boden neben der Piste: weich, dumpf, "whumpf"-artig wogend
+  // Butter: Schaufel/Ende presst Boden – gedrücktes Quietschen und Schieben
   // Jacke flattert im Fahrtwind (in der Luft und bei hohem Tempo)
   loop('flutter', 2.0, (D, sec) => {
     const L = sec + 0.12;
@@ -640,28 +572,8 @@ export function sfxJobs(sr) {
     // Entfernung: Höhen weg, etwas Hall-Brei
     return D.finish(D.loopify(D.lp2(D.hp(x, 180), 2600), 0.3), 0.6, 0);
   });
-  // Sessellift: das Seil läuft rauschend über die Rollen, der Sitz schwingt
+  // Umgebung: das Seil läuft rauschend über die Rollen, der Sitz schwingt
   // und knarzt ab und zu (Holz/Metall), kein elektrisches Brummen
-  loop('liftHum', 4.0, (D, sec) => {
-    const L = sec + 0.12;
-    const x = D.norm(D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 50), 260));
-    for (let i = 0; i < x.length; i++) x[i] *= 0.7 + 0.3 * Math.sin(i / sr * 2 * Math.PI * 0.45) ** 2;
-    D.add(x, D.norm(D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 900), 2500)), 0.06);   // Seil zischt leise
-    for (let c = 0; c < 2; c++) {   // Knarzen: kurzes, gleitendes Quietschen
-      const t0 = 0.4 + D.r() * (sec - 1);
-      const f = 380 + D.r() * 260;
-      const n = Math.round((0.18 + D.r() * 0.15) * sr);
-      const s0 = Math.round(t0 * sr);
-      let ph = 0;
-      for (let i = 0; i < n && s0 + i < x.length; i++) {
-        const u = i / n;
-        ph += (f * (1 - 0.15 * u)) / sr;
-        const saw = (ph % 1) * 2 - 1;
-        x[s0 + i] += saw * Math.sin(Math.PI * u) * (0.6 + 0.4 * D.r()) * 0.08;
-      }
-    }
-    return D.finish(D.loopify(D.lp(x, 3000)), 0.5, 0);
-  });
 
   // --- Neu: Bonk auf die grosse Metallkugel (hohle Stahlkugel, tief und lang) ---
   variants('bonk', 4, (D) => {
@@ -672,20 +584,12 @@ export function sfxJobs(sr) {
     const SH = [1, 1.59, 2.14, 2.65, 3.16, 3.65, 4.15, 5.2];
     const modes = SH.map((m, i) => [f0 * m * (1 + (D.r() - 0.5) * 0.02), 1.1 / (1 + i * 0.55), 1 / (1 + i * 0.25)]);
     const x = D.norm(D.modal(exc, modes));
-    D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0002, 0.003), 3200, 1)), 0.4);   // Ski-Kante trifft
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.05, 0.0002, 0.003), 3200, 1)), 0.4);   // Board-Kante trifft
     D.add(x, D.norm(D.lp2(D.noiseEnv(0.15, 0.001, 0.025), 220)), 0.5);       // Wumms
     return D.finish(x, 0.85, 0.2);
   });
 
-  // --- Neu: Stockeinsatz beim Anschieben (Spitze sticht in den Schnee) ------
-  variants('pole', 5, (D) => {
-    const len = 0.18;
-    const x = D.buf(len);
-    D.add(x, D.lp2(D.hp(D.crackles(len, 50, 0.05, 0, 0.8), 1500), 7000), 0.8);   // Schnee knirscht
-    D.add(x, D.norm(D.bp(D.noiseEnv(0.03, 0.0002, 0.002), 5200 + D.r() * 1500, 2)), 0.25);   // Spitze
-    D.add(x, D.norm(D.lp2(D.noiseEnv(0.06, 0.001, 0.012), 300)), 0.4);     // Stoss
-    return D.finish(x, 0.45, 0.03);
-  });
+  // --- Neu: Stockeinsatz beim Anschieben (Spitze sticht in den Boden) ------
 
   // ======================= Skateboard (Skate-Umbau) ==========================
   // Rollen auf Beton: tiefes Rumpeln der harten Räder (40–300 Hz), dazu das

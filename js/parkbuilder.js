@@ -173,7 +173,6 @@ export function toLine(spec) {
   return registerLine({
     id: spec.id,
     custom: true,
-    skate: true,
     author: spec.author || '',
     num: 'C',
     name: spec.name || 'My Park',
@@ -186,7 +185,6 @@ export function toLine(spec) {
     slope: shape.slope,
     curve: shape.curve,
     sides: shape.sides,
-    lift: 1,
     finish: shape.length,
     end: shape.length + 90,
     features,

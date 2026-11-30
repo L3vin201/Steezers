@@ -13,8 +13,8 @@ const STAND_CROUCH = -0.13;
 const STAND_LEAN = 0;
 const STAND_HEAD = 0;       // Kopf gerade (wie im Modell)
 const STAND_STANCE = 0;
-const POLE_TILT = 0.17;     // Stöcke ~10° nach aussen
-import { buildRider, basePose, applyPose, applyOutfit, syncRig, keepPolesAbove, polesBesideSkis, modelsVersion } from './player.js';
+     // Stöcke ~10° nach aussen
+import { buildRider, basePose, applyPose, applyOutfit, syncRig, modelsVersion } from './player.js';
 import { COLORS } from './park.js';
 import { outfit, resolveOutfit } from './outfit.js';
 import { settings } from './settings.js';
@@ -59,14 +59,12 @@ function softFloor(radius) {
     g.add(m);
     return m;
   };
-  // nur ein weicher, runder Kontaktschatten unter den Ski (keine Kanten,
+  // nur ein weicher, runder Kontaktschatten unter den Board (keine Kanten,
   // kein Schneefleck, kein harter Schattenwurf)
   flat(grad([[0, 'rgba(10,14,28,0.55)'], [0.35, 'rgba(10,14,28,0.35)'], [0.7, 'rgba(10,14,28,0.12)'], [1, 'rgba(10,14,28,0)']], 128, 128), radius * 2.0, radius * 1.1, 0.004);
   return g;
 }
 
-const _X = new THREE.Vector3(1, 0, 0);
-const _Y = new THREE.Vector3(0, 1, 0);
 
 export class Avatar {
   /** dist: Kameraabstand (kleiner = Fahrer grösser im Bild) */
@@ -78,7 +76,7 @@ export class Avatar {
     // still (Home, Wunsch des Besitzers): steht ruhig, schaut gerade nach vorne, nicht drehbar
     this.still = still;
     this.canvas = canvas;
-    // carry: Fahrer steht in den Skischuhen, Ski in der einen Hand, Stöcke in der anderen (Startseite)
+    // carry: Fahrer steht in den Skischuhen, Board in der einen Hand, Stöcke in der anderen (Startseite)
     this.carry = carry;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -94,12 +92,12 @@ export class Avatar {
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 1.15 * dist / 5.2, dist);
-    // Blick etwas höher: Fahrer steht unten im Bild (Ski nahe am unteren Rand)
-    this._look0 = dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98;   // Home (gross): etwas höher im Bild, Ski unten nicht abgeschnitten
+    // Blick etwas höher: Fahrer steht unten im Bild (Board nahe am unteren Rand)
+    this._look0 = dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98;   // Home (gross): etwas höher im Bild, Board unten nicht abgeschnitten
     this.camera.lookAt(0, this._look0, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
-    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 1.15);   // weiches Fülllicht: hell, wenig harte Schatten
+    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.concrete, 1.15);   // weiches Fülllicht: hell, wenig harte Schatten
     this.scene.add(this.hemi);
     const key = new THREE.DirectionalLight(0xfff0dc, 2.1);
     this.key = key;
@@ -145,7 +143,7 @@ export class Avatar {
       if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
     });
     this.scene.add(this.rig.root);
-    this.pose = { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: -0.55 };
+    this.pose = { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, armFollow: -0.55 };
     if (this.carry) this._setupCarry();
   }
 
@@ -226,28 +224,24 @@ export class Avatar {
       C.only.value.set(sl[0] || 0, sl[1] || 0, sl[2] || 0, sl[3] || 0);
       C.cut.value.set(...(P && P.cut ? P.cut : [0, 0]));
     }
-    for (const S of ['L', 'R']) {
-      rig.legs[S].ski.visible = !rig.isBoard && (!P || P.extra === 'skis');
-      rig.arms[S].pole.visible = !P && !rig.noPoles;
-    }
     if (rig.gaiter) {
       if (P && rig._gaiterOn === undefined) rig._gaiterOn = rig.gaiter.visible;
       if (!P && rig._gaiterOn !== undefined) { rig.gaiter.visible = rig._gaiterOn; rig._gaiterOn = undefined; }
       else if (P) rig.gaiter.visible = false;
     }
     if (this.floor) this.floor.visible = !P;
-    // nur der bemalte Fahrer (und bei Ski die Ski) – andere kleine Teile aus
+    // nur der bemalte Fahrer (und bei Board die Board) – andere kleine Teile aus
     rig.root.traverse((m) => {
       if (!m.isMesh) return;
       const rider = m.material && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === 'rider-recolor';
-      let onSki = false;
-      for (let o = m; o; o = o.parent) if (o === rig.legs.L.ski || o === rig.legs.R.ski || o === rig.board) onSki = true;
-      if (rider || onSki) return;
+      let onBoard = false;
+      for (let o = m; o; o = o.parent) if (o === rig.board) onBoard = true;
+      if (rider || onBoard) return;
       if (P && m.userData.vis0 === undefined) { m.userData.vis0 = m.visible; m.visible = false; }
       else if (!P && m.userData.vis0 !== undefined) { m.visible = m.userData.vis0; m.userData.vis0 = undefined; }
     });
-    // Snowboard: nur ohne Teil-Ansicht oder bei Gear zeigen
-    if (rig.board) rig.board.visible = !!rig.isBoard && (!P || P.extra === 'skis');
+    // Board: nur ohne Teil-Ansicht oder bei Gear zeigen
+    if (rig.board) rig.board.visible = (!P || P.extra === 'skis');
     // Innenseiten (Kragen, Ärmel, Bund) im Teil-Modus sichtbar
     // (Meshes mit mehreren Materialien: jedes einzeln, Ausgangsseite am Material gemerkt)
     rig.root.traverse((m) => {
@@ -270,91 +264,14 @@ export class Avatar {
     if (this.piece) { this._applyPiece(); this._needFit = true; }
   }
 
-  /**
-   * Ski abschnallen: beide Ski senkrecht in die rechte Hand (Enden auf dem
-   * Boden), beide Stöcke in die linke Hand. Lage wird jedes Bild nach der
-   * Pose gesetzt (_placeCarry), damit alles in der Hand bleibt.
-   */
   _setupCarry() {
     const rig = this.rig;
-    // Snowboard: Fahrer schaut zur Kamera und hält das Board aufrecht (statt quer darauf zu stehen)
+    // Board: Fahrer schaut zur Kamera und hält das Board aufrecht (statt quer darauf zu stehen)
     rig.boardHeld = true;
     rig.body.rotation.y = 0;
-    this.carrySkis = ['L', 'R'].map((S) => {
-      const ski = rig.legs[S].ski;
-      if (ski.parent) ski.parent.remove(ski);
-      rig.root.add(ski);
-      if (rig.legs[S].skiBend) rig.legs[S].skiBend.value.x = rig.legs[S].skiBend.value.y = 0;
-      // Bindung ohne Schuh: schlanker (sie ist auf die Schuhbreite gebaut),
-      // die Metallplatte unter dem Schuh weg
-      // Belag-Mitte am Skiende (im Ski-Koordinatensystem): daran wird der Ski
-      // aufgestellt, so liegen die Beläge der beiden Ski genau aufeinander
-      const body = ski.children[0];
-      if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
-      const bb0 = body.geometry.boundingBox;
-      ski.userData.baseTail = new THREE.Vector3(0, body.position.y + bb0.min.y * body.scale.y, body.position.z + bb0.max.z * body.scale.z);
-      for (const c of ski.children.slice(1)) {
-        if (!c.geometry) continue;
-        if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
-        const bb = c.geometry.boundingBox;
-        if (bb.max.z - bb.min.z > 0.18) { c.visible = false; continue; }   // Platte
-        c.scale.x = 0.62;
-        c.scale.y = 0.75;
-      }
-      return ski;
-    });
-    // rechter Stock in die linke Hand, direkt neben den linken
-    const lp = rig.arms.L.pole;
-    const rp = rig.arms.R.pole;
-    this._grip = lp.position.clone();    // Griff sitzt so in der linken Faust
-    this._gripR = rp.position.clone();   // … und so in der rechten (gespiegelt)
-    this.skiFace = 0.25;   // Oberseite leicht zur Kamera gedreht (zeigt die Ski)
-    if (rp.parent) rp.parent.remove(rp);
-    rig.arms.L.hand.add(rp);
-    this.carryPoles = [lp, rp];
-    // Pose: aufrecht in den Schuhen; links Ellbogen ~90° (Stöcke), rechts
-    // Arm leicht seitlich (Ski stehen neben dem Fahrer)
-    Object.assign(this.pose, { crouch: 0.05, lean: 0, lsx: 0.06, lsz: -0.34, lel: 0.15, rsx: 0.12, rsz: 0.36, rel: 0.45, poleOff: 0 });
-    this._m4 = new THREE.Matrix4();
-    this._v = new THREE.Vector3();
-    this._q1 = new THREE.Quaternion();
-    this._q2 = new THREE.Quaternion();
+    Object.assign(this.pose, { crouch: 0.05, lean: 0, lsx: 0.06, lsz: -0.34, lel: 0.15, rsx: 0.12, rsz: 0.36, rel: 0.45 });
   }
 
-  _placeCarry() {
-    const rig = this.rig;
-    rig.root.updateMatrixWorld(true);
-    const inv = this._m4.copy(rig.root.matrixWorld).invert();
-    // --- Ski: senkrecht, Belag an Belag ohne Lücke, Enden auf dem Boden; die
-    // rechte Faust sitzt mittig auf den Ski (gleicher Griffpunkt wie bei den Stöcken)
-    const grip = rig.arms.R.hand.localToWorld(this._v.copy(this._gripR)).applyMatrix4(inv);
-    const axisTail = this._tail || (this._tail = new THREE.Vector3());
-    axisTail.set(grip.x, 0.006, grip.z);
-    const qUp = this._q1.setFromAxisAngle(_X, Math.PI / 2);   // Spitze (−z) nach oben, Ende (+z) unten
-    this.carrySkis.forEach((ski, i) => {
-      // der eine Ski zeigt die Oberseite nach vorne, der andere nach hinten
-      ski.quaternion.copy(this._q2.setFromAxisAngle(_Y, this.skiFace + (i ? Math.PI : 0))).multiply(qUp);
-      // Punkt "Belag-Mitte am Skiende" im Ski: genau auf die Achse am Boden
-      const B = this._B || (this._B = new THREE.Vector3());
-      B.copy(ski.userData.baseTail).applyQuaternion(ski.quaternion);
-      ski.position.copy(axisTail).sub(B);
-    });
-    // --- Stöcke: in der linken Hand, Spitzen leicht zur Seite (Wunsch des Besitzers), auf dem Boden
-    const hq = rig.arms.L.hand.getWorldQuaternion(this._q1).invert();
-    const rq = rig.root.getWorldQuaternion(this._q2).multiply(this._poleTilt || (this._poleTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -POLE_TILT)));
-    const tipY = rig.poleTip ?? -1.1;
-    this.carryPoles.forEach((pole, i) => {
-      pole.quaternion.copy(hq).multiply(rq);
-      pole.position.copy(this._grip);
-      if (i) pole.position.x += 0.035;
-      // durch die Hand rutschen lassen, bis die Spitze auf dem Boden steht
-      pole.updateMatrixWorld(true);
-      const tip = this._v.set(0, tipY, 0).applyMatrix4(pole.matrixWorld);
-      const dy = THREE.MathUtils.clamp(0.012 - tip.y, -0.3, 0.3);
-      const up = new THREE.Vector3(0, dy, 0).applyQuaternion(hq.clone().multiply(rq));
-      pole.position.add(up);
-    });
-  }
 
   /** Licht an die Stimmung des gewählten Parks anpassen (sanft, Fahrer bleibt gut lesbar) */
   setMood(mood) {
@@ -435,14 +352,6 @@ export class Avatar {
     this.rig.head.rotation.x = STAND_HEAD;
     this.rig.head.rotation.y = this.still ? 0 : Math.sin(this.t * 0.6) * 0.15;
     syncRig(this.rig);
-    if (this.carry) {
-      this._placeCarry();
-    } else {
-      // Stockspitzen auf dem Podest aufsetzen, nicht hineinstecken (Oberkante y = 0)
-      polesBesideSkis(this.rig);
-      keepPolesAbove(this.rig, 0.012);
-    }
-
     if (this.piece && this._needFit) this._fitPiece();
     this._frame(dt);
     this.renderer.render(this.scene, this.camera);
@@ -494,7 +403,7 @@ export class Lineup {
     pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
 
-    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.75);
+    this.hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.concrete, 0.75);
     const key = new THREE.DirectionalLight(0xfff0dc, 2.6);
     key.position.set(-3, 5, 4);
     key.castShadow = true;
@@ -584,7 +493,7 @@ export class Lineup {
         this.labels.appendChild(label);
         r = {
           rig, key: outfitKey, label, phase: Math.random() * 10, x: 0,
-          pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: -0.55 },
+          pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, armFollow: -0.55 },
         };
         r.x = slots[i].x;
         this.riders.set(m.id, r);
@@ -653,8 +562,6 @@ export class Lineup {
       applyPose(rig, p);
       rig.head.rotation.y = Math.sin(t * 0.6) * 0.2;
       syncRig(rig);
-      polesBesideSkis(rig);
-      keepPolesAbove(rig, 0.012);
       // Namensschild über dem Kopf
       v.set(r.x, r.row ? 2.12 : 1.8, rig.root.position.z).project(this.camera);
       r.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
@@ -665,7 +572,7 @@ export class Lineup {
 
 // ==========================================================================
 // CrewStage – Startseite in einer Crew (Wunsch des Besitzers): alle Fahrer
-// der Crew stehen wie der eigene Fahrer allein (Ski in der Hand, gleiche
+// der Crew stehen wie der eigene Fahrer allein (Board in der Hand, gleiche
 // Kamera, gleiches Licht), alle gleich gross und auf derselben Höhe in einer
 // Reihe. Passen nicht alle in Originalgrösse ins Bild, rückt die Kamera
 // gleichmässig zurück (alle werden gleich viel kleiner, die Füsse bleiben auf
@@ -718,8 +625,8 @@ export class CrewStage extends Avatar {
           if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.keepEnv) o.material.envMapIntensity = 0.6;
         });
         this.scene.add(rig.root);
-        r = { rig, key, phase: Math.random() * 10, pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, poleOff: -0.55 } };
-        Avatar.prototype._setupCarry.call(r);   // gleiche Pose wie allein: Ski in der Hand
+        r = { rig, key, phase: Math.random() * 10, pose: { ...basePose(), crouch: 0.06, lean: 0.02, lsx: 0.04, lsz: -0.12, lel: 0.16, rsx: 0.04, rsz: 0.12, rel: 0.16, armFollow: -0.55 } };
+        Avatar.prototype._setupCarry.call(r);   // gleiche Pose wie allein: Board in der Hand
         r.floor = softFloor(0.75);
         this.scene.add(r.floor);
         r.label = document.createElement('div');
