@@ -25,6 +25,42 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // Eine Szene: Start (d, Tempo, Spur), dann Abschnitte mit Dauer und Eingabe.
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
+  // Skate-Spiel: Concrete Plaza – oben anschieben, über die Plaza rollen
+  skatepush: {
+    start: { d: 14, speed: 1, lane: 0 },
+    seq: [[6, C({ pitch: 1 })], [6, C()]],
+    shots: [[0.6, 'side'], [0.6, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
+  },
+  // Skate: Flip-Trick nach dem Ollie (FLIP=mute|japan|safety|tail|cross)
+  skateflip: {
+    start: { d: 40, speed: 7, lane: -2 },
+    seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: process.env.FLIP || 'mute' })], [1.4, C()]],
+    shots: [[0.6, 'side'], [0.68, 'side'], [0.76, 'side'], [0.84, 'side'], [0.68, 'f34'], [0.76, 'f34']],
+  },
+  // Skate: Ollie auf die Flat Rail (d 90, x 6)
+  skaterail: {
+    start: { d: 79, speed: 8, lane: 6 },
+    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.5, C()]],
+    shots: [[2.1, 'side'], [2.1, 'f34'], [2.4, 'chase']],
+  },
+  // Skate: auf die Ledge (d 55, x −7) ollien und grinden
+  skateledge: {
+    start: { d: 44, speed: 8, lane: -7 },
+    seq: [[0.4, C()], [0.45, C({ jump: true })], [2.2, C()]],
+    shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
+  },
+  // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
+  skateledgehit: {
+    start: { d: 47, speed: 6, lane: -7 },
+    seq: [[2.5, C()]],
+    shots: [[1.4, 'side']],
+  },
+  // Skate: Ollie auf flachem Beton
+  skateollie: {
+    start: { d: 40, speed: 7, lane: -2 },
+    seq: [[0.4, C({ jump: true })], [1.6, C()]],
+    shots: [[0.55, 'side'], [0.7, 'side'], [0.7, 'f34']],
+  },
   // S-Kurven auf dem flacheren Mittelteil
   carve: {
     start: { d: 290, speed: 12, lane: 10 },
@@ -567,7 +603,7 @@ const SCENES = {
   // die Seite ohne Anmeldung immer neu und der Test-Fahrer kommt nie ins Spiel
   await page.route('**/js/gate.js', (r) => r.fulfill({
     contentType: 'application/javascript',
-    body: fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gate.js'), 'utf8').replace(/export const GATE = true/, 'export const GATE = false'),
+    body: 'export const GATE = false; export const OWNER_ONLY = false;',
   }));
   // Grafikstufe: Q=low|mid|high (Standard low), LITE=1 = Notbremse für schwache Geräte
   await page.addInitScript(([q, lite]) => {

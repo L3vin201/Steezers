@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../js/config.js';
-import { GATE } from '../js/gate.js';
+import { GATE, OWNER_ONLY } from '../js/gate.js';
 
 const cookieName = '__Host-steezers-early-access';
 const cookieOptions = 'Path=/; HttpOnly; Secure; SameSite=Lax';
@@ -24,7 +24,17 @@ async function access(token) {
     if (response.status === 401 || response.status === 403) return 401;
     if (!response.ok) return 503;
     const user = await response.json();
-    return user?.id && !user.is_anonymous && user.email_confirmed_at ? 200 : 403;
+    if (!(user?.id && !user.is_anonymous && user.email_confirmed_at)) return 403;
+    if (!OWNER_ONLY) return 200;
+    // Sperre: nur Konten aus der Tabelle «admins» (Zeile sichtbar nur für den Besitzer selbst, RLS)
+    const admin = await fetch(SUPABASE_URL + '/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(user.id), {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
+    if (!admin.ok) return 503;
+    const rows = await admin.json();
+    return Array.isArray(rows) && rows.length > 0 ? 200 : 403;
   } catch {
     return 503;
   }

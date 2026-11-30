@@ -5,6 +5,8 @@
 // Kleidung nutzt die Palette plus ein paar gedeckte Outdoor-Farben.
 // ==========================================================================
 
+import { SKATE } from './snowboard.js';
+
 const STORAGE_KEY = 'steezers.outfit.v1';
 
 // Stofffarben
@@ -227,6 +229,20 @@ export const OUTFIT_OPTIONS = {
   },
 };
 
+// Skate-Spiel (Umbau, Wunsch des Besitzers): gleiche Teile, Skater-Namen.
+// IDs bleiben (gespeicherte Outfits, Shop, Datenbank) – nur die Anzeige ändert sich.
+if (SKATE) {
+  const O = OUTFIT_OPTIONS;
+  O.headwear.label = 'Beanie';
+  for (const it of O.headwear.options) it.name = it.name.replace(/Beanie Helmet/, 'Beanie').replace(/^Helmet /, 'Beanie ').replace(/ Helmet$/, ' Beanie');
+  O.jacket.label = 'Hoodie';
+  if (O.jacketPrint) O.jacketPrint.label = 'Hoodie style';
+  O.boots.label = 'Shoes';
+  O.skis.label = 'Deck';
+  for (const it of O.skis.options) it.name = it.name.replace(/ Skis$/, ' Deck');
+  if (O.stance) O.stance.label = 'Stance';
+}
+
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
 // Start-Outfit für neue Spieler (Wunsch des Besitzers, Nov 2026): Schwarz-Weiss,
@@ -246,7 +262,7 @@ const DEFAULT = {
   boots: 'white',
   skis: 'black',
   poles: 'on',
-  gear: 'ski',
+  gear: 'board',   // Skate-Spiel
   stance: 'regular',
 };
 

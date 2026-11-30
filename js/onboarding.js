@@ -33,7 +33,7 @@ async function enter(session) {
     location.replace('/');
     return '';
   }
-  if (response.status === 403) return 'Confirm your email before playing.';
+  if (response.status === 403) return 'Steezers is closed right now – only the team can get in.';
   if (response.status === 401) return 'Your session expired. Sign in again.';
   return 'Could not verify early access. Please try again.';
 }

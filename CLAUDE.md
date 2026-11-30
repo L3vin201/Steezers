@@ -235,6 +235,15 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
+- **Three.js liegt im Spiel** (`js/vendor/three-0.160.0/`: `build/three.module.js` + die benutzten
+  `examples/jsm`-Module mit Abhängigkeiten, 1.6 MB, Lizenz dabei). Importmap in `index.html`,
+  `onboarding.html`, `l3vin201/index.html` zeigt auf `/js/vendor/three-0.160.0/…`. Grund: jsDelivr
+  lieferte Three.js ohne CORS-Header → Browser blockt, Spiel hängt im Ladebildschirm. Neues
+  `three/addons/…`-Modul nutzen = Datei (und ihre relativen Importe) aus npm three@0.160.0 dazukopieren.
+  **Ausweich-Laden** (`index.html`, Inline-Skript vor dem Spiel): testet per HEAD (CORS) nacheinander eigener
+  Server → jsDelivr → unpkg, setzt dann die Importmap und lädt erst danach `js/main.js` (kein statisches
+  `<script type=module>` mehr; `?v=` steht im Inline-Skript). Beim Besitzer scheiterte erst jsDelivr (CORS),
+  dann der eigene Server (Vercel-Firewall «challenge», `x-vercel-mitigated`) – so reicht eine Quelle.
 - **Hotfixes:** keinen eigenen Zweig pro Hotfix anlegen (Wunsch des Besitzers) – den
   Arbeitszweig auf `origin/main` bringen und von dort den PR auf `main` machen.
 - **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
@@ -310,8 +319,66 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
   umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 
-- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
-  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
+- **Sperre (`js/gate.js`, Wunsch des Besitzers, Nov 2026):** gleiche Datei auf `dev` und `main`.
+  `GATE` = Live-Spiel (Server: `VERCEL_ENV === 'production'`, Browser: Adresse `steezers.app`).
+  Live kommen nur Konten aus der Tabelle `admins` rein (`OWNER_ONLY`, Prüfung in `api/entry.mjs`
+  über Supabase-REST mit dem Token des Spielers, RLS «see own admin row»); alle anderen sehen die
+  Entwicklungsseite. Test-Link (Vorschau) und lokal: offen. Zum Öffnen für alle: `OWNER_ONLY = false`
+  (dann wieder jedes bestätigte Konto) bzw. `GATE` aus. **`js/gate.js` nie löschen** (Vercel-Funktion).
+
+## Umbau zum Skateboard-Spiel (Entscheid des Besitzers, Nov 2026)
+
+STEEZERS wird ein **Skateboard-Spiel mit dem gleichen Aufbau** (Menü, Map-Auswahl, Parks,
+Locker, Shop, Crew, Lodge, Punkte, Replays …), direkt auf `dev`. Der Besitzer macht einen
+neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
+- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, regular/goofy,
+  Anschieben = `boardPushPose`). `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
+  4 Räder (drehen mit dem Tempo, `player.js`). Ursprung = Boden unter den Rädern, Deck-Oberseite
+  `DECK_TOP` (~0.106 m); `settleBoard` hebt den Fahrer darauf (Grenze 0.22 m).
+- **Map:** `js/maps/skatepark.js` – «Concrete Plaza» (einzige Map, `skate: true`, Stimmung
+  `skate` ohne Schneefall): Beton-Plaza 34 m breit, Gefälle 0.035, Curbs, Häuser, Laternen;
+  Ledge, Flat Rail, Launch Ramp (`rampOnly`), Treppe + 2 Handläufe, Long Ledge, Kink Rail.
+  Beton-Material liefert die Map (`terrain.snowMaterial`), `park.js` nimmt es für Boden UND
+  Kicker/Rampen. Aurora Hills ist aus `LINES` raus (Datei bleibt, Stimmung `aurora` auch).
+- **`LINE.skate`:** keine Schneeberge, kein Sessellift (ausgeblendet), kein Grat hinter dem
+  Start, kein Schneespray/Skispuren (`effects.js`).
+- **Physik Beton:** `rollFriction` 0.016, Anschieben `skatePush` 6.4 bis `skatePushMax` 9.5 m/s.
+- **Flip-Tricks** (Grab-Tasten, Antippen in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
+  Pop Shove-it, Blunt = 360 Flip, Iron Cross = Varial Flip (`SKATE_FLIPS` in `snowboard.js`: Dauer,
+  Längs-/Hochachse). Brett dreht um die Deck-Mitte und sinkt kurz unter die Füsse (`applyBoardFlip`),
+  Beine ziehen an. Landen vor 80 % des Flips = Sturz. Punkte über `airGrabs` (Namen `BOARD_GRAB_NAMES`),
+  `airMinTime` 0.25 s (Ollie auf flachem Beton zählt). Grinds: 50-50/Boardslide/Lipslide,
+  Press → Nosegrind/5-0, Box heisst Ledge. Steuerungshilfe/Tasten in `input.js` auf Skate umgeschrieben.
+- Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
+- **3D-Modelle des Besitzers (Nov 2026):** Skater `assets/models/rider_skater.glb` (Meshy, Mixamo-Skelett,
+  1.70 m; `bleed_texture.py` → `repack_color.py` → `quantize.py` → `tools/meshy/build_mask_skater.py`):
+  Zonen Hoodie = Jacke (1), Hose (3), Beanie = Kopfbedeckung (5), Haut inkl. Hände (8), Schuhe (10),
+  Augen/Haare = 0 (Originalfarbe; Zone 9 würde im Shader die Kopfbedeckungs-Farbe bekommen →
+  gekritzelte Augen). `RIDER_URL` zeigt auf den Skater (Arctic bleibt im Ordner).
+  Skateboard `assets/models/skateboard.glb` (Meshy, ein Teil, Räder fest): `loadSkateModel` in
+  `snowboard.js` dreht es längs z, skaliert auf 0.82 m, Ursprung unter den Rädern, misst die
+  Deck-Oberseite (`deckTop`). Ohne Modell bleibt das Platzhalter-Brett.
+- **Ledges:** Box-Features sind beim Skaten Beton mit Metallkante (`buildBox`, `LINE.skate`), ohne
+  Schnee-Anlaufkeil. Vom Boden aus rastet man nicht mehr auf Ledge/Rail ein (`_tryLockRail`: dy < −0.18 →
+  nein) – man muss ollien, sonst ist die Ledge eine Wand. Szenen `skateledge`, `skateledgehit`.
+- **Geräusche Beton** (`sfx.js`, alles berechnet): Schleife `roll` (Rumpeln + Beton-Korn + Lager), `clack`
+  (Fuge alle 4 m, beide Achsen), `skatePop` (Ollie), `skateLandSoft/Hard`, Schleife `grindLedge`.
+  `audio.js` schaltet bei `LINE.skate` Schnee/Carve/Tiefschnee/Butter/Stock-Geräusche aus.
+- **Texte/Locker/Shop:** Locker-Reiter Head (Beanie, Face), Body (Hoodie, Pants), Gear (Deck, Shoes);
+  Brille, Halstuch, Handschuhe, Stöcke und die Wahl Ski/Snowboard sind weg. Deck-Farbe färbt nur das
+  Holz des Brett-Modells (Shader: warme Töne), Griptape/Räder bleiben. Outfit-IDs bleiben (gespeicherte
+  Outfits, Shop, DB), nur Namen (`outfit.js` `if (SKATE)`). Shop: Hoodies, Pants, Beanies, Decks. Ladetipps,
+  Steuerung, Seitentitel/Beschreibung (index.html, onboarding.html) auf Skate.
+- **Offen:** neues Menü-Wallpaper des Besitzers (Skatepark bei Sonnenuntergang) – Datei fehlt noch;
+  Moduskarten-Bilder (Solo/Multiplayer) zeigen noch Skifahrer.
+
+## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
+
+Ein offener Berg (Skidorf im Kessel, Lifte, Pisten, Tiefschnee, Clips statt Replays,
+Community-Parks/Park-Builder gelöscht) wurde gebaut (PR #739–#743) und auf Wunsch des
+Besitzers **komplett rückgängig gemacht**: der Code ist wieder auf dem Stand vor dem Umbau
+(Aurora Hills, Community-Parks, Park-Builder, Replays wie vorher). Der Zweig `openworld` liegt
+noch auf GitHub, falls Teile später gebraucht werden. Nicht ohne Auftrag wieder einbauen.
 
 ## Als Nächstes (Wunsch des Besitzers)
 

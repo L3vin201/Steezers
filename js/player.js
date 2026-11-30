@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -36,6 +36,10 @@ export const TUNING = {
   gravity: 9.81,
   // Widerstände
   snowFriction: 0.036,  // Gleitreibung Ski auf Schnee (μ) – flotter (schnelleres Gameplay)
+  // Skate-Spiel (Beton): Rollen statt Gleiten, Anschieben bringt mehr Tempo
+  rollFriction: 0.016,  // Rollwiderstand Räder auf Beton (μ)
+  skatePushMax: 9.5,    // bis so schnell (m/s, ~34 km/h) bringt Anschieben etwas
+  skatePush: 6.4,       // Schub pro Abstoss (m/s²)
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   tuckDrag: 0.0030,     // in der Hocke
   speedCheck: 0.7,      // leichtes Anbremsen vor Kickern/Rails (m/s² max.), viel schwächer als früher
@@ -954,13 +958,26 @@ const RIDER_MODELS = {
     legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
     hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
   },
+  // Skater (Modell des Besitzers aus Meshy mit Mixamo-Skelett, Nov 2026 – Skate-Umbau):
+  // Hoodie (Jacke), Hose, Schuhe, Beanie (Kopfbedeckung), Haut. Maske tools/meshy/build_mask_skater.py
+  'rider_skater.glb': {
+    slotRef: [1.0, 0.6172, 1.0, 0.2984, 1.0, 0.02, 1.0, 1.0, 0.3727, 1.0, 0.4827, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,
+    shadeMin: 0.9,
+    vertexSlots: true,
+    armMinK: 0.35,
+    flatCloth: true,
+    legSpread: 0,
+    hipWiden: 0.04,
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb?v=4';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
+const RIDER_URL = 'assets/models/rider_skater.glb?v=1';   // Skate-Umbau: Skater des Besitzers (vorher rider_arctic.glb?v=4)   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -3705,27 +3722,30 @@ export class Player {
     // beim Buttern sind W/S Spitze/Ende – kein Stockschub, keine Hocke, kein Bremsen
     const pitchG = this.butter ? 0 : c.pitch;
     const wantsGo = pitchG > 0.3 && !c.jump;
+    // Skate: Anschieben geht schneller und höher hinauf als Stockschübe
+    const pushMax = LINE.skate ? T.skatePushMax : T.pushMaxSpeed;
+    const thrust = LINE.skate ? T.skatePush : T.poleThrust;
     // Switch (rückwärts) gibt es keinen Stockschub – das sah falsch aus (Wunsch
     // des Besitzers). W schiebt dann nur sanft an, ohne Stock-Animation.
     if (this.switch) {
       this.poling = false;
       this.poleT = 0;
-      if (wantsGo && vf < T.pushMaxSpeed) vf += T.poleThrust * 0.35 * dt;
-    } else if (wantsGo && vf < T.pushMaxSpeed) this.poling = true;
+      if (wantsGo && vf < pushMax) vf += thrust * 0.35 * dt;
+    } else if (wantsGo && vf < pushMax) this.poling = true;
     if (this.poling) {
       this.poleT += dt * T.poleRate;
       if (this.poleT >= 1) {
         this.poleT -= 1;
-        if (!(wantsGo && vf < T.pushMaxSpeed)) {
+        if (!(wantsGo && vf < pushMax)) {
           this.poling = false;
           this.poleT = 0;
         }
       }
-      if (this.poling && vf < T.pushMaxSpeed) {
+      if (this.poling && vf < pushMax) {
         // Derselbe Schub pro Zug, mit einem weichen Kraftverlauf beim Abdrücken.
         const push = THREE.MathUtils.smoothstep(this.poleT, 0.36, 0.44)
           * (1 - THREE.MathUtils.smoothstep(this.poleT, 0.71, 0.79));
-        vf += T.poleThrust * push * dt;
+        vf += thrust * push * dt;
       }
     }
     const tuck = wantsGo && !this.poling;
@@ -3742,7 +3762,7 @@ export class Player {
     const k = (tuck ? T.tuckDrag : T.drag) * (LINE.dragK ?? 1);
     // langsam: etwas weniger Reibung (zügiger anfahren), ab ~12 m/s wie gehabt –
     // Endtempo und Kicker-Anfahrt bleiben gleich
-    const fric = T.snowFriction * (0.8 + 0.2 * Math.min(1, speed / 12));
+    const fric = LINE.skate ? T.rollFriction : T.snowFriction * (0.8 + 0.2 * Math.min(1, speed / 12));
     const resist = (fric * g * n.y + k * speed * speed) * dt;
     if (Math.abs(vf) > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), resist);
 
@@ -3985,6 +4005,7 @@ export class Player {
     this.grabTime = 0;
     this.airGrabs = {};
     this.airGrabOrder = [];   // Reihenfolge der Grabs (Grab-Wechsel: "Mute to Japan")
+    this.flipTrick = null;
     this.airDouble = {};      // Sekunden mit zwei Grabs gleichzeitig (Double Grab)
     this.skid = 0;
     // Butter → Sprung: die Drehung auf dem Schnee geht weiter
@@ -4205,6 +4226,25 @@ export class Player {
       }
     }
 
+    // Skate: Grab-Tasten = Flip-Tricks. Antippen startet den Flip, er läuft fest
+    // durch (Dauer je Trick); erst danach geht der nächste.
+    if (SKATE) {
+      const press = c.grab && !this._flipKey;
+      this._flipKey = !!c.grab;
+      if (press && !this.flipTrick && this.airTime >= 0.02) {
+        const def = SKATE_FLIPS[c.grab];
+        if (def) this.flipTrick = { slot: c.grab, t: 0, ...def };
+      }
+      const ft = this.flipTrick;
+      if (ft) {
+        ft.t += dt;
+        this.airGrabs[ft.slot] = (this.airGrabs[ft.slot] || 0) + dt;
+        if (!this.airGrabOrder.includes(ft.slot)) this.airGrabOrder.push(ft.slot);
+        if (ft.t >= ft.T) this.flipTrick = null;
+      }
+      this.grab = null;
+      this.grab2 = null;
+    } else
     // Grab halten und für die Trick-Wertung erfassen.
     if (c.grab && this.airTime >= 0.025) {
       if (this.grab !== c.grab) this.grabTime = 0;
@@ -4273,6 +4313,13 @@ export class Player {
   }
 
   _land(h, n) {
+    // Skate: Flip nicht fertig (Brett noch nicht gefangen) = Sturz
+    if (this.flipTrick) {
+      const done = this.flipTrick.t / this.flipTrick.T;
+      this.flipTrick = null;
+      if (this.rig) this.rig.flipState = null;
+      if (done < 0.8) { this.pos.y = h; this._crash('aufprall', { impact: 6 }); return; }
+    }
     this._popPend = false;
     this._popSkiLead = 0;
     const T = TUNING;
@@ -4591,6 +4638,8 @@ export class Player {
       const dy = this.pos.y - py;
       const above = this.state === 'air' ? Math.max(0.12, -this.vel.y * 0.04) : 0.3;
       if (dy < (this.state === 'air' ? -0.42 : -0.62) || dy > above) continue;
+      // Skate: vom Boden aus kein Hochziehen auf Ledge/Rail – man muss ollien
+      if (LINE.skate && this.state === 'ground' && dy < -0.18) continue;
       if (this.state === 'air' && this.vel.y > 0.5) continue;   // noch im Steigen: nicht einrasten
       if (this.state === 'air' && this.vel.y > 1.5 && dy < 0) continue;
       // Im Sprung erst im Fallen einrasten: so bleibt Zeit, vorher anzudrehen
@@ -5063,6 +5112,14 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
+    // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
+    if (this.flipTrick && this.state === 'air') {
+      const fs = rig.flipState || (rig.flipState = {});
+      fs.p = this.flipTrick.t / this.flipTrick.T;
+      fs.roll = this.flipTrick.roll;
+      fs.yaw = this.flipTrick.yaw;
+      fs.goofy = rig.goofy;
+    } else rig.flipState = null;
 
     if (this.state === 'crash') {
       this._updateCrashVisual(dt);
@@ -5527,6 +5584,12 @@ export class Player {
       target.crouch = lerp(0.2, 0.1, flight);
       target.tuckLegs = lerp(0.12, 0.08, flight) + this.charge * 0.24;
       target.lean = lerp(0.22, 0.3, flight);
+      // Skate-Flip: Beine ziehen an, damit das Brett unter den Füssen drehen kann
+      if (this.flipTrick) {
+        const k = Math.sin(Math.PI * Math.min(1, this.flipTrick.t / this.flipTrick.T));
+        target.tuckLegs += 0.6 * k;
+        target.crouch += 0.18 * k;
+      }
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
       // und Landung ohne grosse Armbewegung ineinander übergehen
@@ -5774,6 +5837,14 @@ export class Player {
         gap = w.y - this.groundAt(w.x, w.z, w.y + 0.5, this._bgG || (this._bgG = new THREE.Vector3()));
       }
       if (settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt)) syncRig(rig);
+      // Skateboard: Räder drehen mit dem Tempo (am Boden), in der Luft laufen sie aus
+      const wh = rig.board.userData.wheels;
+      if (wh) {
+        const fwd = this.state === 'ground' ? this.speed * (this.switch ? -1 : 1) : (this._wheelV || 0) * Math.exp(-dt * 1.5);
+        this._wheelV = fwd;
+        this._wheelA = ((this._wheelA || 0) - fwd * dt / rig.board.userData.wheelR) % (Math.PI * 2);
+        for (const w of wh) w.rotation.x = this._wheelA;
+      }
     }
     // Ski biegen sich: beim Butter das belastete Ende (liegt flach auf dem
     // Schnee, der Schuh ist oben), bei der Landung beide Enden (Mitte gedrückt)

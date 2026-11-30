@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Haltung beim Fahren */
 export const BOARD_SPREAD = 0.2;    // breiter Stand (rad je Bein, Füsse ~0.55 m auseinander)
@@ -89,7 +90,176 @@ function boardGeometry() {
   return geo;
 }
 
+// --------------------------------------------------------------------------
+// Skateboard (Umbau zum Skate-Spiel, Wunsch des Besitzers): Platzhalter bis das
+// 3D-Modell des Besitzers kommt. Länge entlang z (Nose bei −z), Ursprung = Boden
+// unter den Rädern, Deck-Oberseite auf DECK_TOP.
+// --------------------------------------------------------------------------
+export const SKATE = true;            // ganzes Spiel = Skateboard
+const SK_LEN = 0.80, SK_W = 0.105, SK_T = 0.012;
+const WHEEL_R = 0.027, WHEEL_W = 0.032, TRUCK_Z = 0.215, AXLE_W = 0.112;
+const DECK_Y = 0.094;                 // Unterseite Deck über dem Boden
+export const DECK_TOP = DECK_Y + SK_T;
+
+function skateDeckGeometry() {
+  const L = SK_LEN / 2, W = SK_W, T = SK_T, R = W;
+  const NZ = 64, NX = 8;
+  const width = (z) => {
+    const az = Math.abs(z);
+    if (az <= L - R) return W;
+    const k = (az - (L - R)) / R;
+    return W * Math.sqrt(Math.max(0, 1 - k * k));          // runde Popsicle-Enden
+  };
+  const tail = 0.15;
+  const lift = (z) => {
+    const t = Math.max(0, Math.abs(z) - (L - tail)) / tail;
+    return Math.pow(t, 1.6) * 0.062;                         // Kicktails
+  };
+  const concave = (x) => (x / W) * (x / W) * 0.004;           // leichte Mulde
+  const pos = [];
+  const idxTop = [], idxBot = [], idxSide = [];
+  const ring = [];
+  for (const top of [1, 0]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= NZ; i++) {
+      const z = -L + (2 * L * i) / NZ;
+      const w = Math.max(0.003, width(z));
+      for (let j = 0; j <= NX; j++) {
+        const x = -w + (2 * w * j) / NX;
+        pos.push(x, DECK_Y + lift(z) + concave(x) + (top ? T : 0), z);
+      }
+    }
+    const list = top ? idxTop : idxBot;
+    for (let i = 0; i < NZ; i++) {
+      for (let j = 0; j < NX; j++) {
+        const a = base + i * (NX + 1) + j, b = a + NX + 1;
+        if (top) list.push(a, b, a + 1, b, b + 1, a + 1);
+        else list.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    ring.push(base);
+  }
+  const [tb, bb] = ring;
+  for (let i = 0; i < NZ; i++) {
+    for (const j of [0, NX]) {
+      const t0 = tb + i * (NX + 1) + j, t1 = t0 + NX + 1, b0 = bb + i * (NX + 1) + j, b1 = b0 + NX + 1;
+      if (j === 0) idxSide.push(t0, b0, t1, t1, b0, b1);
+      else idxSide.push(t0, t1, b0, t1, b1, b0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex([...idxTop, ...idxBot, ...idxSide]);
+  geo.addGroup(0, idxTop.length, 0);                          // Griptape
+  geo.addGroup(idxTop.length, idxBot.length, 1);              // Unterseite (Farbe/Design)
+  geo.addGroup(idxTop.length + idxBot.length, idxSide.length, 2);   // Holzkante
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 3D-Modell des Besitzers (Meshy, assets/models/skateboard.glb): Länge entlang z,
+// Ursprung = Boden unter den Rädern; ohne Modell bleibt das Platzhalter-Brett
+const SK_MODEL_LEN = 0.82;   // m (Modell ist 0.95 m – echte Bretter ~0.80–0.83)
+let skateModel = null;
+export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  let mesh = null;
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  mesh.updateWorldMatrix(true, false);
+  const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+  geo.rotateY(Math.PI / 2);                 // Länge (x im Modell) → z
+  geo.computeBoundingBox();
+  let bb = geo.boundingBox;
+  const k = SK_MODEL_LEN / (bb.max.z - bb.min.z);
+  geo.scale(k, k, k);
+  geo.computeBoundingBox();
+  bb = geo.boundingBox;
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+  // Deck-Oberseite in der Mitte (dort stehen die Füsse)
+  const pos = geo.attributes.position;
+  let top = 0;
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getZ(i)) < 0.06) top = Math.max(top, pos.getY(i));
+  const mat = mesh.material;
+  if (mat) { mat.roughness = 0.75; mat.metalness = 0; }
+  skateModel = { geo, mat, deckTop: top };
+}
+
+function buildSkateboard() {
+  if (skateModel) {
+    const g = new THREE.Group();
+    g.name = 'skateboard';
+    // Deck-Farbe aus dem Locker: nur das Holz (warme Töne) wird eingefärbt –
+    // Griptape (schwarz), Räder und Achsen (hell/grau) bleiben, wie gemalt
+    const tint = { value: new THREE.Color(0xd9b98a) };
+    const mat = skateModel.mat.clone();
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.deckTint = tint;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 deckTint;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            vec3 c = diffuseColor.rgb;
+            float wood = smoothstep(0.04, 0.12, c.r - c.b) * smoothstep(0.03, 0.1, c.r);
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = mix(c, deckTint * (0.55 + 1.6 * l), wood);
+          }`);
+    };
+    mat.customProgramCacheKey = () => 'skate-deck';
+    g.userData.top = { color: tint.value };
+    const m = new THREE.Mesh(skateModel.geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    g.userData.deckTop = skateModel.deckTop;
+    g.userData.binds = new THREE.Group();
+    return g;
+  }
+  const g = new THREE.Group();
+  g.name = 'skateboard';
+  const grip = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.97 });
+  const paint = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.6 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0xd9b98a, roughness: 0.75 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, roughness: 0.35, metalness: 0.8 });
+  const bush = new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.6 });
+  const urethane = new THREE.MeshStandardMaterial({ color: 0xf1eee4, roughness: 0.55 });
+  g.userData.top = paint;   // Board-Farbe aus dem Locker färbt die Unterseite
+  const deck = new THREE.Mesh(skateDeckGeometry(), [grip, paint, wood]);
+  deck.castShadow = true;
+  g.add(deck);
+  const wheels = [];
+  const wheelGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, WHEEL_W, 18);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const axleGeo = new THREE.CylinderGeometry(0.006, 0.006, AXLE_W * 2 + WHEEL_W, 8);
+  axleGeo.rotateZ(Math.PI / 2);
+  for (const z of [-TRUCK_Z, TRUCK_Z]) {
+    // Grundplatte unter dem Deck, Hanger, Lenkgummi, Achse
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.085), metal);
+    plate.position.set(0, DECK_Y - 0.006, z);
+    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.028, 0.034), metal);
+    hanger.position.set(0, WHEEL_R + 0.012, z + (z < 0 ? 0.012 : -0.012));
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 10), bush);
+    b.position.set(0, DECK_Y - 0.03, z + (z < 0 ? 0.022 : -0.022));
+    const axle = new THREE.Mesh(axleGeo, metal);
+    axle.position.set(0, WHEEL_R, z);
+    for (const m of [plate, hanger, b, axle]) { m.castShadow = true; g.add(m); }
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(wheelGeo, urethane);
+      w.position.set(sx * AXLE_W, WHEEL_R, z);
+      w.castShadow = true;
+      g.add(w);
+      wheels.push(w);
+    }
+  }
+  g.userData.wheels = wheels;
+  g.userData.wheelR = WHEEL_R;
+  g.userData.deckTop = DECK_TOP;
+  g.userData.binds = new THREE.Group();   // keine Bindungen
+  return g;
+}
+
 export function buildBoard(M) {
+  if (SKATE) return buildSkateboard();
   const g = new THREE.Group();
   g.name = 'snowboard';
   // eigenes Material (das Ski-Material ist ein Biege-Shader nur für Ski), Farbe = Ski-Farbe
@@ -147,7 +317,7 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
     rig.arms.R.hand.getWorldPosition(_bA);
     rig.pivot.worldToLocal(_bA);
     b.quaternion.setFromEuler(_bE.set(-Math.PI / 2, 0.35, 0, 'YXZ'));
-    b.position.set(_bA.x + 0.1, BOARD_LEN / 2 + 0.01 - PIVOT_Y, _bA.z + 0.04);
+    b.position.set(_bA.x + 0.1, (SKATE ? SK_LEN : BOARD_LEN) / 2 + 0.01 - PIVOT_Y, _bA.z + 0.04);
     b.updateMatrixWorld(true);
     return;
   }
@@ -163,9 +333,10 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   if (_bD.z > 0) _bD.negate();
   b.quaternion.setFromUnitVectors(_bZ, _bD.negate());
   b.position.addVectors(_bA, _bB).multiplyScalar(0.5);
-  b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - 0.035;
+  b.position.y = Math.min(_bA.y, _bB.y) - ANKLE_H - (b.userData.deckTop ?? 0.035);   // Sohle auf dem Deck
   // Schuh mittig aufs Board: Board ein Stück zur Zehenseite (Regular schaut nach +x)
   b.position.x += (rig.goofy ? -1 : 1) * 0.0725;
+  applyBoardFlip(b, rig.flipState);   // Skate: Flip-Trick in der Luft
   b.updateMatrixWorld(true);
 }
 
@@ -176,7 +347,7 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
 
 /** Gear aus dem Outfit übernehmen; gibt zurück, ob Snowboard aktiv ist */
 export function applyGear(rig, o) {
-  const isBoard = !!(o.gear && o.gear.id === 'board');
+  const isBoard = SKATE || !!(o.gear && o.gear.id === 'board');   // Skate-Spiel: immer Board
   rig.isBoard = isBoard;
   rig.goofy = !!(o.stance && o.stance.id === 'goofy');
   if (rig.board) {
@@ -222,7 +393,40 @@ export function boardUpperBody(rig) {
 // --------------------------------------------------------------------------
 
 /** Grab-Namen: gleiche Taste, gleiche Punkte, Snowboard-Name */
-export const BOARD_GRAB_NAMES = { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+// Skate-Spiel: die fünf Grab-Tasten sind Flip-Tricks (Antippen in der Luft)
+export const BOARD_GRAB_NAMES = SKATE
+  ? { mute: 'Kickflip', japan: 'Heelflip', safety: 'Pop Shove-it', tail: '360 Flip', cross: 'Varial Flip' }
+  : { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+// Flip-Tricks: Dauer (s), Drehung um die Längsachse (Umdrehungen, + = Kickflip-Richtung)
+// und um die Hochachse (halbe Drehungen = Shove-it)
+export const SKATE_FLIPS = {
+  mute: { T: 0.36, roll: 1, yaw: 0 },        // Kickflip
+  japan: { T: 0.36, roll: -1, yaw: 0 },      // Heelflip
+  safety: { T: 0.32, roll: 0, yaw: 1 },      // Pop Shove-it (180°)
+  tail: { T: 0.46, roll: 1, yaw: 2 },        // 360 Flip (Tre Flip)
+  cross: { T: 0.42, roll: 1, yaw: 1 },       // Varial Flip
+};
+const _fq = new THREE.Quaternion();
+const _fq2 = new THREE.Quaternion();
+const _fAxisY = new THREE.Vector3(0, 1, 0);
+const _fAxisZ = new THREE.Vector3(0, 0, 1);
+const _fPiv = new THREE.Vector3();
+const _fPiv2 = new THREE.Vector3();
+/** Flip-Trick: Brett unter den Füssen drehen (um die Deck-Mitte) und etwas absinken lassen */
+function applyBoardFlip(b, fs) {
+  if (!fs) return;
+  const p = Math.min(1, Math.max(0, fs.p));
+  const e = p * p * (3 - 2 * p);                       // weich anlaufen, sauber fangen
+  const yaw = fs.yaw * Math.PI * e * (fs.goofy ? -1 : 1);
+  const roll = fs.roll * Math.PI * 2 * e * (fs.goofy ? -1 : 1);
+  _fq.setFromAxisAngle(_fAxisY, yaw).multiply(_fq2.setFromAxisAngle(_fAxisZ, roll));
+  // um die Mitte des Decks drehen, nicht um den Boden unter den Rädern
+  _fPiv.set(0, 0.1, 0).applyQuaternion(b.quaternion);
+  b.quaternion.multiply(_fq);
+  _fPiv2.set(0, 0.1, 0).applyQuaternion(b.quaternion);
+  b.position.add(_fPiv).sub(_fPiv2);
+  b.position.y -= Math.sin(Math.PI * p) * 0.16;          // Brett fällt kurz unter die Füsse
+}
 
 /**
  * Frontside oder Backside: Regular schaut nach rechts der Fahrtrichtung – dreht
@@ -329,7 +533,7 @@ export function settleBoard(rig, gap, onGround, dt) {
   // weich (bei der Landung sprang das Board sonst ~10 cm in einem Bild); steckt
   // das Board im Schnee, schneller hoch
   let next = onGround ? drop - gap * (1 - Math.exp(-dt * (gap < -0.005 ? 40 : 11))) : drop * Math.exp(-dt * 8);
-  next = Math.max(-0.35, Math.min(0.1, next));
+  next = Math.max(-0.35, Math.min(0.22, next));   // Skateboard: Fahrer steht ~11 cm über dem Boden
   if (Math.abs(next - drop) < 1e-4) return false;
   rig._boardDrop = next;
   rig.body.position.y += next - drop;

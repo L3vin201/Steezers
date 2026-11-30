@@ -7,7 +7,8 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { sunsethills, aurora } from './maps/sunsethills.js';
+import { aurora } from './maps/sunsethills.js';   // Stimmung bleibt (Nacht); die Schnee-Map ist raus
+import { skatepark } from './maps/skatepark.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -19,6 +20,18 @@ const STORAGE_KEY = 'steezers.line.v1';
  * ui: Farben für Karten, Parkkarte und Ladebildschirm (CSS)
  */
 export const MOODS = {
+  // Skate-Spiel: sonniger Nachmittag in der Stadt, kein Schneefall
+  skate: {
+    label: 'Afternoon',
+    sky: { top: 0x3a6fb5, mid: 0x86afd9, horizon: 0xe9ddc9, bottom: 0xf2ece2, glow: 0xffe9c4, stars: 0, moon: 0, clouds: 0.35 },
+    sun: { dir: [-38, 42, 24], color: 0xfff1dc, intensity: 3.2 },
+    hemi: { sky: 0xa9c8ea, ground: 0xb8b2a6, intensity: 0.8 },
+    fog: { color: 0xd9dbd8, near: 180, far: 900 },
+    exposure: 1.0,
+    snow: 0,
+    noSnow: true,      // kein Schneefall
+    ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
+  },
   day: {
     label: 'Day',
     // klarer Wintertag: Sonne ~38° hoch und seitlich, kräftige Schatten,
@@ -156,7 +169,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [sunsethills];
+export const LINES = [skatepark];   // Skate-Spiel (Umbau, Wunsch des Besitzers); Aurora Hills ist raus
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
