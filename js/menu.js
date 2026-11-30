@@ -644,9 +644,6 @@ export class Menu {
         // Replays: Park starten, der Ghost fährt mit
         if (el && el.dataset.id) { this.selectLine(el.dataset.id, true); this.startGame(); }
         break;
-      case 'home-highlight':
-        this.open('news', { newsTab: el.dataset.newsTab });
-        break;
       case 'boards':
       case 'replays':
       case 'shop':

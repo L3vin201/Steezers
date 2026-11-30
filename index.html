@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261130-white-loaders"></script>
+  <script src="js/domain.js?v=20261130-street-pass"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,13 +85,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/hud.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/theme.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/modern.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/ui.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130-white-loaders">
-  <link rel="stylesheet" href="css/lodge.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/menu.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/hud.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/theme.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/modern.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/ui.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/hudx.css?v=20261130-street-pass">
+  <link rel="stylesheet" href="css/lodge.css?v=20261130-street-pass">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -147,21 +147,10 @@
 
       <nav class="menu hub hm" aria-label="Play">
         <div class="hm__feed" role="group" aria-label="Happening now">
-          <button class="menu__item hm-tile hm-tile--wide hm-tile--advent" type="button" id="advent" data-action="home-highlight" data-news-tab="announcements" hidden>
-            <span class="hm-tile__copy">
-              <span class="hm-tile__label">Advent calendar</span>
-              <strong>24 daily drops</strong>
-              <span class="hm-tile__detail" id="advent-count"></span>
-            </span>
-            <span class="hm-arrow" aria-hidden="true">→</span>
-          </button>
-          <button class="menu__item hm-tile hm-tile--wide hm-tile--news" type="button" id="hm-feature-fallback" data-action="home-highlight" data-news-tab="updates">
-            <span class="hm-tile__copy">
-              <span class="hm-tile__label">Game update</span>
-              <strong>Smoother riding</strong>
-            </span>
-            <span class="hm-arrow" aria-hidden="true">→</span>
-          </button>
+          <section class="hm-pass" aria-labelledby="hm-pass-title">
+            <h2 id="hm-pass-title">Street Pass</h2>
+            <p>Coming soon</p>
+          </section>
           <button class="menu__item hm-tile hm-tile--weekly" type="button" data-action="boards">
             <span class="hm-tile__copy">
               <span class="hm-tile__label">Weekly challenge</span>
@@ -684,6 +673,7 @@
         <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
+      <img class="dock__mark" src="assets/logo/mark-white.png?v=20261130-skate" width="152" height="205" alt="Steezers">
       <!-- Steez und Level oben rechts (menu.js _renderAccount, home-cards.js) -->
       <div class="tb">
         <span class="tb__steez" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
@@ -921,7 +911,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261130-white-loaders';
+        main.src = 'js/main.js?v=20261130-street-pass';
         document.body.appendChild(main);
       }
       function tryAt(i) {

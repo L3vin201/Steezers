@@ -29,7 +29,6 @@ import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
-import { initAdvent } from './advent.js';
 import { parkPicker } from './park-picker.js';
 import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
@@ -1244,7 +1243,6 @@ async function boot() {
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();
-  initAdvent();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {
