@@ -16,13 +16,13 @@
 
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
-import { BOARD_GRAB_NAMES, boardSpinSide } from './snowboard.js';
+import { BOARD_GRAB_NAMES, boardSpinSide, SKATE } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
 
-export const KIND_NAMES = { rail: 'Rail', box: 'Box', tube: 'Tube' };
+export const KIND_NAMES = SKATE ? { rail: 'Rail', box: 'Ledge', tube: 'Tube' } : { rail: 'Rail', box: 'Box', tube: 'Tube' };   // Skate: Box = Ledge
 
 /** Neue Punkte sind ~10× höher: XP/Steez rechnen mit Punkte ÷ SCORE_SCALE (Wirtschaft bleibt gleich) */
 export const SCORE_SCALE = 10;
@@ -84,7 +84,7 @@ const SCORING = {
     bad: { k: -0.6 },         // −60 %
     washout: { k: -0.8 },     // −80 % (Wunsch des Besitzers: viel Abzug möglich, aber nie alles)
   },
-  airMinTime: 0.8,           // Tricks am Boden / kleine Hüpfer geben nichts: erst ab so viel Flugzeit
+  airMinTime: SKATE ? 0.25 : 0.8,   // Tricks am Boden geben nichts: erst ab so viel Flugzeit (Skate: Ollie auf flachem Beton reicht)
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
   repeat: [1, 0.75, 0.5, 0.3],
   // Run-Boni im Ziel
@@ -399,7 +399,8 @@ export class TrickSystem {
     const S = SCORING;
     const board = e.board > e.fifty;
     const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
-    const press = e.nose >= e.tail ? ['Nose Press', e.nose] : ['Tail Press', e.tail];
+    // Skate: auf der Nose = Nosegrind, auf dem Tail = 5-0 (statt Press)
+    const press = e.nose >= e.tail ? [SKATE ? 'Nosegrind' : 'Nose Press', e.nose] : [SKATE ? '5-0' : 'Tail Press', e.tail];
 
     let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
     if (board) base *= e.lip ? S.lipslideFactor : S.boardslideFactor;

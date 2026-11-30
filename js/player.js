@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE, kickerLandEnd } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN } from './snowboard.js';
+import { buildBoard, placeBoard, applyGear, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE, SKATE_FLIPS } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -3992,6 +3992,7 @@ export class Player {
     this.grabTime = 0;
     this.airGrabs = {};
     this.airGrabOrder = [];   // Reihenfolge der Grabs (Grab-Wechsel: "Mute to Japan")
+    this.flipTrick = null;
     this.airDouble = {};      // Sekunden mit zwei Grabs gleichzeitig (Double Grab)
     this.skid = 0;
     // Butter → Sprung: die Drehung auf dem Schnee geht weiter
@@ -4212,6 +4213,25 @@ export class Player {
       }
     }
 
+    // Skate: Grab-Tasten = Flip-Tricks. Antippen startet den Flip, er läuft fest
+    // durch (Dauer je Trick); erst danach geht der nächste.
+    if (SKATE) {
+      const press = c.grab && !this._flipKey;
+      this._flipKey = !!c.grab;
+      if (press && !this.flipTrick && this.airTime >= 0.02) {
+        const def = SKATE_FLIPS[c.grab];
+        if (def) this.flipTrick = { slot: c.grab, t: 0, ...def };
+      }
+      const ft = this.flipTrick;
+      if (ft) {
+        ft.t += dt;
+        this.airGrabs[ft.slot] = (this.airGrabs[ft.slot] || 0) + dt;
+        if (!this.airGrabOrder.includes(ft.slot)) this.airGrabOrder.push(ft.slot);
+        if (ft.t >= ft.T) this.flipTrick = null;
+      }
+      this.grab = null;
+      this.grab2 = null;
+    } else
     // Grab halten und für die Trick-Wertung erfassen.
     if (c.grab && this.airTime >= 0.025) {
       if (this.grab !== c.grab) this.grabTime = 0;
@@ -4280,6 +4300,13 @@ export class Player {
   }
 
   _land(h, n) {
+    // Skate: Flip nicht fertig (Brett noch nicht gefangen) = Sturz
+    if (this.flipTrick) {
+      const done = this.flipTrick.t / this.flipTrick.T;
+      this.flipTrick = null;
+      if (this.rig) this.rig.flipState = null;
+      if (done < 0.8) { this.pos.y = h; this._crash('aufprall', { impact: 6 }); return; }
+    }
     this._popPend = false;
     this._popSkiLead = 0;
     const T = TUNING;
@@ -5070,6 +5097,14 @@ export class Player {
   _updateVisual(dt, c) {
     const rig = this.rig;
     rig.root.position.copy(this.pos);
+    // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
+    if (this.flipTrick && this.state === 'air') {
+      const fs = rig.flipState || (rig.flipState = {});
+      fs.p = this.flipTrick.t / this.flipTrick.T;
+      fs.roll = this.flipTrick.roll;
+      fs.yaw = this.flipTrick.yaw;
+      fs.goofy = rig.goofy;
+    } else rig.flipState = null;
 
     if (this.state === 'crash') {
       this._updateCrashVisual(dt);
@@ -5534,6 +5569,12 @@ export class Player {
       target.crouch = lerp(0.2, 0.1, flight);
       target.tuckLegs = lerp(0.12, 0.08, flight) + this.charge * 0.24;
       target.lean = lerp(0.22, 0.3, flight);
+      // Skate-Flip: Beine ziehen an, damit das Brett unter den Füssen drehen kann
+      if (this.flipTrick) {
+        const k = Math.sin(Math.PI * Math.min(1, this.flipTrick.t / this.flipTrick.T));
+        target.tuckLegs += 0.6 * k;
+        target.crouch += 0.18 * k;
+      }
       // Arme nah am Körper, Ellbogen nur leicht gebeugt (Wunsch des Besitzers:
       // clean, nicht gross angewinkelt) – nahe an der Fahrhaltung, damit Absprung
       // und Landung ohne grosse Armbewegung ineinander übergehen

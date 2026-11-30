@@ -330,9 +330,15 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
 - **`LINE.skate`:** keine Schneeberge, kein Sessellift (ausgeblendet), kein Grat hinter dem
   Start, kein Schneespray/Skispuren (`effects.js`).
 - **Physik Beton:** `rollFriction` 0.016, Anschieben `skatePush` 6.4 bis `skatePushMax` 9.5 m/s.
-- Test-Fahrer-Szenen `skatepush`, `skateollie`.
-- **Als Nächstes:** Flip-Tricks (Kickflip, Heelflip, Shove-it), Grind-/Slide-Namen, Texte im
-  Menü (Ski → Skate), Roll-Geräusch, Locker/Shop-Gear, dann die 3D-Modelle des Besitzers.
+- **Flip-Tricks** (Grab-Tasten, Antippen in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
+  Pop Shove-it, Blunt = 360 Flip, Iron Cross = Varial Flip (`SKATE_FLIPS` in `snowboard.js`: Dauer,
+  Längs-/Hochachse). Brett dreht um die Deck-Mitte und sinkt kurz unter die Füsse (`applyBoardFlip`),
+  Beine ziehen an. Landen vor 80 % des Flips = Sturz. Punkte über `airGrabs` (Namen `BOARD_GRAB_NAMES`),
+  `airMinTime` 0.25 s (Ollie auf flachem Beton zählt). Grinds: 50-50/Boardslide/Lipslide,
+  Press → Nosegrind/5-0, Box heisst Ledge. Steuerungshilfe/Tasten in `input.js` auf Skate umgeschrieben.
+- Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
+- **Als Nächstes:** Texte im Menü (Ski → Skate), Roll-Geräusch, Locker/Shop-Gear (Decks statt
+  Ski), Ledges aus Beton statt Schnee-Boxen, dann die 3D-Modelle des Besitzers.
 
 ## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
 
