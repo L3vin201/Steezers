@@ -102,13 +102,13 @@ js/menu.js        Menülogik, Navigation, Pause, Ergebnis, Ladebildschirm
 js/avatar.js      3D-Avatar im Hauptmenü (eigener Renderer)
 js/park.js        Gelände, Beton, Rampen, Ledges und Rails
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
+js/skateboard.js  Deck, Trucks, Stance und Boardflips
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
 js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes) und Stimmung
 js/post.js        Nachbearbeitung je Grafikstufe: Bloom, Farbkorrektur je Park, Vignette, GTAO
 js/sfx.js         Spielsounds, beim Start physikalisch berechnet (Metall, Schnee, Grinden)
 js/village.js     Start- und Zielbereich je Park: Restaurant, Hütten, Container-Bar, Lodge, Sternwarte …
-js/lift.js        Lift-Renderer und Kamerafahrt aus der früheren Version
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-/Statistik-Abgleich, Freunde
 js/stats.js       Statistiken des Fahrers (Runs, Tricks, Airtime, Rails, Distanz, Topspeed …)
 js/friends-ui.js  Freunde-Seite: Suche, Anfragen, Liste, Vergleich der Statistiken, Party (bald)
@@ -120,13 +120,10 @@ tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
 js/game.js        Ablauf eines Runs
 js/hud.js         HUD im Spiel
-js/effects.js     Skispuren + Schneespray
-js/snow.js        Schneefall
 js/input.js       Tastatur + Gamepad, Tastenbelegung
 js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
 js/xp.js          Level-Kurve (50 Level) und XP-Formel eines Runs
 tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
-tools/testdriver/grablab.js Grab-Labor der früheren Version mit Ansichten aus mehreren Winkeln
 tools/testdriver/perf.js    Performance: Spiellogik pro Bild (aufgeteilt, schlimmstes Bild) und Dreiecke/Zeichenaufrufe
 ```

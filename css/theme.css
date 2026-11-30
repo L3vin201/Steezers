@@ -186,7 +186,7 @@
 .hud__delta { border-radius: var(--radius-control); box-shadow: var(--sticker); }
 .hud__kmh,
 .hud__score-num { text-shadow: 0 2px 14px rgba(8, 14, 30, .25); }
-.liftcard { border: 0; box-shadow: var(--lift-hi), var(--shine); }
+
 
 /* --------------------------------------------------------------------------
    Hintergrundbild der Menüs (menubg.js): scharf, links leicht abgedunkelt
@@ -248,7 +248,7 @@ body.has-menu-bg .screen--builder {
 .map__panel,
 .np {
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
   color: var(--ink);
 }
@@ -276,7 +276,7 @@ body.has-menu-bg .screen--builder {
 /* Objekte bleiben hell (eigene Farben zurück) */
 .swatch, .pass, .ticket {
   --ink: #111111;
-  --snow: #F2EFE8;
+  --paper: #F2EFE8;
   --edge: rgba(17, 17, 17, .14);
 }
 
@@ -374,10 +374,9 @@ body.has-menu-bg .screen--builder {
 .hud .hud__live,
 .hud .hud__slide,
 .hud .hud__balance-label,
-.hud .hud__lifthint,
 .hud .hud__trick-rating,
 .hud .hud__delta.is-plus,
-.hud .hud__note {
+.hud .hud__note{
   border: 1px solid var(--hud-line);
   border-radius: var(--radius-small);
   background: var(--hud-glass);
@@ -393,9 +392,8 @@ body.has-menu-bg .screen--builder {
 .hud .hud__live { padding: 5px 14px; font-size: 13px; }
 .hud .hud__slide { padding: 6px 14px; }
 .hud .hud__slide b,
-.hud .hud__lifthint b,
 .hud .hud__balance-keys b,
-.hud .hud__hint b {
+.hud .hud__hint b{
   border: 1px solid rgba(255, 255, 255, .45);
   border-radius: 5px;
   background: rgba(255, 255, 255, .14);
@@ -447,7 +445,7 @@ body.has-menu-bg .screen--builder {
   color: #fff;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .45);
 }
-.hud .hud__lifthint { padding: 9px 18px 8px; }
+
 
 /* --------------------------------------------------------------------------
    Park Builder: dunkles Glas wie die anderen Panels
@@ -456,7 +454,7 @@ body.has-menu-bg .screen--builder {
 .pb-palette,
 .pb-side {
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
   color: var(--ink);
   background: var(--dg-bg) !important;
@@ -495,7 +493,7 @@ body.has-menu-bg .screen--builder {
 /* Park- und Community-Karten: dunkel wie die Locker-Kacheln */
 .cm-card {
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
   background: var(--dg-bg) !important;
   -webkit-backdrop-filter: blur(14px);
@@ -746,7 +744,7 @@ body.has-menu-bg .screen--builder {
 }
 .receipt {
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
   background: var(--dg-bg) !important;
   -webkit-backdrop-filter: blur(16px);
@@ -1029,7 +1027,7 @@ body.has-menu-bg .screen--builder {
   color: #fff;
   /* dunkle Seite: Knöpfe (Chips) hell auf dunkel */
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
 }
 .crew__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
@@ -1449,7 +1447,7 @@ body.has-menu-bg .screen--builder {
 /* Fokus (Tastatur/Controller) auf Knöpfen: oranger Ring statt hellblauer
    Fläche – die sah aus wie deaktiviert. Gilt auf allen Seiten. */
 .ui .chip:focus {
-  background: var(--snow);
+  background: var(--paper);
   color: #fff;
   box-shadow: 0 0 0 2px var(--signal);
 }
@@ -1498,7 +1496,7 @@ body.has-menu-bg .screen--builder {
    ========================================================================== */
 .runcard {
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
   background: var(--dg-bg) !important;
   -webkit-backdrop-filter: blur(16px);
@@ -1509,7 +1507,7 @@ body.has-menu-bg .screen--builder {
 }
 .runcard__score, .runcard__grid div { border-color: var(--dg-line) !important; }
 .runcard__score .mono, .runcard__grid dt, .runcard__best span { color: rgba(255, 255, 255, .6); }
-.key--pad { background: var(--snow); }
+.key--pad { background: var(--paper); }
 
 /* ==========================================================================
    Umzug-Popup (alte Adresse → steezers.app), siehe js/domain.js
@@ -1759,7 +1757,7 @@ body.has-menu-bg .screen--builder {
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
   color: #fff;
   --ink: #f4f2ee;
-  --snow: #161b27;
+  --paper: #161b27;
   --edge: var(--dg-line);
 }
 .crew-panel[hidden] { display: none; }
@@ -1858,7 +1856,7 @@ button.crew-row:hover, button.crew-row:focus-visible { background: rgba(255, 255
 }
 .prof__plate { padding: 6px 16px; border-radius: var(--radius-small); background: var(--glass-dark); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--sticker); color: #fff; }
 /* Profil: dunkle Seite (Knöpfe hell auf dunkel wie überall) */
-.screen--profile { --ink: #f4f2ee; --snow: #161b27; --edge: var(--dg-line); color: #fff; }
+.screen--profile { --ink: #f4f2ee; --paper: #161b27; --edge: var(--dg-line); color: #fff; }
 /* ausgeloggt: Liste nur so hoch wie der Inhalt */
 .crew-panel.is-gate { bottom: auto; }
 
@@ -3113,7 +3111,7 @@ html.q-low * { -webkit-backdrop-filter: none !important; backdrop-filter: none !
 }
 #pk-detail .pkd .pk-pop__body, .pkd .pk-pop__body { display: block; padding: 18px !important; overflow-y: auto !important; }
 .ui .pk-pop__box.pkd { background: #0e1118 !important; }
-/* weisse Knöpfe auch in den Fenstern (dort ist --snow dunkel) */
+/* weisse Knöpfe auch in den Fenstern (dort ist --paper dunkel) */
 .ui .pkd .chip, .ui .pkc .chip { background: #f4f2ee; color: #16181c; }
 .ui .pkd__close {
   position: absolute; top: 10px; right: 10px; z-index: 2; width: 30px; height: 30px; padding: 0 !important;

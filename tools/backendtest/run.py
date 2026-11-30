@@ -41,19 +41,19 @@ t('Fremdes Profil ändern geht nicht', f"""update public.profiles set outfit='{{
  select coalesce(outfit->>'jacket','-') from public.profiles where id='{B}'""", A, expect='-')
 t('Exklusives Teil ohne Freischaltung wird entfernt', f"""update public.profiles set outfit='{{"jacket":"signal","headwear":"pro"}}' where id='{A}';
  select coalesce(outfit->>'headwear','weg') from public.profiles where id='{A}'""", A, expect='weg')
-t('Bestwert speichern (wird gerundet)', f"""update public.profiles set bests='{{"timberline":12345.6}}' where id='{A}';
- select bests->>'timberline' from public.profiles where id='{A}'""", A, expect='12346')
-t('Bestwert kann nicht sinken', f"""update public.profiles set bests='{{"timberline":100}}' where id='{A}';
- select bests->>'timberline' from public.profiles where id='{A}'""", A, expect='12346')
-t('Neuer Park dazu, alter bleibt', f"""update public.profiles set bests='{{"skyline":5000}}' where id='{A}';
- select (bests->>'timberline')||','||(bests->>'skyline') from public.profiles where id='{A}'""", A, expect='12346,5000')
+t('Bestwert speichern (wird gerundet)', f"""update public.profiles set bests='{{"skatepark":12345.6}}' where id='{A}';
+ select bests->>'skatepark' from public.profiles where id='{A}'""", A, expect='12346')
+t('Bestwert kann nicht sinken', f"""update public.profiles set bests='{{"skatepark":100}}' where id='{A}';
+ select bests->>'skatepark' from public.profiles where id='{A}'""", A, expect='12346')
+t('Neuer Park dazu, alter bleibt', f"""update public.profiles set bests='{{"example-park":5000}}' where id='{A}';
+ select (bests->>'skatepark')||','||(bests->>'example-park') from public.profiles where id='{A}'""", A, expect='12346,5000')
 t('Unplausibler Bestwert (> 1 Mio.) wird verworfen', f"""update public.profiles set bests=bests||'{{"glasshouse":5000000}}' where id='{A}';
  select coalesce(bests->>'glasshouse','weg') from public.profiles where id='{A}'""", A, expect='weg')
 t('XP direkt setzen geht nicht', f"""update public.profiles set xp=999999 where id='{A}';
  select xp from public.profiles where id='{A}'""", A, expect=0)
 t('last_seen speichern', f"""update public.profiles set last_seen=now() where id='{A}';
  select last_seen is not null from public.profiles where id='{A}'""", A, expect='t')
-t('Rangliste Park (anon)', "select username||':'||score from public.park_leaderboard('timberline', 10)", None, expect='alpha:12346')
+t('Rangliste Park (anon)', "select username||':'||score from public.park_leaderboard('skatepark', 10)", None, expect='alpha:12346')
 
 sec('XP & Steez nach einem Run')
 t('XP für Run (fertig, neuer Bestwert)', "select (award_run_xp(20000, true, true))->>'gained'", A, expect=225)
@@ -108,7 +108,7 @@ t('C sieht die Freundschaft nicht', "select count(*) from public.friendships", C
 
 sec('Crew: Session, Einladung, Chat, Battle')
 SID='aaaaaaaa-0000-4000-8000-000000000001'
-t('A erstellt Crew-Session', f"insert into public.party_sessions (id, host, host_name, access, park, status) values ('{SID}', '{A}', 'alpha', 'invite', 'timberline', 'open'); select count(*) from public.party_sessions", A, expect=1)
+t('A erstellt Crew-Session', f"insert into public.party_sessions (id, host, host_name, access, park, status) values ('{SID}', '{A}', 'alpha', 'invite', 'skatepark', 'open'); select count(*) from public.party_sessions", A, expect=1)
 t('A lädt Freund B ein', f"insert into public.party_invites (session_id, invitee) values ('{SID}', '{B}'); select count(*) from public.party_invites", A, expect=1)
 t('A kann Nicht-Freund C nicht einladen', f"insert into public.party_invites (session_id, invitee) values ('{SID}', '{C}')", A, expect_ok=False)
 t('B sieht Session und Einladung', f"select (select count(*) from public.party_sessions)||','||(select count(*) from public.party_invites)", B, expect='1,1')
@@ -118,9 +118,9 @@ t('A liest Chat', "select body from public.crew_messages", A, expect='yo')
 t('Chat im Namen eines anderen geht nicht', f"insert into public.crew_messages (session_id, user_id, body) values ('{SID}', '{A}', 'fake')", B, expect_ok=False)
 t('C kann nicht in die Crew schreiben', f"insert into public.crew_messages (session_id, user_id, body) values ('{SID}', '{C}', 'x')", C, expect_ok=False)
 t('Feed-Text 200 Zeichen ok', f"insert into public.crew_messages (session_id, user_id, kind, body) values ('{SID}', '{A}', 'feed', repeat('x',200)); select 1", A, expect=1)
-t('Battle-Ergebnis B', f"insert into public.crew_battle_results (battle_id, session_id, user_id, name, park, dur_s, score) values ('bbbbbbbb-0000-4000-8000-000000000001', '{SID}', '{B}', 'bravo', 'timberline', 180, 4321); select count(*) from public.crew_battle_results", B, expect=1)
-t('Battle-Ergebnis A', f"insert into public.crew_battle_results (battle_id, session_id, user_id, name, park, dur_s, score) values ('bbbbbbbb-0000-4000-8000-000000000001', '{SID}', '{A}', 'alpha', 'timberline', 180, 5000); select count(*) from public.crew_battle_results", A, expect=2)
-t('Host aktualisiert Park/Fahrer', f"update public.party_sessions set park='skyline', riders=2 where id='{SID}'; select park from public.party_sessions", A, expect='skyline')
+t('Battle-Ergebnis B', f"insert into public.crew_battle_results (battle_id, session_id, user_id, name, park, dur_s, score) values ('bbbbbbbb-0000-4000-8000-000000000001', '{SID}', '{B}', 'bravo', 'skatepark', 180, 4321); select count(*) from public.crew_battle_results", B, expect=1)
+t('Battle-Ergebnis A', f"insert into public.crew_battle_results (battle_id, session_id, user_id, name, park, dur_s, score) values ('bbbbbbbb-0000-4000-8000-000000000001', '{SID}', '{A}', 'alpha', 'skatepark', 180, 5000); select count(*) from public.crew_battle_results", A, expect=2)
+t('Host aktualisiert Park/Fahrer', f"update public.party_sessions set park='example-park', riders=2 where id='{SID}'; select park from public.party_sessions", A, expect='example-park')
 t('Mitglied kann Session nicht ändern', f"update public.party_sessions set status='ended' where id='{SID}'; select status from public.party_sessions", B, expect='open')
 t('B verlässt Crew (Einladung löschen)', f"delete from public.party_invites where session_id='{SID}' and invitee='{B}'; select count(*) from public.party_invites", B, expect=0)
 t('Host beendet', f"update public.party_sessions set status='ended' where id='{SID}'; select status from public.party_sessions", A, expect='ended')
@@ -137,12 +137,12 @@ t('Fremden Community-Park überschreiben geht nicht', f"insert into public.commu
 t('Park-Name leer wird abgelehnt', f"insert into public.community_parks (id, owner, name, spec) values ('cp2', '{A}', '', '{{}}')", A, expect_ok=False)
 
 sec('Weekly')
-t('Weekly-Run eintragen', "select submit_weekly('timberline', 8000); select score from public.weekly_bests", A, expect=8000)
-t('Schlechterer Run überschreibt nicht', "select submit_weekly('timberline', 7000); select score from public.weekly_bests", A, expect=8000)
-t('Besserer Run zählt', "select submit_weekly('timberline', 9000); select score from public.weekly_bests", A, expect=9000)
-t('Weekly-Rangliste (anon)', "select username||':'||score from public.weekly_leaderboard('timberline', 10)", None, expect='alpha:9000')
+t('Weekly-Run eintragen', "select submit_weekly('skatepark', 8000); select score from public.weekly_bests", A, expect=8000)
+t('Schlechterer Run überschreibt nicht', "select submit_weekly('skatepark', 7000); select score from public.weekly_bests", A, expect=8000)
+t('Besserer Run zählt', "select submit_weekly('skatepark', 9000); select score from public.weekly_bests", A, expect=9000)
+t('Weekly-Rangliste (anon)', "select username||':'||score from public.weekly_leaderboard('skatepark', 10)", None, expect='alpha:9000')
 t('Weekly direkt schreiben geht nicht', f"insert into public.weekly_bests (user_id, park, week, score) values ('{A}', 'x', '2000-01-02', 5)", A, expect_ok=False)
-t('Belohnung letzte Woche (Platz 1 = 1000)', f"insert into public.weekly_bests (user_id, park, week, score) values ('{A}', 'skyline', public.week_key(now() - interval '7 days'), 5000); select 1", admin=True, expect=1)
+t('Belohnung letzte Woche (Platz 1 = 1000)', f"insert into public.weekly_bests (user_id, park, week, score) values ('{A}', 'example-park', public.week_key(now() - interval '7 days'), 5000); select 1", admin=True, expect=1)
 t('Belohnung abholen', "select claim_weekly_rewards()->>'gained'", A, expect=1000)
 t('Nicht doppelt abholen', "select claim_weekly_rewards()->>'gained'", A, expect=0)
 t('Kontostand mit Belohnung', "select my_steez()->>'balance'", A, expect=1190)
@@ -158,7 +158,7 @@ t('Admin-Statistik', "select (stats_overview(30)->>'accounts')", A, expect=3)
 t('Nicht-Admin keine Statistik', "select stats_overview(30)", B, expect_ok=False)
 
 sec('Ghosts (Storage)')
-t('Eigenen Ghost hochladen', f"insert into storage.objects (bucket_id, name) values ('ghosts', '{A}/timberline.bin'); select count(*) from storage.objects", A, expect=1)
+t('Eigenen Ghost hochladen', f"insert into storage.objects (bucket_id, name) values ('ghosts', '{A}/skatepark.bin'); select count(*) from storage.objects", A, expect=1)
 t('In fremden Ordner hochladen geht nicht', f"insert into storage.objects (bucket_id, name) values ('ghosts', '{A}/x.bin')", B, expect_ok=False)
 t('Fremde Ghosts unsichtbar', "select count(*) from storage.objects", B, expect=0)
 

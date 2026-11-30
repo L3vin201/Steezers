@@ -5,7 +5,7 @@
 // + Drehung), dazu Tempo und ob er in der Luft ist. Ringpuffer, höchstens
 // 60 s. Abspielen: zwischen zwei Bildern weich interpolieren (auch in
 // Zeitlupe), vier Kameras:
-//  - Auto:   Regisseur wie in einem Ski-Edit – schneidet je nach Lage: Stativ
+//  - Auto:   Regisseur wie in einem Skate-Video – schneidet je nach Lage: Stativ
 //            an der Landung (Sprung), seitlich an der Rail, sonst Follow/Lens.
 //            Das Replay kennt die Zukunft: die Kamera steht schon dort.
 //  - Follow: hinter dem Fahrer, ruhig nachgeführt
@@ -23,7 +23,7 @@ import { audio } from './audio.js';
 const RATE = 30;              // Bilder pro Sekunde in der Aufnahme
 const MAX_SEC = 120;          // ganzer Run von Anfang an, höchstens 2 Minuten (danach nichts mehr überschreiben)
 const MAX_FRAMES = RATE * MAX_SEC;
-const EXTRA = 13;             // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s),
+const EXTRA = 12;             // Tempo, in der Luft, Zustand (0 Boden, 1 Luft, 2 Rail, 3 Sturz), Spur-Nummer, Spielzeit (s),
                               // Spielkamera: Position (3), Drehung (4), Bildwinkel (1) – für die Kamera «Gameplay»
 const SPEEDS = [1, 0.5, 0.25];
 const CAMS = ['auto', 'gameplay', 'follow', 'lens', 'orbit'];
@@ -66,13 +66,13 @@ export class Replay {
 
   _setup() {
     const r = this.player.rig;
-    const list = [r.root, r.pivot, r.hips, r.torso, r.head];
-    for (const s of ['L', 'R']) list.push(r.arms[s].shoulder, r.arms[s].elbow, r.arms[s].hand, r.arms[s].pole);
-    for (const s of ['L', 'R']) list.push(r.legs[s].hip, r.legs[s].knee, r.legs[s].ankle, r.legs[s].ski);
-    this.nodes = list.filter(Boolean);
-    // Ski fliegen beim Sturz weg (hängen dann frei in der Szene): in
+    const list = [r.root, r.pivot, r.body, r.hips, r.torso, r.head];
+    for (const s of ['L', 'R']) list.push(r.arms[s].shoulder, r.arms[s].elbow, r.arms[s].hand);
+    for (const s of ['L', 'R']) list.push(r.legs[s].hip, r.legs[s].knee, r.legs[s].ankle);
+    this.nodes = [...list, r.board];
+    // Board fliegen beim Sturz weg (hängen dann frei in der Szene): in
     // Weltkoordinaten aufnehmen und beim Abspielen zurückrechnen
-    this._world = new Set([r.legs.L.ski, r.legs.R.ski]);
+    this._world = new Set([r.board]);
     this.stride = this.nodes.length * 7 + EXTRA;
     this.buf = new Float32Array(this.stride * MAX_FRAMES);
     this._parents = this.nodes.map((n) => n.parent);
@@ -120,7 +120,6 @@ export class Replay {
     b[i++] = pl.speed || 0;
     b[i++] = pl.state === 'air' ? 1 : 0;
     b[i++] = { ground: 0, air: 1, rail: 2, crash: 3 }[pl.state] ?? 0;
-    b[i++] = this.tracks ? this.tracks.serial : 0;
     b[i++] = this._simT;
     // Spielkamera genau so, wie sie beim Fahren war (Kamera «Gameplay»)
     if (camera) {
@@ -156,7 +155,6 @@ export class Replay {
     b[i++] = speed;
     b[i++] = state === 1 ? 1 : 0;
     b[i++] = state;
-    b[i++] = 0;
     b[i++] = simT;
     b[i + 7] = 0;   // Ghost: keine Spielkamera aufgenommen
     this._simT = simT;
@@ -172,7 +170,7 @@ export class Replay {
   }
 
   /** Spielzeit von Bild k (Sekunden) */
-  _stamp(k) { return this.buf[this._slot(k) + this.nodes.length * 7 + 4]; }
+  _stamp(k) { return this.buf[this._slot(k) + this.nodes.length * 7 + 3]; }
 
   /** Abspielposition (Bilder, mit Bruchteil) → Sekunden ab dem ersten Bild */
   _timeOf(t) {
@@ -225,7 +223,7 @@ export class Replay {
     const later = [];
     this.nodes.forEach((n, j) => {
       const ia = a + j * 7;
-      // Ski: Weltlage, erst wenn der Körper steht in die Lage am Schuh umrechnen
+      // Board: Weltlage, erst wenn der Körper steht in die Lage am Schuh umrechnen
       if (this._world.has(n)) { later.push([n, ia, c + j * 7]); return; }
       const ic = c + j * 7;
       n.position.set(b[ia] + (b[ic] - b[ia]) * f, b[ia + 1] + (b[ic + 1] - b[ia + 1]) * f, b[ia + 2] + (b[ic + 2] - b[ia + 2]) * f);
@@ -249,9 +247,8 @@ export class Replay {
     this._speed = b[e];
     this._air = b[e + 1] > 0.5;
     this._state = b[e + 2];
-    // Skispuren nur bis zur Abspielzeit zeigen
-    if (this.tracks) this.tracks.setCut(b[e + 3]);
-    syncRig(this.player.rig);
+
+    syncRig(this.player.rig, false);
   }
 
   // ------------------------------------------------------------------------
@@ -289,8 +286,7 @@ export class Replay {
     if (this._fov != null && this._camera) { this._camera.fov = this._fov; this._camera.updateProjectionMatrix(); }
     this._fov = null;
     this._snapshot.forEach(([p, q], j) => { this.nodes[j].position.copy(p); this.nodes[j].quaternion.copy(q); });
-    syncRig(this.player.rig);
-    if (this.tracks) this.tracks.setCut(Infinity);
+    syncRig(this.player.rig, false);
     audio.ride(null);
     const cb = this.onExit;
     this.onExit = null;
@@ -301,8 +297,8 @@ export class Replay {
   _gameplayCam(camera) {
     const k = Math.max(0, Math.min(this.count - 1, this.t));
     const k0 = Math.floor(k), k1 = Math.min(this.count - 1, k0 + 1), f = k - k0;
-    const e0 = this._slot(k0) + this.nodes.length * 7 + 5;
-    const e1 = this._slot(k1) + this.nodes.length * 7 + 5;
+    const e0 = this._slot(k0) + this.nodes.length * 7 + 4;
+    const e1 = this._slot(k1) + this.nodes.length * 7 + 4;
     const b = this.buf;
     if (!(b[e0 + 7] > 1) || !(b[e1 + 7] > 1)) return false;
     camera.position.set(b[e0] + (b[e1] - b[e0]) * f, b[e0 + 1] + (b[e1 + 1] - b[e0 + 1]) * f, b[e0 + 2] + (b[e1 + 2] - b[e0 + 2]) * f);
@@ -498,7 +494,7 @@ export class Replay {
       this._camPos.lerp(want, 1);
       this._camLook.lerp(pos, 1 - Math.exp(-dt * 16));
     }
-    // nie unter den Schnee
+    // nie unter den Boden
     const ground = heightAt(this._camPos.x, -this._camPos.z) + 0.4;
     if (this._camPos.y < ground) this._camPos.y = ground;
     camera.position.copy(this._camPos);

@@ -16,13 +16,13 @@
 
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
-import { BOARD_GRAB_NAMES, boardSpinSide, SKATE } from './snowboard.js';
+import { BOARD_GRAB_NAMES, boardSpinSide } from './skateboard.js';
 
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
 
-export const KIND_NAMES = SKATE ? { rail: 'Rail', box: 'Ledge', tube: 'Tube' } : { rail: 'Rail', box: 'Box', tube: 'Tube' };   // Skate: Box = Ledge
+export const KIND_NAMES = ({ rail: 'Rail', box: 'Ledge', tube: 'Tube' });   // Skate: Box = Ledge
 
 /** Neue Punkte sind ~10× höher: XP/Steez rechnen mit Punkte ÷ SCORE_SCALE (Wirtschaft bleibt gleich) */
 export const SCORE_SCALE = 10;
@@ -84,7 +84,7 @@ const SCORING = {
     bad: { k: -0.6 },         // −60 %
     washout: { k: -0.8 },     // −80 % (Wunsch des Besitzers: viel Abzug möglich, aber nie alles)
   },
-  airMinTime: SKATE ? 0.25 : 0.8,   // Tricks am Boden geben nichts: erst ab so viel Flugzeit (Skate: Ollie auf flachem Beton reicht)
+  airMinTime: (0.25),   // Tricks am Boden geben nichts: erst ab so viel Flugzeit (Skate: Ollie auf flachem Beton reicht)
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
   repeat: [1, 0.75, 0.5, 0.3],
   // Run-Boni im Ziel
@@ -98,8 +98,8 @@ const SCORING = {
 };
 
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
-// Snowboard (Locker → Gear): gleiche Punkte, Snowboard-Namen (snowboard.js)
-const onBoard = () => SKATE || !!(outfit.ids && outfit.ids.gear === 'board');
+// Board (Locker → Gear): gleiche Punkte, Board-Namen (skateboard.js)
+const onBoard = () => true;
 const goofy = () => !!(outfit.ids && outfit.ids.stance === 'goofy');
 const gn = (g) => (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[g];
 const grabMinimum = (slot) => slot.startsWith('grab-') ? 0.12 : SCORING.grabMinTime;
@@ -172,7 +172,7 @@ function airTrickName(spin, flips, grabs, isSwitch, spinDir) {
   if (isSwitch) parts.push('Switch');
   const n = Math.abs(flips);
   const off = offAxisName(spin, flips);
-  // Snowboard: Spins mit Frontside/Backside (z. B. "Backside 540", "Frontside Cork 720")
+  // Board: Spins mit Frontside/Backside (z. B. "Backside 540", "Frontside Cork 720")
   const side = onBoard() && spin > 0 ? `${boardSpinSide(spinDir, goofy(), isSwitch)} ` : '';
   if (off) {
     parts.push(side + off);
@@ -401,7 +401,7 @@ export class TrickSystem {
     const board = e.board > e.fifty;
     const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
     // Skate: auf der Nose = Nosegrind, auf dem Tail = 5-0 (statt Press)
-    const press = e.nose >= e.tail ? [SKATE ? 'Nosegrind' : 'Nose Press', e.nose] : [SKATE ? '5-0' : 'Tail Press', e.tail];
+    const press = e.nose >= e.tail ? [('Nosegrind'), e.nose] : [('5-0'), e.tail];
 
     let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
     if (board) base *= e.lip ? S.lipslideFactor : S.boardslideFactor;

@@ -5,7 +5,6 @@
 // Kleidung nutzt die Palette plus ein paar gedeckte Outdoor-Farben.
 // ==========================================================================
 
-import { SKATE } from './snowboard.js';
 
 const STORAGE_KEY = 'steezers.outfit.v1';
 
@@ -41,7 +40,7 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   jacket: {
-    label: 'Jacket',
+    label: 'Hoodie',
     options: [
       { id: 'bone', name: 'Bone / Black', color: CLOTH.bone, accent: CLOTH.ink },
       { id: 'charcoal', name: 'Charcoal / Glacier', color: CLOTH.charcoal, accent: CLOTH.glacier },
@@ -79,7 +78,7 @@ export const OUTFIT_OPTIONS = {
   // alle anderen Muster gibt es nur noch als exklusive Shop-Teile. Alte Outfits mit
   // entfernten Mustern fallen auf den Standard zurück.
   jacketPrint: {
-    label: 'Jacket style',
+    label: 'Hoodie style',
     options: [
       { id: 'chevron', name: 'Chevron', kind: 14, type: 'pat-chevron', color: 0xd9d4ca },
       { id: 'miuch', name: 'Miuch Jacket', kind: 7, type: 'pat-cow', color: 0xf2efe8, exclusive: true },
@@ -118,7 +117,7 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   headwear: {
-    label: 'Helmet',
+    label: 'Beanie',
     options: [
       { id: 'helmet-ink', name: 'Helmet Black', type: 'helmet', color: CLOTH.ink },
       { id: 'helmet-snow', name: 'Helmet White', type: 'helmet', color: CLOTH.snow },
@@ -130,7 +129,7 @@ export const OUTFIT_OPTIONS = {
       { id: 'miuch', name: 'Miuch Head', type: 'cowhead', color: 0xf2efe8, exclusive: true },
       { id: 'pro', name: 'Pro Team Helmet', type: 'helmet', color: 0x1c2b55, design: 1, exclusive: true },
       { id: 'sahur', name: 'Tung Tung Sahur Head', type: 'sahurhead', color: 0x9a4a1d, exclusive: true },
-      { id: 'parkrat', name: 'Park Rat Beanie Helmet', type: 'helmet', color: 0xb8892a, design: 2, exclusive: true },
+      { id: 'parkrat', name: 'Park Rat Beanie', type: 'helmet', color: 0xb8892a, design: 2, exclusive: true },
     ],
   },
   goggles: {
@@ -170,7 +169,7 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   boots: {
-    label: 'Boots',
+    label: 'Shoes',
     options: [
       { id: 'white', name: 'White', color: 0xeeebe4 },
       { id: 'black', name: 'Black', color: 0x1c1d20 },
@@ -183,7 +182,7 @@ export const OUTFIT_OPTIONS = {
     ],
   },
   skis: {
-    label: 'Skis',
+    label: 'Deck',
     options: [
       { id: 'black', name: 'Black', color: 0x1c1d20 },
       { id: 'bone', name: 'Bone', color: CLOTH.bone },
@@ -197,21 +196,11 @@ export const OUTFIT_OPTIONS = {
       { id: 'ink', name: 'Graphite', color: 0x2b2b2b },
       { id: 'pine', name: 'Pine', color: CLOTH.pine },
       { id: 'mustard', name: 'Mustard', color: CLOTH.mustard },
-      { id: 'sahur', name: 'Tung Tung Sahur Skis', color: 0x9a4a1d, wood: true, type: 'pat-wood', exclusive: true },
+      { id: 'sahur', name: 'Tung Tung Sahur Deck', color: 0x9a4a1d, wood: true, type: 'pat-wood', exclusive: true },
       { id: 'flames', name: 'Flames', color: 0x141518, design: 2, type: 'pat-flames', exclusive: true },
       { id: 'logo', name: 'Steezers Logo', color: 0x141518, design: 3, type: 'pat-logo', exclusive: true },
     ],
   },
-  // Ski oder Snowboard (Wunsch des Besitzers). Physik und Punkte sind gleich,
-  // nur Darstellung und Trick-Namen ändern sich.
-  gear: {
-    label: 'Gear',
-    options: [
-      { id: 'ski', name: 'Skis', color: 0x1c1d20 },
-      { id: 'board', name: 'Snowboard', color: 0x1c1d20 },
-    ],
-  },
-  // Snowboard: welcher Fuss vorne (Regular = links, Goofy = rechts)
   stance: {
     label: 'Stance',
     options: [
@@ -219,29 +208,8 @@ export const OUTFIT_OPTIONS = {
       { id: 'goofy', name: 'Goofy', color: 0x2b2b2b },
     ],
   },
-  // Stöcke: mitnehmen oder ohne fahren
-  poles: {
-    label: 'Poles',
-    options: [
-      { id: 'on', name: 'On', color: 0x2b2b2b },
-      { id: 'off', name: 'Off', color: 0xd8d4cc, none: true },
-    ],
-  },
-};
 
-// Skate-Spiel (Umbau, Wunsch des Besitzers): gleiche Teile, Skater-Namen.
-// IDs bleiben (gespeicherte Outfits, Shop, Datenbank) – nur die Anzeige ändert sich.
-if (SKATE) {
-  const O = OUTFIT_OPTIONS;
-  O.headwear.label = 'Beanie';
-  for (const it of O.headwear.options) it.name = it.name.replace(/Beanie Helmet/, 'Beanie').replace(/^Helmet /, 'Beanie ').replace(/ Helmet$/, ' Beanie');
-  O.jacket.label = 'Hoodie';
-  if (O.jacketPrint) O.jacketPrint.label = 'Hoodie style';
-  O.boots.label = 'Shoes';
-  O.skis.label = 'Deck';
-  for (const it of O.skis.options) it.name = it.name.replace(/ Skis$/, ' Deck');
-  if (O.stance) O.stance.label = 'Stance';
-}
+};
 
 export const OUTFIT_KEYS = Object.keys(OUTFIT_OPTIONS);
 
@@ -261,8 +229,6 @@ const DEFAULT = {
   gloves: 'ink',
   boots: 'white',
   skis: 'black',
-  poles: 'on',
-  gear: 'board',   // Skate-Spiel
   stance: 'regular',
 };
 
@@ -370,7 +336,7 @@ class OutfitStore {
 
   randomize() {
     for (const k of OUTFIT_KEYS) {
-      if (k === 'poles' || k === 'gear' || k === 'stance') continue; // Stöcke, Ski/Board und Stand bleiben, wie gewählt
+      if (k === 'stance') continue;
       const opts = OUTFIT_OPTIONS[k].options.filter((o) => !o.exclusive);
       this.ids[k] = opts[Math.floor(Math.random() * opts.length)].id;
     }

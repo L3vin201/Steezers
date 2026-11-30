@@ -24,44 +24,15 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 
 // Szenen: Start (d, Tempo, Spur; finish: Meter vor dem Ziel), Abschnitte [Dauer, Eingabe]
 const SCENES = {
-  // Anschieben mit den Stöcken, dann laufen lassen (Gleiten, Pistenrillen)
-  push: { start: { d: 12, speed: 0.5, lane: 4 }, seq: [[3.2, C({ pitch: 1 })], [2.5, C()]] },
-  // S-Kurven: Carven links/rechts
-  carve: { start: { d: 290, speed: 12, lane: 10 }, seq: [[0.6, C()], [1.4, C({ steer: -1 })], [1.4, C({ steer: 1 })], [1.0, C()]] },
-  // Vollbremsung quer (Hockey-Stopp)
-  stop: { start: { d: 290, speed: 14, lane: 10 }, seq: [[1.0, C()], [2.0, C({ pitch: -1 })], [0.8, C()]] },
-  // Kicker mit Japan-Grab und Landung
-  kicker: { start: { d: 150, speed: 13, lane: 0 }, seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [0.9, C({ grab: 'japan' })], [2.2, C()]] },
-  // Spin mit Mute
-  spin: { start: { d: 150, speed: 13, lane: 0 }, seq: [[2.4, C()], [0.3, C({ jump: true, steer: -1 })], [0.7, C({ steer: -1 })], [0.6, C({ grab: 'mute' })], [2, C()]] },
-  // lange Tube am Start
-  tube: { start: { d: 50, speed: 9, lane: 0 }, seq: [[6, C()]] },
-  // Stahl-Rails, Transfer
-  rails: { start: { d: 345, speed: 9, lane: -11 }, seq: [[5, C()]] },
-  // Rail mit Swaps (Leertaste halten und drehen)
-  railswap: { start: { d: 345, speed: 9, lane: -11 }, seq: [[1.1, C()], [1.6, C({ jump: true })], [0.3, C({ jump: true, steer: 1 })], [2, C({ steer: 1 })]] },
-  // Butter
-  butter: { start: { d: 290, speed: 9, lane: 10 }, seq: [[0.4, C()], [1.2, C({ slide: true, steer: 1, pitch: 1 })], [0.8, C()], [1.0, C({ slide: true, steer: -1, pitch: -1 })], [1.2, C()]] },
-  // neben der Piste in den Tiefschnee
-  deep: { start: { d: 290, speed: 12, lane: 12 }, seq: [[0.5, C()], [1.4, C({ steer: 1 })], [2.6, C()]] },
-  // Sturz: Grab in die Landung gehalten
-  crash: { start: { d: 150, speed: 13, lane: 0 }, seq: [[2.4, C()], [0.3, C({ jump: true })], [0.2, C()], [1.8, C({ grab: 'japan' })], [3.0, C()]] },
-  // Zieleinfahrt: Publikum wird lauter, Horn, Jubel
-  finish: { start: { finish: 120, speed: 14, lane: 0 }, seq: [[12, C()]] },
-  // Sessellift nach oben
-  lift: { lift: true, seq: [[10, C()]] },
-  // Pop auf der Rail (Leertaste kurz): in der Luft darf kein Grind laufen
-  railpop: { start: { d: 345, speed: 9, lane: -11 }, seq: [[1.4, C()], [0.35, C({ jump: true })], [2.5, C()]] },
-  // Bonk über die Metallkugel (Timberline)
-  bonk: { start: { d: 851, speed: 12, lane: 0 }, seq: [[3.5, C()]] },
-  // Rail in der Skihalle (Glasshouse, mit LINE=glasshouse): Hall
-  hall: { start: { d: 88, speed: 10, lane: -11 }, seq: [[6, C()]] },
+  push: { start: { d: 14, speed: 0.5, lane: 0 }, seq: [[3.2, C({ pitch: 1 })], [2.5, C()]] },
+  brake: { start: { d: 40, speed: 7, lane: 0 }, seq: [[0.5, C()], [2, C({ pitch: -1 })]] },
+  flip: { start: { d: 40, speed: 7, lane: 0 }, seq: [[0.45, C({ jump: true })], [0.06, C()], [0.12, C({ grab: 'mute' })], [1.4, C()]] },
+  rail: { start: { d: 83.93, speed: 5.5, lane: 6 }, seq: [[0.5, C({ jump: true })], [4.2, C()]] },
+  finish: { start: { finish: 50, speed: 9, lane: 0 }, seq: [[9, C()]] },
 };
 
-const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'railswap', 'butter', 'deep', 'crash', 'finish', 'lift', 'bonk'];
-
 (async () => {
-  const list = which === 'all' ? ORDER : which.split(',');
+  const list = which === 'all' ? Object.keys(SCENES) : which.split(',');
   for (const n of list) if (!SCENES[n]) throw new Error(`unbekannte Szene ${n}: ${Object.keys(SCENES).join(', ')}`);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 480, height: 320 } });
@@ -80,7 +51,7 @@ const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'rail
   await page.goto(URL);
   await page.waitForFunction(() => window.steezers && window.steezers.menu, null, { timeout: 120000 });
   if (process.env.LINE) await page.evaluate((id) => window.steezers.menu.selectLine(id, true), process.env.LINE);
-  await page.evaluate(() => window.steezers.menu.startGame());
+  await page.evaluate(() => { const { menu } = window.steezers; menu.rideMode = 'solo'; void menu.startGame(); });
   await page.waitForFunction(() => window.steezers.menu.inGame && !window.steezers.menu.busy, null, { timeout: 180000 });
   await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
   await page.waitForTimeout(300);
@@ -100,18 +71,11 @@ const ORDER = ['push', 'carve', 'stop', 'kicker', 'spin', 'tube', 'rails', 'rail
       // Szene aufsetzen
       game._fadeDir = 0; game.fade = 0;
       game.paused = false;
-      if (S.lift) {
-        game.phase = 'run';
-        game._startLift();
-      } else {
-        game._endLift && game._endLift();
-        game.phase = 'run';
-        const { LINE } = await import('/js/park.js');
-        const d = S.start.finish != null ? LINE.finish - S.start.finish : S.start.d;
-        game.player.reset(d, S.start.speed, S.start.lane);
-        game.player.finished = false;
-        game.chase.snap();
-      }
+      game.phase = 'run';
+      const { LINE } = await import('/js/park.js');
+      const d = S.start.finish != null ? LINE.finish - S.start.finish : S.start.d;
+      game.player.reset(d, S.start.speed, S.start.lane);
+      game.chase.snap();
       // Eingaben pro Bild
       const frames = [];
       for (const [dur, c] of S.seq) for (let k = 0; k < Math.round(dur / DT); k++) frames.push(c);

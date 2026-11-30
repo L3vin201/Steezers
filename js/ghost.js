@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { buildRider, syncRig } from './player.js';
 import { resolveOutfit, outfit } from './outfit.js';
-import { captureRig, JOINT_POS, nameTag, disposeTag } from './remote.js';
+import { captureRig, riderPoseJoints, JOINT_POS, nameTag, disposeTag } from './remote.js';
 import { settings } from './settings.js';
 import { party } from './party.js';
 import { auth } from './auth.js';
@@ -335,7 +335,7 @@ class Ghost {
     if (!d || !game || !game.replay) return false;
     this.hide();
     const rig = game.player.rig;
-    const joints = jointsOf(rig);
+    const joints = riderPoseJoints(rig);
     const rp = game.replay;
     rp.clear();
     const { f, head } = d;
@@ -381,7 +381,7 @@ class Ghost {
     rig.root.add(this.tag);
     rig.root.visible = false;
     this.rig = rig;
-    this.joints = jointsOf(rig);
+    this.joints = riderPoseJoints(rig);
     const add = () => { if (this.rig === rig) this.scene.add(rig.root); };
     try {
       if (this.renderer && this.renderer.compileAsync) this.renderer.compileAsync(rig.root, this.camera, this.scene).then(add, add);
@@ -467,26 +467,13 @@ class Ghost {
     let fo = 7;
     for (let j = 0; j < NJ; j++) {
       const [o, withPos] = joints[j];
+      if (!o) { qo += 4; fo += 3; continue; }
       slq(o.quaternion, qo);
       qo += 4;
       if (withPos) { o.position.set(L(fo), L(fo + 1), L(fo + 2)); fo += 3; }
     }
     syncRig(rig);
   }
-}
-
-/** gleiche Reihenfolge wie remote.js joints() */
-function jointsOf(rig) {
-  const out = [[rig.hips, true], [rig.torso, false], [rig.head, false]];
-  for (const S of ['L', 'R']) {
-    const a = rig.arms[S];
-    out.push([a.shoulder, false], [a.elbow, false], [a.hand, false], [a.pole, true]);
-  }
-  for (const S of ['L', 'R']) {
-    const l = rig.legs[S];
-    out.push([l.hip, false], [l.knee, false], [l.ankle, false], [l.ski, true]);
-  }
-  return out;
 }
 
 export const ghost = new Ghost();

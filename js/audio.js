@@ -5,7 +5,6 @@
 // ==========================================================================
 
 import { sfxJobs } from './sfx.js';
-import { LINE } from './park.js';   // Skate-Spiel: Beton-Geräusche statt Schnee
 
 class AudioEngine {
   constructor() {
@@ -66,7 +65,7 @@ class AudioEngine {
     this.rumbleCut.Q.value = 0.6;
     this.sfx.connect(this.rumbleCut).connect(this.comp).connect(this.master);
     // Raumklang (setSpace): Halle hallt lang, Wald kurz und weich, am offenen
-    // Berg schluckt der Schnee fast alles
+    // Berg schluckt der Boden fast alles
     this.verb = this.ctx.createConvolver();
     this.verbGain = this.ctx.createGain();
     this.verbGain.gain.value = 0;
@@ -112,7 +111,7 @@ class AudioEngine {
     };
     this.buffers = {};
     for (const [k, list] of Object.entries(one)) this.buffers[k] = list.map(toBuf);
-    // Dauerschleifen: Schnee unter den Ski, Kanten, Grinden je Material, Umgebung
+    // Dauerschleifen: Boden unter den Board, Kanten, Grinden je Material, Umgebung
     this.loopGains = {};
     for (const [k, arr] of Object.entries(loops)) {
       const src = this.ctx.createBufferSource();
@@ -125,26 +124,10 @@ class AudioEngine {
       f.type = 'lowpass';
       f.frequency.value = 6000;
       f.Q.value = 0.5;
-      let tail = src.connect(f);
-      if (k === 'snow') {
-        // Pistenrillen (Cord): die Ski laufen über Rillen im Abstand von
-        // ~2.5 cm – bei Tempo ein feines Brummen in der Lautstärke
-        const am = this.ctx.createGain();
-        am.gain.value = 1;
-        const osc = this.ctx.createOscillator();
-        osc.frequency.value = 200;
-        const depth = this.ctx.createGain();
-        depth.gain.value = 0;
-        osc.connect(depth).connect(am.gain);
-        osc.start();
-        tail = tail.connect(am);
-        this.cord = { osc, depth };
-      }
-      tail.connect(g).connect(k === 'crowd' || k === 'liftHum' ? this.ambience2 : this.sfx);
+      src.connect(f).connect(g).connect(k === 'crowd' ? this.ambience2 : this.sfx);
       src.start(0, Math.random() * 1.5);
       this.loopGains[k] = { g, src, f };
     }
-    this.snowFilter = this.loopGains.snow.f;
   }
 
   /** Eine Variante eines berechneten Sounds abspielen (leicht verstimmt) */
@@ -275,7 +258,7 @@ class AudioEngine {
    * Pro Frame im Spiel aufrufen. state = null schaltet alles stumm (Pause, Menü).
    * {
    *   speed (m/s), ground, air, rail ('rail'|'box'|'tube'|null),
-   *   skid (0..1, Ski quer), brake (0..1), edge (Aufkanten, -0.42..0.42),
+   *   skid (0..1, Board quer), brake (0..1), edge (Aufkanten, -0.42..0.42),
    *   deep (m neben der Piste, 0 = auf der Piste), butter (0..1 Druck),
    *   grab (Name oder null), spin/flip (rad/s), crowd (0..1 Nähe Ziel),
    *   lift (0..1 Nähe Liftlinie)
@@ -289,105 +272,39 @@ class AudioEngine {
     const L = this.loopGains;
     if (!state) {
       for (const W of this.windCh) { W.lowG.gain.setTargetAtTime(0, t, 0.15); W.highG.gain.setTargetAtTime(0, t, 0.15); }
-      if (L) for (const [k, X] of Object.entries(L)) if (k !== 'liftHum' || !this._liftRiding) X.g.gain.setTargetAtTime(0, t, 0.08);
+      if (L) for (const X of Object.values(L)) X.g.gain.setTargetAtTime(0, t, 0.08);
       this._prev.grab = null;
       return;
     }
     if (state.space) this.setSpace(state.space);
     this._wind(state, dt, t);
     if (!L) return;
-    // Stock sticht in den Schnee (beim Anschieben, einmal pro Schub)
-    const pole = state.pole ?? -1;
-    if (!LINE.skate && pole >= 0.38 && (this._prev.pole ?? -1) < 0.38 && (this._prev.pole ?? -1) >= 0) this._playBuf('pole', 0.6);   // Skate: kein Stock
-    this._prev.pole = pole;
 
     const v = state.speed;
     const vN = Math.min(1, v / 14);                  // 0..1 bis ~50 km/h
-    // Skate: Räder auf Beton statt Ski auf Schnee
-    const skate = !!LINE.skate && !!L.roll;
-    if (skate) {
-      const on = state.ground ? 1 : 0;
-      L.roll.g.gain.setTargetAtTime(on * Math.min(1, v / 3) * (0.3 + vN * 0.45), t, 0.04);
-      L.roll.f.frequency.setTargetAtTime(1800 + vN * 5000, t, 0.08);
-      L.roll.src.playbackRate.setTargetAtTime(0.7 + vN * 0.6, t, 0.12);
-      // Fugen alle 4 m: Klack-Klack der Räder
-      this._joint = (this._joint || 0) + (on ? v * dt : 0);
-      if (this._joint >= 4) { this._joint %= 4; if (v > 1.5) this._playBuf('clack', 0.18 + vN * 0.25, 0.9 + vN * 0.25); }
-      for (const k of ['snow', 'carve', 'skid', 'deep', 'butter']) if (L[k]) L[k].g.gain.setTargetAtTime(0, t, 0.05);
-      if (this.cord) this.cord.depth.gain.setTargetAtTime(0, t, 0.05);
-      // Powerslide (Bremsen): Räder rutschen quer – raues Schaben (Skid-Schleife, dunkler)
-      const skidS = Math.min(1, Math.max(state.skid || 0, (state.brake || 0) * Math.min(1, v / 4)));
-      L.skid.g.gain.setTargetAtTime(on * skidS * Math.min(1, 0.25 + v / 9) * 0.5, t, 0.035);
-      L.skid.f.frequency.setTargetAtTime(900 + Math.min(1, v / 10) * 2500, t, 0.06);
-    } else if (L.roll) L.roll.g.gain.setTargetAtTime(0, t, 0.05);
-    if (skate) {
-      // Kleidung flattert, Grinden je Material (Ledge = Achse auf Metallkante)
-      const flut = Math.max(0, (v - 8) / 14);
-      L.flutter.g.gain.setTargetAtTime(Math.min(1, flut) * (state.air ? 0.22 : 0.08), t, 0.12);
-      const amp = 0.45 + Math.min(1, v / 12) * 0.4;
-      const rate = 0.85 + Math.min(1, v / 14) * 0.3;
-      for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindLedge'], ['tube', 'grindTube'], ['x', 'grindBox']]) {
-        if (!L[name]) continue;
-        L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, state.rail === kind ? 0.03 : 0.012);
-        L[name].src.playbackRate.setTargetAtTime(rate, t, 0.1);
-      }
-      L.crowd.g.gain.setTargetAtTime((state.crowd || 0) * 0.32, t, 0.5);
-      return;
-    }
-    const onSnow = state.ground ? 1 : 0;
-    const deep = onSnow * Math.min(1, (state.deep || 0) / 2.5);
-    const piste = onSnow * (1 - deep);
-    const skid = Math.min(1, Math.max(state.skid || 0, (state.brake || 0) * Math.min(1, v / 4)));
-    const carve = Math.min(1, Math.abs(state.edge || 0) / 0.3) * (1 - skid);
-    const butter = onSnow * (state.butter || 0);
-
-    // Gleiten: geradeaus ruhig, mit dem Tempo lauter und heller. Beim Carven
-    // und Rutschen übernimmt die Kante – das flache Gleiten tritt zurück.
-    const glide = piste * Math.pow(vN, 0.75) * (0.46 - carve * 0.18 - skid * 0.28);
-    L.snow.g.gain.setTargetAtTime(Math.max(0, glide), t, 0.05);
-    L.snow.f.frequency.setTargetAtTime(2200 + vN * 6000, t, 0.08);
-    L.snow.src.playbackRate.setTargetAtTime(0.85 + vN * 0.3, t, 0.15);
-    // Cord-Rillen: Brummen ~ Tempo / Rillenabstand, nur gerade auf der Piste
-    if (this.cord) {
-      this.cord.osc.frequency.setTargetAtTime(Math.min(600, Math.max(20, v / 0.025)), t, 0.05);
-      this.cord.depth.gain.setTargetAtTime(piste * 0.08 * (1 - carve) * (1 - skid) * Math.min(1, v / 4), t, 0.08);
-    }
-    // Carven: Kante schneidet, lauter je stärker die Kurve und je schneller
-    L.carve.g.gain.setTargetAtTime(piste * carve * Math.pow(vN, 0.85) * 0.95, t, 0.06);
-    L.carve.f.frequency.setTargetAtTime(3500 + vN * 6500, t, 0.08);
-    L.carve.src.playbackRate.setTargetAtTime(0.8 + vN * 0.4, t, 0.15);
-    // Rutschen/Bremsen: Ski quer – rau, lautester Fahrschnee-Klang
-    L.skid.g.gain.setTargetAtTime(onSnow * skid * Math.min(1, 0.25 + v / 9) * 0.75 * (1 - deep * 0.6), t, 0.035);
-    L.skid.f.frequency.setTargetAtTime(1800 + Math.min(1, v / 10) * 5000, t, 0.06);
-    // Tiefschnee: weich und dumpf, fast kein Zischen
-    L.deep.g.gain.setTargetAtTime(deep * Math.min(1, 0.2 + v / 8) * 0.6, t, 0.08);
-    L.deep.src.playbackRate.setTargetAtTime(0.8 + vN * 0.35, t, 0.2);
-    // Butter: Schaufel drückt in den Schnee
-    L.butter.g.gain.setTargetAtTime(butter * Math.min(1, 0.3 + v / 8) * 0.5, t, 0.05);
-    // Kleidung flattert: ab ~30 km/h, in der Luft deutlicher
+    const on = state.ground ? 1 : 0;
+    L.roll.g.gain.setTargetAtTime(on * Math.min(1, v / 3) * (0.3 + vN * 0.45), t, 0.04);
+    L.roll.f.frequency.setTargetAtTime(1800 + vN * 5000, t, 0.08);
+    L.roll.src.playbackRate.setTargetAtTime(0.7 + vN * 0.6, t, 0.12);
+    // Fugen alle 4 m: Klack-Klack der Räder
+    this._joint = (this._joint || 0) + (on ? v * dt : 0);
+    if (this._joint >= 4) { this._joint %= 4; if (v > 1.5) this._playBuf('clack', 0.18 + vN * 0.25, 0.9 + vN * 0.25); }
+    // Powerslide (Bremsen): Räder rutschen quer – raues Schaben (Skid-Schleife, dunkler)
+    const skidS = Math.min(1, Math.max(state.skid || 0, (state.brake || 0) * Math.min(1, v / 4)));
+    L.skid.g.gain.setTargetAtTime(on * skidS * Math.min(1, 0.25 + v / 9) * 0.5, t, 0.035);
+    L.skid.f.frequency.setTargetAtTime(900 + Math.min(1, v / 10) * 2500, t, 0.06);
+    // Kleidung flattert, Grinden je Material (Ledge = Achse auf Metallkante)
     const flut = Math.max(0, (v - 8) / 14);
-    L.flutter.g.gain.setTargetAtTime(Math.min(1, flut) * (state.air ? 0.32 : 0.14), t, 0.12);
-    L.flutter.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, flut) * 0.6, t, 0.2);
-    // Grinden je Material
+    L.flutter.g.gain.setTargetAtTime(Math.min(1, flut) * (state.air ? 0.22 : 0.08), t, 0.12);
     const amp = 0.45 + Math.min(1, v / 12) * 0.4;
     const rate = 0.85 + Math.min(1, v / 14) * 0.3;
-    for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindBox'], ['tube', 'grindTube']]) {
-      // runter von der Rail: sehr schnell aus (nichts darf weiterlaufen)
+    for (const [kind, name] of [['rail', 'grindRail'], ['box', 'grindLedge'], ['tube', 'grindTube'], ['x', 'grindBox']]) {
+      if (!L[name]) continue;
       L[name].g.gain.setTargetAtTime(state.rail === kind ? amp : 0, t, state.rail === kind ? 0.03 : 0.012);
       L[name].src.playbackRate.setTargetAtTime(rate, t, 0.1);
     }
-    // Umgebung: Publikum im Zielbereich, Liftkabel in der Nähe
     L.crowd.g.gain.setTargetAtTime((state.crowd || 0) * 0.32, t, 0.5);
-    if (!this._liftRiding) L.liftHum.g.gain.setTargetAtTime((state.lift || 0) * 0.18, t, 0.5);
 
-    // --- Einsätze, die aus dem Zustand entstehen ---
-    const P = this._prev;
-    // Grab: kein eigener Sound mehr (klang wie Stöcke, Wunsch des Besitzers)
-    P.grab = state.air ? state.grab : null;
-    // Abbremsen: die Kante greift, ein Schwall Schnee
-    const br = Math.max(state.brake || 0, skid);
-    if (onSnow && br > 0.55 && P.brake <= 0.55 && v > 5) this._playBuf('spray', 0.25 + Math.min(1, v / 14) * 0.4, 0.9 + Math.random() * 0.2);
-    P.brake = br;
   }
 
   /** Absprung vom Kicker: Ski lösen sich von der Kante */
@@ -395,7 +312,7 @@ class AudioEngine {
     if (!this._live()) return;
     const s = Math.min(1, speed / 16);
     // Skate: Ollie-Pop (Tail auf Beton); ohne Pop (über eine Kante) nur leise
-    if (LINE.skate && this._playBuf('skatePop', popped ? 0.7 + s * 0.2 : 0.25, 1)) return;
+    if ((this._playBuf('skatePop', popped ? 0.7 + s * 0.2 : 0.25, 1))) return;
     this._playBuf('lip', 0.25 + s * 0.45 + (popped ? 0.1 : 0), 1.05 - s * 0.1);
   }
 
@@ -421,14 +338,6 @@ class AudioEngine {
     this._playBuf('cheer', 0.95, 1, 0, true, 0.12);
   }
 
-  /** Im Sessellift: Kabel summt, an jeder Stütze rattern die Rollen */
-  liftRide(on, towerPass = false) {
-    if (!this.ctx || !this.loopGains) return;
-    const t = this.ctx.currentTime;
-    this._liftRiding = on;
-    this.loopGains.liftHum.g.gain.setTargetAtTime(on ? 0.16 : 0, t, 0.6);
-    if (on && towerPass) this._playBuf('liftTower', 0.5);
-  }
 
   /** Fahrtwind pro Frame: Tempo, Böen (Zufallsbewegung je Ohr), Luft und Spins */
   _wind(state, dt, t) {
@@ -457,20 +366,20 @@ class AudioEngine {
   }
 
   /**
-   * Landung: tiefer "Wumms" (Körper + Ski auf Schnee), kurzes Klatschen der
-   * Ski und knirschender Schnee aus vielen kleinen Körnern. Je härter, desto
+   * Landung: tiefer "Wumms" (Körper + Board auf Boden), kurzes Klatschen der
+   * Board und knirschender Boden aus vielen kleinen Körnern. Je härter, desto
    * lauter und tiefer.
    */
   land(impact, deep = 0) {
     if (!this._live()) return;
     const s = Math.min(1, impact / 12);
-    if (LINE.skate && this._playBuf(s > 0.5 ? 'skateLandHard' : 'skateLandSoft', 0.5 + s * 0.5, 1.02 - s * 0.08)) return;
-    // im Tiefschnee: dumpfer und tiefer (Pulver schluckt die Höhen)
+    if ((this._playBuf(s > 0.5 ? 'skateLandHard' : 'skateLandSoft', 0.5 + s * 0.5, 1.02 - s * 0.08))) return;
+    // im Boden: dumpfer und tiefer (Pulver schluckt die Höhen)
     if (deep > 0.3) { if (this._playBuf('landSoft', 0.4 + s * 0.4, 0.78 - s * 0.08)) return; }
     else if (this._playBuf(s > 0.55 ? 'landHard' : 'landSoft', 0.45 + s * 0.55, 1.05 - s * 0.1)) return;
     this._tone({ from: 95 - s * 25, to: 38, dur: 0.22 + s * 0.12, gain: 0.25 + s * 0.4 });
     this._noiseBurst({ dur: 0.16 + s * 0.12, gain: 0.25 + s * 0.35, type: 'lowpass', freq: 520, toFreq: 140, q: 0.7 });
-    this._noiseBurst({ dur: 0.035, gain: 0.12 + s * 0.12, type: 'bandpass', freq: 2600, q: 1.5 }); // Ski klatschen
+    this._noiseBurst({ dur: 0.035, gain: 0.12 + s * 0.12, type: 'bandpass', freq: 2600, q: 1.5 }); // Board klatschen
     this._crunch(0.02, 0.18 + s * 0.2, 10 + Math.round(s * 14), 0.05 + s * 0.06);
   }
 
@@ -486,7 +395,7 @@ class AudioEngine {
   hit(kind) {
     if (!this._live()) return;
     // Skate: Achse schlägt auf die Metallkante der Ledge (heller Metall-Klonk)
-    if (LINE.skate && kind === 'box' && this._playBuf('hitRail', 0.5, 1.45)) return;
+    if ((kind === 'box') && this._playBuf('hitRail', 0.5, 1.45)) return;
     if (this._playBuf(kind === 'rail' ? 'hitRail' : kind === 'tube' ? 'hitTube' : 'hitBox', 0.8)) return;
     if (kind === 'rail') {
       // Stahlrohr: unharmonische Teiltöne, klingen kurz nach
@@ -545,7 +454,7 @@ class AudioEngine {
    * Raum, in dem gefahren wird: 'hall' (Skihalle, langer Hall), 'forest'
    * (Bäume: kurze, weiche Reflexionen), 'open' (offener Berg: fast trocken).
    * Die Raumantwort wird hier berechnet (abklingendes Rauschen, Höhen
-   * verschwinden schneller als Tiefen – wie Luft und Schnee sie schlucken).
+   * verschwinden schneller als Tiefen – wie Luft und Boden sie schlucken).
    */
   setSpace(kind) {
     if (!this.ctx || !this.verb || this.space === kind) return;
@@ -652,7 +561,7 @@ class AudioEngine {
         break;
       case 'pop':
         if (this._playBuf('pop', 0.7)) break;
-        // Absprung: kurzes Klacken der Ski + Luftstoss
+        // Absprung: kurzes Klacken der Board + Luftstoss
         this._noiseBurst({ dur: 0.05, gain: 0.18, freq: 3000 });
         this._tone({ from: 220, to: 420, dur: 0.08, gain: 0.08 });
         break;
@@ -662,7 +571,7 @@ class AudioEngine {
         break;
       case 'crash':
         if (this._playBuf('crash', 0.9)) break;
-        // Aufprall, dann ein paar Überschläge im Schnee und Ausrutschen
+        // Aufprall, dann ein paar Überschläge im Boden und Ausrutschen
         this._tone({ from: 85, to: 36, dur: 0.35, gain: 0.45 });
         this._noiseBurst({ dur: 0.25, gain: 0.35, type: 'lowpass', freq: 600, toFreq: 160 });
         for (const [at, g] of [[0.32, 0.25], [0.58, 0.16], [0.8, 0.1]]) {
@@ -690,7 +599,7 @@ class AudioEngine {
         [523, 659, 784, 1046].forEach((f, i) => this._tone({ type: 'triangle', from: f, dur: 0.22, gain: 0.09, at: i * 0.09 }));
         break;
       case 'wipe':
-        // Kurzes "Wusch" wie ein Ski, der über harten Schnee zieht
+        // Kurzes "Wusch" wie ein Board, der über harten Boden zieht
         this._noiseBurst({ dur: 0.34, gain: 0.16, type: 'bandpass', freq: 500, toFreq: 3800, q: 1.4 });
         break;
       default:

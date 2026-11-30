@@ -105,7 +105,6 @@ function buildDecor(ctx) {
 export const skatepark = {
   id: 'skatepark',
   noStretch: true,
-  skate: true,             // Beton statt Schnee (park.js, main.js, effects.js)
   num: '01',
   name: 'Concrete Plaza',
   mood: 'skate',
@@ -117,10 +116,8 @@ export const skatepark = {
   slope: SLOPE,
   curve: [],
   sides: 'open',
-  lift: -1,
   finish: 330,
   end: 370,
-  corduroy: false,
   features: [
     box('l1', '01', 'Ledge', 55, 10, -7, { height: 0.45, width: 0.6 }),
     rail('r1', '02', 'Flat Rail', 90, 9, 6, { height: 0.6 }),
@@ -142,7 +139,7 @@ export const skatepark = {
       return 0.45 * smooth(0, 0.12, a) + 1.5 * smooth(8, 14, a);
     },
     segX: 72,
-    snowMaterial: (bump) => concreteMaterial(bump),
+    groundMaterial: (bump) => concreteMaterial(bump),
     decor: buildDecor,
   }),
 };
