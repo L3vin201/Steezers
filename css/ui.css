@@ -402,17 +402,17 @@
 #ui .hm-tile--advent {
   --tile-accent: #f4c896;
   background: linear-gradient(100deg, #251e1b 0%, #2c221ae0 36%, #3a281a33 84%),
-    url(../assets/news/advent.jpg) 50% 53% / cover #362820;
+    url(../assets/bg/default/home.jpg) 50% 53% / cover #362820;
 }
 #ui .hm-tile--news {
   --tile-accent: #bed8ea;
   background: linear-gradient(100deg, #101b26 0%, #192b3ce0 38%, #18314933 90%),
-    url(../assets/news/sky-ridge-flight.webp) 50% 49% / cover #335c83;
+    url(../assets/maps/concrete-plaza-air.webp) 50% 49% / cover #335c83;
 }
 #ui .hm-tile--weekly {
   --tile-accent: #d2c2e4;
   background: linear-gradient(100deg, #211c2bee 5%, #30273bc4 65%, #3d334d83),
-    url(../assets/news/graphics-kicker.jpg) center / cover #2e2736;
+    url(../assets/maps/concrete-plaza-overview.webp) center / cover #2e2736;
 }
 #ui .hm-tile--shop {
   --tile-accent: #abdbce;
@@ -591,7 +591,7 @@
   top: 50%;
   left: 50%;
   width: max(100%, 177.7dvh);
-  aspect-ratio: 1672 / 941;
+  aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%);
 }
 #ui .pp__panorama { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -758,7 +758,7 @@
   #ui .pp__back { grid-area: back; }
   #ui .pp__more { grid-area: more; }
   #ui .pp__title { grid-area: title; }
-  #ui .pp__stage { position: relative; flex: 0 0 auto; aspect-ratio: 1672 / 941; }
+  #ui .pp__stage { position: relative; flex: 0 0 auto; aspect-ratio: 16 / 9; }
   #ui .pp__stage::after { display: none; }
   #ui .pp__map { width: 100%; }
   #ui .pp__info {

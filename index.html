@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261130-loading"></script>
+  <script src="js/domain.js?v=20261130-white-loaders"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -56,26 +56,21 @@
     .boot {
       position: fixed; inset: 0; z-index: 9999; overflow: hidden;
       display: grid; place-items: center;
-      background: radial-gradient(ellipse at 50% 40%, #242424, #111 70%);
-      color: #fff;
+      background: #fff;
+      color: #111;
       font: 500 13px/1.4 'Inter', system-ui, sans-serif;
       transition: opacity .45s ease;
       will-change: opacity;
     }
-    .boot::before {
-      content: ''; position: absolute; inset: 0; pointer-events: none;
-      background: repeating-linear-gradient(145deg, transparent 0 68px, #ffffff0b 69px 70px, transparent 71px 112px);
-      mask-image: radial-gradient(ellipse at center, transparent 24%, #000 90%);
-    }
-    .boot__center { position: relative; width: min(320px, 78vw); }
+    .boot__center { width: min(340px, 84vw); }
     .boot__brand { display: flex; align-items: center; justify-content: center; gap: 13px; }
-    .boot__mark { display: block; width: clamp(44px, 9vw, 58px); height: auto; }
+    .boot__mark { display: block; width: clamp(44px, 9vw, 58px); height: auto; filter: brightness(0); }
     .boot__name { font: 400 clamp(34px, 8vw, 54px)/1 'Permanent Marker', system-ui, sans-serif; }
-    .boot__track { position: relative; height: 3px; margin-top: 28px; border-radius: 2px; background: #ffffff26; overflow: hidden; }
-    .boot__fill { position: absolute; inset: 0; border-radius: inherit; background: #fff; transform-origin: left center; transform: scaleX(0);
+    .boot__track { position: relative; height: 3px; margin-top: 28px; border-radius: 2px; background: #e4e4e4; overflow: hidden; }
+    .boot__fill { position: absolute; inset: 0; border-radius: inherit; background: #111; transform-origin: left center; transform: scaleX(0);
       animation: bootCreep 16s cubic-bezier(.12, .75, .25, 1) forwards; }
     @keyframes bootCreep { to { transform: scaleX(.92); } }
-    .boot__status { margin: 10px 0 0; text-align: center; color: #bbb; }
+    .boot__status { margin: 10px 0 0; text-align: center; color: #555; }
     .boot.is-out { opacity: 0; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) {
       .boot { transition-duration: .01s; }
@@ -90,13 +85,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/hud.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/theme.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/modern.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/ui.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/hudx.css?v=20261130-loading">
-  <link rel="stylesheet" href="css/lodge.css?v=20261130-loading">
+  <link rel="stylesheet" href="css/menu.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/hud.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/theme.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/modern.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/ui.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/hudx.css?v=20261130-white-loaders">
+  <link rel="stylesheet" href="css/lodge.css?v=20261130-white-loaders">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -188,11 +183,11 @@
         <div class="hm__play">
           <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
             <button class="menu__item hm-mode__btn hm-mode__btn--solo is-on" type="button" data-action="ride-mode" data-mode="solo" aria-pressed="true">
-              <img src="assets/menu/solo.webp" alt="" draggable="false">
+              <img src="assets/menu/skate-solo.webp" alt="" draggable="false">
               <span class="hm-mode__copy"><strong>Solo</strong><small id="hm-solo-count">— playing</small></span>
             </button>
             <button class="menu__item hm-mode__btn hm-mode__btn--public" type="button" data-action="ride-mode" data-mode="public" aria-pressed="false">
-              <img src="assets/menu/multiplayer.webp" alt="" draggable="false">
+              <img src="assets/menu/skate-multiplayer.webp" alt="" draggable="false">
               <span class="hm-mode__copy"><strong>Multiplayer</strong><small id="hm-multiplayer-count">— playing</small></span>
             </button>
           </div>
@@ -200,7 +195,7 @@
                man fährt nur mit der Crew (home-cards.js) -->
           <div class="hm-mode hm-crew" id="hm-crew" role="group" aria-label="Crew" hidden>
             <div class="hm-mode__btn hm-mode__btn--crew" aria-pressed="true">
-              <img src="assets/menu/multiplayer.webp" alt="" draggable="false">
+              <img src="assets/menu/skate-multiplayer.webp" alt="" draggable="false">
               <span class="hm-mode__copy"><strong>Crew</strong><small id="hm-crew-sub"></small></span>
             </div>
           </div>
@@ -226,7 +221,7 @@
         </header>
         <div class="pp__stage">
           <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/park-panorama.webp?v=20261130x" width="1672" height="941" loading="lazy" alt="">
+            <img class="pp__panorama" src="assets/maps/concrete-plaza-overview.webp" width="1440" height="810" loading="lazy" alt="">
             <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
         </div>
@@ -564,7 +559,7 @@
         <div class="rs__actions">
           <button class="menu__item rs__again" data-action="again">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-            <span>Ride again</span><span class="rs__again-sub mono">Take the lift up</span>
+            <span>Ride again</span><span class="rs__again-sub mono">Back to the start</span>
           </button>
           <button class="menu__item rs__btn" data-action="replay">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/><path d="M10.5 9v6l4.5-3z" class="f"/></svg>
@@ -886,7 +881,6 @@
 
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" role="status" hidden>
-    <div class="loader__art" aria-hidden="true"></div>
     <div class="loader__content">
       <img class="loader__mark" src="assets/logo/mark-white.png?v=20261130-skate" alt="Steezers">
       <div class="loader__main">
@@ -927,7 +921,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261130-loading';
+        main.src = 'js/main.js?v=20261130-white-loaders';
         document.body.appendChild(main);
       }
       function tryAt(i) {

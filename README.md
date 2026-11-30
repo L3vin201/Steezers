@@ -1,6 +1,6 @@
 # STEEZERS
 
-Freestyle-Ski im Browser. Beta v0.5, Saison 26/27.
+Skateboarding im Browser. Fahre Solo, im Multiplayer oder mit deiner Crew.
 
 Vanilla HTML/CSS/JS (ES Modules), Three.js r160 über eine Import-Map, kein Build-Tool.
 
@@ -73,21 +73,14 @@ Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unte
 
 ## Spielen
 
-- **W** Stockschub / Hocke, **S** bremsen, **A/D** carven
-- **Leertaste** halten = Absprung laden, loslassen = Pop
-- In der Luft: **A/D** halten = Spin, **W/S** halten = Front-/Backflip, loslassen = sauber stoppen
-- **Q E F C V** Grabs (Mute, Safety, Japan, Tail, Iron Cross). Loslassen und den nächsten drücken = Grab-Wechsel („Mute to Japan“), zwei gleichzeitig = Double Grab („Mute + Japan“)
-- **A/D + W/S** gleichzeitig in der Luft = schräge Achse: **Cork** (rückwärts 360/720/1080), **Rodeo** (rückwärts 540/900), **Misty** (vorwärts)
-- **Shift** (Controller **LB**) halten = **Butter**: W auf die Spitze, S aufs Ende, A/D dreht auf dem Schnee; loslassen = in die nächste saubere Stellung (vorwärts oder switch). Butters halten die Combo zwischen den Features am Leben, Pop aus dem Butter nimmt die Drehung mit
-- Rails: von der Seite mit den Enden zuerst drauf = **Lipslide**; gegen die Drehrichtung wieder runter = **Pretzel** (z. B. Pretzel 270 Out)
-- Rails, Boxen und Tubes rasten automatisch ein (kein Balancieren). In der Luft vorher andrehen = **90 / 270 On**
-- Viele Formen: dünne und dicke Rails, breite Boxen, Tubes, Kinks (Flat-Down, Down-Flat-Down), A-Frame, Rainbow, Mega-Rails und Gap-Rails mit Lücken zum Drüberspringen
-- Auf der Rail: **A/D** antippen = Swap (2× = Switch-up), **A/D** halten = frei drehen, **W/S** halten = Nose-/Tail-Press, **Leertaste** antippen = Sprung auf der Rail (man bleibt drauf), Hindernisse werden immer fertig gefahren: Leertaste halten = am Ende mit Pop abspringen (mit **A/D** in der Luft z. B. **270 Out**)
-- Vor Kickern bremst man ohne Hocke automatisch auf ideales Tempo (Speed-Check); mit **W** volles Tempo
-- **A/D** schon beim Pop halten = vorgedreht abspringen (schnellerer Spin)
-- **R** 2 s halten = Run neu starten (einen Respawn per Taste gibt es nicht), **Esc** Pause
-- Ziel: Durch den Zielbogen fahren, dann kommt die Zusammenfassung (Punkte, Aufschlüsselung, Topspeed, Airtime, bester Trick). **Ride again** = mit dem Lift hoch; auf dem Lift **Leertaste** oder **Skip lift** = überspringen, **C** wechselt die Kamera
-- Controller (Standard-Layout) wird unterstützt
+- **W** anschieben, **S** per Powerslide bremsen, **A/D** lenken.
+- **Leertaste** halten und loslassen, um einen Ollie zu machen.
+- In der Luft **A/D** zum Drehen halten. **Q, E, F, C, V** lösen Boardflips aus. **Shift** plus eine Trick-Taste löst einen Grab aus.
+- **Shift + W** startet einen Nose Manual, **Shift + S** einen Manual. Während des Manuals löst **A/D** einen 180°-Pivot aus.
+- Rails und Ledges rasten beim Ollie automatisch ein. **A/D** wechselt zwischen Grinds und Slides. **Leertaste** dient zum Umsetzen oder zum Absprung am Ende.
+- **R** zwei Sekunden halten, um den Run neu zu starten. **Esc** pausiert.
+- Am Ziel erscheint die Zusammenfassung mit Score, Tempo, Airtime und dem besten Trick. **Ride again** startet wieder oben.
+- Controller werden unterstützt. Die Belegung steht im Spiel unter **How to play**.
 
 ## Level & XP
 
@@ -107,7 +100,7 @@ css/hud.css       HUD im Spiel
 js/main.js        Einstieg: Renderer, Szene, Himmel, Hauptschleife
 js/menu.js        Menülogik, Navigation, Pause, Ergebnis, Ladebildschirm
 js/avatar.js      3D-Avatar im Hauptmenü (eigener Renderer)
-js/park.js        Gelände (Höhenfunktion), Schnee-Shader, Kicker, Box, Rail, Tannen, Lift
+js/park.js        Gelände, Beton, Rampen, Ledges und Rails
 js/camera.js      Kamerafahrt im Menü + Verfolgerkamera
 js/player.js      Fahrer-Figur + Physik (Feintuning in TUNING)
 js/outfit.js      Locker: Ausrüstung, Farben, Speicherung
@@ -115,13 +108,13 @@ js/lines.js       Parks: Breite, Gefälle, Kurven, Ränder, Features (mit Lanes)
 js/post.js        Nachbearbeitung je Grafikstufe: Bloom, Farbkorrektur je Park, Vignette, GTAO
 js/sfx.js         Spielsounds, beim Start physikalisch berechnet (Metall, Schnee, Grinden)
 js/village.js     Start- und Zielbereich je Park: Restaurant, Hütten, Container-Bar, Lodge, Sternwarte …
-js/lift.js        Lifte: 4er-Sessellift oder Schlepplift (Adlerhorst) entlang dem Pistenrand: Masthöhen aus dem Gelände, Winkelmasten, Stationen, Einstiegsbereich, synchrone Liftfahrt
+js/lift.js        Lift-Renderer und Kamerafahrt aus der früheren Version
 js/auth.js        Accounts (Supabase): Login, Profil, Outfit-/Bestwert-/Statistik-Abgleich, Freunde
 js/stats.js       Statistiken des Fahrers (Runs, Tricks, Airtime, Rails, Distanz, Topspeed …)
 js/friends-ui.js  Freunde-Seite: Suche, Anfragen, Liste, Vergleich der Statistiken, Party (bald)
 js/config.js      Supabase-URL und Key
 supabase/schema.sql   Datenbank für Accounts
-js/parkmap3d.js   Parkauswahl als 3D-Bergmodell (Pisten, Features, Lifte)
+js/park-picker.js Parkauswahl mit Panorama und interaktiven Parkkarten
 assets/models/rider.glb   Fahrer-Modell (Blender, mit Skelett)
 tools/blender/build_rider.py   baut das Modell in Blender (Anleitung im Kopf der Datei)
 js/tricks.js      Trick-Erkennung, Style-Score, Combo (Feintuning in SCORING)
@@ -134,6 +127,6 @@ js/audio.js       Alle Sounds (Web Audio API, generiert)
 js/settings.js    Einstellungen + localStorage
 js/xp.js          Level-Kurve (50 Level) und XP-Formel eines Runs
 tools/testdriver/drive.js   Test-Fahrer: fährt Szenen (Kurven, Kicker, Spin, Rails) im echten Spiel, misst und macht Bilder
-tools/testdriver/grablab.js Grab-Labor: jeder Grab aus mehreren Winkeln, misst ob ein Ski durch ein Bein geht (auch im Spin/Flip)
+tools/testdriver/grablab.js Grab-Labor der früheren Version mit Ansichten aus mehreren Winkeln
 tools/testdriver/perf.js    Performance: Spiellogik pro Bild (aufgeteilt, schlimmstes Bild) und Dreiecke/Zeichenaufrufe
 ```

@@ -4,13 +4,12 @@ import { audio } from './audio.js';
 
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
-  sunsethills: { x: 34, y: 40 },
-  skatepark: { x: 34, y: 40 },
+  skatepark: { x: 48, y: 53 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || 'assets/news/graphics-kicker.jpg';
+  return line.photo || parkPhoto(line.id) || 'assets/maps/concrete-plaza-overview.webp';
 }
 
 class ParkPicker {
@@ -134,7 +133,7 @@ class ParkPicker {
   _render() {
     const line = this.lines[this.i];
     this.name.textContent = line.name;
-    this.style.textContent = line.id === 'skyridge' ? 'Freestyle park' : line.style;
+    this.style.textContent = line.style;
     this.pins.forEach((pin, index) => pin.setAttribute('aria-pressed', index === this.i));
   }
 }
