@@ -958,13 +958,26 @@ const RIDER_MODELS = {
     legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
     hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
   },
+  // Skater (Modell des Besitzers aus Meshy mit Mixamo-Skelett, Nov 2026 – Skate-Umbau):
+  // Hoodie (Jacke), Hose, Schuhe, Beanie (Kopfbedeckung), Haut. Maske tools/meshy/build_mask_skater.py
+  'rider_skater.glb': {
+    slotRef: [1.0, 0.6172, 1.0, 0.2984, 1.0, 0.02, 1.0, 1.0, 0.3727, 1.0, 0.4827, 1.0, 1.0],
+    shinK: 1,
+    noFit: true,
+    shadeMin: 0.9,
+    vertexSlots: true,
+    armMinK: 0.35,
+    flatCloth: true,
+    legSpread: 0,
+    hipWiden: 0.04,
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb?v=4';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
+const RIDER_URL = 'assets/models/rider_skater.glb?v=1';   // Skate-Umbau: Skater des Besitzers (vorher rider_arctic.glb?v=4)   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {

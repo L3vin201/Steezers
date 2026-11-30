@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Haltung beim Fahren */
 export const BOARD_SPREAD = 0.2;    // breiter Stand (rad je Bein, Füsse ~0.55 m auseinander)
@@ -156,7 +157,46 @@ function skateDeckGeometry() {
   return geo;
 }
 
+// 3D-Modell des Besitzers (Meshy, assets/models/skateboard.glb): Länge entlang z,
+// Ursprung = Boden unter den Rädern; ohne Modell bleibt das Platzhalter-Brett
+const SK_MODEL_LEN = 0.82;   // m (Modell ist 0.95 m – echte Bretter ~0.80–0.83)
+let skateModel = null;
+export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  let mesh = null;
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  mesh.updateWorldMatrix(true, false);
+  const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+  geo.rotateY(Math.PI / 2);                 // Länge (x im Modell) → z
+  geo.computeBoundingBox();
+  let bb = geo.boundingBox;
+  const k = SK_MODEL_LEN / (bb.max.z - bb.min.z);
+  geo.scale(k, k, k);
+  geo.computeBoundingBox();
+  bb = geo.boundingBox;
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+  // Deck-Oberseite in der Mitte (dort stehen die Füsse)
+  const pos = geo.attributes.position;
+  let top = 0;
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getZ(i)) < 0.06) top = Math.max(top, pos.getY(i));
+  const mat = mesh.material;
+  if (mat) { mat.roughness = 0.75; mat.metalness = 0; }
+  skateModel = { geo, mat, deckTop: top };
+}
+
 function buildSkateboard() {
+  if (skateModel) {
+    const g = new THREE.Group();
+    g.name = 'skateboard';
+    const m = new THREE.Mesh(skateModel.geo, skateModel.mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    g.userData.deckTop = skateModel.deckTop;
+    g.userData.binds = new THREE.Group();
+    return g;
+  }
   const g = new THREE.Group();
   g.name = 'skateboard';
   const grip = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.97 });
