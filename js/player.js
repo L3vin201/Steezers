@@ -4093,7 +4093,8 @@ export class Player {
     if ((!rig.boardHeld)) {
       const side = rig.goofy ? 1 : -1;
       rig.body.rotation.y = side * Math.PI / 2 * (1 - rig.skatePushBlend * (this.switch ? -1 : 1));
-      rig.body.position.x = side * 0.13 * rig.skatePushBlend;
+      // Shift the hips over the planted foot in the board's frame.
+      rig.body.position.x = -side * 0.13 * rig.skatePushBlend;
     }
     // Skate-Flip: Brett dreht unter den Füssen (skateboard.js applyBoardFlip)
     if (this.flipTrick && (this.state === 'air' || (this.state === 'rail' && this.railHopY > 0))) {
