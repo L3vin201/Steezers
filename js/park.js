@@ -12,6 +12,7 @@ import { accelerateCollider } from './fastray.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINES, MOODS } from './lines.js';
+import { concreteMaterial } from './maps/skatepark.js';
 import { buildLift } from './lift.js';
 import { buildVillage } from './village.js';
 import { buildFinishArena } from './finish.js';
@@ -1086,13 +1087,14 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   const parkContrast = LINE.id === 'skyridge';
-  const m = makeSnowMaterials(bump, parkContrast);
+  const makeGround = LINE.terrain?.snowMaterial ?? (LINE.skate ? concreteMaterial : null);
+  const m = makeSnowMaterials(bump, parkContrast, makeGround);
   // Skate-Spiel: Boden, Kicker (Funbox) und Rampen aus Beton – das Material liefert die Map
-  if (LINE.skate && LINE.terrain && LINE.terrain.snowMaterial) {
+  if (LINE.skate) {
     const concrete = m.snow;
     m.snowPlain = concrete;
     m.shaped = concrete;
-    const hill = LINE.terrain.snowMaterial(bump);
+    const hill = makeGround(bump);
     hill.polygonOffset = true;
     hill.polygonOffsetFactor = -1;
     hill.polygonOffsetUnits = -1;
@@ -1103,9 +1105,9 @@ function makeMaterials() {
   return m;
 }
 
-function makeSnowMaterials(bump, parkContrast) {
+function makeSnowMaterials(bump, parkContrast, makeGround) {
   return {
-    snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
+    snow: makeGround ? makeGround(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
       : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, parkContrast })),   // corduroy: false = ohne Rillen
     snowPlain: addLampPools(snowMaterial(bump)),
     feature: addLampPools(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true, bumpMap: bump, bumpScale: 0.5 })),
@@ -3323,8 +3325,8 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     park.lift = lift;
     if (LINE.skate) lift.group.visible = false;   // Skate-Spiel: kein Sessellift in der Stadt
 
-    village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
-    root.add(village.group);
+    village = LINE.skate ? null : buildVillage({ heightAt, centerX, halfAt, LINE, lift });
+    if (village) root.add(village.group);
     // City Air: Stadt, Gerüst, Flutlicht, Tribünen (LINE.city)
     city = LINE.city ? buildCity({ heightAt, baseHeight, centerX, halfAt, LINE }) : null;
     if (city) root.add(city.group);
@@ -3344,7 +3346,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     if (!LINE.bareFinish) root.add(buildFinishArena({ LINE, heightAt, centerX, halfAt }));   // Powder: kein Zielbogen
 
     if (!LINE.city && !LINE.terrain) root.add(buildRocks(lift));
-    if (!LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
+    if (!LINE.skate && !LINE.city && !LINE.terrain) root.add(buildPoles(lift));   // eigenes Gelände: keine Pistenstangen
     lampSpots = [];
     if (MOODS[LINE.mood].lamps && !city) root.add(buildLamps(mats, lift));
     // City Air: Lichtkegel der Flutlichtmasten auf der Rampe
