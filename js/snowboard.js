@@ -96,8 +96,8 @@ function boardGeometry() {
 // unter den Rädern, Deck-Oberseite auf DECK_TOP.
 // --------------------------------------------------------------------------
 export const SKATE = true;            // ganzes Spiel = Skateboard
-const SK_LEN = 0.80, SK_W = 0.105, SK_T = 0.012;
-const WHEEL_R = 0.027, WHEEL_W = 0.032, TRUCK_Z = 0.215, AXLE_W = 0.112;
+const SK_LEN = 0.91, SK_W = 0.119, SK_T = 0.012;
+const WHEEL_R = 0.027, WHEEL_W = 0.032, TRUCK_Z = 0.24, AXLE_W = 0.125;
 const DECK_Y = 0.094;                 // Unterseite Deck über dem Boden
 export const DECK_TOP = DECK_Y + SK_T;
 
@@ -159,7 +159,6 @@ function skateDeckGeometry() {
 
 // 3D-Modell des Besitzers (Meshy, assets/models/skateboard.glb): Länge entlang z,
 // Ursprung = Boden unter den Rädern; ohne Modell bleibt das Platzhalter-Brett
-const SK_MODEL_LEN = 0.82;   // m (Modell ist 0.95 m – echte Bretter ~0.80–0.83)
 let skateModel = null;
 export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -171,8 +170,8 @@ export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
   geo.rotateY(Math.PI / 2);                 // Länge (x im Modell) → z
   geo.computeBoundingBox();
   let bb = geo.boundingBox;
-  const k = SK_MODEL_LEN / (bb.max.z - bb.min.z);
-  geo.scale(k, k, k);
+  const length = bb.max.z - bb.min.z;
+  geo.scale(SK_LEN / length, 0.82 / length, SK_LEN / length);
   geo.computeBoundingBox();
   bb = geo.boundingBox;
   geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
@@ -326,7 +325,7 @@ const _bE = new THREE.Euler();
 /** Snowboard jedes Bild unter die Füsse: Mitte zwischen den Knöcheln, Länge entlang Fuss → Fuss */
 export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   const b = rig.board;
-  if (!b || !b.visible) return;
+  if (!b || !b.visible || b.parent !== rig.pivot) return;
   if (rig.boardHeld) {
     // Startseite/Locker: Board steht aufrecht neben dem Fahrer, rechte Hand oben am Board
     rig.arms.R.hand.getWorldPosition(_bA);
@@ -534,7 +533,7 @@ export function boardGrabDef(grab, goofy) {
 export function boardGripPoint(rig, at, out) {
   const toe = rig.goofy ? -1 : 1;   // Zehenkante: Regular +x im Board, Goofy −x
   const top = rig.board.userData.deckTop ?? 0.035;
-  return out.set(at.x * toe * (SKATE ? 0.10 : 0.125) * (rig.deckReversed ? -1 : 1), top, at.z * (SKATE ? 0.55 : 1) * (rig.deckReversed ? -1 : 1))
+  return out.set(at.x * toe * (SKATE ? SK_W : 0.125) * (rig.deckReversed ? -1 : 1), top, at.z * (SKATE ? 0.61 : 1) * (rig.deckReversed ? -1 : 1))
     .applyMatrix4(rig.board.matrixWorld);
 }
 
@@ -575,26 +574,23 @@ export function boardPushPose(t, target, pushSide) {
 }
 
 const pushGoal = new THREE.Vector3();
-const pushRest = new THREE.Vector3();
 const pushReach = new THREE.Vector3();
 const pushKnee = new THREE.Quaternion();
 const pushAdjust = new THREE.Quaternion();
 const pushHinge = new THREE.Vector3(1, 0, 0);
 
 function placePushFoot(leg, board, x, y, z, weight) {
-  leg.ankle.getWorldPosition(pushRest);
-  pushGoal.set(x, y, z).applyMatrix4(board.matrixWorld).lerp(pushRest, 1 - weight);
+  pushGoal.set(x, y, z).applyMatrix4(board.matrixWorld);
   leg.hip.parent.worldToLocal(pushGoal).sub(leg.hip.position);
   const thigh = -leg.knee.position.y;
   const shin = -leg.ankle.position.y;
   const distance = THREE.MathUtils.clamp(pushGoal.length(), 0.2, thigh + shin - 0.006);
   const angle = Math.acos(THREE.MathUtils.clamp((distance ** 2 - thigh ** 2 - shin ** 2) / (2 * thigh * shin), -1, 1));
-  leg.knee.rotation.x = -angle;
+  leg.knee.rotation.x = THREE.MathUtils.lerp(leg.knee.rotation.x, -angle, weight);
   pushKnee.setFromAxisAngle(pushHinge, -angle);
-  pushReach.copy(leg.ankle.position).applyQuaternion(pushKnee).add(leg.knee.position)
-    .applyQuaternion(leg.hip.quaternion).normalize();
+  pushReach.copy(leg.ankle.position).applyQuaternion(pushKnee).add(leg.knee.position).normalize();
   pushAdjust.setFromUnitVectors(pushReach, pushGoal.normalize());
-  leg.hip.quaternion.premultiply(pushAdjust);
+  leg.hip.quaternion.slerp(pushAdjust, weight);
   pushAdjust.copy(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
   leg.ankle.quaternion.slerp(pushAdjust, weight);
 }
@@ -608,16 +604,15 @@ export function skatePushFeet(rig, t, ankleHeight, isSwitch, braking) {
   const deckTop = board.userData.deckTop ?? DECK_TOP;
   const blend = rig.skatePushBlend;
   const smooth = THREE.MathUtils.smoothstep;
-  const reachOut = smooth(t, 0.06, 0.28);
-  const returnToDeck = smooth(t, 0.73, 1);
-  const outside = reachOut * (1 - returnToDeck);
-  const stroke = THREE.MathUtils.lerp(-0.15, 0.47, smooth(t, 0.28, 0.73));
-  const lift = Math.sin(Math.PI * returnToDeck) * 0.13;
-  const reach = Math.max(outside, braking);
-  const footZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.17, stroke, outside), 0.27, braking);
-  placePushFoot(rig.legs[side > 0 ? 'L' : 'R'], board, 0, deckTop + ankleHeight, direction * -0.17, blend);
-  placePushFoot(rig.legs[rig.skatePush], board, side * direction * 0.25 * reach,
-    ankleHeight + (1 - reach) * deckTop + lift, direction * footZ, blend);
+  const planted = t >= 0.25 && t < 0.69;
+  const swing = (t + 0.31) % 1 / 0.56;
+  const phase = planted ? smooth(t, 0.25, 0.69) : 1 - smooth(swing, 0, 1);
+  const lift = planted ? 0 : Math.sin(Math.PI * swing) * 0.15;
+  const stroke = THREE.MathUtils.lerp(-0.11, 0.32, phase);
+  const footZ = THREE.MathUtils.lerp(stroke, 0.22, braking);
+  placePushFoot(rig.legs[side > 0 ? 'L' : 'R'], board, 0, deckTop + ankleHeight, direction * -0.18, blend);
+  placePushFoot(rig.legs[rig.skatePush], board, side * direction * 0.22,
+    ankleHeight + lift * (1 - braking), direction * footZ, blend);
 }
 
 /** Kopf in Fahrtrichtung: normal zur Nose, switch zum Tail (Kopfdrehung in rad) */

@@ -77,7 +77,7 @@ Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unte
 - **Leertaste** halten und loslassen, um einen Ollie zu machen.
 - In der Luft **A/D** zum Drehen halten. **Q, E, F, C, V** lösen Boardflips aus. **Shift** plus eine Trick-Taste löst einen Grab aus.
 - **Shift + W** startet einen Nose Manual, **Shift + S** einen Manual. Während des Manuals löst **A/D** einen 180°-Pivot aus.
-- Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **A/D** verlagert auf dem Rail das Gewicht zur Seite. **Leertaste** halten und loslassen, um abzuspringen.
+- Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **Leertaste** löst einen Hop auf dem Hindernis aus. Beim Hop ist mit **A/D** ein Wechsel der Grind-Stellung möglich. Am Ende kannst du mit der Leertaste vom Hindernis abspringen.
 - **R** zwei Sekunden halten, um den Run neu zu starten. **Esc** pausiert.
 - Am Ziel erscheint die Zusammenfassung mit Score, Tempo, Airtime und dem besten Trick. **Ride again** startet wieder oben.
 - Controller werden unterstützt. Die Belegung steht im Spiel unter **How to play**.

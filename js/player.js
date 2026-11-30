@@ -3302,6 +3302,10 @@ export class Player {
 
   reset(d, speed = 0, lane = 0) {
     this._reattachSkis();
+    if (this._looseBoard) {
+      this.rig.pivot.add(this.rig.board);
+      this._looseBoard = null;
+    }
     this._getUp = null;          // Aufstehen (recover) setzt das danach selbst
     this._getUpSkis = null;
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
@@ -3337,6 +3341,7 @@ export class Player {
     this.grabTime = 0;
     this.airGrabs = {};
     this.flipTrick = null;
+    this._boxHop = null;
     this.rig.deckReversed = false;
     this._flipSlots = [];
     this._queuedFlip = null;
@@ -3467,10 +3472,11 @@ export class Player {
     return true;
   }
 
-  groundAt(x, z, fromY, outNormal) {
+  groundAt(x, z, fromY, outNormal, support) {
     const d = -z;
     const park = this.park;
     let h = park.heightAt(x, d);
+    if (support) support.box = null;
 
     const e = 0.35;
     const hx = (park.heightAt(x + e, d) - park.heightAt(x - e, d)) / (2 * e);
@@ -3487,6 +3493,7 @@ export class Player {
       hits.length = 0;
       if (hit && hit.point.y > h && hit.face) {
         h = hit.point.y;
+        if (support) support.box = hit.object.userData.skateBoxSurface;
         const pn = hit.object.geometry.attributes.pn;
         if (pn) {
           // weiche Normale (Kicker-Radius rund statt Dreieck für Dreieck)
@@ -3847,9 +3854,10 @@ export class Player {
     if (this.state !== 'ground') return;
 
     // --- Bodenkontakt
-    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    const support = LINE.skate ? (this._groundSupport ??= {}) : undefined;
+    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
-    if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
     // Felskante (Freeride): der Boden fällt steiler als ~60° in Fahrtrichtung weg →
     // abheben. Sonst klebt man an der Kante, rutscht die Wand hinunter und verliert
     // das Vorwärtstempo (Ruck in der Luft, Wunsch des Besitzers)
@@ -3884,6 +3892,7 @@ export class Player {
       this._pop(this.normal);
       if (!LINE.skate && !onKicker) this.vel.addScaledVector(this.normal, T.groundPopExtra * (this._lastPopCharge || 0));
       this._takeoff(true);
+      this._boxHop = support?.box ?? null;
     }
   }
 
@@ -4039,6 +4048,7 @@ export class Player {
     const butterYaw = this.butter ? this.butter.yaw : 0;
     const butterVel = this.butter ? this.butter.vel : 0;
     this.butter = null;
+    this._boxHop = null;
     this.state = 'air';
     this._landingTurn = false;
     this._steerS = 0;
@@ -4203,7 +4213,7 @@ export class Player {
     let grab2 = c.grab2;
     if (SKATE) {
       const grabMode = c.grabMode ?? c.slide;
-      this._updateSkateFlip(dt, grabMode, c.grab);
+      this._updateSkateFlip(dt, grabMode, this.airTime <= dt ? c.grab : null);
       const canGrab = grabMode && !this.flipTrick && (this.vel.y >= 0 || this._timeToLand() > 0.065);
       grab = canGrab && grab ? 'grab-' + grab : null;
       grab2 = null;
@@ -4229,8 +4239,18 @@ export class Player {
 
     const ax = this.pos.x, az = this.pos.z, ay = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
+    const box = this._boxHop;
+    if (box && this.d >= box.start && this.d <= box.end) {
+      const center = this.park.centerX(this.d) + box.x;
+      const half = Math.max(0, box.width / 2 - 0.05);
+      const x = THREE.MathUtils.clamp(this.pos.x, center - half, center + half);
+      if (x !== this.pos.x) {
+        this.pos.x = x;
+        this.vel.x = 0;
+      }
+    } else this._boxHop = null;
     this._keepInBounds(dt);
-    if (this.state !== 'air' || (LINE.skate && this._tryLockRail(dt))) return;
+    if (this.state !== 'air' || (LINE.skate && !this._boxHop && this._tryLockRail(dt))) return;
 
     // Körperneigung in der Luft: vom Absprung (Kanten-Neigung) weich zur
     // Neigung des Geländes, wo man landen wird – kein Wegklappen an der Kante,
@@ -4411,8 +4431,8 @@ export class Player {
 
   }
 
-  _updateSkateFlip(dt, grabMode, held) {
-    const slot = this._queuedFlip?.slot ?? (this.airTime <= dt && SKATE_FLIPS[held] ? held : null);
+  _updateSkateFlip(dt, grabMode, firstStepSlot, grabs = this.airGrabs, order = this.airGrabOrder) {
+    const slot = this._queuedFlip?.slot ?? (SKATE_FLIPS[firstStepSlot] ? firstStepSlot : null);
     if (!grabMode && !this.flipTrick && slot) {
       this.flipTrick = { slot, t: 0, ...SKATE_FLIPS[slot] };
       this._queuedFlip = null;
@@ -4422,8 +4442,8 @@ export class Player {
     flip.t += dt;
     if (flip.t < flip.T) return;
     if (flip.yaw % 2) this.rig.deckReversed = !this.rig.deckReversed;
-    this.airGrabs[flip.slot] = (this.airGrabs[flip.slot] || 0) + flip.T;
-    if (!this.airGrabOrder.includes(flip.slot)) this.airGrabOrder.push(flip.slot);
+    grabs[flip.slot] = (grabs[flip.slot] || 0) + flip.T;
+    if (order && !order.includes(flip.slot)) order.push(flip.slot);
     this.flipTrick = null;
   }
 
@@ -4442,6 +4462,7 @@ export class Player {
 
   _land(h, n) {
     this._queuedFlip = null;
+    this._boxHop = null;
     // Skate: Flip nicht fertig (Brett noch nicht gefangen) = Sturz
     if (this.flipTrick) {
       this.flipTrick = null;
@@ -4499,6 +4520,7 @@ export class Player {
       overRot: spinDeg % 180 < 90,         // überdreht (sonst unterdreht)
       pitchSign: Math.sign(pitch),
       slopeY: n.y,                          // Landehang: 1 = flach
+      impact,
     };
 
     // Sturz, wenn man nicht auf den Ski landet (Kopf/Rücken voran), viel zu
@@ -4577,7 +4599,7 @@ export class Player {
     this.events.push({ type: 'land', ...info, switch: this.switch, sloppiness: Math.max(0, sloppiness), impact });
   }
 
-  _crash(reason, info = {}) {
+  _crash(reason, info = {}, incomingYaw) {
     this._airBrakeRestore();
     this.state = 'crash';
     this.butter = null;
@@ -4593,18 +4615,20 @@ export class Player {
     // Sturzrichtung: über die Spitzen (Aufprall, Frontflip), nach hinten
     // (Backflip, Grab) oder seitlich (quer gelandet)
     const flipDir = Math.sign(this.flip || this.flipVel || 0);
-    let fall = reason === 'drehung' ? 'side' : reason === 'grab' ? 'back' : reason === 'flip' ? (flipDir < 0 ? 'back' : 'front') : 'front';
-    if (fall === 'front' && Math.random() < 0.25) fall = 'side';
+    let fall = reason === 'drehung' || reason === 'spin' ? 'side' : reason === 'grab' ? 'back' : reason === 'flip' ? (flipDir < 0 ? 'back' : 'front') : 'front';
+    if (!LINE.skate && fall === 'front' && Math.random() < 0.25) fall = 'side';
     this._crashFall = fall;
-    this._crashSideSign = Math.random() < 0.5 ? -1 : 1;
-    this._crashYaw = Math.atan2(-this.vel.x, -this.vel.z) + (Math.random() - 0.5) * 0.5;
+    this._crashSideSign = LINE.skate ? Math.sign(this.spinVel || this.spin || this.lean || 1) : Math.random() < 0.5 ? -1 : 1;
+    const travelYaw = sp > 0.1 ? Math.atan2(-this.vel.x, -this.vel.z) : this.heading;
+    this._crashYaw = LINE.skate ? (incomingYaw ?? travelYaw) : travelYaw + (Math.random() - 0.5) * 0.5;
     // Bei viel Tempo nach vorne: ein ganzer Überschlag
     this._crashTumble = fall === 'front' && sp > 11 ? Math.PI * 2 : 0;
     this._crashRoll = 0;
     this._crashRollVel = (fall === 'side' ? 1 : 0.4) * Math.min(1, sp / 10) * 9 * (Math.random() < 0.5 ? -1 : 1);
     this._crashRestRoll = fall === 'back' ? 0 : fall === 'front' ? Math.PI : this._crashSideSign * Math.PI / 2;
     this._startTumble(fall, sp, flipDir, info);
-    if (!this.rig.isBoard) this._ejectSkis(sp, reason);
+    if (LINE.skate && this.rig.isBoard) this._ejectBoard();
+    else if (!this.rig.isBoard) this._ejectSkis(sp, reason);
     this.events.push({ type: 'crash', reason, ...info });
   }
 
@@ -4638,9 +4662,55 @@ export class Player {
       cb.vh = 0.4 + 0.8 * k;
     }
     // Drehung aus der Luft (Spin) läuft weiter, dazu etwas Zufall
-    cb.w.y += (this.spinVel || 0) * 0.6 + rnd(1.2 * k);
-    cb.w.addScaledVector(fwd, rnd(1.2 * k)).addScaledVector(right, rnd(0.6 * k));
+    cb.w.y += (this.spinVel || 0) * 0.6;
+    if (!LINE.skate) {
+      cb.w.y += rnd(1.2 * k);
+      cb.w.addScaledVector(fwd, rnd(1.2 * k)).addScaledVector(right, rnd(0.6 * k));
+    }
     cb.vh = Math.min(3.4, cb.vh);
+  }
+
+  _ejectBoard() {
+    const { board, root } = this.rig;
+    const yaw = this._crashYaw;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const side = this._crashSideSign;
+    root.position.copy(this.pos);
+    root.attach(board);
+    const pos = board.getWorldPosition(new THREE.Vector3());
+    const vel = this.vel.clone().multiplyScalar(0.92).addScaledVector(right, side * 1.35);
+    vel.y = 1.3 + Math.min(1.5, this.speed * 0.14);
+    const ang = fwd.multiplyScalar(side * 4.5).addScaledVector(right, -2.1);
+    ang.y = this.spinVel * 0.5 + side * 1.7;
+    this._looseBoard = { pos, vel, ang };
+  }
+
+  _updateLooseBoard(dt) {
+    const loose = this._looseBoard;
+    if (!loose) return;
+    const { board } = this.rig;
+    const { pos, vel, ang } = loose;
+    vel.y -= TUNING.gravity * dt;
+    pos.addScaledVector(vel, dt);
+    const w = ang.length();
+    if (w > 0.001) board.quaternion.premultiply(this._q.setFromAxisAngle(this._tmp.copy(ang).divideScalar(w), w * dt));
+    const ground = this.groundAt(pos.x, pos.z, pos.y, this._n);
+    const pitch = Math.abs(this._tmp.set(0, 0, 1).applyQuaternion(board.quaternion).dot(this._n));
+    const roll = Math.abs(this._tmp.set(1, 0, 0).applyQuaternion(board.quaternion).dot(this._n));
+    const surface = ground + 0.39 * pitch + 0.10 * roll;
+    if (pos.y > surface) return;
+    pos.y = surface;
+    vel.y = Math.max(0, -vel.y * 0.26 - 0.62);
+    const speed = Math.hypot(vel.x, vel.z);
+    const keep = speed > 0 ? Math.max(0, 1 - 3.2 * dt / speed) : 0;
+    vel.x *= keep;
+    vel.z *= keep;
+    ang.multiplyScalar(Math.exp(-5 * dt));
+    const fwd = this._tmp.set(0, 0, 1).applyQuaternion(board.quaternion);
+    const yaw = Math.atan2(fwd.x, fwd.z);
+    const flat = this._q.setFromUnitVectors(UP, this._n).multiply(this._q2.setFromAxisAngle(UP, yaw));
+    board.quaternion.slerp(flat, 1 - Math.exp(-9 * dt));
   }
 
   /** Bindung geht auf: Ski fliegen weg und rutschen alleine weiter */
@@ -4738,6 +4808,7 @@ export class Player {
     }
     this._keepInBounds(dt);
     this._updateFreeSkis(dt);
+    this._updateLooseBoard(dt);
     // Rollen um die Körperachse, abhängig vom Rutschtempo
     const slide = Math.hypot(this.vel.x, this.vel.z);
     this._crashRollVel *= Math.exp(-(slide > 3 ? 0.8 : 3.5) * dt);
@@ -4845,6 +4916,7 @@ export class Player {
       this.railHopV = this.railHopY ? Math.min(0, this.vel.y - r.dir.y * along) : 0;
       this._railSnapY = LINE.skate ? 0 : Math.min(0, dy);
       this._skateRailBalance = 0;
+      this._railExitPop = null;
       this.railS = s;   // genau dort, wo man ist (auch knapp vor dem Anfang) – kein Vorschieben
       this.railSpeed = along;
       this.railTime = 0;
@@ -5071,30 +5143,42 @@ export class Player {
   _updateSkateRail(dt, c) {
     const T = TUNING;
     const rail = this.rail;
+    const released = !c.jump && (this.jumpHeld || c.jumpTap);
+    const hopping = this.railHopY > 0;
     const slide = Math.abs(Math.sin(this.railOrient)) > 0.7;
-    if (slide) this.railInfo.board += dt;
-    else this.railInfo.fifty += dt;
+    if (!hopping) {
+      if (slide) this.railInfo.board += dt;
+      else this.railInfo.fifty += dt;
+    }
     this.railTime += dt;
-    const friction = rail.feature?.friction ?? (rail.kind === 'box' ? T.skateLedgeFriction : T.skateRailFriction);
-    this.railSpeed = Math.max(0, this.railSpeed + (-T.gravity * rail.dir.y - friction * (slide ? 1.3 : 1)) * dt);
+    if (!hopping) {
+      const friction = rail.feature?.friction ?? (rail.kind === 'box' ? T.skateLedgeFriction : T.skateRailFriction);
+      this.railSpeed = Math.max(0, this.railSpeed + (-T.gravity * rail.dir.y - friction * (slide ? 1.3 : 1)) * dt);
+    }
     this.railS += this.railSpeed * dt;
     this._railSnap = approach(this._railSnap, 0, dt * 1.2);
-    this._skateRailBalance = damp(this._skateRailBalance, c.steer, 5, dt);
+    this._skateRailBalance = damp(this._skateRailBalance, hopping || c.jump || released ? 0 : c.steer, 5, dt);
     this.lean = damp(this.lean, -this._skateRailBalance * 0.18, 10, dt);
+    if (hopping && !this._updateSkateRailHop(dt, c)) return;
     this._placeOnRail(rail);
 
+    const canPop = !rail.next && rail.len - this.railS <= Math.max(0.18, this.railSpeed * 0.15);
     if (c.jump) {
       this.charge = Math.min(1, this.charge + dt / T.chargeTime);
-      this._wind = damp(this._wind || 0, c.steer, 7, dt);
+      if (canPop) this._wind = damp(this._wind || 0, c.steer, 7, dt);
     }
-    const released = !c.jump && (this.jumpHeld || c.jumpTap);
-    if (released && this.railTime > 0.035) {
-      const steer = c.steer;
-      this._leaveRail(1.75 + this.charge * 0.9, true);
-      this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), steer * 1.25);
-      return;
+    if (released && !hopping) {
+      if (canPop) this._railExitPop = { charge: this.charge, steer: c.steer };
+      else if (this.railS < rail.len) {
+        this.railHopY = 0.001;
+        this.railHopV = 2.15 + this.charge * 0.95;
+        this._railHopTurned = false;
+        this._popExt = 0.4 + this.charge * 0.6;
+        this.events.push({ type: 'railHop', kind: rail.kind, charge: this.charge });
+      }
+      this.charge = 0;
     }
-    if (Math.abs(this._skateRailBalance) > 0.68 || this.railSpeed < 0.45) {
+    if (!this.railHopY && (Math.abs(this._skateRailBalance) > 0.68 || this.railSpeed < 0.45)) {
       const side = Math.sign(this._skateRailBalance || this.railOff || 1);
       this._leaveRail(0, false);
       this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), side * 1.25);
@@ -5102,7 +5186,11 @@ export class Player {
     }
     if (this.railS < rail.len) return;
     if (!rail.next) {
-      this._leaveRail(0, true);
+      const pop = this._railExitPop ?? (c.jump ? { charge: this.charge, steer: c.steer } : null);
+      if (pop && !this.railHopY) {
+        this._leaveRail(1.75 + pop.charge * 0.9, true);
+        this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), pop.steer * 1.25);
+      } else this._leaveRail(0, true);
       return;
     }
     this.railS -= rail.len;
@@ -5112,6 +5200,41 @@ export class Player {
     this.visYaw += wrapAngle(this.heading - heading);
     this.heading = heading;
     this._placeOnRail(this.rail);
+  }
+
+  _updateSkateRailHop(dt, c) {
+    const g = TUNING.gravity;
+    this.railHopV -= g * dt;
+    this.railHopY += this.railHopV * dt;
+    const left = (this.railHopV + Math.sqrt(this.railHopV ** 2 + 2 * g * Math.max(0, this.railHopY))) / g;
+    if (!this._railHopTurned && Math.abs(c.steer) > 0.35 && left > 0.23) {
+      this._railTurnDir = -Math.sign(c.steer);
+      this.railTarget += this._railTurnDir * Math.PI / 2;
+      this._railHopTurned = true;
+      this.railInfo.turned++;
+      this.events.push({ type: 'railSwap', kind: this.rail.kind });
+    }
+    this.railOrient = approach(this.railOrient, this.railTarget, 8 * dt);
+    const grabMode = c.grabMode ?? c.slide;
+    const queued = SKATE_FLIPS[this._queuedFlip?.slot];
+    if (queued && !this.flipTrick && queued.T > left) this._queuedFlip = null;
+    this._updateSkateFlip(dt, grabMode, null, this.railInfo.grabs, null);
+    this.grab = grabMode && !this.flipTrick && left > 0.065 && c.grab ? 'grab-' + c.grab : null;
+    if (this.grab) this.railInfo.grabs[this.grab] = (this.railInfo.grabs[this.grab] || 0) + dt;
+    if (this.railHopY > 0) return true;
+    this.railHopY = 0;
+    this.grab = null;
+    if (this.flipTrick) {
+      this._placeOnRail(this.rail);
+      this._crash('flip', { impact: Math.max(0, -this.railHopV) });
+      return false;
+    }
+    this.railHopV = 0;
+    this.landSquash = 0.35;
+    const pose = this._poseVel || (this._poseVel = {});
+    pose.crouch = (pose.crouch || 0) + 2.5;
+    this.events.push({ type: 'railHopLand', kind: this.rail.kind });
+    return true;
   }
 
   _placeOnRail(rail) {
@@ -5149,6 +5272,8 @@ export class Player {
     this.visYaw += wrapAngle(this.railOrient - orient);
     this.visPitch += this.railPress * 0.24;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
+    const wasHopping = this.railHopY > 0;
+    const boardFlip = wasHopping ? this.flipTrick : null;
     this.vel.y += hop + (this.railHopV || 0);   // mitten im Rail-Sprung: Schwung mitnehmen
     this.railHopY = 0;
     this.railHopV = 0;
@@ -5169,7 +5294,8 @@ export class Player {
     this._railCooldown = Math.max(0.5, rest / Math.max(0.5, this.railSpeed) + 0.2);
     this._lastRail = r;
     this._lastChain = chain;
-    this._takeoff(!LINE.skate || hop > 0);
+    this._takeoff(!LINE.skate || hop > 0 || wasHopping);
+    this.flipTrick = boardFlip;
     // Die Rail-Stellung bleibt bis zur eigenen Lenkeingabe erhalten.
     this.spin = orient;
     this._spinStart = orient;
@@ -5248,16 +5374,17 @@ export class Player {
   }
 
   _keepInBounds(dt = 1 / 120) {
+    const incomingYaw = LINE.skate && this.speed > 0.1 ? Math.atan2(-this.vel.x, -this.vel.z) : this.heading;
     // Features sind fest
     const bump = this._featureWalls(dt);
     if (bump > TUNING.wallCrash) {
-      this._crash('aufprall', { impact: bump });
+      this._crash('aufprall', { impact: bump }, incomingYaw);
       return;
     }
     // Gebäude sind fest: abprallen, bei viel Tempo Sturz
     const hit = this.park.collide ? this.park.collide(this.pos, this.vel) : 0;
     if (hit > TUNING.wallCrash && (this.state === 'ground' || this.state === 'air')) {
-      this._crash('aufprall', { impact: hit });
+      this._crash('aufprall', { impact: hit }, incomingYaw);
       return;
     }
     // Neben der Piste: Tiefschnee bremst sanft (pro Sekunde, nicht pro Schritt),
@@ -5315,9 +5442,10 @@ export class Player {
     if (SKATE && !rig.boardHeld) {
       const side = rig.goofy ? 1 : -1;
       rig.body.rotation.y = side * Math.PI / 2 * (1 - rig.skatePushBlend * (this.switch ? -1 : 1));
+      rig.body.position.x = side * 0.13 * rig.skatePushBlend;
     }
     // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
-    if (this.flipTrick && this.state === 'air') {
+    if (this.flipTrick && (this.state === 'air' || (this.state === 'rail' && this.railHopY > 0))) {
       const fs = rig.flipState || (rig.flipState = {});
       fs.p = this.flipTrick.t / this.flipTrick.T;
       fs.roll = this.flipTrick.roll;
@@ -5327,6 +5455,7 @@ export class Player {
     } else rig.flipState = null;
 
     if (this.state === 'crash') {
+      if (this._looseBoard) rig.root.worldToLocal(rig.board.position.copy(this._looseBoard.pos));
       this._updateCrashVisual(dt);
       return;
     }
@@ -6073,7 +6202,7 @@ export class Player {
       const settled = settleBoard(rig, gap, rig.boardGround && this.state === 'ground', dt);
       if (settled) syncRig(rig);
       if (rig.skatePush) {
-        skatePushFeet(rig, this.poling ? this.poleT : 1, ANKLE_H, this.switch, footBrake);
+        skatePushFeet(rig, this.poleT, ANKLE_H, this.switch, footBrake);
         syncRig(rig);
       }
       // Skateboard: Räder drehen mit dem Tempo (am Boden), in der Luft laufen sie aus

@@ -2198,6 +2198,7 @@ function buildBox(f, mats) {
     box.castShadow = true;
     box.receiveShadow = true;
     box.userData.feature = f;
+    if (LINE.skate) box.userData.skateBoxSurface = { start: d0, end: d0 + len, x: f.x, width: f.width };
     group.add(box);
     colliders.push(box);
     // Stahlkanten links und rechts am Deck
