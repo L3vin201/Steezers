@@ -143,8 +143,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Menü-Fahrer** (`js/avatar.js`, Wunsch des Besitzers: aufrecht, nicht eingeknickt): Kürzung `torsoK`/`armK`
   bleibt, Kamera und Stand wie gehabt; nur Beine gestreckt (`STAND_CROUCH` −0.13 hebt die Skischuh-Grundbeugung auf),
   Oberkörper gerade, Stock-Arm gestreckt (`lsz` −0.34, `lel` 0.15), Stöcke ~10° zur Seite (`POLE_TILT` 0.17).
-- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemaltes Skigebiet mit
-  Lifthütte und Nachmittagslicht; `BG_MODE` in `js/menubg.js`:
+- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (Beton-Skatepark im
+  Abendlicht; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 
@@ -331,8 +331,10 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 STEEZERS wird ein **Skateboard-Spiel mit dem gleichen Aufbau** (Menü, Map-Auswahl, Parks,
 Locker, Shop, Crew, Lodge, Punkte, Replays …), direkt auf `dev`. Der Besitzer macht einen
 neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
-- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, regular/goofy,
-  Anschieben = `boardPushPose`). `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
+- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, Regular/Goofy).
+  Beim Anschieben (`boardPushPose` und `skatePushFeet`) schaut der Skater nach vorne,
+  ein Fuss bleibt auf dem Deck, der andere drückt seitlich am Boden nach hinten.
+  `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
   4 Räder (drehen mit dem Tempo, `player.js`). Ursprung = Boden unter den Rädern, Deck-Oberseite
   `DECK_TOP` (~0.106 m); `settleBoard` hebt den Fahrer darauf (Grenze 0.22 m).
 - **Map:** `js/maps/skatepark.js` – «Concrete Plaza» (einzige Map, `skate: true`, Stimmung
@@ -343,12 +345,17 @@ neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
 - **`LINE.skate`:** keine Schneeberge, kein Sessellift (ausgeblendet), kein Grat hinter dem
   Start, kein Schneespray/Skispuren (`effects.js`).
 - **Physik Beton:** `rollFriction` 0.016, Anschieben `skatePush` 6.4 bis `skatePushMax` 9.5 m/s.
-- **Flip-Tricks** (Grab-Tasten, Antippen in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
+- **Flip-Tricks** (Trick-Tasten, Antippen um den Absprung oder in der Luft): Mute = Kickflip, Japan = Heelflip, Truck Driver =
   Pop Shove-it, Blunt = 360 Flip, Iron Cross = Varial Flip (`SKATE_FLIPS` in `snowboard.js`: Dauer,
   Längs-/Hochachse). Brett dreht um die Deck-Mitte und sinkt kurz unter die Füsse (`applyBoardFlip`),
   Beine ziehen an. Landen vor 80 % des Flips = Sturz. Punkte über `airGrabs` (Namen `BOARD_GRAB_NAMES`),
   `airMinTime` 0.25 s (Ollie auf flachem Beton zählt). Grinds: 50-50/Boardslide/Lipslide,
   Press → Nosegrind/5-0, Box heisst Ledge. Steuerungshilfe/Tasten in `input.js` auf Skate umgeschrieben.
+- **Deck-Grabs:** Shift bzw. LB in der Luft plus dieselben Trick-Tasten. Auf Touch schaltet
+  «Grab» die Tasten um. Greifpunkt und Pose folgen dem Skateboard. W/S bleiben für Push,
+  Bremsen, Manuals und Presses am Boden bzw. auf dem Obstacle.
+- **Manuals:** Shift + W für Nose Manual, Shift + S für Manual auf der Hinterachse.
+  A/D löst pro Tastendruck einen 180°-Pivot über die belastete Achse aus.
 - Test-Fahrer-Szenen `skatepush`, `skateollie`, `skateflip` (FLIP=mute|japan|safety|tail|cross), `skaterail`.
 - **3D-Modelle des Besitzers (Nov 2026):** Skater `assets/models/rider_skater.glb` (Meshy, Mixamo-Skelett,
   1.70 m; `bleed_texture.py` → `repack_color.py` → `quantize.py` → `tools/meshy/build_mask_skater.py`):

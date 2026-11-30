@@ -1399,16 +1399,6 @@
 #ui .rs__park { font-family: var(--m-head) !important; font-style: normal !important; }
 #ui .rs__tricks { border-radius: var(--radius-panel) !important; }
 #ui .result__xp-fill { background: var(--acc) !important; }
-/* --------------------------------------------------------------------------
-   Ladebildschirm: Logo bleibt (Wunsch des Besitzers), Schrift und Balken neu
-   -------------------------------------------------------------------------- */
-html body .loader .loader__title { font: 400 clamp(calc(42 * var(--u)), 6.3vw, calc(96 * var(--u)))/1.08 var(--m-head) !important; font-style: normal !important; text-transform: uppercase !important; letter-spacing: .01em !important; transform: none !important; }
-html body .loader .loader__sub { font: 800 calc(12 * var(--u))/1 'Inter', sans-serif !important; letter-spacing: .16em !important; text-transform: uppercase !important; color: var(--ui-mute) !important; }
-html body .loader .loader__bar { height: calc(4 * var(--u)) !important; border-radius: var(--radius-small) !important; background: rgba(255, 255, 255, .14) !important; }
-html body .loader .loader__fill { border-radius: var(--radius-small) !important; background: var(--acc) !important; }
-html body .loader .loader__tip, html body .loader .loader__tip * { font: 500 calc(13 * var(--u))/1.5 'Inter', sans-serif !important; color: #c9ced8 !important; text-transform: none !important; letter-spacing: 0 !important; transform: none !important; }
-html body .loader .loader__tip b { padding: 2px calc(6 * var(--u)); margin-right: calc(6 * var(--u)); background: var(--acc) !important; color: var(--acc-ink) !important; font-weight: 800 !important; font-size: calc(11 * var(--u)) !important; text-transform: uppercase !important; letter-spacing: .06em !important; }
-
 /* Konto-Popup: Hauptknopf in Schneeweiss */
 #ui .acc__submit, #ui .screen--account button[type="submit"] { background: var(--acc) !important; color: var(--acc-ink) !important; border: 0 !important; border-radius: var(--radius-control) !important; box-shadow: none !important; }
 #ui .screen--account button[type="submit"] * { color: var(--acc-ink) !important; }

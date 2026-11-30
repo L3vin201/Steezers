@@ -179,10 +179,20 @@ export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
   // Deck-Oberseite in der Mitte (dort stehen die Füsse)
   const pos = geo.attributes.position;
   let top = 0;
-  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getZ(i)) < 0.06) top = Math.max(top, pos.getY(i));
+  const wheelMin = [Infinity, Infinity];
+  const wheelMax = [-Infinity, -Infinity];
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i), y = pos.getY(i);
+    if (Math.abs(z) < 0.06) top = Math.max(top, y);
+    if (Math.abs(z) < 0.1 || y > 0.014) continue;
+    const half = z < 0 ? 0 : 1;
+    wheelMin[half] = Math.min(wheelMin[half], z);
+    wheelMax[half] = Math.max(wheelMax[half], z);
+  }
+  const axleZ = wheelMin.map((min, i) => Number.isFinite(min) ? (min + wheelMax[i]) / 2 : (i ? TRUCK_Z : -TRUCK_Z));
   const mat = mesh.material;
   if (mat) { mat.roughness = 0.75; mat.metalness = 0; }
-  skateModel = { geo, mat, deckTop: top };
+  skateModel = { geo, mat, deckTop: top, axleZ };
 }
 
 function buildSkateboard() {
@@ -212,6 +222,7 @@ function buildSkateboard() {
     m.receiveShadow = true;
     g.add(m);
     g.userData.deckTop = skateModel.deckTop;
+    g.userData.axleZ = skateModel.axleZ;
     g.userData.binds = new THREE.Group();
     return g;
   }
@@ -256,6 +267,10 @@ function buildSkateboard() {
   g.userData.deckTop = DECK_TOP;
   g.userData.binds = new THREE.Group();   // keine Bindungen
   return g;
+}
+
+export function skateContactZ(board, end) {
+  return board?.userData.axleZ?.[end > 0 ? 0 : 1] ?? -end * TRUCK_Z;
 }
 
 export function buildBoard(M) {
@@ -325,6 +340,17 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   rig.legs.R.ankle.getWorldPosition(_bB);
   rig.pivot.worldToLocal(_bA);
   rig.pivot.worldToLocal(_bB);
+  // Der Skater dreht sich zum Anschieben über dem Deck. Das Deck folgt der
+  // Fahrtrichtung, unabhängig davon, wo seine beiden Füsse gerade stehen.
+  if (rig.skatePush) {
+    const y = rig.pushBoardY === null
+      ? Math.min(_bA.y, _bB.y) - ANKLE_H - (b.userData.deckTop ?? DECK_TOP)
+      : rig.body.position.y + rig.pushBoardY;
+    b.position.set((rig.goofy ? -1 : 1) * 0.0725 * (1 - rig.skatePushBlend), y, 0);
+    b.quaternion.identity();
+    b.updateMatrixWorld(true);
+    return;
+  }
   _bD.subVectors(_bB, _bA);
   _bD.y = 0;   // in Längsrichtung immer flach (sonst hebt sich Nose/Tail)
   if (_bD.lengthSq() < 1e-6) return;
@@ -384,8 +410,9 @@ export function boardPose(rig, p) {
 /** Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung */
 export function boardUpperBody(rig) {
   const s = rig.goofy ? -1 : 1;
-  rig.torso.rotation.y += s * 0.32;
-  rig.head.rotation.y = s * 0.95;
+  const riding = 1 - (rig.skatePushBlend || 0);
+  rig.torso.rotation.y += s * 0.32 * riding;
+  rig.head.rotation.y = s * 0.95 * riding;
 }
 
 // --------------------------------------------------------------------------
@@ -393,10 +420,13 @@ export function boardUpperBody(rig) {
 // --------------------------------------------------------------------------
 
 /** Grab-Namen: gleiche Taste, gleiche Punkte, Snowboard-Name */
-// Skate-Spiel: die fünf Grab-Tasten sind Flip-Tricks (Antippen in der Luft)
+const BOARD_GRIP_NAMES = { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
 export const BOARD_GRAB_NAMES = SKATE
-  ? { mute: 'Kickflip', japan: 'Heelflip', safety: 'Pop Shove-it', tail: '360 Flip', cross: 'Varial Flip' }
-  : { mute: 'Indy', safety: 'Melon', japan: 'Method', tail: 'Tail', cross: 'Stalefish' };
+  ? {
+      mute: 'Kickflip', japan: 'Heelflip', safety: 'Pop Shove-it', tail: '360 Flip', cross: 'Varial Flip',
+      ...Object.fromEntries(Object.entries(BOARD_GRIP_NAMES).map(([slot, name]) => ['grab-' + slot, name])),
+    }
+  : BOARD_GRIP_NAMES;
 // Flip-Tricks: Dauer (s), Drehung um die Längsachse (Umdrehungen, + = Kickflip-Richtung)
 // und um die Hochachse (halbe Drehungen = Shove-it)
 export const SKATE_FLIPS = {
@@ -463,34 +493,49 @@ const BOARD_GRABS = {
   cross: { front: false, at: { x: -1, z: 0.3 }, body: { crouch: 0.45, lean: 0.3, twist: 0.22 }, legs: LEGS_UP,
     free: [{ sx: 0.4, sz: -1.2, el: 0.3 }, { sx: 0.9, sz: -1.0, el: 0.45 }, { sx: 0.0, sz: -1.3, el: 0.25 }] },
 };
+const boardGrabsByStance = { regular: new Map(), goofy: new Map() };
 
 /**
  * Grab-Definition fürs Board im Format der Ski-Grabs (player.js), damit Pose
  * und Hand-IK gleich laufen: hand/ski = Arm und Bein auf der Greifseite.
  */
 export function boardGrabDef(grab, goofy) {
-  const B = BOARD_GRABS[grab];
+  const slot = grab.replace(/^grab-/, '');
+  const cache = goofy ? boardGrabsByStance.goofy : boardGrabsByStance.regular;
+  if (cache.has(slot)) return cache.get(slot);
+  const B = BOARD_GRABS[slot];
   if (!B) return null;
   const frontSide = goofy ? 'R' : 'L';
   const backSide = goofy ? 'L' : 'R';
   const hand = B.front ? frontSide : backSide;
-  const leg = { hip: B.legs.hip, knee: B.legs.knee, abd: B.legs.abd, rot: B.legs.rot };
+  const frontHeelGrab = SKATE && B.front && B.at.x < 0;
+  const leg = SKATE
+    ? { hip: frontHeelGrab ? 134 : 112, knee: 150, abd: B.legs.abd, rot: B.legs.rot }
+    : { hip: B.legs.hip, knee: B.legs.knee, abd: B.legs.abd, rot: B.legs.rot };
   const free = B.free.map((f) => (hand === 'R'
     ? { lsx: f.sx, lsz: -Math.abs(f.sz), lel: f.el }
     : { rsx: f.sx, rsz: Math.abs(f.sz), rel: f.el }));
-  return {
+  const definition = {
     board: B.at, hand, ski: hand, grip: { x: 0, z: 0 }, compact: 0.2,
-    body: { ...B.body, twist: (B.body.twist || 0) * (goofy ? -1 : 1) },
+    body: { ...B.body,
+      lean: SKATE ? B.body.lean + 0.24 : B.body.lean,
+      roll: frontHeelGrab ? (goofy ? -0.24 : 0.24) : B.body.roll,
+      twist: (B.body.twist || 0) * (goofy ? -1 : 1),
+    },
     L: leg, R: leg,
     tweak: { L: {}, R: {}, body: {} },
     free,
   };
+  cache.set(slot, definition);
+  return definition;
 }
 
 /** Greifpunkt auf dem Board in Weltkoordinaten (für die Hand-IK) */
 export function boardGripPoint(rig, at, out) {
   const toe = rig.goofy ? -1 : 1;   // Zehenkante: Regular +x im Board, Goofy −x
-  return out.set(at.x * toe * 0.125, 0.035, at.z).applyMatrix4(rig.board.matrixWorld);
+  const top = rig.board.userData.deckTop ?? 0.035;
+  return out.set(at.x * toe * (SKATE ? 0.10 : 0.125), top, at.z * (SKATE ? 0.55 : 1))
+    .applyMatrix4(rig.board.matrixWorld);
 }
 
 /** Fahrhaltung: Arme locker seitlich statt vorgestreckt wie mit Stöcken */
@@ -505,7 +550,19 @@ export function boardArms(p, w = 1) {
 // drückt nach vorne, Arme schwingen mit – statt dem Stockschub der Skifahrer.
 // t = 0..1 (gleicher Takt wie der Stockschub, gleicher Schub in der Physik)
 // --------------------------------------------------------------------------
-export function boardPushPose(t, target) {
+export function boardPushPose(t, target, pushSide) {
+  if (pushSide) {
+    const drive = THREE.MathUtils.smoothstep(t, 0.18, 0.42) * (1 - THREE.MathUtils.smoothstep(t, 0.69, 0.98));
+    const side = pushSide === 'L' ? -1 : 1;
+    target.crouch = 0.26 + drive * 0.30;
+    target.lean = 0.16 + drive * 0.12;
+    target.twist = -side * drive * 0.22;
+    target.lsx = 0.16 - side * drive * 0.28;
+    target.rsx = 0.16 + side * drive * 0.28;
+    target.lsz = -0.28; target.rsz = 0.28;
+    target.lel = 0.32; target.rel = 0.32;
+    return;
+  }
   const s = Math.sin(t * Math.PI * 2);
   const c = Math.cos(t * Math.PI * 2);
   target.crouch = 0.42 + s * 0.14;
@@ -515,6 +572,49 @@ export function boardPushPose(t, target) {
   target.lsx = 0.12 + c * 0.1; target.lsz = -0.5; target.lel = 0.36;
   target.rsx = 0.12 - c * 0.1; target.rsz = 0.5; target.rel = 0.36;
   target.poleOff = 0;
+}
+
+const pushGoal = new THREE.Vector3();
+const pushRest = new THREE.Vector3();
+const pushReach = new THREE.Vector3();
+const pushKnee = new THREE.Quaternion();
+const pushAdjust = new THREE.Quaternion();
+const pushHinge = new THREE.Vector3(1, 0, 0);
+
+function placePushFoot(leg, board, x, y, z, weight) {
+  leg.ankle.getWorldPosition(pushRest);
+  pushGoal.set(x, y, z).applyMatrix4(board.matrixWorld).lerp(pushRest, 1 - weight);
+  leg.hip.parent.worldToLocal(pushGoal).sub(leg.hip.position);
+  const thigh = -leg.knee.position.y;
+  const shin = -leg.ankle.position.y;
+  const distance = THREE.MathUtils.clamp(pushGoal.length(), 0.2, thigh + shin - 0.006);
+  const angle = Math.acos(THREE.MathUtils.clamp((distance ** 2 - thigh ** 2 - shin ** 2) / (2 * thigh * shin), -1, 1));
+  leg.knee.rotation.x = -angle;
+  pushKnee.setFromAxisAngle(pushHinge, -angle);
+  pushReach.copy(leg.ankle.position).applyQuaternion(pushKnee).add(leg.knee.position)
+    .applyQuaternion(leg.hip.quaternion).normalize();
+  pushAdjust.setFromUnitVectors(pushReach, pushGoal.normalize());
+  leg.hip.quaternion.premultiply(pushAdjust);
+  pushAdjust.copy(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
+  leg.ankle.quaternion.slerp(pushAdjust, weight);
+}
+
+/** Standfuss bleibt auf dem Deck, der andere läuft seitlich vorn nach hinten. */
+export function skatePushFeet(rig, t, ankleHeight, isSwitch) {
+  const side = rig.skatePush === 'L' ? -1 : 1;
+  const direction = isSwitch ? -1 : 1;
+  const board = rig.board;
+  rig.pushBoardY = board.position.y - rig.body.position.y;
+  const deckTop = board.userData.deckTop ?? DECK_TOP;
+  const blend = rig.skatePushBlend;
+  const step = THREE.MathUtils.smoothstep(t, 0.04, 0.30) * (1 - THREE.MathUtils.smoothstep(t, 0.73, 0.99));
+  const swipe = THREE.MathUtils.smoothstep(t, 0.26, 0.73);
+  const reach = THREE.MathUtils.lerp(-0.07, 0.39, swipe);
+  const lift = Math.sin(Math.PI * THREE.MathUtils.smoothstep(t, 0.71, 1)) * 0.14;
+  placePushFoot(rig.legs[side > 0 ? 'L' : 'R'], board, 0, deckTop + ankleHeight, direction * -0.15, blend);
+  placePushFoot(rig.legs[rig.skatePush], board, side * 0.22 * step,
+    ankleHeight + (1 - step) * deckTop + step * lift,
+    direction * THREE.MathUtils.lerp(0.15, reach, step), blend);
 }
 
 /** Kopf in Fahrtrichtung: normal zur Nose, switch zum Tail (Kopfdrehung in rad) */

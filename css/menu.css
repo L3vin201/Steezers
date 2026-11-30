@@ -2349,131 +2349,90 @@ button {
    -------------------------------------------------------------------------- */
 
 .loader {
+  --load-edge: clamp(18px, 3vw, 54px);
   position: fixed;
   inset: 0;
   z-index: 80;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: var(--gutter);
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--mood-ink) 0%, var(--mood-b) 38%, var(--mood-a) 78%, var(--mood-c) 100%);
-  color: var(--snow);
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  grid-template-areas: 'content art';
+  gap: var(--load-edge);
+  padding: var(--load-edge);
+  color: #fff;
+  background: #111;
+  font-family: 'Inter', system-ui, sans-serif;
+  overflow: auto;
 }
 
 .loader[hidden] { display: none; }
 
-/* Key Art liegt hinter Text und Balken */
-.loader__art { position: absolute; inset: 0; z-index: 0; }
-.loader__scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ls-sun { fill: var(--mood-c); opacity: .7; }
-.ls-far { fill: var(--mood-ink); opacity: .45; }
-.ls-slope { fill: var(--snow); }
-
-#loader-rider {
-  position: absolute;
-  right: 6%;
-  bottom: 16%;
-  width: min(46vw, 720px);
-  height: min(70vh, 680px);
+.loader__art {
+  grid-area: art;
+  min-height: 0;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: repeating-linear-gradient(144deg, transparent 0 48px, #ffffff0d 49px 50px, transparent 51px 80px),
+    linear-gradient(144deg, #333, #181818 72%);
 }
 
-.loader > :not(.loader__art) { position: relative; z-index: 1; }
+.loader[data-art] .loader__art {
+  background: var(--load-image) center / cover no-repeat, #282828;
+}
+.loader[data-art="air"] { --load-image: url('../assets/bg/default/plaza-air.webp'); }
+.loader[data-art="street"] { --load-image: url('../assets/bg/default/plaza-street.webp'); }
 
-.loader__top {
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 7px;
-  border-bottom: 1.5px solid rgba(242, 239, 232, .6);
-  font-size: 10px;
+.loader__content {
+  grid-area: content;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
 }
 
-.loader__main {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-bottom: auto;
-  padding-top: 6vh;
-}
-
-.loader__kicker {
-  padding: 3px 9px;
-  border-radius: var(--radius-small);
-  background: var(--snow);
-  color: var(--mood-ink);
-  font-size: 10px;
-  font-weight: 600;
-}
-
+.loader__mark { display: block; width: 48px; height: auto; }
+.loader__main { align-self: center; padding: 20px 0; }
+.loader__sub { margin: 0 0 8px; color: #bdbdbd; font-size: 13px; }
 .loader__title {
-  margin: 6px 0 0;
-  font-family: var(--f-display);
-  font-weight: 400;
-  font-size: min(11vw, 20vh);
-  line-height: .9;
+  margin: 0;
+  font: 400 clamp(34px, min(6.8vw, 13vh), 100px)/1.02 'Permanent Marker', system-ui, sans-serif;
   text-transform: uppercase;
-  transform: none; font-style: italic;
-  transform-origin: left bottom;
-  text-shadow: 0 3px 14px rgba(8, 14, 30, .3);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.loader__sub {
-  margin: 12px 0 0;
-  font-size: 11px;
-  opacity: .8;
-}
-
-.loader__brand { font-weight: 700; letter-spacing: .2em; }
-
-.loader__foot { color: var(--ink); }
-
-.loader__row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 10px;
-}
-
-/* Fortschritt als Strichcode-Balken */
-.loader__bar {
-  position: relative;
-  height: 12px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-small);
-  background: var(--snow);
-  overflow: hidden;
-}
-
+.loader__status { margin: 0 0 10px; font-size: 13px; }
+.loader__bar { height: 4px; position: relative; border-radius: 2px; background: #ffffff26; overflow: hidden; }
 .loader__fill {
   position: absolute;
   inset: 0;
-  background: var(--signal);
-  transform: scaleX(0);
+  border-radius: inherit;
+  background: #fff;
   transform-origin: left center;
+  animation: parkLoad 7s cubic-bezier(.2, .55, .35, 1) forwards;
+}
+@keyframes parkLoad { from { transform: scaleX(0); } to { transform: scaleX(.94); } }
+
+.loader__tip { display: flex; align-items: baseline; gap: 10px; min-height: 3em; margin: 14px 0 0; color: #bdbdbd; font-size: 13px; line-height: 1.5; }
+.loader__tip b { color: #fff; font-weight: 700; }
+
+@media (orientation: portrait) {
+  .loader {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(125px, 1.1fr) minmax(min-content, 1fr);
+    grid-template-areas: 'art' 'content';
+  }
+  .loader__title { font-size: clamp(30px, 9vw, 72px); }
+  .loader__mark { width: 34px; }
 }
 
-.loader__bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--ink) 7px 9px, transparent 9px 13px, var(--ink) 13px 14px);
-  opacity: .55;
+@media (max-height: 470px) and (orientation: landscape) {
+  .loader { --load-edge: 14px; }
+  .loader__mark { width: 32px; }
+  .loader__main { padding: 10px 0; }
+  .loader__tip { min-height: 0; margin-top: 8px; }
 }
 
-.loader__tip {
-  margin: 12px 0 0;
-  font-size: 10px;
-  text-transform: none;
-  letter-spacing: .03em;
-}
-
-.loader__tip b {
-  margin-right: 8px;
-  padding: 1px 6px;
-  background: var(--ink);
-  color: var(--snow);
-  text-transform: uppercase;
-  letter-spacing: .1em;
+@media (prefers-reduced-motion: reduce) {
+  .loader__fill { animation: none; transform: scaleX(.25); }
 }
 
 /* --------------------------------------------------------------------------
@@ -2812,17 +2771,6 @@ button {
   .map__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .map__actions { flex-wrap: wrap; }
 
-  /* Ladebildschirm: Fahrer unter dem Titel, nicht über der Liste */
-  #loader-rider {
-    left: 0;
-    right: 0;
-    bottom: 12%;
-    width: 100%;
-    height: 44vh;
-  }
-  .loader__main { padding-top: 2vh; }
-  .loader__title { font-size: 17vw; }
-
   /* Account: etwas mehr Luft unten (Leiste) */
   .acc { padding: var(--gutter); }
   .acc__left { box-shadow: var(--lift); }
@@ -2911,10 +2859,6 @@ button {
   .map__stats { margin-bottom: 10px; padding: 8px 0; }
   .card--small { min-height: 0; }
 
-  /* Ladebildschirm */
-  .loader__main { padding-top: 0; }
-  .loader__title { font-size: 16vh; }
-  #loader-rider { height: 80vh; bottom: 10%; }
 }
 
 /* Kleine Handys hochkant (wenig Höhe): Hub-Karten kompakt, damit Logo,
