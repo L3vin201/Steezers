@@ -456,7 +456,9 @@ function featureHeight(x, d, base) {
       continue;
     }
     if (f.type === 'stairs') {
-      if (TERRAIN_VIS && Math.abs(x - f.x) < f.width / 2 + 0.3 && d > f.start - 0.5 && d < f.start + f.length + 0.5) h -= stairRiser(f) + 0.15;
+      const onSteps = Math.abs(x - f.x) < f.width / 2 && d > f.start && d < f.start + f.length;
+      const underMesh = TERRAIN_VIS && Math.abs(x - f.x) < f.width / 2 + 0.3 && d > f.start - 0.5 && d < f.start + f.length + 0.5;
+      if (underMesh || (LINE.skate && onSteps)) h -= stairRiser(f) + 0.15;
       continue;
     }
     if (f.type !== 'kicker') continue;
@@ -1936,7 +1938,8 @@ function buildStairsSet(f) {
   const m1 = new THREE.Mesh(mergeGeometries(sg), stone);
   const m2 = new THREE.Mesh(mergeGeometries(ng), snow);
   for (const m of [m1, m2]) { m.castShadow = true; m.receiveShadow = true; group.add(m); }
-  return { group, colliders: [] };
+  m1.userData.feature = f;
+  return { group, colliders: LINE.skate ? [m1] : [] };
 }
 
 function jibPieces(f) {
@@ -2210,7 +2213,15 @@ function buildBox(f, mats) {
         bury: 0.05,
       }), mats.steel));
     }
-    lines.push(...pieceLines(f, piece, 'box', Math.max(0.75, f.width / 2 + 0.35), 0, k));
+    if (LINE.skate) {
+      for (const side of [-1, 1]) {
+        const edge = { ...f, x: f.x + side * (f.width / 2 - 0.02) };
+        for (const line of pieceLines(edge, piece, 'box', 0.14, 0.006, k)) {
+          line.feature = f;
+          lines.push(line);
+        }
+      }
+    } else lines.push(...pieceLines(f, piece, 'box', Math.max(0.75, f.width / 2 + 0.35), 0, k));
   });
   return { group, colliders, rails: lines };
 }

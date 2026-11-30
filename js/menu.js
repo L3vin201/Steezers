@@ -97,11 +97,11 @@ const WIPE_LABELS = {
 
 // Ladebildschirm: Schritte und Tipps
 const TIPS = SKATE ? [
-  'Tap Q, F, E, C or V in the air for a flip trick. Catch the board before you land.',
+  'Tap Q, F, E, C or V just before or after the ollie for a board flip.',
   'Hold W to push. Tap S to powerslide and scrub speed.',
-  'Ollie onto ledges and rails – the grind locks on by itself.',
+  'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
-  'Hold A/D in the air to spin. Let go and you stop clean.',
+  'Steer as you charge the ollie to start a spin with more momentum.',
   'Hold Shift + W for a nose manual or Shift + S for a manual.',
 ] : [
   'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
@@ -113,11 +113,11 @@ const TIPS = SKATE ? [
 ];
 // Tipps für Handy/Tablet (ohne Tastatur)
 const TOUCH_TIPS = SKATE ? [
-  'Tap a trick button in the air for a flip trick. Catch the board before you land.',
+  'Tap a trick button just before or after the ollie for a board flip.',
   'Push the stick up to push, pull it back to powerslide.',
-  'Ollie onto ledges and rails – the grind locks on by itself.',
+  'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
-  'Push the stick left or right in the air to spin. Let go and you stop clean.',
+  'Move the stick left or right as you charge the ollie to wind up a spin.',
 ] : [
   'Push the stick left or right in the air to spin, up or down to flip. Let go and you stop clean.',
   'Too fast for the kicker? Pull the stick back to brake.',
@@ -2121,7 +2121,7 @@ export class Menu {
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie']]],
         ['Air', [['Spin', 'Stick ←→'], ['Flip the board (tap a trick)', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
-        ['Rails & Ledges', [['Swap / spin on the rail', 'Stick ←→'], ['Hop on the rail', 'Ollie'], ['Pop off at the end', 'Hold Ollie']]],
+        ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Pop off (release)', 'Ollie']]],
         ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;
