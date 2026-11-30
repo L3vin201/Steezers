@@ -112,6 +112,7 @@ const REPEATABLE = new Set(['up', 'down', 'left', 'right']);
 
 // Standard-Gamepad-Layout (W3C "standard" mapping)
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD_TRICKS = [[PAD.X, 'mute'], [PAD.B, 'safety'], [PAD.Y, 'japan'], [PAD.RB, 'tail'], [PAD.LT, 'cross']];
 const STICK_THRESHOLD = 0.55;
 const STICK_DEADZONE = 0.26; // grosszügig: alte Controller driften oft um 0.2
 const REPEAT_DELAY = 0.38;
@@ -311,6 +312,7 @@ class Input {
     // Grabs: welche gehalten werden (Tastatur + Controller), in der Reihenfolge
     // des Drückens – der erste ist der Haupt-Grab, ein zweiter = Double Grab
     const grabHeld = new Set(GRAB_IDS.filter(tapped));
+    let flipTap = GRAB_IDS.find(hit) ?? null;
     // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
     const respawn = false;
     let restartHold = held('respawn');
@@ -332,11 +334,10 @@ class Input {
       jump = jump || b[PAD.A] || b[PAD.RT];
       jumpTap = jumpTap || this.padEdges[PAD.A] || this.padEdges[PAD.RT];
       slide = slide || b[PAD.LB];
-      if (b[PAD.X]) grabHeld.add('mute');
-      if (b[PAD.B]) grabHeld.add('safety');
-      if (b[PAD.Y]) grabHeld.add('japan');
-      if (b[PAD.RB]) grabHeld.add('tail');
-      if (b[PAD.LT]) grabHeld.add('cross');
+      for (const [button, slot] of PAD_TRICKS) {
+        if (b[button] || this.padEdges[button]) grabHeld.add(slot);
+        if (this.padEdges[button]) flipTap ??= slot;
+      }
       restartHold = restartHold || !!b[PAD.SELECT];
       pause = pause || this.padEdges[PAD.START];
       // rechter Stick: umschauen (losgelassen → Kamera zurück)
@@ -352,6 +353,7 @@ class Input {
       const e = touch.edges;
       jumpTap = jumpTap || e.has('jump');
       for (const slot of GRAB_IDS) if (e.has(slot)) grabHeld.add(slot);
+      flipTap ??= GRAB_IDS.find((slot) => e.has(slot)) ?? null;
       restartHold = restartHold || touch.respawnHeld;
       pause = pause || e.has('pause');
     }
@@ -360,7 +362,7 @@ class Input {
     for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
     const grab = this._grabSeq[0] || null;
     const grab2 = this._grabSeq[1] || null;
-    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lookX, lookY };
+    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, flipTap, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lookX, lookY };
   }
 }
 

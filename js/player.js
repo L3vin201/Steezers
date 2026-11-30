@@ -39,8 +39,8 @@ export const TUNING = {
   rollFriction: 0.016,  // Rollwiderstand Räder auf Beton (μ)
   skatePushMax: 7.5,    // darüber wird mit dem gleichen Tritt kaum noch schneller gerollt
   skatePush: 7.2,       // maximale Beschleunigung beim Bodenkontakt (m/s²)
-  skatePop: 2.15,
-  skatePopCharge: 2.15,
+  skatePop: 3.05,
+  skatePopCharge: 1.25,
   skateCoyote: 0.055,
   skateGrip: 7.4,
   skateTurnRadius: 4.8,
@@ -3116,7 +3116,7 @@ export class Player {
     this.popped = true;
     this._lastPopCharge = this.charge;
     this.events.push({ type: 'pop', charge: this.charge });
-    this._popExt = 0.4 + this.charge * 0.6; // Beine explosiv strecken (Darstellung)
+    this._popExt = 0.32 + this.charge * 0.32;
     this.charge = 0;
   }
 
@@ -3209,8 +3209,8 @@ export class Player {
   }
 
   /** Verbleibende Flugzeit bis zum Boden (grob, ohne Luftwiderstand) */
-  _timeToLand() {
-    const agl = Math.max(0, this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z));
+  _timeToLand(floor = this.park.heightAt(this.pos.x, -this.pos.z)) {
+    const agl = Math.max(0, this.pos.y - floor);
     const g = TUNING.gravity;
     const vy = this.vel.y;
     return (vy + Math.sqrt(vy * vy + 2 * g * agl)) / g;
@@ -3261,7 +3261,10 @@ export class Player {
     let grab2 = c.grab2;
     {
       const grabMode = c.grabMode ?? c.slide;
-      this._updateSkateFlip(dt, grabMode, this.airTime <= dt ? c.grab : null);
+      const catchTime = this._queuedFlip && !grabMode && !this.flipTrick
+        ? this._timeToLand(this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n))
+        : Infinity;
+      this._updateSkateFlip(dt, grabMode, catchTime);
       const canGrab = grabMode && !this.flipTrick && (this.vel.y >= 0 || this._timeToLand() > 0.065);
       grab = canGrab && grab ? 'grab-' + grab : null;
       grab2 = null;
@@ -3364,10 +3367,12 @@ export class Player {
   }
 
 
-  _updateSkateFlip(dt, grabMode, firstStepSlot, grabs = this.airGrabs, order = this.airGrabOrder) {
-    const slot = this._queuedFlip?.slot ?? (SKATE_FLIPS[firstStepSlot] ? firstStepSlot : null);
+  _updateSkateFlip(dt, grabMode, catchTime, grabs = this.airGrabs, order = this.airGrabOrder) {
+    const slot = this._queuedFlip?.slot;
     if (!grabMode && !this.flipTrick && slot) {
-      this.flipTrick = { slot, t: 0, ...SKATE_FLIPS[slot] };
+      const spec = SKATE_FLIPS[slot];
+      const duration = Math.min(spec.T, catchTime - 0.035);
+      if (duration >= spec.T * 0.72) this.flipTrick = { ...spec, slot, t: 0, T: duration };
       this._queuedFlip = null;
     }
     const flip = this.flipTrick;
@@ -3375,7 +3380,7 @@ export class Player {
     flip.t += dt;
     if (flip.t < flip.T) return;
     if (flip.yaw % 2) this.rig.deckReversed = !this.rig.deckReversed;
-    grabs[flip.slot] = (grabs[flip.slot] || 0) + flip.T;
+    grabs[flip.slot] = (grabs[flip.slot] || 0) + SKATE_FLIPS[flip.slot].T;
     if (order && !order.includes(flip.slot)) order.push(flip.slot);
     this.flipTrick = null;
   }
@@ -3387,8 +3392,8 @@ export class Player {
     }
     const slots = [c.grab, c.grab2].filter((slot) => SKATE_FLIPS[slot]);
     if (!(c.grabMode ?? c.slide) && (this.state === 'ground' || this.state === 'air' || this.state === 'rail')) {
-      const fresh = slots.filter((slot) => !this._flipSlots.includes(slot)).at(-1);
-      if (fresh) this._queuedFlip = { slot: fresh, time: 0.24 };
+      const fresh = c.flipTap ?? slots.findLast((slot) => !this._flipSlots.includes(slot));
+      if (fresh) this._queuedFlip = { slot: fresh, time: 0.30 };
     } else this._queuedFlip = null;
     this._flipSlots = slots;
   }
@@ -3895,9 +3900,7 @@ export class Player {
     }
     this.railOrient = approach(this.railOrient, this.railTarget, 8 * dt);
     const grabMode = c.grabMode ?? c.slide;
-    const queued = SKATE_FLIPS[this._queuedFlip?.slot];
-    if (queued && !this.flipTrick && queued.T > left) this._queuedFlip = null;
-    this._updateSkateFlip(dt, grabMode, null, this.railInfo.grabs, null);
+    this._updateSkateFlip(dt, grabMode, left, this.railInfo.grabs, null);
     this.grab = grabMode && !this.flipTrick && left > 0.065 && c.grab ? 'grab-' + c.grab : null;
     if (this.grab) this.railInfo.grabs[this.grab] = (this.railInfo.grabs[this.grab] || 0) + dt;
     if (this.railHopY > 0) return true;
@@ -4169,16 +4172,19 @@ export class Player {
     q.multiply(this._q2.setFromAxisAngle(UP, yaw));
     // Butter: ganzer Fahrer kippt auf Spitze (Enden hoch) bzw. Ende
     const bt = this.state === 'ground' && this.butter ? this.butter : null;
-    const olliePitch = (this.state === 'air') && this.popped && this._spinStart == null
-      ? -0.23 * (this.switch ? -1 : 1) * Math.sin(Math.PI * Math.min(1, this.airTime / 0.20)) : 0;
-    const butterPitch = bt ? bt.end * bt.press * ((0.105)) : 0;
-    if ((bt)) {
-      const contactZ = this._manualAxleZ(bt.end);
+    const popDirection = this.switch ? -1 : 1;
+    const noseLift = this.state === 'air' && this.popped && this._spinStart == null
+      ? THREE.MathUtils.smoothstep(this.airTime, 0, 0.085) * (1 - THREE.MathUtils.smoothstep(this.airTime, 0.085, 0.29))
+      : 0;
+    const deckPitch = bt ? bt.end * bt.press * 0.105 : -0.16 * popDirection * noseLift;
+    const bodyPitch = -(this.flip + this.visPitch + deckPitch);
+    if (bt || noseLift) {
+      const contactZ = this._manualAxleZ(bt ? bt.end : -popDirection);
       this._tmp.set(0, -PIVOT_Y, contactZ).applyQuaternion(q);
-      q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch)));
+      q.multiply(this._q2.setFromAxisAngle(AXIS_X, bodyPitch));
       this._tmp2.set(0, -PIVOT_Y, contactZ).applyQuaternion(q);
       rig.pivot.position.add(this._tmp).sub(this._tmp2);
-    } else q.multiply(this._q2.setFromAxisAngle(AXIS_X, -(this.flip + this.visPitch + butterPitch + olliePitch)));
+    } else q.multiply(this._q2.setFromAxisAngle(AXIS_X, bodyPitch));
     // angezeigte Kurvenlage (geglättet, in der Luft gegen 0) – springt bei der Landung nie
     const leanTarget = this.state === 'ground' || (onRail && true) ? this.lean * (this.switch ? -1 : 1) : 0;
     this._visLean = damp(this._visLean ?? 0, leanTarget, 9, dt);
@@ -4689,7 +4695,7 @@ export class Player {
     const landSoft = this.state === 'ground' ? THREE.MathUtils.smoothstep(this._landAge, 0, 0.45) : 1;
     const airPoseRate = this.grab ? ((30)) : 12;
     // Pop: explosiv strecken – direkt nach dem Absprung schneller in die gestreckte Haltung
-    const popRate = this.state === 'air' && this._popExt > 0.25 && !this.grab ? lerp(airPoseRate, 34, Math.min(1, (this._popExt - 0.25) * 2)) : airPoseRate;
+    const popRate = this.state === 'air' && !this.grab ? lerp(airPoseRate, 20, this._popExt || 0) : airPoseRate;
     this._blendPose(target, dt, this.pushing ? 18 : this.state === 'air' ? popRate : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
     // Switch: Kopf schaut über die Schulter in Fahrtrichtung
