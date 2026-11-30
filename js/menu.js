@@ -28,6 +28,7 @@ import { setPortrait, clearPortrait, partPreview } from './portrait.js';
 import './scrollfade.js';
 import { party, publicRide } from './party.js';
 import { MULTIPLAYER_URL } from './config.js';
+import { SKATE } from './snowboard.js';
 import { stats, favouritePark } from './stats.js';
 import { renderAdmin, adminAction } from './admin.js';
 import { levelInfo, runXp, fmtXp, xpAtLevel } from './xp.js';
@@ -49,8 +50,20 @@ const LOCKER_PARTS = {
   skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
   poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
 };
+// Skate-Spiel: Skater ohne Brille, Halstuch, Handschuhe, Stöcke – Beanie, Hoodie,
+// Hose, Schuhe, Deck (Farbe der Unterseite) und Stand (Regular/Goofy)
+if (SKATE) {
+  LOCKER_PARTS.helmet = { label: 'Beanie', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] };
+  LOCKER_PARTS.jacket = { label: 'Hoodie', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] };
+  LOCKER_PARTS.boots = { label: 'Shoes', frame: 'boots', sections: [['boots', 'Color', 'boots']] };
+  LOCKER_PARTS.skis = { label: 'Deck', frame: 'skis', sections: [['skis', 'Deck color', 'skis'], ['stance', 'Stance', 'skis']] };
+}
 // Locker-Tabs (Wunsch des Besitzers): wenige Karten pro Tab, Farben direkt darunter
-const LOCKER_TABS = [
+const LOCKER_TABS = SKATE ? [
+  { id: 'head', label: 'Head', parts: ['helmet', 'skin'] },
+  { id: 'body', label: 'Body', parts: ['jacket', 'pants'] },
+  { id: 'gear', label: 'Gear', parts: ['skis', 'boots'] },
+] : [
   { id: 'head', label: 'Head', parts: ['helmet', 'goggles', 'gaiter'] },
   { id: 'body', label: 'Body', parts: ['jacket', 'gloves', 'pants'] },
   { id: 'gear', label: 'Gear', parts: ['skis', 'boots', 'poles'] },
@@ -83,7 +96,14 @@ const WIPE_LABELS = {
 };
 
 // Ladebildschirm: Schritte und Tipps
-const TIPS = [
+const TIPS = SKATE ? [
+  'Tap Q, F, E, C or V in the air for a flip trick. Catch the board before you land.',
+  'Hold W to push. Tap S to powerslide and scrub speed.',
+  'Ollie onto ledges and rails – the grind locks on by itself.',
+  'Mixing up your tricks scores more than repeating the same one.',
+  'Hold A/D in the air to spin. Let go and you stop clean.',
+  'A kickflip on flat ground already counts – just ollie and tap.',
+] : [
   'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
   'Too fast for the kicker? Tap S: skis sideways, speed out.',
   'Rails and boxes lock on by themselves. Keep your balance with A/D.',
@@ -92,7 +112,13 @@ const TIPS = [
   'Hold grabs longer for more style, but let go before you land.',
 ];
 // Tipps für Handy/Tablet (ohne Tastatur)
-const TOUCH_TIPS = [
+const TOUCH_TIPS = SKATE ? [
+  'Tap a trick button in the air for a flip trick. Catch the board before you land.',
+  'Push the stick up to push, pull it back to powerslide.',
+  'Ollie onto ledges and rails – the grind locks on by itself.',
+  'Mixing up your tricks scores more than repeating the same one.',
+  'Push the stick left or right in the air to spin. Let go and you stop clean.',
+] : [
   'Push the stick left or right in the air to spin, up or down to flip. Let go and you stop clean.',
   'Too fast for the kicker? Pull the stick back to brake.',
   'Rails and boxes lock on by themselves. Tap Pop to hop and stay on the rail.',
@@ -1473,7 +1499,7 @@ export class Menu {
         </div>
         <div class="lk__pills" id="lk-strip-rider"></div>
         <div class="lk__pills" id="lk-strip-gear"></div>
-        <div class="lk__gear" role="tablist" aria-label="Ski or snowboard">
+        <div class="lk__gear" role="tablist" aria-label="Ski or snowboard"${SKATE ? ' hidden style="display:none"' : ''}>
           <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="ski" role="tab">Skis</button>
           <button class="menu__item lk-gear" type="button" data-action="lk-gear" data-value="board" role="tab">Snowboard</button>
         </div>
@@ -1654,7 +1680,7 @@ export class Menu {
         if (!so.exclusive && c.cut && outfit.ids[c.cut] === 'baggy') name = `Baggy · ${name}`;
       }
       if (card.dataset.part === 'skis') {
-        card.querySelector('.lk-card__label').textContent = board ? 'Snowboard' : 'Skis';
+        card.querySelector('.lk-card__label').textContent = SKATE ? 'Deck' : board ? 'Snowboard' : 'Skis';
         const so = OUTFIT_OPTIONS.skis.options[outfit.index('skis')];
         name = so ? so.name : name;
       }

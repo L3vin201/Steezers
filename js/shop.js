@@ -16,15 +16,24 @@
 import { OUTFIT_OPTIONS, outfit } from './outfit.js';
 import { partPreview, PIECES } from './portrait.js';
 import { auth } from './auth.js';
+import { SKATE } from './snowboard.js';
 
-const CATS = [
+const CATS = SKATE ? [
+  ['all', 'All'],
+  ['jacketPrint', 'Hoodies'],
+  ['pantsPrint', 'Pants'],
+  ['headwear', 'Beanies'],
+  ['skis', 'Decks'],
+] : [
   ['all', 'All'],
   ['jacketPrint', 'Jackets'],
   ['pantsPrint', 'Pants'],
   ['headwear', 'Helmets'],
   ['skis', 'Skis'],
 ];
-const KIND = { jacketPrint: 'Jacket', pantsPrint: 'Pants', headwear: 'Helmet', skis: 'Skis', goggles: 'Goggles' };
+const KIND = SKATE
+  ? { jacketPrint: 'Hoodie', pantsPrint: 'Pants', headwear: 'Beanie', skis: 'Deck', goggles: 'Goggles' }
+  : { jacketPrint: 'Jacket', pantsPrint: 'Pants', headwear: 'Helmet', skis: 'Skis', goggles: 'Goggles' };
 const RARITY = { common: 'Common', rare: 'Rare', epic: 'Epic', limited: 'Limited' };
 
 // Sortiment, falls der Server nicht erreichbar ist (gleich wie in schema.sql).
@@ -47,7 +56,7 @@ const FALLBACK = {
 };
 // Kurzer Text je Set (nur Anzeige)
 const SET_NOTE = {
-  parkrat: 'Oversize hoodie, low baggy pants, knit beanie helmet',
+  parkrat: 'Oversize hoodie, low baggy pants, knit beanie',
   nightglow: 'Dark tech fit with neon stripes that glow at night',
 };
 

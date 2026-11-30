@@ -687,6 +687,74 @@ export function sfxJobs(sr) {
     return D.finish(x, 0.45, 0.03);
   });
 
+  // ======================= Skateboard (Skate-Umbau) ==========================
+  // Rollen auf Beton: tiefes Rumpeln der harten Räder (40–300 Hz), dazu das
+  // raue Korn der Oberfläche (dichte kleine Körner 700–3000 Hz), leicht schwankend
+  loop('roll', 2.0, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.norm(D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 40), 300));
+    for (let i = 0; i < x.length; i++) x[i] *= 0.7 + 0.3 * Math.sin(i / sr * 2 * Math.PI * 1.3) ** 2;
+    const grit = D.buf(L);
+    for (let k = 0; k < L * 2600; k++) {
+      const s0 = Math.floor(D.r() * grit.length);
+      const n = 3 + Math.floor(D.r() * 10);
+      const amp = 0.2 + D.r() * D.r() * 1.2;
+      for (let i = 0; i < n && s0 + i < grit.length; i++) grit[s0 + i] += (D.r() * 2 - 1) * amp * (1 - i / n);
+    }
+    D.add(x, D.norm(D.lp2(D.hp(grit, 700), 3200)), 0.32);
+    // Kugellager surren leise mit (schmaler Bereich, wird über die Abspielrate höher)
+    D.add(x, D.norm(D.bp(D.noiseEnv(L, 0.001, 99), 900, 6)), 0.08);
+    return D.finish(D.loopify(x), 0.6, 0);
+  });
+  // Fuge im Beton: vordere, dann hintere Achse – zwei kurze, dumpfe Klacks
+  variants('clack', 5, (D) => {
+    const len = 0.22;
+    const x = D.buf(len);
+    const gap = 0.045 + D.r() * 0.03;
+    for (const [at, g] of [[0, 1], [gap, 0.8]]) {
+      D.add(x, D.norm(D.modal(D.noiseEnv(0.12, 0.0002, 0.0015), [[160 + D.r() * 30, 0.03, 1], [420, 0.015, 0.5], [1100, 0.006, 0.3]])), 0.6 * g, at);
+      D.add(x, D.norm(D.bp(D.noiseEnv(0.03, 0.0002, 0.003), 2200, 1.2)), 0.15 * g, at);
+    }
+    return D.finish(x, 0.55, 0.02);
+  });
+  // Ollie-Pop: Tail schlägt hart auf den Beton – trockener Holz-Knall mit Ahorn-Resonanz
+  variants('skatePop', 5, (D) => {
+    const len = 0.35;
+    const x = D.buf(len);
+    const f0 = 520 + D.r() * 120;
+    D.add(x, D.norm(D.modal(D.noiseEnv(0.2, 0.0001, 0.0008), [[f0, 0.05, 1], [f0 * 2.3, 0.03, 0.7], [f0 * 4.1, 0.018, 0.45], [f0 * 6.8, 0.01, 0.3]])), 0.9);
+    D.add(x, D.norm(D.bp(D.noiseEnv(0.03, 0.0001, 0.002), 3200, 1.1)), 0.45);   // scharfer Anschlag
+    D.add(x, D.norm(D.lp2(D.noiseEnv(0.12, 0.001, 0.03), 160)), 0.5);            // Räder heben ab
+    return D.finish(x, 0.85, 0.03);
+  });
+  // Landung: Brett klatscht flach auf, Räder schlagen auf den Beton
+  for (const [name, hard] of [['skateLandSoft', 0], ['skateLandHard', 1]]) {
+    variants(name, 5, (D) => {
+      const len = 0.4 + hard * 0.1;
+      const x = D.buf(len);
+      const f0 = 300 + D.r() * 80;
+      D.add(x, D.norm(D.modal(D.noiseEnv(0.25, 0.0002, 0.002), [[f0, 0.07, 1], [f0 * 2.2, 0.04, 0.6], [f0 * 3.9, 0.02, 0.35]])), 0.8 + hard * 0.2);
+      D.add(x, D.norm(D.lp2(D.noiseEnv(len, 0.001, 0.05 + hard * 0.04), 220)), 0.7 + hard * 0.3);   // Räder / Körper
+      D.add(x, D.norm(D.bp(D.noiseEnv(0.04, 0.0002, 0.004), 2600, 1)), 0.3, 0.008 + D.r() * 0.01);  // zweite Achse
+      return D.finish(x, 0.8 + hard * 0.1, 0.03);
+    });
+  }
+  // Grind auf der Ledge: Achse (Stahl) auf der Metallkante – helles, raues Kreischen mit Rattern
+  loop('grindLedge', 2.2, (D, sec) => {
+    const L = sec + 0.12;
+    const x = D.norm(D.lp2(D.hp(D.noiseEnv(L, 0.001, 99), 1800), 9000));
+    let env = 1;
+    for (let k = 0; k < x.length; k++) {
+      if ((k & 15) === 0) env = 0.5 + 0.5 * Math.pow(D.r(), 0.5);
+      x[k] *= env;
+    }
+    const exc = D.buf(L);
+    for (let i = 0; i < exc.length; i += 30 + Math.floor(D.r() * 160)) exc[i] = (D.r() - 0.5) * (0.6 + D.r());
+    D.add(x, D.norm(D.modal(exc, [[1250, 0.03, 1], [2900, 0.02, 0.7], [4700, 0.012, 0.5]])), 0.4);
+    D.add(x, D.norm(D.lp2(D.noiseEnv(L, 0.001, 99), 180)), 0.25);   // Beton brummt mit
+    return D.finish(D.loopify(x), 0.65, 0);
+  });
+
   jobs.result = { one: out, loops };
   return jobs;
 }

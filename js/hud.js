@@ -7,7 +7,7 @@
 const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
-import { BOARD_GRAB_NAMES } from './snowboard.js';
+import { BOARD_GRAB_NAMES, SKATE } from './snowboard.js';
 // Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 
@@ -128,7 +128,7 @@ export class Hud {
       const shown = Math.max(0, this._kmhShown);
       this._set('speed', shown, (v) => { this.speedEl.textContent = String(v); });
     }
-    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : 'Box') : STATE_LABELS[player.state];
+    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : SKATE ? 'Ledge' : 'Box') : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
     this._set('state', label, (v) => {
       this.stateEl.textContent = v;
@@ -420,7 +420,7 @@ export class Hud {
       row = `${h.toFixed(1)} m · ${kmh} km/h`;
     } else if (player.state === 'rail' && player.rail) {
       mode = 'rail';
-      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? 'Box' : 'Rail';
+      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? (SKATE ? 'Ledge' : 'Box') : 'Rail';
       n = (player.railTime || 0).toFixed(1); unit = 's';
       bar = Math.max(0, Math.min(1, player.railS / player.rail.len));
       row = `${kmh} km/h`;
