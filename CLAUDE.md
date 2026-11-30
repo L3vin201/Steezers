@@ -235,6 +235,11 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Leistung schwache Geräte:** Kein `backdrop-filter` über dem 3D-Bild im Spiel
   (teuer, flackerte schwarz). Auf Grafik Low ist er überall aus (`html.q-low`).
   Park im Menü nicht bauen (erst in `onStartGame`, hinter dem Ladebildschirm).
+- **Three.js liegt im Spiel** (`js/vendor/three-0.160.0/`: `build/three.module.js` + die benutzten
+  `examples/jsm`-Module mit Abhängigkeiten, 1.6 MB, Lizenz dabei). Importmap in `index.html`,
+  `onboarding.html`, `l3vin201/index.html` zeigt auf `/js/vendor/three-0.160.0/…`. Grund: jsDelivr
+  lieferte Three.js ohne CORS-Header → Browser blockt, Spiel hängt im Ladebildschirm. Neues
+  `three/addons/…`-Modul nutzen = Datei (und ihre relativen Importe) aus npm three@0.160.0 dazukopieren.
 - **Hotfixes:** keinen eigenen Zweig pro Hotfix anlegen (Wunsch des Besitzers) – den
   Arbeitszweig auf `origin/main` bringen und von dort den PR auf `main` machen.
 - **Nach Hotfixes direkt auf `main`:** vor dem nächsten PR auf `dev` zuerst
