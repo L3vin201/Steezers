@@ -3341,6 +3341,7 @@ export class Player {
     this.grabTime = 0;
     this.airGrabs = {};
     this.flipTrick = null;
+    this._boxHop = null;
     this.rig.deckReversed = false;
     this._flipSlots = [];
     this._queuedFlip = null;
@@ -3475,7 +3476,7 @@ export class Player {
     const d = -z;
     const park = this.park;
     let h = park.heightAt(x, d);
-    if (support) support.boxSpan = null;
+    if (support) support.box = null;
 
     const e = 0.35;
     const hx = (park.heightAt(x + e, d) - park.heightAt(x - e, d)) / (2 * e);
@@ -3492,7 +3493,7 @@ export class Player {
       hits.length = 0;
       if (hit && hit.point.y > h && hit.face) {
         h = hit.point.y;
-        if (support) support.boxSpan = hit.object.userData.skateBoxSpan;
+        if (support) support.box = hit.object.userData.skateBoxSurface;
         const pn = hit.object.geometry.attributes.pn;
         if (pn) {
           // weiche Normale (Kicker-Radius rund statt Dreieck für Dreieck)
@@ -3886,19 +3887,12 @@ export class Player {
     this.sinceGround = 0;
 
     if (released) {
-      if (support?.boxSpan) {
-        const [start, end] = support.boxSpan;
-        const remaining = this.vel.z > 0 ? this.d - start : end - this.d;
-        if (remaining > Math.max(0.18, Math.abs(this.vel.z) * 0.15)) {
-          this.charge = 0;
-          return;
-        }
-      }
       // Auf der Piste bekommt der Pop etwas mehr Höhe als auf einer Rampe.
       const onKicker = !!this._kickerRamp();
       this._pop(this.normal);
       if (!LINE.skate && !onKicker) this.vel.addScaledVector(this.normal, T.groundPopExtra * (this._lastPopCharge || 0));
       this._takeoff(true);
+      this._boxHop = support?.box ?? null;
     }
   }
 
@@ -4054,6 +4048,7 @@ export class Player {
     const butterYaw = this.butter ? this.butter.yaw : 0;
     const butterVel = this.butter ? this.butter.vel : 0;
     this.butter = null;
+    this._boxHop = null;
     this.state = 'air';
     this._landingTurn = false;
     this._steerS = 0;
@@ -4218,7 +4213,7 @@ export class Player {
     let grab2 = c.grab2;
     if (SKATE) {
       const grabMode = c.grabMode ?? c.slide;
-      this._updateSkateFlip(dt, grabMode, c.grab);
+      this._updateSkateFlip(dt, grabMode, this.airTime <= dt ? c.grab : null);
       const canGrab = grabMode && !this.flipTrick && (this.vel.y >= 0 || this._timeToLand() > 0.065);
       grab = canGrab && grab ? 'grab-' + grab : null;
       grab2 = null;
@@ -4244,8 +4239,18 @@ export class Player {
 
     const ax = this.pos.x, az = this.pos.z, ay = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
+    const box = this._boxHop;
+    if (box && this.d >= box.start && this.d <= box.end) {
+      const center = this.park.centerX(this.d) + box.x;
+      const half = Math.max(0, box.width / 2 - 0.05);
+      const x = THREE.MathUtils.clamp(this.pos.x, center - half, center + half);
+      if (x !== this.pos.x) {
+        this.pos.x = x;
+        this.vel.x = 0;
+      }
+    } else this._boxHop = null;
     this._keepInBounds(dt);
-    if (this.state !== 'air' || (LINE.skate && this._tryLockRail(dt))) return;
+    if (this.state !== 'air' || (LINE.skate && !this._boxHop && this._tryLockRail(dt))) return;
 
     // Körperneigung in der Luft: vom Absprung (Kanten-Neigung) weich zur
     // Neigung des Geländes, wo man landen wird – kein Wegklappen an der Kante,
@@ -4426,8 +4431,8 @@ export class Player {
 
   }
 
-  _updateSkateFlip(dt, grabMode, held) {
-    const slot = this._queuedFlip?.slot ?? (this.airTime <= dt && SKATE_FLIPS[held] ? held : null);
+  _updateSkateFlip(dt, grabMode, firstStepSlot, grabs = this.airGrabs, order = this.airGrabOrder) {
+    const slot = this._queuedFlip?.slot ?? (SKATE_FLIPS[firstStepSlot] ? firstStepSlot : null);
     if (!grabMode && !this.flipTrick && slot) {
       this.flipTrick = { slot, t: 0, ...SKATE_FLIPS[slot] };
       this._queuedFlip = null;
@@ -4437,8 +4442,8 @@ export class Player {
     flip.t += dt;
     if (flip.t < flip.T) return;
     if (flip.yaw % 2) this.rig.deckReversed = !this.rig.deckReversed;
-    this.airGrabs[flip.slot] = (this.airGrabs[flip.slot] || 0) + flip.T;
-    if (!this.airGrabOrder.includes(flip.slot)) this.airGrabOrder.push(flip.slot);
+    grabs[flip.slot] = (grabs[flip.slot] || 0) + flip.T;
+    if (order && !order.includes(flip.slot)) order.push(flip.slot);
     this.flipTrick = null;
   }
 
@@ -4457,6 +4462,7 @@ export class Player {
 
   _land(h, n) {
     this._queuedFlip = null;
+    this._boxHop = null;
     // Skate: Flip nicht fertig (Brett noch nicht gefangen) = Sturz
     if (this.flipTrick) {
       this.flipTrick = null;
@@ -4910,6 +4916,7 @@ export class Player {
       this.railHopV = this.railHopY ? Math.min(0, this.vel.y - r.dir.y * along) : 0;
       this._railSnapY = LINE.skate ? 0 : Math.min(0, dy);
       this._skateRailBalance = 0;
+      this._railExitPop = null;
       this.railS = s;   // genau dort, wo man ist (auch knapp vor dem Anfang) – kein Vorschieben
       this.railSpeed = along;
       this.railTime = 0;
@@ -5136,16 +5143,23 @@ export class Player {
   _updateSkateRail(dt, c) {
     const T = TUNING;
     const rail = this.rail;
+    const released = !c.jump && (this.jumpHeld || c.jumpTap);
+    const hopping = this.railHopY > 0;
     const slide = Math.abs(Math.sin(this.railOrient)) > 0.7;
-    if (slide) this.railInfo.board += dt;
-    else this.railInfo.fifty += dt;
+    if (!hopping) {
+      if (slide) this.railInfo.board += dt;
+      else this.railInfo.fifty += dt;
+    }
     this.railTime += dt;
-    const friction = rail.feature?.friction ?? (rail.kind === 'box' ? T.skateLedgeFriction : T.skateRailFriction);
-    this.railSpeed = Math.max(0, this.railSpeed + (-T.gravity * rail.dir.y - friction * (slide ? 1.3 : 1)) * dt);
+    if (!hopping) {
+      const friction = rail.feature?.friction ?? (rail.kind === 'box' ? T.skateLedgeFriction : T.skateRailFriction);
+      this.railSpeed = Math.max(0, this.railSpeed + (-T.gravity * rail.dir.y - friction * (slide ? 1.3 : 1)) * dt);
+    }
     this.railS += this.railSpeed * dt;
     this._railSnap = approach(this._railSnap, 0, dt * 1.2);
-    this._skateRailBalance = damp(this._skateRailBalance, c.steer, 5, dt);
+    this._skateRailBalance = damp(this._skateRailBalance, hopping || c.jump || released ? 0 : c.steer, 5, dt);
     this.lean = damp(this.lean, -this._skateRailBalance * 0.18, 10, dt);
+    if (hopping && !this._updateSkateRailHop(dt, c)) return;
     this._placeOnRail(rail);
 
     const canPop = !rail.next && rail.len - this.railS <= Math.max(0.18, this.railSpeed * 0.15);
@@ -5153,14 +5167,18 @@ export class Player {
       this.charge = Math.min(1, this.charge + dt / T.chargeTime);
       if (canPop) this._wind = damp(this._wind || 0, c.steer, 7, dt);
     }
-    const released = !c.jump && (this.jumpHeld || c.jumpTap);
-    if (canPop && (released || (c.jump && this.railS >= rail.len))) {
-      this._leaveRail(1.75 + this.charge * 0.9, true);
-      this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), c.steer * 1.25);
-      return;
+    if (released && !hopping) {
+      if (canPop) this._railExitPop = { charge: this.charge, steer: c.steer };
+      else if (this.railS < rail.len) {
+        this.railHopY = 0.001;
+        this.railHopV = 2.15 + this.charge * 0.95;
+        this._railHopTurned = false;
+        this._popExt = 0.4 + this.charge * 0.6;
+        this.events.push({ type: 'railHop', kind: rail.kind, charge: this.charge });
+      }
+      this.charge = 0;
     }
-    if (released) this.charge = 0;
-    if (Math.abs(this._skateRailBalance) > 0.68 || this.railSpeed < 0.45) {
+    if (!this.railHopY && (Math.abs(this._skateRailBalance) > 0.68 || this.railSpeed < 0.45)) {
       const side = Math.sign(this._skateRailBalance || this.railOff || 1);
       this._leaveRail(0, false);
       this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), side * 1.25);
@@ -5168,7 +5186,11 @@ export class Player {
     }
     if (this.railS < rail.len) return;
     if (!rail.next) {
-      this._leaveRail(0, true);
+      const pop = this._railExitPop ?? (c.jump ? { charge: this.charge, steer: c.steer } : null);
+      if (pop && !this.railHopY) {
+        this._leaveRail(1.75 + pop.charge * 0.9, true);
+        this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), pop.steer * 1.25);
+      } else this._leaveRail(0, true);
       return;
     }
     this.railS -= rail.len;
@@ -5178,6 +5200,41 @@ export class Player {
     this.visYaw += wrapAngle(this.heading - heading);
     this.heading = heading;
     this._placeOnRail(this.rail);
+  }
+
+  _updateSkateRailHop(dt, c) {
+    const g = TUNING.gravity;
+    this.railHopV -= g * dt;
+    this.railHopY += this.railHopV * dt;
+    const left = (this.railHopV + Math.sqrt(this.railHopV ** 2 + 2 * g * Math.max(0, this.railHopY))) / g;
+    if (!this._railHopTurned && Math.abs(c.steer) > 0.35 && left > 0.23) {
+      this._railTurnDir = -Math.sign(c.steer);
+      this.railTarget += this._railTurnDir * Math.PI / 2;
+      this._railHopTurned = true;
+      this.railInfo.turned++;
+      this.events.push({ type: 'railSwap', kind: this.rail.kind });
+    }
+    this.railOrient = approach(this.railOrient, this.railTarget, 8 * dt);
+    const grabMode = c.grabMode ?? c.slide;
+    const queued = SKATE_FLIPS[this._queuedFlip?.slot];
+    if (queued && !this.flipTrick && queued.T > left) this._queuedFlip = null;
+    this._updateSkateFlip(dt, grabMode, null, this.railInfo.grabs, null);
+    this.grab = grabMode && !this.flipTrick && left > 0.065 && c.grab ? 'grab-' + c.grab : null;
+    if (this.grab) this.railInfo.grabs[this.grab] = (this.railInfo.grabs[this.grab] || 0) + dt;
+    if (this.railHopY > 0) return true;
+    this.railHopY = 0;
+    this.grab = null;
+    if (this.flipTrick) {
+      this._placeOnRail(this.rail);
+      this._crash('flip', { impact: Math.max(0, -this.railHopV) });
+      return false;
+    }
+    this.railHopV = 0;
+    this.landSquash = 0.35;
+    const pose = this._poseVel || (this._poseVel = {});
+    pose.crouch = (pose.crouch || 0) + 2.5;
+    this.events.push({ type: 'railHopLand', kind: this.rail.kind });
+    return true;
   }
 
   _placeOnRail(rail) {
@@ -5215,6 +5272,8 @@ export class Player {
     this.visYaw += wrapAngle(this.railOrient - orient);
     this.visPitch += this.railPress * 0.24;
     this.vel.copy(r.dir).multiplyScalar(this.railSpeed);
+    const wasHopping = this.railHopY > 0;
+    const boardFlip = wasHopping ? this.flipTrick : null;
     this.vel.y += hop + (this.railHopV || 0);   // mitten im Rail-Sprung: Schwung mitnehmen
     this.railHopY = 0;
     this.railHopV = 0;
@@ -5235,7 +5294,8 @@ export class Player {
     this._railCooldown = Math.max(0.5, rest / Math.max(0.5, this.railSpeed) + 0.2);
     this._lastRail = r;
     this._lastChain = chain;
-    this._takeoff(!LINE.skate || hop > 0);
+    this._takeoff(!LINE.skate || hop > 0 || wasHopping);
+    this.flipTrick = boardFlip;
     // Die Rail-Stellung bleibt bis zur eigenen Lenkeingabe erhalten.
     this.spin = orient;
     this._spinStart = orient;
@@ -5385,7 +5445,7 @@ export class Player {
       rig.body.position.x = side * 0.13 * rig.skatePushBlend;
     }
     // Skate-Flip: Brett dreht unter den Füssen (snowboard.js applyBoardFlip)
-    if (this.flipTrick && this.state === 'air') {
+    if (this.flipTrick && (this.state === 'air' || (this.state === 'rail' && this.railHopY > 0))) {
       const fs = rig.flipState || (rig.flipState = {});
       fs.p = this.flipTrick.t / this.flipTrick.T;
       fs.roll = this.flipTrick.roll;
