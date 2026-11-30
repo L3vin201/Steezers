@@ -313,6 +313,27 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
 - **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
   reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
 
+## Umbau zum Skateboard-Spiel (Entscheid des Besitzers, Nov 2026)
+
+STEEZERS wird ein **Skateboard-Spiel mit dem gleichen Aufbau** (Menü, Map-Auswahl, Parks,
+Locker, Shop, Crew, Lodge, Punkte, Replays …), direkt auf `dev`. Der Besitzer macht einen
+neuen Skater und ein Skateboard als 3D-Modelle (Meshy); bis dahin Platzhalter.
+- **Brett:** `SKATE = true` in `js/snowboard.js` – immer Board-Modus (seitlich, regular/goofy,
+  Anschieben = `boardPushPose`). `buildSkateboard()`: Deck mit Kicktails, Griptape, Trucks,
+  4 Räder (drehen mit dem Tempo, `player.js`). Ursprung = Boden unter den Rädern, Deck-Oberseite
+  `DECK_TOP` (~0.106 m); `settleBoard` hebt den Fahrer darauf (Grenze 0.22 m).
+- **Map:** `js/maps/skatepark.js` – «Concrete Plaza» (einzige Map, `skate: true`, Stimmung
+  `skate` ohne Schneefall): Beton-Plaza 34 m breit, Gefälle 0.035, Curbs, Häuser, Laternen;
+  Ledge, Flat Rail, Launch Ramp (`rampOnly`), Treppe + 2 Handläufe, Long Ledge, Kink Rail.
+  Beton-Material liefert die Map (`terrain.snowMaterial`), `park.js` nimmt es für Boden UND
+  Kicker/Rampen. Aurora Hills ist aus `LINES` raus (Datei bleibt, Stimmung `aurora` auch).
+- **`LINE.skate`:** keine Schneeberge, kein Sessellift (ausgeblendet), kein Grat hinter dem
+  Start, kein Schneespray/Skispuren (`effects.js`).
+- **Physik Beton:** `rollFriction` 0.016, Anschieben `skatePush` 6.4 bis `skatePushMax` 9.5 m/s.
+- Test-Fahrer-Szenen `skatepush`, `skateollie`.
+- **Als Nächstes:** Flip-Tricks (Kickflip, Heelflip, Shove-it), Grind-/Slide-Namen, Texte im
+  Menü (Ski → Skate), Roll-Geräusch, Locker/Shop-Gear, dann die 3D-Modelle des Besitzers.
+
 ## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
 
 Ein offener Berg (Skidorf im Kessel, Lifte, Pisten, Tiefschnee, Clips statt Replays,

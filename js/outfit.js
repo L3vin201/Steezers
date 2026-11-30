@@ -246,7 +246,7 @@ const DEFAULT = {
   boots: 'white',
   skis: 'black',
   poles: 'on',
-  gear: 'ski',
+  gear: 'board',   // Skate-Spiel
   stance: 'regular',
 };
 

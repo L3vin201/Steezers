@@ -230,7 +230,7 @@ export function halfAt(d) {
 
 function slopeAt(d) {
   let s = LINE.terrain ? LINE.terrain.slope(d) : LINE.slopeFn ? LINE.slopeFn(d) : LINE.slope;   // Map mit eigenem Gelände / eigenem Gefälle je Abschnitt
-  s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts
+  if (!LINE.skate) s = mix(s, 0.55, 1 - smooth(-90, -45, d));       // Grat oberhalb des Starts (Skate: flach, Stadt)
   s = mix(s, LINE.terrain?.startSlope ?? 0.1, win(d, -25, 6, 12)); // Startplattform
   // Schanze: langer, steiler Anlauf vom Startturm
   if (LINE.inrun) s = mix(s, LINE.inrun[2], win(d, LINE.inrun[0], LINE.inrun[1], 12, 18));
@@ -333,6 +333,7 @@ export function setLine(def) {
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees', lift: def.lift || -1,
     liftType: def.liftType || 'chair', inrun: def.inrun || null,
+    skate: !!def.skate,   // Skate-Spiel: Beton statt Schnee
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, town: def.town || null, liftGap: def.liftGap ?? null, city: def.city || null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,
     corduroy: def.corduroy !== false,
     crisp: !!def.crispWalls,
@@ -1085,6 +1086,22 @@ function makeMaterials() {
   const bump = snowBumpTexture();
   bump.repeat.set(1, 1);
   const parkContrast = LINE.id === 'skyridge';
+  const m = makeSnowMaterials(bump, parkContrast);
+  // Skate-Spiel: Boden, Kicker (Funbox) und Rampen aus Beton – das Material liefert die Map
+  if (LINE.skate && LINE.terrain && LINE.terrain.snowMaterial) {
+    const concrete = m.snow;
+    m.snowPlain = concrete;
+    m.shaped = concrete;
+    const hill = LINE.terrain.snowMaterial(bump);
+    hill.polygonOffset = true;
+    hill.polygonOffsetFactor = -1;
+    hill.polygonOffsetUnits = -1;
+    m.hill = hill;
+  }
+  return m;
+}
+
+function makeSnowMaterials(bump, parkContrast) {
   return {
     snow: LINE.terrain && LINE.terrain.snowMaterial ? LINE.terrain.snowMaterial(bump)   // Map mit eigenem Schnee (z. B. Pulverschnee)
       : addLampPools(snowMaterial(bump, { corduroy: LINE.corduroy !== false, parkContrast })),   // corduroy: false = ohne Rillen
@@ -3283,7 +3300,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     rails.length = 0;
 
     root.add(buildTerrain(mats));
-    if (!LINE.city) root.add(buildMountains());
+    if (!LINE.city && !LINE.skate) root.add(buildMountains());   // Skate-Spiel: Stadt statt Schneeberge
 
     for (const f of LINE.features) {
       let built;
@@ -3301,6 +3318,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
     lift = buildLift({ heightAt, centerX, halfAt, LINE, mats });
     root.add(lift.group);
     park.lift = lift;
+    if (LINE.skate) lift.group.visible = false;   // Skate-Spiel: kein Sessellift in der Stadt
 
     village = buildVillage({ heightAt, centerX, halfAt, LINE, lift });
     root.add(village.group);
