@@ -48,6 +48,9 @@ export const TUNING = {
   skateLedgeFriction: 1.8,
   skateSpinMax: 7.0,    // rad/s
   skateSpinAccel: 43,
+  skateBodyFlipMax: 10, // rad/s
+  skateBodyFlipAccel: 39,
+  skateBodyFlipBrake: 52,
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -2976,7 +2979,8 @@ export class Player {
     if (c.jump) this.charge = Math.min(1, this.charge + dt / T.chargeTime);
     // Eindrehen (nur Darstellung): wie stark mit Richtung geladen wird
     this._wind = damp(this._wind || 0, c.jump && Math.abs(c.steer) > 0.3 ? Math.sign(c.steer) : 0, 7, dt);
-    const released = !c.jump && (this.jumpHeld || ((c.jumpTap)));
+    // Eine Flip-Taste löst ihren eigenen Pop aus. Gehaltene Ollie-Taste lädt weiter.
+    const released = !c.jump && (this.jumpHeld || c.jumpTap || this._queuedFlip);
 
     // --- Bewegen
     const wx = this.pos.x, wz = this.pos.z, wy = this.pos.y;
@@ -3028,7 +3032,7 @@ export class Player {
 
   _skatePush(dt, c, wantsGo, speed) {
     const T = TUNING;
-    if (this.butter || c.jump || c.jumpTap || c.pitch < -0.3) {
+    if (this.butter || c.jump || c.jumpTap || this._queuedFlip || c.pitch < -0.3) {
       this.pushing = false;
       this.pushPhase = 0;
       return 0;
@@ -3143,13 +3147,11 @@ export class Player {
     this.flip = 0;
     this.spinVel = 0;
     this.flipVel = 0;
-    this._flipGoal = 0;
     this._spinStart = null;   // nur bei Rail-Ausstieg gesetzt (siehe _leaveRail)
     this._boostDir = 0;
     this._boostT = 0;
     this._spinDir = 0;
     this._lastSpinDir = 0;
-    this._flipDir = 0;
     this._poseSpin = 0;
     this._poseSpinTrail = 0;
     this._poseFlip = 0;
@@ -3160,11 +3162,8 @@ export class Player {
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
     this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
     this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
-    // W, das schon vor der Kante gehalten wurde (Hocke), löst keinen Frontflip aus.
-    // Erst loslassen und neu drücken.
-    // Nur W (Hocke) wird gesperrt; A/D halten soll immer drehen
-    this._steerLock = false;
-    this._pitchLock = (this._prevPitch || 0) > 0;
+    // Anschieben am Boden zählt erst nach Loslassen als Frontflip-Eingabe.
+    this._pitchLock = (this._prevPitch || 0) > 0.28;
     this.grab = null;
     this.grab2 = null;
     this.grabTime = 0;
@@ -3256,6 +3255,7 @@ export class Player {
 
 
     this._skateSpin(dt, c.steer);
+    this._skateBodyFlip(dt, c.pitch);
 
     let grab = c.grab;
     let grab2 = c.grab2;
@@ -3366,6 +3366,16 @@ export class Player {
     }
   }
 
+
+  _skateBodyFlip(dt, pitch) {
+    if (pitch <= 0.28) this._pitchLock = false;
+    const held = !this._pitchLock && Math.abs(pitch) > 0.28;
+    const target = held ? pitch * TUNING.skateBodyFlipMax : 0;
+    const rate = held ? TUNING.skateBodyFlipAccel : TUNING.skateBodyFlipBrake;
+    const before = this.flipVel;
+    this.flipVel = approach(before, target, rate * dt);
+    this.flip += (before + this.flipVel) * 0.5 * dt;
+  }
 
   _updateSkateFlip(dt, grabMode, catchTime, grabs = this.airGrabs, order = this.airGrabOrder) {
     const slot = this._queuedFlip?.slot;
