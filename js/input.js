@@ -16,7 +16,7 @@ export const BINDINGS = [
   { group: 'Ground', action: 'Hold for manuals: forward = nose, back = rear. Steer once to pivot 180°.', keys: ['Shift'], pad: ['LB'] },
   { group: 'Air', action: 'Wind up before the ollie, steer to spin', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Air', action: 'Hold to frontflip or backflip', keys: ['W', '/', 'S'], pad: ['LS ↑↓'] },
-  { group: 'Flip tricks', action: 'Tap a trick button to pop and flip', keys: ['—'], pad: ['—'] },
+  { group: 'Flip tricks', action: 'Tap to pop and flip, hold to keep flipping', keys: ['—'], pad: ['—'] },
   { group: 'Flip tricks', action: 'Kickflip', keys: ['Q'], pad: ['X'] },
   { group: 'Flip tricks', action: 'Pop Shove-it', keys: ['E'], pad: ['B'] },
   { group: 'Flip tricks', action: 'Heelflip', keys: ['F'], pad: ['Y'] },

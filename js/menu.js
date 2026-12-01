@@ -83,7 +83,7 @@ const WIPE_LABELS = {
 
 // Ladebildschirm: Schritte und Tipps
 const TIPS = ([
-  'Tap Q, F, E, C or V to pop and flip the board.',
+  'Tap Q, F, E, C or V to pop and flip the board. Hold to keep it spinning.',
   'Hold W to push. Tap S to powerslide and scrub speed.',
   'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
@@ -93,7 +93,7 @@ const TIPS = ([
 ]);
 // Tipps für Handy/Tablet (ohne Tastatur)
 const TOUCH_TIPS = ([
-  'Tap a trick button to pop and flip the board.',
+  'Tap a trick button to pop and flip the board. Hold to keep it spinning.',
   'Push the stick up to push, pull it back to foot brake.',
   'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
@@ -2071,13 +2071,13 @@ export class Menu {
     kb += `<div class="board__group mono"><span>Fixed</span><span>${pad2(kbGroups.length + 1)}</span></div>
       <div class="bind mono"><span class="bind__action">Pause</span><span class="bind__keys">${keycaps(['Esc'], false)}</span></div>
       <div class="bind mono"><span class="bind__action">Look around (hold)</span><span class="bind__keys">${keycaps(['Right mouse'], false)}</span></div>
-      <p class="keys-note mono">In the air, hold Push for a frontflip or Brake for a backflip. Tap a trick key to pop and flip the board. Hold the Manual key plus a trick key in the air to grab the deck. Esc cancels a key edit, Delete clears it.</p>
+      <p class="keys-note mono">In the air, hold Push for a frontflip or Brake for a backflip. Tap a trick key to pop and flip the board, or hold it to keep flipping. Hold the Manual key plus a trick key in the air to grab the deck. Esc cancels a key edit, Delete clears it.</p>
     </div>`;
     // Touch (Handy/Tablet): eigene Tafel statt Tastatur
     const touch = `<div class="board" style="--i:0">
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie'], ['Pop and flip', 'Trick buttons']]],
-        ['Air', [['Spin', 'Stick ←→'], ['Hold to frontflip or backflip', 'Stick ↑↓'], ['Flip the board', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
+        ['Air', [['Spin', 'Stick ←→'], ['Hold to frontflip or backflip', 'Stick ↑↓'], ['Hold to keep flipping the board', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
         ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
         ['System', [['Pause', 'II'], ['Restart the run (hold 2 s)', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}

@@ -3261,10 +3261,12 @@ export class Player {
     let grab2 = c.grab2;
     {
       const grabMode = c.grabMode ?? c.slide;
-      const catchTime = this._queuedFlip && !grabMode && !this.flipTrick
+      const flip = this.flipTrick;
+      const needsCatchTime = flip ? flip.t + dt >= flip.T : this._queuedFlip;
+      const catchTime = needsCatchTime && !grabMode
         ? this._timeToLand(this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n))
         : Infinity;
-      this._updateSkateFlip(dt, grabMode, catchTime);
+      this._updateSkateFlip(dt, c, catchTime);
       const canGrab = grabMode && !this.flipTrick && (this.vel.y >= 0 || this._timeToLand() > 0.065);
       grab = canGrab && grab ? 'grab-' + grab : null;
       grab2 = null;
@@ -3377,12 +3379,21 @@ export class Player {
     this.flip += (before + this.flipVel) * 0.5 * dt;
   }
 
-  _updateSkateFlip(dt, grabMode, catchTime, grabs = this.airGrabs, order = this.airGrabOrder) {
+  _beginSkateFlip(slot, catchTime, held, elapsed = 0, linkedIn = false) {
+    const spec = SKATE_FLIPS[slot];
+    const budget = catchTime - 0.035 + elapsed;
+    const duration = Math.min(spec.T, budget);
+    const minimum = spec.T * 0.72;
+    if (duration < minimum) return null;
+    return { ...spec, slot, t: elapsed, T: duration, linkedIn, linkedOut: held && budget >= duration + minimum };
+  }
+
+  _updateSkateFlip(dt, c, catchTime, grabs = this.airGrabs, order = this.airGrabOrder) {
+    const grabMode = c.grabMode ?? c.slide;
+    const held = (slot) => !grabMode && (c.grab === slot || c.grab2 === slot);
     const slot = this._queuedFlip?.slot;
     if (!grabMode && !this.flipTrick && slot) {
-      const spec = SKATE_FLIPS[slot];
-      const duration = Math.min(spec.T, catchTime - 0.035);
-      if (duration >= spec.T * 0.72) this.flipTrick = { ...spec, slot, t: 0, T: duration };
+      this.flipTrick = this._beginSkateFlip(slot, catchTime, held(slot));
       this._queuedFlip = null;
     }
     const flip = this.flipTrick;
@@ -3392,7 +3403,11 @@ export class Player {
     if (flip.yaw % 2) this.rig.deckReversed = !this.rig.deckReversed;
     grabs[flip.slot] = (grabs[flip.slot] || 0) + SKATE_FLIPS[flip.slot].T;
     if (order && !order.includes(flip.slot)) order.push(flip.slot);
-    this.flipTrick = null;
+    // Eine Drehung wird immer vollständig beendet. Nur für die nächste muss
+    // die Taste noch gehalten werden und genug Zeit zum Fangen bleiben.
+    this.flipTrick = held(flip.slot) && !this._queuedFlip
+      ? this._beginSkateFlip(flip.slot, catchTime, true, flip.t - flip.T, flip.linkedOut)
+      : null;
   }
 
   _queueSkateFlip(dt, c) {
@@ -3910,7 +3925,7 @@ export class Player {
     }
     this.railOrient = approach(this.railOrient, this.railTarget, 8 * dt);
     const grabMode = c.grabMode ?? c.slide;
-    this._updateSkateFlip(dt, grabMode, left, this.railInfo.grabs, null);
+    this._updateSkateFlip(dt, c, left, this.railInfo.grabs, null);
     this.grab = grabMode && !this.flipTrick && left > 0.065 && c.grab ? 'grab-' + c.grab : null;
     if (this.grab) this.railInfo.grabs[this.grab] = (this.railInfo.grabs[this.grab] || 0) + dt;
     if (this.railHopY > 0) return true;
@@ -4115,6 +4130,8 @@ export class Player {
       fs.p = this.flipTrick.t / this.flipTrick.T;
       fs.roll = this.flipTrick.roll;
       fs.yaw = this.flipTrick.yaw;
+      fs.linkedIn = this.flipTrick.linkedIn;
+      fs.linkedOut = this.flipTrick.linkedOut;
       fs.goofy = rig.goofy !== this.switch;
       fs.reversed = rig.deckReversed;
     } else rig.flipState = null;

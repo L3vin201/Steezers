@@ -16,7 +16,7 @@
 
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
-import { BOARD_GRAB_NAMES, boardSpinSide } from './skateboard.js';
+import { BOARD_GRAB_NAMES, SKATE_FLIPS, boardSpinSide } from './skateboard.js';
 
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
@@ -101,7 +101,13 @@ const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail:
 // Board (Locker → Gear): gleiche Punkte, Board-Namen (skateboard.js)
 const onBoard = () => true;
 const goofy = () => !!(outfit.ids && outfit.ids.stance === 'goofy');
-const gn = (g) => (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[g];
+function gn(slot, seconds) {
+  const name = (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[slot];
+  const spec = SKATE_FLIPS[slot];
+  const count = spec ? Math.round(seconds / spec.T) : 0;
+  const prefix = count < 2 ? '' : count === 2 ? 'Double ' : count === 3 ? 'Triple ' : `${count}× `;
+  return prefix + name;
+}
 const grabMinimum = (slot) => slot.startsWith('grab-') ? 0.12 : SCORING.grabMinTime;
 const BEST_KEY = 'steezers.best.v1';
 
@@ -160,14 +166,15 @@ export function offAxisName(spin, flips) {
 }
 
 /** Grab-Teil des Namens: "Mute", "Mute to Japan" (Wechsel), "Mute + Japan" (Double) */
-function grabName(grabs) {
+function grabName(grabs, held) {
   if (!grabs.length) return '';
-  if (grabs.double) return grabs.double.map(gn).join(' + ');
-  return grabs.map(gn).join(' to ');
+  const name = (slot) => gn(slot, held[slot]);
+  if (grabs.double) return grabs.double.map(name).join(' + ');
+  return grabs.map(name).join(' to ');
 }
 
 /** Name eines Sprungs, z. B. "Switch 540 Mute", "Cork 720 Mute to Japan" oder "Rodeo 540 Japan + Safety" */
-function airTrickName(spin, flips, grabs, isSwitch, spinDir) {
+function airTrickName(spin, flips, grab, isSwitch, spinDir) {
   const parts = [];
   if (isSwitch) parts.push('Switch');
   const n = Math.abs(flips);
@@ -180,9 +187,8 @@ function airTrickName(spin, flips, grabs, isSwitch, spinDir) {
     if (n > 0) parts.push(`${n > 1 ? (n > 2 ? 'Triple ' : 'Double ') : ''}${flips < 0 ? 'Backflip' : 'Frontflip'}`);
     if (spin > 0) parts.push(side + String(spin));
   }
-  const g = grabName(grabs);
-  if (g) parts.push(g);
-  if (!spin && !n && !g) parts.push('Straight Air');
+  if (grab) parts.push(grab);
+  if (!spin && !n && !grab) parts.push('Straight Air');
   return parts.join(' ');
 }
 
@@ -320,7 +326,7 @@ export class TrickSystem {
       if (this.spinDirs.size === 1 && !this.spinDirs.has(e.spinDir)) { base += S.bothWays; bonus.push('Both ways'); }
       if (commit) this.spinDirs.add(e.spinDir);
     }
-    const name = airTrickName(spin, flips, grabs, e.wasSwitch, e.spinDir);
+    const name = airTrickName(spin, flips, grabName(grabs, held), e.wasSwitch, e.spinDir);
     // Abwechslung: Wiederholung zählt weniger (auch live schon so angezeigt)
     const seen = this.counts.get(name) || 0;
     base *= S.repeat[Math.min(seen, S.repeat.length - 1)];
@@ -422,7 +428,7 @@ export class TrickSystem {
     const rg = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
     if (rg) {
       base += S.grabBase + Math.min(rg[1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-      name += ` · ${gn(rg[0])}`;
+      name += ` · ${gn(...rg)}`;
     }
 
     // Ganz durchgezogen = perfekt, kurz angetippt = wackelig
@@ -440,7 +446,7 @@ export class TrickSystem {
     let base = spinPoints(e.spin) * S.spinOutFactor + e.airTime * S.airtimePerSec;
     if (e.pretzel) base *= S.pretzelFactor;
     if (grab) base += S.grabBase + Math.min(grabs[0][1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-    const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? gn(grab) : ''].filter(Boolean).join(' ');
+    const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? gn(...grabs[0]) : ''].filter(Boolean).join(' ');
     this._addTrick(name, base, this._landing(e), { airTime: e.airTime });
   }
 
