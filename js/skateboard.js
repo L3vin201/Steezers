@@ -274,8 +274,12 @@ const _fPiv2 = new THREE.Vector3();
 function applyBoardFlip(b, fs) {
   if (!fs) return;
   const p = Math.min(1, Math.max(0, fs.p));
-  const turn = Math.min(p / 0.88, 1);
-  const e = turn * turn * (3 - 2 * turn);
+  const turn = fs.linkedOut ? p : Math.min(p / 0.88, 1);
+  const rest = 1 - turn;
+  // An verbundenen Drehungen bleibt die Winkelgeschwindigkeit am Übergang erhalten.
+  let e = turn * turn * (3 - 2 * turn);
+  if (fs.linkedIn) e += turn * rest * rest;
+  if (fs.linkedOut) e -= turn * turn * rest;
   const yaw = fs.yaw * Math.PI * e * (fs.goofy ? -1 : 1);
   const roll = fs.roll * Math.PI * 2 * e * (fs.goofy !== !!fs.reversed ? -1 : 1);
   _fq.setFromAxisAngle(_fAxisY, yaw).multiply(_fq2.setFromAxisAngle(_fAxisZ, roll));
