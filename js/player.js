@@ -48,9 +48,10 @@ export const TUNING = {
   skateLedgeFriction: 1.8,
   skateSpinMax: 7.0,    // rad/s
   skateSpinAccel: 43,
-  skateBodyFlipMax: 10, // rad/s
-  skateBodyFlipAccel: 39,
-  skateBodyFlipBrake: 52,
+  skateBodyFlipMax: 4.6, // rad/s – eine Umdrehung dauert ~1.4 s (war viel zu schnell)
+  skateBodyFlipAccel: 26,
+  skateBodyFlipBrake: 40,
+  skateBodyFlipAssist: 0.75, // Landehilfe: so viel vom Flip-Tempo höchstens zum Aufrichten
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -3372,10 +3373,24 @@ export class Player {
   _skateBodyFlip(dt, pitch) {
     if (pitch <= 0.28) this._pitchLock = false;
     const held = !this._pitchLock && Math.abs(pitch) > 0.28;
-    const target = held ? pitch * TUNING.skateBodyFlipMax : 0;
-    const rate = held ? TUNING.skateBodyFlipAccel : TUNING.skateBodyFlipBrake;
     const before = this.flipVel;
-    this.flipVel = approach(before, target, rate * dt);
+    if (held) {
+      // W = Frontflip (Kopf voraus), S = Backflip. Eine Umdrehung ist bewusst
+      // langsamer als ein Spin, damit man sie fliegen sieht.
+      const target = -pitch * TUNING.skateBodyFlipMax;
+      this.flipVel = approach(before, target, TUNING.skateBodyFlipAccel * dt);
+    } else {
+      // Landehilfe: losgelassen dreht der Körper von selbst langsam in die
+      // nächste aufrechte Stellung (Vielfache von 360°) – weich, nie schneller
+      // als der Flip, und rechtzeitig vor dem Aufsetzen fertig.
+      const goal = Math.round(this.flip / TAU) * TAU;
+      const off = goal - this.flip;
+      const ttl = Math.max(0.12, this._timeToLand() - 0.14);
+      const need = Math.abs(off) / ttl;
+      const cap = Math.min(TUNING.skateBodyFlipMax * TUNING.skateBodyFlipAssist, Math.max(1.0, need));
+      const want = Math.abs(off) < 0.02 ? 0 : Math.sign(off) * Math.min(cap, Math.abs(off) * 5);
+      this.flipVel = approach(before, want, TUNING.skateBodyFlipBrake * dt);
+    }
     this.flip += (before + this.flipVel) * 0.5 * dt;
   }
 
