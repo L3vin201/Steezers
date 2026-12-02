@@ -48,10 +48,11 @@ export const TUNING = {
   skateLedgeFriction: 1.8,
   skateSpinMax: 7.0,    // rad/s
   skateSpinAccel: 43,
-  skateBodyFlipMax: 4.6, // rad/s – eine Umdrehung dauert ~1.4 s (war viel zu schnell)
-  skateBodyFlipAccel: 26,
+  skateBodyFlipMax: 8,  // rad/s – eine Umdrehung in ~0.79 s (10 war zu schnell, 4.6 zu langsam)
+  skateBodyFlipAccel: 34,
   skateBodyFlipBrake: 40,
-  skateBodyFlipAssist: 0.75, // Landehilfe: so viel vom Flip-Tempo höchstens zum Aufrichten
+  skateBodyFlipAssist: 2.4,     // Landehilfe: höchstens so schnell aufrichten (rad/s)
+  skateBodyFlipAssistT: 0.35,   // … erst so kurz vor dem Aufsetzen (s)
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -3379,16 +3380,18 @@ export class Player {
       // langsamer als ein Spin, damit man sie fliegen sieht.
       const target = -pitch * TUNING.skateBodyFlipMax;
       this.flipVel = approach(before, target, TUNING.skateBodyFlipAccel * dt);
+    } else if (this._timeToLand() > TUNING.skateBodyFlipAssistT) {
+      // Losgelassen: Drehung läuft einfach aus, nichts wird erzwungen.
+      this.flipVel = approach(before, 0, TUNING.skateBodyFlipBrake * 0.4 * dt);
     } else {
-      // Landehilfe: losgelassen dreht der Körper von selbst langsam in die
-      // nächste aufrechte Stellung (Vielfache von 360°) – weich, nie schneller
-      // als der Flip, und rechtzeitig vor dem Aufsetzen fertig.
+      // Landehilfe nur ganz kurz vor dem Aufsetzen: sanft in die nächste
+      // aufrechte Stellung (Vielfache von 360°) ziehen, nie über das eigene
+      // Flip-Tempo und nur so weit wie die Zeit reicht.
       const goal = Math.round(this.flip / TAU) * TAU;
       const off = goal - this.flip;
-      const ttl = Math.max(0.12, this._timeToLand() - 0.14);
-      const need = Math.abs(off) / ttl;
-      const cap = Math.min(TUNING.skateBodyFlipMax * TUNING.skateBodyFlipAssist, Math.max(1.0, need));
-      const want = Math.abs(off) < 0.02 ? 0 : Math.sign(off) * Math.min(cap, Math.abs(off) * 5);
+      const ttl = Math.max(0.08, this._timeToLand() - 0.02);
+      const cap = Math.min(TUNING.skateBodyFlipAssist, Math.abs(off) / ttl);
+      const want = Math.abs(off) < 0.02 ? 0 : Math.sign(off) * Math.min(cap, Math.abs(off) * 6);
       this.flipVel = approach(before, want, TUNING.skateBodyFlipBrake * dt);
     }
     this.flip += (before + this.flipVel) * 0.5 * dt;
