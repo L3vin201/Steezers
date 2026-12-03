@@ -88,7 +88,7 @@ const TIPS = ([
   'Ollie and line up with a rail or the edge of a ledge.',
   'Mixing up your tricks scores more than repeating the same one.',
   'Steer as you charge the ollie to start a spin with more momentum.',
-  'In the air, hold W for a frontflip or S for a backflip. Release to slow the rotation.',
+  'Use a ramp for frontflips and backflips. Hold W or S in the air, then release to slow the rotation.',
   'Hold Shift + W for a nose manual or Shift + S for a manual.',
 ]);
 // Tipps für Handy/Tablet (ohne Tastatur)
