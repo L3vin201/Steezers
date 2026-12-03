@@ -117,7 +117,7 @@ function buildRamp(ctx) {
         const bottom = new THREE.Vector3(x, 0.13, -d);
         const upper = top(x, d);
         beam(bottom, upper, 0.22, 0.24, steel);
-        beam(top(-x, d), upper, 0.23, 0.28, steel);
+        if (side > 0) beam(top(-x, d), upper, 0.23, 0.28, steel);
         const next = d + 5;
         if (next < to - 0.3 && height(d) > 2.1) beam(bottom, top(x, next), 0.14, 0.14, steel);
       }
