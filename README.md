@@ -76,7 +76,7 @@ Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unte
 - **W** anschieben, **S** per Powerslide bremsen, **A/D** lenken.
 - **Leertaste** halten und loslassen, um einen Ollie zu machen.
 - **Q, E, F, C, V** lösen direkt einen Ollie mit Boardflip aus. Halte die Trick-Taste für weitere Boarddrehungen, solange genug Zeit zum Fangen bleibt. Für mehr Airtime den Ollie mit der **Leertaste** aufladen. In der Luft **A/D** zum Drehen halten oder mit **Shift** plus einer Trick-Taste einen Grab machen.
-- Für Frontflips und Backflips an einer Rampe abspringen. In der Luft **W** für einen Frontflip oder **S** für einen Backflip halten. Beim Loslassen bremst die Drehung ab. Die Landehilfe gleicht kurz vor dem Aufsetzen kleine Winkelfehler aus.
+- Für Frontflips und Backflips an einer Rampe abspringen. In der Luft **W** für einen Frontflip oder **S** für einen Backflip halten. Die Landehilfe fängt fast fertige Drehungen kurz vor dem Aufsetzen ab, auch bei gehaltener Taste.
 - **Shift + W** startet einen Nose Manual, **Shift + S** einen Manual. Während des Manuals löst **A/D** einen 180°-Pivot aus.
 - Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **Leertaste** löst einen Hop auf dem Hindernis aus. Beim Hop ist mit **A/D** ein Wechsel der Grind-Stellung möglich. Am Ende kannst du mit der Leertaste vom Hindernis abspringen.
 - **R** zwei Sekunden halten, um den Run neu zu starten. **Esc** pausiert.

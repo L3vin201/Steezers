@@ -51,9 +51,9 @@ export const TUNING = {
   skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
   skateBodyFlipResponse: 6,
   skateBodyFlipRelease: 12,
-  skateFlipAssistTime: 0.23,
-  skateFlipAssistAngle: THREE.MathUtils.degToRad(30),
-  skateFlipAssistSpeed: 0.85, // rad/s
+  skateFlipAssistTime: 0.32,
+  skateFlipAssistAngle: THREE.MathUtils.degToRad(48),
+  skateFlipAssistSpeed: 3.2, // rad/s
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -3372,25 +3372,26 @@ export class Player {
     if (pitch <= 0.28) this._pitchLock = false;
     const input = this._pitchLock || Math.abs(pitch) <= 0.28
       ? 0 : Math.sign(pitch) * (Math.abs(pitch) - 0.28) / 0.72;
-    const before = this.flipVel;
-    const response = input ? TUNING.skateBodyFlipResponse : TUNING.skateBodyFlipRelease;
-    this.flipVel = damp(before, input * TUNING.skateBodyFlipMax, response, dt);
-    this.flip += (before + this.flipVel) * 0.5 * dt;
-
-    // Nur nahe der aufrechten Stellung beim Abfangen helfen. Der Drehimpuls
-    // bleibt erhalten, und eine unterdrehte Figur wird nicht fertiggedreht.
     const T = TUNING;
+    const before = this.flipVel;
+    let response = input ? T.skateBodyFlipResponse : T.skateBodyFlipRelease;
+    let target = input * T.skateBodyFlipMax;
     const error = wrapAngle(this.flip);
     const off = Math.abs(error);
-    const speed = Math.abs(this.flipVel);
-    if (Math.abs(pitch) > 0.28 || this.vel.y >= 0 || off < 0.005 || off >= T.skateFlipAssistAngle || speed >= 1.7) return;
-    const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
-    const smoothstep = THREE.MathUtils.smoothstep;
-    const near = 1 - smoothstep(this._timeToLand(floor), 0.05, T.skateFlipAssistTime);
-    const aligned = 1 - smoothstep(off, 0.27, T.skateFlipAssistAngle);
-    const settled = 1 - smoothstep(speed, 0.45, 1.7);
-    const correction = Math.min(off * 7, T.skateFlipAssistSpeed) * near * aligned * settled;
-    this.flip = approach(this.flip, this.flip - error, correction * dt);
+    // Kurz vor dem Kontakt die Drehung auffangen, auch bei gehaltener Taste.
+    // Beim Gegensteuern und während einer unvollständigen Drehung bleibt der Input direkt.
+    if (this.vel.y < 0 && Math.abs(this.flip) > Math.PI && off < T.skateFlipAssistAngle && input * this.flip >= 0) {
+      const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+      const remaining = this._timeToLand(floor);
+      const near = 1 - THREE.MathUtils.smoothstep(remaining, 0.09, T.skateFlipAssistTime);
+      const aligned = 1 - THREE.MathUtils.smoothstep(off, 0.50, T.skateFlipAssistAngle);
+      const assist = near * aligned;
+      const catchSpeed = THREE.MathUtils.clamp(-error / Math.max(0.1, remaining), -T.skateFlipAssistSpeed, T.skateFlipAssistSpeed);
+      target = lerp(target, catchSpeed, assist);
+      response = lerp(response, 16, assist);
+    }
+    this.flipVel = damp(before, target, response, dt);
+    this.flip += (before + this.flipVel) * 0.5 * dt;
   }
 
   _beginSkateFlip(slot, catchTime, held, elapsed = 0, linkedIn = false) {

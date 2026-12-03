@@ -450,7 +450,7 @@ function featureHeight(x, d, base) {
       if (underMesh || ((onSteps))) h -= stairRiser(f) + 0.15;
       continue;
     }
-    if (f.type !== 'kicker') continue;
+    if (f.type !== 'kicker' || f.customMesh) continue;
     if (f.noHill && KICKER_MOUND) continue;   // steht auf dem Hügel eines Nachbar-Kickers
     let ax = Math.abs(x - (f.hillX ?? f.x));
     let dk = d;          // Lage entlang des Kickers (beim Hip im gedrehten Rahmen)
@@ -2329,6 +2329,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
        // Skate-Spiel: Stadt statt Schneeberge
 
     for (const f of LINE.features) {
+      if (f.customMesh) continue;
       let built;
       if (f.type === 'kicker') built = buildKicker(f, mats);
       else if (f.type === 'box') built = buildBox(f, mats);
