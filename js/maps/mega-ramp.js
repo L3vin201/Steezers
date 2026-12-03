@@ -51,12 +51,18 @@ function landingHeight(d) {
   // Die mittlere Schräge läuft weit über den normalen Aufsetzpunkt hinaus.
   const steepStart = landingStart + 13;
   const runoff = landingStart + 42;
-  if (d < steepStart) return heightBetween(d, landingStart, steepStart, 25, 20.4, -0.39, -0.61);
-  if (d < runoff) return heightBetween(d, steepStart, runoff, 20.4, 3.75, -0.61, -0.49);
+  if (d < steepStart) return heightBetween(d, landingStart, steepStart, 23.4, 18.25, -0.34, -0.44);
+  if (d < runoff) return heightBetween(d, steepStart, runoff, 18.25, 3.75, -0.44, -0.49);
   if (d < landingEnd) return heightBetween(d, runoff, landingEnd, 3.75, deckBase, -0.49, 0);
   if (d <= deckExit) return quarterHeight(d);
   if (d >= finish) return deckBase;
   return heightBetween(d, deckExit, finish, quarterHeight(quarterLip), deckBase, 0, 0);
+}
+
+function deckHeight(x, d) {
+  if (d >= -8 && d <= lip && Math.abs(x) <= deckWidth / 2) return approachHeight(d);
+  if (d >= landingStart && d <= finish + 8 && Math.abs(x) <= landingWidth / 2) return landingHeight(d);
+  return null;
 }
 
 function plywoodTexture() {
@@ -165,9 +171,33 @@ function ridingSurface(from, to, width, height, material, offset = 0, lift = 0) 
   return mesh;
 }
 
+function landingShell(material) {
+  const faces = [];
+  const half = landingWidth / 2;
+  const bottom = 0.03;
+  const segments = Math.ceil((landingEnd - landingStart) / 0.22);
+  const face = (a, b, c, d) => faces.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let i = 0; i < segments; i++) {
+    const a = THREE.MathUtils.lerp(landingStart, landingEnd, i / segments);
+    const b = THREE.MathUtils.lerp(landingStart, landingEnd, (i + 1) / segments);
+    const yA = landingHeight(a) - 0.025;
+    const yB = landingHeight(b) - 0.025;
+    face([-half, bottom, -a], [-half, yA, -a], [-half, yB, -b], [-half, bottom, -b]);
+    face([half, bottom, -b], [half, yB, -b], [half, yA, -a], [half, bottom, -a]);
+  }
+  const top = landingHeight(landingStart) - 0.025;
+  face([-half, bottom, -landingStart], [half, bottom, -landingStart], [half, top, -landingStart], [-half, top, -landingStart]);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces, 3));
+  geometry.computeVertexNormals();
+  const shell = new THREE.Mesh(geometry, material);
+  shell.castShadow = shell.receiveShadow = true;
+  return shell;
+}
+
 function buildRamp(ctx) {
   const group = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ map: plywoodTexture(), roughness: 0.79 });
+  const wood = new THREE.MeshStandardMaterial({ map: plywoodTexture(), roughness: 0.79, side: THREE.DoubleSide });
   const steel = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.68, metalness: 0.35 });
   const edge = new THREE.MeshStandardMaterial({ color: 0xb94425, roughness: 0.66 });
   const coping = new THREE.MeshStandardMaterial({ color: 0xb4b5b5, roughness: 0.38, metalness: 0.65 });
@@ -224,6 +254,7 @@ function buildRamp(ctx) {
     return deck;
   });
   group.add(...extensions);
+  group.add(landingShell(new THREE.MeshStandardMaterial({ color: 0x3b454a, roughness: 0.82, side: THREE.DoubleSide })));
   group.add(ridingSurface(finish + 2.9, finish + 3.1, landingWidth - 0.3, landingHeight, edge, 0, 0.012));
   block(0, 0.014, -124, 103, 0.029, 316, concrete);
   for (const side of [-1, 1]) {
@@ -337,6 +368,7 @@ export const megaRamp = {
     slope: () => 0,
     startSlope: 0,
     height: arenaHeight,
+    deckHeight,
     maxSurfaceHeight: towerHeight,
     popScale,
     segX: 56,
