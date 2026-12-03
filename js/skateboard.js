@@ -89,16 +89,21 @@ export async function loadSkateModel(url = 'assets/models/skateboard.glb?v=1') {
   // Deck-Oberseite in der Mitte (dort stehen die Füsse)
   const pos = geo.attributes.position;
   let top = 0;
+  let halfWidth = 0;
   const wheelMin = [Infinity, Infinity];
   const wheelMax = [-Infinity, -Infinity];
   for (let i = 0; i < pos.count; i++) {
     const z = pos.getZ(i), y = pos.getY(i);
-    if (Math.abs(z) < 0.06) top = Math.max(top, y);
+    if (Math.abs(z) < 0.06) {
+      top = Math.max(top, y);
+      halfWidth = Math.max(halfWidth, Math.abs(pos.getX(i)));
+    }
     if (Math.abs(z) < 0.1 || y > 0.014) continue;
     const half = z < 0 ? 0 : 1;
     wheelMin[half] = Math.min(wheelMin[half], z);
     wheelMax[half] = Math.max(wheelMax[half], z);
   }
+  if (halfWidth > 0 && halfWidth < SK_W) geo.scale(SK_W / halfWidth, 1, 1);
   const axleZ = wheelMin.map((min, i) => Number.isFinite(min) ? (min + wheelMax[i]) / 2 : (i ? TRUCK_Z : -TRUCK_Z));
   const mat = mesh.material;
   if (mat) { mat.roughness = 0.75; mat.metalness = 0; }
@@ -185,7 +190,7 @@ const _bA = new THREE.Vector3();
 const _bB = new THREE.Vector3();
 const _bE = new THREE.Euler();
 /** Deck am Fahrrahmen ausrichten, während die Füsse separat animiert werden. */
-export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
+export function placeBoard(rig, ANKLE_H, PIVOT_Y, fitStance) {
   const b = rig.board;
   if (!b || !b.visible || b.parent !== rig.pivot) return;
   if (rig.boardHeld) {
@@ -201,16 +206,36 @@ export function placeBoard(rig, ANKLE_H, PIVOT_Y) {
   rig.legs.R.ankle.getWorldPosition(_bB);
   rig.pivot.worldToLocal(_bA);
   rig.pivot.worldToLocal(_bB);
-  {
-    // Das Skateboard folgt dem Fahrrahmen. Die Füsse bewegen sich relativ zum Deck.
-    const y = rig.pushBoardY != null ? rig.body.position.y + rig.pushBoardY
-      : Math.min(_bA.y, _bB.y) - ANKLE_H - (b.userData.deckTop ?? DECK_TOP);
-    b.position.set((rig.goofy ? -1 : 1) * 0.0725, y, (_bA.z + _bB.z) * 0.5 * (1 - (rig.skatePushBlend || 0)));
-    b.quaternion.setFromAxisAngle(_fAxisY, rig.deckReversed ? Math.PI : 0);
-    applyBoardFlip(b, rig.flipState);
-    b.updateMatrixWorld(true);
-    return;
+  const shoe = rig.shoe;
+  const sole = shoe?.sole ?? ANKLE_H;
+  const clearance = 0.004;
+  const top = b.userData.deckTop ?? DECK_TOP;
+  const toes = rig.goofy ? -1 : 1;
+  const x = toes * 0.064;
+  const y = rig.pushBoardY != null ? rig.body.position.y + rig.pushBoardY
+    : Math.min(_bA.y, _bB.y) - sole - clearance - top;
+  b.position.set(x, y, 0);
+  b.quaternion.setFromAxisAngle(_fAxisY, rig.deckReversed ? Math.PI : 0);
+  b.updateMatrixWorld(true);
+
+  if (fitStance) {
+    const front = rig.goofy !== !!rig.switchStance ? 'R' : 'L';
+    const direction = rig.switchStance ? -1 : 1;
+    const reversal = rig.deckReversed ? -1 : 1;
+    for (const side of ['L', 'R']) {
+      const leading = side === front;
+      const yaw = -toes * Math.PI / 2 + toes * direction * (leading ? 0.45 : -0.10);
+      const mid = shoe?.center ?? 0.035;
+      // Centre the sole over the deck instead of lining up the ankle with it.
+      const weight = 1 - (rig.skatePushBlend || 0);
+      placeSkateFoot(rig.legs[side], rig, b, Math.sin(yaw) * mid * reversal,
+        top + sole + clearance, (direction * (leading ? -0.225 : 0.245) + Math.cos(yaw) * mid) * reversal,
+        yaw, weight);
+    }
+    rig.body.updateMatrixWorld(true);
   }
+  applyBoardFlip(b, rig.flipState);
+  b.updateMatrixWorld(true);
 }
 
 export function applyBoardOutfit(rig, outfit) {
@@ -237,12 +262,13 @@ export function boardPose(rig, p) {
   return boardArms(q, 1 - Math.min(1, Math.max(0, p.legDirect || 0)));
 }
 
-/** Schultern leicht offen, Kopf schaut über die vordere Schulter in Fahrtrichtung */
+/** Turn the chest towards the leading shoulder, including when riding switch. */
 export function boardUpperBody(rig) {
-  const s = rig.goofy ? -1 : 1;
+  const side = rig.goofy ? -1 : 1;
+  const front = side * (rig.switchStance ? -1 : 1);
   const riding = 1 - (rig.skatePushBlend || 0);
-  rig.torso.rotation.y += s * 0.32 * riding;
-  rig.head.rotation.y = s * 0.95 * riding;
+  rig.torso.rotation.y += front * 0.48 * riding;
+  rig.head.rotation.y = front * 0.96 * riding;
 }
 
 // --------------------------------------------------------------------------
@@ -402,7 +428,10 @@ const pushKnee = new THREE.Quaternion();
 const pushAdjust = new THREE.Quaternion();
 const pushHinge = new THREE.Vector3(1, 0, 0);
 
-function placePushFoot(leg, board, x, y, z, weight) {
+const footFrame = new THREE.Quaternion();
+const footYaw = new THREE.Quaternion();
+
+function placeSkateFoot(leg, rig, board, x, y, z, yaw, weight) {
   pushGoal.set(x, y, z).applyMatrix4(board.matrixWorld);
   leg.hip.parent.worldToLocal(pushGoal).sub(leg.hip.position);
   const thigh = -leg.knee.position.y;
@@ -414,8 +443,11 @@ function placePushFoot(leg, board, x, y, z, weight) {
   pushReach.copy(leg.ankle.position).applyQuaternion(pushKnee).add(leg.knee.position).normalize();
   pushAdjust.setFromUnitVectors(pushReach, pushGoal.normalize());
   leg.hip.quaternion.slerp(pushAdjust, weight);
-  pushAdjust.copy(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
-  leg.ankle.quaternion.slerp(pushAdjust, weight);
+  leg.hip.parent.getWorldQuaternion(footFrame);
+  footFrame.multiply(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
+  rig.pivot.getWorldQuaternion(pushAdjust);
+  pushAdjust.multiply(footYaw.setFromAxisAngle(_fAxisY, yaw));
+  leg.ankle.quaternion.slerp(footFrame.multiply(pushAdjust), weight);
 }
 
 /** Standfuss bleibt auf dem Deck, der andere läuft seitlich vorn nach hinten. */
@@ -433,14 +465,12 @@ export function skatePushFeet(rig, t, ankleHeight, isSwitch, braking) {
   const lift = planted ? 0 : Math.sin(Math.PI * swing) * 0.15;
   const stroke = THREE.MathUtils.lerp(-0.11, 0.32, phase);
   const footZ = THREE.MathUtils.lerp(stroke, 0.22, braking);
-  placePushFoot(rig.legs[side > 0 ? 'L' : 'R'], board, 0, deckTop + ankleHeight, direction * -0.18, blend);
-  placePushFoot(rig.legs[rig.skatePush], board, side * direction * 0.22,
-    ankleHeight + lift * (1 - braking), direction * footZ, blend);
-}
-
-/** Kopf in Fahrtrichtung: normal zur Nose, switch zum Tail (Kopfdrehung in rad) */
-export function boardLook(rig, isSwitch) {
-  return (rig.goofy ? -1 : 1) * (isSwitch ? -1 : 1) * 0.95;
+  const sole = rig.shoe?.sole ?? ankleHeight;
+  const yaw = isSwitch ? Math.PI : 0;
+  placeSkateFoot(rig.legs[side > 0 ? 'L' : 'R'], rig, board, 0,
+    deckTop + sole + 0.004, direction * -0.18, yaw + side * 0.25, blend);
+  placeSkateFoot(rig.legs[rig.skatePush], rig, board, side * direction * 0.22,
+    sole + lift * (1 - braking), direction * footZ, yaw, blend);
 }
 
 /**
