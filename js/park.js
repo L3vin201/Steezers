@@ -1064,6 +1064,7 @@ function buildTerrain(mats) {
     return out;
   };
   const LOD_DIST = [0, 140, 320];
+  const detailSteps = LINE.terrain?.lod === false ? [1] : [1, 2, 4];
   for (let r0 = 0; r0 < segZ; r0 += CH) {
     const r1 = Math.min(segZ, r0 + CH);
     // Hülle nur aus den Zeilen dieses Stücks (sonst wäre sie so gross wie das ganze Gelände)
@@ -1074,7 +1075,7 @@ function buildTerrain(mats) {
     const center = box.getCenter(new THREE.Vector3());
     const lod = new THREE.LOD();
     lod.position.copy(center);
-    [1, 2, 4].forEach((step, li) => {
+    detailSteps.forEach((step, li) => {
       const part = new THREE.BufferGeometry();
       for (const [k, attr] of Object.entries(geo.attributes)) part.setAttribute(k, attr);
       if (step === 1) part.setIndex(new THREE.BufferAttribute(index.slice(r0 * rowTris, r1 * rowTris), 1));
