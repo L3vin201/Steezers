@@ -3020,7 +3020,7 @@ canvas.pol__img { background: #e9edf3; }
    Mal neu weichzeichnen (teuer), und auf manchen Laptop-Grafikchips flackert
    das als schwarze Rechtecke. Dafür etwas dichtere Hintergründe.
    ========================================================================== */
-.hud, .hud *, .touch__btn, .liftskip__btn, #hud-party.pboard, .hud__restart {
+.hud, .hud *, .touch__btn, .liftskip__btn, #hud-party.pboard {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
