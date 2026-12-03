@@ -79,7 +79,7 @@ Cloudflare-PR-Builds verwenden `npx wrangler preview` und die Einstellungen unte
 - Für Frontflips und Backflips an einer Rampe abspringen. In der Luft **W** für einen Frontflip oder **S** für einen Backflip halten. Die Landehilfe fängt fast fertige Drehungen kurz vor dem Aufsetzen ab, auch bei gehaltener Taste.
 - **Shift + W** startet einen Nose Manual, **Shift + S** einen Manual. Während des Manuals löst **A/D** einen 180°-Pivot aus.
 - Für einen Grind längs auf dem Rail oder der Kante einer Ledge aufsetzen, für einen Boardslide quer. **Leertaste** löst einen Hop auf dem Hindernis aus. Beim Hop ist mit **A/D** ein Wechsel der Grind-Stellung möglich. Am Ende kannst du mit der Leertaste vom Hindernis abspringen.
-- **R** zwei Sekunden halten, um den Run neu zu starten. **Esc** pausiert.
+- **R** setzt dich sofort an den Start und startet den Run neu. **Esc** pausiert.
 - Am Ziel erscheint die Zusammenfassung mit Score, Tempo, Airtime und dem besten Trick. **Ride again** startet wieder oben.
 - Controller werden unterstützt. Die Belegung steht im Spiel unter **How to play**.
 

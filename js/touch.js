@@ -17,7 +17,6 @@ export const touch = {
   jump: false,
   grab: null,
   grabMode: false,
-  respawnHeld: false,
   edges: new Set(),        // Inputs tapped this frame
 };
 
@@ -42,7 +41,7 @@ function build() {
     <div class="touch__stick" aria-hidden="true"><span class="touch__knob"></span></div>
     <div class="touch__top">
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="pause" aria-label="Pause">II</button>
-      <button class="touch__btn touch__btn--sys mono" type="button" data-hold="respawn" aria-label="Hold to restart the run">↺</button>
+      <button class="touch__btn touch__btn--sys mono" type="button" data-tap="restart" aria-label="Restart the run">↺</button>
       <button class="touch__btn touch__btn--sys touch__btn--grab-mode mono" type="button" data-tap="grab-mode" aria-pressed="false">Grab</button>
     </div>
     <div class="touch__ctx">
@@ -126,7 +125,6 @@ function setKnob(dx, dy) {
 function refresh() {
   const list = [...held.values()];
   touch.jump = list.some((t) => t.dataset.hold === 'jump');
-  touch.respawnHeld = list.some((t) => t.dataset.hold === 'respawn');
   const g = list.reverse().find((t) => t.dataset.grab);   // zuletzt gedrückter Grab zählt
   touch.grab = g ? g.dataset.grab : null;
 }
@@ -145,7 +143,7 @@ function release() {
   held.clear();
   stick = null;
   touch.steer = touch.pitch = 0;
-  touch.jump = touch.respawnHeld = false;
+  touch.jump = false;
   touch.grab = null;
   touch.edges.clear();
   if (root) {

@@ -7,7 +7,7 @@ const rollInEnd = 74;
 const launchBase = 8.65;
 const lip = 106;
 const lipHeight = 23.5;
-const lipSlope = 0.61;
+const lipSlope = 0.74;
 const landingStart = lip + 36;
 const landingEnd = landingStart + 60;
 const quarterStart = landingEnd + 14;
@@ -49,10 +49,10 @@ function quarterHeight(d) {
 
 function landingHeight(d) {
   // Die mittlere Schräge läuft weit über den normalen Aufsetzpunkt hinaus.
-  const steepStart = landingStart + 13;
+  const steepStart = landingStart + 22;
   const runoff = landingStart + 42;
-  if (d < steepStart) return heightBetween(d, landingStart, steepStart, 23.4, 18.25, -0.34, -0.44);
-  if (d < runoff) return heightBetween(d, steepStart, runoff, 18.25, 3.75, -0.44, -0.49);
+  if (d < steepStart) return heightBetween(d, landingStart, steepStart, 25, 15, -0.26, -0.63);
+  if (d < runoff) return heightBetween(d, steepStart, runoff, 15, 3.75, -0.63, -0.49);
   if (d < landingEnd) return heightBetween(d, runoff, landingEnd, 3.75, deckBase, -0.49, 0);
   if (d <= deckExit) return quarterHeight(d);
   if (d >= finish) return deckBase;

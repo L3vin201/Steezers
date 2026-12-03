@@ -51,9 +51,9 @@ export const TUNING = {
   skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
   skateBodyFlipResponse: 6,
   skateBodyFlipRelease: 12,
-  skateFlipAssistTime: 0.60,
-  skateFlipAssistAngle: THREE.MathUtils.degToRad(72),
-  skateFlipAssistSpeed: 4.6, // rad/s
+  skateFlipAssistTime: 0.84,
+  skateFlipAssistAngle: THREE.MathUtils.degToRad(88),
+  skateFlipAssistSpeed: 6.1, // rad/s
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -3415,13 +3415,13 @@ export class Player {
         : this._timeToLand(this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n));
       // Beim Überdrehen früher bremsen, damit der Schwung die Figur nicht
       // aus dem Bereich zieht, in dem sie sich noch abfangen kann.
-      const fullAssist = error * before > 0 ? 0.48 : 0.26;
+      const fullAssist = error * before > 0 ? 0.65 : 0.44;
       const near = 1 - THREE.MathUtils.smoothstep(remaining, fullAssist, T.skateFlipAssistTime);
-      const aligned = 1 - THREE.MathUtils.smoothstep(off, 0.77, T.skateFlipAssistAngle);
+      const aligned = 1 - THREE.MathUtils.smoothstep(off, 1.02, T.skateFlipAssistAngle);
       const assist = near * aligned;
       const catchSpeed = THREE.MathUtils.clamp(-error / Math.max(0.1, remaining), -T.skateFlipAssistSpeed, T.skateFlipAssistSpeed);
       target = lerp(target, catchSpeed, assist);
-      response = lerp(response, 19, assist);
+      response = lerp(response, 24, assist);
     }
     this.flipVel = damp(before, target, response, dt);
     this.flip += (before + this.flipVel) * 0.5 * dt;
