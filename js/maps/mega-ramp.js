@@ -1,19 +1,19 @@
 // Mega Ramp: Holzbelag auf einer Stahlkonstruktion, mit freiem Gap und Quarterpipe.
 import * as THREE from 'three';
 import { kicker } from './parts.js';
-import { buildCityBlocks } from './skatepark.js';
 
-const lip = 62;
-const landingStart = 75.5;
-const landingEnd = 103;
-const quarterStart = 111;
-const radius = 9.4;
-const quarterLip = quarterStart + 8.85;
-const deckExit = quarterLip + 3;
-const finish = 146;
-const deckBase = 0.56;
-const deckWidth = 12;
-const landingWidth = 17;
+const towerHeight = 36;
+const lip = 80;
+const landingStart = 100;
+const landingEnd = 143;
+const quarterStart = 155;
+const radius = 13.4;
+const quarterLip = quarterStart + 12.9;
+const deckExit = quarterLip + 4;
+const finish = 202;
+const deckBase = 0.65;
+const deckWidth = 15;
+const landingWidth = 23;
 
 function heightBetween(d, from, to, y0, y1, slope0, slope1) {
   const length = to - from;
@@ -24,11 +24,11 @@ function heightBetween(d, from, to, y0, y1, slope0, slope1) {
 }
 
 function approachHeight(d) {
-  if (d <= 5) return 24;
-  if (d < 26) return heightBetween(d, 5, 26, 24, 9.2, 0, -0.67);
-  if (d < 46) return heightBetween(d, 26, 46, 9.2, deckBase, -0.67, 0);
-  if (d < 49) return deckBase;
-  return heightBetween(d, 49, lip, deckBase, 4.55, 0, 0.46);
+  if (d <= 5) return towerHeight;
+  if (d < 31) return heightBetween(d, 5, 31, towerHeight, 15, 0, -0.79);
+  if (d < 60) return heightBetween(d, 31, 60, 15, deckBase, -0.79, 0);
+  if (d < 64) return deckBase;
+  return heightBetween(d, 64, lip, deckBase, 5.55, 0, 0.4);
 }
 
 function quarterHeight(d) {
@@ -37,7 +37,7 @@ function quarterHeight(d) {
 }
 
 function landingHeight(d) {
-  if (d < landingEnd) return heightBetween(d, landingStart, landingEnd, 5.25, deckBase, -0.32, 0);
+  if (d < landingEnd) return heightBetween(d, landingStart, landingEnd, 6.35, deckBase, -0.29, 0);
   if (d <= deckExit) return quarterHeight(d);
   if (d >= finish) return deckBase;
   return heightBetween(d, deckExit, finish, quarterHeight(quarterLip), deckBase, 0, 0);
@@ -70,6 +70,67 @@ function plywoodTexture() {
   return texture;
 }
 
+function arenaHeight(x, d) {
+  const rise = THREE.MathUtils.smoothstep(Math.abs(x), 58, 145);
+  const back = THREE.MathUtils.smoothstep(d, 230, 375);
+  return rise * (3 + 12 * Math.sin(x * 0.025 + d * 0.022) ** 2)
+    + back * (6 + 12 * Math.sin(x * 0.031 + d * 0.008) ** 2);
+}
+
+function arenaTrees(group) {
+  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.26, 1, 7);
+  const crownGeo = new THREE.SphereGeometry(1, 9, 6);
+  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x665044 }), 124);
+  const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), 248);
+  const tree = new THREE.Object3D();
+  const colors = [0x536a46, 0x485c3e, 0x667647, 0x435b4a].map(c => new THREE.Color(c));
+  for (let i = 0; i < 124; i++) {
+    const side = i % 2 ? -1 : 1;
+    const d = -25 + (i % 62) * 4.75;
+    const x = side * (48 + 33 * (0.5 + 0.5 * Math.sin(i * 2.73)));
+    const size = 2.7 + 2.3 * (0.5 + 0.5 * Math.cos(i * 3.19));
+    const y = arenaHeight(x, d);
+    tree.position.set(x, y + size * 0.47, -d);
+    tree.scale.setScalar(size);
+    tree.updateMatrix();
+    trunk.setMatrixAt(i, tree.matrix);
+    for (let part = 0; part < 2; part++) {
+      tree.position.set(x + side * part * size * 0.25, y + size * (0.97 + part * 0.27), -d + 0.7 * part);
+      tree.scale.set(size * (0.48 - part * 0.13), size * 0.48, size * 0.52);
+      tree.updateMatrix();
+      crown.setMatrixAt(i * 2 + part, tree.matrix);
+      crown.setColorAt(i * 2 + part, colors[(i + part) % colors.length]);
+    }
+  }
+  trunk.castShadow = crown.castShadow = true;
+  group.add(trunk, crown);
+}
+
+function venueSign() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#17212c';
+  ctx.fillRect(0, 0, 1024, 256);
+  ctx.fillStyle = '#df6239';
+  ctx.fillRect(0, 0, 21, 256);
+  ctx.fillRect(1003, 0, 21, 256);
+  ctx.textAlign = 'center';
+  ctx.font = 'italic 900 117px sans-serif';
+  ctx.fillStyle = '#f7ecd9';
+  ctx.fillText('MEGA RAMP', 510, 144);
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillStyle = '#ee9a6b';
+  ctx.fillText('STEEZERS SKATE ARENA', 512, 200);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 5.5),
+    new THREE.MeshStandardMaterial({ map, roughness: 0.84 }),
+  );
+}
+
 function ridingSurface(from, to, width, height, material, offset = 0, lift = 0) {
   const geometry = new THREE.PlaneGeometry(width, to - from, 1, Math.ceil((to - from) / 0.22));
   geometry.rotateX(-Math.PI / 2);
@@ -89,13 +150,20 @@ function ridingSurface(from, to, width, height, material, offset = 0, lift = 0) 
 }
 
 function buildRamp(ctx) {
-  const group = buildCityBlocks(ctx);
+  const group = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ map: plywoodTexture(), roughness: 0.79 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x272b32, roughness: 0.68, metalness: 0.35 });
-  const edge = new THREE.MeshStandardMaterial({ color: 0xc84125, roughness: 0.66 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.68, metalness: 0.35 });
+  const edge = new THREE.MeshStandardMaterial({ color: 0xb94425, roughness: 0.66 });
   const coping = new THREE.MeshStandardMaterial({ color: 0xb4b5b5, roughness: 0.38, metalness: 0.65 });
+  const stands = new THREE.MeshStandardMaterial({ color: 0x3f5359, roughness: 0.8 });
+  const concrete = new THREE.MeshStandardMaterial({ color: 0x96998e, roughness: 0.96 });
+  const freshPaint = new THREE.MeshStandardMaterial({ color: 0xe9ddc6, roughness: 0.78 });
   const extensions = [];
-  const boxes = new Map([[steel, []], [edge, []], [coping, []]]);
+  const boxes = new Map([[steel, []], [edge, []], [coping, []], [stands, []], [concrete, []], [freshPaint, []]]);
+
+  function block(x, y, z, width, height, depth, material) {
+    boxes.get(material).push(new THREE.BoxGeometry(width, height, depth).translate(x, y, z));
+  }
 
   function beam(a, b, width, depth, material) {
     const delta = new THREE.Vector3().subVectors(b, a);
@@ -141,38 +209,75 @@ function buildRamp(ctx) {
   });
   group.add(...extensions);
   group.add(ridingSurface(finish + 2.9, finish + 3.1, landingWidth - 0.3, landingHeight, edge, 0, 0.012));
+  block(0, 0.014, -94, 88, 0.029, 254, concrete);
+  for (const side of [-1, 1]) {
+    block(side * 15.4, 0.037, -94, 0.16, 0.035, 236, freshPaint);
+    block(side * 34.4, 0.038, -100, 0.21, 0.035, 209, freshPaint);
+  }
+  arenaTrees(group);
 
   // Coping, erhöhte Startbrüstung und dunkle Einfassungen am Gap.
   for (const [d, width, y, material] of [
     [lip, deckWidth, approachHeight(lip), coping],
     [quarterLip, landingWidth, quarterHeight(quarterLip), coping],
-    [-7.9, deckWidth, 25, steel],
+    [-7.9, deckWidth, towerHeight + 1, steel],
   ]) {
     beam(new THREE.Vector3(-width / 2, y, -d), new THREE.Vector3(width / 2, y, -d), 0.08, 0.09, material);
   }
   for (const side of [-1, 1]) {
     const x = side * deckWidth / 2;
+    const guardHeight = towerHeight + 1;
     for (const d of [-8, -4, 0, 4]) {
-      beam(new THREE.Vector3(x, 24, -d), new THREE.Vector3(x, 25, -d), 0.11, 0.11, steel);
+      beam(new THREE.Vector3(x, towerHeight, -d), new THREE.Vector3(x, guardHeight, -d), 0.11, 0.11, steel);
     }
-    beam(new THREE.Vector3(x, 25, 8), new THREE.Vector3(x, 25, -4), 0.14, 0.14, steel);
+    beam(new THREE.Vector3(x, guardHeight, 8), new THREE.Vector3(x, guardHeight, -4), 0.14, 0.14, steel);
     // Publikumsstufen öffnen den Blick auf Absprung und Landung.
-    for (let tier = 0; tier < 5; tier++) {
-      const aisle = side * (13 + tier * 0.95);
-      for (const d of [59, 83]) {
-        const seat = new THREE.BoxGeometry(0.88, 0.45 + tier * 0.32, 19);
-        seat.translate(aisle, (0.45 + tier * 0.32) * 0.5, -d);
-        boxes.get(tier % 2 ? steel : edge).push(seat);
+    for (const d of [74, 112, 150]) {
+      for (let tier = 0; tier < 8; tier++) {
+        const aisle = side * (21.4 + tier * 1.24);
+        const standHeight = 0.42 + tier * 0.49;
+        for (const offset of [-6.3, 6.3]) {
+          block(aisle, standHeight * 0.5, -d + offset, 1.2, standHeight, 11, stands);
+          block(aisle, standHeight + 0.13, -d + offset, 0.55, 0.26, 10.7, tier === 0 || tier === 7 ? edge : steel);
+        }
+        block(aisle, standHeight * 0.5 - 0.09, -d, 1.24, standHeight - 0.18, 1.55, concrete);
       }
+      for (const offset of [-12, 12]) {
+        const far = side * 31.2;
+        beam(new THREE.Vector3(far, 4.6, -d + offset), new THREE.Vector3(far, 7.5, -d + offset), 0.17, 0.17, steel);
+        beam(new THREE.Vector3(far, 7.5, -d + offset), new THREE.Vector3(side * 22.7, 7.02, -d + offset), 0.22, 0.23, steel);
+      }
+      block(side * 27.15, 7.33, -d, 9.1, 0.19, 25.3, freshPaint);
     }
-    for (const d of [43, 94]) {
-      const pole = side * 19;
-      beam(new THREE.Vector3(pole, 0, -d), new THREE.Vector3(pole, 12, -d), 0.25, 0.25, steel);
-      const fixture = new THREE.BoxGeometry(3.2, 0.49, 0.33);
-      fixture.translate(pole, 11.9, -d);
-      boxes.get(coping).push(fixture);
+    for (const d of [48, 133, 173]) {
+      const pole = side * 37;
+      beam(new THREE.Vector3(pole, 0, -d), new THREE.Vector3(pole, 19, -d), 0.43, 0.43, steel);
+      block(pole, 18.8, -d, 4.2, 0.81, 0.62, steel);
+      for (let lamp = -1; lamp <= 1; lamp++) block(pole + lamp * 1.24, 18.79, -d + 0.32, 1.0, 0.57, 0.12, freshPaint);
     }
   }
+
+  // Service-Stufen am Roll-in und Arena-Anzeige oberhalb der Quarterpipe.
+  const stairX = deckWidth / 2 + 1.35;
+  for (let d = 3.7; d < 58; d += 0.59) {
+    const y = approachHeight(d);
+    block(stairX, y - 0.09, -d, 2.35, 0.18, 0.63, steel);
+    if (Math.round((d - 3.7) / 0.59) % 4 === 0) {
+      beam(new THREE.Vector3(stairX + 1.14, y - 0.02, -d), new THREE.Vector3(stairX + 1.14, y + 1.04, -d), 0.08, 0.08, coping);
+    }
+  }
+  for (let d = 3.7; d < 58; d += 1.2) {
+    const x = stairX + 1.14;
+    beam(new THREE.Vector3(x, approachHeight(d) + 1.04, -d),
+      new THREE.Vector3(x, approachHeight(d + 1.2) + 1.04, -d - 1.2), 0.09, 0.09, coping);
+  }
+  const sign = venueSign();
+  sign.position.set(0, 16.0, -184);
+  group.add(sign);
+  for (const x of [-10.8, 10.8]) {
+    beam(new THREE.Vector3(x, 0, -184.8), new THREE.Vector3(x, 18.75, -184.8), 0.48, 0.58, steel);
+  }
+  block(0, 16, -184.36, 22.2, 5.7, 0.64, steel);
 
   for (const [material, geometries] of boxes) {
     const mesh = new THREE.Mesh(ctx.mergeGeometries(geometries), material);
@@ -188,20 +293,20 @@ export const megaRamp = {
   noStretch: true,
   num: '02',
   name: 'Mega Ramp',
-  mood: 'goldenhour',
+  mood: 'mega',
   style: 'Big Air',
   level: 'Expert',
-  alt: 24,
-  desc: 'A 24 m roll-in drops into a 13.5 m gap, a wide landing and a full-width quarterpipe.',
-  width: 24,
+  alt: towerHeight,
+  desc: 'A 36 m roll-in, a 20 m gap and a 23 m wide quarterpipe in an open-air skate arena.',
+  width: 30,
   slope: 0,
   sides: 'open',
   bareFinish: true,
   finish,
-  end: 171,
+  end: 228,
   features: [
     kicker('mega-gap', '01', 'Mega Gap', 'XS', lip, 0, {
-      length: lip - 49, height: approachHeight(lip), width: deckWidth,
+      length: lip - 64, height: approachHeight(lip), width: deckWidth,
       landing: landingEnd - lip, gap: landingStart - lip, keepTerrain: true, customMesh: true,
     }),
     kicker('mega-quarter', '02', 'Quarterpipe', 'XS', quarterLip, 0, {
@@ -212,8 +317,9 @@ export const megaRamp = {
   terrain: () => ({
     slope: () => 0,
     startSlope: 0,
-    height: () => 0,
+    height: arenaHeight,
     segX: 72,
+    groundMaterial: (bumpMap) => new THREE.MeshStandardMaterial({ color: 0x7b8a61, bumpMap, bumpScale: 0.04, roughness: 1 }),
     decor: buildRamp,
   }),
 };
