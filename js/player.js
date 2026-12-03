@@ -51,9 +51,9 @@ export const TUNING = {
   skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
   skateBodyFlipResponse: 6,
   skateBodyFlipRelease: 12,
-  skateFlipAssistTime: 0.32,
-  skateFlipAssistAngle: THREE.MathUtils.degToRad(48),
-  skateFlipAssistSpeed: 3.2, // rad/s
+  skateFlipAssistTime: 0.60,
+  skateFlipAssistAngle: THREE.MathUtils.degToRad(72),
+  skateFlipAssistSpeed: 4.6, // rad/s
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -2513,22 +2513,6 @@ export class Player {
   get speed() { return this.vel.length(); }
   /** Tempo für Anzeige/Kamera: ohne die unsichtbare Luftbremse (siehe _updateAir) */
   get shownSpeed() { return this.speed; }
-  /** Wo man ungefähr landet (Distanz entlang der Piste): Flugbahn vorausrechnen */
-  _predictLandD() {
-    const T = TUNING;
-    const h = 1 / 30;
-    let x = this.pos.x, y = this.pos.y, z = this.pos.z;
-    let vx = this.vel.x, vy = this.vel.y, vz = this.vel.z;
-    for (let i = 0; i < 240; i++) {
-      vy -= TUNING.gravity * h;
-      const k = 1 - T.airDrag * (LINE.dragK ?? 1) * Math.hypot(vx, vy, vz) * h;
-      vx *= k; vy *= k; vz *= k;
-      x += vx * h; y += vy * h; z += vz * h;
-      if (vy < 0 && y <= this.park.heightAt(x, -z)) break;
-    }
-    return -z;
-  }
-
   /** Luftbremse aufheben: das im Flug weggenommene Vorwärtstempo kommt zurück */
 
   setVisible(v) { this.rig.root.visible = v; }
@@ -2705,6 +2689,15 @@ export class Player {
     const park = this.park;
     let h = park.heightAt(x, d);
     if (support) support.box = null;
+
+    const deck = park.deckHeightAt(x, d);
+    if (deck != null && deck > h && deck <= fromY + 1.2) {
+      const back = park.deckHeightAt(x, d - 0.12);
+      const front = park.deckHeightAt(x, d + 0.12);
+      const length = back != null && front != null ? 0.24 : 0.12;
+      outNormal.set(0, 1, ((front ?? deck) - (back ?? deck)) / length).normalize();
+      return deck;
+    }
 
     const e = 0.35;
     const hx = (park.heightAt(x + e, d) - park.heightAt(x - e, d)) / (2 * e);
@@ -3138,6 +3131,7 @@ export class Player {
     this.popped = popped;
     this.sinceGround = 0;
     this.airTime = 0;
+    this._deckLanding = null;
     // Punkte (tricks.js): Höhe über Boden, Weite und Beginn der Drehung messen
     this._airMaxH = 0;
     this._takeoffX = this.pos.x; this._takeoffZ = this.pos.z;
@@ -3209,10 +3203,44 @@ export class Player {
 
   /** Verbleibende Flugzeit bis zum Boden (grob, ohne Luftwiderstand) */
   _timeToLand(floor = this.park.heightAt(this.pos.x, -this.pos.z)) {
+    if (LINE.terrain?.deckHeight && this.state === 'air') return this._timeToDeck();
     const agl = Math.max(0, this.pos.y - floor);
     const g = TUNING.gravity;
     const vy = this.vel.y;
     return (vy + Math.sqrt(vy * vy + 2 * g * agl)) / g;
+  }
+
+  _timeToDeck() {
+    const cached = this._deckLanding;
+    if (cached && this.airTime - cached.at < 0.045) return Math.max(0, cached.time - (this.airTime - cached.at));
+    const step = 1 / 24;
+    const drag = TUNING.airDrag * (LINE.dragK ?? 1);
+    let { x, y, z } = this.pos;
+    let { x: vx, y: vy, z: vz } = this.vel;
+    let previous = Math.max(0, y - this.park.surfaceHeightAt(x, -z));
+    let time = 0;
+    while (time < 5) {
+      time += step;
+      // Gravitation und Luftwiderstand wie im Flug; über die Deckhöhe entlang
+      // der Flugbahn testen, damit unter dem Gap kein falscher Boden zählt.
+      const beforeY = vy;
+      vy -= TUNING.gravity * step;
+      const keep = Math.max(0, 1 - drag * Math.hypot(vx, vy, vz) * step);
+      vx *= keep;
+      vy *= keep;
+      vz *= keep;
+      x += vx * step;
+      y += (beforeY + vy) * 0.5 * step;
+      z += vz * step;
+      const clearance = y - this.park.surfaceHeightAt(x, -z);
+      if (clearance <= 0 && (vy < 0 || clearance < -0.05)) {
+        time -= step * (-clearance / Math.max(1e-5, previous - clearance));
+        break;
+      }
+      previous = Math.max(0, clearance);
+    }
+    this._deckLanding = { at: this.airTime, time };
+    return time;
   }
 
 
@@ -3382,14 +3410,18 @@ export class Player {
     // Kurz vor dem Kontakt die Drehung auffangen, auch bei gehaltener Taste.
     // Beim Gegensteuern und während einer unvollständigen Drehung bleibt der Input direkt.
     if (this.vel.y < 0 && Math.abs(this.flip) > Math.PI && off < T.skateFlipAssistAngle && input * this.flip >= 0) {
-      const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
-      const remaining = this._timeToLand(floor);
-      const near = 1 - THREE.MathUtils.smoothstep(remaining, 0.09, T.skateFlipAssistTime);
-      const aligned = 1 - THREE.MathUtils.smoothstep(off, 0.50, T.skateFlipAssistAngle);
+      const remaining = LINE.terrain?.deckHeight
+        ? this._timeToLand()
+        : this._timeToLand(this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n));
+      // Beim Überdrehen früher bremsen, damit der Schwung die Figur nicht
+      // aus dem Bereich zieht, in dem sie sich noch abfangen kann.
+      const fullAssist = error * before > 0 ? 0.48 : 0.26;
+      const near = 1 - THREE.MathUtils.smoothstep(remaining, fullAssist, T.skateFlipAssistTime);
+      const aligned = 1 - THREE.MathUtils.smoothstep(off, 0.77, T.skateFlipAssistAngle);
       const assist = near * aligned;
       const catchSpeed = THREE.MathUtils.clamp(-error / Math.max(0.1, remaining), -T.skateFlipAssistSpeed, T.skateFlipAssistSpeed);
       target = lerp(target, catchSpeed, assist);
-      response = lerp(response, 16, assist);
+      response = lerp(response, 19, assist);
     }
     this.flipVel = damp(before, target, response, dt);
     this.flip += (before + this.flipVel) * 0.5 * dt;
@@ -4005,6 +4037,8 @@ export class Player {
 
   /** Steckt der Fahrer in einem Feature-Modell (Kicker-Rampe, Box, Absprunghügel)? */
   _insideFeature(x, z, feetY) {
+    const deck = this.park.deckHeightAt(x, -z);
+    if (deck != null) return feetY + 0.19 < deck;
     const top = feetY + 8;
     this._ray.set(this._tmp.set(x, top, z), DOWN);
     this._ray.far = 8 - ((0.13));            // Stufen bis 22 cm fährt man hoch, alles darüber ist Wand
