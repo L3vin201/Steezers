@@ -2546,7 +2546,7 @@ export class Player {
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
     const x = this.park.centerX(d) + lane;
     this.pos.set(x, 0, -d);
-    this.pos.y = this.groundAt(x, -d, 50, this.normal);
+    this.pos.y = this.groundAt(x, -d, LINE.terrain?.maxSurfaceHeight ?? 50, this.normal);
     this.heading = Math.atan2(-this.park.centerX(d + 1) + this.park.centerX(d), 1);
     this.switch = false;
     this.state = 'ground';
@@ -3112,8 +3112,9 @@ export class Player {
 
     this._popPend = true;  // Pop am Boden, noch nicht abgehoben (Eindrehen halten)
     const T = TUNING;
-    const strength = (T.skatePop + T.skatePopCharge * this.charge);
-    // Der Abdruck folgt stärker der Schneefläche. Auf flachem Boden bleibt er senkrecht.
+    const popScale = LINE.terrain?.popScale?.(this.pos.x - this.park.centerX(this.d), this.d) ?? 1;
+    const strength = (T.skatePop + T.skatePopCharge * this.charge) * popScale;
+    // Der Abdruck ist auf flachem Boden senkrecht und folgt auf Rampen leicht der Fläche.
     this._tmp.copy(n).lerp(UP, (0.8)).normalize();
     this.vel.addScaledVector(this._tmp, strength);
     this.popped = true;
