@@ -51,6 +51,9 @@ export const TUNING = {
   skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
   skateBodyFlipResponse: 6,
   skateBodyFlipRelease: 12,
+  skateFlipAssistTime: 0.23,
+  skateFlipAssistAngle: THREE.MathUtils.degToRad(30),
+  skateFlipAssistSpeed: 0.85, // rad/s
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -3373,6 +3376,21 @@ export class Player {
     const response = input ? TUNING.skateBodyFlipResponse : TUNING.skateBodyFlipRelease;
     this.flipVel = damp(before, input * TUNING.skateBodyFlipMax, response, dt);
     this.flip += (before + this.flipVel) * 0.5 * dt;
+
+    // Nur nahe der aufrechten Stellung beim Abfangen helfen. Der Drehimpuls
+    // bleibt erhalten, und eine unterdrehte Figur wird nicht fertiggedreht.
+    const T = TUNING;
+    const error = wrapAngle(this.flip);
+    const off = Math.abs(error);
+    const speed = Math.abs(this.flipVel);
+    if (Math.abs(pitch) > 0.28 || this.vel.y >= 0 || off < 0.005 || off >= T.skateFlipAssistAngle || speed >= 1.7) return;
+    const floor = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    const smoothstep = THREE.MathUtils.smoothstep;
+    const near = 1 - smoothstep(this._timeToLand(floor), 0.05, T.skateFlipAssistTime);
+    const aligned = 1 - smoothstep(off, 0.27, T.skateFlipAssistAngle);
+    const settled = 1 - smoothstep(speed, 0.45, 1.7);
+    const correction = Math.min(off * 7, T.skateFlipAssistSpeed) * near * aligned * settled;
+    this.flip = approach(this.flip, this.flip - error, correction * dt);
   }
 
   _beginSkateFlip(slot, catchTime, held, elapsed = 0, linkedIn = false) {
