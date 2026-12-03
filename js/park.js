@@ -2404,6 +2404,14 @@ export function buildPark(scene, quality, { defer = false } = {}) {
   /** Fahrer gegen Gebäude (Aufpralltempo in m/s, 0 = frei) */
   // root als echter Getter (Object.assign würde nur den Wert beim Bauen kopieren)
   Object.defineProperty(park, 'root', { get: () => root, enumerable: true });
-  Object.assign(park, { heightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load });
+  Object.assign(park, { heightAt, deckHeightAt, surfaceHeightAt, baseHeight, centerX, centerSlope, halfAt, colliders, rails, update, setQuality, load });
   return park;
+}
+
+function deckHeightAt(x, d) {
+  return LINE.terrain?.deckHeight?.(x - centerX(d), d) ?? null;
+}
+
+function surfaceHeightAt(x, d) {
+  return Math.max(heightAt(x, d), deckHeightAt(x, d) ?? -Infinity);
 }
