@@ -1071,7 +1071,7 @@ async function boot() {
       // Lodge: beim Fahren oben rechts, im Pausenmenü oben links (Unterseiten der Pause: weg)
       lodge.sync(menu.busy || game.replay.active ? '' : game.paused ? (menu.current === 'pause' ? 'pause' : '') : menu.inGame ? 'game' : '');
       focus = game.replay.active ? game.replay.focus : game.focus;
-      fade = game.replay.active ? 0 : game.fade;
+      fade = 0;
     } else {
       if (!deferPark) menuCam.update(dt, camera, elapsed);
       if (menu.current === 'main' && !menu.inGame) {

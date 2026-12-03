@@ -25,8 +25,6 @@ const CRASH_TEXT = { drehung: 'Under-rotated', flip: 'Over-flipped', aufprall: '
 // Kamera-Einstellungen auf dem Lift, relativ zum Sitz:
 // p/l = [entlang Seil bergauf, nach aussen (weg von der Mastmitte), Höhe]
 
-const RESTART_HOLD = 2; // Sekunden R halten für einen Neustart (kurz drücken macht nichts mehr)
-
 export class Game {
   constructor({ scene, park, onFinish }) {
     this.onFinish = onFinish;
@@ -44,9 +42,6 @@ export class Game {
     this.replay = new Replay(this.player);
     this.active = false;
     this.paused = false;
-    this.fade = 0;          // Blende beim Respawn/Neustart (0..1)
-    this._fadeDir = 0;
-    this._pending = null;   // Aktion, wenn die Blende voll ist
     this._finishTimer = 0;
   }
 
@@ -59,8 +54,6 @@ export class Game {
     this._newRun();
     this.player.setVisible(true);
     this.hud.show();
-    this.fade = 0;
-    this._fadeDir = 0;
   }
 
   stop() {
@@ -70,15 +63,12 @@ export class Game {
     audio.ride(null);
     this.player.setVisible(false);
     this.hud.hide();
-    this.fade = 0;
   }
 
   /** Neu starten (aus dem Pausenmenü) */
 
   restart() {
     this._newRun();
-    this.fade = 0;
-    this._fadeDir = 0;
     this.paused = false;
   }
 
@@ -141,7 +131,7 @@ export class Game {
   }
 
   _newRun() {
-    // neuer Run, während der alte noch lief (R halten): alter Run zählt als abgebrochen
+    // Beginnt ein neuer Run während der Fahrt, zählt der alte als abgebrochen.
     if (this.phase === 'run') this._reportRun(false);
     this._xpSent = false;
     window.dispatchEvent(new CustomEvent('steezers:runStart'));   // Zähler "Runs started" (main.js)
@@ -177,38 +167,12 @@ export class Game {
     this.chase.snap();
   }
 
-  /** Blende rein, Aktion ausführen, Blende raus */
-  _fadeThen(action) {
-    if (this._fadeDir > 0) return;
-    this._fadeDir = 1;
-    this._pending = action;
-  }
-
   update(dt, camera, controls) {
     const player = this.player;
 
-    // R halten: nach 2 s ganzer Run neu (einen Respawn per Taste gibt es nicht mehr)
-    if (controls.restartHold && !this._rLock) {
-      // echte Zeit (nicht dt): auch bei Rucklern genau 3 s
-      const now = performance.now();
-      if (!this._rStart) this._rStart = now;
-      this._rHold = (now - this._rStart) / 1000;
-      if (this._rHold >= RESTART_HOLD) {
-        this._rHold = 0;
-        this._rStart = 0;
-        this._rLock = true;               // erst nach Loslassen wieder
-        this.hud.setRestart(0);
-        this._fadeThen(() => this._newRun());
-      }
-    } else {
-      if (!controls.restartHold) this._rLock = false;
-      this._rHold = 0;
-      this._rStart = 0;
-    }
-    this.hud.setRestart(this._rHold > 0.25 ? (this._rHold - 0.25) / (RESTART_HOLD - 0.25) : 0);
+    if (controls.restartTap) this.restart();
 
-    // Während der Blende keine Eingaben
-    let c = this._fadeDir > 0 ? { ...controls, steer: 0, pitch: 0, jump: false, jumpTap: false, grab: null, grab2: null, flipTap: null, respawn: false } : controls;
+    let c = controls;
     // Physik in festen kleinen Schritten (max. 1/120 s): gleiches Fahrgefühl
     // bei 30 wie bei 144 FPS, und stabile Landungen auch bei Rucklern.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
@@ -274,34 +238,11 @@ export class Game {
       }
     }
 
-    this._updateFade(dt);
 
     this.chase.update(dt, camera, player, settings.get('camDistance'), settings.get('camAngle'), settings.get('speedFx') !== false);
     this.replay.record(dt, camera);   // nach der Kamera: Replay-Kamera «Gameplay» = genau dieses Bild
     this.hud.update(player, this._nearRail(player), this.tricks, this);
   }
-
-  _updateFade(dt) {
-    if (this._fadeDir !== 0) {
-      this.fade += this._fadeDir * dt * 4;
-      if (this.fade >= 1) {
-        this.fade = 1;
-        if (this._pending) this._pending();
-        this._pending = null;
-        this._fadeDir = -1;
-      } else if (this.fade <= 0) {
-        this.fade = 0;
-        this._fadeDir = 0;
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // Sessellift
-  // ------------------------------------------------------------------------
-
-
-
 
   /** Steht eine Rail/Box direkt vor dem Fahrer? (für den Shift-Hinweis) */
   _nearRail(player) {
