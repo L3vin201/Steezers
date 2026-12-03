@@ -26,7 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
-import { buildBoard, placeBoard, applyBoardOutfit, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFeet, skateContactZ, boardLook, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE_FLIPS } from './skateboard.js';
+import { buildBoard, placeBoard, applyBoardOutfit, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFeet, skateContactZ, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE_FLIPS } from './skateboard.js';
 
 // --------------------------------------------------------------------------
 // Feintuning – alle Werte an einer Stelle
@@ -48,6 +48,8 @@ export const TUNING = {
   skateLedgeFriction: 1.8,
   skateSpinMax: 7.0,    // rad/s
   skateSpinAccel: 43,
+  skateSpinAssistTime: 0.42,
+  skateSpinAssistAngle: THREE.MathUtils.degToRad(48),
   skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
   skateBodyFlipResponse: 6,
   skateBodyFlipRelease: 12,
@@ -768,11 +770,11 @@ function baggyClothes(model, mask) {
 
 /**
  * Schuhsohle des linken Fusses aus dem Modell messen (Ruhelage, umgedreht:
- * vorne = -z), relativ zum Knöchel: toe/heel = Sohlen-Enden, w = Breite.
+ * vorne = -z), relativ zum Knöchel.
  */
 function measureBoot(model, F, foot, footY) {
   const v = new THREE.Vector3();
-  let toe = 0, heel = 0, x0 = Infinity, x1 = -Infinity, n = 0;
+  let toe = 0, heel = 0, sole = 0, n = 0;
   model.traverse((o) => {
     if (!o.isMesh) return;
     const p = o.geometry.attributes.position;
@@ -782,13 +784,12 @@ function measureBoot(model, F, foot, footY) {
       const z = v.z - foot.z;
       toe = Math.min(toe, z);
       heel = Math.max(heel, z);
-      x0 = Math.min(x0, v.x);
-      x1 = Math.max(x1, v.x);
+      sole = Math.max(sole, foot.y - v.y);
       n++;
     }
   });
-  if (n < 10) return { toe: -0.237, heel: 0.046, w: 0.13 };
-  return { toe, heel, w: Math.min(0.16, x1 - x0) };
+  if (n < 10) return { toe: -0.21, heel: 0.06, sole: ANKLE_H };
+  return { toe, heel, sole };
 }
 
 // Farbzonen der Maske (Wert im Rotkanal) → Outfit
@@ -1685,7 +1686,10 @@ function attachMixamo(rig) {
   rig.legSpread = cfg.legSpread || 0;
   rig.hipsExtra = (P('Hips').y - P('LeftUpLeg').y) + (P('LeftFoot').y - footY);
   // Schuhsohle relativ zum Knöchel (umgedreht: vorne = -z), aus dem Modell gemessen
-  rig.boot = measureBoot(model, F, P('LeftFoot'), footY);
+  const boot = measureBoot(model, F, P('LeftFoot'), footY);
+  const shoeScale = THREE.MathUtils.clamp(0.272 / (boot.heel - boot.toe), 0.74, 0.95);
+  rig.shoe = { sole: boot.sole * 0.94, center: -(boot.toe + boot.heel) * 0.5 * shoeScale };
+  const shoeFit = new THREE.Matrix4().makeScale(shoeScale, 0.94, shoeScale);
   rig.root.updateMatrixWorld(true);
   const rootInv = rig.root.matrixWorld.clone().invert();
 
@@ -1754,6 +1758,7 @@ function attachMixamo(rig) {
     const D = new THREE.Matrix4().makeTranslation(...new THREE.Vector3().setFromMatrixPosition(J0).toArray());
     if (q) D.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q));
     if (squash) D.multiply(new THREE.Matrix4().makeScale(1, squash, 1));   // Glied zeigt nach unten (y)
+    if (anchor.endsWith('Foot')) D.multiply(shoeFit);
     D.multiply(new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)).multiply(W[n]);
     list.push({ bone: b, joint, offset: J0.clone().invert().multiply(D) });
   }
@@ -2137,11 +2142,11 @@ export function updateJoints(rig) {
 }
 
 /** Knochen des Modells auf die Gelenk-Gruppen setzen (nach jeder Pose aufrufen) */
-export function syncRig(rig, updateBoard = true) {
+export function syncRig(rig, updateBoard = true, fitStance = false) {
   const mdl = rig.model;
-  if (!mdl) { rig.root.updateMatrixWorld(true); if (updateBoard) placeBoard(rig, ANKLE_H, PIVOT_Y); return; }
+  if (!mdl) { rig.root.updateMatrixWorld(true); if (updateBoard) placeBoard(rig, ANKLE_H, PIVOT_Y, fitStance); return; }
   updateJoints(rig);
-  if (updateBoard) placeBoard(rig, ANKLE_H, PIVOT_Y);
+  if (updateBoard) placeBoard(rig, ANKLE_H, PIVOT_Y, fitStance);
   // Eltern der obersten Knochen (Armatur, Modell-Wurzel) auf Stand bringen
   if (!mdl.tops) mdl.tops = [...new Set(mdl.bones.map((b) => b.bone.parent).filter((o) => !o.isBone))];
   for (const o of mdl.tops) o.updateWorldMatrix(true, false);
@@ -2468,9 +2473,7 @@ export function applyPose(rig, p) {
   // der Ellbogen dreht das Abspreizen der Schulter grösstenteils zurück
   rig.arms.L.elbow.rotation.set(p.lel, 0, -lsz * FOREARM_DOWN);
   rig.arms.R.elbow.rotation.set(p.rel, 0, -rsz * FOREARM_DOWN);
-  syncRig(rig);
-  // Stöcke gerade nach hinten, parallel (Wunsch des Besitzers: kein V);
-  // setzt auch das seitliche Ausweichen von keepPolesAbove zurück
+  syncRig(rig, true, rig.switchStance != null);
 }
 
 // ==========================================================================
@@ -3389,6 +3392,20 @@ export class Player {
     // Öffnen der Arme oder Gegenlenken bremst. Der Winkel bleibt vom eigenen
     // Drehimpuls abhängig, auch wenn der Skater zwischen zwei Stances landet.
     this.spinVel *= Math.exp(-(input ? 0.7 : 3.6) * dt);
+    // Guide an initiated spin towards the nearest rideable orientation late in flight.
+    // A turn still far from either stance needs more input or a longer jump.
+    const T = TUNING;
+    if (this._spinStartT != null && Math.abs(this.spin - (this._spinStart ?? 0)) > 0.28 && this.vel.y < 0 && T.skateSpinAssistTime > 0) {
+      const time = this._timeToLand();
+      if (time < T.skateSpinAssistTime) {
+        const travel = Math.atan2(-this.vel.x, -this.vel.z);
+        const error = wrapAngle(2 * (this.heading + this.spin - travel)) * 0.5;
+        const alignment = 1 - THREE.MathUtils.smoothstep(Math.abs(error), T.skateSpinAssistAngle * 0.55, T.skateSpinAssistAngle);
+        const weight = alignment * (1 - THREE.MathUtils.smoothstep(time, 0.08, T.skateSpinAssistTime));
+        const target = THREE.MathUtils.clamp(-error / Math.max(0.095, time), -5, 5);
+        this.spinVel = damp(this.spinVel, target, 19 * weight, dt);
+      }
+    }
     this.spin += (before + this.spinVel) * 0.5 * dt;
     if (Math.abs(this.spinVel) > 0.5) {
       this._lastSpinDir = Math.sign(this.spinVel);
@@ -4146,6 +4163,7 @@ export class Player {
     if (this.state !== 'ground' || rig.skatePushBlend < 0.005) rig.skatePushBlend = 0;
     rig.skatePush = rig.skatePushBlend > 0 ? (rig.goofy !== this.switch ? 'L' : 'R') : null;
     rig.pushBoardY = null;
+    rig.switchStance = this.switch;
     if ((!rig.boardHeld)) {
       const side = rig.goofy ? 1 : -1;
       rig.body.rotation.y = side * Math.PI / 2 * (1 - rig.skatePushBlend * (this.switch ? -1 : 1));
@@ -4396,16 +4414,14 @@ export class Player {
         target.lsx = lerp(target.lsx, 0.45, balance * 0.4); target.rsx = lerp(target.rsx, 0.45, balance * 0.4);
 
       }
-      // Switch (rückwärts): aufrecht und locker wie ein Freestyler, nicht in
-      // der Hocke; Oberkörper leicht in Fahrtrichtung gedreht, Blick über die Schulter
-      // Auch mit Gas (W) bleibt man switch aufrecht, nur leicht mehr in den Knien
-      // (Wunsch des Besitzers) – keine tiefe Hocke rückwärts
-      // Board: locker, nicht tief in den Knien (Wunsch des Besitzers)
-      // (gilt normal und switch: auf dem Board fährt man switch gleich, nur der Blick dreht)
-      {
-        target.crouch = Math.max(0.36 + Math.abs(this.lean) * 0.2 + tuck * 0.1, ch * 0.9, this.landSquash);
-        target.lean = 0.14 + tuck * 0.08 + ch * 0.45;
-      }
+      // Flexed knees and a small weight shift towards the lead truck.
+      const lead = (rig.goofy !== this.switch) ? -1 : 1;
+      const riding = 1 - rig.skatePushBlend;
+      target.crouch = Math.max(0.24 + Math.abs(this.lean) * 0.28 + tuck * 0.18, ch * 0.9, this.landSquash);
+      target.lean = 0.10 + tuck * 0.12 + ch * 0.45;
+      target.roll = lead * (0.065 + tuck * 0.045) * riding;
+      target.lsx -= lead * 0.105 * riding;
+      target.rsx += lead * 0.105 * riding;
       // Landung abfedern (Feder): in die Knie, Oberkörper nach vorne, Hände vor
       // zum Ausbalancieren – beim Nachschwingen kurz etwas aufrechter
       const ab = this._abs || 0;
@@ -4429,7 +4445,7 @@ export class Player {
       const footW = (this.rig.legs.R.hip.position.x - this.rig.legs.L.hip.position.x) / 2 + (this.rig.legLen || 0.88) * Math.sin(HIP_SPREAD);
       // Freestyle: wenig Angulation, Oberkörper ruhig und fast aufrecht, Kopf waagrecht
       target.legDiff = footW * Math.sin(leanL * SKI_LEAN_VIS) * 0.8;
-      target.roll = -leanL * 0.2;
+      target.roll -= leanL * 0.2;
       target.headRoll = -leanL * 0.32;
       // Einfedern in Mulden/Kicker-Radius, Strecken über Kuppen
       const load = THREE.MathUtils.clamp(this._rideLoad / TUNING.gravity, -0.6, 1.6);
@@ -4725,28 +4741,25 @@ export class Player {
     const popRate = this.state === 'air' && !this.grab ? lerp(airPoseRate, 20, this._popExt || 0) : airPoseRate;
     this._blendPose(target, dt, this.pushing ? 18 : this.state === 'air' ? popRate : lerp(4.5, 12, landSoft));
     this._grabIK(dt);
-    // Switch: Kopf schaut über die Schulter in Fahrtrichtung
-    let lookBack = this.switch && this.state === 'ground' ? 1.3 : 0;
-    // Board: Kopf schaut immer in Fahrtrichtung – normal zur Nose, switch zum Tail
-    if ((!rig.boardHeld)) lookBack = boardLook(rig, this.switch) * (1 - rig.skatePushBlend);
-    // Kopf schaut in die Kurve voraus
-    if (this.state === 'ground') lookBack += THREE.MathUtils.clamp((this._yawRate || 0) * 0.22, -0.35, 0.35);
-    // Der Blick eilt dem Körper voraus. Die Betonung bleibt beim Übergang
-    // zwischen halben Umdrehungen stetig und folgt der entspannten Drehpose.
-    if (this.state === 'air') {
-      const spot = 0.82 + 0.18 * Math.cos(this.spin * 2);
-      // Kopf schaut in die Drehrichtung (Wunsch des Besitzers: deutlich)
-      lookBack += THREE.MathUtils.clamp(this._poseSpin * 0.12, -0.85, 0.85) * spot * (this.grab ? 0.6 : 1);
-    }
-    // In die Landung schauen (Wunsch des Besitzers): kommt man switch an
-    // (oder dreht dorthin), schaut der Kopf über die Schulter in Fahrtrichtung;
-    // im Fallen (auch nach einem Flip) senkt sich der Blick auf die Landung
-
-    this._headYaw = damp(this._headYaw || 0, lookBack, 8, dt);
-    if (Math.abs(this._headYaw) > 0.002 || rig.head.rotation.y !== 0) {
-      rig.head.rotation.y = this._headYaw;
-      syncRig(rig);
-    }
+    // Spot where the skater is actually travelling, relative to the chest.
+    const air = this.state === 'air';
+    const spinLook = THREE.MathUtils.clamp((this._poseSpin || 0) * 0.12, -1.0, 1.0);
+    const gaze = this._tmp.set(this.vel.x, 0, this.vel.z);
+    if (gaze.lengthSq() < 0.25) gaze.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
+    if (this.state === 'ground') gaze.applyAxisAngle(UP, THREE.MathUtils.clamp((this._yawRate || 0) * 0.13, -0.22, 0.22));
+    rig.head.parent.getWorldQuaternion(this._q2).invert();
+    gaze.applyQuaternion(this._q2);
+    const ahead = Math.atan2(-gaze.x, -gaze.z);
+    const neck = THREE.MathUtils.clamp(ahead, -1.44, 1.44);
+    const smoothstep = THREE.MathUtils.smoothstep;
+    const spot = air && this.vel.y < 0
+      ? (1 - smoothstep(this._timeToLand(), 0.08, 0.40)) * (1 - smoothstep(Math.abs(ahead), 1.18, 2.15))
+      : 0;
+    const look = air ? lerp(rig.head.rotation.y + spinLook, neck, spot) : neck;
+    this._headYaw = damp(this._headYaw || 0, THREE.MathUtils.clamp(look, -1.44, 1.44), air ? 9 : 13, dt);
+    rig.head.rotation.y = this._headYaw;
+    rig.head.rotation.x += spot * 0.18;
+    syncRig(rig, false);
     // Board: Board liegt am Boden auf dem Boden (skateboard.js)
     if ((rig.board) && rig.board.visible) {
       let gap = 0;

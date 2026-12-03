@@ -1,4 +1,4 @@
-// Mega Ramp: Holzbelag auf einer Stahlkonstruktion, mit freiem Gap und Quarterpipe.
+// Mega Ramp: Holzbelag auf einer Stahlkonstruktion, mit freiem Gap und flachem Auslauf.
 import * as THREE from 'three';
 import { kicker } from './parts.js';
 
@@ -10,11 +10,7 @@ const lipHeight = 23.5;
 const lipSlope = 0.74;
 const landingStart = lip + 36;
 const landingEnd = landingStart + 60;
-const quarterStart = landingEnd + 14;
-const radius = 13.4;
-const quarterLip = quarterStart + 12.9;
-const deckExit = quarterLip + 4;
-const finish = quarterStart + 49;
+const finish = landingEnd + 63;
 const deckBase = 0.65;
 const deckWidth = 46;
 const landingWidth = deckWidth;
@@ -42,11 +38,6 @@ function popScale(x, d) {
   return onLaunch ? THREE.MathUtils.lerp(1, 0.19, THREE.MathUtils.smoothstep(d, rollInEnd - 3, rollInEnd + 3)) : 1;
 }
 
-function quarterHeight(d) {
-  const u = Math.min(Math.max(0, d - quarterStart), quarterLip - quarterStart);
-  return deckBase + radius - Math.sqrt(radius * radius - u * u);
-}
-
 function landingHeight(d) {
   // Die mittlere Schräge läuft weit über den normalen Aufsetzpunkt hinaus.
   const steepStart = landingStart + 22;
@@ -54,9 +45,7 @@ function landingHeight(d) {
   if (d < steepStart) return heightBetween(d, landingStart, steepStart, 25, 15, -0.26, -0.63);
   if (d < runoff) return heightBetween(d, steepStart, runoff, 15, 3.75, -0.63, -0.49);
   if (d < landingEnd) return heightBetween(d, runoff, landingEnd, 3.75, deckBase, -0.49, 0);
-  if (d <= deckExit) return quarterHeight(d);
-  if (d >= finish) return deckBase;
-  return heightBetween(d, deckExit, finish, quarterHeight(quarterLip), deckBase, 0, 0);
+  return deckBase;
 }
 
 function deckHeight(x, d) {
@@ -266,7 +255,6 @@ function buildRamp(ctx) {
   // Coping, erhöhte Startbrüstung und dunkle Einfassungen am Gap.
   for (const [d, width, y, material] of [
     [lip, deckWidth, lipHeight, coping],
-    [quarterLip, landingWidth, quarterHeight(quarterLip), coping],
     [-7.9, deckWidth, towerHeight + 1, steel],
   ]) {
     beam(new THREE.Vector3(-width / 2, y, -d), new THREE.Vector3(width / 2, y, -d), 0.08, 0.09, material);
@@ -319,7 +307,7 @@ function buildRamp(ctx) {
       new THREE.Vector3(x, approachHeight(d + 1.2) + 1.04, -d - 1.2), 0.09, 0.09, coping);
   }
   const sign = venueSign();
-  const signD = quarterLip + 15;
+  const signD = finish - 21.1;
   sign.position.set(0, 16.0, -signD);
   group.add(sign);
   for (const x of [-10.8, 10.8]) {
@@ -345,7 +333,7 @@ export const megaRamp = {
   style: 'Big Air',
   level: 'Expert',
   alt: towerHeight,
-  desc: 'A full-width launch over a 36 m gap. The 60 m landing leads into a full-width quarterpipe.',
+  desc: 'A full-width launch over a 36 m gap. The 60 m landing opens onto a flat runout.',
   width: deckWidth + 4,
   slope: 0,
   dragK: 0.56,
@@ -358,10 +346,6 @@ export const megaRamp = {
       length: lip - rollInEnd, height: lipHeight, width: deckWidth,
       landing: landingEnd - lip, gap: landingStart - lip,
       speed: 13, keepTerrain: true, customMesh: true,
-    }),
-    kicker('mega-quarter', '02', 'Quarterpipe', 'XS', quarterLip, 0, {
-      length: quarterLip - quarterStart, height: quarterHeight(quarterLip),
-      width: landingWidth, landing: 8, keepTerrain: true, customMesh: true,
     }),
   ],
   terrain: () => ({
