@@ -50,7 +50,7 @@ export function concreteMaterial(bump) {
 // --------------------------------------------------------------------------
 // Umgebung: Häuserblöcke links und rechts, Strassenlaternen am Curb
 // --------------------------------------------------------------------------
-export function buildCityBlocks(ctx) {
+function buildDecor(ctx) {
   const { heightAt, centerX, LINE, mergeGeometries } = ctx;
   const group = new THREE.Group();
   const facade = [], roof = [], win = [], metal = [];
@@ -140,6 +140,6 @@ export const skatepark = {
     },
     segX: 72,
     groundMaterial: (bump) => concreteMaterial(bump),
-    decor: buildCityBlocks,
+    decor: buildDecor,
   }),
 };

@@ -95,6 +95,19 @@ Object.defineProperty(MOODS, 'goldenhour', {
   },
 });
 
+Object.defineProperty(MOODS, 'mega', {
+  enumerable: false,
+  value: {
+    label: 'Late afternoon',
+    sky: { top: 0x3d71a7, mid: 0x89b4d5, horizon: 0xe9c6a0, bottom: 0xe3caaa, glow: 0xffd295, stars: 0, moon: 0, clouds: 0.27 },
+    sun: { dir: [-47, 26, -18], color: 0xffe0b4, intensity: 3.45 },
+    hemi: { sky: 0xa9c9f0, ground: 0xb3a578, intensity: 1.06 },
+    fog: { color: 0xc4c9bd, near: 210, far: 880 },
+    exposure: 0.98,
+    ui: { a: '#D95E35', b: '#263B4F', c: '#F7DEC0', ink: '#1C252D' },
+  },
+});
+
 // City Air: Nacht über der Stadt – warmer Lichtschein am Horizont, weite Sicht
 // (wenig Nebel), Flutlicht auf der Rampe. Nicht aufzählbar (nur für City Air).
 Object.defineProperty(MOODS, 'city', {
