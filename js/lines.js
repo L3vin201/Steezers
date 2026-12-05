@@ -7,7 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { plaza } from './maps/plaza.js';
+import { hillstreet } from './maps/hillstreet.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -126,6 +126,21 @@ Object.defineProperty(MOODS, 'city', {
 
 // Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
 // Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
+// Hill Street (enge Stadtstrasse): Sonne höher und von hinten die Strasse entlang,
+// Schatten warm statt blau (sonst liegt die halbe Strasse im blauen Schatten)
+Object.defineProperty(MOODS, 'street', {
+  enumerable: false,
+  value: {
+    label: 'Golden afternoon',
+    sky: { top: 0x3f7cc4, mid: 0x8bb6dc, horizon: 0xf3d6a6, bottom: 0xf1dcb8, glow: 0xffd49a, stars: 0, moon: 0, clouds: 0.45 },
+    sun: { dir: [-22, 50, 34], color: 0xffdcaa, intensity: 3.5 },
+    hemi: { sky: 0xc4cdd6, ground: 0xc9a77a, intensity: 0.95 },
+    fog: { color: 0xe6cfa8, near: 140, far: 620 },
+    exposure: 1.0,
+    ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
+  },
+});
+
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
 for (const [old, key] of Object.entries(MOOD_ALIAS)) {
   Object.defineProperty(MOODS, old, { value: MOODS[key], enumerable: false });
@@ -155,7 +170,7 @@ export * from './maps/parts.js';
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 // Kerbside (Stadt des Spiels): Spots einzeln, keine Open World (Entscheid des Besitzers)
-export const LINES = [plaza];
+export const LINES = [hillstreet];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
