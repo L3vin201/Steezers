@@ -130,7 +130,11 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Reiter, Farben darunter. Shop: grosses Set mit Fahrer, Today, alle Teile.
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
-  Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
+  **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): weisse Seitenleiste
+  links (schwarze Schrift): Paused + Park, Resume (schwarz), Start session, Liste Restart · Replay · Change park ·
+  Friends · Settings · Controls, «This run», Wochen-Challenge, unten Ton/Vollbild/Back to Home. Change park und
+  Friends öffnen rechts daneben eine weisse Fläche (Karte / Freundesliste), sonst bleibt das Spielbild sichtbar.
+  Filmkorn ist dort aus. Ergebnis: Fahrer vor der Wand.
 - **Lodge** (Neudesign des Besitzers, `js/lodge.js`, `js/music-ui.js`, `css/lodge.css`, Crew-Inhalt aus
   `js/crew-ui.js`): **überall dasselbe Gerät** – unten die Player-Leiste (Cover mit Equalizer, Titel, Künstler,
   Fortschritt, Play/Weiter; Home unten links über «Privacy · How to play», Fahren/Pause unten rechts, Handy
@@ -147,6 +151,8 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Abendlicht; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
+- **Einzelseiten** `privacy.html` und `howto.html` (How to play, Link unten links im Home) teilen `css/page.css`:
+  weiss, schwarze Schrift, Titel Permanent Marker, Leiste oben. Neue Seiten in `tools/vercel-static.mjs` eintragen.
 
 ## Fahrer und Board
 

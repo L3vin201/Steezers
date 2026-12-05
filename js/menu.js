@@ -535,7 +535,7 @@ export class Menu {
         this.resume();
         break;
       case 'pause-page':
-        this.pauseMenu.show(el.dataset.page);
+        this.pauseMenu.toggle(el.dataset.page);
         break;
       case 'pause-park':
         this.pauseMenu.pick(el.dataset.park);
