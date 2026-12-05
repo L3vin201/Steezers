@@ -1,14 +1,17 @@
 /* ==========================================================================
-   Pausenmenü (Wunsch des Besitzers, Dez 2026): Seitenleiste links wie früher,
-   im neuen Stil – weisse Fläche, schwarze Schrift, leicht gerundet.
-   Rechts bleibt das Spielbild sichtbar; Karte/Freunde öffnen dort als weisse Fläche.
+   Pausenmenü (Wunsch des Besitzers, Dez 2026): Seitenleiste links, dunkel wie die
+   Moduskarte der Home (Anthrazit), aufgeräumt in Sektionen Ride · Park & crew ·
+   Options · This run. Rechts bleibt das Spielbild sichtbar; Karte/Freunde öffnen
+   dort als dunkle Fläche.
    ========================================================================== */
 #ui .pause-menu:not([hidden]) {
-  --p-paper: #ffffff;
-  --p-ink: #111111;
-  --p-muted: #6b6b6b;
-  --p-line: #e6e6e6;
-  --p-hover: #f2f2f2;
+  --p-paper: #1d2427;   /* Fläche (wie Moduskarte der Home) */
+  --p-ink: #f7f8fa;     /* Schrift, Hauptknopf */
+  --p-ink-on: #111417;  /* Schrift auf dem weissen Hauptknopf */
+  --p-muted: rgba(247, 248, 250, .55);
+  --p-line: rgba(255, 255, 255, .08);
+  --p-hover: rgba(255, 255, 255, .07);
+  --p-box: #252d31;     /* Sektions-Kästen */
   --p-w: min(calc(360 * var(--u)), 100vw);
   --p-gap: calc(16 * var(--u));
   display: block;
@@ -81,26 +84,32 @@
 #ui .pause-side .pause-side__resume {
   min-height: calc(52 * var(--u));
   background: var(--p-ink);
-  color: var(--p-paper);
+  color: var(--p-ink-on);
   font-size: calc(17 * var(--u));
   font-weight: 700;
 }
-#ui .pause-side .pause-side__resume:hover, #ui .pause-side .pause-side__resume:focus-visible { background: #2a2a2a; }
+#ui .pause-side .pause-side__resume:hover, #ui .pause-side .pause-side__resume:focus-visible { background: #ffffff; }
 #ui .pause-side .pause-side__resume svg { fill: currentColor; stroke: none; }
-#ui .pause-side .pause-side__session { border: 1.5px solid var(--p-ink); }
-#ui .pause-side__list { display: flex; flex-direction: column; padding: calc(4 * var(--u)) 0; border-block: 1px solid var(--p-line); }
-#ui .pause-side__list i { margin-left: auto; font-style: normal; font-size: calc(20 * var(--u)); color: var(--p-muted); }
+/* Sektionen: kleiner Titel + Kasten */
+#ui .pause-sec { display: flex; flex-direction: column; gap: calc(6 * var(--u)); margin-top: calc(4 * var(--u)); }
+#ui .pause-sec__t { padding: 0 calc(4 * var(--u)); color: var(--p-muted); font: 700 calc(10.5 * var(--u))/1 var(--m-text); letter-spacing: .14em; text-transform: uppercase; }
+#ui .pause-sec__box { display: flex; flex-direction: column; padding: calc(4 * var(--u)); background: var(--p-box); border-radius: var(--radius-panel); }
+#ui .pause-sec__box .menu__item { min-height: calc(40 * var(--u)); }
+#ui .pause-sec__box .menu__item + .menu__item { box-shadow: 0 -1px 0 var(--p-line); }
+#ui .pause-side .pause-side__session kbd { opacity: .6; }
+#ui .pause-sec__box i, #ui .pause-side__list i { margin-left: auto; font-style: normal; font-size: calc(20 * var(--u)); color: var(--p-muted); }
 
 /* This run */
-#ui .pause-side__run { padding: calc(4 * var(--u)) calc(4 * var(--u)) 0; }
-#ui .pause-side__run h3 { color: var(--p-muted); font: 700 calc(11 * var(--u))/1 var(--m-text); letter-spacing: .12em; text-transform: uppercase; }
-#ui .pause-side__score { display: flex; align-items: baseline; gap: calc(8 * var(--u)); margin-top: calc(8 * var(--u)) !important; }
+#ui .pause-side__run { gap: 0; }
+#ui .pause-side__run > :not(h3) { margin-inline: 0; }
+#ui .pause-side__run { padding: 0; }
+#ui .pause-side__score { display: flex; align-items: baseline; gap: calc(8 * var(--u)); margin-top: calc(6 * var(--u)) !important; padding: calc(12 * var(--u)) calc(14 * var(--u)) 0; background: var(--p-box); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
 #ui .pause-side__score b { font: 800 calc(34 * var(--u))/1 var(--m-text); }
 #ui .pause-side__score span { color: var(--p-muted); font-size: calc(12 * var(--u)); }
-#ui .pause-side__run dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); margin-top: calc(12 * var(--u)); }
+#ui .pause-side__run dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)) 0; background: var(--p-box); }
 #ui .pause-side__run dt { color: var(--p-muted); font-size: calc(11 * var(--u)); }
 #ui .pause-side__run dd { font-weight: 700; font-size: calc(15 * var(--u)); overflow-wrap: anywhere; }
-#ui .pause-side__best { display: flex; justify-content: space-between; gap: calc(10 * var(--u)); margin-top: calc(10 * var(--u)) !important; padding-top: calc(10 * var(--u)); border-top: 1px solid var(--p-line); font-size: calc(13 * var(--u)); }
+#ui .pause-side__best { display: flex; justify-content: space-between; gap: calc(10 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u)); background: var(--p-box); border-radius: 0 0 var(--radius-panel) var(--radius-panel); box-shadow: inset 0 1px 0 var(--p-line); font-size: calc(13 * var(--u)); }
 #ui .pause-side__best span { color: var(--p-muted); }
 #ui .pause-side__best b { text-align: right; }
 #ui .pause-side .pause-side__weekly {
@@ -108,8 +117,8 @@
   align-items: flex-start;
   justify-content: center;
   gap: calc(2 * var(--u));
-  margin-top: calc(10 * var(--u));
-  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  margin-top: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
   border: 1px solid var(--p-line);
   font-size: calc(13 * var(--u));
 }
@@ -143,7 +152,7 @@
 #ui .pause-menu .pause-panel__close { display: grid; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); padding: 0; background: transparent; }
 #ui .pause-menu .pause-panel__close:hover { background: var(--p-hover); }
 
-#ui .pause-map__stage { position: relative; flex: 1; container-type: size; overflow: hidden; background: #eceae4; isolation: isolate; }
+#ui .pause-map__stage { position: relative; flex: 1; container-type: size; overflow: hidden; background: #11161a; isolation: isolate; }
 #ui .pause-map__stage.can-pan { cursor: grab; touch-action: none; }
 #ui .pause-map__stage.can-pan:active { cursor: grabbing; }
 #ui .pause-map__art {
@@ -169,7 +178,7 @@
   font: 700 calc(14 * var(--u))/1.15 var(--m-text);
   white-space: nowrap;
 }
-#ui .pause-menu .pause-map__pin[aria-pressed="true"] { background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); }
+#ui .pause-menu .pause-map__pin[aria-pressed="true"] { background: var(--p-ink); color: var(--p-ink-on); border-color: var(--p-ink); }
 #ui .pause-map__pin::after {
   content: '';
   position: absolute;
@@ -195,9 +204,9 @@
   font-size: calc(22 * var(--u));
   line-height: 1;
 }
-#ui .pause-map__zoom [aria-disabled="true"] { color: #b5b5b5; }
+#ui .pause-map__zoom [aria-disabled="true"] { color: rgba(247, 248, 250, .3); }
 #ui .pause-map__travel { max-width: calc(340 * var(--u)); margin-top: calc(8 * var(--u)); padding: calc(8 * var(--u)); border-radius: var(--radius-panel); background: var(--p-paper); }
-#ui .pause-map__travel .menu__item { width: 100%; justify-content: space-between; padding: calc(10 * var(--u)) calc(12 * var(--u)); background: var(--p-ink); color: var(--p-paper); font-weight: 700; }
+#ui .pause-map__travel .menu__item { width: 100%; justify-content: space-between; padding: calc(10 * var(--u)) calc(12 * var(--u)); background: var(--p-ink); color: var(--p-ink-on); font-weight: 700; }
 #ui .pause-map__travel p { padding: calc(6 * var(--u)) calc(4 * var(--u)) 0; color: var(--p-muted); font-size: calc(12 * var(--u)); }
 
 /* Freunde in der Fläche rechts (Freundesliste, eingebettet) */
@@ -221,7 +230,7 @@
 #ui .pause-menu #crew-panel :is(.crew-panel__count, .crew-panel__gate-text, .crew-panel__empty, .crew-panel__label) { color: var(--p-muted); }
 #ui .pause-menu #crew-panel .crew-panel__body { overflow: visible; }
 #ui .pause-menu #crew-panel :is(.seg__btn, .field__input, .crew-row__name, .crew-row__text .mono, h2, h3) { color: var(--p-ink) !important; }
-#ui .pause-menu #crew-panel .seg__btn.is-on { background: var(--p-ink) !important; color: var(--p-paper) !important; }
+#ui .pause-menu #crew-panel .seg__btn.is-on { background: var(--p-ink) !important; color: var(--p-ink-on) !important; }
 
 /* Lodge-Leiste (Musik/Chat) unten rechts wie beim Fahren */
 #ui:has(.pause-menu.has-panel) .lx-wrap:not(.is-open) { display: none; }
@@ -231,7 +240,10 @@
   #ui .pause-menu:not([hidden]) { --u: 1px; --p-w: min(300px, 100vw); }
   #ui .pause-side { gap: 6px; padding-top: calc(12px + env(safe-area-inset-top)); }
   #ui .pause-side__head h2 { font-size: 28px; }
-  #ui .pause-side .menu__item { min-height: 38px; font-size: 14px; }
+  #ui .pause-side .menu__item { min-height: 34px; font-size: 13.5px; }
+  #ui .pause-sec__box .menu__item { min-height: 34px; }
+  #ui .pause-sec { gap: 4px; }
+  #ui .pause-side__run dl { display: none; }
   #ui .pause-side .pause-side__resume { min-height: 44px; }
   #ui .pause-side__score b { font-size: 26px; }
   #ui .pause-side__weekly { display: none !important; }
@@ -244,11 +256,11 @@
   #ui .pause-panel { left: 8px; z-index: 3; }
 }
 
-/* weiss erzwingen (ältere Seitenleisten-Regeln) und Admin oben rechts statt über der Lodge */
+/* Fläche erzwingen (ältere Seitenleisten-Regeln) und Admin oben rechts statt über der Lodge */
 #ui .pause-menu .pause-side, #ui .pause-menu .pause-panel { background: var(--p-paper) !important; background-image: none !important; }
 #ui .pause-menu .adm { top: calc(16 * var(--u)) !important; bottom: auto !important; right: calc(16 * var(--u)) !important; left: auto !important; }
 #ui .pause-menu.has-panel .adm { display: none !important; }
-/* sauberes Weiss: Filmkorn im Pausenmenü aus */
+/* Filmkorn im Pausenmenü aus */
 body:has(#ui .pause-menu:not([hidden])) .grain { display: none; }
 /* Freundesliste eingebettet (gegen die Popup-Regel .ui.ui #crew-panel in modern.css) */
 #ui.ui .pause-menu #crew-panel {
@@ -263,4 +275,4 @@ body:has(#ui .pause-menu:not([hidden])) .grain { display: none; }
   border: 0 !important;
   border-radius: 0 !important;
 }
-#ui .pause-menu #crew-panel .crew-panel__gate .menu__item { background: var(--p-ink) !important; color: var(--p-paper) !important; border: 0 !important; font: 700 calc(16 * var(--u))/1 var(--m-text) !important; text-transform: none !important; min-height: calc(48 * var(--u)); }
+#ui .pause-menu #crew-panel .crew-panel__gate .menu__item { background: var(--p-ink) !important; color: var(--p-ink-on) !important; border: 0 !important; font: 700 calc(16 * var(--u))/1 var(--m-text) !important; text-transform: none !important; min-height: calc(48 * var(--u)); }
