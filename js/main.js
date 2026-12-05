@@ -20,6 +20,7 @@ import { Game } from './game.js';
 import { Avatar } from './avatar.js';
 import { loadRiderModel } from './player.js';
 import { loadSkateModel } from './skateboard.js';
+import { gesture } from './gesture.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { auth } from './auth.js';
@@ -885,6 +886,8 @@ async function boot() {
   // Maus wird dabei gefangen (Pointer Lock), damit sie nicht aus dem Fenster läuft.
   // Loslassen → Kamera gleitet zurück hinter den Fahrer.
   const canLook = () => mode === 'game' && !game.paused && menu.inGame;
+  // Trick-Gesten mit der linken Maustaste (gesture.js)
+  gesture.attach(canvas, canLook);
   window.addEventListener('contextmenu', (e) => { if (mode === 'game') e.preventDefault(); });
   window.addEventListener('mousedown', (e) => {
     if (e.button !== 2 || !canLook()) return;

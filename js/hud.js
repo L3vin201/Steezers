@@ -8,6 +8,7 @@ const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
 import { BOARD_GRAB_NAMES } from './skateboard.js';
+import { Goals } from './goals.js';
 
 
 /** 12345 → "12,345" */
@@ -57,6 +58,9 @@ export class Hud {
     this.progMarks = q('hx-prog-marks');
     this.progM = q('hx-prog-m');
     this._trickUntil = 0;
+    this.histEl = q('hx-hist');
+    this.goals = new Goals(q('hx-goals'));
+    this._hist = [];
 
     this._last = {};
     this._shownScore = 0;
@@ -76,6 +80,8 @@ export class Hud {
   }
 
   resetScore() {
+    this._clearHist();
+    this.goals.setPark(LINE.id);
     this._shownScore = 0;
     this._last = {};
     this._trickUntil = 0;
@@ -185,6 +191,10 @@ export class Hud {
 
     // Score zählt sichtbar hoch/runter
     const target = tricks.total;
+    if (target !== this._total) {
+      this._total = target;
+      if (target >= 25000) this._goal({ type: 'score' });
+    }
     if (this._shownScore !== target) {
       const diff = target - this._shownScore;
       const step = Math.sign(diff) * Math.max(10, Math.abs(diff) * 0.12);
@@ -203,7 +213,7 @@ export class Hud {
         this._restart(this.comboMult, 'is-bump');
       });
       this._set('comboTime', Math.round(tricks.comboTimeLeft * 100) / 100, (v) => {
-        this.comboFill.style.transform = `scaleX(${v})`;
+        this.comboFill.style.strokeDashoffset = String(100 - v * 100);
       });
     } else {
       this._last.pot = undefined;
@@ -223,17 +233,31 @@ export class Hud {
         const plus = f.landPts >= 0;
         const land = `${plus ? '+' : '−'}${fmt(Math.abs(f.landPts))} ${f.landLabel}`;
         this._extras = (f.extras || []).join(' · ');
+        // frühere Tricks der Line wandern grau nach oben (max. 3)
+        if (this._curTrick && f.line > 1) this._pushHist(this._curTrick);
+        else this._clearHist();
+        this._curTrick = f.name;
         this._showTrick(f.name, land, `+${fmt(f.trickPts)}`, null, false, plus ? 'plus' : 'minus');
         this._restart(this.scoreEl, 'is-pulse');
+        this._goal(f);
         break;
       }
+      case 'lineLost':
+        this._delta(`Line lost · −${fmt(f.points)}`, true);
+        this._clearHist();
+        break;
+      case 'lineEnd':
+        this._clearHist();
+        break;
       case 'bonus':
         this._delta(`+${fmt(f.points)} · ${f.name}`, false);
         this._restart(this.scoreEl, 'is-pulse');
         break;
       case 'bank':
-        this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${f.multiplier}` : ''}`, false);
+        this._delta(`+${fmt(f.points)} · Line ×${f.multiplier}`, false);
         this._restart(this.scoreEl, 'is-pulse');
+        this._clearHist();
+        this._goal(f);
         break;
       case 'fail': {
         const title = f.label === 'Respawn' ? 'Respawn' : this._crashReason;
@@ -248,6 +272,24 @@ export class Hud {
       default:
         break;
     }
+  }
+
+  _pushHist(name) {
+    this._hist.push(name);
+    if (this._hist.length > 3) this._hist.shift();
+    this.histEl.innerHTML = this._hist.map((n) => `<li>${n.replace(/</g, '&lt;')}</li>`).join('');
+  }
+
+  _clearHist() {
+    this._curTrick = null;
+    if (!this._hist.length) return;
+    this._hist = [];
+    this.histEl.innerHTML = '';
+  }
+
+  _goal(f) {
+    const done = this.goals.check(f, this._total || 0);
+    if (done) setTimeout(() => this._delta(`Goal done · ${done}`, false), 900);
   }
 
   /** Kurze Meldung im Trick-Feld (z. B. XP nach einem abgebrochenen Run) */
@@ -305,6 +347,7 @@ export class Hud {
       best = f;
       bestDist = dist;
     }
+    this._spotDist = best ? bestDist : Infinity;
     return best ? best.name : '';
   }
 
@@ -312,10 +355,12 @@ export class Hud {
     const now = performance.now();
     // oben links: Map + nächstes Feature
     this._set('map', LINE.name || '', (v) => { this.mapEl.textContent = v; });
+    // Spot: von weitem «Next …», dort angekommen gross nur der Name
     this._set('next', this._nextFeature(player), (v) => {
       this.nextEl.textContent = v;
       this.nextEl.classList.toggle('is-on', v !== '');
     });
+    this._set('here', this._spotDist < 10 || player.state === 'rail', (v) => this.nextEl.classList.toggle('is-here', v));
     // oben rechts: Bestwert
     this._set('best', tricks.best || 0, (v) => { this.bestEl.textContent = v > 0 ? `Best ${fmt(v)}` : ''; });
 
