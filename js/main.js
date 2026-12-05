@@ -1113,8 +1113,9 @@ async function boot() {
     if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
-    // Menü mit Hintergrundbild: 3D-Szene ist verdeckt → nichts berechnen
-    const hidden3d = mode === 'menu' && menuBgCovers();
+    // Wallpaper und Vollbild-Pause verdecken die 3D-Szene.
+    const hidden3d = (mode === 'menu' && menuBgCovers())
+      || (mode === 'game' && game.paused && !menu.screens.pause.hidden);
     canvas.style.visibility = hidden3d ? 'hidden' : '';
     if (!hidden3d) {
       park.update(dt, elapsed, camera.position);
@@ -1204,7 +1205,10 @@ async function boot() {
   }
   document.getElementById('hud-menu').addEventListener('click', pauseRide);
   document.getElementById('hud-friends').addEventListener('click', () => {
-    if (pauseRide()) menu.friendsView.open(menu.screens.pause.querySelector('[data-action="fr-toggle"]'));
+    if (pauseRide()) {
+      menu.pauseMenu.show('friends');
+      menu.screens.pause.querySelector('[data-page="friends"]').focus();
+    }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRide(); });
 

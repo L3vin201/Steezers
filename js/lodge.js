@@ -112,7 +112,7 @@ class Lodge {
   open() {
     if (!this.el || !this.wrap || this.wrap.hidden) return;
     const fv = this.menu && this.menu.friendsView;
-    if (fv && fv.isOpen) fv.close();
+    if (fv?.isOpen && !fv.embedded) fv.close();
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'lodge' }));
     this.el.hidden = false;
     this.wrap.classList.add('is-open');

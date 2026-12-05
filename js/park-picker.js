@@ -3,13 +3,13 @@ import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 
 // Spots auf der Kerbside-Karte, in Prozent der Bildbreite und Bildhöhe.
-const PARK_POINTS = {
+export const PARK_POINTS = {
   backyard: { x: 34, y: 62 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || 'assets/maps/concrete-plaza-overview.webp';
+  return line.photo || parkPhoto(line.id) || (line.id === 'backyard' ? 'assets/maps/backyard.webp' : null);
 }
 
 class ParkPicker {

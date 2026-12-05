@@ -11,6 +11,7 @@ import { renderBoards, boardsAction } from './boards-ui.js';
 import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
 import { parkPicker } from './park-picker.js';
+import { PauseMenu } from './pause-menu.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -116,6 +117,7 @@ export class Menu {
     this.screens = {};
     for (const el of root.querySelectorAll('[data-screen]')) this.screens[el.dataset.screen] = el;
     this.friendsView = new FriendsView(this.screens.profile, this);
+    this.pauseMenu = new PauseMenu(this.screens.pause, this.friendsView);
     this.builderView = new BuilderView(this.screens.builder, this);
     this.parksView = new ParksView(this.screens.parks, this);
     this.partyView = new PartyView(this.screens.party, this);
@@ -268,7 +270,7 @@ export class Menu {
     // Park-Seite: Detailansicht/Rangliste offen → nur darin navigieren
     if (name === 'parks' && this.parksView && this.parksView.popupOpen) screen = screen.querySelector(this.parksView.board ? '#pk-board' : '#pk-detail');
     // Freundesliste offen: Tastatur/Gamepad bleiben in der Liste
-    if (this.friendsView?.isOpen) screen = this.root.querySelector('#crew-panel');
+    if (this.friendsView?.isOpen && !this.friendsView.embedded) screen = this.root.querySelector('#crew-panel');
     // Popup offen: Tastatur/Gamepad bleiben im Popup
     if (name === 'party' && this.partyView && this.partyView.pickerOpen) screen = screen.querySelector('#pt-picker');
     if (!this.sideMenu.panel.hidden) screen = this.sideMenu.panel;
@@ -287,7 +289,7 @@ export class Menu {
     const items = this._focusables(name);
     let target = items[0];
     if (name === 'main') target = this.lastMainFocus || this.screens.main.querySelector('.hm-drop');
-    if (name === 'pause') target = this.screens.pause.querySelector('.qm__primary');
+    if (name === 'pause') target = this.screens.pause.querySelector('[data-action="resume"]');
     if (name === 'parks') {
       const sc = this.screens.parks;
       target = sc.querySelector('.pkc.is-on .pkc__open') || sc.querySelector('.pkc__open') || target;
@@ -309,7 +311,7 @@ export class Menu {
 
     if (action === 'back') {
       if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
-      if (this.friendsView.isOpen) { audio.play('back'); this.friendsView.close(true); return; }
+      if (this.friendsView.isOpen && !this.friendsView.embedded) { audio.play('back'); this.friendsView.close(true); return; }
       // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
@@ -345,6 +347,12 @@ export class Menu {
 
     if (action === 'left' || action === 'right') {
       const el = document.activeElement;
+      if (this.current === 'pause' && this.pauseMenu.tabs.includes(el)) {
+        const tabs = this.pauseMenu.tabs;
+        const step = action === 'right' ? 1 : -1;
+        this._focus(tabs[(tabs.indexOf(el) + step + tabs.length) % tabs.length]);
+        return;
+      }
       if (el && el.dataset.key) this._changeSetting(el.dataset.key, action === 'right' ? 1 : -1);
       // Locker: ←/→ ändert nichts mehr (Teil öffnen und Kachel wählen)
       if (el && el.dataset.outfit && !el.matches('.lk-card, .lk-opt')) {
@@ -525,6 +533,19 @@ export class Menu {
       case 'resume':
         this.resume();
         break;
+      case 'pause-page':
+        this.pauseMenu.show(el.dataset.page);
+        break;
+      case 'pause-park':
+        this.pauseMenu.pick(el.dataset.park);
+        audio.play('tick');
+        break;
+      case 'pause-zoom':
+        this.pauseMenu.zoomBy(Number(el.dataset.step));
+        break;
+      case 'pause-weekly':
+        this.open('boards', { weeklyPark: this.pauseMenu.weeklyPark.id });
+        break;
       case 'change-park':
         this._changeRunPark();
         break;
@@ -697,14 +718,12 @@ export class Menu {
   }
 
   async _changeRunPark() {
-    if (this.busy || this.current !== 'pause' || this.returnTo === 'builder') return;
-    const leave = await this.confirm('Change park?', {
-      sub: 'This ends your current run and opens the park selector.',
-      ok: 'Change park',
-    });
-    if (!leave) return;
+    const { selected, current, lines } = this.pauseMenu;
+    if (this.busy || this.current !== 'pause' || this.returnTo === 'builder'
+      || selected === current || !lines.some((line) => line.id === selected)) return;
     await this.exitGame();
-    parkPicker.open();
+    this.selectLine(selected);
+    await this.startGame();
   }
 
   /**
@@ -780,14 +799,14 @@ export class Menu {
   // Screens wechseln
   // ------------------------------------------------------------------------
 
-  async open(name, { newsTab } = {}) {
+  async open(name, { newsTab, weeklyPark } = {}) {
     if (name === 'account') { this.openAccount(); return; }
     if (this.busy || !this.screens[name]) return;
     if (this.current === 'main') this.lastMainFocus = document.activeElement;
     audio.play('confirm');
     await this._switch(() => {
       this.stack.push(name);
-      this._show(name, { newsTab });
+      this._show(name, { newsTab, weeklyPark });
     });
   }
 
@@ -802,7 +821,7 @@ export class Menu {
     const el = this.screens.account;
     if (!el || this.inGame) return;
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'account' }));
-    if (this.friendsView) this.friendsView.close();
+    if (this.friendsView && !this.friendsView.embedded) this.friendsView.close();
     this._bindAccPop();
     el.classList.add('is-pop');
     el.hidden = false;
@@ -975,8 +994,10 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
-    this.screens.pause.querySelector('[data-action="change-park"]').hidden = this.returnTo === 'builder';
-    this.screens.pause.querySelector('.quick-menu').scrollTop = 0;
+    this.pauseMenu.reset(this.rideLineId || this.lineId, {
+      testRide: this.returnTo === 'builder',
+      online: publicRide.active || party.isCrew,
+    });
     renderAdmin(this.root);
     this.stack = ['pause'];
     this._show('pause');
@@ -1190,7 +1211,8 @@ export class Menu {
   /** In einer Party führt "Main Menu" zurück in die Lobby */
   _partyLabels() {
     for (const b of this.root.querySelectorAll('[data-screen="pause"] [data-action="main"] .row__label, [data-screen="results"] [data-action="main"] .row__label')) {
-      b.textContent = party.session && this.partyRide ? 'Party lobby' : 'Main Menu';
+      b.textContent = party.session && this.partyRide ? 'Party lobby'
+        : this.returnTo === 'builder' ? 'Back to Builder' : b.closest('#pause-menu') ? 'Back to Home' : 'Main Menu';
     }
   }
 
@@ -1285,7 +1307,7 @@ export class Menu {
     });
   }
 
-  _show(name, { newsTab } = {}) {
+  _show(name, { newsTab, weeklyPark } = {}) {
     this.sideMenu.close();
     for (const [key, el] of Object.entries(this.screens)) {
       el.hidden = key !== name;
@@ -1296,10 +1318,11 @@ export class Menu {
     const tab = ['locker', 'account', 'party', 'news', 'shop', 'boards', 'replays'].includes(name) ? name : name === 'main' ? 'home' : '';
     if (name === 'news') renderNews(el.querySelector('#nw-feed'), newsTab);
     if (name === 'shop') renderShop(el.querySelector('#sz-root'));
-    if (name === 'boards') renderBoards(el.querySelector('#lb-root'));
+    if (name === 'boards') renderBoards(el.querySelector('#lb-root'), { weeklyPark });
     if (name === 'replays') renderReplays(el.querySelector('#rp-root'));
     if (name === 'party') this.partyView.refresh();
     if (this.friendsView) this.friendsView.close();
+    if (name === 'pause') this.pauseMenu.show(this.pauseMenu.page);
     if (name === 'builder') this.builderView.refresh();
     if (name === 'parks') this.parksView.refresh();
     for (const button of this.root.querySelectorAll('.dock__nav .dock__tab, #side-panel .side__link')) {
@@ -1406,7 +1429,7 @@ export class Menu {
     this.root.addEventListener('pointerover', (e) => {
       if (this.busy || this.introRunning || this.inGame || parkPicker.restoringFocus) return;
       const el = e.target.closest('.menu__item, .row, .pin, .lk-random, .lk-card, .lk-opt, .lk-back');
-      if (el && document.activeElement !== el) this._focus(el);
+      if (el && !el.matches('.pause-map__pin') && document.activeElement !== el) this._focus(el);
     });
     // Maus verlässt den Knopf: Fokus (und damit der weisse Rand) wieder weg
     this.root.addEventListener('pointerout', (e) => {
@@ -1417,7 +1440,7 @@ export class Menu {
 
     this.root.addEventListener('click', (e) => {
       // Tastatur-Klicks (detail === 0) laufen über input.js
-      if (e.detail === 0 || this.busy || this.introRunning || this.inGame) return;
+      if ((e.detail === 0 && !e.target.closest('#pause-menu')) || this.busy || this.introRunning || this.inGame) return;
 
       const cell = e.target.closest('[data-value]');
       const row = e.target.closest('.row, .lk__pick');
