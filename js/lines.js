@@ -7,7 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { backyard } from './maps/backyard.js';
+import { plaza } from './maps/plaza.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -155,7 +155,7 @@ export * from './maps/parts.js';
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 // Kerbside (Stadt des Spiels): Spots einzeln, keine Open World (Entscheid des Besitzers)
-export const LINES = [backyard];
+export const LINES = [plaza];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
