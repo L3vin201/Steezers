@@ -6,7 +6,7 @@
 //   – eine riesige zusammenhängende Mulde (3 m tief, ~58 × 54 m)
 //   – darin: geschwungener Rücken (Spine), Vulkan, Tisch, Buckel verschiedener Grösse
 //   – vorne eine flache Fläche mit Ledge und Flat Rail
-// Rundherum Geländer, Palmen in Betontrögen, Lampen, Sand; dahinter Häuser,
+// Rundherum Sand (befahrbar, unsichtbare Wand 3 m draussen), Palmen in Betontrögen, Lampen; dahinter Häuser,
 // Strassen, Strand und Meer, goldene Hügel, die Stadt.
 // Koordinaten: u = x (quer), d = −z (nach hinten). Start vorne in der Mitte.
 // ==========================================================================
@@ -104,7 +104,7 @@ function chunkedInstances(geo, mat, items, cell = 120) {
 }
 
 // --------------------------------------------------------------------------
-// Park: Mulden, Geländer, Tröge mit Palmen, Lampen
+// Park: Mulde, unsichtbare Wand, Tröge mit Palmen, Lampen
 // --------------------------------------------------------------------------
 function buildPark(ctx, pl) {
   const group = new THREE.Group();
@@ -119,33 +119,25 @@ function buildPark(ctx, pl) {
     colliders.push(...o.colliders);
   }
 
-  // Geländer am Parkrand (verzinkter Stahl): Pfosten, zwei Holme; unsichtbare Wand
+  // Parkrand mit Richtung nach innen (für Tröge und Lampen)
   const edge = parkOutline();
   const rail = edge.map((p, i) => {
     const a = edge[(i - 2 + edge.length) % edge.length], b = edge[(i + 2) % edge.length];
     const tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1;
-    // nach innen (Umriss läuft im Gegenuhrzeigersinn um die Mitte)
     let nx = -tz / l, nz = tx / l;
     if (parkSdf(p.x + nx * 0.5, p.z + nz * 0.5) > parkSdf(p.x, p.z)) { nx = -nx; nz = -nz; }
     return { x: p.x + nx * 0.25, z: p.z + nz * 0.25, nx, nz };
   });
-  const bars = [];
-  for (const hy of [0.52, 1.02]) {
-    const curve = new THREE.CatmullRomCurve3(rail.map((p) => new THREE.Vector3(p.x, hy, p.z)), true);
-    bars.push(new THREE.TubeGeometry(curve, rail.length, 0.026, 6, true));
-  }
   let acc = 0;
-  for (let i = 0; i < rail.length; i++) {
-    const p = rail[i], q = rail[(i + 1) % rail.length];
-    acc += Math.hypot(q.x - p.x, q.z - p.z);
-    if (acc >= 2.4) { acc = 0; bars.push(new THREE.CylinderGeometry(0.03, 0.03, 1.04, 6).translate(p.x, 0.52, p.z)); }
-  }
-  group.add(merged(ctx, bars, new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.42, metalness: 0.75 })));
-  for (let i = 0; i < rail.length; i += 6) {
-    const p = rail[i], q = rail[(i + 6) % rail.length];
-    const len = Math.hypot(q.x - p.x, q.z - p.z) + 0.3;
-    const c = new THREE.Mesh(new THREE.BoxGeometry(len, 1.2, 0.25)
-      .applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-(q.z - p.z), q.x - p.x)).setPosition((p.x + q.x) / 2, 0.6, (p.z + q.z) / 2)));
+
+  // Unsichtbare Wand 3 m ausserhalb des Betons, vor Häusern und Strassen
+  // (Wunsch des Besitzers: neben dem Park auf dem Sand fahren, aber nicht ins Quartier)
+  const wall = parkOutline(3);
+  for (let i = 0; i < wall.length; i += 6) {
+    const p = wall[i], q = wall[(i + 6) % wall.length];
+    const len = Math.hypot(q.x - p.x, q.z - p.z) + 0.4;
+    const c = new THREE.Mesh(new THREE.BoxGeometry(len, 3, 0.4)
+      .applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-(q.z - p.z), q.x - p.x)).setPosition((p.x + q.x) / 2, 1.5, (p.z + q.z) / 2)));
     c.visible = false;
     group.add(c);
     colliders.push(c);
@@ -179,7 +171,7 @@ function buildPark(ctx, pl) {
   group.add(merged(ctx, trough, troughMat));
   group.add(merged(ctx, soil, new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), { shadow: false }));
 
-  // Lampen ausserhalb des Geländers
+  // Lampen knapp ausserhalb des Betons (fest: man fährt nicht durch)
   const poles = [], heads = [];
   acc = 0;
   for (let i = 0; i < rail.length; i++) {
@@ -191,6 +183,10 @@ function buildPark(ctx, pl) {
     poles.push(new THREE.CylinderGeometry(0.07, 0.11, 7.5, 8).translate(x, 3.75, z));
     poles.push(new THREE.CylinderGeometry(0.045, 0.045, 1.4, 6).rotateZ(Math.PI / 2).rotateY(Math.atan2(-p.nz, p.nx)).translate(x + p.nx * 0.65, 7.4, z + p.nz * 0.65));
     heads.push(new THREE.BoxGeometry(0.55, 0.14, 0.28).rotateY(Math.atan2(-p.nz, p.nx)).translate(x + p.nx * 1.3, 7.33, z + p.nz * 1.3));
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 3, 8).translate(x, 1.5, z));
+    c.visible = false;
+    group.add(c);
+    colliders.push(c);
   }
   group.add(merged(ctx, poles, new THREE.MeshStandardMaterial({ color: 0x5d646a, roughness: 0.5, metalness: 0.6 })));
   group.add(merged(ctx, heads, new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.5, emissive: 0xfff1d0, emissiveIntensity: 0.15 })));
@@ -647,7 +643,7 @@ export const backyard = {
   curve: [],
   sides: 'open',
   start: -8,              // Startpunkt vorne auf der Fläche, Blick ins Becken
-  finish: 2000,           // freies Fahren: kein Ziel (Geländer rundherum)
+  finish: 2000,           // freies Fahren: kein Ziel (unsichtbare Wand rundherum)
   end: 80,
   bareFinish: true,
   noArch: true,
@@ -659,7 +655,7 @@ export const backyard = {
     slope: () => 0,
     startSlope: 0,
     // Park: Mulden tiefer (die Stufe liegt unter dem Deck-Streifen am Coping),
-    // Hügel als Gelände. Draussen: Hügel, Strand, Meer (Kulisse, Geländer hält den Fahrer drin)
+    // Hügel als Gelände. Draussen: Hügel, Strand, Meer (Kulisse, die unsichtbare Wand hält den Fahrer drin)
     height: (u, d) => {
       const z = -d;
       const sd = parkSdf(u, z);

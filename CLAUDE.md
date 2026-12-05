@@ -21,9 +21,10 @@ hier steht, was für alle Sitzungen gilt.
   prüfbar): Parkfläche = weich vereinigte Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`),
   Becken `BOWLS` (3 m tief, ~58 × 54 m, Wand mit `organicBowl` aus transition.js, Umriss aus
   `js/maps/outline.js` = Coping; konvexe Stellen brauchen Krümmungsradius > run, `minConvexRadius`),
-  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, Buckel – Gelände, min. 1.5 m Abstand zum Fuss der Wand).
-  Vorne flache Fläche mit Ledge und Rail. Rundherum Geländer (unsichtbare Wand), Palmen in Betontrögen,
-  Lampen, Sand; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
+  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, nur zwei grosse Buckel – Wunsch des Besitzers: wenig kleine
+  Hügel; Gelände, min. 1.5 m Abstand zum Fuss der Wand).
+  Vorne flache Fläche mit Ledge und Rail. Kein Geländer: rundherum Sand, befahrbar bis zur **unsichtbaren
+  Wand 3 m ausserhalb des Betons** (`parkOutline(3)`, vor Häusern/Strassen). Palmen in Betontrögen, Lampen; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
   Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
 - Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
