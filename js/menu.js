@@ -1504,7 +1504,8 @@ export class Menu {
         this._focus(pin);
         return;
       }
-      const el = e.target.closest('.menu__item, .row, .dock__tab, [data-action^="shop-"], [data-action^="lb-"]');
+      if (e.target.id === 'hm-modes') { this._modePop(false); return; }
+      const el = e.target.closest('.menu__item, .hm-modes__opt, .hm-modes__x, .row, .dock__tab, [data-action^="shop-"], [data-action^="lb-"]');
       if (el) this._activate(el);
     });
   }
