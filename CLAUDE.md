@@ -63,6 +63,10 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
 
 ## Arbeitsablauf (Wunsch des Besitzers)
 
+- **Entwicklungsphase (Entscheid des Besitzers, Dez 2026): alles gleich auf `main`.** Nach jeder fertigen
+  Änderung PR auf `main` erstellen und selbst mergen, danach `main` auch nach `dev` bringen (PR + mergen), damit
+  beide gleich bleiben. Die Regeln unten (dev zuerst, Release-PR, News vorher abstimmen) gelten erst wieder, wenn der
+  Besitzer es sagt. News-Einträge nur, wenn er danach fragt.
 - Zwei Stufen: **`dev` = Testversion**, **`main` = live für alle Spieler**.
   Vercel baut `dev` unter einem festen Test-Link
   (https://steezersdev-git-dev-l3vin201.vercel.app), `main` ist das echte Spiel.
