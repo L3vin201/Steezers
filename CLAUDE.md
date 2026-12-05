@@ -144,7 +144,11 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   park, Friends) · **Options** (Settings, Controls) · **This run** (Punkte, Zahlen, Best trick) + Wochen-Challenge,
   unten Ton/Vollbild/Back to Home. Change park und Friends öffnen rechts daneben eine dunkle Fläche (Karte /
   Freundesliste), sonst bleibt das Spielbild sichtbar.
-  Filmkorn ist dort aus. Ergebnis: Fahrer vor der Wand.
+  Filmkorn ist dort aus.
+  **Ergebnis** (Entwurf B des Besitzers, Dez 2026, `.rx` in ui.css, `openResults`/`_rsSticker` in menu.js): Fahrer
+  vor dem Park, oben «Park · 2:00 session», Score riesig unten (Marker), darunter eine Zeile (Best trick, Max combo,
+  Tricks, XP), schräger weisser Sticker = Wochenrang (Gast: «Personal best»), Knöpfe New session (weiss) · Replay ·
+  Free skate · Home. **Laufende Session = kein Restart** (`game.sessionLive`), max. 2 Min, dann Ergebnis.
 - **Pocket** (früher «Lodge», Name + Rahmen-Bilder des Besitzers, Dez 2026; `js/lodge.js`, `js/music-ui.js`,
   `css/lodge.css` Block POCKET, Crew-Inhalt aus `js/crew-ui.js`): **überall dasselbe Gerät**. Zugeklappt = Leiste im
   Gummi-Rahmen `assets/ui/pocket-bar.webp` (Cover mit Equalizer, Titel, Play/Weiter; Home unten links über
