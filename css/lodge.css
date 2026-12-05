@@ -311,3 +311,186 @@
 }
 @keyframes lxEq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
 #ui .lx-wrap .is-off .np__eq i { transform: scaleY(0.3); }
+
+/* ==========================================================================
+   POCKET (Name + Rahmen-Bilder des Besitzers, Dez 2026)
+   Zugeklappt: Leiste im schwarzen Gummi-Rahmen assets/ui/pocket-bar.webp (2172 × 724,
+   Öffnung 3.68 % / 3.64 % / 13.40 % / 12.98 %). Offen: Handy
+   assets/ui/pocket-phone.webp (852 × 1846, Bildschirm links 13.62 %, rechts 14.44 %,
+   oben 9.64 %, unten 32.29 %, Home-Knopf bei 49.8 % / 71.6 %, Körper endet bei 1450 px). Inhalt liegt
+   unter dem Rahmen, der Rahmen (::after) darüber ohne Klicks.
+   ========================================================================== */
+#ui .lx-wrap { --pk-w: calc(344 * var(--u)); width: var(--pk-w); }
+
+/* ---- Leiste (zugeklappt) ---- */
+#ui .lx-bar {
+  aspect-ratio: 2172 / 724;
+  padding: calc(26 * var(--u)) calc(24 * var(--u)) calc(26 * var(--u)) calc(24 * var(--u));
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  filter: drop-shadow(0 calc(10 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, .45));
+}
+#ui .lx-bar::before {
+  content: '';
+  position: absolute;
+  left: 3.68%; right: 3.64%; top: 13.4%; bottom: 12.98%;
+  border-radius: calc(17 * var(--u));
+  background: linear-gradient(180deg, #1b2029, #0d1015);
+}
+#ui .lx-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: url('../assets/ui/pocket-bar.webp') 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+  transition: transform .15s;
+}
+#ui .lx-bar > :not(.lx-bar__n) { position: relative; z-index: 1; }
+#ui .lx-bar:hover, #ui .lx-bar:focus-visible { border: 0; }
+#ui .lx-bar:hover::after, #ui .lx-bar:focus-visible::after { transform: scale(1.015); }
+#ui .lx-bar:focus-visible::before { box-shadow: inset 0 0 0 2px rgba(247, 248, 250, .6); }
+#ui .lx-bar__prog { position: absolute; left: 5.5%; right: 5.5%; bottom: 13.1%; z-index: 1; height: calc(3 * var(--u)); }
+#ui .lx-bar .lx-bar__meta { position: static; }
+#ui .lx-bar__n { z-index: 4; top: calc(10 * var(--u)); left: calc(58 * var(--u)); box-shadow: 0 0 0 2px #15181d; }
+#ui .lx-wrap.is-open .lx-bar { display: none; }
+
+/* ---- Handy (offen) ---- */
+#ui .lx-panel {
+  position: relative;
+  width: var(--pk-w);
+  height: auto !important;
+  aspect-ratio: 852 / 1846;
+  box-sizing: border-box;
+  /* Bildschirm-Fläche als Innenabstand (Prozent = von der Breite) */
+  /* Kabel hängt unten aus dem Bild */
+  margin-bottom: calc(var(--pk-w) * -0.4648);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  filter: drop-shadow(0 calc(18 * var(--u)) calc(30 * var(--u)) rgba(0, 0, 0, .5));
+}
+#ui .lx-panel::before {
+  content: '';
+  position: absolute;
+  left: 13.62%; right: 14.44%; top: 9.64%; bottom: 32.29%;
+  background: radial-gradient(120% 70% at 50% 0%, #1d2430 0%, #0d1017 60%);
+}
+#ui .lx-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: url('../assets/ui/pocket-phone.webp') 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+#ui .lx-panel > * { position: relative; z-index: 1; }
+#ui .lx-panel.is-in { animation: pkIn .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes pkIn { from { opacity: 0; transform: translateY(calc(60 * var(--u))) rotate(-2deg); } to { opacity: 1; transform: none; } }
+
+/* Statusleiste oben im Bildschirm */
+#ui .lx-status {
+  order: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
+  font: 700 calc(10.5 * var(--u))/1 var(--m-text, Inter, sans-serif);
+  color: rgba(247, 248, 250, .85);
+  font-variant-numeric: tabular-nums;
+}
+#ui .lx-status__n { font: 400 calc(14 * var(--u))/1 var(--m-head, 'Permanent Marker', cursive); letter-spacing: .02em; color: #f7f8fa; }
+#ui .lx-status__bat { position: relative; width: calc(20 * var(--u)); height: calc(10 * var(--u)); border: 1.5px solid rgba(247, 248, 250, .75); border-radius: 3px; padding: 1px; box-sizing: border-box; }
+#ui .lx-status__bat::after { content: ''; position: absolute; right: calc(-3.5 * var(--u)); top: 30%; width: 2px; height: 40%; border-radius: 0 1px 1px 0; background: rgba(247, 248, 250, .75); }
+#ui .lx-status__bat i { display: block; width: 72%; height: 100%; border-radius: 1px; background: #f7f8fa; }
+
+/* Inhalt in der Mitte, Apps unten als Leiste */
+#ui .lx-panel .lx-pane { order: 1; }
+#ui .lx-tabs {
+  order: 2;
+  flex: none;
+  gap: 0;
+  padding: calc(5 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
+  background: #12161e;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+  border-bottom: 0;
+}
+#ui .lx-tab {
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  height: auto;
+  padding: calc(5 * var(--u)) 0 calc(3 * var(--u));
+  font: 650 calc(10 * var(--u))/1 var(--m-text, Inter, sans-serif);
+}
+#ui .lx-tab svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+#ui .lx-tab.is-on { background: rgba(247, 248, 250, .1); color: #f7f8fa; }
+#ui .lx-tab.is-on svg { color: #f7f8fa; }
+#ui .lx-tab__dot { top: calc(3 * var(--u)); right: calc(22 * var(--u)); }
+
+/* Musik-Player im Handy etwas kompakter */
+#ui .lx-panel .lx-music { padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)); }
+#ui .lx-panel .lxm__title { font-size: calc(19 * var(--u)); }
+#ui .lx-panel .lxm__now { margin: calc(10 * var(--u)) 0 calc(6 * var(--u)); }
+#ui .lx-panel .lxm__ctrl { gap: calc(14 * var(--u)); }
+#ui .lx-panel .lxm__btn { width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 50%; }
+#ui .lx-panel .lxm__play { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
+#ui .lx-panel .lx-crew .crewbar__body, #ui .lx-panel .lx-players, #ui .lx-panel .lx-chat { padding: calc(8 * var(--u)) calc(10 * var(--u)); }
+
+/* Home-Knopf des Handys = zuklappen */
+#ui .lx-homebtn {
+  position: absolute;
+  z-index: 4;
+  left: 49.8%;
+  top: 71.6%;
+  width: 12.4%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: box-shadow .15s;
+}
+#ui .lx-homebtn:hover, #ui .lx-homebtn:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(247, 248, 250, .7), 0 0 calc(14 * var(--u)) rgba(247, 248, 250, .35); }
+
+/* Fahren / Pause: Handy rechts ausgerichtet wie die Leiste */
+#ui .lx-wrap.in-game { align-items: flex-end; }
+
+/* Handy quer / schmal */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .lx-wrap { --pk-w: min(300px, calc(100vw - 24px)); }
+  #ui .lx-bar { padding: 20px 18px 20px 18px; gap: 8px; }
+  #ui .lx-bar__n { top: 6px; left: 46px; }
+  /* Höhe begrenzt: Handy-Körper (ohne Kabel) = 1.70 × Breite */
+  #ui .lx-wrap.in-game .lx-panel { height: auto !important; }
+  #ui .lx-wrap.in-home:not(.is-open) .lx-bar { aspect-ratio: auto; background: #161b26; border-radius: var(--radius-panel); filter: none; }
+  #ui .lx-wrap.in-home:not(.is-open) .lx-bar::before, #ui .lx-wrap.in-home:not(.is-open) .lx-bar::after { display: none; }
+  #ui .lx-status { padding: 4px 8px 3px; }
+}
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .lx-wrap .lx-panel, #ui .lx-wrap.in-home .lx-panel {
+    --ph: min(var(--pk-w), calc((100dvh - 20px) / 1.7));
+    width: var(--ph);
+    margin-bottom: calc(var(--ph) * -0.4648);
+  }
+  #ui .lx-panel .lx-music { padding: 4px 8px 6px; }
+  #ui .lx-panel .lxm__now { margin: 6px 0 4px; }
+  #ui .lx-panel .lxm__title { font-size: 15px; }
+  #ui .lx-panel .lxm__label, #ui .lx-panel .lxm__vol { display: none; }
+  #ui .lx-panel .lxm__btn { width: 32px; height: 32px; }
+  #ui .lx-panel .lxm__play { width: 40px; height: 40px; }
+  #ui .lx-tab { font-size: 9px; padding: 3px 0 2px; }
+  #ui .lx-tab svg { width: 15px; height: 15px; }
+}
+/* Innenabstand aus der Handy-Breite selbst (Prozent würde die Breite der Hülle nehmen) */
+#ui .lx-panel { --ph: var(--pk-w); padding: calc(var(--ph) * .2089) calc(var(--ph) * .1444) calc(var(--ph) * .6995) calc(var(--ph) * .1362); }
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
+  #ui .lx-wrap .lx-panel, #ui .lx-wrap.in-home .lx-panel { --ph: min(var(--pk-w), calc((100dvh - 20px) / 1.7)); }
+}

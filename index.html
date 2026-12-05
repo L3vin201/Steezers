@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-rel2"></script>
+  <script src="js/domain.js?v=20261205-pocket3"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-rel2">
-  <link rel="stylesheet" href="css/pause.css?v=20261205-rel2">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-pocket3">
+  <link rel="stylesheet" href="css/pause.css?v=20261205-pocket3">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -783,19 +783,22 @@
       <span class="np__meta"><b class="np__title"></b><span class="np__artist mono"></span></span>
     </div>
 
-    <!-- ============ LODGE (lodge.js, Neudesign des Besitzers) ============
-         Überall dasselbe Gerät: unten die Player-Leiste (Song, Fortschritt, Play/Weiter).
-         Klick darauf öffnet darüber das Panel: allein = grosser Musik-Player;
-         in einer Crew Reiter Music · Chat · Crew, im Multiplayer Music · Chat · Players. -->
+    <!-- ============ POCKET (früher Lodge; lodge.js, Rahmen-Bilder des Besitzers) ============
+         Zugeklappt: Leiste im Gummi-Rahmen (assets/ui/pocket-bar.webp) mit Song, Play/Weiter.
+         Klick darauf: das Handy (assets/ui/pocket-phone.webp) mit Kabel; Inhalt im Bildschirm:
+         allein = Musik-Player; Crew Apps Music · Chat · Crew, Multiplayer Music · Chat · Players.
+         Home-Knopf des Handys = zuklappen. -->
     <div class="lx-wrap" id="lodge-wrap" hidden>
-      <aside class="lx-panel" id="lodge" aria-label="Lodge" hidden>
-        <nav class="lx-tabs" id="lx-tabs" role="tablist" aria-label="Lodge" hidden></nav>
+      <aside class="lx-panel" id="lodge" aria-label="Pocket" hidden>
+        <div class="lx-status" aria-hidden="true"><span class="lx-status__t" id="lx-clock">9:41</span><b class="lx-status__n">Pocket</b><span class="lx-status__bat"><i></i></span></div>
+        <nav class="lx-tabs" id="lx-tabs" role="tablist" aria-label="Pocket apps" hidden></nav>
         <section class="lx-pane lx-music" data-pane="music" id="lx-music"></section>
         <section class="lx-pane lx-crew" data-pane="crew" hidden><div class="crewbar" id="crewbar" aria-label="Crew"></div></section>
         <section class="lx-pane lx-chat" data-pane="pchat" id="lx-pchat" hidden></section>
         <section class="lx-pane lx-players" data-pane="players" id="lx-players" hidden></section>
+        <button class="lx-homebtn" type="button" id="lx-home" aria-label="Close Pocket"></button>
       </aside>
-      <div class="lx-bar" id="lodge-btn" role="button" tabindex="0" aria-label="Lodge: music and crew" aria-expanded="false" aria-controls="lodge">
+      <div class="lx-bar" id="lodge-btn" role="button" tabindex="0" aria-label="Pocket: music and crew" aria-expanded="false" aria-controls="lodge">
         <span class="lx-bar__cov" aria-hidden="true"><span class="np__eq"><i></i><i></i><i></i></span></span>
         <span class="lx-bar__meta">
           <b class="lx-bar__title">Music</b>
@@ -924,7 +927,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-rel2';
+        main.src = 'js/main.js?v=20261205-pocket3';
         document.body.appendChild(main);
       }
       function tryAt(i) {
