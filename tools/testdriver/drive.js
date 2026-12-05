@@ -73,6 +73,12 @@ const SCENES = {
     seq: [[3.2, C()]],
     shots: [[0.45, 'side'], [0.7, 'side'], [1.0, 'f34'], [1.6, 'f34'], [2.6, 'chase']],
   },
+  // Skate: Backflip-Tempo (aus H m Höhe, PITCH halten) – wie weit dreht man in der Luft
+  skatebackflip: {
+    start: { d: 8, speed: 6, lane: 20, drop: { h: +(process.env.H || 4), spin: 0 } },
+    seq: [[+(process.env.HOLD || 0.6), C({ pitch: +(process.env.PITCH || -1) })], [2.5, C()]],
+    shots: [[0.3, 'side'], [0.6, 'side'], [0.9, 'side']],
+  },
   // Skate: Line aus zwei Flips (HUD: Verlauf, Line-Ring, Bonus nach Ablauf)
   skateline: {
     start: { d: 8, speed: 7, lane: 20 },

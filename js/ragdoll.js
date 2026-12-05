@@ -95,26 +95,45 @@ export class Ragdoll {
     fix(P.spine, P.neck); fix(P.shL, P.neck); fix(P.shR, P.neck);
     fix(P.neck, P.head); range(P.shL, P.head, 0.9, 1.06); range(P.shR, P.head, 0.9, 1.06);
     range(P.spine, P.head, 0.94, 1.02);
-    // Wirbelsäule: biegt sich etwas
-    range(P.pelvis, P.neck, 0.86, 1.03);
-    range(P.hipL, P.shL, 0.82, 1.08); range(P.hipR, P.shR, 0.82, 1.08);
-    range(P.hipL, P.shR, 0.86, 1.08); range(P.hipR, P.shL, 0.86, 1.08);
+    // Wirbelsäule: biegt sich nur wenig (ein Mensch klappt nicht in sich zusammen)
+    range(P.pelvis, P.neck, 0.93, 1.02);
+    range(P.hipL, P.shL, 0.9, 1.05); range(P.hipR, P.shR, 0.9, 1.05);
+    range(P.hipL, P.shR, 0.93, 1.05); range(P.hipR, P.shL, 0.93, 1.05);
+    range(P.pelvis, P.head, 0.94, 1.02);
     // Glieder
+    const torsoLen = dist(P.pelvis, P.neck);
     for (const [h, k, f] of [[P.hipL, P.kneeL, P.footL], [P.hipR, P.kneeR, P.footR]]) {
       fix(h, k); fix(k, f);
       const len = dist(h, k) + dist(k, f);
-      minAbs(h, f, len * 0.42, len);                    // Knie klappt nie ganz zu
-      minAbs(P.spine, k, dist(P.pelvis, P.spine) * 0.6); // Oberschenkel nicht in den Bauch
+      minAbs(h, f, len * 0.62, len);                     // Knie beugt höchstens ~110°
+      minAbs(P.spine, k, dist(P.pelvis, P.spine) * 0.9); // Oberschenkel nicht in den Bauch
+      minAbs(P.neck, k, torsoLen * 0.62);                // Knie nie an die Brust
+      minAbs(P.head, k, torsoLen * 0.7);
+      minAbs(P.neck, f, torsoLen * 0.55);                // Fuss nie am Oberkörper
+      minAbs(P.spine, f, torsoLen * 0.45);
     }
     for (const [s, e, h] of [[P.shL, P.elL, P.haL], [P.shR, P.elR, P.haR]]) {
       fix(s, e); fix(e, h);
       const len = dist(s, e) + dist(e, h);
-      minAbs(s, h, len * 0.3, len);
-      minAbs(P.head, e, 0.16);
+      minAbs(s, h, len * 0.42, len);
+      minAbs(P.head, e, 0.2);
+      minAbs(P.spine, h, 0.17);                           // Hand nicht durch die Brust
+      minAbs(P.pelvis, h, 0.14);
+      minAbs(P.spine, e, 0.14);
     }
-    minAbs(P.kneeL, P.kneeR, 0.14);
-    minAbs(P.footL, P.footR, 0.16);
-    minAbs(P.head, P.haL, 0.1); minAbs(P.head, P.haR, 0.1);
+    minAbs(P.kneeL, P.kneeR, 0.16);
+    minAbs(P.footL, P.footR, 0.18);
+    minAbs(P.head, P.haL, 0.14); minAbs(P.head, P.haR, 0.14);
+    minAbs(P.haL, P.haR, 0.1);
+    // Muskeln: Gelenke ziehen weich in die Ausgangshaltung zurück (Körperspannung
+    // im ersten Moment, danach locker) – sonst wirkt der Körper wie ein leerer Sack
+    this.tone = [];
+    const tone = (i, j) => this.tone.push([i, j, dist(i, j)]);
+    tone(P.hipL, P.footL); tone(P.hipR, P.footR);
+    tone(P.shL, P.haL); tone(P.shR, P.haR);
+    tone(P.spine, P.kneeL); tone(P.spine, P.kneeR);
+    tone(P.neck, P.elL); tone(P.neck, P.elR);
+    tone(P.pelvis, P.neck);
 
     // Startgeschwindigkeit: Tempo + Drehung um das Becken
     const c = this.p[P.pelvis];
@@ -205,7 +224,17 @@ export class Ragdoll {
         p.y -= G * h * h;
       }
       this._h = h;
+      // innere Dämpfung: Glieder schlackern nicht, der Körper als Ganzes behält den Schwung
+      _c.set(0, 0, 0);
+      for (let i = 0; i < COUNT; i++) _c.add(this.p[i]).sub(this.o[i]);
+      _c.multiplyScalar(1 / COUNT);
+      for (let i = 0; i < COUNT; i++) {
+        _a.subVectors(this.p[i], this.o[i]).sub(_c);
+        this.p[i].addScaledVector(_a, -0.035);
+      }
+      const tk = Math.max(0.025, 0.12 * Math.exp(-this.time * 1.4));
       for (let it = 0; it < 8; it++) {
+        if (it === 0) this._tone(tk);
         this._solve();
         if (it % 2 === 1 || it === 7) hit = Math.max(hit, this._collide(groundAt, h, it === 7));
       }
@@ -214,6 +243,18 @@ export class Ragdoll {
     const v = _a.subVectors(this.p[P.pelvis], this.o[P.pelvis]).length() / this._h;
     this.rest = v < 0.6 && this.contact[P.pelvis] | this.contact[P.spine] ? this.rest + dt : 0;
     return hit;
+  }
+
+  _tone(k) {
+    const p = this.p;
+    for (const [i, j, rest] of this.tone) {
+      _a.subVectors(p[j], p[i]);
+      const d = _a.length();
+      if (d < 1e-6) continue;
+      _a.multiplyScalar((d - rest) / d * 0.5 * k);
+      p[i].add(_a);
+      p[j].sub(_a);
+    }
   }
 
   _solve() {

@@ -250,7 +250,8 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Skate-Gefühl (Dez 2026, Wunsch des Besitzers, Ideen aus Skate-Spielen, kein Nachbau)
 
-- **Stürze = Ragdoll** (`js/ragdoll.js`): 16 Verlet-Punkte mit Gelenkgrenzen, prallen am echten Boden
+- **Stürze = Ragdoll** (`js/ragdoll.js`, Dez 2026 gestrafft: Wirbelsäule steif, Knie/Füsse/Hände nie im Körper,
+  Muskel-Spannung `tone` am Anfang, innere Dämpfung, kleiner Start-Stoss): 16 Verlet-Punkte mit Gelenkgrenzen, prallen am echten Boden
   ab (`player.groundAt`), Knie/Ellbogen bleiben Scharniere. Das Brett fliegt eigenständig weiter, rollt
   auf den Rädern, rutscht auf dem Rücken. Danach steht man dort auf, wo man liegt (kein Zurücksetzen).
 - **Keine Markierung/Startpunkt** (Entscheid des Besitzers: keine Open World, feste Parks).
@@ -263,12 +264,15 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 - **Gesten** (`js/gesture.js`): linke Maus ziehen / rechter Stick: runter = laden, hoch = Ollie,
   oben-links/-rechts = Kickflip/Heelflip, seitlich und zurück = Shove-it, Halbkreis links/rechts =
   360 Flip/Varial. Tasten bleiben. Umschauen am Controller: rechten Stick drücken + bewegen.
+- **Realistischer (Wunsch des Besitzers):** Backflips nur mit viel Airtime (`skateBodyFlipMax` 5, Drehung nur im
+  Absprung-Fenster `skateBodyFlipWindow`), Spins max 6 rad/s. «Too hard» seltener: Landehilfe an Kanten (bis 30 cm
+  unter der Oberkante kommt man noch drauf, `_featureWalls`), Wand-Sturz ab 8.5 m/s (Luft +2.5), Landung ab 9.5 m/s.
 - **Haltung:** Knie klar gebeugt, Arme locker vom Körper, in der Kurve kippt der Oberkörper über
   Zehen/Fersen (`TURN_LEAN`). Grinds bremsen wenig (`skateRailFriction` 0.55).
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (Plaza-Quarterpipe, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Plaza: 5 Stufen hinunter).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Plaza-Quarterpipe, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Plaza: 5 Stufen hinunter).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
