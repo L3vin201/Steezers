@@ -1612,7 +1612,7 @@
 #ui :is(.hm-tile, .hm__play, .sp__card, .sp .board, .sz-hero, .sz-card, .sz-set,
   .lb-card, .lb-board, .rp-card, .rp-soon, .nw__feed > *, .pkl__grid > *,
   .pbx-card, .pbx-new, .pp__pin:not([aria-pressed="true"], :focus-visible), .pp__info, .confirm__box, .pz__run,
-  .rs__board, .rs__tricks, .screen--account .acc, .crew-panel, .lx-panel, .lx-bar),
+  .rs__board, .rs__tricks, .screen--account .acc, .crew-panel),
 .gate-account {
   box-shadow: var(--ui-shadow-card) !important;
 }
