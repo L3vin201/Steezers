@@ -48,16 +48,17 @@ export const TUNING = {
   skateTurnRadius: 4.8,
   skateRailFriction: 0.55,   // m/s²; Grinds halten das Tempo gut (Skate-Gefühl), Boardslides bremsen mehr
   skateLedgeFriction: 0.8,
-  skateSpinMax: 7.0,    // rad/s
+  skateSpinMax: 6.0,    // rad/s (realistischer: 360 braucht gut Airtime)
   skateSpinAccel: 43,
   skateSpinAssistTime: 0.42,
   skateSpinAssistAngle: THREE.MathUtils.degToRad(48),
-  skateBodyFlipMax: 6.4, // rad/s; mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
-  skateBodyFlipResponse: 6,
-  skateBodyFlipRelease: 12,
+  skateBodyFlipMax: 5.0, // rad/s (Wunsch des Besitzers: realistischer, nicht zu schnell); mit Eindrehen braucht ein Flip mehr Airtime als ein flacher Ollie
+  skateBodyFlipResponse: 8,
+  skateBodyFlipWindow: 0.45, // s: nur beim Absprung Drehung aufbauen, danach trägt der Schwung
+  skateBodyFlipRelease: 6,
   skateFlipAssistTime: 0.84,
   skateFlipAssistAngle: THREE.MathUtils.degToRad(88),
-  skateFlipAssistSpeed: 6.1, // rad/s
+  skateFlipAssistSpeed: 5.0, // rad/s
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
@@ -82,7 +83,7 @@ export const TUNING = {
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   crashTime: 1.65,     // Aufstehen, sobald der Sturz abgefangen ist
   // Rails & Boxen
-  wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
+  wallCrash: 8.5,       // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railTapTime: 0.14,    // kürzer gedrückt = Antippen (Swap)
   butterMin: 1.2,       // ab diesem Tempo geht ein Butter
   railHop: 1.2,
@@ -3641,8 +3642,12 @@ export class Player {
       ? 0 : Math.sign(pitch) * (Math.abs(pitch) - 0.28) / 0.72;
     const T = TUNING;
     const before = this.flipVel;
-    let response = input ? T.skateBodyFlipResponse : T.skateBodyFlipRelease;
-    let target = input * T.skateBodyFlipMax;
+    // Drehung entsteht beim Absprung: später in der Luft hält die Taste nur
+    // den Schwung (Einrollen), aufbauen geht kaum noch
+    const wind = 1 - THREE.MathUtils.smoothstep(this.airTime, T.skateBodyFlipWindow * 0.4, T.skateBodyFlipWindow);
+    const keep = input && Math.sign(input) === Math.sign(before) ? before : 0;
+    let response = input ? T.skateBodyFlipResponse * Math.max(wind, keep ? 1 : 0.15) : T.skateBodyFlipRelease;
+    let target = input ? lerp(keep, input * T.skateBodyFlipMax, wind) : 0;
     const error = wrapAngle(this.flip);
     const off = Math.abs(error);
     // Kurz vor dem Kontakt die Drehung auffangen, auch bei gehaltener Taste.
@@ -3791,7 +3796,7 @@ export class Player {
     // Sturz, wenn man nicht auf den Board landet (Kopf/Rücken voran), viel zu
     // hart aufkommt oder beim Aufsetzen noch den Board in der Hand hält
     const sideways = (offYaw0 > 1.12) && Math.hypot(this.vel.x, this.vel.z) > 2.2;
-    if (!pitchOk || impact > ((8.0)) || sideways) {
+    if (!pitchOk || impact > 9.5 || sideways) {
       this.normal.copy(n);
       this._crash(!pitchOk ? 'flip' : sideways ? 'spin' : 'aufprall', info);
       return;
@@ -3884,12 +3889,15 @@ export class Player {
     this._rdHipsY = rig.hips.position.y;
     const vel = this._tmp3 = (this._tmp3 || new THREE.Vector3()).copy(this.vel);
     // kleiner Stoss nach oben: der Körper hebt kurz ab und kippt über das Brett
-    vel.y = Math.max(vel.y, 0) * 0.5 + (fall === 'front' ? 0.9 : 0.5);
+    // (klein: man stolpert vom Brett, kein Hechtsprung)
+    vel.y = Math.max(vel.y, 0) * 0.4 + (fall === 'front' ? 0.3 : 0.15);
     const rd = this._ragdoll;
-    rd.start(rig, vel, this._cb.w);
+    // Drehung nur zum Teil: das Hängenbleiben der Füsse kippt den Körper schon
+    const spin = this._tmp4 = (this._tmp4 || new THREE.Vector3()).copy(this._cb.w).multiplyScalar(0.4);
+    rd.start(rig, vel, spin);
     // Füsse bleiben am Brett hängen (das stoppt am Hindernis/Boden): der Körper
-    // fliegt drüber – bei Stürzen nach vorne deutlich, sonst etwas
-    const keep = fall === 'front' ? 0.35 : fall === 'side' ? 0.7 : 0.8;
+    // kippt drüber – bei Stürzen nach vorne deutlich, sonst etwas
+    const keep = fall === 'front' ? 0.55 : fall === 'side' ? 0.75 : 0.8;
     for (const i of [3, 4, 5, 6]) {
       const v = this._tmp.subVectors(rd.p[i], rd.o[i]);
       rd.o[i].copy(rd.p[i]).addScaledVector(v, -keep);
@@ -4425,6 +4433,15 @@ export class Player {
     const px = this.pos.x - this.vel.x * dt;   // Position vor diesem Schritt
     const pz = this.pos.z - this.vel.z * dt;
     // Modelle (per Strahl von oben)
+    // in der Luft knapp unter einer Kante (Ledge, Stufe, Platz): man kommt mit
+    // den Rädern noch drauf statt an die Wand zu knallen (Landehilfe)
+    if (this.state === 'air' && this.vel.y < 1.5 && this._insideFeature(this.pos.x, this.pos.z, this.pos.y)) {
+      const top = this.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.45, this._tmp2);
+      if (top - this.pos.y < 0.3 && top - this.pos.y > -0.05) {
+        this.pos.y = top + 0.001;
+        if (this.vel.y > 0) this.vel.y = 0;
+      }
+    }
     if (this._insideFeature(this.pos.x, this.pos.z, this.pos.y)) {
       // nur eine Achse zurücknehmen, wenn das reicht (entlang der Wand rutschen)
       if (!this._insideFeature(px, this.pos.z, this.pos.y)) {
@@ -4471,7 +4488,8 @@ export class Player {
     const incomingYaw = (this.speed > 0.1) ? Math.atan2(-this.vel.x, -this.vel.z) : this.heading;
     // Features sind fest
     const bump = this._featureWalls(dt);
-    if (bump > TUNING.wallCrash) {
+    // in der Luft an eine Wand: meist nur abprallen, Sturz erst bei viel Tempo
+    if (bump > TUNING.wallCrash + (this.state === 'air' ? 2.5 : 0)) {
       this._crash('aufprall', { impact: bump }, incomingYaw);
       return;
     }
