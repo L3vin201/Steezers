@@ -57,7 +57,7 @@ class Lodge {
       if (!this.isOpen) return;
       const t = e.target;
       // drin, an der Leiste oder in einem Bestätigen-Popup: offen lassen
-      if (this.el.contains(t) || this.btn.contains(t) || t.closest('.confirm, .cg-pop')) return;
+      if (this.el.contains(t) || this.btn.contains(t) || t.closest('.confirm, .cg-pop, [data-action="pause-lodge"]')) return;
       this.close();
     });
     // ein anderes Popup geht auf (Friends, Menü, Account) → Lodge zu
@@ -112,7 +112,7 @@ class Lodge {
   open() {
     if (!this.el || !this.wrap || this.wrap.hidden) return;
     const fv = this.menu && this.menu.friendsView;
-    if (fv && fv.isOpen) fv.close();
+    if (fv?.isOpen && !fv.embedded) fv.close();
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'lodge' }));
     this.el.hidden = false;
     this.wrap.classList.add('is-open');
