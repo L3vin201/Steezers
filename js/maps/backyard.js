@@ -3,11 +3,9 @@
 // mit riesigen organischen Mulden und Hügeln, nach seinem Referenzbild eines
 // Strandparks – eigenes Layout, Formen in backyard-layout.js)
 //
-//   – grosses Kleeblatt-Bowl (hinten links, 3.6 m tief)
-//   – Erdnuss-Bowl (hinten rechts, 2.4 m)
-//   – Snake Run (vorne links, geschwungen, 1.8 m)
-//   – Hügel: Pump-Bumps rechts, grosser Buckel in der Mitte
-//   – Ledge und Flat Rail vorne
+//   – eine riesige zusammenhängende Mulde (3 m tief, ~58 × 54 m)
+//   – darin: geschwungener Rücken (Spine), Vulkan, Tisch, Buckel verschiedener Grösse
+//   – vorne eine flache Fläche mit Ledge und Flat Rail
 // Rundherum Geländer, Palmen in Betontrögen, Lampen, Sand; dahinter Häuser,
 // Strassen, Strand und Meer, goldene Hügel, die Stadt.
 // Koordinaten: u = x (quer), d = −z (nach hinten). Start vorne in der Mitte.
@@ -16,7 +14,7 @@ import * as THREE from 'three';
 import { box, rail } from './parts.js';
 import { kerbsideGround, skateConcreteMaterial, stuccoMaterial, roofTileMaterial } from './materials.js';
 import { organicBowl } from './transition.js';
-import { PARK_CIRCLES, PARK_K, parkSdf, parkOutline, BOWLS, bowlDepthAt, parkSurface, moundAt } from './backyard-layout.js';
+import { PARK_CIRCLES, PARK_K, parkSdf, parkOutline, BOWLS, bowlDepthAt, parkHeight, moundAt } from './backyard-layout.js';
 
 const SEA = 100;            // Strand/Meer ab hier (x)
 const WATER_Y = -1.1;
@@ -160,9 +158,9 @@ function buildPark(ctx, pl) {
     const p = rail[i];
     const x = p.x + p.nx * 2.2, z = p.z + p.nz * 2.2;
     if (bowlDepthAt(x, z, 3.6) || moundAt(x, z) > 0 || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 14)) continue;
-    if (Math.abs(x - 3.5) < 3 && z < 0 && z > -13) continue;   // Ledge
-    if (Math.abs(x - 9) < 3 && z < 0 && z > -11) continue;     // Rail
-    if (Math.abs(x) < 3 && z > -4) continue;                   // Start
+    if (Math.abs(x - 8) < 3 && z < 8 && z > -2) continue;      // Ledge
+    if (Math.abs(x + 9) < 3 && z < 8 && z > -1) continue;      // Rail
+    if (Math.abs(x) < 3.5 && z > 2) continue;                  // Start
     spots.push([x, z]);
   }
   for (const [x, z] of spots) {
@@ -467,15 +465,11 @@ function buildDecor(ctx) {
   // --- Häuser: zuerst die Nachbarn rund um den Hof, dann das Quartier
   const hb = houseBuilder(ctx);
   const H = hb.house;
-  H(-34, 2, 16, 10, 3.4, Math.PI / 2, { pergola: true });         // vorne links (Pergola)
-  H(-34, -22, 13, 10, 3.2, Math.PI / 2);
-  H(-34, -42, 12, 10, 6.2, Math.PI / 2, { flat: true });
-  H(-8, -56, 15, 9, 3.4, Math.PI);
-  H(14, -56, 12, 9, 6.0, Math.PI, { flat: true });
-  H(38, -38, 12, 10, 3.3, -Math.PI / 2);
-  H(37, -14, 13, 11, 6.0, -Math.PI / 2, { flat: true });
-  H(-14, 12.5, 14, 8, 3.3, 0, { flat: true });
-  H(12, 12.5, 13, 8, 3.4, 0);
+  H(-43, 4, 16, 10, 3.4, Math.PI / 2, { pergola: true });         // links vorne (Pergola)
+  H(-43, -24, 13, 10, 3.2, Math.PI / 2);
+  H(-43, -50, 12, 10, 6.2, Math.PI / 2, { flat: true });
+  H(45, -20, 13, 10, 6.0, -Math.PI / 2, { flat: true });
+  H(46, -48, 12, 10, 3.3, -Math.PI / 2);
   // Gartenpflanzen rund um die Nachbarhäuser und am Zaun aussen
   for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, r = 27 + rnd() * 20;
@@ -485,9 +479,9 @@ function buildDecor(ctx) {
     if (rnd() < 0.12) pl.bougain(x, z, 1 + rnd() * 0.5);
     else pl.bush(x, z, 0.8 + rnd() * 0.9);
   }
-  for (const [x, z, s] of [[-31, -12, 1.3], [-31.5, -32, 1.1], [30, -50, 1.2], [-26, -52, 1], [31, 2, 1.1], [0, -51, 1.2]]) pl.tree(x, z, s);
-  pl.bougain(-34, 13, 1.4); pl.bougain(-44, 12, 1.2); pl.bougain(18, 9, 1.1);
-  for (const [x, z, h] of [[-30, 18, 9], [30, 18, 9.5], [-28, -48, 8], [28, -48, 9], [44, -4, 10], [-46, -30, 8.5]]) pl.palm(x, z, h);
+  for (const [x, z, s] of [[-40, -12, 1.3], [-40, -38, 1.1], [38, -58, 1.2], [-30, -66, 1], [40, 4, 1.1], [0, -68, 1.2]]) if (parkSdf(x, z) > 4) pl.tree(x, z, s);
+  for (const [x, z, k] of [[-38, 13, 1.4], [-44, 12, 1.2], [36, 12, 1.1]]) if (parkSdf(x, z) > 3) pl.bougain(x, z, k);
+  for (const [x, z, h] of [[-30, 18, 9], [30, 18, 9.5], [-36, -58, 8], [34, -60, 9], [44, -4, 10], [-47, -36, 8.5]]) if (parkSdf(x, z) > 3) pl.palm(x, z, h);
 
   // Quartier: Häuser auf einem lockeren Raster, nicht auf Strassen, Hof, Meer
   const far = [];
@@ -647,19 +641,19 @@ export const backyard = {
   style: 'Backyard park',
   level: 'Easy',
   alt: 40,
-  desc: 'A huge concrete park in Kerbside by the sea: a giant clover bowl, a peanut bowl, a snake run, rolling hills, ledge and rail.',
-  width: 60,
+  desc: 'A huge concrete park in Kerbside by the sea: one giant connected bowl full of humps, a spine, a volcano and a table – plus ledge and rail up top.',
+  width: 80,
   slope: 0,
   curve: [],
   sides: 'open',
-  start: 1,               // Startpunkt vorne im Park (Kamera noch im Park)
+  start: -8,              // Startpunkt vorne auf der Fläche, Blick ins Becken
   finish: 2000,           // freies Fahren: kein Ziel (Geländer rundherum)
   end: 80,
   bareFinish: true,
   noArch: true,
   features: [
-    box('l1', '01', 'Ledge', 4, 7, 3.5, { height: 0.45, width: 0.7, fixed: true }),
-    rail('r1', '02', 'Flat Rail', 3, 6, 9, { height: 0.42, noStep: true, fixed: true }),
+    box('l1', '01', 'Ledge', -6, 6, 8, { height: 0.45, width: 0.7, fixed: true }),
+    rail('r1', '02', 'Flat Rail', -6, 4.5, -9, { height: 0.42, noStep: true, fixed: true }),
   ],
   terrain: () => ({
     slope: () => 0,
@@ -670,12 +664,11 @@ export const backyard = {
       const z = -d;
       const sd = parkSdf(u, z);
       if (sd < 1) {
-        const depth = bowlDepthAt(u, z, 0.6);
-        return depth ? -depth : parkSurface(u, z);
+        return parkHeight(u, z);
       }
       return landHeight(u, d) * smooth(6, 40, sd);
     },
-    segX: 320,
+    segX: 400,
     groundMaterial: (bump) => kerbsideGround(bump, PARK, SEA),
     decor: buildDecor,
   }),

@@ -15,19 +15,20 @@ hier steht, was für alle Sitzungen gilt.
 
 - Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
   Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
-- Erster Spot: **Backyard** (`js/maps/backyard.js`, Plan des Besitzers: grosser Beton-Park mit riesigen
-  organischen Mulden und Hügeln nach seinem Referenzbild eines Strandparks, eigenes Layout).
-  Formen in `js/maps/backyard-layout.js` (ohne Three.js, mit node prüfbar): Parkfläche = weich vereinigte
-  Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`), Mulden `BOWLS` (Kleeblatt 3.6 m,
-  Erdnuss 2.4 m, Snake Run 1.8 m), Hügel `MOUNDS` (Gelände). Umrisse aus `js/maps/outline.js`,
-  Wand mit `organicBowl` (transition.js): Umriss = Coping, konvexe Stellen brauchen Krümmungsradius > run
-  (`minConvexRadius`). Rundherum Geländer (unsichtbare Wand), Palmen in Betontrögen, Lampen, Sand;
-  dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener Nachmittag
-  (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
+- Erster Spot: **Backyard** (`js/maps/backyard.js`, Plan des Besitzers: grosser Beton-Park, **alles eine
+  zusammenhängende riesige Mulde** mit verschiedenen Erhöhungen und Formen drin, nach seinem Referenzbild
+  eines Strandparks, eigenes Layout). Formen in `js/maps/backyard-layout.js` (ohne Three.js, mit node
+  prüfbar): Parkfläche = weich vereinigte Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`),
+  Becken `BOWLS` (3 m tief, ~58 × 54 m, Wand mit `organicBowl` aus transition.js, Umriss aus
+  `js/maps/outline.js` = Coping; konvexe Stellen brauchen Krümmungsradius > run, `minConvexRadius`),
+  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, Buckel – Gelände, min. 1.5 m Abstand zum Fuss der Wand).
+  Vorne flache Fläche mit Ledge und Rail. Rundherum Geländer (unsichtbare Wand), Palmen in Betontrögen,
+  Lampen, Sand; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
+  Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
 - Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
   (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
-  Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 320).
+  Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 400).
 - Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
 - **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
   `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.

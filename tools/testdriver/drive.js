@@ -27,76 +27,76 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 const SCENES = {
   // Skate-Spiel: Backyard (Kerbside) – anschieben und rollen
   skatepush: {
-    start: { d: 2, speed: 1, lane: 20, switch: process.env.SWITCH === '1' },
+    start: { d: -4, speed: 1, lane: 20, switch: process.env.SWITCH === '1' },
     seq: [[6, C({ pitch: 1 })], [6, C()]],
     shots: [[0.32, 'side'], [0.32, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
   },
   // Skate: Flip-Trick nach dem Ollie (FLIP=mute|japan|safety|tail|cross)
   skateflip: {
-    start: { d: 4, speed: 7, lane: 20 },
+    start: { d: -2, speed: 7, lane: 20 },
     seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: process.env.FLIP || 'mute' })], [1.4, C()]],
     shots: [[0.6, 'side'], [0.68, 'side'], [0.76, 'side'], [0.84, 'side'], [0.68, 'f34'], [0.76, 'f34']],
   },
-  // Skate: Ollie auf die Flat Rail (Backyard: d 3, x 9)
+  // Skate: Ollie auf die Flat Rail (Backyard: d −6, x −9)
   skaterail: {
-    start: { d: -0.8, speed: 5.5, lane: 9 },
+    start: { d: -9.8, speed: 5.5, lane: -9 },
     seq: [[0.5, C({ jump: true })], [5, C()]],
     shots: [[1.6, 'side'], [1.6, 'f34'], [2.4, 'chase']],
   },
-  // Skate: auf die Ledge (Backyard: d 4, x 3.5) ollien und grinden
+  // Skate: auf die Ledge (Backyard: d −6, x 8) ollien und grinden
   skateledge: {
-    start: { d: 0.57, speed: 5.5, lane: 3.22 },
+    start: { d: -9.43, speed: 5.5, lane: 7.72 },
     seq: [[0.5, C({ jump: true })], [4.5, C()]],
     shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
   },
   // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
   skateledgehit: {
-    start: { d: -3, speed: 6, lane: 3.5 },
+    start: { d: -11, speed: 6, lane: 8 },
     seq: [[2.5, C()]],
     shots: [[1.4, 'side']],
   },
   // Skate: nur rollen (Fahrhaltung ohne Push), aus allen Richtungen
   skatecruise: {
-    start: { d: 4, speed: 6, lane: 20, switch: process.env.SWITCH === '1' },
+    start: { d: -2, speed: 6, lane: 20, switch: process.env.SWITCH === '1' },
     seq: [[0.8, C()], [0.8, C({ steer: process.env.STEER ? +process.env.STEER : 0 })], [0.6, C()]],
     shots: [[0.7, 'front'], [0.7, 'side'], [0.7, 'back'], [0.7, 'f34'], [1.5, 'chase'], [1.5, 'front']],
   },
   // Skate: Sturz (Ragdoll) bei Tempo, direkt ausgelöst; danach aufstehen
   skatebail: {
-    start: { d: 4, speed: 7, lane: 20, crash: true },
+    start: { d: -2, speed: 7, lane: 20, crash: true },
     seq: [[3.4, C()]],
     shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[0.15, 'side'], [0.35, 'side'], [0.6, 'side'], [1.0, 'f34'], [1.6, 'chase'], [2.4, 'f34'], [3.3, 'chase']],
   },
   // Skate: aus 1.6 m quer gedreht aufkommen (Sturz seitlich)
   skatebailair: {
-    start: { d: 4, speed: 7, lane: 20, drop: { h: 1.6, spin: 1.6 } },
+    start: { d: -2, speed: 7, lane: 20, drop: { h: 1.6, spin: 1.6 } },
     seq: [[3.2, C()]],
     shots: [[0.45, 'side'], [0.7, 'side'], [1.0, 'f34'], [1.6, 'f34'], [2.6, 'chase']],
   },
   // Skate: Line aus zwei Flips (HUD: Verlauf, Line-Ring, Bonus nach Ablauf)
   skateline: {
-    start: { d: 4, speed: 7, lane: 20 },
+    start: { d: -2, speed: 7, lane: 20 },
     seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'mute' })], [1.2, C()],
       [0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'japan' })], [1.2, C()], [3.6, C()]],
     shots: [[1.5, 'chase'], [3.0, 'chase'], [4.0, 'chase'], [6.9, 'chase']],
   },
-  // Kerbside Backyard: im Erdnuss-Bowl die hintere Wand hoch und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante)
+  // Kerbside Backyard: im Becken die hintere Wand hoch und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante)
   skateqp: {
     line: 'backyard',
-    start: { d: 33, speed: +(process.env.SPEED || 5.5), lane: 12.5 },
+    start: { d: 46, speed: +(process.env.SPEED || 5.5), lane: -14 },
     seq: process.env.JUMP ? [[+(process.env.JUMP), C()], [0.3, C({ jump: true })], [4, C()]] : [[4.5, C()]],
     shots: [[0.9, 'side'], [1.3, 'side'], [1.7, 'side'], [2.1, 'side'], [3.2, 'chase']],
   },
-  // Backyard: im grossen Kleeblatt-Bowl an die Wand und zurück (PUMP=1 = pumpen)
+  // Backyard: im grossen Becken an die Wand und zurück (PUMP=1 = pumpen)
   skatebowl: {
     line: 'backyard',
-    start: { d: 30, speed: +(process.env.SPEED || 6), lane: -11 },
+    start: { d: 38, speed: +(process.env.SPEED || 6), lane: -20 },
     seq: [[process.env.PUMP ? 8 : 4.5, C({ steer: process.env.STEER ? +process.env.STEER : 0, pitch: process.env.PUMP ? 1 : 0 })]],
     shots: [[0.7, 'side'], [1.1, 'side'], [1.5, 'side'], [2.2, 'chase'], [3, 'f34']],
   },
   // Skate: Ollie auf flachem Beton
   skateollie: {
-    start: { d: 4, speed: 7, lane: 20 },
+    start: { d: -2, speed: 7, lane: 20 },
     seq: [[0.4, C({ jump: true })], [1.6, C()]],
     shots: [[0.55, 'side'], [0.7, 'side'], [0.7, 'f34']],
   },
