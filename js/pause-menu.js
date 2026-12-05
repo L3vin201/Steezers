@@ -1,5 +1,5 @@
 import { LINES, lineById } from './lines.js';
-import { PARK_POINTS, parkImage } from './park-picker.js';
+import { PARK_POINTS } from './park-picker.js';
 import { weeklyResetIn } from './boards-ui.js';
 
 const ZOOM_LEVELS = [1, 1.28, 1.65, 2.1];
@@ -26,7 +26,7 @@ export class PauseMenu {
       this.pins.append(pin);
     }
     this.stage.addEventListener('pointerdown', (event) => {
-      if (!this.zoom || event.button !== 0 || event.target.closest('button')) return;
+      if (!this.stage.classList.contains('can-pan') || event.button !== 0 || event.target.closest('button')) return;
       this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
       this.stage.setPointerCapture(event.pointerId);
     });
@@ -48,12 +48,12 @@ export class PauseMenu {
     this.zoom = 0;
     this.x = 0;
     this.y = 0;
+    this.mapSize = '';
     const location = this.root.querySelector('.pause-map__location');
     location.firstChild.textContent = online ? 'Online · ' : 'You’re in ';
     location.querySelector('b').textContent = lineById(park).name;
     this.pick(park);
     this.show('map');
-    this.root.querySelector('.pause-map__side').scrollTop = 0;
   }
 
   show(page) {
@@ -80,18 +80,9 @@ export class PauseMenu {
   pick(park) {
     const line = lineById(park);
     this.selected = line.id;
-    const photo = this.root.querySelector('.pause-map__photo');
-    const image = parkImage(line);
-    photo.hidden = !image;
-    if (image) photo.src = image;
-    else photo.removeAttribute('src');
-    this.root.querySelector('#pause-park-name').textContent = line.name;
-    this.root.querySelector('#pause-park-style').textContent = [line.city, line.level].filter(Boolean).join(' · ') || line.style || 'Community park';
-    this.root.querySelector('#pause-park-desc').textContent = line.desc || '';
-    this.root.querySelector('.pause-map__here').hidden = line.id !== this.current;
-    const change = this.testRide || line.id === this.current;
-    this.root.querySelector('[data-action="change-park"]').hidden = change;
-    this.root.querySelector('.pause-map__warning').hidden = change;
+    const travel = this.root.querySelector('.pause-map__travel');
+    travel.hidden = this.testRide || line.id === this.current;
+    travel.querySelector('b').textContent = line.name;
     for (const pin of this.pins.children) {
       pin.classList.toggle('is-current', pin.dataset.park === this.current);
       pin.setAttribute('aria-pressed', String(pin.dataset.park === line.id));
@@ -100,21 +91,29 @@ export class PauseMenu {
 
   zoomBy(step) {
     this.zoom = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, this.zoom + step));
-    if (!this.zoom) this.x = this.y = 0;
+    if (!this.zoom) this.mapSize = '';
     this.paintMap();
   }
 
   paintMap() {
-    if (!this.stage.clientWidth || !Number.isInteger(this.zoom)) return;
+    const { clientWidth, clientHeight } = this.stage;
+    if (!clientWidth || !Number.isInteger(this.zoom)) return;
     const scale = ZOOM_LEVELS[this.zoom];
-    const maxX = Math.max(0, (this.art.offsetWidth * scale - this.stage.clientWidth) / 2);
-    const maxY = Math.max(0, (this.art.offsetHeight * scale - this.stage.clientHeight) / 2);
+    const maxX = Math.max(0, (this.art.offsetWidth * scale - clientWidth) / 2);
+    const maxY = Math.max(0, (this.art.offsetHeight * scale - clientHeight) / 2);
+    const size = `${clientWidth}x${clientHeight}`;
+    if (this.mapSize !== size && !this.zoom) {
+      const point = PARK_POINTS[this.selected];
+      this.x = point ? (0.5 - point.x / 100) * this.art.offsetWidth : 0;
+      this.y = point ? (0.5 - point.y / 100) * this.art.offsetHeight : 0;
+    }
+    this.mapSize = size;
     this.x = Math.max(-maxX, Math.min(maxX, this.x));
     this.y = Math.max(-maxY, Math.min(maxY, this.y));
     this.art.style.setProperty('--map-x', `${this.x}px`);
     this.art.style.setProperty('--map-y', `${this.y}px`);
     this.art.style.setProperty('--map-zoom', scale);
-    this.stage.classList.toggle('is-zoomed', this.zoom > 0);
+    this.stage.classList.toggle('can-pan', maxX > 1 || maxY > 1);
     const [out, into] = this.root.querySelectorAll('[data-action="pause-zoom"]');
     out.setAttribute('aria-disabled', String(this.zoom === 0));
     into.setAttribute('aria-disabled', String(this.zoom === ZOOM_LEVELS.length - 1));

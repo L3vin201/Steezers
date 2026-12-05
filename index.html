@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-kerbside-pause"></script>
+  <script src="js/domain.js?v=20261205-kerbside-pause-dark"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-kerbside-pause">
-  <link rel="stylesheet" href="css/pause.css?v=20261205-kerbside-pause">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-kerbside-pause-dark">
+  <link rel="stylesheet" href="css/pause.css?v=20261205-kerbside-pause-dark">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -469,34 +469,20 @@
             <img src="assets/maps/kerbside.webp" width="1672" height="941" loading="lazy" alt="">
             <div class="pause-map__pins" role="group" aria-label="Kerbside parks"></div>
           </div>
-          <p class="pause-map__location">You’re in <b></b></p>
+          <div class="pause-map__info">
+            <p class="pause-map__location">You’re in <b></b></p>
+            <div class="pause-map__travel" hidden>
+              <button class="menu__item" type="button" data-action="change-park" aria-describedby="pause-travel-warning">
+                Switch to <b></b> <span aria-hidden="true">→</span>
+              </button>
+              <p id="pause-travel-warning">Switching parks ends your current run.</p>
+            </div>
+          </div>
           <div class="pause-map__zoom" role="group" aria-label="Map zoom">
             <button class="menu__item" type="button" data-action="pause-zoom" data-step="-1" aria-label="Zoom out">−</button>
             <button class="menu__item" type="button" data-action="pause-zoom" data-step="1" aria-label="Zoom in">+</button>
           </div>
         </div>
-        <aside class="pause-map__side" aria-labelledby="pause-park-name">
-          <img class="pause-map__photo" width="960" height="540" loading="lazy" alt="" hidden>
-          <div class="pause-map__details" aria-live="polite">
-            <p class="pause-menu__meta" id="pause-park-style"></p>
-            <h2 id="pause-park-name"></h2>
-            <p id="pause-park-desc"></p>
-          </div>
-          <p class="pause-map__here"><i aria-hidden="true"></i> Current park</p>
-          <button class="menu__item pause-menu__solid" type="button" data-action="change-park" hidden>Switch park <span aria-hidden="true">→</span></button>
-          <p class="pause-menu__meta pause-map__warning" hidden>Switching parks ends your current run.</p>
-          <div class="pause-map__run">
-            <h3>This run</h3>
-            <dl>
-              <div><dt>Style</dt><dd id="run-score">0</dd></div>
-              <div><dt>Clean</dt><dd id="run-combo">0</dd></div>
-              <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
-              <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
-              <div><dt>Best</dt><dd id="run-best">0</dd></div>
-              <div><dt>Best trick</dt><dd id="run-besttrick">—</dd></div>
-            </dl>
-          </div>
-        </aside>
       </div>
       <div class="pause-menu__page pause-menu__content" id="pause-friends" data-pause-page="friends" hidden></div>
       <div class="pause-menu__page pause-menu__content" id="pause-quests" data-pause-page="quests" hidden>
@@ -507,6 +493,17 @@
           <p>Set a score in a ranked session in <span id="pause-quest-park"></span>.</p>
           <p id="pause-quest-time" class="pause-menu__meta"></p>
           <button class="menu__item pause-menu__outline" type="button" data-action="pause-weekly">Weekly rankings <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="pause-menu__card pause-menu__run">
+          <h3>This run</h3>
+          <dl>
+            <div><dt>Style</dt><dd id="run-score">0</dd></div>
+            <div><dt>Clean</dt><dd id="run-combo">0</dd></div>
+            <div><dt>Tricks</dt><dd id="run-tricks">0</dd></div>
+            <div><dt>Crashes</dt><dd id="run-falls">0</dd></div>
+            <div><dt>Best</dt><dd id="run-best">0</dd></div>
+            <div><dt>Best trick</dt><dd id="run-besttrick">—</dd></div>
+          </dl>
         </article>
       </div>
       <div class="pause-menu__page pause-menu__content" id="pause-settings" data-pause-page="settings" hidden>
@@ -925,7 +922,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-kerbside-pause';
+        main.src = 'js/main.js?v=20261205-kerbside-pause-dark';
         document.body.appendChild(main);
       }
       function tryAt(i) {
