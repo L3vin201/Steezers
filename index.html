@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-home2"></script>
+  <script src="js/domain.js?v=20261205-locker2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-home2">
-  <link rel="stylesheet" href="css/pause.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-locker2">
+  <link rel="stylesheet" href="css/pause.css?v=20261205-locker2">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -602,7 +602,7 @@
     <section class="screen screen--sub screen--locker" data-screen="locker" aria-label="Locker" data-mark="Locker" hidden>
       <h2 class="subtitle"><span class="subtitle__clip">Locker</span></h2>
       <div class="panel panel--sub panel--locker">
-        <header class="pg-hd"><h2 class="pg-hd__t">Locker</h2><p class="pg-hd__s">Dress your rider. Saved to your account.</p></header>
+        <header class="pg-hd"><h2 class="pg-hd__t">Locker</h2></header>
         <div class="rows" id="locker-rows"></div>
         <footer class="panel__foot mono">
           <span><b>↑↓</b> Select</span><span><b>Esc</b> Back</span>
@@ -610,7 +610,7 @@
       </div>
       <div class="locker-stage">
         <canvas id="avatar-locker" aria-label="Your rider"></canvas>
-        <span class="locker-stage__hint mono">Drag to rotate</span>
+        <span class="locker-stage__hint mono"><kbd>Drag</kbd> Rotate</span>
       </div>
     </section>
 
@@ -924,7 +924,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-home2';
+        main.src = 'js/main.js?v=20261205-locker2';
         document.body.appendChild(main);
       }
       function tryAt(i) {
