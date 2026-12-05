@@ -276,3 +276,4 @@ body:has(#ui .pause-menu:not([hidden])) .grain { display: none; }
   border-radius: 0 !important;
 }
 #ui .pause-menu #crew-panel .crew-panel__gate .menu__item { background: var(--p-ink) !important; color: var(--p-ink-on) !important; border: 0 !important; font: 700 calc(16 * var(--u))/1 var(--m-text) !important; text-transform: none !important; min-height: calc(48 * var(--u)); }
+#ui .pause-side .menu__item:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }

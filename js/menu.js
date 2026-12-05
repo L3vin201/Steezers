@@ -1032,6 +1032,11 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
+    // Laufende Session: kein Restart, keine neue Session (Wunsch des Besitzers)
+    for (const b of this.screens.pause.querySelectorAll('[data-action="restart"], [data-action="session"]')) {
+      b.disabled = !!(stats && stats.sessionLive);
+      b.title = b.disabled ? 'Session running – it ends after 2:00' : '';
+    }
     this.pauseMenu.reset(this.rideLineId || this.lineId, {
       testRide: this.returnTo === 'builder',
       online: publicRide.active || party.isCrew,

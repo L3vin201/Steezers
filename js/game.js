@@ -67,8 +67,15 @@ export class Game {
 
   /** Neu starten (aus dem Pausenmenü) */
 
+  /** Session läuft noch (Zeit nicht abgelaufen) */
+  get sessionLive() {
+    return !!(this.session && this.session.left > 0 && !this._reported);
+  }
+
   restart() {
-    // in/nach einer Session: neue Session; sonst Free Skate von vorne
+    // Wunsch des Besitzers: eine laufende Session lässt sich nicht neu starten –
+    // sie dauert max. 2 Min und ist dann vorbei. Danach (Ergebnis) = neue Session.
+    if (this.sessionLive) { this.hud.notify('Session', 'No restart – ride it out', ''); return; }
     if (this.session) this.startSession(this.session.total);
     else this._newRun();
     this.paused = false;
@@ -78,6 +85,7 @@ export class Game {
   stats() {
     const t = this.tricks;
     return {
+      sessionLive: this.sessionLive,
       score: t.total,
       perfect: t.perfectCount,
       tricks: t.tricks.filter((x) => x.quality !== 'fail').length,
@@ -161,6 +169,7 @@ export class Game {
    * Ergebnis-Screen und Rangliste. Ohne Session fährt man Free Skate.
    */
   startSession(sec = 120) {
+    if (this.sessionLive) return;
     this._newRun();
     this.session = { left: sec, total: sec };
     this.paused = false;
