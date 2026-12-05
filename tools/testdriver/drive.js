@@ -94,6 +94,14 @@ const SCENES = {
     seq: [[process.env.PUMP ? 8 : 4.5, C({ steer: process.env.STEER ? +process.env.STEER : 0, pitch: process.env.PUMP ? 1 : 0 })]],
     shots: [[0.7, 'side'], [1.1, 'side'], [1.5, 'side'], [2.2, 'chase'], [3, 'f34']],
   },
+  // Backyard: vom Deck vorne ins Becken droppen, mit W pumpen, über Spine bis zur hinteren Wand
+  // (PUSH=0: nur rollen; STEER=…; T=Dauer)
+  skatebasin: {
+    line: 'backyard',
+    start: { d: -6, speed: +(process.env.SPEED || 6), lane: +(process.env.LANE || 0) },
+    seq: [[+(process.env.T || 9), C({ pitch: process.env.PUSH === '0' ? 0 : 1, steer: process.env.STEER ? +process.env.STEER : 0 })]],
+    shots: [[1.2, 'side'], [2.5, 'chase'], [4, 'chase'], [6, 'chase']],
+  },
   // Skate: Ollie auf flachem Beton
   skateollie: {
     start: { d: -2, speed: 7, lane: 20 },
@@ -181,6 +189,11 @@ const SCENES = {
     const p = window.steezers.game.player; window.__imp = [];
     const orig = p._land.bind(p);
     p._land = (h, n) => { window.__imp.push(`${Math.max(0, -p.vel.dot(n)).toFixed(1)} (d ${(-p.pos.z).toFixed(0)}, v ${p.speed.toFixed(1)})`); return orig(h, n); };
+    // Landung/Sturz genauer (Grund, Hang, Spin/Pitch-Fehler)
+    const oc = p._crash.bind(p);
+    p._crash = (reason, info = {}, y) => { window.__imp.push(`STURZ ${reason} (ny ${p.normal.y.toFixed(2)}, yawK ${(info.yawK ?? 0).toFixed(2)}, pitchK ${(info.pitchK ?? 0).toFixed(2)})`); return oc(reason, info, y); };
+    const pe = p.events.push.bind(p.events);
+    p.events.push = (e) => { if (e && e.type === 'land') window.__imp.push(`land ny ${(e.slopeY ?? 1).toFixed(2)} yawK ${(e.yawK ?? 0).toFixed(2)} pitchK ${(e.pitchK ?? 0).toFixed(2)} h ${(e.height ?? 0).toFixed(1)} air ${(e.airTime ?? 0).toFixed(2)}`); return pe(e); };
   });
   const DT = 1 / 60;
   const log = [];

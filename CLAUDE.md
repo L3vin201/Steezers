@@ -30,6 +30,10 @@ hier steht, was für alle Sitzungen gilt.
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
   (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
   Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 400).
+- Fahren im Becken (Wunsch des Besitzers: schneller, höher, saubere Landungen): Drop-in über das Coping
+  rollt in die Wand statt hart zu fallen (`_rollIn`), Rundungs-Logik nur auf echten Rundungen (`_onTrans`,
+  Hügel-Flanken sind normales Gelände), Pumpen stärker (`skatePump` 3.2), Air von der Wand fliegt zurück
+  in die Wand (`_transAir`), Landehilfe an der Wand bis 100° (`transLandAssist`).
 - Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
 - **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
   `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.
@@ -243,7 +247,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1), `skatebasin` (Backyard-Becken: Drop-in, Pumpen, Air).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
