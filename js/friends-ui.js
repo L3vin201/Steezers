@@ -98,15 +98,15 @@ export class FriendsView {
     setInterval(() => { if (auth.signedIn && !document.hidden && this.menu.current === 'main') this.refresh(); }, 60000);
     stats.subscribe(() => { if (this.selected && this.menu.current === 'profile') this._renderVs(); });
     // ein anderes Popup geht auf → Freundesliste zu
-    window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'friends' && this.isOpen) this.close(); });
+    window.addEventListener('steezers:popup', (e) => { if (e.detail !== 'friends' && this.isOpen && !this.embedded) this.close(); });
     // Klick neben die Liste schliesst sie
     document.addEventListener('pointerdown', (e) => {
-      if (!this.isOpen) return;
+      if (!this.isOpen || this.embedded) return;
       if (e.target.closest('#crew-panel') || e.target.closest('#crew-btn')) return;
       this.close();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.close(true); }
+      if (e.key === 'Escape' && this.isOpen && !this.embedded) { e.preventDefault(); e.stopImmediatePropagation(); this.close(true); }
     }, true);
     this.refresh();
   }
@@ -115,15 +115,20 @@ export class FriendsView {
 
   get isOpen() { return !this.$('#crew-panel').hidden; }
 
-  open(opener) {
+  open(opener, host) {
     // Gast: direkt zur Anmeldung statt leerer Freundesliste
-    if (!auth.signedIn && auth.configured && this.menu.needLogin) { this.menu.needLogin(); return; }
+    if (!host && !auth.signedIn && auth.configured && this.menu.needLogin) { this.menu.needLogin(); return; }
     this.opener = opener;
     window.dispatchEvent(new CustomEvent('steezers:popup', { detail: 'friends' }));
     const p = this.$('#crew-panel');
-    // in der Mitte wie Login: abgedunkelter Hintergrund dahinter
     const scrim = this.$('#crew-scrim');
-    if (scrim) scrim.hidden = false;
+    this.embedded = Boolean(host);
+    if (host) {
+      host.append(p);
+      p.removeAttribute('role');
+      p.removeAttribute('aria-modal');
+    }
+    if (scrim) scrim.hidden = this.embedded;
     p.hidden = false;
     p.classList.remove('is-in');
     void p.offsetWidth;
@@ -132,13 +137,20 @@ export class FriendsView {
     this.refresh();
     // Tastatur/Controller: gleich ins Suchfeld bzw. auf den ersten Eintrag
     const first = auth.signedIn ? this.$('#fr-query') : this.$('#fr-gate .menu__item');
-    if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+    if (first && !this.embedded) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
 
   close(restoreFocus = false) {
-    this.$('#crew-panel').hidden = true;
+    const panel = this.$('#crew-panel');
+    panel.hidden = true;
     const scrim = this.$('#crew-scrim');
     if (scrim) scrim.hidden = true;
+    if (this.embedded) {
+      scrim.after(panel);
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      this.embedded = false;
+    }
     this.$('#crew-btn').setAttribute('aria-expanded', 'false');
     this.$('#fr-results').innerHTML = '';
     if (restoreFocus) {
@@ -380,7 +392,7 @@ export class FriendsView {
         if (this.isOpen) this.close(true); else this.open(el);
         return true;
       case 'fr-signin':
-        this.close();
+        if (!this.embedded) this.close();
         this.menu.openTab('account');
         return true;
       case 'fr-add': {

@@ -242,6 +242,10 @@ export class Hud {
         this._goal(f);
         break;
       }
+      case 'flat':
+        // Flat-Trick: Name zeigen, keine Punkte
+        this._showTrick(f.name, 'Flat ground · no points', '', null, false, null);
+        break;
       case 'lineLost':
         this._delta(`Line lost · −${fmt(f.points)}`, true);
         this._clearHist();
@@ -396,8 +400,15 @@ export class Hud {
     this._set('statU', unit, (v) => { this.statU.textContent = v; });
     this._set('statBar', Math.round(bar * 200), () => { this.statFill.style.transform = `scaleX(${bar.toFixed(3)})`; });
     this._set('row', row, (v) => { this.rowA.textContent = v; });
-    const t = game && Number.isFinite(game.runTime) ? game.runTime : 0;
-    this._set('time', Math.floor(t), (v) => { this.timeEl.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; });
+    // Session: Restzeit; sonst Free Skate (keine Zeit)
+    const ses = game && game.session;
+    const t = ses ? Math.max(0, Math.ceil(ses.left)) : -1;
+    this._set('time', t, (v) => {
+      this.timeEl.textContent = v < 0 ? 'Free skate' : `Session ${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+      this.timeEl.classList.toggle('is-low', v >= 0 && v <= 10);
+    });
+    // Spots ohne Ziel: keine Fortschritt-Leiste
+    this._set('noProg', LINE.finish >= 1000, (v) => { const p = document.getElementById('hx-prog'); if (p) p.style.display = v ? 'none' : ''; });
 
     // Trick: live in der Luft / auf der Rail, nach der Landung der fertige Trick
     if (live) {

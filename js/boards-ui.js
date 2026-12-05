@@ -182,7 +182,12 @@ async function paintBoard(root) {
       : mine ? `Your best: <b>${num(mine)}</b> · not in the top ${LIMIT} yet` : 'Finish a run here to get on the board';
 }
 
-export function renderBoards(root) {
+export function renderBoards(root, { weeklyPark } = {}) {
+  if (weeklyPark) {
+    state.tab = 'official';
+    state.park = weeklyPark;
+    state.period = 'week';
+  }
   const week = state.period === 'week';
   root.innerHTML = `
     <header class="lb-top">
