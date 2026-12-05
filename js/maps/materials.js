@@ -48,7 +48,7 @@ const GLSL_NOISE = `
 `;
 
 /** Weltlage an den Fragment-Shader weitergeben, dann Farbcode einsetzen */
-function worldShader(mat, key, colorCode, extra = '') {
+function worldShader(mat, key, colorCode, extra = '', normalCode = '') {
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -56,28 +56,51 @@ function worldShader(mat, key, colorCode, extra = '') {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKbW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKbN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vKbW;\nvarying vec3 vKbN;\n${GLSL_NOISE}\n${extra}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n{\n${colorCode}\n}`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n{\n${colorCode}\n}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{\n${normalCode}\n}`);
   };
   return mat;
 }
 
 /**
- * Boden um den Spot: im Hof heller, warmer Beton (Platten), draussen Rasen in
+ * Boden um den Spot: im Hof Teer (Asphalt mit Splitt, Flicken, Rissen), draussen Rasen in
  * den Gärten, trockenes goldenes Gras, Erde an Hängen, Sand am Meer.
  * yard = [xMin, xMax, zMin, zMax] (Welt)
  */
 export function kerbsideGround(bump, yard, sea) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, bumpMap: bump, bumpScale: 0.12 });
-  return worldShader(mat, 'kerbside-ground', `
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, bumpMap: bump, bumpScale: 0.12 });
+  return worldShader(mat, 'kerbside-ground-asphalt', `
     vec3 P = vKbW;
     float inYard = step(${yard[0].toFixed(2)}, P.x) * step(P.x, ${yard[1].toFixed(2)}) * step(${yard[2].toFixed(2)}, P.z) * step(P.z, ${yard[3].toFixed(2)});
-    // Beton: Platten 3 m, jede minimal anders, Fugen, Gebrauchsspuren
-    vec2 cell = floor(P.xz / 3.0);
-    vec3 conc = vec3(0.64, 0.62, 0.57) * (0.94 + 0.09 * kbHash(cell));
-    vec2 f = abs(fract(P.xz / 3.0) - 0.5) * 3.0;
-    float w = max(fwidth(P.x), fwidth(P.z)) * 0.8;
-    conc *= 1.0 - 0.32 * smoothstep(1.46 - w, 1.49, max(f.x, f.y));
-    conc *= 0.93 + 0.09 * kbFbm(P.xz * 0.7);
+    // Teer (Asphalt): dunkles Grau, feiner Splitt, ausgebleichte und geflickte
+    // Stellen, Ölflecken, feine Risse
+    float fw = max(fwidth(P.x), fwidth(P.z));
+    float fine = 1.0 - smoothstep(0.012, 0.04, fw);        // Körnung nur nah (kein Flimmern)
+    float mid = 1.0 - smoothstep(0.05, 0.2, fw);
+    float age = kbFbm(P.xz * 0.18);
+    vec3 conc = mix(vec3(0.115, 0.113, 0.11), vec3(0.20, 0.195, 0.185), smoothstep(0.3, 0.75, age));
+    conc *= 0.9 + 0.2 * kbFbm(P.xz * 1.7);
+    // Splitt: helle und dunkle Steinchen
+    vec2 g = P.xz * 60.0;
+    float st = kbHash(floor(g));
+    float stone = step(0.86, st) * (0.6 + 0.4 * kbHash(floor(g) + 7.1));
+    float pit = step(st, 0.08);
+    conc *= mix(1.0, 1.0 + 0.55 * stone - 0.25 * pit, fine);
+    conc *= mix(1.0, 0.92 + 0.16 * kbNoise(P.xz * 11.0), mid);
+    // Flicken: rechteckige, dunklere, frischere Stellen
+    vec2 pc = floor(P.xz / 4.5 + vec2(0.37, 0.71));
+    vec2 pf = fract(P.xz / 4.5 + vec2(0.37, 0.71));
+    float patchOn = step(0.93, kbHash(pc + 3.3));
+    vec2 pr = vec2(0.25 + 0.25 * kbHash(pc), 0.25 + 0.25 * kbHash(pc + 1.7));
+    float inPatch = patchOn * step(abs(pf.x - 0.5), pr.x) * step(abs(pf.y - 0.5), pr.y);
+    conc = mix(conc, vec3(0.105, 0.104, 0.102) * (0.94 + 0.12 * kbNoise(P.xz * 9.0)), inPatch * 0.8);
+    // Ölflecken
+    float oil = smoothstep(0.62, 0.78, kbFbm(P.xz * 0.55 + 11.0)) * smoothstep(0.5, 0.7, kbFbm(P.xz * 0.09 + 4.0));
+    conc *= 1.0 - 0.35 * oil;
+    // Risse: schmale dunkle Linien entlang von Rausch-Kanten
+    float cr = abs(kbFbm(P.xz * 0.35 + 21.0) - 0.5);
+    float cw = 0.0025 + fw * 0.15;
+    conc *= 1.0 - 0.4 * (1.0 - smoothstep(cw * 0.4, cw, cr)) * smoothstep(0.62, 0.78, kbFbm(P.xz * 0.07 + 8.0)) * mid;
     // draussen: Gras (grün in Gärten, golden auf den Hügeln), Erde an Hängen
     float n = kbFbm(P.xz * 0.045);
     float n2 = kbFbm(P.xz * 0.6);
@@ -94,6 +117,20 @@ export function kerbsideGround(bump, yard, sea) {
     float sand = smoothstep(${(sea - 14).toFixed(1)}, ${(sea - 4).toFixed(1)}, P.x + (n - 0.5) * 10.0) * (1.0 - smoothstep(3.0, 6.0, P.y));
     grass = mix(grass, vec3(0.88, 0.79, 0.60) * (0.94 + 0.08 * n2), sand);
     diffuseColor.rgb = mix(grass, conc, inYard);
+  `, '', `
+    // raue Teer-Oberfläche: Höhe aus dem Splitt, nur im Hof und nah
+    vec3 P = vKbW;
+    float inYard = step(${yard[0].toFixed(2)}, P.x) * step(P.x, ${yard[1].toFixed(2)}) * step(${yard[2].toFixed(2)}, P.z) * step(P.z, ${yard[3].toFixed(2)});
+    float fw = max(fwidth(P.x), fwidth(P.z));
+    float k = inYard * (1.0 - smoothstep(0.02, 0.08, fw));
+    if (k > 0.0) {
+      float h = (kbNoise(P.xz * 60.0) * 0.6 + kbNoise(P.xz * 130.0) * 0.4) * 0.0025 * k;
+      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+      vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1);
+      vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+      normal = normalize(abs(det) * normal - grad);
+    }
   `);
 }
 

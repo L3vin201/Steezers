@@ -21,7 +21,7 @@ hier steht, was für alle Sitzungen gilt.
   Topfpflanzen, Palmen. Keine Mini-Ramp mehr. Rundherum: Häuser mit Ziegeldach/Flachdach, Strassen mit
   Trottoir und Lampen, Strand und Meer rechts (`SEA`), goldene Hügel mit Pinien hinten, Hochhäuser hinten links.
   Stimmung `skate` = goldener Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Shader-Materialien
-  (Boden, Pool, Sperrholz, Verputz, Ziegel) in `materials.js` über `worldShader`.
+  (Boden: Hof = Teer mit Splitt, Flicken, Rissen; Pool, Sperrholz, Verputz, Ziegel) in `materials.js` über `worldShader`.
 - Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
   (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
