@@ -210,3 +210,64 @@ export function roofTileMaterial() {
     diffuseColor.rgb = c;
   `);
 }
+
+// --------------------------------------------------------------------------
+// Plaza (Stadt-Spot): Platten, Asphalt, Fassaden
+// --------------------------------------------------------------------------
+
+/** Steinplatten oben (1 × 1 m, helle Fugen), an den Seiten glatter Beton */
+export function plazaPavingMaterial() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 });
+  return worldShader(mat, 'plaza-paving', `
+    vec3 P = vKbW;
+    float fw = max(fwidth(P.x), fwidth(P.z));
+    vec3 conc = kbConcrete(P, normalize(vKbN), fw);
+    vec2 cell = floor(P.xz);
+    vec3 tile = vec3(0.60, 0.585, 0.55) * (0.92 + 0.1 * kbHash(cell)) * (0.95 + 0.07 * kbFbm(P.xz * 0.7));
+    vec2 g = abs(fract(P.xz) - 0.5);
+    float joint = smoothstep(0.5 - fw - 0.012, 0.5 - 0.002, max(g.x, g.y));
+    tile *= 1.0 - 0.3 * joint;
+    tile *= 1.0 - 0.14 * smoothstep(0.72, 0.86, kbFbm(P.xz * 0.5 + 9.0));
+    diffuseColor.rgb = mix(conc, tile, smoothstep(0.9, 0.97, normalize(vKbN).y));
+  `, GLSL_CONCRETE);
+}
+
+/**
+ * Boden der Plaza: Gehweg-Platten, Strassen aus Asphalt mit Markierung.
+ * roads(p) < 0 = Strasse (GLSL aus plaza.js), lines = Mittellinien.
+ */
+export function plazaGround(bump, roadsGlsl) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, bumpMap: bump, bumpScale: 0.08 });
+  return worldShader(mat, 'plaza-ground', `
+    vec3 P = vKbW;
+    float fw = max(fwidth(P.x), fwidth(P.z));
+    vec2 cell = floor(P.xz / 0.6);
+    vec3 walk = vec3(0.55, 0.54, 0.51) * (0.93 + 0.08 * kbHash(cell)) * (0.94 + 0.08 * kbFbm(P.xz * 0.5));
+    vec2 g = abs(fract(P.xz / 0.6) - 0.5) * 0.6;
+    walk *= 1.0 - 0.22 * smoothstep(0.3 - fw - 0.01, 0.3 - 0.002, max(g.x, g.y));
+    vec3 asph = vec3(0.21, 0.215, 0.225) * (0.86 + 0.2 * kbFbm(P.xz * 0.8)) * (0.95 + 0.08 * kbNoise(P.xz * 30.0));
+    asph *= 1.0 - 0.15 * smoothstep(0.65, 0.85, kbFbm(P.xz * 0.2 + 3.0));
+    float road = plRoad(P.xz);
+    float lane = plLane(P.xz, fw);
+    asph = mix(asph, vec3(0.85, 0.83, 0.74), lane);
+    diffuseColor.rgb = mix(walk, asph, 1.0 - smoothstep(-0.03, 0.03, road));
+  `, roadsGlsl);
+}
+
+/** Fassaden: Putz/Stein in Vertex-Farbe, Fensterraster aus der Weltlage (nur an Wänden) */
+export function facadeMaterial() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
+  return worldShader(mat, 'plaza-facade', `
+    vec3 P = vKbW;
+    vec3 N = normalize(vKbN);
+    float wall = 1.0 - smoothstep(0.3, 0.6, abs(N.y));
+    float u = abs(N.x) > abs(N.z) ? P.z : P.x;
+    vec2 q = vec2(u / 3.2, (P.y - 1.0) / 3.4);
+    vec2 f = fract(q);
+    float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.22, f.y) * step(f.y, 0.82) * step(0.6, P.y - 0.6);
+    float lit = kbHash(floor(q) + floor(P.xz * 0.01));
+    vec3 glass = mix(vec3(0.16, 0.2, 0.25), vec3(0.42, 0.5, 0.58), smoothstep(0.5, 1.0, 1.0 - f.y)) * (0.8 + 0.4 * lit);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (0.94 + 0.08 * kbFbm(P.xy * 1.3 + P.z)), glass, win * wall);
+    diffuseColor.rgb *= 1.0 - 0.25 * wall * (1.0 - step(0.06, f.y)) * step(1.5, P.y);
+  `);
+}
