@@ -445,6 +445,9 @@ const RIDER_MODELS = {
     flatCloth: true,
     legSpread: 0,
     hipWiden: 0.04,
+    // Kopf (Wunsch des Besitzers: clean): Haare, Brauen und Augen liegen in der Maske in der
+    // Jacken-Zone, der Mützenrand ist pro Dreieck zackig → im Shader neu getrennt (hairShader)
+    hair: { head: 1.465, brim: 1.553, wrist: -0.045, hem: 0.128, color: [0.032, 0.026, 0.022] },
   },
 };
 const RIDER_URL = 'assets/models/rider_skater.glb?v=1';
@@ -1454,6 +1457,7 @@ function recolorMaterial(mat, mask) {
           // Zonen pro Punkt würden dort sonst pro Dreieck zackig
           ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.wristY ? `if ((sid == 1 || sid == 4) && abs(vBind.x) > 0.26 && abs(vBind.y - ${riderModel.userData.cfg.wristY.toFixed(3)}) < 0.05) sid = vBind.y < ${riderModel.userData.cfg.wristY.toFixed(3)} ? 4 : 1;` : ''}
           ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.headZones ? headZonesShader(riderModel.userData.cfg.headZones) : ''}
+          ${riderModel && riderModel.userData.cfg && riderModel.userData.cfg.hair ? hairShader(riderModel.userData.cfg.hair) : ''}
           // Kragen am Hals gehört zur Jacke: genau wie die Kapuze (Akzent-Zone, auch mit Mustern)
           if (sid == 12) sid = 2;
           // Shop: einzelnes Teil ohne Körper (Rest weglassen)
@@ -2284,6 +2288,47 @@ const WIND_TWIST = 0.85;
  *   top   ab hier Helm (über dem Band)     band  ab hier Brillenband
  *   hair  Haaransatz unter dem Helm hinten (bekommt Helmfarbe, etwas dunkler)
  */
+/**
+ * Kopf des Skaters sauber trennen (nur aus der Ruhelage + Textur, Zone pro Punkt wäre zackig):
+ * über dem Mützenrand (waagrecht, h.brim) = Mütze; darunter nach der Bemalung:
+ * warme helle Stellen = Haut (Hautfarbe), Augen/Brauen vorne = Original-Bemalung,
+ * sonst Haare in fester Haarfarbe (nicht mehr in der Jackenfarbe).
+ */
+function hairShader(h) {
+  const f = (v) => v.toFixed(4);
+  return `
+          {
+            float hr = length(vBind.xz);
+            // Handgelenk: Ärmel/Haut als gerade Kante quer zum Unterarm (pro Punkt zackig)
+            if ((sid == 1 || sid == 8) && abs(vBind.x) > 0.36 && vBind.y < 1.1) {
+              float tw = dot(vec2(abs(vBind.x), vBind.y) - vec2(0.463, 0.870), vec2(0.6326, -0.7745));
+              sid = tw > ${f(h.wrist)} ? 8 : 1;
+            }
+            // Hosensaum/Schuh: waagrechte Kante (pro Punkt zackig)
+            if ((sid == 3 || sid == 10) && vBind.y < 0.2) sid = vBind.y > ${f(h.hem)} ? 3 : 10;
+            // Nacken unter den Haaren (in der Maske Jacke): Haut
+            if (sid == 1 && vBind.y > ${f(h.head - 0.03)} && vBind.y <= ${f(h.head)} && hr < 0.095) sid = 8;
+            if (vBind.y > ${f(h.head)} && hr < (vBind.y > 1.5 ? 0.17 : 0.125) && sid != 4) {
+              if (vBind.y >= ${f(h.brim)}) { if (sid != 8 || hr > 0.11) sid = 5; }
+              else {
+                vec3 tc = diffuseColor.rgb;
+                float hl = dot(tc, vec3(0.2126, 0.7152, 0.0722));
+                bool warm = tc.r - tc.b > 0.08 && hl > 0.16;
+                bool eyes = vBind.z > 0.05 && abs(vBind.x) < 0.085 && vBind.y < 1.545 && vBind.y > 1.49;
+                // Seiten und hinten: Haaransatz als glatte Linie (über den Ohren, hinten tiefer),
+                // die Bemalung ist dort zackig
+                bool back = vBind.z < 0.04 || (abs(vBind.x) > 0.078 && vBind.z < 0.085);
+                float hairline = mix(1.528, 1.488, smoothstep(0.0, -0.09, vBind.z));
+                if (back) { if (vBind.y < hairline) sid = 8; else sid = -2; }
+                else if (warm) sid = 8;
+                else if (eyes && vBind.y < 1.527) sid = 0;                 // Augen: Original-Bemalung
+                if (sid == 8 || sid == 0) {}
+                else { diffuseColor.rgb = vec3(${h.color.map(f).join(', ')}) * (0.8 + 0.6 * clamp(hl * 3.0, 0.0, 1.0)); sid = -1; }
+              }
+            }
+          }`;
+}
+
 function headZonesShader(h) {
   const f = (v) => v.toFixed(4);
   return `
