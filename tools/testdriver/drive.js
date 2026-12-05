@@ -80,11 +80,12 @@ const SCENES = {
       [0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'japan' })], [1.2, C()], [3.6, C()]],
     shots: [[1.5, 'chase'], [3.0, 'chase'], [4.0, 'chase'], [6.9, 'chase']],
   },
-  // Kerbside Backyard: im Becken die hintere Wand hoch und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante)
+  // Kerbside Backyard: im Becken die hintere Wand hoch und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante,
+  // OUT=1 = mit W: Ollie raus aufs Deck)
   skateqp: {
     line: 'backyard',
     start: { d: 46, speed: +(process.env.SPEED || 5.5), lane: -14 },
-    seq: process.env.JUMP ? [[+(process.env.JUMP), C()], [0.3, C({ jump: true })], [4, C()]] : [[4.5, C()]],
+    seq: process.env.JUMP ? [[+(process.env.JUMP), C()], [0.3, C({ jump: true, pitch: process.env.OUT ? 1 : 0 })], [4, C()]] : [[4.5, C()]],
     shots: [[0.9, 'side'], [1.3, 'side'], [1.7, 'side'], [2.1, 'side'], [3.2, 'chase']],
   },
   // Backyard: im grossen Becken an die Wand und zurück (PUMP=1 = pumpen)
@@ -93,6 +94,23 @@ const SCENES = {
     start: { d: 38, speed: +(process.env.SPEED || 6), lane: -20 },
     seq: [[process.env.PUMP ? 8 : 4.5, C({ steer: process.env.STEER ? +process.env.STEER : 0, pitch: process.env.PUMP ? 1 : 0 })]],
     shots: [[0.7, 'side'], [1.1, 'side'], [1.5, 'side'], [2.2, 'chase'], [3, 'f34']],
+  },
+  // Backyard: vom Deck vorne ins Becken droppen, mit W pumpen, über Spine bis zur hinteren Wand
+  // (PUSH=0: nur rollen; STEER=…; T=Dauer)
+  skatebasin: {
+    line: 'backyard',
+    start: { d: -6, speed: +(process.env.SPEED || 6), lane: +(process.env.LANE || 0) },
+    seq: [[+(process.env.T || 9), C({ pitch: process.env.PUSH === '0' ? 0 : 1, steer: process.env.STEER ? +process.env.STEER : 0 })]],
+    shots: [[1.2, 'side'], [2.5, 'chase'], [4, 'chase'], [6, 'chase']],
+  },
+  // Backyard: auf dem Deck neben dem Coping ollien und grinden (PRESS=1/-1 = Nose/Tail, SLIDE=1 = Boardslide,
+  // danach Absprung zurück ins Becken)
+  skatecoping: {
+    line: 'backyard',
+    start: { d: 12, speed: +(process.env.SPEED || 5.5), lane: +(process.env.LANE || -20.05) },
+    seq: [[0.45, C({ jump: true })], [0.9, C({ slide: process.env.SLIDE === '1' })],
+      [1.1, C({ pitch: +(process.env.PRESS || 0) })], [0.3, C({ jump: true })], [2.5, C()]],
+    shots: [[1.2, 'side'], [1.5, 'chase'], [1.8, 'f34'], [3.2, 'chase']],
   },
   // Skate: Ollie auf flachem Beton
   skateollie: {
@@ -181,6 +199,11 @@ const SCENES = {
     const p = window.steezers.game.player; window.__imp = [];
     const orig = p._land.bind(p);
     p._land = (h, n) => { window.__imp.push(`${Math.max(0, -p.vel.dot(n)).toFixed(1)} (d ${(-p.pos.z).toFixed(0)}, v ${p.speed.toFixed(1)})`); return orig(h, n); };
+    // Landung/Sturz genauer (Grund, Hang, Spin/Pitch-Fehler)
+    const oc = p._crash.bind(p);
+    p._crash = (reason, info = {}, y) => { window.__imp.push(`STURZ ${reason} (ny ${p.normal.y.toFixed(2)}, yawK ${(info.yawK ?? 0).toFixed(2)}, pitchK ${(info.pitchK ?? 0).toFixed(2)})`); return oc(reason, info, y); };
+    const pe = p.events.push.bind(p.events);
+    p.events.push = (e) => { if (e && e.type === 'land') window.__imp.push(`land ny ${(e.slopeY ?? 1).toFixed(2)} yawK ${(e.yawK ?? 0).toFixed(2)} pitchK ${(e.pitchK ?? 0).toFixed(2)} h ${(e.height ?? 0).toFixed(1)} air ${(e.airTime ?? 0).toFixed(2)}`); return pe(e); };
   });
   const DT = 1 / 60;
   const log = [];

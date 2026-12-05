@@ -284,6 +284,7 @@ export class Game {
     if (player.state !== 'ground' && player.state !== 'air') return false;
     const d = player.d;
     return this.park.rails.some((r) => {
+      if (r.coping) return false;
       const start = -r.a.z;
       return d > start - 22 && d < start + 1 && Math.abs(player.pos.x - r.a.x) < 4;
     });

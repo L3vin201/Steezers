@@ -312,12 +312,14 @@ export class Menu {
 
     if (action === 'back') {
       if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
+      if (this._modesOpen()) { audio.play('back'); this._modePop(false); return; }
       if (this.friendsView.isOpen && !this.friendsView.embedded) { audio.play('back'); this.friendsView.close(true); return; }
       // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
       // Park-Auswahl der Party offen: nur das Popup schliessen
       if (this.current === 'party' && this.partyView.pickerOpen) { this.partyView.closePicker(); return; }
       // Locker: offenes Teil schliessen, zurück zur Übersicht
+      if (this.current === 'locker' && this._lkEdit) { audio.play('back'); this._lockerClose(); return; }
       if (this.current === 'shop') {
         const sz = this.root.querySelector('#sz-root');
         const d = sz && sz.querySelector('.sz-detail');
@@ -521,7 +523,24 @@ export class Menu {
         parkPicker.open(el);
         break;
       case 'ride-mode':
+        // Popup zuerst zu, damit eine Anmelde-/Offline-Meldung sichtbar ist
+        this._modePop(false);
         this._selectRideMode(el.dataset.mode);
+        break;
+      case 'mode-pop':
+        this._modePop(true);
+        break;
+      case 'mode-close':
+        this._modePop(false);
+        break;
+      case 'mode-crew':
+        // Crew = Freunde einladen (Freundesliste, «+ Crew»)
+        this._modePop(false);
+        this.friendsView.action('fr-toggle', this.root.querySelector('#crew-btn'));
+        break;
+      case 'mode-park':
+        this._modePop(false);
+        parkPicker.open(this.root.querySelector('.hm-drop'));
         break;
       case 'noop':
         break;
@@ -535,7 +554,7 @@ export class Menu {
         this.resume();
         break;
       case 'pause-page':
-        this.pauseMenu.show(el.dataset.page);
+        this.pauseMenu.toggle(el.dataset.page);
         break;
       case 'pause-park':
         this.pauseMenu.pick(el.dataset.park);
@@ -699,6 +718,20 @@ export class Menu {
     }
   }
 
+  /** Modus-Popup der Home (Neudesign Dez 2026) */
+  _modesOpen() { const el = this.root.querySelector('#hm-modes'); return !!el && !el.hidden; }
+  _modePop(open) {
+    const el = this.root.querySelector('#hm-modes');
+    if (!el || open === !el.hidden) return;
+    el.hidden = !open;
+    if (open) {
+      this._modeOpener = document.activeElement;
+      (el.querySelector('.hm-modes__opt[aria-pressed="true"]') || el.querySelector('.hm-modes__opt')).focus();
+    } else if (this._modeOpener && this._modeOpener.isConnected) {
+      this._modeOpener.focus();
+    }
+  }
+
   _selectRideMode(mode) {
     if (mode === 'public') {
       if (!MULTIPLAYER_URL) { this.confirm('Multiplayer is offline', { ok: 'OK', no: 'Close' }); return; }
@@ -710,6 +743,7 @@ export class Menu {
       button.classList.toggle('is-on', selected);
       button.setAttribute('aria-pressed', String(selected));
     }
+    window.dispatchEvent(new CustomEvent('steezers:mode'));
   }
 
   async _toggleFullscreen() {
@@ -1484,37 +1518,64 @@ export class Menu {
   // ------------------------------------------------------------------------
 
   _buildLocker() {
+    // Neudesign (Entwurf A des Besitzers, Dez 2026): Fahrer gross in der Mitte, links Karten
+    // Clothing / Head / Board mit den Teilen als Kacheln, rechts Outfits und Extras.
+    // Ein Teil öffnet rechts eine Fläche mit allen Farben/Stilen (× = zurück).
     const wrap = this.screens.locker.querySelector('#locker-rows');
-    wrap.className = 'lk';
+    wrap.className = 'lk lkx';
+    const ICON = {
+      jacket: '<path d="M8.5 4.5 5 6.5 3.5 10l3 1.2V19.5h11V11.2l3-1.2L19 6.5l-3.5-2c-.6 1.4-1.9 2.2-3.5 2.2S9.1 5.9 8.5 4.5z"/>',
+      pants: '<path d="M7 4h10l1 16h-4l-2-10-2 10H6z"/>',
+      boots: '<path d="M3.5 16.5V12l5-1 3 3h4.5c2 0 4.5 1 4.5 2.5v1z"/><path d="M3.5 18.5h17"/>',
+      helmet: '<path d="M4.5 15a7.5 7.5 0 0 1 15 0z"/><path d="M3.5 15h17v2.5h-17z"/>',
+      skin: '<circle cx="12" cy="9" r="4"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+      skis: '<rect x="9" y="2.5" width="6" height="19" rx="3"/><path d="M10.5 6.5h3M10.5 17.5h3"/>',
+    };
+    const GROUPS = [
+      { title: 'Clothing', parts: ['jacket', 'pants', 'boots'] },
+      { title: 'Head', parts: ['helmet', 'skin'] },
+      { title: 'Board', parts: ['skis'] },
+    ];
     wrap.innerHTML = `
-      <div class="lk__home">
-        <div class="lk__groups" role="tablist" aria-label="Rider or gear">
-          <button class="menu__item lk-grp" type="button" data-action="lk-grp" data-key="rider" role="tab">Rider</button>
-          <button class="menu__item lk-grp" type="button" data-action="lk-grp" data-key="gear" role="tab">Gear</button>
-          <span class="lk__saved mono" id="lk-saved">Saved</span>
-        </div>
-        <div class="lk__pills" id="lk-strip-rider"></div>
-        <div class="lk__pills" id="lk-strip-gear"></div>
-        <div class="lk__presets">
-          <span class="lk__presets-label mono">Outfits</span>
-          ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset mono" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
-          <button class="lk-random lk-preset-save mono" type="button" data-action="lk-preset-save" title="Save your outfit to the selected slot">Save outfit</button>
-        </div>
-        <div class="lk__actions">
-          <button class="lk-random mono" type="button" data-action="random">Randomize</button>
-          <button class="lk-random lk-redeem-btn mono" type="button" data-action="lk-redeem">Redeem code</button>
-        </div>
-        <form class="lk__redeem" id="lk-redeem" hidden novalidate>
-          <input class="lk__redeem-input mono" name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-label="Code">
-          <button class="lk-random lk__redeem-go mono" type="submit">Unlock</button>
-          <p class="lk__redeem-msg mono" aria-live="polite"></p>
-        </form>
+      <div class="lkx__col lkx__col--l">
+        ${GROUPS.map((g) => `
+        <section class="lkx-card" data-group="${g.title}">
+          <h3 class="lkx-card__t">${g.title}</h3>
+          <p class="lkx-card__s"></p>
+          <div class="lkx-card__parts"></div>
+        </section>`).join('')}
       </div>
-      <div class="lk__edit" hidden>
-        <div class="lk__edit-head">
-          <div class="lk__edit-title"><span class="lk__edit-label mono"></span><h3 class="lk__sec lk__edit-name"></h3></div>
+      <div class="lkx__col lkx__col--r">
+        <div class="lk__home">
+          <section class="lkx-card lk__presets">
+            <h3 class="lkx-card__t">Outfits</h3>
+            <p class="lkx-card__s"><span class="lk__presets-label">Pick a slot to wear it, Save to keep your look</span> <span class="lk__saved" id="lk-saved">Saved</span></p>
+            <div class="lkx-card__parts">
+              ${[0, 1, 2].map((i) => `<button class="lk-random lk-preset" type="button" data-action="lk-preset" data-slot="${i}" title="Empty: save your outfit · Saved: put it on">${i + 1}</button>`).join('')}
+              <button class="lk-random lk-preset-save" type="button" data-action="lk-preset-save" title="Save your outfit to the selected slot">Save</button>
+            </div>
+          </section>
+          <section class="lkx-card">
+            <h3 class="lkx-card__t">Extras</h3>
+            <p class="lkx-card__s">Random look · exclusive gear codes</p>
+            <div class="lkx-card__parts lk__actions">
+              <button class="lk-random" type="button" data-action="random">Randomize</button>
+              <button class="lk-random lk-redeem-btn" type="button" data-action="lk-redeem">Redeem code</button>
+            </div>
+            <form class="lk__redeem" id="lk-redeem" hidden novalidate>
+              <input class="lk__redeem-input mono" name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-label="Code">
+              <button class="lk-random lk__redeem-go" type="submit">Unlock</button>
+              <p class="lk__redeem-msg mono" aria-live="polite"></p>
+            </form>
+          </section>
         </div>
-        <div class="lk__edit-body"></div>
+        <div class="lk__edit lkx-card" hidden>
+          <div class="lk__edit-head">
+            <div class="lk__edit-title"><h3 class="lkx-card__t lk__edit-label"></h3><p class="lkx-card__s lk__edit-name"></p></div>
+            <button class="lk-back" type="button" aria-label="Close">✕</button>
+          </div>
+          <div class="lk__edit-body"></div>
+        </div>
       </div>`;
     const card = (part) => {
       const c = LOCKER_PARTS[part];
@@ -1523,26 +1584,17 @@ export class Menu {
       el.type = 'button';
       el.dataset.part = part;
       el.dataset.outfit = c.sections[0][0];
-      el.innerHTML = `<span class="lk-card__dot"></span><span class="lk-card__label">${c.label}</span><span class="lk-card__name" hidden></span>`;
+      el.title = c.label;
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[part] || ''}</svg><span class="lk-card__dot"></span><span class="lk-card__label">${part === 'skis' ? 'Deck' : c.label}</span><span class="lk-card__name" hidden></span>`;
       return el;
     };
-    // Gesicht ist beim Fahrer verdeckt (Brille, Halstuch): statt "Face" das Halstuch
-    // Randomize / Redeem code ganz unten (unter den Farben)
-    for (const el of [wrap.querySelector('.lk__actions'), wrap.querySelector('#lk-redeem')]) if (el) wrap.appendChild(el);
-    // Outfit-Presets unten und Ski/Snowboard oben auf der Bühne neben dem Fahrer (Entwurf)
-    {
-      const stage = this.screens.locker.querySelector('.locker-stage');
-      for (const sel of ['.lk__presets', '.lk__gear']) { const el = wrap.querySelector(sel); if (el && stage) stage.appendChild(el); }
+    for (const g of GROUPS) {
+      const sec = wrap.querySelector(`.lkx-card[data-group="${g.title}"]`);
+      for (const part of g.parts) sec.querySelector('.lkx-card__parts').appendChild(card(part));
     }
-    // keine Tabs mehr (Wunsch des Besitzers): Rider (Kopf + Körper) und Gear untereinander
-    for (const t of LOCKER_TABS) {
-      const strip = wrap.querySelector(t.id === 'gear' ? '#lk-strip-gear' : '#lk-strip-rider');
-      for (const part of t.parts) { const el = card(part); el.dataset.tab = t.id; strip.appendChild(el); }
-    }
-    // Tabs (Wunsch des Besitzers): immer ein Teil offen, Farben direkt darunter
     this._lkTab = LOCKER_TABS[0].id;
     this._lkGroup = 'rider';
-    this._lkEdit = 'jacket';   // Neudesign: immer ein Teil offen, Reiter darüber
+    this._lkEdit = null;   // Neudesign: zuerst nichts offen, rechts Outfits/Extras
     this._lkSlot = 0;
     this._renderLocker();
     outfit.subscribe(() => this._renderLocker(true));
@@ -1634,7 +1686,7 @@ export class Menu {
     const edit = scr.querySelector('.lk__edit');
     // Teil offen: Übersicht weg, Details an derselben Stelle (Zurück mit „← All“)
     // Neudesign: Reiter (Rider | Gear, darunter die Teile) bleiben, das offene Teil steht darunter
-    home.hidden = false;
+    home.hidden = !!this._lkEdit;
     edit.hidden = !this._lkEdit;
     for (const b of scr.querySelectorAll('.lk-grp')) b.classList.toggle('is-on', b.dataset.key === this._lkGroup);
     for (const st of scr.querySelectorAll('.lk__pills')) st.hidden = st.id !== (this._lkGroup === 'gear' ? 'lk-strip-gear' : 'lk-strip-rider');
@@ -1671,9 +1723,17 @@ export class Menu {
         name = so ? so.name : name;
       }
       card.querySelector('.lk-card__name').textContent = name;
+      card.title = `${card.querySelector('.lk-card__label').textContent}: ${name}`;
       const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
       card.querySelector('.lk-card__dot').style.background = styleOpt && styleOpt.exclusive ? 'linear-gradient(135deg, #141414 0 55%, #f2efe8 55%)'
         : opt.accent !== undefined ? `linear-gradient(135deg, ${hex(opt.color)} 0 55%, ${hex(opt.accent)} 55%)` : hex(opt.color);
+    }
+
+    // Karten links: Untertitel = was man trägt, Karte mit dem offenen Teil dunkel
+    for (const sec of scr.querySelectorAll('.lkx__col--l .lkx-card')) {
+      const cards = [...sec.querySelectorAll('.lk-card')];
+      sec.querySelector('.lkx-card__s').textContent = cards.map((c) => c.querySelector('.lk-card__name').textContent).join(' · ');
+      sec.classList.toggle('is-active', cards.some((c) => c.dataset.part === this._lkEdit));
     }
 
     // Teil offen: je Abschnitt (Farbe, Stil …) alle Optionen als 3D-Kacheln
@@ -1728,7 +1788,8 @@ export class Menu {
       }
       const k0 = c.sections[0][0];
       const f0 = fixedBy(k0);
-      edit.querySelector('.lk__edit-name').textContent = f0 ? f0.name : OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '');
+      edit.querySelector('.lk__edit-name').textContent = `Wearing: ${f0 ? f0.name : OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '')}`;
+      if (this._lkEdit === 'skis') edit.querySelector('.lk__edit-label').textContent = 'Deck';
     }
     if (changed) {
       const saved = scr.querySelector('#lk-saved');
@@ -2110,7 +2171,7 @@ export class Menu {
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie'], ['Pop and flip', 'Trick buttons']]],
         ['Air', [['Spin', 'Stick ←→'], ['Hold to frontflip or backflip', 'Stick ↑↓'], ['Hold to keep flipping the board', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
-        ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
+        ['Rails & Ledges', [['Boardslide: hold while landing on it', 'LB'], ['Nose / tail grind', 'Stick ↑↓'], ['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
         ['System', [['Pause', 'II'], ['Restart the run', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;

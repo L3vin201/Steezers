@@ -21,6 +21,16 @@ function load() {
   try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
 }
 
+/** Stand der Aufgaben eines Parks (Home-Karte): erledigt von den nächsten drei, nächste Aufgabe */
+export function goalStatus(park) {
+  const all = load();
+  const done = new Set(Array.isArray(all[park]) ? all[park] : []);
+  const open = GOALS.filter((g) => !done.has(g.id));
+  // Gruppen zu drei: wie viele der aktuellen Dreiergruppe schon erledigt sind
+  const n = done.size % 3;
+  return { done: open.length ? n : 3, total: 3, next: open[0] ? open[0].text : 'All done – nice!' };
+}
+
 export class Goals {
   constructor(el) {
     this.el = el;

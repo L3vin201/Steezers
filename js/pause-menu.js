@@ -12,7 +12,8 @@ export class PauseMenu {
     this.art = root.querySelector('.pause-map__art');
     this.pins = root.querySelector('.pause-map__pins');
     this.pages = Array.from(root.querySelectorAll('[data-pause-page]'));
-    this.tabs = Array.from(root.querySelectorAll('.pause-menu__nav button'));
+    // Einträge der Seitenleiste, die rechts eine Fläche öffnen (Karte, Freunde)
+    this.tabs = Array.from(root.querySelectorAll('.pause-side [data-action="pause-page"]'));
     this.lines = LINES.filter((line) => Object.hasOwn(PARK_POINTS, line.id));
     for (const line of this.lines) {
       const pin = document.createElement('button');
@@ -52,12 +53,19 @@ export class PauseMenu {
     const location = this.root.querySelector('.pause-map__location');
     location.firstChild.textContent = online ? 'Online · ' : 'You’re in ';
     location.querySelector('b').textContent = lineById(park).name;
+    this.root.querySelector('.pause-side__park').textContent = `${online ? 'Online · ' : ''}${lineById(park).name} · Kerbside`;
     this.pick(park);
-    this.show('map');
+    this.show('');
+  }
+
+  /** Fläche rechts zeigen ('' = keine, nur das Spielbild); dieselbe nochmal = schliessen */
+  toggle(page) {
+    this.show(page && page === this.page ? '' : page);
   }
 
   show(page) {
     this.page = page;
+    this.root.classList.toggle('has-panel', !!page);
     if (this.friends.embedded && page !== 'friends') this.friends.close();
     for (const section of this.pages) section.hidden = section.dataset.pausePage !== page;
     for (const tab of this.tabs) {
@@ -66,7 +74,8 @@ export class PauseMenu {
     }
     if (page === 'friends') {
       this.friends.open(this.tabs.find((tab) => tab.dataset.page === page), this.root.querySelector('#pause-friends'));
-    } else if (page === 'quests') {
+    }
+    {
       const duration = Math.max(0, Math.floor(weeklyResetIn() / 60000));
       this.root.querySelector('#pause-quest-time').textContent = `Resets in ${Math.floor(duration / 1440)}d ${Math.floor(duration % 1440 / 60)}h ${duration % 60}m`;
       this.root.querySelector('#pause-quest-park').textContent = this.weeklyPark.name;

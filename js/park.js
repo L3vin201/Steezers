@@ -2350,6 +2350,7 @@ export function buildPark(scene, quality, { defer = false } = {}) {
       const dg = decorFn({ mats, rampGeometry, baseHeight, heightAt, centerX, LINE, mergeGeometries });
       root.add(dg);
       if (dg.userData.colliders) colliders.push(...dg.userData.colliders);   // feste Teile der Map (z. B. Kugel)
+      if (dg.userData.rails) rails.push(...dg.userData.rails);               // Grind-Kanten der Map (z. B. Coping)
     }
     // Bodenabfrage schnell: senkrechte Strahlen nur gegen die Dreiecke darunter (js/fastray.js)
     for (const c of colliders) accelerateCollider(c);

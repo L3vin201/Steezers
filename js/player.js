@@ -39,7 +39,7 @@ export const TUNING = {
   // Skate-Spiel (Beton): Rollen statt Gleiten, Anschieben bringt mehr Tempo
   rollFriction: 0.016,  // Rollwiderstand Räder auf Beton (μ)
   skatePushMax: 7.5,    // darüber wird mit dem gleichen Tritt kaum noch schneller gerollt
-  skatePump: 1.7,       // Pumpen in der Rundung (m/s² mit W): Schwung in Bowl und Mini-Ramp
+  skatePump: 3.2,       // Pumpen in der Rundung (m/s² mit W): Schwung in Bowl und Mini-Ramp (Wunsch des Besitzers: mehr Schwung)
   skatePush: 7.2,       // maximale Beschleunigung beim Bodenkontakt (m/s²)
   skatePop: 3.05,
   skatePopCharge: 1.25,
@@ -73,6 +73,7 @@ export const TUNING = {
   landSpinSpeed: 0.48,  // Ausdrehen auf dem Boden, unabhängig vom Tempo in der Luft
   landSpinMax: THREE.MathUtils.degToRad(187.2),
   landPitch: THREE.MathUtils.degToRad(30),
+  transLandAssist: THREE.MathUtils.degToRad(100),   // Landehilfe in Rundungen (Wunsch des Besitzers: clean in den Wänden landen)
   crashBodyFlipPitch: THREE.MathUtils.degToRad(38),
   // Sturz nur, wenn man nicht auf den Board landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Board: man rutscht kurz und dreht sich gerade.
@@ -2699,7 +2700,7 @@ export class Player {
     const d = -z;
     const park = this.park;
     let h = park.heightAt(x, d);
-    if (support) support.box = null;
+    if (support) { support.box = null; support.trans = false; }
 
     const deck = park.deckHeightAt(x, d);
     if (deck != null && deck > h && deck <= fromY + 1.2) {
@@ -2725,7 +2726,7 @@ export class Player {
       hits.length = 0;
       if (hit && hit.point.y > h && hit.face) {
         h = hit.point.y;
-        if (support) support.box = hit.object.userData.skateBoxSurface;
+        if (support) { support.box = hit.object.userData.skateBoxSurface; support.trans = !!hit.object.userData.transition; }
         const pn = hit.object.geometry.attributes.pn;
         if (pn) {
           // weiche Normale (Kicker-Radius rund statt Dreieck für Dreieck)
@@ -2770,6 +2771,7 @@ export class Player {
     this.jumpHeld = c.jump;
     this._prevSteer = c.steer;
     this._prevPitch = c.pitch;
+    this._slideHeld = !!c.slide;
   }
 
   /**
@@ -3065,8 +3067,10 @@ export class Player {
 
     // --- Bodenkontakt
     const support = (this._groundSupport ??= {});
-    // Steile Rundung: Boden senkrecht zur Fläche suchen (bis senkrecht, Fakie zurück)
-    if (this.normal.y < 0.9) {
+    // Steile Rundung: Boden senkrecht zur Fläche suchen (bis senkrecht, Fakie zurück).
+    // Nur auf Rundungs-Collidern – steile Flanken im Gelände (Buckel, Spine im Becken)
+    // laufen über den normalen Boden (sonst hebt man dort jedes Bild kurz ab)
+    if (this.normal.y < 0.9 && this._onTrans) {
       const hit = this._probeSurface(this.normal);
       if (!hit) {
         // über das Coping hinaus: abheben. Lip-Hilfe: fast senkrecht → fällt zurück in die Rampe
@@ -3083,6 +3087,7 @@ export class Player {
         this._fromTransition = true;
         return;
       }
+      this._onTrans = true;
       this.pos.copy(hit.point);
       this._hitNormal(hit, this._n);
       support.box = null;
@@ -3090,17 +3095,28 @@ export class Player {
       return;
     }
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
+    this._onTrans = !!support.trans;
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
     if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
     // Felskante (Freeride): der Boden fällt steiler als ~60° in Fahrtrichtung weg →
     // abheben. Sonst klebt man an der Kante, rutscht die Wand hinunter und verliert
     // das Vorwärtstempo (Ruck in der Luft, Wunsch des Besitzers)
     if (this._n.y < 0.5 && this._n.x * this.vel.x + this._n.z * this.vel.z > 0) {
+      if (!released && this._rollIn()) {
+        this._afterGroundContact(dt, speed0, false, support);
+        return;
+      }
       if (released) this._pop(this.normal);
       this._takeoff(this.popped && released);
       return;
     }
     if (this.pos.y > h + ((0.04))) {
+      // Reinrollen (Drop-in): ohne Sprung über das Coping in eine Rundung →
+      // der Wand folgen statt drüber hinaus in den flachen Boden zu fliegen
+      if (!released && this._rollIn()) {
+        this._afterGroundContact(dt, speed0, false, support);
+        return;
+      }
       // Kante: Boden fällt weg → Luft
       if (released) this._pop(this.normal);
       this._takeoff(this.popped && released);
@@ -3108,6 +3124,40 @@ export class Player {
     }
     this.pos.y = h;
     this._afterGroundContact(dt, speed0, released, support);
+  }
+
+  /**
+   * Drop-in: man rollt ohne Sprung über ein Coping in eine Rundung hinein.
+   * Statt abzuheben setzt der Fahrer oben an die Wand, das Tempo zeigt die Wand
+   * hinunter (Betrag bleibt). true = hat geklappt.
+   */
+  _rollIn() {
+    const ray = this._ray;
+    ray.set(this._tmp.copy(this.pos).addScaledVector(UP, 0.05), DOWN);
+    ray.near = 0;
+    ray.far = 4.5;
+    const hits = ray.intersectObjects(this.park.colliders, false, this._hits || (this._hits = []));
+    const first = hits[0];
+    hits.length = 0;
+    ray.far = Infinity;
+    if (!first || !first.object.userData.transition || first.point.y > this.pos.y - 0.25) return false;
+    const n0 = this._hitNormal(first, this._rollN || (this._rollN = new THREE.Vector3()));
+    const B0 = this._surfBasis(n0);
+    if (!B0) return false;
+    // nur wenn man in die Rundung hinein fährt (Wand fällt in Fahrtrichtung ab)
+    if (this.vel.x * B0.g.x + this.vel.z * B0.g.z < 0.3) return false;
+    const hit = this._probeSurface(n0);
+    if (!hit || Math.abs(hit.point.y - this.pos.y) > 0.6) return false;
+    this._hitNormal(hit, this._n);
+    const B = this._surfBasis(this._n);
+    if (!B) return false;
+    const sp = this.vel.length();
+    this.vel.addScaledVector(this._n, -this.vel.dot(this._n));
+    const along = this.vel.length();
+    this.vel.addScaledVector(B.up, -Math.sqrt(Math.max(0, sp * sp - along * along)));
+    this.pos.copy(hit.point);
+    this._onTrans = true;
+    return true;
   }
 
   /** Gemeinsamer Rest nach dem Bodenkontakt (flach und auf Rundungen) */
@@ -3128,8 +3178,23 @@ export class Player {
     if (released) {
       // Auf der Piste bekommt der Pop etwas mehr Höhe als auf einer Rampe.
       this._pop(this.normal);
+      // Ollie in einer steilen Rundung: gerade hoch und zurück in die Wand,
+      // nicht über das Coping hinaus aufs Deck (sonst flache, harte Landung)
+      let ollieOut = false;
+      if (this._onTrans && this.normal.y < 0.75 && this.vel.y > 0) {
+        const B = this._surfBasis(this.normal);
+        if (B) {
+          const out = this.vel.x * B.g.x + this.vel.z * B.g.z;
+          // W + Ollie an der Wand = raus aus dem Becken aufs Deck (Ollie out)
+          if ((this._prevPitch || 0) > 0.5) {
+            ollieOut = true;
+            if (out > -2.4) { this.vel.x += B.g.x * (-2.4 - out); this.vel.z += B.g.z * (-2.4 - out); }
+          } else if (out < 0.3) { this.vel.x += B.g.x * (0.3 - out); this.vel.z += B.g.z * (0.3 - out); }
+        }
+      }
 
       this._takeoff(true);
+      if (ollieOut) this._transAir = false;
       this._boxHop = support?.box ?? null;
     }
   }
@@ -3147,8 +3212,8 @@ export class Player {
     if (this.normal.y < 0.985 && !this.pushing) {
       if (!wantsGo) return 0;
       this.pumping = true;
-      const down = this.vel.y < 0 ? 1 : 0.45;    // runter gepumpt bringt am meisten
-      return (T.skatePump ?? 1.7) * down * dt;
+      const down = this.vel.y < 0 ? 1 : 0.6;     // runter gepumpt bringt am meisten
+      return (T.skatePump ?? 3.2) * down * dt;
     }
     const canPush = wantsGo && speed < T.skatePushMax;
     if (!this.pushing && !canPush) return 0;
@@ -3245,6 +3310,12 @@ export class Player {
     this.butter = null;
     this._boxHop = null;
     this.state = 'air';
+    // Air aus einer steilen Rundung: in der Luft über der Wand bleiben (siehe _updateAir)
+    this._transAir = !!this._onTrans && this.normal.y < 0.75;
+    if (this._transAir) {
+      const B = this._surfBasis(this.normal);
+      if (B) (this._transG ||= new THREE.Vector3()).copy(B.g); else this._transAir = false;
+    }
     this._landingTurn = false;
     this._steerS = 0;
     this.pushing = false;
@@ -3383,6 +3454,30 @@ export class Player {
       const agl = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z);
       if (agl > (this._airMaxH || 0)) this._airMaxH = agl;
     }
+    // Air aus einer steilen Rundung (Bowl, Quarterpipe): der Wand folgen, auch wo
+    // sie sich biegt – nie aufs Deck dahinter oder in die Wand hinein fliegen,
+    // sondern zurück in die Rundung fallen und dort sauber landen
+    if (this._transAir) {
+      const ray = this._ray;
+      ray.set(this._tmp.copy(this.pos).addScaledVector(UP, 0.1), DOWN);
+      ray.far = 8;
+      const hits = ray.intersectObjects(this.park.colliders, false, this._hits || (this._hits = []));
+      const hit = hits.find((h) => h.object.userData.transition);
+      hits.length = 0;
+      ray.far = Infinity;
+      if (hit) {
+        const n = this._hitNormal(hit, this._tmp2);
+        const B = n.y < 0.97 ? this._surfBasis(n) : null;
+        if (B) this._transG.copy(B.g);
+      }
+      const g = this._transG;
+      const out = this.vel.x * g.x + this.vel.z * g.z;
+      if (out < 0.3) {
+        const k = Math.min(1, dt * 12);
+        this.vel.x += g.x * (0.3 - out) * k;
+        this.vel.z += g.z * (0.3 - out) * k;
+      }
+    }
 
     // Pop kurz nach der Kante zählt noch
     const coyote = (T.skateCoyote);
@@ -3487,9 +3582,11 @@ export class Player {
       this._airUp.copy(this._takeoffUp).lerp(this._airLandN, this._airProg).normalize();
     }
 
-    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    const airSup = (this._airSup ??= {});
+    let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, airSup);
     // tief seitlich in eine Wand geflogen: abprallen statt oben drauf landen
-    if (this.pos.y <= h && this._hitWall(ax, az, h, ay)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n);
+    if (this.pos.y <= h && this._hitWall(ax, az, h, ay)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, airSup);
+    this._onTrans = !!airSup.trans;
     // Landen, sobald man den Boden erreicht und sich in ihn hinein bewegt –
     // gemessen an seiner Neigung: auf einer Kicker-Rampe steigt man noch (vel.y > 0),
     // bewegt sich aber trotzdem in die Rampe hinein (sonst fliegt man durch sie)
@@ -3642,7 +3739,15 @@ export class Player {
     const visibleYaw = yawDiff + this.visYaw;
     const pitch = wrapAngle(this.flip);
     const bodyFlip = Math.abs(this.flip) >= Math.PI / 2;
-    const ad = Math.abs(yawDiff);
+    let ad = Math.abs(yawDiff);
+    // Landehilfe in Rundungen (Bowl, Quarterpipe): ohne gewollten Spin dreht sich
+    // das Board beim Aufsetzen bis ~100° in die Fahrtrichtung (vorwärts oder
+    // fakie) – nach einem Air entlang einer gebogenen Wand kommt man sonst quer an
+    if (n.y < 0.9 && this._onTrans && Math.abs(this.spin - (this._spinStart ?? 0)) < Math.PI / 2) {
+      const off = ad > Math.PI / 2 ? Math.PI - ad : ad;
+      const fix = Math.min(off, T.transLandAssist);
+      ad = ad > Math.PI / 2 ? ad + fix : ad - fix;
+    }
     // Die Abweichung beim Kontakt bestimmt die Qualität des Airtime-Tricks.
     const switchOk = ad > Math.PI / 2;
     const offYaw0 = switchOk ? Math.PI - ad : ad;
@@ -3955,7 +4060,7 @@ export class Player {
       const px = r.a.x + r.dir.x * s;
       const py = r.a.y + r.dir.y * s;
       const pz = r.a.z + r.dir.z * s;
-      const skateWidth = r.kind === 'box' ? r.catchRadius
+      const skateWidth = r.kind === 'box' || r.coping ? r.catchRadius
         : r.kind === 'tube' ? Math.max(0.12, (r.feature.width || 0) * 0.4) : 0.15;
       if (Math.hypot(this.pos.x - px, this.pos.z - pz) > ((skateWidth))) continue;
       // Füsse müssen auf Höhe der Oberkante sein: in der Luft erst, wenn man
@@ -3967,7 +4072,10 @@ export class Player {
 
          // noch im Steigen: nicht einrasten
       const along = this.vel.dot(r.dir);
-      if (along < ((1.1)) || along < this.speed * ((0.76))) continue;
+      // Coping: auch schräg von der Wand her (nur der Anteil entlang zählt)
+      if (along < ((1.1)) || along < this.speed * (r.coping ? 0.3 : 0.76)) continue;
+      // Coping: aus grossem Air (schnell fallend) nicht einrasten – man landet in der Wand
+      if (r.coping && relativeFall < -4.5) continue;
 
       // Körperdrehung relativ zur Rail – genau so, wie man aufkommt (auch schräg):
       // 0 = 50-50, ±90° = Boardslide, 180° = Switch 50-50
@@ -3979,14 +4087,14 @@ export class Player {
         return true;
       }
       const stable = Math.round(facing / (Math.PI / 2)) * (Math.PI / 2);
-      if ((Math.abs(wrapAngle(facing - stable)) > 0.38)) continue;
+      if ((Math.abs(wrapAngle(facing - stable)) > (r.coping ? 0.79 : 0.5))) continue;
       if ((this.flipTrick)) {
         this.flipTrick = null;
         this.rig.flipState = null;
         this._crash('flip', { impact: Math.max(0, -relativeFall) });
         return true;
       }
-      const orient = (stable);
+      let orient = (stable);
       // Von welcher Seite kommt man? (+1 = rechts der Rail, −1 = links): aus
       // der seitlichen Lage, sonst aus der seitlichen Bewegung
       const rnx = -r.dir.z;
@@ -3995,6 +4103,10 @@ export class Player {
       const latOff = ((this.pos.x - px) * rnx + (this.pos.z - pz) * rnz) / rnl;
       const latVel = (this.vel.x * rnx + this.vel.z * rnz) / rnl;
       const fromSide = Math.abs(latOff) > 0.08 ? Math.sign(latOff) : Math.abs(latVel) > 0.3 ? -Math.sign(latVel) : 0;
+      // Shift beim Aufkommen: mit der langen Seite aufs Obstacle (Boardslide) statt längs
+      if (this._slideHeld && Math.abs(Math.sin(orient)) < 0.5) {
+        orient = (fromSide || Math.sign(this._prevSteer || 0) || 1) * Math.PI / 2;
+      }
       // Quer auf der Rail: Spitzen zur Rail hin = Boardslide, Enden zuerst
       // über die Rail (Spitzen von ihr weg) = Lipslide
       const sideways = Math.abs(Math.abs(wrapAngle(orient)) - Math.PI / 2) < Math.PI / 4;
@@ -4092,8 +4204,8 @@ export class Player {
     const board = Math.abs(o - Math.PI / 2) < Math.PI / 4;
     const sw = !board && o > Math.PI / 2;
     let name = board ? (this.railInfo.lip ? 'Lipslide' : 'Boardslide') : `${sw ? 'Switch ' : ''}50-50`;
-    if (this.railPress > 0.5) name = 'Nose Press';
-    else if (this.railPress < -0.5) name = 'Tail Press';
+    if (this.railPress > 0.5) name = board ? 'Noseslide' : 'Nosegrind';
+    else if (this.railPress < -0.5) name = board ? 'Tailslide' : '5-0';
     return name;
   }
 
@@ -4107,6 +4219,11 @@ export class Player {
     if (!hopping) {
       if (slide) this.railInfo.board += dt;
       else this.railInfo.fifty += dt;
+      // W/S auf der Rail: auf die Nose (Nosegrind/Noseslide) oder aufs Tail (5-0/Tailslide)
+      const want = c.pitch > 0.4 ? 1 : c.pitch < -0.4 ? -1 : 0;
+      this.railPress = approach(this.railPress, want, dt * 6);
+      if (this.railPress > 0.5) this.railInfo.nose += dt;
+      else if (this.railPress < -0.5) this.railInfo.tail += dt;
     }
     this.railTime += dt;
     if (!hopping) {
@@ -4125,6 +4242,16 @@ export class Player {
       this.charge = Math.min(1, this.charge + dt / T.chargeTime);
       if (canPop) this._wind = damp(this._wind || 0, c.steer, 7, dt);
     }
+    if (released && !hopping && rail.coping) {
+      // Coping: Absprung zurück ins Becken
+      const charge = this.charge;
+      const inward = rail.inward;
+      this._leaveRail(1.3 + charge * 0.8, true);
+      this.vel.addScaledVector(inward, 1.6);
+      this._transAir = true;
+      if (this._transG) this._transG.copy(inward); else this._transG = inward.clone();
+      return;
+    }
     if (released && !hopping) {
       if (canPop) this._railExitPop = { charge: this.charge, steer: c.steer };
       else if (this.railS < rail.len) {
@@ -4139,7 +4266,9 @@ export class Player {
     if (!this.railHopY && (Math.abs(this._skateRailBalance) > 0.68 || this.railSpeed < 0.45)) {
       const side = Math.sign(this._skateRailBalance || this.railOff || 1);
       this._leaveRail(0, false);
-      this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), side * 1.25);
+      // Coping: zu langsam = zurück ins Becken rollen
+      if (rail.coping && this.railSpeed < 0.45) this.vel.addScaledVector(rail.inward, 1.25);
+      else this.vel.addScaledVector(this._right.set(-rail.dir.z, 0, rail.dir.x).normalize(), side * 1.25);
       return;
     }
     if (this.railS < rail.len) return;
@@ -4219,6 +4348,8 @@ export class Player {
       dist: (r.s0 || 0) + Math.min(this.railS, r.len),
       len: r.total || r.len,
       part: r.part || 0,
+      label: r.feature?.label,
+      coping: !!r.coping,
       clean,
       ...info,
     });
@@ -4246,8 +4377,9 @@ export class Player {
     // nicht im Fallen nochmal auf dasselbe Stück einrasten)
     let rest = Math.max(0, r.len - this.railS);
     const chain = new Set([r]);
-    for (let n = r.next; n; n = n.next) { rest += n.len; chain.add(n); }
-    this._railCooldown = Math.max(0.5, rest / Math.max(0.5, this.railSpeed) + 0.2);
+    for (let n = r.next; n && !chain.has(n); n = n.next) { rest += n.len; chain.add(n); }
+    // geschlossene Kette (Coping): nur kurz sperren
+    this._railCooldown = r.coping ? 0.6 : Math.max(0.5, rest / Math.max(0.5, this.railSpeed) + 0.2);
     this._lastRail = r;
     this._lastChain = chain;
     this._takeoff((hop > 0) || wasHopping);
@@ -4306,7 +4438,7 @@ export class Player {
     }
     // Rails und Tubes (Linien ohne Modell-Kollision): Körper gegen das Rohr
     for (const r of this.park.rails) {
-      if (r.kind === 'box') continue;    // Boxen sind Modelle (oben)
+      if (r.kind === 'box' || r.coping) continue;    // Boxen sind Modelle (oben), Coping liegt im Boden
       const ap = this._tmp.subVectors(this.pos, r.a);
       const s = Math.max(0, Math.min(r.len, ap.dot(r.dir)));
       const qx = r.a.x + r.dir.x * s;

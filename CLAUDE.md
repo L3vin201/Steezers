@@ -21,14 +21,26 @@ hier steht, was für alle Sitzungen gilt.
   prüfbar): Parkfläche = weich vereinigte Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`),
   Becken `BOWLS` (3 m tief, ~58 × 54 m, Wand mit `organicBowl` aus transition.js, Umriss aus
   `js/maps/outline.js` = Coping; konvexe Stellen brauchen Krümmungsradius > run, `minConvexRadius`),
-  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, Buckel – Gelände, min. 1.5 m Abstand zum Fuss der Wand).
-  Vorne flache Fläche mit Ledge und Rail. Rundherum Geländer (unsichtbare Wand), Palmen in Betontrögen,
-  Lampen, Sand; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
+  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, nur zwei grosse Buckel – Wunsch des Besitzers: wenig kleine
+  Hügel; Gelände, min. 1.5 m Abstand zum Fuss der Wand).
+  Vorne flache Fläche mit Ledge und Rail. Kein Geländer: rundherum Sand, befahrbar bis zur **unsichtbaren
+  Wand 3 m ausserhalb des Betons** (`parkOutline(3)`, vor Häusern/Strassen). Palmen in Betontrögen, Lampen; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
   Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
 - Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
   (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
   Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 400).
+- Fahren im Becken (Wunsch des Besitzers: schneller, höher, saubere Landungen): Drop-in über das Coping
+  rollt in die Wand statt hart zu fallen (`_rollIn`), Rundungs-Logik nur auf echten Rundungen (`_onTrans`,
+  Hügel-Flanken sind normales Gelände), Pumpen stärker (`skatePump` 3.2), Air von der Wand fliegt zurück
+  in die Wand (`_transAir`), Landehilfe an der Wand bis 100° (`transLandAssist`).
+  **Raus aus dem Becken:** W + Ollie an der Wand = Ollie out aufs Deck (`ollieOut` in `_afterGroundContact`),
+  oder auf dem Coping grinden und zur Deck-Seite lehnen.
+- **Coping = Grind-Kante** (Wunsch des Besitzers): `copingRails` in backyard.js, geschlossene Kette je Richtung
+  (`coping: true`, `inward`, `feature.label` 'Coping'), über `decor().userData.rails` in park.js. Rastet auch
+  schräg von der Wand ein, nicht aus grossem Air (Fallen > 4.5 m/s). Ollie auf dem Coping = zurück ins Becken.
+- **Grind-Arten (alle Parks):** längs = 50-50, Shift beim Aufkommen = Boardslide/Lipslide (lange Seite),
+  W/S auf der Rail = Nose/Tail (Nosegrind/5-0, quer Noseslide/Tailslide; `railPress`, Name in tricks.js `_onRail`).
 - Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
 - **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
   `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.
@@ -108,17 +120,25 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   links. Rechts Play · Locker · Shop · Rankings · Replays · News frei auf dem
   Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
   Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
-- **Home:** Rider vor dem Skatepark. Rechts oben eine kompakte Saison-
-  oder Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander.
-  Rechts unten die anthrazitfarbenen Moduskarten mit Petrol für Solo und Violett
-  für Multiplayer. **Drop in** öffnet die Parkauswahl.
-  Unten links klein Privacy · How to play.
+- **Home** (Neudesign des Besitzers, Dez 2026, eigener Stil – nicht Cork7 nachbauen): Rider gross in der Mitte
+  vor dem Skatepark. Rechts oben Farbblöcke: Weekly (weiss, Restzeit rot), darunter Challenges (hellgrün,
+  `goalStatus` aus goals.js, Park-Aufgaben) und Daily shop (violett, Bild + Preis). Unten rechts die ruhige
+  dunkle Moduskarte (Anthrazit #1d2427): «Game mode · Park», Modus gross, Fahrerzahl, weisser **Drop in**
+  (öffnet die Parkauswahl). Klick auf den Modus = Popup `#hm-modes` (dunkel, gewählter Modus weiss): Solo,
+  Multiplayer, Crew (öffnet Freundesliste), Change park. Kein Solo/Multi-Schalter direkt auf der Karte.
+  In einer Crew zeigt die Karte «Crew». Unten links Lodge-Player und klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
-  Locker: Bühne links (Board, Outfits), rechts Rider|Gear, Teile als
-  Reiter, Farben darunter. Shop: grosses Set mit Fahrer, Today, alle Teile.
+  **Locker** (Entwurf A des Besitzers, Dez 2026, `_buildLocker` in menu.js, `.lkx` in ui.css): Fahrer gross in
+  der Mitte auf dem Park-Bild, links weisse Karten Clothing / Head / Board (Marker-Titel, getragene Namen, Teile
+  als Kacheln), rechts Outfits (1–3, Save) + Extras (Randomize, Redeem code). Ein Teil öffnet rechts die weisse
+  Fläche mit allen Farben (× / Esc = zurück), die Karte mit dem offenen Teil wird schwarz. Shop: grosses Set mit Fahrer, Today, alle Teile.
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
-  Pause: links Knöpfe untereinander, rechts „This run“. Ergebnis: Fahrer vor der Wand.
+  **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): weisse Seitenleiste
+  links (schwarze Schrift): Paused + Park, Resume (schwarz), Start session, Liste Restart · Replay · Change park ·
+  Friends · Settings · Controls, «This run», Wochen-Challenge, unten Ton/Vollbild/Back to Home. Change park und
+  Friends öffnen rechts daneben eine weisse Fläche (Karte / Freundesliste), sonst bleibt das Spielbild sichtbar.
+  Filmkorn ist dort aus. Ergebnis: Fahrer vor der Wand.
 - **Lodge** (Neudesign des Besitzers, `js/lodge.js`, `js/music-ui.js`, `css/lodge.css`, Crew-Inhalt aus
   `js/crew-ui.js`): **überall dasselbe Gerät** – unten die Player-Leiste (Cover mit Equalizer, Titel, Künstler,
   Fortschritt, Play/Weiter; Home unten links über «Privacy · How to play», Fahren/Pause unten rechts, Handy
@@ -135,6 +155,8 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Abendlicht; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
+- **Einzelseiten** `privacy.html` und `howto.html` (How to play, Link unten links im Home) teilen `css/page.css`:
+  weiss, schwarze Schrift, Titel Permanent Marker, Leiste oben. Neue Seiten in `tools/vercel-static.mjs` eintragen.
 
 ## Fahrer und Board
 
@@ -242,7 +264,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1), `skatebasin` (Backyard-Becken: Drop-in, Pumpen, Air), `skatecoping` (PRESS=±1, SLIDE=1), `skateqp` OUT=1 (Ollie out).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
