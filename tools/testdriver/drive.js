@@ -55,6 +55,12 @@ const SCENES = {
     seq: [[2.5, C()]],
     shots: [[1.4, 'side']],
   },
+  // Skate: nur rollen (Fahrhaltung ohne Push), aus allen Richtungen
+  skatecruise: {
+    start: { d: 30, speed: 6, lane: 0, switch: process.env.SWITCH === '1' },
+    seq: [[0.8, C()], [0.8, C({ steer: process.env.STEER ? +process.env.STEER : 0 })], [0.6, C()]],
+    shots: [[0.7, 'front'], [0.7, 'side'], [0.7, 'back'], [0.7, 'f34'], [1.5, 'chase'], [1.5, 'front']],
+  },
   // Skate: Ollie auf flachem Beton
   skateollie: {
     start: { d: 40, speed: 7, lane: -2 },
