@@ -12,6 +12,7 @@ import { dailyPick, shopResetIn } from './shop.js';
 import { partPreview } from './portrait.js';
 import { party } from './party.js';
 import { lineById, loadLineId } from './lines.js';
+import { goalStatus } from './goals.js';
 
 const num = (v) => Math.round(v || 0).toLocaleString('en-US').replace(/,/g, ' ');
 
@@ -28,11 +29,20 @@ export function initHomeCards() {
   const shopLeft = $('hc-shop-left');
   if (!week) return;
 
+  const goalsN = $('hc-goals-n');
+  const goalsNext = $('hc-goals-next');
+  const paintGoals = () => {
+    if (!goalsN) return;
+    const g = goalStatus(loadLineId());
+    goalsN.textContent = `${g.done}/${g.total}`;
+    goalsNext.textContent = g.next;
+  };
   const tick = () => {
     // beim Fahren unsichtbar: nicht rechnen (lief jede Sekunde mitten in der Fahrt)
     if (document.body.classList.contains('is-ingame') || document.hidden) return;
     week.textContent = fmtLeft(weeklyResetIn());
     if (shopLeft) shopLeft.textContent = shopResetIn();
+    paintGoals();
   };
   tick();
   setInterval(tick, 1000);
@@ -47,6 +57,8 @@ export function initHomeCards() {
       if (!pick) return;
       const name = $('hc-shop-name');
       if (name) name.textContent = pick.name;
+      const price = $('hc-shop-price');
+      if (price && pick.price != null) price.textContent = `S ${num(pick.price)}`;
       const img = $('hc-shop-img');
       if (img) partPreview({ [pick.key]: pick.id }, `piece:${pick.key}`).then((url) => { if (url) { img.src = url; img.classList.add('is-in'); } });
     }).catch(() => {});
@@ -60,6 +72,8 @@ export function initHomeCards() {
   const riding = $('hm-riding');
   const soloCount = $('hm-solo-count');
   const multiplayerCount = $('hm-multiplayer-count');
+  const modeName = $('hm-mode-name');
+  const modeSub = $('hm-mode-sub');
   const paint = () => {
     if (steez) {
       const show = auth.signedIn && auth.steez != null;
@@ -69,6 +83,11 @@ export function initHomeCards() {
     const counts = auth.ridingCounts;
     soloCount.textContent = counts ? `${num(counts.solo)} playing` : '— playing';
     multiplayerCount.textContent = counts ? `${num(counts.multiplayer)} playing` : '— playing';
+    // Moduskarte: gewählter Modus gross, darunter wie viele gerade so fahren
+    const mode = window.steezers?.menu?.rideMode === 'public' ? 'public' : 'solo';
+    if (modeName) modeName.textContent = mode === 'public' ? 'Multiplayer' : 'Solo';
+    if (modeSub) modeSub.textContent = (mode === 'public' ? multiplayerCount : soloCount).textContent;
+    paintGoals();
     if (!paintCrew() && riding && !riding.closest('button').hasAttribute('aria-busy')) riding.textContent = '';
   };
   // In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer eine Crew-Zeile
@@ -100,6 +119,7 @@ export function initHomeCards() {
   }
   party.subscribe(paint);
   window.addEventListener('steezers:line', paint);
+  window.addEventListener('steezers:mode', paint);
   auth.subscribe(paint);
   auth.onPresence(paint);
   paint();

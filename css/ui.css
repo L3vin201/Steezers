@@ -1626,3 +1626,129 @@
 #ui .screen--account button[type="submit"], #hud .hx-tools button, .gate__play {
   box-shadow: var(--ui-shadow-control) !important;
 }
+
+/* ==========================================================================
+   Home-Neudesign (Dez 2026, Wunsch des Besitzers): rechts Farbblöcke
+   (Weekly weiss, Challenges hellgrün, Daily shop violett), unten eine ruhige
+   dunkle Moduskarte mit «Drop in». Klick auf den Modus = Popup #hm-modes.
+   ========================================================================== */
+#ui .hm__feed { display: flex !important; flex-direction: column; gap: calc(10 * var(--u)); }
+#ui .hm .hb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: calc(16 * var(--u)) calc(18 * var(--u)) !important;
+  border: 0;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .15s ease, filter .15s ease;
+}
+#ui .hm .hb:hover { filter: brightness(1.04); transform: translateY(-1px); }
+#ui .hm .hb:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#ui .hb__l { font: 800 calc(10 * var(--u))/1.2 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+#ui .hb__t { margin-top: calc(6 * var(--u)); font: 400 calc(32 * var(--u))/1 var(--m-head); text-transform: uppercase; }
+#ui .hb__s { display: block; margin-top: calc(6 * var(--u)); font: 700 calc(13 * var(--u))/1.3 'Inter', sans-serif; opacity: .78; }
+#ui .hb__n { display: block; margin-top: calc(6 * var(--u)); font: 400 calc(40 * var(--u))/1 var(--m-head); }
+#ui .hb--weekly { background: #f7f8fa; color: #111; }
+#ui .hb--weekly .hb__big {
+  position: absolute; right: calc(18 * var(--u)); top: calc(16 * var(--u));
+  font: 400 calc(30 * var(--u))/1 var(--m-head); color: #ff5d3d; font-variant-numeric: tabular-nums;
+}
+#ui .hb-row { display: grid; grid-template-columns: 1fr 1fr; gap: calc(10 * var(--u)); }
+#ui .hm .hb--goals { background: #c8f560; color: #111; cursor: default; }
+#ui .hm .hb--goals:hover { filter: none; transform: none; }
+#ui .hb--goals .hb__s { font-size: calc(12 * var(--u)); }
+#ui .hb--shop { background: #6b4dff; color: #fff; min-height: calc(120 * var(--u)); }
+#ui .hb--shop img {
+  position: absolute; right: calc(8 * var(--u)); top: calc(10 * var(--u));
+  width: calc(64 * var(--u)); height: calc(64 * var(--u)); object-fit: contain;
+  opacity: 0; transition: opacity .3s ease; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
+}
+#ui .hb--shop img.is-in { opacity: 1; }
+#ui .hb--shop .hb__s { margin-top: auto; padding-top: calc(10 * var(--u)); display: grid; gap: 2px; opacity: 1; }
+#ui .hb--shop .hb__s b { font-weight: 800; }
+#ui .hb--shop .hb__s span { opacity: .75; font-weight: 700; }
+#ui .hb__time { font-variant-numeric: tabular-nums; }
+
+/* Moduskarte unten: ruhiges Anthrazit, Modus gross, «Drop in» weiss */
+#ui .hm__play {
+  gap: calc(14 * var(--u)) !important;
+  padding: calc(16 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u)) !important;
+  border: 1px solid rgba(255, 255, 255, .08) !important;
+  background: #1d2427 !important;
+}
+#ui .hm .hm-modecard {
+  display: flex; flex-direction: column; align-items: stretch;
+  margin: calc(-6 * var(--u)) calc(-8 * var(--u)) 0;
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) !important;
+  border: 0; border-radius: var(--radius-control);
+  background: transparent; color: #fff; text-align: left; cursor: pointer;
+}
+#ui .hm .hm-modecard[hidden] { display: none; }
+#ui .hm .hm-crew { cursor: default; }
+#ui .hm button.hm-modecard:hover { background: rgba(255, 255, 255, .04); }
+#ui .hm .hm-modecard:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#ui .hm-modecard__l {
+  display: flex; justify-content: space-between; align-items: center;
+  font: 800 calc(10 * var(--u))/1.2 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8fc9cc;
+}
+#ui .hm-modecard__chg { font: 800 calc(12 * var(--u))/1 'Inter', sans-serif; letter-spacing: 0; text-transform: none; }
+#ui .hm-modecard__t { margin-top: calc(14 * var(--u)); font: 400 calc(50 * var(--u))/1 var(--m-head); text-transform: uppercase; }
+#ui .hm-modecard__s { margin-top: calc(4 * var(--u)); font: 600 calc(13 * var(--u))/1.2 'Inter', sans-serif; color: rgba(255, 255, 255, .6); }
+
+/* Modus-Popup: dunkel, gewählter Modus weiss (Wunsch des Besitzers) */
+#ui .hm-modes { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+#ui .hm-modes[hidden] { display: none; }
+#ui .hm-modes__box {
+  width: min(calc(520 * var(--u)), calc(100vw - 32px));
+  padding: calc(22 * var(--u));
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: var(--radius-panel);
+  background: #16181b; color: #fff;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+  animation: hmModesIn .18s ease-out;
+}
+@keyframes hmModesIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+#ui .hm-modes__hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: calc(14 * var(--u)); }
+#ui .hm-modes__hd h2 { margin: 0; font: 400 calc(30 * var(--u))/1 var(--m-head); text-transform: uppercase; }
+#ui .hm-modes__x { padding: 6px 8px; border: 0; border-radius: var(--radius-control); background: none; color: rgba(255, 255, 255, .6); font: 800 16px/1 'Inter', sans-serif; cursor: pointer; }
+#ui .hm-modes__x:hover, #ui .hm-modes__x:focus-visible { color: #fff; background: rgba(255, 255, 255, .08); outline: none; }
+#ui .hm-modes__opt {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-top: calc(8 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u));
+  border: 1.5px solid rgba(255, 255, 255, .12); border-radius: var(--radius-control);
+  background: transparent; color: #fff; text-align: left; cursor: pointer;
+}
+#ui .hm-modes__opt:hover { border-color: rgba(255, 255, 255, .35); }
+#ui .hm-modes__opt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#ui .hm-modes__opt > span { display: grid; gap: 3px; }
+#ui .hm-modes__opt b { font: 400 calc(22 * var(--u))/1 var(--m-head); text-transform: uppercase; }
+#ui .hm-modes__opt small { font: 600 calc(13 * var(--u))/1.3 'Inter', sans-serif; color: rgba(255, 255, 255, .55); }
+#ui .hm-modes__opt em { font: 800 calc(13 * var(--u))/1 'Inter', sans-serif; font-style: normal; color: rgba(255, 255, 255, .55); white-space: nowrap; }
+#ui .hm-modes__opt[aria-pressed="true"] { background: #f7f8fa; border-color: #f7f8fa; color: #111; }
+#ui .hm-modes__opt[aria-pressed="true"] :is(small, em) { color: #555; }
+
+@media (max-height: 560px) and (orientation: landscape) {
+  #ui .hm__feed { gap: 6px; }
+  #ui .hm .hb { padding: 8px 12px !important; }
+  #ui .hb__t { font-size: 20px; margin-top: 3px; }
+  #ui .hb--weekly .hb__big { font-size: 20px; top: 8px; right: 12px; }
+  #ui .hb__s { margin-top: 3px; font-size: 11px; }
+  #ui .hb__n { font-size: 24px; margin-top: 3px; }
+  #ui .hb--shop { min-height: 0; }
+  #ui .hb--shop img { width: 40px; height: 40px; top: 6px; }
+  #ui .hm__play { padding: 8px 10px 10px !important; gap: 6px !important; }
+  #ui .hm-modecard__t { font-size: 26px; margin-top: 4px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #ui .hm-modes__box { max-height: calc(100vh - 20px); overflow-y: auto; padding: 12px 14px; }
+  #ui .hm-modes__hd { margin-bottom: 4px; }
+  #ui .hm-modes__hd h2 { font-size: 22px; }
+  #ui .hm-modes__opt { margin-top: 6px; padding: 8px 12px; }
+  #ui .hm-modes__opt b { font-size: 17px; }
+  #ui .hm-modes__opt small { font-size: 11px; }
+}

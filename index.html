@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-pause-side"></script>
+  <script src="js/domain.js?v=20261205-home2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-pause-side">
-  <link rel="stylesheet" href="css/pause.css?v=20261205-pause-side">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-home2">
+  <link rel="stylesheet" href="css/pause.css?v=20261205-home2">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -147,54 +147,47 @@
 
 
       <nav class="menu hub hm" aria-label="Play">
+        <!-- Neudesign Home (Dez 2026, Wunsch des Besitzers): rechts drei Farbblöcke
+             (Weekly weiss, Challenges hellgrün, Daily shop violett), unten die ruhige
+             Moduskarte. Klick auf die Moduskarte = Popup zum Moduswechsel (#hm-modes). -->
         <div class="hm__feed" role="group" aria-label="Happening now">
-          <section class="hm-pass" aria-labelledby="hm-pass-title">
-            <h2 id="hm-pass-title">Street Pass</h2>
-            <p>Coming soon</p>
-          </section>
-          <button class="menu__item hm-tile hm-tile--weekly" type="button" data-action="boards">
-            <span class="hm-tile__copy">
-              <span class="hm-tile__label">Weekly challenge</span>
-              <strong>Top 3 win Steez</strong>
-              <span class="hm-tile__detail" id="hc-week-left"></span>
-            </span>
-            <span class="hm-arrow" aria-hidden="true">→</span>
+          <button class="menu__item hb hb--weekly" type="button" data-action="boards">
+            <span class="hb__l">Weekly challenge</span>
+            <strong class="hb__t">Best line</strong>
+            <span class="hb__big" id="hc-week-left"></span>
+            <span class="hb__s">Top 3 win Steez</span>
           </button>
-          <button class="menu__item hm-tile hm-tile--shop" type="button" data-action="shop">
-            <img id="hc-shop-img" alt="" draggable="false">
-            <span class="hm-tile__copy">
-              <span class="hm-tile__label">Daily shop</span>
-              <strong id="hc-shop-name">New gear</strong>
-              <span class="hm-tile__detail" id="hc-shop-left"></span>
-            </span>
-            <span class="hm-arrow" aria-hidden="true">→</span>
-          </button>
-        </div>
-        <div class="hm__play">
-          <div class="hm-mode" id="hm-mode" role="group" aria-label="Solo or multiplayer">
-            <button class="menu__item hm-mode__btn hm-mode__btn--solo is-on" type="button" data-action="ride-mode" data-mode="solo" aria-pressed="true">
-              <img src="assets/menu/skate-solo.webp" alt="" draggable="false">
-              <span class="hm-mode__copy"><strong>Solo</strong><small id="hm-solo-count">— playing</small></span>
-            </button>
-            <button class="menu__item hm-mode__btn hm-mode__btn--public" type="button" data-action="ride-mode" data-mode="public" aria-pressed="false">
-              <img src="assets/menu/skate-multiplayer.webp" alt="" draggable="false">
-              <span class="hm-mode__copy"><strong>Multiplayer</strong><small id="hm-multiplayer-count">— playing</small></span>
+          <div class="hb-row">
+            <div class="hb hb--goals">
+              <span class="hb__l">Challenges · <span class="js-line-name">Backyard</span></span>
+              <strong class="hb__n" id="hc-goals-n">0/3</strong>
+              <span class="hb__s" id="hc-goals-next"></span>
+            </div>
+            <button class="menu__item hb hb--shop" type="button" data-action="shop">
+              <img id="hc-shop-img" alt="" draggable="false">
+              <span class="hb__l">Daily shop</span>
+              <span class="hb__s"><b id="hc-shop-name">New gear</b><span id="hc-shop-price"></span><span class="hb__time" id="hc-shop-left"></span></span>
             </button>
           </div>
-          <!-- In einer Crew (Wunsch des Besitzers): statt Solo | Multiplayer nur EINE Karte «Crew» –
-               man fährt nur mit der Crew (home-cards.js) -->
-          <div class="hm-mode hm-crew" id="hm-crew" role="group" aria-label="Crew" hidden>
-            <div class="hm-mode__btn hm-mode__btn--crew" aria-pressed="true">
-              <img src="assets/menu/skate-multiplayer.webp" alt="" draggable="false">
-              <span class="hm-mode__copy"><strong>Crew</strong><small id="hm-crew-sub"></small></span>
-            </div>
+        </div>
+        <div class="hm__play">
+          <button class="menu__item hm-modecard" id="hm-mode" type="button" data-action="mode-pop" aria-haspopup="dialog">
+            <span class="hm-modecard__l"><span>Game mode · <span class="js-line-name" id="hm-park-name">Backyard</span></span><span class="hm-modecard__chg">Change ›</span></span>
+            <strong class="hm-modecard__t" id="hm-mode-name">Solo</strong>
+            <small class="hm-modecard__s" id="hm-mode-sub">— playing</small>
+          </button>
+          <!-- In einer Crew (Wunsch des Besitzers): statt Modus nur «Crew» – man fährt mit der Crew -->
+          <div class="hm-modecard hm-crew" id="hm-crew" hidden>
+            <span class="hm-modecard__l"><span>Game mode</span></span>
+            <strong class="hm-modecard__t">Crew</strong>
+            <small class="hm-modecard__s" id="hm-crew-sub"></small>
           </div>
           <button class="menu__item hm-drop" type="button" data-action="drive" aria-haspopup="dialog">
             <span class="hm-drop__copy">
               <strong class="hm-drop__t">Drop in</strong>
               <span class="hm-drop__on" id="hm-riding" aria-live="polite"></span>
             </span>
-            <span class="hm-drop__r" aria-hidden="true"><kbd>Enter</kbd><span class="hm-arrow">→</span></span>
+            <span class="hm-drop__r" aria-hidden="true"><kbd>Enter</kbd><span class="hm-arrow">↗</span></span>
           </button>
         </div>
       </nav>
@@ -202,6 +195,24 @@
         <a class="hm-legal__a" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
         <a class="hm-legal__a" href="howto.html" target="_blank" rel="noopener">How to play</a>
       </nav>
+
+      <div class="hm-modes" id="hm-modes" role="dialog" aria-modal="true" aria-labelledby="hm-modes-title" hidden>
+        <div class="hm-modes__box">
+          <header class="hm-modes__hd"><h2 id="hm-modes-title">Game mode</h2><button class="hm-modes__x" type="button" data-action="mode-close" aria-label="Close">✕</button></header>
+          <button class="hm-modes__opt" type="button" data-action="ride-mode" data-mode="solo" aria-pressed="true">
+            <span><b>Solo</b><small>Skate alone – Free Skate or a 2-minute session</small></span><em id="hm-solo-count">— playing</em>
+          </button>
+          <button class="hm-modes__opt" type="button" data-action="ride-mode" data-mode="public" aria-pressed="false">
+            <span><b>Multiplayer</b><small>Public park with other riders</small></span><em id="hm-multiplayer-count">— playing</em>
+          </button>
+          <button class="hm-modes__opt" type="button" data-action="mode-crew">
+            <span><b>Crew</b><small>Invite friends from your friends list</small></span><em>›</em>
+          </button>
+          <button class="hm-modes__opt" type="button" data-action="mode-park">
+            <span><b>Change park</b><small>Open the Kerbside map</small></span><em>›</em>
+          </button>
+        </div>
+      </div>
 
       <dialog class="pp" id="pp" aria-labelledby="pp-title">
         <header class="pp__top">
@@ -913,7 +924,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-pause-side';
+        main.src = 'js/main.js?v=20261205-home2';
         document.body.appendChild(main);
       }
       function tryAt(i) {

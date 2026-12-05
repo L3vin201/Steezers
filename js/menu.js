@@ -312,6 +312,7 @@ export class Menu {
 
     if (action === 'back') {
       if (!this.sideMenu.panel.hidden) { this.sideMenu.close(true); return; }
+      if (this._modesOpen()) { audio.play('back'); this._modePop(false); return; }
       if (this.friendsView.isOpen && !this.friendsView.embedded) { audio.play('back'); this.friendsView.close(true); return; }
       // Park-Seite: Detailansicht / Rangliste offen → nur das Popup schliessen
       if (this.current === 'parks' && this.parksView.popupOpen) { this.parksView.closePopup(); return; }
@@ -521,7 +522,24 @@ export class Menu {
         parkPicker.open(el);
         break;
       case 'ride-mode':
+        // Popup zuerst zu, damit eine Anmelde-/Offline-Meldung sichtbar ist
+        this._modePop(false);
         this._selectRideMode(el.dataset.mode);
+        break;
+      case 'mode-pop':
+        this._modePop(true);
+        break;
+      case 'mode-close':
+        this._modePop(false);
+        break;
+      case 'mode-crew':
+        // Crew = Freunde einladen (Freundesliste, «+ Crew»)
+        this._modePop(false);
+        this.friendsView.action('fr-toggle', this.root.querySelector('#crew-btn'));
+        break;
+      case 'mode-park':
+        this._modePop(false);
+        parkPicker.open(this.root.querySelector('.hm-drop'));
         break;
       case 'noop':
         break;
@@ -699,6 +717,20 @@ export class Menu {
     }
   }
 
+  /** Modus-Popup der Home (Neudesign Dez 2026) */
+  _modesOpen() { const el = this.root.querySelector('#hm-modes'); return !!el && !el.hidden; }
+  _modePop(open) {
+    const el = this.root.querySelector('#hm-modes');
+    if (!el || open === !el.hidden) return;
+    el.hidden = !open;
+    if (open) {
+      this._modeOpener = document.activeElement;
+      (el.querySelector('.hm-modes__opt[aria-pressed="true"]') || el.querySelector('.hm-modes__opt')).focus();
+    } else if (this._modeOpener && this._modeOpener.isConnected) {
+      this._modeOpener.focus();
+    }
+  }
+
   _selectRideMode(mode) {
     if (mode === 'public') {
       if (!MULTIPLAYER_URL) { this.confirm('Multiplayer is offline', { ok: 'OK', no: 'Close' }); return; }
@@ -710,6 +742,7 @@ export class Menu {
       button.classList.toggle('is-on', selected);
       button.setAttribute('aria-pressed', String(selected));
     }
+    window.dispatchEvent(new CustomEvent('steezers:mode'));
   }
 
   async _toggleFullscreen() {

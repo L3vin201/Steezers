@@ -120,11 +120,13 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   links. Rechts Play · Locker · Shop · Rankings · Replays · News frei auf dem
   Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
   Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
-- **Home:** Rider vor dem Skatepark. Rechts oben eine kompakte Saison-
-  oder Newskarte, darunter Wochen-Challenge und Tages-Shop nebeneinander.
-  Rechts unten die anthrazitfarbenen Moduskarten mit Petrol für Solo und Violett
-  für Multiplayer. **Drop in** öffnet die Parkauswahl.
-  Unten links klein Privacy · How to play.
+- **Home** (Neudesign des Besitzers, Dez 2026, eigener Stil – nicht Cork7 nachbauen): Rider gross in der Mitte
+  vor dem Skatepark. Rechts oben Farbblöcke: Weekly (weiss, Restzeit rot), darunter Challenges (hellgrün,
+  `goalStatus` aus goals.js, Park-Aufgaben) und Daily shop (violett, Bild + Preis). Unten rechts die ruhige
+  dunkle Moduskarte (Anthrazit #1d2427): «Game mode · Park», Modus gross, Fahrerzahl, weisser **Drop in**
+  (öffnet die Parkauswahl). Klick auf den Modus = Popup `#hm-modes` (dunkel, gewählter Modus weiss): Solo,
+  Multiplayer, Crew (öffnet Freundesliste), Change park. Kein Solo/Multi-Schalter direkt auf der Karte.
+  In einer Crew zeigt die Karte «Crew». Unten links Lodge-Player und klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   Locker: Bühne links (Board, Outfits), rechts Rider|Gear, Teile als
   Reiter, Farben darunter. Shop: grosses Set mit Fahrer, Today, alle Teile.
