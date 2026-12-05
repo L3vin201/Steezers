@@ -137,7 +137,7 @@ export function transitionRun(pts, o) {
   group.add(dm);
   colliders.push(dm);
 
-  group.add(mesh(copingGeometry(pts, run, y0 + h, closed), o.mats.coping));
+  group.add(mesh(copingGeometry(pts, run, y0 + h, closed, o.copingR), o.mats.coping));
 
   // freistehend (Quarterpipe/Mini-Ramp): Rückwand und Seitenteile
   if (o.sides) {
@@ -227,8 +227,8 @@ export function roundedRectPath(x, z, ax, az, c, cornerSegs = 8) {
 // --------------------------------------------------------------------------
 
 /** Quarterpipe: Fuss-Mitte (x, z), Richtung hinauf (ox, oz) */
-export function quarterpipe({ x, z, ox, oz, w = 6, r = 3, h = 2.2, deck = 1.8, y0 = 0, mats }) {
-  return transitionRun(straightPath(x, z, ox, oz, w), { r, h, y0, deck, mats, sides: true });
+export function quarterpipe({ x, z, ox, oz, w = 6, r = 3, h = 2.2, deck = 1.8, y0 = 0, mats, copingR }) {
+  return transitionRun(straightPath(x, z, ox, oz, w), { r, h, y0, deck, mats, sides: true, copingR });
 }
 
 /** Mini-Ramp: zwei Quarterpipes gegenüber, flacher Boden dazwischen (Länge flat) */
@@ -245,9 +245,9 @@ export function miniRamp({ x, z, ox, oz, w = 6, r = 2.2, h = 1.2, flat = 3, deck
  * Bowl im Boden: Boden auf y0 − depth, Wand bis y0 (Coping), Deck rundherum.
  * Gibt zusätzlich inside(x, z) → Abstand hinter dem Fuss (für das Gelände).
  */
-export function bowl({ x, z, ax, az, c = 2.5, r = 2.6, depth = 2.4, deck = 2.6, y0 = 0, mats }) {
+export function bowl({ x, z, ax, az, c = 2.5, r = 2.6, depth = 2.4, deck = 2.6, y0 = 0, mats, copingR }) {
   const pts = roundedRectPath(x, z, ax, az, c);
-  const out = transitionRun(pts, { r, h: depth, y0: y0 - depth, deck, closed: true, mats });
+  const out = transitionRun(pts, { r, h: depth, y0: y0 - depth, deck, closed: true, mats, copingR });
   // Abstand eines Punkts vom Bowl-Boden (0 = im flachen Boden, >0 = so weit draussen)
   out.dist = (px, pz) => {
     const qx = Math.max(0, Math.abs(px - x) - (ax - c));
@@ -255,4 +255,15 @@ export function bowl({ x, z, ax, az, c = 2.5, r = 2.6, depth = 2.4, deck = 2.6, 
     return Math.max(0, Math.hypot(qx, qz) - c);
   };
   return out;
+}
+
+/**
+ * Organische Mulde: outline = Oberkante (Coping) mit Richtung nach aussen
+ * (outline.js withNormals). Die Wand geht um run nach innen hinunter, der Boden
+ * (y0 − depth) ist Gelände. Konvexe Stellen brauchen Krümmungsradius > run.
+ */
+export function organicBowl({ outline, r, depth, deck = 2, y0 = 0, mats, copingR }) {
+  const { run } = arc(r, depth);
+  const pts = outline.map((p) => ({ x: p.x - p.ox * run, z: p.z - p.oz * run, ox: p.ox, oz: p.oz }));
+  return transitionRun(pts, { r, h: depth, y0: y0 - depth, deck, closed: true, mats, copingR });
 }

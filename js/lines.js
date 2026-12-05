@@ -20,13 +20,14 @@ const STORAGE_KEY = 'steezers.line.v1';
  */
 export const MOODS = {
   // Skate-Spiel: sonniger Nachmittag in der Stadt, kein Schneefall
+  // Kerbside: warmer, goldener Spätnachmittag am Meer (wie das Kartenbild des Besitzers)
   skate: {
-    label: 'Afternoon',
-    sky: { top: 0x3a6fb5, mid: 0x86afd9, horizon: 0xe9ddc9, bottom: 0xf2ece2, glow: 0xffe9c4, stars: 0, moon: 0, clouds: 0.35 },
-    sun: { dir: [-38, 42, 24], color: 0xfff1dc, intensity: 3.2 },
-    hemi: { sky: 0xa9c8ea, ground: 0xb8b2a6, intensity: 0.8 },
-    fog: { color: 0xd9dbd8, near: 180, far: 900 },
-    exposure: 1.0,
+    label: 'Golden afternoon',
+    sky: { top: 0x3f7cc4, mid: 0x8bb6dc, horizon: 0xf3d6a6, bottom: 0xf1dcb8, glow: 0xffd49a, stars: 0, moon: 0, clouds: 0.45 },
+    sun: { dir: [-52, 30, 30], color: 0xffd7a0, intensity: 3.6 },
+    hemi: { sky: 0x9cc3e6, ground: 0xc9a77a, intensity: 0.75 },
+    fog: { color: 0xe6cfa8, near: 160, far: 820 },
+    exposure: 1.02,
     ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
   },
   day: {
