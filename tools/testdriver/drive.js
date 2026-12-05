@@ -40,13 +40,13 @@ const SCENES = {
   // Skate: Ollie auf die Flat Rail (d 90, x 6)
   skaterail: {
     start: { d: 83.93, speed: 5.5, lane: 6 },
-    seq: [[0.5, C({ jump: true })], [3.5, C()]],
+    seq: [[0.5, C({ jump: true })], [5, C()]],
     shots: [[1.6, 'side'], [1.6, 'f34'], [2.4, 'chase']],
   },
   // Skate: auf die Ledge (d 55, x −7) ollien und grinden
   skateledge: {
     start: { d: 51.57, speed: 5.5, lane: -7.28 },
-    seq: [[0.5, C({ jump: true })], [2.8, C()]],
+    seq: [[0.5, C({ jump: true })], [4.5, C()]],
     shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
   },
   // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
@@ -54,6 +54,31 @@ const SCENES = {
     start: { d: 47, speed: 6, lane: -7 },
     seq: [[2.5, C()]],
     shots: [[1.4, 'side']],
+  },
+  // Skate: nur rollen (Fahrhaltung ohne Push), aus allen Richtungen
+  skatecruise: {
+    start: { d: 30, speed: 6, lane: 0, switch: process.env.SWITCH === '1' },
+    seq: [[0.8, C()], [0.8, C({ steer: process.env.STEER ? +process.env.STEER : 0 })], [0.6, C()]],
+    shots: [[0.7, 'front'], [0.7, 'side'], [0.7, 'back'], [0.7, 'f34'], [1.5, 'chase'], [1.5, 'front']],
+  },
+  // Skate: Sturz (Ragdoll) bei Tempo, direkt ausgelöst; danach aufstehen
+  skatebail: {
+    start: { d: 40, speed: 7, lane: -2, crash: true },
+    seq: [[3.4, C()]],
+    shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[0.15, 'side'], [0.35, 'side'], [0.6, 'side'], [1.0, 'f34'], [1.6, 'chase'], [2.4, 'f34'], [3.3, 'chase']],
+  },
+  // Skate: aus 1.6 m quer gedreht aufkommen (Sturz seitlich)
+  skatebailair: {
+    start: { d: 40, speed: 7, lane: -2, drop: { h: 1.6, spin: 1.6 } },
+    seq: [[3.2, C()]],
+    shots: [[0.45, 'side'], [0.7, 'side'], [1.0, 'f34'], [1.6, 'f34'], [2.6, 'chase']],
+  },
+  // Skate: Line aus zwei Flips (HUD: Verlauf, Line-Ring, Bonus nach Ablauf)
+  skateline: {
+    start: { d: 40, speed: 7, lane: -2 },
+    seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'mute' })], [1.2, C()],
+      [0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'japan' })], [1.2, C()], [3.6, C()]],
+    shots: [[1.5, 'chase'], [3.0, 'chase'], [4.0, 'chase'], [6.9, 'chase']],
   },
   // Skate: Ollie auf flachem Beton
   skateollie: {
@@ -287,8 +312,8 @@ const SCENES = {
   console.log(`Landungen: ${lands}`);
   const tricks = await page.evaluate(() => window.steezers.game.tricks.tricks.map((t) => `${t.name} (${t.points}${t.quality ? ', ' + t.quality : ''})`));
   console.log(`Tricks: ${tricks.join(' | ') || '—'}`);
-  const combo = await page.evaluate(() => { const c = window.steezers.game.tricks.combo; return c ? `${c.names.join(' + ')} (Topf ${c.pot})` : '—'; });
-  console.log(`Offene Combo: ${combo}`);
+  const line = await page.evaluate(() => { const t = window.steezers.game.tricks; const l = t.line; return l ? `${l.n} Tricks, ${l.pts} Punkte, ×${t.multiplier}` : '—'; });
+  console.log(`Offene Line: ${line}`);
   if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
   await browser.close();
 })();

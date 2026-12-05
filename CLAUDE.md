@@ -199,9 +199,27 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 - **Online-Status mit Aktivität:** `auth.setActivity({ act, park, crew })` im
   `online`-Kanal (Presence), Freundesliste zeigt „In menu / Riding X · in a crew“.
 
+## Skate-Gefühl (Dez 2026, Wunsch des Besitzers, Ideen aus Skate-Spielen, kein Nachbau)
+
+- **Stürze = Ragdoll** (`js/ragdoll.js`): 16 Verlet-Punkte mit Gelenkgrenzen, prallen am echten Boden
+  ab (`player.groundAt`), Knie/Ellbogen bleiben Scharniere. Das Brett fliegt eigenständig weiter, rollt
+  auf den Rädern, rutscht auf dem Rücken. Danach steht man dort auf, wo man liegt (kein Zurücksetzen).
+- **Keine Markierung/Startpunkt** (Entscheid des Besitzers: keine Open World, feste Parks).
+- **Line** (`tricks.js`): Tricks zählen sofort, dazu sammelt die Line (×1, jeder weitere Trick +0.5,
+  max ×6). 3.2 s am Boden ohne Trick = Line-Bonus gebucht (Manual hält sie). Sturz/Respawn = nur der
+  Bonus weg.
+- **HUD** (`hud.js`, `css/hudx.css`): unten links Trick-Verlauf der Line (alte grau, aktueller gross mit
+  Wertung), darunter Ring = Restzeit der Line mit Multiplikator. Oben links drei Aufgaben
+  (`js/goals.js`, pro Park im Browser gespeichert). Oben Mitte Spot-Name (angekommen gross).
+- **Gesten** (`js/gesture.js`): linke Maus ziehen / rechter Stick: runter = laden, hoch = Ollie,
+  oben-links/-rechts = Kickflip/Heelflip, seitlich und zurück = Shove-it, Halbkreis links/rechts =
+  360 Flip/Varial. Tasten bleiben. Umschauen am Controller: rechten Stick drücken + bewegen.
+- **Haltung:** Knie klar gebeugt, Arme locker vom Körper, in der Kurve kippt der Oberkörper über
+  Zehen/Fersen (`TURN_LEAN`). Grinds bremsen wenig (`skateRailFriction` 0.55).
+
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge` oder `skateledgehit`.
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.

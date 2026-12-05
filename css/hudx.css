@@ -398,6 +398,127 @@
   100% { opacity: 0; }
 }
 
+/* ==========================================================================
+   Skate-Umbau (Dez 2026, Wunsch des Besitzers – eigener Stil, kein Nachbau):
+   unten links der Trick-Verlauf der Line (frühere Tricks grau, aktueller gross,
+   Wertung als Schild), darunter die Line mit Multiplikator im Ring. Oben links
+   drei kleine Aufgaben, oben Mitte der Spot-Name. Tempo-Anzeige darunter kleiner.
+   ========================================================================== */
+#hud .hx-feed {
+  position: absolute;
+  left: var(--hx-gut);
+  bottom: calc(132 * var(--u));
+  max-width: 46vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(6 * var(--u));
+  pointer-events: none;
+}
+#hud .hx-hist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+#hud .hx-hist li {
+  font-family: var(--hx-head);
+  font-size: calc(18 * var(--u));
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  text-shadow: var(--hx-shadow);
+  animation: hxHist 0.3s ease-out;
+}
+#hud .hx-hist li:last-child { color: rgba(255, 255, 255, 0.68); }
+#hud .hx-feed .hx-trick {
+  position: static;
+  max-width: none;
+  align-items: flex-start;
+  text-align: left;
+  gap: calc(4 * var(--u));
+}
+#hud .hx-feed .hx-trick__chain,
+#hud .hx-feed .hx-trick__name,
+#hud .hx-feed .hx-trick__meta { transform: translateX(calc(-14 * var(--u))); }
+#hud .hx-feed .hx-trick.is-on .hx-trick__chain,
+#hud .hx-feed .hx-trick.is-on .hx-trick__name,
+#hud .hx-feed .hx-trick.is-on .hx-trick__meta { transform: none; }
+#hud .hx-feed .hx-trick__name { font-size: calc(44 * var(--u)); }
+#hud .hx-feed .hx-trick.is-live .hx-trick__name { font-size: calc(38 * var(--u)); }
+#hud .hx-feed .hx-trick.is-pop .hx-trick__name { transform-origin: left center; }
+#hud .hx-feed .hx-trick__meta { justify-content: flex-start; }
+#hud .hx-feed .hx-trick__pts { font-size: calc(30 * var(--u)); }
+
+/* Line: Ring = Restzeit, darin der Multiplikator */
+#hud .hx-feed .hx-combo { margin-top: calc(6 * var(--u)); align-items: center; gap: calc(12 * var(--u)); }
+#hud .hx-ring {
+  position: relative;
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  flex: none;
+}
+#hud .hx-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+#hud .hx-ring circle { fill: none; stroke-width: 3; }
+#hud .hx-ring__bg { stroke: rgba(14, 18, 25, 0.5); fill: rgba(14, 18, 25, 0.35) !important; }
+#hud .hx-ring__fg { stroke: var(--hx-acc); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+#hud .hx-ring .hx-combo__mult {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  color: #fff;
+  font-size: calc(17 * var(--u));
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-combo__txt { display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+
+/* Tempo/Airtime kleiner, damit der Verlauf Platz hat */
+#hud .hx-stat { bottom: calc(30 * var(--u)); }
+#hud .hx-stat__n b { font-size: calc(44 * var(--u)); }
+#hud .hx-stat__bar { width: calc(150 * var(--u)); }
+#hud .hx-stat__row { font-size: calc(15 * var(--u)); }
+
+/* Aufgaben oben links */
+#hud .hx-goals {
+  margin: calc(14 * var(--u)) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+#hud .hx-goals li {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  font: 600 calc(15 * var(--u))/1.2 var(--hx-body);
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: var(--hx-shadow);
+}
+#hud .hx-goals li i {
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  border: calc(2 * var(--u)) solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius-small);
+  flex: none;
+}
+#hud .hx-goals li.is-done { color: #fff; }
+#hud .hx-goals li.is-done i { background: #1fbf6a; border-color: #1fbf6a; }
+
+/* Spot-Name: angekommen gross, ohne «Next» */
+#hud .hx-prog__next.is-here { font-size: calc(30 * var(--u)); color: #fff; }
+#hud .hx-prog__next.is-here::before { content: ''; }
+
+@keyframes hxHist {
+  0% { opacity: 0; transform: translateY(calc(8 * var(--u))); }
+  100% { opacity: 1; transform: none; }
+}
+
 /* Handy quer / kleine Fenster: kleiner, Trick nicht über die Steuerung */
 @media (max-height: 560px) and (orientation: landscape), (max-width: 760px) {
   #hud { --hx-gut: 16px; }
@@ -411,6 +532,14 @@
   #hud .hx-stat__n b { font-size: 38px; }
   #hud .hx-prog { top: 14px; }
   #hud .hx-prog__line { width: 200px; }
+  #hud .hx-feed { bottom: 96px; }
+  #hud .hx-feed .hx-trick__name { font-size: 26px; }
+  #hud .hx-feed .hx-trick.is-live .hx-trick__name { font-size: 24px; }
+  #hud .hx-feed .hx-trick__pts { font-size: 18px; }
+  #hud .hx-hist li { font-size: 13px; }
+  #hud .hx-ring { width: 36px; height: 36px; }
+  #hud .hx-goals { display: none; }
+  #hud .hx-stat__n b { font-size: 30px; }
 }
 
 /* ==========================================================================

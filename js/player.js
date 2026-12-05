@@ -26,6 +26,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
+import { Ragdoll } from './ragdoll.js';
 import { buildBoard, placeBoard, applyBoardOutfit, boardPose, boardUpperBody, boardGrabDef, boardGripPoint, boardPushPose, skatePushFeet, skateContactZ, settleBoard, BOARD_SPREAD, BOARD_CROUCH, BOARD_LEAN, SKATE_FLIPS } from './skateboard.js';
 
 // --------------------------------------------------------------------------
@@ -44,8 +45,8 @@ export const TUNING = {
   skateCoyote: 0.055,
   skateGrip: 7.4,
   skateTurnRadius: 4.8,
-  skateRailFriction: 1.35,   // m/s²; Boardslides verzögern stärker als Grinds
-  skateLedgeFriction: 1.8,
+  skateRailFriction: 0.55,   // m/s²; Grinds halten das Tempo gut (Skate-Gefühl), Boardslides bremsen mehr
+  skateLedgeFriction: 0.8,
   skateSpinMax: 7.0,    // rad/s
   skateSpinAccel: 43,
   skateSpinAssistTime: 0.42,
@@ -2382,6 +2383,7 @@ const TUCK_POLE = -1;
 const RIDE_POSE = { lean: 0.14, sx: 0.22, sz: 0.13, el: 0.42, pole: -1.15 };   // sz: Arme beim Fahren etwas vom Körper weg (Wunsch des Besitzers)
 // Kurvenlage der Board (Optik): Freestyler legen sich weniger flach in die Kurve
 const SKI_LEAN_VIS = 0.6;
+const TURN_LEAN = 0.9;   // Vorzeichen/Stärke: Oberkörper in die Kurve (Zehen-/Fersenseite)
 const HIP_SPREAD = 0.04; // rad je Bein nach aussen: etwas breiterer, sicherer Stand (überall gleich)
 
 
@@ -2508,6 +2510,8 @@ export class Player {
     this._tmp2 = new THREE.Vector3();
     this._ikG = new THREE.Vector3();
     this._pose = basePose();
+    this._ragdoll = new Ragdoll();
+    this._rdGround = (x, z, y, n) => this.groundAt(x, z, y, n);
 
     this.reset(LINE.start);
   }
@@ -2525,6 +2529,7 @@ export class Player {
   // ------------------------------------------------------------------------
 
   reset(d, speed = 0, lane = 0) {
+    if (this._ragdoll.active) this._endRagdoll(false);
     if (this._looseBoard) {
       this.rig.pivot.add(this.rig.board);
       this._looseBoard = null;
@@ -2616,6 +2621,7 @@ export class Player {
     const lane = this.pos.x - this.park.centerX(d);
     const furthest = this.maxD;
     const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this._ragdoll.active) this._endRagdoll(true);
     const from = { q: this.rig.pivot.quaternion.clone(), p: this.rig.pivot.position.clone(), rootY: this.rig.root.position.y, dy: null, t: 0 };
     // Board liegen noch im Boden: von dort an die Füsse gleiten lassen
     this.reset(d, Math.max(sp, GETUP_SPEED), lane);
@@ -3636,8 +3642,53 @@ export class Player {
     const travelYaw = sp > 0.1 ? Math.atan2(-this.vel.x, -this.vel.z) : this.heading;
     this._crashYaw = (incomingYaw ?? travelYaw);
     this._startTumble(fall, sp);
+    this._startRagdoll(fall);
     this._ejectBoard();
     this.events.push({ type: 'crash', reason, ...info });
+  }
+
+  /** Ragdoll aus der aktuellen Haltung starten (Schwung + Drehung des Sturzes) */
+  _startRagdoll(fall) {
+    const rig = this.rig;
+    this._rdHipsY = rig.hips.position.y;
+    const vel = this._tmp3 = (this._tmp3 || new THREE.Vector3()).copy(this.vel);
+    // kleiner Stoss nach oben: der Körper hebt kurz ab und kippt über das Brett
+    vel.y = Math.max(vel.y, 0) * 0.5 + (fall === 'front' ? 0.9 : 0.5);
+    const rd = this._ragdoll;
+    rd.start(rig, vel, this._cb.w);
+    // Füsse bleiben am Brett hängen (das stoppt am Hindernis/Boden): der Körper
+    // fliegt drüber – bei Stürzen nach vorne deutlich, sonst etwas
+    const keep = fall === 'front' ? 0.35 : fall === 'side' ? 0.7 : 0.8;
+    for (const i of [3, 4, 5, 6]) {
+      const v = this._tmp.subVectors(rd.p[i], rd.o[i]);
+      rd.o[i].copy(rd.p[i]).addScaledVector(v, -keep);
+    }
+    this._rdHitT = -1;
+  }
+
+  /**
+   * Ragdoll beenden. toPivot: Liegelage in Pivot-Drehung umrechnen (Aufstehen
+   * blendet von dort weich in die Fahrhaltung), sonst nur Gelenke zurücksetzen.
+   */
+  _endRagdoll(toPivot) {
+    const rig = this.rig;
+    this._ragdoll.stop();
+    if (toPivot) {
+      rig.root.updateMatrixWorld(true);
+      // Pivot so, dass das Becken bleibt, wo es liegt (Becken in Grundstellung am Body)
+      const rest = new THREE.Matrix4().compose(new THREE.Vector3(0, this._rdHipsY ?? 1, 0), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+      const chain = new THREE.Matrix4().multiplyMatrices(rig.body.matrix, rest);
+      const mp = new THREE.Matrix4().multiplyMatrices(rig.hips.matrixWorld, chain.invert());
+      const local = new THREE.Matrix4().multiplyMatrices(rig.root.matrixWorld.clone().invert(), mp);
+      const sc = new THREE.Vector3();
+      local.decompose(rig.pivot.position, rig.pivot.quaternion, sc);
+    }
+    rig.hips.quaternion.identity();
+    rig.hips.position.set(0, this._rdHipsY ?? rig.hips.position.y, 0);
+    for (const s of ['L', 'R']) {
+      rig.legs[s].knee.rotation.set(0, 0, 0);
+      rig.legs[s].hip.rotation.set(0, 0, 0);
+    }
   }
 
   /**
@@ -3684,7 +3735,14 @@ export class Player {
     const { board } = this.rig;
     const { pos, vel, ang } = loose;
     vel.y -= TUNING.gravity * dt;
+    const bx = pos.x, bz = pos.z;
     pos.addScaledVector(vel, dt);
+    // seitlich gegen ein Hindernis (Ledge, Treppe): abprallen
+    if (this.groundAt(pos.x, pos.z, pos.y, this._n) - pos.y > 0.3) {
+      pos.x = bx; pos.z = bz;
+      vel.x *= -0.35; vel.z *= -0.35;
+      ang.y += (Math.random() - 0.5) * 4;
+    }
     const w = ang.length();
     if (w > 0.001) board.quaternion.premultiply(this._q.setFromAxisAngle(this._tmp.copy(ang).divideScalar(w), w * dt));
     const ground = this.groundAt(pos.x, pos.z, pos.y, this._n);
@@ -3693,15 +3751,38 @@ export class Player {
     const surface = ground + 0.39 * pitch + 0.10 * roll;
     if (pos.y > surface) return;
     pos.y = surface;
-    vel.y = Math.max(0, -vel.y * 0.26 - 0.62);
-    const speed = Math.hypot(vel.x, vel.z);
-    const keep = speed > 0 ? Math.max(0, 1 - 3.2 * dt / speed) : 0;
-    vel.x *= keep;
-    vel.z *= keep;
-    ang.multiplyScalar(Math.exp(-5 * dt));
+    const hitV = -vel.y;
+    vel.y = Math.max(0, -vel.y * 0.3 - 0.5);
+    if (hitV > 2.5 && (this._boardHitT ?? -1) < this.crashT - 0.2) {
+      this._boardHitT = this.crashT;
+      this.events.push({ type: 'boardHit', impact: hitV });
+    }
     const fwd = this._tmp.set(0, 0, 1).applyQuaternion(board.quaternion);
     const yaw = Math.atan2(fwd.x, fwd.z);
     const deckUp = this._tmp2.set(0, 1, 0).applyQuaternion(board.quaternion);
+    // Räder unten: das Brett rollt weiter (kaum Reibung längs, quer bremsen die Räder);
+    // auf dem Rücken oder der Kante rutscht es auf dem Holz und bleibt bald liegen
+    const wheels = deckUp.dot(this._n) > 0.75 && vel.y < 0.3;
+    const fx = fwd.x, fz = fwd.z, fl = Math.hypot(fx, fz) || 1;
+    const along = (vel.x * fx + vel.z * fz) / fl;
+    const latX = vel.x - along * fx / fl, latZ = vel.z - along * fz / fl;
+    if (wheels) {
+      const a = along - Math.sign(along) * Math.min(Math.abs(along), 0.35 * dt);
+      const lk = Math.exp(-9 * dt);
+      vel.x = a * fx / fl + latX * lk;
+      vel.z = a * fz / fl + latZ * lk;
+      // Hang: rollt bergab
+      vel.x += this._n.x * TUNING.gravity * dt * 0.8;
+      vel.z += this._n.z * TUNING.gravity * dt * 0.8;
+      loose.rolling = Math.abs(along);
+    } else {
+      const speed = Math.hypot(vel.x, vel.z);
+      const keep = speed > 0 ? Math.max(0, 1 - 3.2 * dt / speed) : 0;
+      vel.x *= keep;
+      vel.z *= keep;
+      loose.rolling = 0;
+    }
+    ang.multiplyScalar(Math.exp(-(wheels ? 9 : 5) * dt));
     const flat = this._q.setFromUnitVectors(UP, this._n).multiply(this._q2.setFromAxisAngle(UP, yaw));
     if (deckUp.dot(this._n) < 0) flat.multiply(this._q2.setFromAxisAngle(AXIS_Z, Math.PI));
     board.quaternion.slerp(flat, 1 - Math.exp(-9 * dt));
@@ -3712,21 +3793,20 @@ export class Player {
 
   _updateCrash(dt) {
     this.crashT += dt;
-    const cb = this._cb;
-    const prevY = this.pos.y;
-    const horiz = this._tmp.set(this.vel.x, 0, this.vel.z);
-    const sp = horiz.length();
-    const fr = cb.contact ? 0.68 : 0.06;
-    if (sp > 0) horiz.setLength(Math.max(0, sp - fr * TUNING.gravity * dt));
-    this.vel.copy(horiz);
-    this.pos.addScaledVector(this.vel, dt);
-    this._keepInBounds(dt);
-    this.pos.y = this.groundAt(this.pos.x, this.pos.z, prevY, this.normal);
-    cb.h += prevY - this.pos.y;
-    this._updateTumble(dt);
+    const rd = this._ragdoll;
+    const hit = rd.step(dt, this._rdGround);
+    if (hit > 2.2 && this.crashT - this._rdHitT > 0.22) {
+      this._rdHitT = this.crashT;
+      this.events.push({ type: 'crashHit', impact: hit });
+    }
+    // Kamera und Spiel folgen dem Becken
+    const pel = rd.pelvis;
+    this.pos.x = pel.x;
+    this.pos.z = pel.z;
+    this.pos.y = this.groundAt(pel.x, pel.z, pel.y, this.normal);
+    rd.pelvisVel(this.vel);
     this._updateLooseBoard(dt);
-    const settled = cb.contact && cb.w.lengthSq() < 2.25;
-    if (!this._crashOver && this.crashT > TUNING.crashTime && (settled || this.crashT > 2.5)) {
+    if (!this._crashOver && this.crashT > TUNING.crashTime && (rd.rest > 0.35 || this.crashT > 3.4)) {
       this._crashOver = true;
       this.events.push({ type: 'crashOver' });
     }
@@ -4156,7 +4236,18 @@ export class Player {
 
   _updateVisual(dt, c) {
     const rig = this.rig;
+    // Einrasten auf Rail/Ledge (und Abspringen): die Lage springt in einem Bild
+    // auf die Kante – den Versatz weich ausblenden statt die Figur springen zu lassen
+    const so = this._snapOff || (this._snapOff = new THREE.Vector3());
+    if (this._visState && this._visState !== this.state && this.state !== 'crash' && this._visState !== 'crash' && this._visPos) {
+      const jump = this._tmp.copy(this._visPos).addScaledVector(this.vel, dt).sub(this.pos);
+      if (jump.length() < 0.35) so.add(jump);
+    }
+    so.multiplyScalar(Math.exp(-18 * dt));
+    this._visState = this.state;
+    (this._visPos || (this._visPos = new THREE.Vector3())).copy(this.pos);
     rig.root.position.copy(this.pos);
+    if (this.state !== 'crash') rig.root.position.add(so);
     const footBrake = (this.state === 'ground') && !c.jump ? this.braking : 0;
     const pushing = (this.state === 'ground') && this.pushing;
     rig.skatePushBlend = damp(rig.skatePushBlend, pushing ? 1 : footBrake, 8, dt);
@@ -4184,7 +4275,7 @@ export class Player {
 
     if (this.state === 'crash') {
       if (this._looseBoard) rig.root.worldToLocal(rig.board.position.copy(this._looseBoard.pos));
-      this._updateCrashVisual(dt);
+      this._updateCrashVisual();
       return;
     }
     rig.pivot.position.set(0, PIVOT_Y, 0);
@@ -4417,8 +4508,16 @@ export class Player {
       // Flexed knees and a small weight shift towards the lead truck.
       const lead = (rig.goofy !== this.switch) ? -1 : 1;
       const riding = 1 - rig.skatePushBlend;
-      target.crouch = Math.max(0.24 + Math.abs(this.lean) * 0.28 + tuck * 0.18, ch * 0.9, this.landSquash);
-      target.lean = 0.10 + tuck * 0.12 + ch * 0.45;
+      // Skater-Stand (Wunsch des Besitzers): Knie klar gebeugt, Oberkörper leicht vor,
+      // Arme locker vom Körper weg, Ellbogen etwas gebeugt
+      target.crouch = Math.max(0.44 + Math.abs(this.lean) * 0.3 + tuck * 0.12, ch * 0.9, this.landSquash);
+      target.lean = 0.2 + tuck * 0.1 + ch * 0.4;
+      target.lsz -= 0.22 * riding; target.rsz += 0.22 * riding;
+      target.lel += 0.22 * riding; target.rel += 0.22 * riding;
+      // Kurve: der Körper kippt über die Zehen (Frontside) oder die Fersen (Backside)
+      const toes = (rig.goofy ? 1 : -1) * (this.switch ? -1 : 1);
+      target.lean += THREE.MathUtils.clamp(this._visLean * toes * TURN_LEAN, -0.35, 0.35) * riding;
+      target.crouch += Math.abs(this._visLean) * 0.25;
       target.roll = lead * (0.065 + tuck * 0.045) * riding;
       target.lsx -= lead * 0.105 * riding;
       target.rsx += lead * 0.105 * riding;
@@ -4929,93 +5028,12 @@ export class Player {
 
 
   // Fall, Kontakt und Rutschen laufen im selben Physikschritt wie das Board.
-  _updateTumble(dt) {
-    const cb = this._cb;
-    const n = this.normal;
-    const up = this._tmp;
-    const axis = this._tmp2;
-    cb.vh -= TUNING.gravity * dt;
-    cb.h += cb.vh * dt;
-    const speed = cb.w.length();
-    if (speed > 1e-5) {
-      cb.q.premultiply(this._q2.setFromAxisAngle(axis.copy(cb.w).divideScalar(speed), speed * dt)).normalize();
-    }
-
-    up.copy(UP).applyQuaternion(cb.q);
-    const upright = THREE.MathUtils.clamp(up.dot(n), -1, 1);
-    const along = Math.abs(upright);
-    const extent = (upright > 0 ? 0.86 : 0.64) * along + 0.19 * Math.sqrt(1 - along * along);
-    const clearance = cb.h * n.y - extent;
-    const wasInContact = cb.contact;
-    cb.contact = clearance <= 0.025 && cb.vh <= 0.35;
-    if (clearance < 0) {
-      cb.h -= clearance / Math.max(0.45, n.y);
-      if (cb.vh < 0) {
-        const impact = -cb.vh;
-        cb.vh = !wasInContact && impact > 2.2 ? Math.min(0.45, impact * 0.12) : 0;
-        if (!wasInContact && impact > 1.6) {
-          cb.w.multiplyScalar(0.68);
-          this.events.push({ type: 'crashHit', impact });
-        }
-      }
-    }
-    if (cb.contact) {
-      // Kopf und Füsse kippen vom Auflagepunkt weg, liegend bremst der Boden.
-      axis.crossVectors(n, up);
-      const tilt = axis.length();
-      if (tilt > 0.001) cb.w.addScaledVector(axis, upright * 12 * dt / tilt);
-      cb.w.multiplyScalar(Math.exp(-lerp(8, 2.6, along) * dt));
-    } else cb.w.multiplyScalar(Math.exp(-0.45 * dt));
-
-    const slide = Math.hypot(this.vel.x, this.vel.z);
-    cb.rest = cb.contact ? THREE.MathUtils.smoothstep(this.crashT, 0.52, 1.25) * (1 - THREE.MathUtils.smoothstep(slide, 1, 4)) : 0;
-    if (cb.rest > 0 && along < 0.8) {
-      axis.copy(up).addScaledVector(n, -upright).normalize();
-      const target = cb.tq.setFromUnitVectors(up, axis).multiply(cb.q);
-      const chest = (this._tmp3 ??= new THREE.Vector3()).set(0, 0, -1).applyQuaternion(target);
-      const face = chest.dot(n) >= 0 ? n : (this._tmp4 ??= new THREE.Vector3()).copy(n).negate();
-      target.premultiply(this._q2.setFromUnitVectors(chest, face));
-      cb.q.slerp(target, 1 - Math.exp(-cb.rest * 5 * dt));
-      cb.w.multiplyScalar(Math.exp(-cb.rest * 5 * dt));
-    }
-  }
-
-  _updateCrashVisual(dt) {
+  _updateCrashVisual() {
     const rig = this.rig;
-    const cb = this._cb;
-    const t = this.crashT;
-    const s = this._crashSeed;
-    const slide = Math.hypot(this.vel.x, this.vel.z);
-    const restK = cb.rest;
-    rig.pivot.quaternion.copy(cb.q);
-    rig.pivot.position.set(0, cb.h, 0);
-
-    // Glieder
-    cb.air = damp(cb.air, cb.contact ? 0 : 1, 8, dt);
-    cb.drag = damp(cb.drag, cb.contact && slide > 2 ? 1 : 0, 5, dt);
-    const flail = Math.min(0.44, cb.w.length() / 10) * (1 - restK);
-    const sw = (fq, ph) => Math.sin(t * fq + s + ph) * flail;
-    const brace = 1 - THREE.MathUtils.smoothstep(t, 0.06, 0.28);    // erster Moment: abfangen
-    const front = this._crashFall === 'front' ? 1 : this._crashFall === 'back' ? -1 : 0;
-    const air = cb.air * (1 - brace);
-    const drag = cb.drag * (1 - brace) * (1 - restK);
-    const calm = Math.max(0, 1 - air - drag - brace);
-    const mix = (b, ai, dr, ca) => b * brace + ai * air + dr * drag + ca * calm;
-    const target = {
-      crouch: mix(0.7, 0.15 + sw(3.4, 0) * 0.25, 0.05, lerp(0.2, 0.25 + 0.15 * Math.sin(s), restK)),
-      tuckLegs: mix(0.25, 0.25 + sw(3.1, 1) * 0.4, 0.05 + sw(2.3, 1) * 0.15, 0.15 + 0.15 * Math.sin(s * 1.3)),
-      lean: mix(0.55 * front, 0.15 + sw(2.8, 2) * 0.3, -0.15, 0.05),
-      twist: mix(0, sw(2.2, 3) * 0.6, sw(1.7, 3) * 0.3, 0.1 * Math.sin(s * 3)),
-      lsx: mix(front >= 0 ? 1.7 : 0.9, 0.9 + sw(4.2, 4) * 0.9, 1.45, 0.9 + 0.25 * Math.sin(s * 2.1)),
-      lsz: mix(-0.5, -1.45 + sw(3.6, 5) * 0.35, -0.55, -1.3),
-      lel: mix(0.5, 0.3 + sw(3.9, 6) * 0.3, 0.25, 0.35),
-      rsx: mix(front >= 0 ? 1.7 : 0.9, 0.9 + sw(3.8, 7) * 0.9, 1.4, 0.6 + 0.25 * Math.sin(s * 1.7)),
-      rsz: mix(0.5, 1.45 + sw(3.3, 8) * 0.35, 0.55, 1.25),
-      rel: mix(0.5, 0.3 + sw(3.5, 9) * 0.3, 0.25, 0.45),
-      legBack: mix(-0.2 * front, sw(2.9, 10) * 0.5, 0.1, 0),
-
-    };
-    this._blendPose(target, dt, 11);
+    rig.pivot.quaternion.identity();
+    rig.pivot.position.set(0, PIVOT_Y, 0);
+    this._ragdoll.apply(rig);
+    syncRig(rig, false);
   }
 
   /**

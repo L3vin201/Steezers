@@ -194,6 +194,9 @@ function airTrickName(spin, flips, grab, isSwitch, spinDir) {
 
 // ==========================================================================
 
+const LINE_WINDOW = 3.2;   // s am Boden ohne Trick, dann wird die Line gebucht
+const lineMult = (n) => Math.min(6, 1 + 0.5 * Math.max(0, n - 1));
+
 export class TrickSystem {
   constructor() {
     this.best = loadBest();
@@ -205,7 +208,8 @@ export class TrickSystem {
     this.noScore = false;    // Admin-Teleport: Run zählt nicht
     this.tricks = [];        // alle Tricks + Stürze des Runs (für den Ergebnis-Screen)
     this.counts = new Map(); // wie oft welcher Trick schon kam
-    this.combo = null;       // kein Combo-Topf mehr (neues System), bleibt für alte Abfragen null
+    this.combo = null;       // Line-Topf fürs HUD: { pot } solange eine Line läuft
+    this.line = null;        // laufende Line: { pts, n, t }
     this.spinDirs = new Set(); // Drehrichtungen im Run (Bonus «Both ways»)
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
@@ -215,18 +219,50 @@ export class TrickSystem {
     this.finished = false;
   }
 
-  /** Kein Multiplikator mehr (neues System) – für alte Abfragen immer 1 */
-  get multiplier() { return 1; }
+  /** Line-Multiplikator (Tricks ohne Sturz hintereinander): 1 Trick = ×1, jeder weitere +0.5 */
+  get multiplier() { return this.line ? lineMult(this.line.n) : 1; }
 
-  get comboTimeLeft() { return 0; }
+  /** Restzeit der Line (0..1): läuft nur am Boden ohne Trick ab */
+  get comboTimeLeft() { return this.line ? Math.max(0, this.line.t / LINE_WINDOW) : 0; }
 
   /** Anzahl Perfect-Landungen im Run (Anzeige statt «Max combo») */
   get perfectCount() { return this.tricks.filter((t) => t.quality === 'perfect' || t.quality === 'clean').length; }   // saubere Landungen
 
   // ------------------------------------------------------------------------
 
-  update() {
-    // kein Combo-Fenster mehr: Tricks zählen sofort
+  /**
+   * Line (Wunsch des Besitzers, Idee aus Skate-Spielen): Tricks zählen sofort,
+   * dazu sammelt die Line. Am Boden ohne neuen Trick läuft die Zeit ab (Manual
+   * hält sie an), dann gibt es den Line-Bonus. Ein Sturz kostet nur den Bonus.
+   */
+  update(dt = 0, player = null) {
+    const L = this.line;
+    if (!L || this.finished) return;
+    const rolling = player && player.state === 'ground' && !player.butter;
+    if (rolling) L.t -= dt;
+    if (L.t <= 0) this._bankLine();
+  }
+
+  _bankLine() {
+    const L = this.line;
+    this.line = null;
+    this.combo = null;
+    if (!L) return;
+    const mult = lineMult(L.n);
+    const points = round10(L.pts * (mult - 1));
+    if (L.n < 2 || points <= 0) { this.feed.push({ type: 'lineEnd' }); return; }
+    this.total += points;
+    this.maxMult = Math.max(this.maxMult, mult);
+    this.tricks.push({ name: `Line ×${mult} · ${L.n} tricks`, points, quality: 'bonus' });
+    this.feed.push({ type: 'bank', points, count: L.n, multiplier: mult });
+  }
+
+  _loseLine() {
+    const L = this.line;
+    this.line = null;
+    this.combo = null;
+    if (L && L.n >= 2) this.feed.push({ type: 'lineLost', points: round10(L.pts * (lineMult(L.n) - 1)), count: L.n });
+    else if (L) this.feed.push({ type: 'lineEnd' });
   }
 
   onEvent(e) {
@@ -235,19 +271,23 @@ export class TrickSystem {
       case 'land':
         this._onLand(e);
         break;
-      case 'butter':
-        this._onButter(e);
-        break;
       case 'railOff':
         if (e.clean && e.time > 0.25) this._onRail(e);
         break;
       case 'crash':
+        this._loseLine();
         this._fail(SCORING.crashPenalty, 'Crash');
         break;
       case 'respawn':
+        this._loseLine();
         if (e.manual) this._fail(SCORING.respawnPenalty, 'Respawn');
         break;
+      case 'butter':
+        if (this.line) this.line.t = Math.max(this.line.t, LINE_WINDOW * 0.6);
+        this._onButter(e);
+        break;
       case 'finish':
+        this._bankLine();
         this._finish();
         break;
       default:
@@ -479,8 +519,19 @@ export class TrickSystem {
     this.tricks.push(trick);
     if (!this.bestTrick || points > this.bestTrick.points) this.bestTrick = trick;
 
+    // in die Line
+    const L = this.line || (this.line = { pts: 0, n: 0, t: LINE_WINDOW });
+    L.pts += Math.max(0, points);
+    L.n += 1;
+    L.t = LINE_WINDOW;
+    this.combo = { pot: L.pts };
+
     this.feed.push({
       type: 'trick',
+      line: L.n,
+      lineMult: lineMult(L.n),
+      slideTime: extra.slideTime ?? null,
+      airTime: extra.airTime ?? null,
       name,
       points,
       trickPts,
