@@ -333,6 +333,7 @@ export function setLine(def) {
     roundTables: !!def.roundTables,
     straightTo: def.straightTo ?? null,
     straightLandings: !!def.straightLandings,
+    loopAt: def.loopAt ?? null,   // Line bergab: unten (stehen bleiben) zurück nach oben
     zigzag: def.zigzag || 0,   // sichtbare Kurven: gerade Abschnitte abwechselnd schräg (Neigung)   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
   });
   LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband
@@ -942,11 +943,13 @@ function makeMaterials() {
 function buildTerrain(mats) {
   // Raster in Pistenkoordinaten (u quer, d längs), dann auf die Pistenmitte gelegt
   const side = LINE.half + 260;
-  const dFrom = -150;
-  const dTo = LINE.end + 300;
+  // eigenes Gelände: Bereich vor dem Start / nach dem Ende und Zeilenabstand wählbar
+  // (Hill Street: Zeilen genau auf den Treppenkanten, rowStep 0.5)
+  const dFrom = LINE.terrain?.head != null ? -LINE.terrain.head : -150;
+  const dTo = LINE.end + (LINE.terrain?.tail ?? 300);
   const L = dTo - dFrom;
   const segX = (LINE.terrain && LINE.terrain.segX) || 168;
-  const segZ = Math.round(L / 1.1); // ~1 m: Tischkanten und Knuckles bleiben scharf
+  const segZ = Math.round(L / (LINE.terrain?.rowStep || 1.1)); // ~1 m: Tischkanten und Knuckles bleiben scharf
   const geo = new THREE.PlaneGeometry(2, L, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, -(dFrom + dTo) / 2);
