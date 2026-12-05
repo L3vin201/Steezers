@@ -217,13 +217,24 @@ export class ChaseCamera {
         headingX * player.vel.x + headingZ * player.vel.z);
       motion.applyAxisAngle(UP, turnToVelocity * moving);
     }
-    if (snap) this.dir.copy(motion);
+    if (snap) { this.dir.copy(motion); this._camW = 0; }
     else if (player.state !== 'crash') {
       // Wrap in yaw so even a sharp reversal cannot collapse the direction.
       const cross = this.dir.z * motion.x - this.dir.x * motion.z;
       const turn = Math.atan2(cross, this.dir.dot(motion));
       const rate = air ? 2.2 * moving : THREE.MathUtils.lerp(1.4, 3.5, moving);
-      this.dir.applyAxisAngle(UP, turn * (1 - Math.exp(-dt * rate)));
+      let w = (turn * (1 - Math.exp(-dt * rate))) / dt;
+      // Rampe/Bowl: oben an der Wand stehen bleiben (fakie zurück), danach weich
+      // hinter den Fahrer drehen – nicht in einem Ruck herum
+      const wall = player.state === 'ground' ? 1 - THREE.MathUtils.smoothstep(player.normal.y, 0.7, 0.97) : 0;
+      this._wall = damp(this._wall || 0, wall, wall > (this._wall || 0) ? 10 : 2.5, dt);
+      if (this._wall > 0.01) {
+        const maxW = THREE.MathUtils.lerp(4, 0.4, this._wall);
+        w = THREE.MathUtils.clamp(w, -maxW, maxW);
+      }
+      // nur auf Rampen geglättet, auf flachem Boden wie gehabt
+      this._camW = this._wall > 0.01 ? damp(this._camW || 0, w, 9, dt) : w;
+      this.dir.applyAxisAngle(UP, this._camW * dt);
     }
 
     if (!this.orbiting) {

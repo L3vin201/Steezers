@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-skate-feel"></script>
+  <script src="js/domain.js?v=20261205-kerbside"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,13 +85,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-skate-feel">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-kerbside">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-kerbside">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -205,12 +205,12 @@
       <dialog class="pp" id="pp" aria-labelledby="pp-title">
         <header class="pp__top">
           <button class="pp__link pp__back" type="button" data-pp="close"><span aria-hidden="true">←</span> Back</button>
-          <h2 class="pp__title" id="pp-title">Choose a park</h2>
+          <h2 class="pp__title" id="pp-title">Kerbside</h2>
           <button class="pp__link pp__more" type="button" data-pp="more">Community &amp; my parks</button>
         </header>
         <div class="pp__stage">
           <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/concrete-plaza-overview.webp" width="1440" height="810" loading="lazy" alt="">
+            <img class="pp__panorama" src="assets/maps/kerbside.svg" width="1440" height="810" loading="lazy" alt="">
             <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
         </div>
@@ -463,6 +463,7 @@
           <button class="menu__item qm__close" type="button" data-action="resume" aria-label="Resume run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
         <button class="menu__item qm__action qm__primary" type="button" data-action="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Resume run</span><kbd>Esc</kbd></button>
+        <button class="menu__item qm__action qm__session" type="button" data-action="session"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span>Start session</span><kbd>2:00 · ranked</kbd></button>
         <div class="qm__grid" role="group" aria-label="Run actions">
           <button class="menu__item qm__action" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay</span></button>
           <button class="menu__item qm__action" type="button" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4.5v4h-4"/></svg><span>Restart</span></button>
@@ -888,7 +889,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-skate-feel';
+        main.src = 'js/main.js?v=20261205-kerbside';
         document.body.appendChild(main);
       }
       function tryAt(i) {

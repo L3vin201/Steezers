@@ -39,6 +39,7 @@ export const TUNING = {
   // Skate-Spiel (Beton): Rollen statt Gleiten, Anschieben bringt mehr Tempo
   rollFriction: 0.016,  // Rollwiderstand Räder auf Beton (μ)
   skatePushMax: 7.5,    // darüber wird mit dem gleichen Tritt kaum noch schneller gerollt
+  skatePump: 1.7,       // Pumpen in der Rundung (m/s² mit W): Schwung in Bowl und Mini-Ramp
   skatePush: 7.2,       // maximale Beschleunigung beim Bodenkontakt (m/s²)
   skatePop: 3.05,
   skatePopCharge: 1.25,
@@ -89,6 +90,7 @@ export const TUNING = {
 const UP = new THREE.Vector3(0, 1, 0);
 // Hilfsvektoren für die weiche Boden-Normale (groundAt)
 const _gp = new THREE.Vector3(); const _ga = new THREE.Vector3(); const _gb = new THREE.Vector3(); const _gc = new THREE.Vector3();
+const _gfn = new THREE.Vector3();
 const _na = new THREE.Vector3(); const _nb = new THREE.Vector3(); const _nc = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -2735,7 +2737,7 @@ export class Player {
           outNormal.transformDirection(hit.object.matrixWorld);
           if (outNormal.dot(f.normal) < 0.7) outNormal.copy(f.normal);   // Sicherheitsnetz
         } else outNormal.copy(hit.face.normal);
-        if (outNormal.y < 0.2) outNormal.copy(UP);
+        if (outNormal.y < 0.2 && !hit.object.userData.transition) outNormal.copy(UP);
       }
     }
     return h;
@@ -2831,10 +2833,82 @@ export class Player {
   }
 
   _directions(n) {
-    const fwd = this._fwd.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
-    fwd.addScaledVector(n, -fwd.dot(n)).normalize();
+    const fwd = this._fwdFromHeading(this.heading, n, this._fwd);
     this._right.crossVectors(fwd, n).normalize();
     return fwd;
+  }
+
+  // ------------------------------------------------------------------------
+  // Rundungen (Quarterpipe, Bowl, Mini-Ramp): Richtung auf der Fläche
+  // «abgerollt» – fährt man geradeaus eine Quarterpipe hoch, zeigt das Brett
+  // oben senkrecht nach oben, ohne zu kippen (auch genau senkrecht stetig).
+  // heading bleibt der Winkel in der Ebene, als wäre die Rundung flach gelegt.
+  // ------------------------------------------------------------------------
+
+  /** Basis der Fläche: g = waagrecht von der Wand weg, side = waagrecht entlang, up = bergauf in der Fläche */
+  _surfBasis(n) {
+    const B = this._sb || (this._sb = { g: new THREE.Vector3(), side: new THREE.Vector3(), up: new THREE.Vector3() });
+    const hl = Math.hypot(n.x, n.z);
+    if (hl < 1e-4) return null;
+    B.g.set(n.x / hl, 0, n.z / hl);
+    B.side.set(-B.g.z, 0, B.g.x);                       // UP × g
+    B.up.copy(UP).addScaledVector(n, -n.y).normalize();
+    return B;
+  }
+
+  _fwdFromHeading(heading, n, out) {
+    out.set(-Math.sin(heading), 0, -Math.cos(heading));
+    const B = this._surfBasis(n);
+    if (!B) return out;
+    const a = -out.dot(B.g);        // Anteil in die Wand = bergauf
+    const b = out.dot(B.side);
+    return out.copy(B.up).multiplyScalar(a).addScaledVector(B.side, b).normalize();
+  }
+
+  /** Umkehrung: Richtung in der Fläche → heading */
+  _headingFromDir(dir, n) {
+    const B = this._surfBasis(n);
+    let hx = dir.x, hz = dir.z;
+    if (B) {
+      const a = dir.dot(B.up), b = dir.dot(B.side);
+      hx = -B.g.x * a + B.side.x * b;
+      hz = -B.g.z * a + B.side.z * b;
+    }
+    if (hx * hx + hz * hz < 1e-8) return this.heading;
+    return Math.atan2(-hx, -hz);
+  }
+
+  /** Weiche Normale eines Treffers (Attribut pn wie in groundAt) */
+  _hitNormal(hit, out) {
+    const pn = hit.object.geometry.attributes.pn;
+    if (pn && hit.face) {
+      const f = hit.face;
+      const lp = hit.object.worldToLocal(_gp.copy(hit.point));
+      const g = hit.object.geometry.attributes.position;
+      THREE.Triangle.getInterpolation(lp, _ga.fromBufferAttribute(g, f.a), _gb.fromBufferAttribute(g, f.b), _gc.fromBufferAttribute(g, f.c),
+        _na.fromBufferAttribute(pn, f.a), _nb.fromBufferAttribute(pn, f.b), _nc.fromBufferAttribute(pn, f.c), out);
+      out.transformDirection(hit.object.matrixWorld);
+      if (out.dot(_gfn.copy(f.normal).transformDirection(hit.object.matrixWorld)) < 0.7) out.copy(_gfn);
+    } else if (hit.face) out.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+    else out.copy(UP);
+    return out.normalize();
+  }
+
+  /**
+   * Boden senkrecht zur Fläche suchen (steile Rundungen). Strahl von etwas vor
+   * der Fläche entlang −Normale. null = keine Fläche mehr (Coping / Kante).
+   */
+  _probeSurface(n) {
+    const ray = this._ray;
+    ray.set(this._tmp.copy(this.pos).addScaledVector(n, 0.45), this._tmp2.copy(n).negate());
+    ray.near = 0;
+    ray.far = 0.9;
+    const hits = ray.intersectObjects(this.park.colliders, false, this._hits || (this._hits = []));
+    let hit = null;
+    for (const h of hits) if (h.object.userData.transition) { hit = h; break; }
+    hits.length = 0;
+    ray.far = Infinity;
+    return hit;
   }
 
   _updateGround(dt, c) {
@@ -2991,6 +3065,30 @@ export class Player {
 
     // --- Bodenkontakt
     const support = (this._groundSupport ??= {});
+    // Steile Rundung: Boden senkrecht zur Fläche suchen (bis senkrecht, Fakie zurück)
+    if (this.normal.y < 0.9) {
+      const hit = this._probeSurface(this.normal);
+      if (!hit) {
+        // über das Coping hinaus: abheben. Lip-Hilfe: fast senkrecht → fällt zurück in die Rampe
+        if (this.normal.y < 0.55) {
+          const B = this._surfBasis(this.normal);
+          if (B) {
+            const out = this.vel.x * B.g.x + this.vel.z * B.g.z;
+            this.vel.x += B.g.x * (0.3 - out);
+            this.vel.z += B.g.z * (0.3 - out);
+          }
+        }
+        if (released) this._pop(this.normal);
+        this._takeoff(this.popped && released);
+        this._fromTransition = true;
+        return;
+      }
+      this.pos.copy(hit.point);
+      this._hitNormal(hit, this._n);
+      support.box = null;
+      this._afterGroundContact(dt, speed0, released, support);
+      return;
+    }
     let h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
     if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
@@ -3009,6 +3107,11 @@ export class Player {
       return;
     }
     this.pos.y = h;
+    this._afterGroundContact(dt, speed0, released, support);
+  }
+
+  /** Gemeinsamer Rest nach dem Bodenkontakt (flach und auf Rundungen) */
+  _afterGroundContact(dt, speed0, released, support) {
     // Belastung: was beim Umlenken auf die neue Bodenebene in den Boden
     // gedrückt wird (Mulden, Kicker-Radius = mehr; Kuppen = Entlastung).
     // Der Körper federt damit ein und aus.
@@ -3037,6 +3140,15 @@ export class Player {
       this.pushing = false;
       this.pushPhase = 0;
       return 0;
+    }
+    // Rampe/Bowl: nicht anschieben, sondern pumpen (in der Rundung in die Knie
+    // drücken gibt Schwung, wie beim echten Skaten)
+    this.pumping = false;
+    if (this.normal.y < 0.985 && !this.pushing) {
+      if (!wantsGo) return 0;
+      this.pumping = true;
+      const down = this.vel.y < 0 ? 1 : 0.45;    // runter gepumpt bringt am meisten
+      return (T.skatePump ?? 1.7) * down * dt;
     }
     const canPush = wantsGo && speed < T.skatePushMax;
     if (!this.pushing && !canPush) return 0;
@@ -3165,6 +3277,12 @@ export class Player {
       && Math.abs(this.pos.x - cx - (f.x || 0)) < (f.width || 8) / 2 + 2;
     this._kickF = LINE.features.find((f) => !f.hip && onKicker(f)) || null;
     this.kickerJump = !!this._kickF || LINE.features.some((f) => f.hip && onKicker(f));
+    // Flat-Tricks geben keine Punkte (Wunsch des Besitzers): zählt nur ab Rampe,
+    // Rundung, Kicker oder von etwas Erhöhtem (Ledge, Deck, Box) – oder mit
+    // Höhenunterschied bis zur Landung (Treppe, Gap, auf eine Ledge)
+    this._takeoffY = this.pos.y;
+    this._takeoffObs = this.normal.y < 0.97 || this.kickerJump
+      || this.pos.y > this.park.heightAt(this.pos.x, -this.pos.z) + 0.2;
     // Anschieben am Boden zählt erst nach Loslassen als Frontflip-Eingabe.
     this._pitchLock = (this._prevPitch || 0) > 0.28;
     this.grab = null;
@@ -3511,7 +3629,14 @@ export class Player {
     const T = TUNING;
     this.pos.y = h;
 
-    const travel = Math.atan2(-this.vel.x, -this.vel.z);
+    let travel = Math.atan2(-this.vel.x, -this.vel.z);
+    // Landung auf einer Rundung (Quarterpipe-Air): Richtung entlang der Fläche,
+    // senkrecht reingefallen = bergab. Ohne Drehung landet man so fakie.
+    if (n.y < 0.97) {
+      const t = (this._landT ??= new THREE.Vector3()).copy(this.vel).addScaledVector(n, -this.vel.dot(n));
+      if (t.lengthSq() < 0.04) { const B = this._surfBasis(n); if (B) t.copy(B.up).negate(); }
+      travel = this._headingFromDir(t.normalize(), n);
+    }
     const facing = this.heading + (this.switch ? Math.PI : 0) + this.spin;
     const yawDiff = wrapAngle(facing - travel);
     const visibleYaw = yawDiff + this.visYaw;
@@ -3545,6 +3670,7 @@ export class Player {
       doubles: { ...(this.airDouble || {}) },
       airTime: this.airTime,
       wasSwitch: this.switch,
+      obstacle: !!this._takeoffObs || Math.abs(h - (this._takeoffY ?? h)) > 0.3,
       // für das Punktesystem (tricks.js)
       height: this._airMaxH || 0,
       dist: Math.hypot(this.pos.x - (this._takeoffX ?? this.pos.x), this.pos.z - (this._takeoffZ ?? this.pos.z)),
@@ -4139,7 +4265,11 @@ export class Player {
     const top = feetY + 8;
     this._ray.set(this._tmp.set(x, top, z), DOWN);
     this._ray.far = 8 - ((0.13));            // Stufen bis 22 cm fährt man hoch, alles darüber ist Wand
-    const hits = this._ray.intersectObjects(this.park.colliders, false);
+    // Rundungen (Quarterpipe-Fläche) sind keine Wand: man fährt sie hoch
+    // ausser man kommt von der Seite und die Fläche steht schon über Kniehöhe
+    const onTrans = this.state === 'ground' && this.normal.y < 0.97;
+    const hits = this._ray.intersectObjects(this.park.colliders, false)
+      .filter((h) => !h.object.userData.transition || (!onTrans && this.state === 'ground' && h.point.y > feetY + 0.6));
     if (!hits.length) return false;
     // in der Luft knapp unter der Oberkante einer Box/Tube: keine Wand – man rastet ein
     if (this.state === 'air') {
@@ -4552,6 +4682,7 @@ export class Player {
       // Landung nicht übertreiben (Wunsch des Besitzers): Knie höchstens halb tief (ausser Pop laden)
 
       target.lean += load * 0.08;
+      if (this.pumping) target.crouch += 0.1;   // Pumpen: tiefer in die Knie
       // Bremsen: Oberkörper geht nach vorne, Beschleunigen: leicht zurück
       target.lean += THREE.MathUtils.clamp(-(this._aLong || 0) * 0.035, -0.12, 0.2);
       // Schultern hängen der Drehung der Board nach (Ober-/Unterkörper getrennt),
