@@ -15,16 +15,16 @@ hier steht, was für alle Sitzungen gilt.
 
 - Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
   Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
-- Erster Spot: **Plaza** (`js/maps/plaza.js`, Plan des Besitzers Dez 2026: einfacher, cooler Street-Spot, alles
-  befahrbar und grindbar; Backyard wurde gelöscht – zu schwierig). Drei Ebenen als Collider (gerade Kanten):
-  **Terrasse** 1.6 m (Start d −14, lange Granit-Ledge) → 5 Stufen + Handrail (Mitte), Drop (links), Bank (rechts) →
-  **Platz** 0.6 m (Bank-Ledge, Flat Rail, hohe schräge Ledge, Manual-Pad, Brunnen-Rand als Ring-Grind) → 3 Stufen +
-  Kink-Rail, Drop 0.6 m, Bank links (wieder hoch) → **Strasse** 0 m (Curbs, Quarterpipe vor der Garage).
-  Treppen = sichtbare Stufen + unsichtbare Rampe über die Stufenkanten. Grind-Linien eigene Ketten in
-  `userData.rails` (`lineChain`, `ringChains`), `features` ist leer. Unsichtbare Wände rundherum. Boden/Platten/
-  Fassaden: `plazaGround`, `plazaPavingMaterial`, `facadeMaterial` in materials.js. Bild der Parkkarte
-  `assets/maps/plaza.webp`. Stimmung `skate`. Rundungen-Helfer in `js/maps/transition.js` (quarterpipe, miniRamp,
-  bowl, organicBowl) bleiben für weitere Spots.
+- Erster Spot: **Hill Street** (`js/maps/hillstreet.js`, Wunsch des Besitzers Dez 2026: eine lange Line durch die Stadt,
+  immer leicht bergab, ~1 Min von oben bis unten; Plaza wurde gelöscht – zu breit, zu kurz). Gefälle als Profil
+  (`PROFILE` → `terrain.slope`), Treppen in der Strasse (`STAIRS`, Stufen sichtbar, Rampe unsichtbar, Bank daneben).
+  Abschnitte: Start-Platz (Long Curb, Flat Bar, Manual Pad) → Seven Stair (Handrail, Hubba) → Market Street (Rainbow,
+  Bänke, Market Rail, Ledge-Wand) → Big Twelve (Big Rail, Handrail, Hubba) → Canal Walk (76 m Canal Ledge, Snake Rail,
+  Dock) → Double Set (Double Kink) → Fountain Square (Brunnen-Ring, Blöcke, Plinth, Kerbside Rail) → Last Set (16
+  Stufen, Gnarly Rail) → Strasse mit Curbs + Quarterpipe. **Handrails max. ~0.6 m** (Ollie reicht sonst nicht, man
+  bleibt daran hängen). Unten: `loopAt` – stehen bleiben oder Restart = zurück nach oben (`game.backToTop`).
+  Gelände: `terrain.rowStep` (feinere Zeilen für Treppen), `head`/`tail` (Länge vor/nach). Stimmung `street`
+  (lines.js + post.js). Boden `hillGround`, Fassaden `townFacadeMaterial` in materials.js. Bild `assets/maps/hillstreet.webp`.
 - Rundungen (`js/maps/transition.js`): Fläche ist Collider mit `userData.transition` + Normalen `pn` aus dem Kreis;
   der Fahrer folgt ihr bis senkrecht (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf
   Rundungen = **pumpen**. Drop-in über das Coping rollt in die Wand (`_rollIn`), Air von der Wand fliegt zurück
@@ -38,7 +38,7 @@ hier steht, was für alle Sitzungen gilt.
 - **Free Skate** beim Reinfahren (Punkte werden gezeigt, zählen nicht). Pausenmenü **Start session**
   = 2 Min (`game.startSession`), danach Ergebnis + Rangliste. **Flat-Tricks geben keine Punkte**
   (nur ab Rampe/Rundung/Erhöhtem oder mit Höhenunterschied, `_takeoffObs` in player.js).
-- Multiplayer-Worker kennt `plaza` (`multiplayer/worker.mjs`) – Worker neu deployen.
+- Multiplayer-Worker kennt `hillstreet` (`multiplayer/worker.mjs`) – Worker neu deployen.
 - Eigene und Community-Parks: Park Builder (`js/parkbuilder.js`), Bausteine `js/maps/parts.js`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
@@ -279,7 +279,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Plaza-Quarterpipe, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Plaza: 5 Stufen hinunter).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail.
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.

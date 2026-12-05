@@ -271,3 +271,78 @@ export function facadeMaterial() {
     diffuseColor.rgb *= 1.0 - 0.25 * wall * (1.0 - step(0.06, f.y)) * step(1.5, P.y);
   `);
 }
+
+/**
+ * Hill Street (lange Line bergab): Gehweg-Platten je Abschnitt (gross oben, Pflaster am Markt,
+ * Granit am Kanal, grosse Platten unten), Asphalt der Querstrasse, Treppen-Löcher (discard:
+ * dort liegen die sichtbaren Stufen, der Boden ist nur die Rampe über die Stufenkanten).
+ * extra liefert hsHole(vec2 xd) > 0.5 = Loch, hsRoad(vec2 xd) < 0 = Asphalt, hsLane = Markierung.
+ */
+export function hillGround(bump, extra) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, bumpMap: bump, bumpScale: 0.06 });
+  return worldShader(mat, 'hill-ground', `
+    vec3 P = vKbW;
+    vec2 xd = vec2(P.x, -P.z);
+    if (hsHole(xd) > 0.5) discard;
+    float fw = max(fwidth(P.x), fwidth(P.z));
+    // Plattengrösse je Abschnitt
+    float sz = xd.y < 64.0 ? 0.9 : xd.y < 141.0 ? 0.32 : xd.y < 245.0 ? 0.6 : 1.2;
+    vec2 q = xd / vec2(sz, sz * (xd.y < 141.0 && xd.y > 64.0 ? 1.0 : 0.66));
+    q.x += 0.5 * step(0.5, fract(q.y * 0.5));         // versetzte Reihen
+    vec2 cell = floor(q);
+    vec3 tone = xd.y < 64.0 ? vec3(0.60, 0.585, 0.55) : xd.y < 141.0 ? vec3(0.47, 0.44, 0.41) : xd.y < 245.0 ? vec3(0.56, 0.56, 0.55) : vec3(0.63, 0.61, 0.57);
+    vec3 walk = tone * (0.9 + 0.12 * kbHash(cell)) * (0.93 + 0.1 * kbFbm(xd * 0.45));
+    vec2 g = abs(fract(q) - 0.5);
+    float joint = smoothstep(0.5 - (fw / sz) - 0.035, 0.5 - 0.01, max(g.x, g.y));
+    walk *= 1.0 - 0.28 * joint;
+    // Gummispuren und Flecken (befahrene Stadt)
+    walk *= 1.0 - 0.12 * smoothstep(0.62, 0.9, kbFbm(xd * vec2(0.7, 0.08) + 7.0));
+    vec3 asph = vec3(0.2, 0.205, 0.215) * (0.86 + 0.2 * kbFbm(xd * 0.8)) * (0.95 + 0.08 * kbNoise(xd * 30.0));
+    float road = hsRoad(xd);
+    asph = mix(asph, vec3(0.88, 0.86, 0.78), hsLane(xd, fw));
+    diffuseColor.rgb = mix(walk, asph, 1.0 - smoothstep(-0.03, 0.03, road));
+  `, extra);
+}
+
+/** Fassaden mit Stockwerken ab der eigenen Grundhöhe (Attribut base): Fenster, Gesims, Ladenzone */
+export function townFacadeMaterial() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
+  mat.customProgramCacheKey = () => 'hill-facade';
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float base;\nvarying vec3 vKbW;\nvarying vec3 vKbN;\nvarying float vBase;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKbW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKbN = normalize(mat3(modelMatrix) * objectNormal);\nvBase = base;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vKbW;\nvarying vec3 vKbN;\nvarying float vBase;\n${GLSL_NOISE}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 P = vKbW;
+        vec3 N = normalize(vKbN);
+        float wall = 1.0 - smoothstep(0.3, 0.6, abs(N.y));
+        float u = abs(N.x) > abs(N.z) ? P.z : P.x;
+        float y = P.y - vBase;
+        vec3 c = diffuseColor.rgb * (0.94 + 0.08 * kbFbm(vec2(u, P.y) * 1.3));
+        // Stockwerke ab 4 m (unten Laden), 3.3 m hoch
+        vec2 q = vec2(u / 3.0, (y - 4.2) / 3.3);
+        vec2 f = fract(q);
+        float upper = step(4.2, y);
+        float win = upper * step(0.24, f.x) * step(f.x, 0.76) * step(0.2, f.y) * step(f.y, 0.8);
+        float lit = kbHash(floor(q) + floor(P.xz * 0.02));
+        vec3 glass = mix(vec3(0.13, 0.16, 0.2), vec3(0.45, 0.52, 0.6), smoothstep(0.45, 1.0, 1.0 - f.y)) * (0.75 + 0.45 * lit);
+        // Fensterbank + Sturz
+        float sill = upper * step(0.2, f.x) * step(f.x, 0.8) * (step(0.15, f.y) * step(f.y, 0.2) + step(0.8, f.y) * step(f.y, 0.84));
+        c = mix(c, c * 1.18, sill * wall);
+        c = mix(c, glass, win * wall);
+        // Gesims zwischen Laden und Wohnungen
+        c *= 1.0 - 0.3 * wall * step(3.7, y) * step(y, 4.05);
+        // Laden: grosse Schaufenster
+        vec2 s = vec2(u / 4.6, y);
+        float sf = fract(s.x);
+        float shop = (1.0 - upper) * step(0.12, sf) * step(sf, 0.88) * step(0.35, y) * step(y, 3.3);
+        vec3 shopGlass = mix(vec3(0.08, 0.09, 0.1), vec3(0.62, 0.52, 0.38), 0.25 + 0.35 * kbHash(floor(s) + 3.0));
+        c = mix(c, shopGlass, shop * wall);
+        diffuseColor.rgb = c;
+      }`);
+  };
+  return mat;
+}

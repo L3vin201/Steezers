@@ -25,85 +25,89 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // Eine Szene: Start (d, Tempo, Spur), dann Abschnitte mit Dauer und Eingabe.
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
-  // Skate-Spiel: Plaza (Kerbside), auf dem Platz rechts – anschieben und rollen
+  // Skate-Spiel: Hill Street (Kerbside), Start-Platz rechts – anschieben und rollen
   skatepush: {
-    start: { d: 7, speed: 1, lane: 20, switch: process.env.SWITCH === '1' },
+    start: { d: -12, speed: 1, lane: 3.5, switch: process.env.SWITCH === '1' },
     seq: [[6, C({ pitch: 1 })], [6, C()]],
     shots: [[0.32, 'side'], [0.32, 'f34'], [2.5, 'chase'], [2.5, 'front'], [7, 'chase'], [11, 'f34']],
   },
   // Skate: Flip-Trick nach dem Ollie (FLIP=mute|japan|safety|tail|cross)
   skateflip: {
-    start: { d: 8, speed: 7, lane: 20 },
+    start: { d: -12, speed: 7, lane: 3.5 },
     seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: process.env.FLIP || 'mute' })], [1.4, C()]],
     shots: [[0.6, 'side'], [0.68, 'side'], [0.76, 'side'], [0.84, 'side'], [0.68, 'f34'], [0.76, 'f34']],
   },
-  // Skate: Ollie auf die Flat Rail (Plaza: d 11, x −5)
+  // Skate: Ollie auf die Flat Bar (Hill Street: d 21, x −2.5)
   skaterail: {
-    start: { d: 7.2, speed: 5.5, lane: -5 },
-    seq: [[0.5, C({ jump: true })], [5, C()]],
-    shots: [[1.6, 'side'], [1.6, 'f34'], [2.4, 'chase']],
+    start: { d: +(process.env.D || 17.2), speed: +(process.env.SPEED || 5.5), lane: +(process.env.LANE || -2.5) },
+    seq: [[+(process.env.JT || 0.5), C({ jump: true })], [+(process.env.T || 5), C()]],
+    shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[1.6, 'side'], [1.6, 'f34'], [2.4, 'chase']],
   },
-  // Skate: auf die Bank-Ledge (Plaza: d 9, x −14, Kante x −13.72) ollien und grinden
+  // Skate: auf die Long Curb (Hill Street: d 13, Kante x −6.72) ollien und grinden
   skateledge: {
-    start: { d: 5.57, speed: 5.5, lane: -13.72 },
+    start: { d: 9.57, speed: 5.5, lane: -6.72 },
     seq: [[0.5, C({ jump: true })], [4.5, C()]],
     shots: [[1.5, 'side'], [1.5, 'f34'], [1.8, 'chase']],
   },
   // Skate: ohne Ollie in die Ledge fahren (darf nicht hochfliegen)
   skateledgehit: {
-    start: { d: 4, speed: 6, lane: -14 },
+    start: { d: 10, speed: 6, lane: -6.9 },
     seq: [[2.5, C()]],
     shots: [[1.4, 'side']],
   },
   // Skate: nur rollen (Fahrhaltung ohne Push), aus allen Richtungen
   skatecruise: {
-    start: { d: 8, speed: 6, lane: 20, switch: process.env.SWITCH === '1' },
+    start: { d: -12, speed: 6, lane: 3.5, switch: process.env.SWITCH === '1' },
     seq: [[0.8, C()], [0.8, C({ steer: process.env.STEER ? +process.env.STEER : 0 })], [0.6, C()]],
     shots: [[0.7, 'front'], [0.7, 'side'], [0.7, 'back'], [0.7, 'f34'], [1.5, 'chase'], [1.5, 'front']],
   },
   // Skate: Sturz (Ragdoll) bei Tempo, direkt ausgelöst; danach aufstehen
   skatebail: {
-    start: { d: 8, speed: 7, lane: 20, crash: true },
+    start: { d: -12, speed: 7, lane: 3.5, crash: true },
     seq: [[3.4, C()]],
     shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[0.15, 'side'], [0.35, 'side'], [0.6, 'side'], [1.0, 'f34'], [1.6, 'chase'], [2.4, 'f34'], [3.3, 'chase']],
   },
   // Skate: aus 1.6 m quer gedreht aufkommen (Sturz seitlich)
   skatebailair: {
-    start: { d: 8, speed: 7, lane: 20, drop: { h: 1.6, spin: 1.6 } },
+    start: { d: -12, speed: 7, lane: 3.5, drop: { h: 1.6, spin: 1.6 } },
     seq: [[3.2, C()]],
     shots: [[0.45, 'side'], [0.7, 'side'], [1.0, 'f34'], [1.6, 'f34'], [2.6, 'chase']],
   },
   // Skate: Backflip-Tempo (aus H m Höhe, PITCH halten) – wie weit dreht man in der Luft
   skatebackflip: {
-    start: { d: 8, speed: 6, lane: 20, drop: { h: +(process.env.H || 4), spin: 0 } },
+    start: { d: -12, speed: 6, lane: 3.5, drop: { h: +(process.env.H || 4), spin: 0 } },
     seq: [[+(process.env.HOLD || 0.6), C({ pitch: +(process.env.PITCH || -1) })], [2.5, C()]],
     shots: [[0.3, 'side'], [0.6, 'side'], [0.9, 'side']],
   },
+  // Hill Street: ganze Line ohne Eingabe hinunterrollen (LANE, T) – Tempo, Stürze, Hängenbleiben
+  skatehill: {
+    start: { d: -6, speed: 3, lane: +(process.env.LANE || 3.5) },
+    seq: [[+(process.env.T || 75), C()]],
+    shots: [[10, 'chase'], [25, 'chase'], [40, 'chase'], [55, 'chase'], [70, 'chase']],
+  },
   // Skate: Line aus zwei Flips (HUD: Verlauf, Line-Ring, Bonus nach Ablauf)
   skateline: {
-    start: { d: 8, speed: 7, lane: 20 },
+    start: { d: -12, speed: 7, lane: 3.5 },
     seq: [[0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'mute' })], [1.2, C()],
       [0.45, C({ jump: true })], [0.05, C()], [0.12, C({ grab: 'japan' })], [1.2, C()], [3.6, C()]],
     shots: [[1.5, 'chase'], [3.0, 'chase'], [4.0, 'chase'], [6.9, 'chase']],
   },
-  // Plaza: an die Quarterpipe vor der Garage und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante,
+  // Hill Street: an die Quarterpipe unten und fakie zurück (SPEED, JUMP=1 = Ollie an der Kante,
   // OUT=1 = mit W: Ollie raus aufs Deck)
   skateqp: {
-    line: 'plaza',
-    start: { d: 50, speed: +(process.env.SPEED || 5.5), lane: 0 },
+    start: { d: 382, speed: +(process.env.SPEED || 5.5), lane: 0 },
     seq: process.env.JUMP ? [[+(process.env.JUMP), C()], [0.3, C({ jump: true, pitch: process.env.OUT ? 1 : 0 })], [4, C()]] : [[4.5, C()]],
     shots: [[0.9, 'side'], [1.3, 'side'], [1.7, 'side'], [2.1, 'side'], [3.2, 'chase']],
   },
-  // Plaza: von der Terrasse die 5 Stufen hinunter rollen und weiter über den Platz (LANE, SPEED, T)
+  // Hill Street: die Seven Stair hinunter rollen (D, LANE, SPEED, T)
   skatestairs: {
-    line: 'plaza',
-    start: { d: -8, speed: +(process.env.SPEED || 6), lane: +(process.env.LANE || 3) },
+    start: { d: +(process.env.D || 52), speed: +(process.env.SPEED || 6), lane: +(process.env.LANE || -4) },
     seq: [[+(process.env.T || 4), C()]],
     shots: [[1.2, 'side'], [1.5, 'side'], [1.8, 'chase'], [3, 'chase']],
   },
   // Skate: Ollie auf flachem Beton
   skateollie: {
-    start: { d: 8, speed: 7, lane: 20 },
+    start: { d: -12, speed: 7, lane: 3.5 },
     seq: [[0.4, C({ jump: true })], [1.6, C()]],
     shots: [[0.55, 'side'], [0.7, 'side'], [0.7, 'f34']],
   },

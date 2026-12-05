@@ -75,10 +75,20 @@ export class Game {
   restart() {
     // Wunsch des Besitzers: eine laufende Session lässt sich nicht neu starten –
     // sie dauert max. 2 Min und ist dann vorbei. Danach (Ergebnis) = neue Session.
+    // Line bergab (Hill Street): R in der Session = zurück nach oben, Punkte bleiben
+    if (this.sessionLive && LINE.loopAt != null) { this.backToTop(); this.paused = false; return; }
     if (this.sessionLive) { this.hud.notify('Session', 'No restart – ride it out', ''); return; }
     if (this.session) this.startSession(this.session.total);
     else this._newRun();
     this.paused = false;
+  }
+
+  /** Line bergab: wieder oben starten (Session, Punkte und Line laufen weiter) */
+  backToTop() {
+    this._loopT = 0;
+    this.player.reset(LINE.start);
+    this.chase.snap();
+    this.hud.notify(LINE.name || 'Line', 'Back to the top', '');
   }
 
   /** Werte für die Run-Karte im Pausenmenü */
@@ -266,6 +276,12 @@ export class Game {
       else if (f.type === 'fail') audio.play('fail');
     }
     this.tricks.feed.length = 0;
+
+    // Line bergab: unten (hinter loopAt) kurz stehen = zurück nach oben
+    if (LINE.loopAt != null && player.state === 'ground' && player.d > LINE.loopAt && !this._reported) {
+      this._loopT = player.speed < 1.2 ? (this._loopT || 0) + dt : 0;
+      if (this._loopT > 1.2) this.backToTop();
+    } else this._loopT = 0;
 
     // Nach dem Ziel: Zielbereich. In die Talstation fahren oder E = Lift
     if (player.finished && this.phase === 'run') {
