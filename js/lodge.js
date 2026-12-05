@@ -1,5 +1,8 @@
 // ==========================================================================
-// lodge.js – Lodge (Neudesign des Besitzers): überall dasselbe Gerät
+// lodge.js – Pocket (früher «Lodge», Name + Rahmen-Bilder des Besitzers): überall dasselbe Gerät
+//
+// Zugeklappt: Leiste im Sticker-Rahmen. Offen: Skater-Handy mit Kabel, Inhalt im Bildschirm,
+// Apps unten als Leiste, Home-Knopf des Handys klappt zu.
 //
 // Unten die Player-Leiste (music-ui.js): Song, Fortschritt, Play/Weiter.
 // Home unten links, beim Fahren und in der Pause unten rechts.
@@ -48,6 +51,9 @@ class Lodge {
       this.toggle();
     };
     this.btn.addEventListener('click', toggle);
+    const home = document.getElementById('lx-home');
+    if (home) home.addEventListener('click', (e) => { e.stopPropagation(); this.close(); this.btn.focus({ preventScroll: true }); });
+    this._clock = document.getElementById('lx-clock');
     this.btn.addEventListener('keydown', (e) => { if ((e.code === 'Enter' || e.code === 'Space') && e.target === this.btn) { e.preventDefault(); this.toggle(); } });
     this.tabsEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lx-tab]');
@@ -120,6 +126,7 @@ class Lodge {
     void this.el.offsetWidth;
     this.el.classList.add('is-in');
     this.btn.setAttribute('aria-expanded', 'true');
+    if (this._clock) { const d = new Date(); this._clock.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
     this.refresh();
     window.dispatchEvent(new CustomEvent('steezers:lodge'));
   }

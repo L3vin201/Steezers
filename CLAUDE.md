@@ -139,12 +139,15 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Friends · Settings · Controls, «This run», Wochen-Challenge, unten Ton/Vollbild/Back to Home. Change park und
   Friends öffnen rechts daneben eine weisse Fläche (Karte / Freundesliste), sonst bleibt das Spielbild sichtbar.
   Filmkorn ist dort aus. Ergebnis: Fahrer vor der Wand.
-- **Lodge** (Neudesign des Besitzers, `js/lodge.js`, `js/music-ui.js`, `css/lodge.css`, Crew-Inhalt aus
-  `js/crew-ui.js`): **überall dasselbe Gerät** – unten die Player-Leiste (Cover mit Equalizer, Titel, Künstler,
-  Fortschritt, Play/Weiter; Home unten links über «Privacy · How to play», Fahren/Pause unten rechts, Handy
-  beim Fahren oben rechts). Klick auf die Leiste öffnet darüber das Panel: **allein** = grosser Musik-Player
-  (Cover, Spulen, Zurück/Play/Weiter, Lautstärke – keine Songliste); Panel hat eine feste Höhe, gleich für alle Reiter; **Crew** = Reiter Music · Chat · Crew (Chat zeigt
-  auch die Activity-Meldungen); **Multiplayer** (öffentlicher Park) = Music · Chat · Players. Öffentlicher Chat
+- **Pocket** (früher «Lodge», Name + Rahmen-Bilder des Besitzers, Dez 2026; `js/lodge.js`, `js/music-ui.js`,
+  `css/lodge.css` Block POCKET, Crew-Inhalt aus `js/crew-ui.js`): **überall dasselbe Gerät**. Zugeklappt = Leiste im
+  Sticker-Rahmen `assets/ui/pocket-bar.webp` (Cover mit Equalizer, Titel, Play/Weiter; Home unten links über
+  «Privacy · How to play», Fahren/Pause unten rechts, Handy beim Fahren oben rechts). Klick = Skater-Handy
+  `assets/ui/pocket-phone.webp` (Kabel hängt unten aus dem Bild), Inhalt liegt im Bildschirm unter dem Rahmen
+  (Rahmen = `::after`, Bildschirm-Masse als Prozent im CSS-Kommentar). Statusleiste (Uhr, «Pocket», Akku), unten
+  App-Leiste: **allein** nur Musik-Player; **Crew** = Music · Chat · Crew (Chat zeigt auch die Activity-Meldungen);
+  **Multiplayer** (öffentlicher Park) = Music · Chat · Players. Home-Knopf des Handys, Esc oder Klick daneben =
+  zuklappen. Neue Rahmen-Bilder: grüne Bildschirmfläche per Flood-Fill transparent machen. Öffentlicher Chat
   läuft über den Multiplayer-Server (`worker.mjs`: `chat` für Park-Fahrer, 1/s) – Worker muss neu deployt werden.
   Ungelesene Nachrichten als rote Zahl an der Leiste. T beim Fahren öffnet den Chat. Popups schliessen sich
   gegenseitig (Event `steezers:popup`).
