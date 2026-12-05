@@ -138,10 +138,12 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Fläche mit allen Farben (× / Esc = zurück), die Karte mit dem offenen Teil wird schwarz. Shop: grosses Set mit Fahrer, Today, alle Teile.
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
-  **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): weisse Seitenleiste
-  links (schwarze Schrift): Paused + Park, Resume (schwarz), Start session, Liste Restart · Replay · Change park ·
-  Friends · Settings · Controls, «This run», Wochen-Challenge, unten Ton/Vollbild/Back to Home. Change park und
-  Friends öffnen rechts daneben eine weisse Fläche (Karte / Freundesliste), sonst bleibt das Spielbild sichtbar.
+  **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): **dunkle** Seitenleiste links
+  (Anthrazit #1d2427 wie die Moduskarte der Home, Farben als `--p-…` Variablen): Paused + Park, Resume (weiss),
+  dann Sektionen mit kleinem Titel und Kasten: **Ride** (Start session, Restart, Replay) · **Park & crew** (Change
+  park, Friends) · **Options** (Settings, Controls) · **This run** (Punkte, Zahlen, Best trick) + Wochen-Challenge,
+  unten Ton/Vollbild/Back to Home. Change park und Friends öffnen rechts daneben eine dunkle Fläche (Karte /
+  Freundesliste), sonst bleibt das Spielbild sichtbar.
   Filmkorn ist dort aus. Ergebnis: Fahrer vor der Wand.
 - **Pocket** (früher «Lodge», Name + Rahmen-Bilder des Besitzers, Dez 2026; `js/lodge.js`, `js/music-ui.js`,
   `css/lodge.css` Block POCKET, Crew-Inhalt aus `js/crew-ui.js`): **überall dasselbe Gerät**. Zugeklappt = Leiste im
