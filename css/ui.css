@@ -1880,3 +1880,40 @@
 #ui [data-screen="locker"] .panel--locker, #ui [data-screen="locker"] .lk.lkx { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border: 0 !important; }
 #ui [data-screen="locker"] .lkx .lk-opt__img { overflow: hidden; display: grid !important; place-items: center; }
 #ui [data-screen="locker"] .lkx .lk-opt__img > img, #ui [data-screen="locker"] .lkx .lk-opt__img > canvas { max-width: 100%; max-height: 100%; height: 100% !important; width: auto !important; object-fit: contain; }
+
+/* Parkauswahl-Karte im Stil der Home-Moduskarte (Wunsch des Besitzers, Dez 2026):
+   Anthrazit, kleiner Titel «Kerbside · Park», Name in Marker, weisser Drop in in Marker. */
+#ui .pp__info {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: #1d2427;
+  padding: clamp(14px, calc(22 * var(--u)), 30px);
+}
+#ui .pp__details::before {
+  content: 'Kerbside · Park';
+  display: block;
+  margin-bottom: calc(8 * var(--u));
+  color: rgba(247, 248, 250, .55);
+  font: 700 clamp(9px, calc(11 * var(--u)), 13px)/1 'Inter', sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+#ui .pp__name { color: #f7f8fa; }
+#ui .pp__style { color: rgba(247, 248, 250, .6); }
+#ui .pp__sel {
+  min-height: clamp(46px, calc(64 * var(--u)), 76px);
+  padding: 0 clamp(14px, calc(18 * var(--u)), 24px);
+  background: #f7f8fa;
+  color: #111417;
+  font: 400 clamp(20px, calc(30 * var(--u)), 38px)/1 var(--m-head);
+  letter-spacing: .01em;
+}
+#ui .pp__sel:hover { background: #ffffff; }
+#ui .pp__sel span { font: 700 clamp(16px, calc(22 * var(--u)), 26px)/1 'Inter', sans-serif; }
+@media (max-height: 480px) and (min-aspect-ratio: 7/5) {
+  #ui .pp__info { padding: 10px 12px; width: min(220px, 30vw); }
+  #ui .pp__details::before { margin-bottom: 4px; font-size: 9px; }
+  #ui .pp__name { font-size: 22px; }
+  #ui .pp__style { font-size: 11px; margin-top: 3px; }
+  #ui .pp__sel { min-height: 40px; margin-top: 8px; font-size: 19px; }
+}
