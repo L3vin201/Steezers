@@ -581,8 +581,16 @@ export class Menu {
         if (this.opts.onSession) this.opts.onSession();
         break;
       case 'restart':
-      case 'again':
         this.resume(true);
+        break;
+      case 'again':
+        // Ergebnis: neue Session (2 Min)
+        this.resume();
+        if (this.opts.onSession) this.opts.onSession();
+        break;
+      case 'free-skate':
+        this.resume();
+        if (this.opts.onFreeSkate) this.opts.onFreeSkate();
         break;
       case 'main':
         this.exitGame();
@@ -1089,12 +1097,44 @@ export class Menu {
         return `<li class="${cls}"><span>${t.name}${tag}</span><b>${pts}</b></li>`;
       }).join('')
       : '<li><span>No tricks this run</span><b>0</b></li>';
+    q('rx-mult').textContent = `×${(r.maxMult || 1).toFixed(1).replace(/\.0$/, '')}`;
+    q('rx-xp').textContent = `+${fmtXp(runXp({ score: r.score / SCORE_SCALE, finished: true, newBest: r.newBest }).total)}`;
+    q('res-mode').textContent = r.session ? `${Math.floor(r.session / 60)}:${String(r.session % 60).padStart(2, '0')} session` : 'Free skate';
     this._xpRender(r);
     this._partyLabels();
     this.stack = ['results'];
     this._show('results');
-    this._rsWall((this.root.querySelector('.rs__park') || {}).textContent || 'Steezers');
+    this._rsSticker(r);
     this._rsCount(q('res-score'), r.score, q('res-badge'), r.newBest);
+  }
+
+  /**
+   * Rang-Sticker (Entwurf B): Platz der Woche auf diesem Park. Wartet auf das
+   * Eintragen des Runs (auth._weeklyP), dann Wochen-Rangliste laden.
+   * Gast: nur «New best», wenn es einer ist.
+   */
+  async _rsSticker(r) {
+    const q = (id) => this.root.querySelector(`#${id}`);
+    const box = q('rx-stick');
+    const tok = this._rsTok = (this._rsTok || 0) + 1;
+    const show = (t, n, sub) => {
+      q('rx-stick-t').textContent = t; q('rx-stick-n').textContent = n; q('rx-stick-s').textContent = sub;
+      box.hidden = false; box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    };
+    box.hidden = true;
+    const park = this.rideLineId || this.lineId;
+    if (!auth.signedIn || !r.session) {
+      if (r.newBest) setTimeout(() => { if (tok === this._rsTok) show('Personal', 'Best', 'New record'); }, 1500);
+      return;
+    }
+    try {
+      if (auth._weeklyP) await auth._weeklyP;
+      const res = await auth.weeklyLeaderboard(park, 100);
+      if (tok !== this._rsTok || this.current !== 'results') return;
+      const i = res.ok ? res.rows.findIndex((x) => x.id === auth.user.id) : -1;
+      if (i >= 0) show('This week', `#${i + 1}`, r.newBest ? 'New best' : `of ${res.rows.length}${res.rows.length >= 100 ? '+' : ''} riders`);
+      else if (r.newBest) show('Personal', 'Best', 'New record');
+    } catch { /* offline: kein Sticker */ }
   }
 
   /** Sponsorenwand hinter dem Fahrer (wie bei einem Contest) */
@@ -1255,7 +1295,7 @@ export class Menu {
   _partyLabels() {
     for (const b of this.root.querySelectorAll('[data-screen="pause"] [data-action="main"] .row__label, [data-screen="results"] [data-action="main"] .row__label')) {
       b.textContent = party.session && this.partyRide ? 'Party lobby'
-        : this.returnTo === 'builder' ? 'Back to Builder' : b.closest('#pause-menu') ? 'Back to Home' : 'Main Menu';
+        : this.returnTo === 'builder' ? 'Back to Builder' : b.closest('#pause-menu') ? 'Back to Home' : 'Home';
     }
   }
 

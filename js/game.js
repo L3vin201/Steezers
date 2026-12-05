@@ -112,6 +112,7 @@ export class Game {
       bestTrickName: t.bestTrick ? t.bestTrick.name : null,
       bestTrickPoints: t.bestTrick ? t.bestTrick.points : 0,
       time: this.runTime,
+      session: this.session ? this.session.total : 0,
       // Aufschlüsselung der Punkte
       air: sum(t.tricks.filter((x) => x.airTime != null && x.slideTime == null)),
       rails: sum(t.tricks.filter((x) => x.slideTime != null)),
@@ -174,6 +175,13 @@ export class Game {
     this.session = { left: sec, total: sec };
     this.paused = false;
     this.hud.notify('Session', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · go`, '');
+  }
+
+  /** Ergebnis → Free skate: ohne Zeit weiterfahren */
+  freeSkate() {
+    this.session = null;
+    this._newRun();
+    this.paused = false;
   }
 
   _endSession() {
