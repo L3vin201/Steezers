@@ -108,7 +108,7 @@ function chunkedInstances(geo, mat, items, cell = 120) {
 // --------------------------------------------------------------------------
 function buildPark(ctx, pl) {
   const group = new THREE.Group();
-  const colliders = [];
+  const colliders = [], rails = [];
   const concrete = skateConcreteMaterial();
   const deck = kerbsideGround(null, PARK, SEA);
   const coping = new THREE.MeshStandardMaterial({ color: 0xd2cec5, roughness: 0.65, metalness: 0.05 });
@@ -117,6 +117,7 @@ function buildPark(ctx, pl) {
       mats: { face: concrete, deck, coping } });
     group.add(o.group);
     colliders.push(...o.colliders);
+    rails.push(...copingRails(b));
   }
 
   // Parkrand mit Richtung nach innen (für Tröge und Lampen)
@@ -190,7 +191,33 @@ function buildPark(ctx, pl) {
   }
   group.add(merged(ctx, poles, new THREE.MeshStandardMaterial({ color: 0x5d646a, roughness: 0.5, metalness: 0.6 })));
   group.add(merged(ctx, heads, new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.5, emissive: 0xfff1d0, emissiveIntensity: 0.15 })));
-  return { group, colliders };
+  return { group, colliders, rails };
+}
+
+/**
+ * Coping als Grind-Kante (Wunsch des Besitzers): geschlossene Kette aus ~1-m-Stücken,
+ * je eine pro Richtung. `coping` = Einrasten auch schräg von der Wand, `inward` = ins Becken.
+ */
+function copingRails(b) {
+  const feature = { id: 'coping-' + b.id, type: 'rail', label: 'Coping' };
+  const pts = [];
+  for (let i = 0; i < b.outline.length; i += 4) {
+    const p = b.outline[i];
+    pts.push({ v: new THREE.Vector3(p.x + p.ox * 0.01, 0.062, p.z + p.oz * 0.01), ox: p.ox, oz: p.oz });
+  }
+  const chain = (list, part) => {
+    const out = list.map((p, i) => {
+      const q = list[(i + 1) % list.length];
+      const dir = new THREE.Vector3().subVectors(q.v, p.v);
+      const len = dir.length();
+      dir.normalize();
+      return { a: p.v.clone(), b: q.v.clone(), dir, len, kind: 'rail', feature, catchRadius: 0.5, coping: true,
+        inward: new THREE.Vector3(-p.ox, 0, -p.oz), part, s0: 0, total: 1e9 };
+    });
+    out.forEach((r, i) => { r.next = out[(i + 1) % out.length]; });
+    return out;
+  };
+  return [...chain(pts, 0), ...chain([...pts].reverse(), 1)];
 }
 
 // --------------------------------------------------------------------------
@@ -457,6 +484,7 @@ function buildDecor(ctx) {
   const park = buildPark(ctx, pl);
   group.add(park.group);
   colliders.push(...park.colliders);
+  group.userData.rails = park.rails;
 
   // --- Häuser: zuerst die Nachbarn rund um den Hof, dann das Quartier
   const hb = houseBuilder(ctx);

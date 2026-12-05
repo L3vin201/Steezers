@@ -2110,7 +2110,7 @@ export class Menu {
       <div class="board__head"><span class="board__title">Touch</span><span class="mono">Phone · tablet</span></div>
       ${[['Ground', [['Steer, push and brake', 'Left stick'], ['Charge (hold), ollie (release)', 'Ollie'], ['Pop and flip', 'Trick buttons']]],
         ['Air', [['Spin', 'Stick ←→'], ['Hold to frontflip or backflip', 'Stick ↑↓'], ['Hold to keep flipping the board', 'Trick buttons'], ['Switch the trick buttons to deck grabs', 'Grab']]],
-        ['Rails & Ledges', [['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
+        ['Rails & Ledges', [['Boardslide: hold while landing on it', 'LB'], ['Nose / tail grind', 'Stick ↑↓'], ['Lean sideways to drop off', 'Stick ←→'], ['Hop on the obstacle, ollie off at the end', 'Ollie']]],
         ['System', [['Pause', 'II'], ['Restart the run', '↺']]]]
         .map(([g, list], gi) => `<div class="board__group mono"><span>${g}</span><span>${pad2(gi + 1)}</span></div>${list.map(([a, k]) => `<div class="bind mono"><span class="bind__action">${a}</span><span class="bind__keys"><span class="key">${k}</span></span></div>`).join('')}`).join('')}
     </div>`;
