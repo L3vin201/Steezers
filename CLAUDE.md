@@ -15,30 +15,21 @@ hier steht, was für alle Sitzungen gilt.
 
 - Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
   Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
-- Erster Spot: **Backyard** (`js/maps/backyard.js`, Plan des Besitzers: grosser Beton-Park, **alles eine
-  zusammenhängende riesige Mulde** mit verschiedenen Erhöhungen und Formen drin, nach seinem Referenzbild
-  eines Strandparks, eigenes Layout). Formen in `js/maps/backyard-layout.js` (ohne Three.js, mit node
-  prüfbar): Parkfläche = weich vereinigte Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`),
-  Becken `BOWLS` (3 m tief, ~58 × 54 m, Wand mit `organicBowl` aus transition.js, Umriss aus
-  `js/maps/outline.js` = Coping; konvexe Stellen brauchen Krümmungsradius > run, `minConvexRadius`),
-  Formen im Becken `SHAPES` (Spine, Vulkan, Tisch, nur zwei grosse Buckel – Wunsch des Besitzers: wenig kleine
-  Hügel; Gelände, min. 1.5 m Abstand zum Fuss der Wand).
-  Vorne flache Fläche mit Ledge und Rail. Kein Geländer: rundherum Sand, befahrbar bis zur **unsichtbaren
-  Wand 3 m ausserhalb des Betons** (`parkOutline(3)`, vor Häusern/Strassen). Palmen in Betontrögen, Lampen; dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener
-  Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
-- Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
-  `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
-  (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
-  Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 400).
-- Fahren im Becken (Wunsch des Besitzers: schneller, höher, saubere Landungen): Drop-in über das Coping
-  rollt in die Wand statt hart zu fallen (`_rollIn`), Rundungs-Logik nur auf echten Rundungen (`_onTrans`,
-  Hügel-Flanken sind normales Gelände), Pumpen stärker (`skatePump` 3.2), Air von der Wand fliegt zurück
-  in die Wand (`_transAir`), Landehilfe an der Wand bis 100° (`transLandAssist`).
-  **Raus aus dem Becken:** W + Ollie an der Wand = Ollie out aufs Deck (`ollieOut` in `_afterGroundContact`),
-  oder auf dem Coping grinden und zur Deck-Seite lehnen.
-- **Coping = Grind-Kante** (Wunsch des Besitzers): `copingRails` in backyard.js, geschlossene Kette je Richtung
-  (`coping: true`, `inward`, `feature.label` 'Coping'), über `decor().userData.rails` in park.js. Rastet auch
-  schräg von der Wand ein, nicht aus grossem Air (Fallen > 4.5 m/s). Ollie auf dem Coping = zurück ins Becken.
+- Erster Spot: **Plaza** (`js/maps/plaza.js`, Plan des Besitzers Dez 2026: einfacher, cooler Street-Spot, alles
+  befahrbar und grindbar; Backyard wurde gelöscht – zu schwierig). Drei Ebenen als Collider (gerade Kanten):
+  **Terrasse** 1.6 m (Start d −14, lange Granit-Ledge) → 5 Stufen + Handrail (Mitte), Drop (links), Bank (rechts) →
+  **Platz** 0.6 m (Bank-Ledge, Flat Rail, hohe schräge Ledge, Manual-Pad, Brunnen-Rand als Ring-Grind) → 3 Stufen +
+  Kink-Rail, Drop 0.6 m, Bank links (wieder hoch) → **Strasse** 0 m (Curbs, Quarterpipe vor der Garage).
+  Treppen = sichtbare Stufen + unsichtbare Rampe über die Stufenkanten. Grind-Linien eigene Ketten in
+  `userData.rails` (`lineChain`, `ringChains`), `features` ist leer. Unsichtbare Wände rundherum. Boden/Platten/
+  Fassaden: `plazaGround`, `plazaPavingMaterial`, `facadeMaterial` in materials.js. Bild der Parkkarte
+  `assets/maps/plaza.webp`. Stimmung `skate`. Rundungen-Helfer in `js/maps/transition.js` (quarterpipe, miniRamp,
+  bowl, organicBowl) bleiben für weitere Spots.
+- Rundungen (`js/maps/transition.js`): Fläche ist Collider mit `userData.transition` + Normalen `pn` aus dem Kreis;
+  der Fahrer folgt ihr bis senkrecht (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf
+  Rundungen = **pumpen**. Drop-in über das Coping rollt in die Wand (`_rollIn`), Air von der Wand fliegt zurück
+  (`_transAir`), Landehilfe an der Wand bis 100° (`transLandAssist`). W + Ollie an der Wand = Ollie out aufs Deck.
+- **Coping = Grind-Kante** (Ketten mit `coping: true`, `inward`), rastet auch schräg von der Wand ein.
 - **Grind-Arten (alle Parks):** längs = 50-50, Shift beim Aufkommen = Boardslide/Lipslide (lange Seite),
   W/S auf der Rail = Nose/Tail (Nosegrind/5-0, quer Noseslide/Tailslide; `railPress`, Name in tricks.js `_onRail`).
 - Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
@@ -47,7 +38,7 @@ hier steht, was für alle Sitzungen gilt.
 - **Free Skate** beim Reinfahren (Punkte werden gezeigt, zählen nicht). Pausenmenü **Start session**
   = 2 Min (`game.startSession`), danach Ergebnis + Rangliste. **Flat-Tricks geben keine Punkte**
   (nur ab Rampe/Rundung/Erhöhtem oder mit Höhenunterschied, `_takeoffObs` in player.js).
-- Multiplayer-Worker kennt `backyard` (`multiplayer/worker.mjs`) – Worker neu deployen.
+- Multiplayer-Worker kennt `plaza` (`multiplayer/worker.mjs`) – Worker neu deployen.
 - Eigene und Community-Parks: Park Builder (`js/parkbuilder.js`), Bausteine `js/maps/parts.js`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
@@ -277,7 +268,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1), `skatebasin` (Backyard-Becken: Drop-in, Pumpen, Air), `skatecoping` (PRESS=±1, SLIDE=1), `skateqp` OUT=1 (Ollie out).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (Plaza-Quarterpipe, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Plaza: 5 Stufen hinunter).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
