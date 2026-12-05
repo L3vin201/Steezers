@@ -735,3 +735,6 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { t
 .perfhud[hidden] { display: none; }
 .perfhud b { font-size: 14px; }
 .perfhud s { opacity: 0.45; }
+
+/* Session: letzte 10 s rot */
+.hx-left__time.is-low { color: #ff6b5a; }

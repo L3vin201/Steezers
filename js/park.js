@@ -12,7 +12,7 @@ import { accelerateCollider } from './fastray.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINES, MOODS } from './lines.js';
-import { concreteMaterial } from './maps/skatepark.js';
+import { concreteMaterial } from './maps/materials.js';
 import { buildFinishArena } from './finish.js';
 
 // Palette (3D nutzt Abmischungen derselben Farben)
@@ -305,7 +305,7 @@ const JIB_STRETCH = 1.25;   // nur gerade Jibs
 function stretchJibs() {
   const F = LINE.features;
   for (const f of F) {
-    if (!['rail', 'tube', 'box'].includes(f.type) || f.padH || f.onDeck || f.followGround || f.log || f.stairs || f.bend || f.profile) continue;   // Knick/Bogen bleiben wie gebaut
+    if (!['rail', 'tube', 'box'].includes(f.type) || f.fixed || f.padH || f.onDeck || f.followGround || f.log || f.stairs || f.bend || f.profile) continue;   // Knick/Bogen bleiben wie gebaut
     const end = f.start + f.length;
     let limit = Infinity;
     for (const g of F) {
@@ -325,7 +325,7 @@ function stretchJibs() {
 export function setLine(def) {
   Object.assign(LINE, {
     id: def.id, name: def.name, alt: def.alt, mood: def.mood,
-    start: 0, finish: def.finish, end: def.end,
+    start: def.start ?? 0, finish: def.finish, end: def.end,
     features: def.features.map((f) => ({ x: 0, ...f })),
     half: def.width / 2, slope: def.slope, curve: def.curve || [], sides: def.sides || 'trees',
     path: def.path || null, bareFinish: !!def.bareFinish, tight: !!def.tight, lampStep: def.lampStep || null, lampH: def.lampH || null, lampOff: def.lampOff ?? null, noArch: !!def.noArch, lampStrength: def.lampStrength ?? null,

@@ -531,6 +531,11 @@ export class Menu {
       case 'replay':
         this.openReplay();
         break;
+      case 'session':
+        // Session starten (2 Min, Rangliste)
+        this.resume();
+        if (this.opts.onSession) this.opts.onSession();
+        break;
       case 'restart':
       case 'again':
         this.resume(true);

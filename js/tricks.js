@@ -306,6 +306,11 @@ export class TrickSystem {
     }
     const a = this._airPoints(e, true);
     if (!a) return;
+    // Flat: Trick wird gezeigt, gibt aber keine Punkte (kein Spammen auf dem Boden)
+    if (e.obstacle === false) {
+      this.feed.push({ type: 'flat', name: a.name });
+      return;
+    }
     const land = this._landing(e);
     // Sweet Spot: sauber im steilen Teil gelandet
     let base = a.base;
@@ -379,6 +384,7 @@ export class TrickSystem {
    */
   livePoints(player) {
     if (!player || player.state !== 'air' || this.finished) return 0;
+    if (player._takeoffObs === false && Math.abs(player.pos.y - (player._takeoffY ?? player.pos.y)) < 0.3) return 0;   // Flat
     const spin = Math.floor(Math.abs(player.spin - (player._spinStart ?? 0)) / Math.PI + 0.15) * 180;
     const flips = Math.round((player.flip || 0) / (Math.PI * 2) - 0.3 * Math.sign(player.flip || 0));
     const grabs = { ...(player.airGrabs || {}) };

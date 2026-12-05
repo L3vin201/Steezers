@@ -68,7 +68,9 @@ export class Game {
   /** Neu starten (aus dem Pausenmenü) */
 
   restart() {
-    this._newRun();
+    // in/nach einer Session: neue Session; sonst Free Skate von vorne
+    if (this.session) this.startSession(this.session.total);
+    else this._newRun();
     this.paused = false;
   }
 
@@ -121,6 +123,7 @@ export class Game {
    */
   _reportRun(finished) {
     if (this._xpSent) return;
+    if (!this.session) return;   // Free Skate zählt nicht (nur Sessions gehen in die Rangliste)
     const t = this.tricks;
     const score = Math.round(t.total || 0);
     if (!finished && score <= 0) return;   // nichts gefahren: nichts zu melden
@@ -137,6 +140,7 @@ export class Game {
     window.dispatchEvent(new CustomEvent('steezers:runStart'));   // Zähler "Runs started" (main.js)
     stats.jump();
     this.phase = 'run';
+    this.session = null;     // Free Skate, bis man im Pausenmenü eine Session startet
     this.runTime = 0;
     this.runTop = 0;
     this.runAir = 0;
@@ -150,6 +154,33 @@ export class Game {
     this.hud.resetScore();
     this.chase.snap();
     this._finishTimer = 0;
+  }
+
+  /**
+   * Session (Pausenmenü «Start session»): neuer Run mit Zeitlimit. Am Ende
+   * Ergebnis-Screen und Rangliste. Ohne Session fährt man Free Skate.
+   */
+  startSession(sec = 120) {
+    this._newRun();
+    this.session = { left: sec, total: sec };
+    this.paused = false;
+    this.hud.notify('Session', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · go`, '');
+  }
+
+  _endSession() {
+    this.session.left = 0;
+    this.phase = 'base';
+    this.tricks.onEvent({ type: 'finish' });
+    for (const f of this.tricks.feed) this.hud.feed(f);
+    this.tricks.feed.length = 0;
+    if (!this.tricks.noScore) {
+      stats.finishRun(LINE.id, this.tricks.total);
+      const bt = this.tricks.bestTrick;
+      window.dispatchEvent(new CustomEvent('steezers:run', { detail: { lineId: LINE.id, score: this.tricks.total, bestTrick: bt ? bt.name : '' } }));
+    }
+    this._reported = true;
+    this._reportRun(true);
+    if (this.onFinish) this.onFinish(this.results());
   }
 
   /**
@@ -185,6 +216,10 @@ export class Game {
     }
     // Figur einmal pro Bild (nach der Physik)
     player.updateVisual(dt, c);
+    if (this.session && this.phase === 'run' && !this._reported) {
+      this.session.left -= dt;
+      if (this.session.left <= 0) { this._endSession(); return; }
+    }
     if (!player.finished) {
       this.runTime += dt;
       this.runTop = Math.max(this.runTop || 0, player.speed);

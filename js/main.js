@@ -432,6 +432,9 @@ async function boot() {
     onRestart: () => {
       game.restart();
     },
+    onSession: () => {
+      game.startSession(120);
+    },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
     onReplay: (origin) => {
       auth.track('replay');

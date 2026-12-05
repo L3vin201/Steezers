@@ -11,9 +11,24 @@ hier steht, was für alle Sitzungen gilt.
 - Prüfen: mit dem Test-Fahrer (keine Stürze, alle Rails rasten ein) UND mit
   Bildern aus mehreren Blickwinkeln, bevor ich es als fertig melde.
 
-## Maps
+## Maps: Kerbside (Entscheid des Besitzers, Dez 2026)
 
-Concrete Plaza (`js/maps/skatepark.js`) ist der öffentliche Park. Er enthält Rampen, Ledges, Rails und eine Treppe mit Handläufen. Eigene und Community-Parks werden über den Park Builder in `js/parkbuilder.js` erstellt. Bausteine stehen in `js/maps/parts.js`.
+- Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
+  Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
+- Erster Spot: **Backyard** (`js/maps/backyard.js`, nach Referenzbild des Besitzers, eigenes Layout):
+  Bowl im Boden, Mini-Ramp, zwei Quarterpipes, Ledges, Flat Rail, Feuerstelle, Holzzaun, Palmen.
+- Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
+  `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
+  (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
+  Bowl im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck (`segX` 200).
+- Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
+- **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
+  `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.
+- **Free Skate** beim Reinfahren (Punkte werden gezeigt, zählen nicht). Pausenmenü **Start session**
+  = 2 Min (`game.startSession`), danach Ergebnis + Rangliste. **Flat-Tricks geben keine Punkte**
+  (nur ab Rampe/Rundung/Erhöhtem oder mit Höhenunterschied, `_takeoffObs` in player.js).
+- Multiplayer-Worker kennt `backyard` (`multiplayer/worker.mjs`) – Worker neu deployen.
+- Eigene und Community-Parks: Park Builder (`js/parkbuilder.js`), Bausteine `js/maps/parts.js`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -219,7 +234,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll).
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skateqp` (SPEED=8 = Air), `skatebowl`, `skatemini` (PUMP=1).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.

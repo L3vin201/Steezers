@@ -1283,6 +1283,20 @@
   padding: calc(3 * var(--u)) calc(5 * var(--u));
   font: 700 calc(10 * var(--u))/1 'Inter', sans-serif;
 }
+/* Session starten (Pause): Rahmen in Akzentfarbe, Hauptaktion bleibt «Resume» */
+#ui .qm__session {
+  min-height: calc(50 * var(--u));
+  border: 1px solid var(--acc) !important;
+  font: 400 calc(19 * var(--u))/1 var(--m-head) !important;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+#ui .qm__session kbd {
+  margin-left: auto;
+  opacity: .7;
+  font: 700 calc(10 * var(--u))/1 'Inter', sans-serif;
+  text-transform: none;
+}
 #ui .qm__leave > svg { color: inherit; }
 #ui .qm__leave .row__label { font: inherit !important; color: inherit !important; }
 #ui .qm__foot {

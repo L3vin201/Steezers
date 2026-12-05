@@ -2,10 +2,9 @@ import { LINES } from './lines.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 
-// Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
+// Spots auf der Kerbside-Karte, in Prozent der Bildbreite und Bildhöhe.
 const PARK_POINTS = {
-  skatepark: { x: 48, y: 53 },
-  'mega-ramp': { x: 72, y: 42 },
+  backyard: { x: 34, y: 62 },
 };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */

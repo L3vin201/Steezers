@@ -7,8 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { skatepark } from './maps/skatepark.js';
-import { megaRamp } from './maps/mega-ramp.js';
+import { backyard } from './maps/backyard.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -154,7 +153,8 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [skatepark, megaRamp];
+// Kerbside (Stadt des Spiels): Spots einzeln, keine Open World (Entscheid des Besitzers)
+export const LINES = [backyard];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
