@@ -166,6 +166,13 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
 
 Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/models/skateboard.glb`. `js/player.js` steuert Physik, Posen und Grabs. `js/skateboard.js` lädt das Board und setzt Deckkontakt, Push-Fuss und Boardflips um. Am Sturz löst sich das Board vom Fahrer.
 
+## Skater-Modell clean (Dez 2026)
+
+- In der Maske von `rider_skater.glb` liegen Haare, Brauen und Augen in der **Jacken-Zone**. `hairShader`
+  (player.js, cfg `hair` in `RIDER_MODELS`) trennt das aus der Ruhelage: Mützenrand waagrecht (`brim`), Haare
+  in fester Haarfarbe, Haaransatz seitlich/hinten als glatte Linie, Augen = Original-Bemalung, Brauen = Haarfarbe.
+  Handgelenk (`wrist`, quer zum Unterarm) und Hosensaum (`hem`) als gerade Kanten statt Zacken pro Dreieck.
+
 ## Neue Kleidung (Wunsch des Besitzers)
 
 - Neue Kleidungsstücke bekommen eine **eigene Form**, nicht die Grundform der
