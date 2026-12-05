@@ -216,6 +216,7 @@
 }
 #ui .pause-menu .adm .menu__item { color: #f7f8fa; }
 #ui .pause-menu .adm .chip { color: var(--pause-ink); }
+#ui:has(.pause-menu:not([hidden])) .lx-wrap:not(.is-open) { display: none; }
 #ui:has(.pause-menu:not([hidden])) .lx-wrap {
   right: calc(clamp(278px, 29vw, 480 * var(--u)) + 18 * var(--u));
   top: auto;
@@ -236,5 +237,5 @@
   #ui .pause-menu__foot button[data-action="session"] { flex-basis: 100%; }
   #ui .pause-menu__foot .menu__item { padding: 6px; font-size: clamp(11px, 2.6vw, 14px); }
   #ui .pause-menu__actions { justify-content: end; gap: 1px; }
-  #ui:has(.pause-menu:not([hidden])) .lx-wrap { right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); width: min(42vw, calc(336 * var(--u))); }
+  #ui:has(.pause-menu:not([hidden])) .lx-wrap { right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); width: min(calc(100vw - 24px), calc(336 * var(--u))); }
 }

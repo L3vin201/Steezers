@@ -12,6 +12,7 @@ import { renderReplays } from './replays-ui.js';
 import { parkPhoto } from './parkphoto.js';
 import { parkPicker } from './park-picker.js';
 import { PauseMenu } from './pause-menu.js';
+import { lodge } from './lodge.js';
 import { audio } from './audio.js';
 import { input, BINDINGS, KEY_ACTIONS, keyLabel } from './input.js';
 import { settings, SETTINGS_SCHEMA, SETTINGS_CATS } from './settings.js';
@@ -542,6 +543,9 @@ export class Menu {
         break;
       case 'pause-zoom':
         this.pauseMenu.zoomBy(Number(el.dataset.step));
+        break;
+      case 'pause-lodge':
+        lodge.toggle();
         break;
       case 'pause-weekly':
         this.open('boards', { weeklyPark: this.pauseMenu.weeklyPark.id });

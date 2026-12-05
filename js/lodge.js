@@ -57,7 +57,7 @@ class Lodge {
       if (!this.isOpen) return;
       const t = e.target;
       // drin, an der Leiste oder in einem Bestätigen-Popup: offen lassen
-      if (this.el.contains(t) || this.btn.contains(t) || t.closest('.confirm, .cg-pop')) return;
+      if (this.el.contains(t) || this.btn.contains(t) || t.closest('.confirm, .cg-pop, [data-action="pause-lodge"]')) return;
       this.close();
     });
     // ein anderes Popup geht auf (Friends, Menü, Account) → Lodge zu
