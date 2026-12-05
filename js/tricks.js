@@ -452,8 +452,10 @@ export class TrickSystem {
     const S = SCORING;
     const board = e.board > e.fifty;
     const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
-    // Skate: auf der Nose = Nosegrind, auf dem Tail = 5-0 (statt Press)
-    const press = e.nose >= e.tail ? [('Nosegrind'), e.nose] : [('5-0'), e.tail];
+    // Skate: auf der Nose = Nosegrind / Noseslide, auf dem Tail = 5-0 / Tailslide
+    const press = e.nose >= e.tail ? [board ? 'Noseslide' : 'Nosegrind', e.nose] : [board ? 'Tailslide' : '5-0', e.tail];
+    // meistens auf einem Ende = eigener Grind statt Zusatz
+    const endGrind = press[1] > 0.25 && press[1] > e.time * 0.5;
 
     let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
     if (board) base *= e.lip ? S.lipslideFactor : S.boardslideFactor;
@@ -463,13 +465,14 @@ export class TrickSystem {
     if (e.spinIn >= 90) base += spinPoints(e.spinIn) * S.spinOnFactor;
 
     // Name: "270 On Boardslide Rail · Switch-up · Nose Press"
-    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? (e.lip ? 'Lipslide' : 'Boardslide') : '50-50'} ${KIND_NAMES[e.kind] || 'Rail'}`;
+    const grind = endGrind ? press[0] : board ? (e.lip ? 'Lipslide' : 'Boardslide') : '50-50';
+    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${grind} ${e.label || KIND_NAMES[e.kind] || 'Rail'}`;
     if (e.part > 0) name += ' · Gap';
     const swap = onBoard() ? 'Switch-up' : 'Swap';
     if (e.turned === 1) name += ` · ${swap}`;
     else if (e.turned === 2) name += ' · Switch-up';
     else if (e.turned > 2) name += ` · ${e.turned * 90} ${swap}`;
-    if (press[1] > 0.35) name += ` · ${press[0]}`;
+    if (!endGrind && press[1] > 0.35) name += ` · ${press[0]}`;
     // Grab im Pop auf der Rail
     const rg = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
     if (rg) {
@@ -478,7 +481,7 @@ export class TrickSystem {
     }
 
     // Ganz durchgezogen = perfekt, kurz angetippt = wackelig
-    const ratio = e.dist / e.len;
+    const ratio = e.coping ? e.time / 1.4 : e.dist / e.len;   // Coping: nach Dauer
     const quality = ratio > 0.85 ? 'perfect' : ratio < 0.35 ? 'sketchy' : 'clean';
     this._addTrick(name, base, quality, { slideTime: e.time });
   }

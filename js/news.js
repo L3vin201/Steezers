@@ -37,6 +37,24 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
+    id: 'u-2026-12-05-backyard-bowl',
+    date: '2026-12-05',
+    title: 'Backyard bowl, coping grinds & new menus',
+    new: [
+      'Grind the coping of the Backyard bowl: 50-50, boardslide, nosegrind, 5-0 and more',
+      'All parks: Shift when landing on a rail = boardslide, W/S on the rail = nose or tail',
+      'Ollie out: hold W and ollie up the wall to pop out onto the deck',
+      'New How to play page (bottom left on Home)',
+    ],
+    changed: [
+      'Backyard: smoother drop-ins, stronger pumping, airs fly back into the wall, cleaner landings',
+      'Backyard: you can ride on the sand around the park, fewer small bumps in the bowl',
+      'New Home: weekly, challenges and daily shop at a glance, pick your game mode in a popup',
+      'New Locker: your rider in the middle, all parts and outfits around',
+      'New pause menu',
+    ],
+  },
+  {
     id: 'u-2026-11-29-new-scoring',
     date: '2026-11-29',
     title: 'New scoring and smoother riding',

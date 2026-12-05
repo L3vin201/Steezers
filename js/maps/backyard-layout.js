@@ -22,8 +22,8 @@ export function parkSdf(x, z) {
   return d;
 }
 
-/** Parkrand als Linie (für Geländer, Lampen) */
-export function parkOutline() {
+/** Parkrand als Linie (offset > 0 = so weit ausserhalb, z. B. für die unsichtbare Wand) */
+export function parkOutline(offset = 0) {
   const cx = 0, cz = -24;
   const pts = [];
   for (let i = 0; i < 480; i++) {
@@ -31,7 +31,7 @@ export function parkOutline() {
     let lo = 0, hi = 80;
     for (let k = 0; k < 30; k++) {
       const m = (lo + hi) / 2;
-      if (parkSdf(cx + Math.cos(a) * m, cz + Math.sin(a) * m) < 0) lo = m; else hi = m;
+      if (parkSdf(cx + Math.cos(a) * m, cz + Math.sin(a) * m) < offset) lo = m; else hi = m;
     }
     pts.push({ x: cx + Math.cos(a) * lo, z: cz + Math.sin(a) * lo });
   }
@@ -78,14 +78,9 @@ export const SHAPES = [
   { kind: 'ring', x: -11, z: -40, R: 3.4, w: 2.4, h: 1.7 },
   // Tisch: flache Plattform mit runden Kanten
   { kind: 'table', x: 9, z: -37, ax: 2.8, az: 2, h: 1.3, edge: 2.2 },
-  // Buckel verschiedener Grösse
-  { kind: 'hump', x: -11, z: -12, rx: 3, rz: 2.8, h: 1.0 },
-  { kind: 'hump', x: 1, z: -12, rx: 3.8, rz: 3.2, h: 1.3 },
+  // nur zwei grosse Buckel (Wunsch des Besitzers: weniger kleine Hügel)
   { kind: 'hump', x: 11, z: -16, rx: 3, rz: 3.2, h: 1.5 },
-  { kind: 'hump', x: 0, z: -38, rx: 3, rz: 3, h: 1.0 },
   { kind: 'hump', x: -1, z: -44.5, rx: 4, rz: 2.6, h: 1.2 },
-  { kind: 'hump', x: -17, z: -31, rx: 2.6, rz: 3.4, h: 0.9 },
-  { kind: 'hump', x: 21, z: -30, rx: 2.6, rz: 3.6, h: 1.1 },
 ];
 
 /** Höhe der Formen über dem Beckenboden */
