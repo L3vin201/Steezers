@@ -134,8 +134,8 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   **Locker** (Entwurf A des Besitzers, Dez 2026, `_buildLocker` in menu.js, `.lkx` in ui.css): Fahrer gross in
   der Mitte auf dem Park-Bild, links weisse Karten Clothing / Head / Board (Marker-Titel, getragene Namen, Teile
-  als Kacheln), rechts Outfits (1–3, Save) + Extras (Randomize, Redeem code). Ein Teil öffnet rechts die weisse
-  Fläche mit allen Farben (× / Esc = zurück), die Karte mit dem offenen Teil wird schwarz. Shop: grosses Set mit Fahrer, Today, alle Teile.
+  als Kacheln), rechts Outfits (1–3, Save) + Extras (Randomize, Redeem code). Ein Teil öffnet rechts die
+  Fläche mit allen Farben (× / Esc = zurück). Karten dunkel (Anthrazit #1d2427, Wunsch des Besitzers), die Karte mit dem offenen Teil wird weiss. Shop: grosses Set mit Fahrer, Today, alle Teile.
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
   **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): **dunkle** Seitenleiste links

@@ -1917,3 +1917,32 @@
   #ui .pp__style { font-size: 11px; margin-top: 3px; }
   #ui .pp__sel { min-height: 40px; margin-top: 8px; font-size: 19px; }
 }
+
+/* Locker dunkel (Wunsch des Besitzers, Dez 2026): Karten Anthrazit wie die Home-Moduskarte,
+   Kacheln etwas heller, die Karte mit dem offenen Teil wird weiss (umgekehrt). */
+#ui .lkx-card, #ui [data-screen="locker"] .lkx .lk__presets, #ui [data-screen="locker"] .lkx .lk__edit { background: #1d2427 !important; color: #f7f8fa !important; }
+#ui .lkx-card__s, #ui [data-screen="locker"] .lkx .lk__edit-name, #ui [data-screen="locker"] .lkx .lk__opts-head, #ui [data-screen="locker"] .lkx .lk__redeem-msg { color: rgba(247, 248, 250, .55) !important; }
+#ui [data-screen="locker"] .lkx .lk-card, #ui [data-screen="locker"] .lkx .lk-random, #ui [data-screen="locker"] .lkx .lk-back { background: #2b3438 !important; color: #f7f8fa !important; }
+#ui [data-screen="locker"] .lkx .lk-card:hover, #ui [data-screen="locker"] .lkx .lk-random:hover { background: #364045 !important; }
+#ui [data-screen="locker"] .lkx .lk-card__dot { box-shadow: 0 0 0 1.5px #1d2427 !important; }
+#ui [data-screen="locker"] .lkx .lk-card:focus-visible { outline-color: #f7f8fa; }
+#ui [data-screen="locker"] .lkx .lk-preset.is-full { box-shadow: inset 0 0 0 1.5px rgba(247, 248, 250, .6) !important; }
+#ui [data-screen="locker"] .lkx .lk-preset.is-sel,
+#ui [data-screen="locker"] .lkx .lk-preset-save,
+#ui [data-screen="locker"] .lkx .lk__redeem-go { background: #f7f8fa !important; color: #111417 !important; }
+#ui [data-screen="locker"] .lkx .lk-preset-save:hover { background: #ffffff !important; }
+#ui [data-screen="locker"] .lkx .lk-back:hover, #ui [data-screen="locker"] .lkx .lk-back:focus-visible { background: #f7f8fa !important; color: #111417 !important; }
+#ui [data-screen="locker"] .lkx .lk__redeem-input { background: #11161a; border-color: #364045; color: #f7f8fa; }
+/* Farb-Kacheln im offenen Teil */
+#ui [data-screen="locker"] .lkx .lk-opt { background: #2b3438 !important; }
+#ui [data-screen="locker"] .lkx .lk-opt:hover { border-color: rgba(247, 248, 250, .35) !important; }
+#ui [data-screen="locker"] .lkx .lk-opt__name { color: #f7f8fa !important; }
+#ui [data-screen="locker"] .lkx .lk-opt.is-on { background: #364045 !important; border-color: #f7f8fa !important; }
+#ui [data-screen="locker"] .lkx .lk-opt:focus-visible { outline-color: #f7f8fa; }
+/* Karte mit dem offenen Teil: weiss mit schwarzer Schrift */
+#ui .lkx-card.is-active { background: #f7f8fa !important; color: #111417 !important; }
+#ui .lkx-card.is-active .lkx-card__s { color: #6b6f76 !important; }
+#ui [data-screen="locker"] .lkx-card.is-active .lk-card { background: #e2e5e9 !important; color: #111417 !important; }
+#ui [data-screen="locker"] .lkx-card.is-active .lk-card:hover { background: #d4d8dd !important; }
+#ui [data-screen="locker"] .lkx-card.is-active .lk-card__dot { box-shadow: 0 0 0 1.5px #f7f8fa !important; }
+#ui [data-screen="locker"] .lkx-card.is-active .lk-card.is-active { background: #111417 !important; color: #f7f8fa !important; }
