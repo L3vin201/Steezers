@@ -72,7 +72,7 @@ export class Avatar {
    * outfitIds: Outfit eines anderen Fahrers (Profilseite eines Freundes);
    * ohne: der eigene Fahrer (folgt dem Locker)
    */
-  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45, still = false } = {}) {
+  constructor(canvas, { dist = 5.2, carry = false, outfitIds = null, turn = -0.45, still = false, look = null } = {}) {
     // still (Home, Wunsch des Besitzers): steht ruhig, schaut gerade nach vorne, nicht drehbar
     this.still = still;
     this.canvas = canvas;
@@ -93,7 +93,7 @@ export class Avatar {
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 1.15 * dist / 5.2, dist);
     // Blick etwas höher: Fahrer steht unten im Bild (Board nahe am unteren Rand)
-    this._look0 = dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98;   // Home (gross): etwas höher im Bild, Board unten nicht abgeschnitten
+    this._look0 = look ?? (dist < 4 ? 0.86 : dist < 5.2 ? 0.96 : 0.98);   // Home (gross): etwas höher im Bild, Board unten nicht abgeschnitten; Locker gibt look selbst
     this.camera.lookAt(0, this._look0, 0);
 
     // Licht: warmes Führungslicht von vorne links, kühles Gegenlicht
