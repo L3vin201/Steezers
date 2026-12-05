@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261205-session8"></script>
+  <script src="js/domain.js?v=20261205-results9"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/hud.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/theme.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/modern.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/ui.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/hudx.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/lodge.css?v=20261205-session8">
-  <link rel="stylesheet" href="css/pause.css?v=20261205-session8">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-results9">
+  <link rel="stylesheet" href="css/pause.css?v=20261205-results9">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -544,70 +544,43 @@
     </section>
 
     <!-- ============ ERGEBNIS NACH DEM RUN ============ -->
-    <section class="screen screen--sub screen--results rs" data-screen="results" aria-label="Run results" data-mark="Results" hidden>
-      <!-- Ergebnis wie bei einem Contest: Sponsorenwand, Fahrer davor, Anzeigetafel rechts -->
-      <div class="rs__wall" id="rs-wall" aria-hidden="true"></div>
-      <div class="rs__floor" aria-hidden="true"></div>
-      <canvas class="rs__rider" id="res-avatar" aria-label="Your rider"></canvas>
+    <section class="screen screen--sub screen--results rs rx" data-screen="results" aria-label="Session results" data-mark="Results" hidden>
+      <!-- Ergebnis (Entwurf B des Besitzers, Dez 2026): Fahrer vor dem Park, Score riesig unten, Rang als Sticker -->
+      <div class="rx__shade" aria-hidden="true"></div>
+      <canvas class="rs__rider rx__rider" id="res-avatar" aria-label="Your rider"></canvas>
 
-      <header class="rs__head">
-        <span class="rs__kicker mono"><i></i>Run complete</span>
-        <h2 class="rs__park js-line-name">Ridgeline</h2>
-        <span class="rs__pb mono">Personal best <b id="res-best">0</b></span>
-      </header>
+      <p class="rx__kicker"><span class="js-line-name">Plaza</span> · <span id="res-mode">2:00 session</span></p>
 
-      <!-- Trick-Liste -->
-      <aside class="rs__tricks" aria-label="All tricks">
-        <div class="rs__tricks-head mono"><span>Trick list</span><span id="res-count">0</span></div>
-        <ol class="rs__list mono" id="res-list"></ol>
-        <div class="rs__tricks-total mono"><span>Total</span><b id="res-total">0</b></div>
-      </aside>
+      <div class="rx__stick" id="rx-stick" hidden>
+        <span class="rx__stick-t" id="rx-stick-t">This week</span>
+        <b class="rx__stick-n" id="rx-stick-n">#1</b>
+        <span class="rx__stick-s" id="rx-stick-s">New best</span>
+      </div>
 
-      <!-- Anzeigetafel -->
-      <div class="rs__board">
-        <div class="rs__score">
-          <span class="rs__label mono">Score</span>
-          <b id="res-score">0</b>
-          <span class="rs__badge mono" id="res-badge" hidden>New personal best</span>
+      <div class="rx__main">
+        <b class="rx__score" id="res-score">0</b>
+        <ul class="rx__facts">
+          <li><b id="res-besttrick">—</b> best trick</li>
+          <li><b id="rx-mult">×1</b> max combo</li>
+          <li><b id="res-tricks">0</b> tricks</li>
+          <li><b id="rx-xp">+0</b> XP</li>
+          <li class="rx__steez" id="res-steez" hidden><b id="res-steez-n">+0</b> Steez<em id="res-steez-parts"></em></li>
+          <li class="rx__lvup" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></li>
+        </ul>
+        <div class="rx__actions">
+          <button class="menu__item rx__btn rx__btn--main" type="button" data-action="again">New session</button>
+          <button class="menu__item rx__btn" type="button" data-action="replay">Replay</button>
+          <button class="menu__item rx__btn" type="button" data-action="free-skate">Free skate</button>
+          <button class="menu__item rx__btn" type="button" data-action="main"><span class="row__label">Home</span></button>
         </div>
-        <ul class="rs__break" id="res-break"></ul>
-        <dl class="rs__grid">
-          <div><dt class="mono">Run time</dt><dd id="res-time">0:00</dd></div>
-          <div><dt class="mono">Top speed</dt><dd><span id="res-speed">0</span><small>km/h</small></dd></div>
-          <div><dt class="mono">Airtime</dt><dd><span id="res-air">0.0</span><small>s</small></dd></div>
-          <div><dt class="mono">Landed</dt><dd><span id="res-jumps">0</span><small>jumps</small></dd></div>
-        </dl>
-        <div class="rs__best"><span class="mono">Best trick</span><b id="res-besttrick">—</b><em class="mono" id="res-bestpts"></em></div>
-        <dl class="rs__mini mono">
-          <div><dt>Tricks</dt><dd id="res-tricks">0</dd></div>
-          <div><dt>Crashes</dt><dd id="res-falls">0</dd></div>
-          <div><dt>Clean landings</dt><dd id="res-combo">0</dd></div>
-        </dl>
-          <!-- Level & XP aus diesem Run (wird nach dem Speichern gefüllt) -->
-          <div class="result__xp" id="res-xp">
-            <div class="result__xp-head mono">
-              <span class="result__xp-lv">Level <b id="res-xp-lv">1</b></span>
-              <span class="result__xp-gain" id="res-xp-gain">…</span>
-            </div>
-            <div class="result__xp-bar"><span class="result__xp-fill" id="res-xp-fill"></span></div>
-            <div class="result__xp-foot mono"><span id="res-xp-parts"></span><span id="res-xp-next"></span></div>
-            <div class="result__lvup mono" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></div>
-            <div class="result__steez mono" id="res-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b id="res-steez-n">+0</b> Steez<em id="res-steez-parts"></em></div>
-          </div>
-        <div class="rs__actions">
-          <button class="menu__item rs__again" data-action="again">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-            <span>Ride again</span><span class="rs__again-sub mono">Back to the start</span>
-          </button>
-          <button class="menu__item rs__btn" data-action="replay">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/><path d="M10.5 9v6l4.5-3z" class="f"/></svg>
-            <b>Replay</b>
-          </button>
-          <button class="menu__item rs__btn rs__btn--leave" data-action="main">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.5v15H14"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></svg>
-            <b class="row__label">Main Menu</b>
-          </button>
-        </div>
+      </div>
+
+      <!-- Werte für die XP-Logik (menu.js), nicht sichtbar -->
+      <div class="rx__store" hidden>
+        <span id="res-badge"></span><span id="res-best"></span><span id="res-bestpts"></span><span id="res-time"></span>
+        <span id="res-speed"></span><span id="res-air"></span><span id="res-jumps"></span><span id="res-falls"></span>
+        <span id="res-combo"></span><ul id="res-break"></ul><span id="res-count"></span><span id="res-total"></span><ol id="res-list"></ol>
+        <div id="res-xp"><b id="res-xp-lv"></b><span id="res-xp-gain"></span><span id="res-xp-fill"></span><span id="res-xp-parts"></span><span id="res-xp-next"></span></div>
       </div>
     </section>
 
@@ -940,7 +913,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261205-session8';
+        main.src = 'js/main.js?v=20261205-results9';
         document.body.appendChild(main);
       }
       function tryAt(i) {

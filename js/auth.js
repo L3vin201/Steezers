@@ -281,7 +281,7 @@ class Auth {
       const { lineId, score } = e.detail || {};
       const v = Math.round(score || 0);
       if (!lineId || v <= 0) return;
-      this.client.rpc('submit_weekly', { p_park: lineId, p_score: v }).then(() => {}, () => {});
+      this._weeklyP = this.client.rpc('submit_weekly', { p_park: lineId, p_score: v }).then(() => {}, () => {});   // Ergebnis-Sticker wartet darauf
     });
     window.addEventListener('steezers:best', (e) => {
       if (!this.signedIn) return;
