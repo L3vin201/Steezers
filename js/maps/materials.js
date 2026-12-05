@@ -62,45 +62,61 @@ function worldShader(mat, key, colorCode, extra = '', normalCode = '') {
   return mat;
 }
 
+/** Parkfläche (Kreise, weich vereinigt) als GLSL-Funktion kbPark(p) – gleiche Formel wie backyard-layout.js */
+function parkGlsl(park) {
+  const f = (v) => v.toFixed(2);
+  const [c0, ...rest] = park.circles;
+  let code = `float kbPark(vec2 p) {\n  float d = length(p - vec2(${f(c0[0])}, ${f(c0[1])})) - ${f(c0[2])};\n  float e, h;\n`;
+  for (const [x, z, r] of rest) {
+    code += `  e = length(p - vec2(${f(x)}, ${f(z)})) - ${f(r)};\n  h = clamp(0.5 + 0.5 * (e - d) / ${f(park.k)}, 0.0, 1.0);\n  d = mix(e, d, h) - ${f(park.k)} * h * (1.0 - h);\n`;
+  }
+  return code + '  return d;\n}\n';
+}
+
+/** Glatter Skatepark-Beton (Boden, Mulden, Wände): Flecken, Kellenspuren, Fugen, Gummispuren */
+const GLSL_CONCRETE = `
+  vec3 kbConcrete(vec3 P, vec3 N, float fw) {
+    vec2 q = P.xz + vec2(P.y * 0.7);
+    vec3 c = vec3(0.43, 0.42, 0.395);
+    c *= 0.88 + 0.16 * kbFbm(q * 0.22);
+    c *= 0.95 + 0.07 * kbFbm(q * 1.6 + 5.0);
+    float fine = 1.0 - smoothstep(0.01, 0.05, fw);
+    c *= mix(1.0, 0.95 + 0.08 * kbNoise(q * 40.0), fine);
+    // Kellenspuren (weiche Bögen)
+    c *= 0.975 + 0.05 * smoothstep(0.3, 0.7, kbNoise(vec2(q.x * 0.9 + sin(q.y * 1.3) * 0.8, q.y * 3.0)));
+    // Fugen nur auf flachem Boden (Felder 5 m)
+    float flr = smoothstep(0.96, 0.99, N.y);
+    vec2 g = abs(fract(P.xz / 5.0) - 0.5) * 5.0;
+    float w = fw * 0.9 + 0.006;
+    float joint = smoothstep(2.5 - w - 0.012, 2.5 - 0.002, max(g.x, g.y));
+    c *= 1.0 - 0.38 * joint * flr;
+    // Gummispuren der Räder in den Wänden
+    float wall = 1.0 - smoothstep(0.5, 0.95, N.y);
+    float marks = smoothstep(0.62, 0.8, kbFbm(vec2(dot(P.xz, vec2(0.7, 0.7)) * 0.9, P.y * 2.2)));
+    c *= 1.0 - 0.28 * marks * wall;
+    // unten in den Mulden etwas staubiger
+    c *= 1.0 - 0.2 * smoothstep(-0.3, -3.0, P.y);
+    c = mix(c, c * vec3(1.05, 1.02, 0.95), smoothstep(-1.0, -3.0, P.y) * 0.5);
+    // Flecken
+    c *= 1.0 - 0.18 * smoothstep(0.7, 0.85, kbFbm(P.xz * 0.45 + 17.0));
+    return c;
+  }
+`;
+
 /**
- * Boden um den Spot: im Hof Teer (Asphalt mit Splitt, Flicken, Rissen), draussen Rasen in
- * den Gärten, trockenes goldenes Gras, Erde an Hängen, Sand am Meer.
- * yard = [xMin, xMax, zMin, zMax] (Welt)
+ * Boden um den Spot: im Park glatter Beton, rundherum Sand, weiter draussen
+ * Rasen in den Gärten, trockenes goldenes Gras, Erde an Hängen, Sand am Meer.
+ * park = { circles: [[x, z, r]], k } (Weltkoordinaten)
  */
-export function kerbsideGround(bump, yard, sea) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, bumpMap: bump, bumpScale: 0.12 });
-  return worldShader(mat, 'kerbside-ground-asphalt', `
+export function kerbsideGround(bump, park, sea) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, bumpMap: bump, bumpScale: 0.12 });
+  return worldShader(mat, 'kerbside-ground-park', `
     vec3 P = vKbW;
-    float inYard = step(${yard[0].toFixed(2)}, P.x) * step(P.x, ${yard[1].toFixed(2)}) * step(${yard[2].toFixed(2)}, P.z) * step(P.z, ${yard[3].toFixed(2)});
-    // Teer (Asphalt): dunkles Grau, feiner Splitt, ausgebleichte und geflickte
-    // Stellen, Ölflecken, feine Risse
     float fw = max(fwidth(P.x), fwidth(P.z));
-    float fine = 1.0 - smoothstep(0.012, 0.04, fw);        // Körnung nur nah (kein Flimmern)
-    float mid = 1.0 - smoothstep(0.05, 0.2, fw);
-    float age = kbFbm(P.xz * 0.18);
-    vec3 conc = mix(vec3(0.115, 0.113, 0.11), vec3(0.20, 0.195, 0.185), smoothstep(0.3, 0.75, age));
-    conc *= 0.9 + 0.2 * kbFbm(P.xz * 1.7);
-    // Splitt: helle und dunkle Steinchen
-    vec2 g = P.xz * 60.0;
-    float st = kbHash(floor(g));
-    float stone = step(0.86, st) * (0.6 + 0.4 * kbHash(floor(g) + 7.1));
-    float pit = step(st, 0.08);
-    conc *= mix(1.0, 1.0 + 0.55 * stone - 0.25 * pit, fine);
-    conc *= mix(1.0, 0.92 + 0.16 * kbNoise(P.xz * 11.0), mid);
-    // Flicken: rechteckige, dunklere, frischere Stellen
-    vec2 pc = floor(P.xz / 4.5 + vec2(0.37, 0.71));
-    vec2 pf = fract(P.xz / 4.5 + vec2(0.37, 0.71));
-    float patchOn = step(0.93, kbHash(pc + 3.3));
-    vec2 pr = vec2(0.25 + 0.25 * kbHash(pc), 0.25 + 0.25 * kbHash(pc + 1.7));
-    float inPatch = patchOn * step(abs(pf.x - 0.5), pr.x) * step(abs(pf.y - 0.5), pr.y);
-    conc = mix(conc, vec3(0.105, 0.104, 0.102) * (0.94 + 0.12 * kbNoise(P.xz * 9.0)), inPatch * 0.8);
-    // Ölflecken
-    float oil = smoothstep(0.62, 0.78, kbFbm(P.xz * 0.55 + 11.0)) * smoothstep(0.5, 0.7, kbFbm(P.xz * 0.09 + 4.0));
-    conc *= 1.0 - 0.35 * oil;
-    // Risse: schmale dunkle Linien entlang von Rausch-Kanten
-    float cr = abs(kbFbm(P.xz * 0.35 + 21.0) - 0.5);
-    float cw = 0.0025 + fw * 0.15;
-    conc *= 1.0 - 0.4 * (1.0 - smoothstep(cw * 0.4, cw, cr)) * smoothstep(0.62, 0.78, kbFbm(P.xz * 0.07 + 8.0)) * mid;
+    float sd = kbPark(P.xz);
+    vec3 conc = kbConcrete(P, vKbN, fw);
+    // Randstein: schmales helleres Band am Parkrand
+    conc = mix(conc, vec3(0.52, 0.505, 0.48) * (0.95 + 0.08 * kbNoise(P.xz * 3.0)), smoothstep(-0.45, -0.35, sd));
     // draussen: Gras (grün in Gärten, golden auf den Hügeln), Erde an Hängen
     float n = kbFbm(P.xz * 0.045);
     float n2 = kbFbm(P.xz * 0.6);
@@ -113,25 +129,21 @@ export function kerbsideGround(bump, yard, sea) {
     grass *= 0.9 + 0.16 * n2;
     float steep = 1.0 - smoothstep(0.75, 0.92, vKbN.y);
     grass = mix(grass, vec3(0.56, 0.44, 0.30) * (0.85 + 0.2 * n2), steep);
-    // Sand am Meer
+    // Sand: am Meer und als Ring um den Park (Spuren, Wellen vom Wind)
+    vec3 sandC = vec3(0.86, 0.77, 0.59) * (0.93 + 0.09 * n2) * (0.97 + 0.04 * sin(dot(P.xz, vec2(1.7, 2.3)) + n * 8.0));
     float sand = smoothstep(${(sea - 14).toFixed(1)}, ${(sea - 4).toFixed(1)}, P.x + (n - 0.5) * 10.0) * (1.0 - smoothstep(3.0, 6.0, P.y));
-    grass = mix(grass, vec3(0.88, 0.79, 0.60) * (0.94 + 0.08 * n2), sand);
-    diffuseColor.rgb = mix(grass, conc, inYard);
-  `, '', `
-    // raue Teer-Oberfläche: Höhe aus dem Splitt, nur im Hof und nah
-    vec3 P = vKbW;
-    float inYard = step(${yard[0].toFixed(2)}, P.x) * step(P.x, ${yard[1].toFixed(2)}) * step(${yard[2].toFixed(2)}, P.z) * step(P.z, ${yard[3].toFixed(2)});
-    float fw = max(fwidth(P.x), fwidth(P.z));
-    float k = inYard * (1.0 - smoothstep(0.02, 0.08, fw));
-    if (k > 0.0) {
-      float h = (kbNoise(P.xz * 60.0) * 0.6 + kbNoise(P.xz * 130.0) * 0.4) * 0.0025 * k;
-      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-      vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
-      float det = dot(sx, r1);
-      vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-      normal = normalize(abs(det) * normal - grad);
-    }
-  `);
+    sand = max(sand, 1.0 - smoothstep(5.0, 11.0, sd + (n2 - 0.5) * 4.0));
+    grass = mix(grass, sandC, sand);
+    diffuseColor.rgb = mix(grass, conc, 1.0 - smoothstep(-0.04, 0.02, sd));
+  `, parkGlsl(park) + GLSL_CONCRETE);
+}
+
+/** Wände der Mulden: gleicher Beton wie der Parkboden */
+export function skateConcreteMaterial() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
+  return worldShader(mat, 'kerbside-skate-concrete', `
+    diffuseColor.rgb = kbConcrete(vKbW, normalize(vKbN), max(fwidth(vKbW.x), fwidth(vKbW.z)));
+  `, GLSL_CONCRETE);
 }
 
 /** Pool-Bowl: hellblauer Beton, oben ein Band blauer Fliesen unter dem Coping */

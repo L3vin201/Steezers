@@ -256,3 +256,14 @@ export function bowl({ x, z, ax, az, c = 2.5, r = 2.6, depth = 2.4, deck = 2.6, 
   };
   return out;
 }
+
+/**
+ * Organische Mulde: outline = Oberkante (Coping) mit Richtung nach aussen
+ * (outline.js withNormals). Die Wand geht um run nach innen hinunter, der Boden
+ * (y0 − depth) ist Gelände. Konvexe Stellen brauchen Krümmungsradius > run.
+ */
+export function organicBowl({ outline, r, depth, deck = 2, y0 = 0, mats, copingR }) {
+  const { run } = arc(r, depth);
+  const pts = outline.map((p) => ({ x: p.x - p.ox * run, z: p.z - p.oz * run, ox: p.ox, oz: p.oz }));
+  return transitionRun(pts, { r, h: depth, y0: y0 - depth, deck, closed: true, mats, copingR });
+}

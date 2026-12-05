@@ -15,17 +15,19 @@ hier steht, was für alle Sitzungen gilt.
 
 - Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
   Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
-- Erster Spot: **Backyard** (`js/maps/backyard.js`, nach dem KI-Kartenbild des Besitzers `assets/maps/kerbside.webp`):
-  Pool-Bowl links (blaue Fliesen, Stein-Coping), zwei Quarterpipes hinten am Zaun, Feuerstelle mit
-  Stühlen in der Mitte, Quarterpipe mit Plattform + Geländer rechts, Ledge und Flat Rail vorne, Holzzaun,
-  Topfpflanzen, Palmen. Keine Mini-Ramp mehr. Rundherum: Häuser mit Ziegeldach/Flachdach, Strassen mit
-  Trottoir und Lampen, Strand und Meer rechts (`SEA`), goldene Hügel mit Pinien hinten, Hochhäuser hinten links.
-  Stimmung `skate` = goldener Nachmittag (`lines.js` MOODS, `post.js` LOOKS). Shader-Materialien
-  (Boden: Hof = Teer mit Splitt, Flicken, Rissen; Pool, Sperrholz, Verputz, Ziegel) in `materials.js` über `worldShader`.
+- Erster Spot: **Backyard** (`js/maps/backyard.js`, Plan des Besitzers: grosser Beton-Park mit riesigen
+  organischen Mulden und Hügeln nach seinem Referenzbild eines Strandparks, eigenes Layout).
+  Formen in `js/maps/backyard-layout.js` (ohne Three.js, mit node prüfbar): Parkfläche = weich vereinigte
+  Kreise (`PARK_CIRCLES`, gleiche Formel im Boden-Shader `kbPark`), Mulden `BOWLS` (Kleeblatt 3.6 m,
+  Erdnuss 2.4 m, Snake Run 1.8 m), Hügel `MOUNDS` (Gelände). Umrisse aus `js/maps/outline.js`,
+  Wand mit `organicBowl` (transition.js): Umriss = Coping, konvexe Stellen brauchen Krümmungsradius > run
+  (`minConvexRadius`). Rundherum Geländer (unsichtbare Wand), Palmen in Betontrögen, Lampen, Sand;
+  dahinter Häuser, Strassen, Strand, Meer, Hügel, Stadt. Stimmung `skate` = goldener Nachmittag
+  (`lines.js` MOODS, `post.js` LOOKS). Beton-Shader `kbConcrete` in `materials.js`.
 - Rundungen (`js/maps/transition.js`): `quarterpipe`, `miniRamp`, `bowl` – Fläche ist Collider mit
   `userData.transition` + Normalen `pn` aus dem Kreis; der Fahrer folgt ihr bis senkrecht
   (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf Rundungen = **pumpen**.
-  Bowl im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck (`segX` 200).
+  Mulden im Boden: Gelände dort tiefer (`terrain.height`), die Stufe liegt unter dem Deck-Streifen (`segX` 320).
 - Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
 - **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
   `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.

@@ -1,41 +1,28 @@
 // ==========================================================================
-// Backyard – erster Spot in Kerbside (Plan des Besitzers: sein Kartenbild
-// assets/maps/kerbside.webp – Hinterhof-Park, so echt und so ähnlich wie möglich)
+// Backyard – erster Spot in Kerbside (Plan des Besitzers: grosser Beton-Park
+// mit riesigen organischen Mulden und Hügeln, nach seinem Referenzbild eines
+// Strandparks – eigenes Layout, Formen in backyard-layout.js)
 //
-// Hof mit Holzzaun, rundherum spanische Häuser mit Ziegeldächern, Gärten,
-// Palmen und Bäume, Strassen, dahinter goldene Hügel mit Föhren, rechts Strand
-// und Meer, hinten links die Stadt.
-//   – Pool-Bowl (links), oval, Fliesenband und Stein-Coping
-//   – zwei Holz-Quarterpipes am hinteren Zaun
-//   – Feuerstelle aus Stein in der Mitte
-//   – Quarterpipe mit Plattform und Geländer (rechts)
-//   – Beton-Ledge und Flat Rail (vorne)
+//   – grosses Kleeblatt-Bowl (hinten links, 3.6 m tief)
+//   – Erdnuss-Bowl (hinten rechts, 2.4 m)
+//   – Snake Run (vorne links, geschwungen, 1.8 m)
+//   – Hügel: Pump-Bumps rechts, grosser Buckel in der Mitte
+//   – Ledge und Flat Rail vorne
+// Rundherum Geländer, Palmen in Betontrögen, Lampen, Sand; dahinter Häuser,
+// Strassen, Strand und Meer, goldene Hügel, die Stadt.
 // Koordinaten: u = x (quer), d = −z (nach hinten). Start vorne in der Mitte.
 // ==========================================================================
 import * as THREE from 'three';
 import { box, rail } from './parts.js';
-import { kerbsideGround, poolMaterial, plywoodMaterial, stuccoMaterial, roofTileMaterial } from './materials.js';
-import { quarterpipe, bowl, arc } from './transition.js';
+import { kerbsideGround, skateConcreteMaterial, stuccoMaterial, roofTileMaterial } from './materials.js';
+import { organicBowl } from './transition.js';
+import { PARK_CIRCLES, PARK_K, parkSdf, parkOutline, BOWLS, bowlDepthAt, parkSurface, moundAt } from './backyard-layout.js';
 
-const HALF = 24;            // Zaun links/rechts (x)
-const BACK = 44;            // Zaun hinten (d)
-const FRONT = -6;           // Zaun vorne (d)
 const SEA = 100;            // Strand/Meer ab hier (x)
 const WATER_Y = -1.1;
-
-// Bowl (im Boden, oval wie ein Pool)
-const BOWL = { x: -12, d: 24, ax: 6.5, az: 4, c: 4, r: 2.5, depth: 2.2, deck: 1.6 };
-const BOWL_RUN = arc(BOWL.r, BOWL.depth).run;
-const PIT = { x: 3, d: 24, r: 1.35 };
+const PARK = { circles: PARK_CIRCLES, k: PARK_K };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** Abstand vom flachen Bowl-Boden (0 = drin) */
-function bowlDist(u, d) {
-  const qx = Math.max(0, Math.abs(u - BOWL.x) - (BOWL.ax - BOWL.c));
-  const qz = Math.max(0, Math.abs(d - BOWL.d) - (BOWL.az - BOWL.c));
-  return Math.max(0, Math.hypot(qx, qz) - BOWL.c);
-}
 
 /** Landschaft: Stadt flach, hinten goldene Hügel, rechts Strand und Meer */
 function landHeight(u, d) {
@@ -119,110 +106,97 @@ function chunkedInstances(geo, mat, items, cell = 120) {
 }
 
 // --------------------------------------------------------------------------
-// Hof: Rampen, Bowl, Feuerstelle
+// Park: Mulden, Geländer, Tröge mit Palmen, Lampen
 // --------------------------------------------------------------------------
-function buildRamps(ctx, bump) {
+function buildPark(ctx, pl) {
   const group = new THREE.Group();
   const colliders = [];
-  const ply = plywoodMaterial([0.82, 0.66, 0.44], 'ply');
-  const plyDeck = plywoodMaterial([0.76, 0.58, 0.37], 'plydeck');
-  const plySide = plywoodMaterial([0.56, 0.38, 0.22], 'plyside');
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.28, metalness: 0.9 });
-  const woodMats = { face: ply, deck: plyDeck, coping: steel, side: plySide };
-  const add = (b) => { group.add(b.group); colliders.push(...b.colliders); };
+  const concrete = skateConcreteMaterial();
+  const deck = kerbsideGround(null, PARK, SEA);
+  const coping = new THREE.MeshStandardMaterial({ color: 0xd2cec5, roughness: 0.65, metalness: 0.05 });
+  for (const b of BOWLS) {
+    const o = organicBowl({ outline: b.outline, r: b.r, depth: b.depth, deck: 2, y0: 0.004, copingR: 0.07,
+      mats: { face: concrete, deck, coping } });
+    group.add(o.group);
+    colliders.push(...o.colliders);
+  }
 
-  // Pool-Bowl: Fliesenband, weisses Stein-Coping, Deck wie der Hof
-  const stone = new THREE.MeshStandardMaterial({ color: 0xefe9dd, roughness: 0.7 });
-  add(bowl({ x: BOWL.x, z: -BOWL.d, ax: BOWL.ax, az: BOWL.az, c: BOWL.c, r: BOWL.r, depth: BOWL.depth, deck: BOWL.deck,
-    y0: 0.004, copingR: 0.075, mats: { face: poolMaterial(0.004), deck: kerbsideGround(bump, YARD_W, SEA), coping: stone } }));
-  // zwei Quarterpipes am hinteren Zaun (man fährt nach hinten hoch)
-  add(quarterpipe({ x: -3, z: -38.4, ox: 0, oz: -1, w: 6.5, r: 2.8, h: 1.9, deck: 1.6, mats: woodMats }));
-  add(quarterpipe({ x: 6.2, z: -38.4, ox: 0, oz: -1, w: 6.5, r: 2.8, h: 1.9, deck: 1.6, mats: woodMats }));
-  // Quarterpipe rechts mit grosser Plattform (man fährt nach rechts hoch)
-  const qp = quarterpipe({ x: 14.5, z: -24, ox: 1, oz: 0, w: 8, r: 2.6, h: 1.7, deck: 4, mats: woodMats });
-  add(qp);
-  // Geländer auf der Plattform (hinten und an den Seiten), Collider hinten
-  const x0 = 14.5 + qp.run, x1 = x0 + 4, y = 1.7;
+  // Geländer am Parkrand (verzinkter Stahl): Pfosten, zwei Holme; unsichtbare Wand
+  const edge = parkOutline();
+  const rail = edge.map((p, i) => {
+    const a = edge[(i - 2 + edge.length) % edge.length], b = edge[(i + 2) % edge.length];
+    const tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1;
+    // nach innen (Umriss läuft im Gegenuhrzeigersinn um die Mitte)
+    let nx = -tz / l, nz = tx / l;
+    if (parkSdf(p.x + nx * 0.5, p.z + nz * 0.5) > parkSdf(p.x, p.z)) { nx = -nx; nz = -nz; }
+    return { x: p.x + nx * 0.25, z: p.z + nz * 0.25, nx, nz };
+  });
   const bars = [];
-  for (const [ax, az, bx, bz] of [[x1 - 0.1, -20.1, x1 - 0.1, -27.9], [x0 + 0.3, -20.1, x1 - 0.1, -20.1], [x0 + 0.3, -27.9, x1 - 0.1, -27.9]]) {
-    const len = Math.hypot(bx - ax, bz - az);
-    const ang = Math.atan2(-(bz - az), bx - ax);
-    for (const hy of [0.5, 1.0]) bars.push(new THREE.CylinderGeometry(0.025, 0.025, len, 6).rotateZ(Math.PI / 2).rotateY(ang).translate((ax + bx) / 2, y + hy, (az + bz) / 2));
-    const n = Math.max(2, Math.round(len / 1.3));
-    for (let i = 0; i <= n; i++) bars.push(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6).translate(ax + (bx - ax) * i / n, y + 0.5, az + (bz - az) * i / n));
+  for (const hy of [0.52, 1.02]) {
+    const curve = new THREE.CatmullRomCurve3(rail.map((p) => new THREE.Vector3(p.x, hy, p.z)), true);
+    bars.push(new THREE.TubeGeometry(curve, rail.length, 0.026, 6, true));
   }
-  group.add(merged(ctx, bars, new THREE.MeshStandardMaterial({ color: 0x2c3035, roughness: 0.5, metalness: 0.6 })));
-  const railCol = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 8).translate(x1 - 0.1, y + 0.5, -24));
-  railCol.visible = false;
-  group.add(railCol);
-  colliders.push(railCol);
-  // Rahmen unter der Plattform (sichtbare Stützen an der offenen Seite)
-  const posts = [];
-  for (const z of [-20.2, -22.6, -25.4, -27.8]) posts.push(new THREE.BoxGeometry(0.12, y, 0.12).translate(x1 - 0.06, y / 2, z));
-  group.add(merged(ctx, posts, plySide));
-  return { group, colliders };
-}
+  let acc = 0;
+  for (let i = 0; i < rail.length; i++) {
+    const p = rail[i], q = rail[(i + 1) % rail.length];
+    acc += Math.hypot(q.x - p.x, q.z - p.z);
+    if (acc >= 2.4) { acc = 0; bars.push(new THREE.CylinderGeometry(0.03, 0.03, 1.04, 6).translate(p.x, 0.52, p.z)); }
+  }
+  group.add(merged(ctx, bars, new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.42, metalness: 0.75 })));
+  for (let i = 0; i < rail.length; i += 6) {
+    const p = rail[i], q = rail[(i + 6) % rail.length];
+    const len = Math.hypot(q.x - p.x, q.z - p.z) + 0.3;
+    const c = new THREE.Mesh(new THREE.BoxGeometry(len, 1.2, 0.25)
+      .applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-(q.z - p.z), q.x - p.x)).setPosition((p.x + q.x) / 2, 0.6, (p.z + q.z) / 2)));
+    c.visible = false;
+    group.add(c);
+    colliders.push(c);
+  }
 
-function buildFirePit(ctx, colliders) {
-  const g = new THREE.Group();
-  const cx = PIT.x, cz = -PIT.d;
-  // Ring aus Natursteinen, innen Glut und Holz, kleine Flammen
-  const stones = [];
-  const n = 18;
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2;
-    const s = blob(0.3 + rnd() * 0.08, 0.75, 0);
-    s.translate(cx + Math.cos(a) * PIT.r, 0.24, cz + Math.sin(a) * PIT.r);
-    stones.push(tint(s, [0x9a948a, 0x857f76, 0xa8a297][k % 3], 0.1));
+  // Tröge mit Palmen am Rand (rund, Beton), nur wo frei
+  const trough = [], soil = [];
+  const spots = [];
+  for (let i = 0; i < rail.length; i += 4) {
+    const p = rail[i];
+    const x = p.x + p.nx * 2.2, z = p.z + p.nz * 2.2;
+    if (bowlDepthAt(x, z, 3.6) || moundAt(x, z) > 0 || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 14)) continue;
+    if (Math.abs(x - 3.5) < 3 && z < 0 && z > -13) continue;   // Ledge
+    if (Math.abs(x - 9) < 3 && z < 0 && z > -11) continue;     // Rail
+    if (Math.abs(x) < 3 && z > -4) continue;                   // Start
+    spots.push([x, z]);
   }
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2 + 0.2;
-    const s = blob(0.26, 0.7, 0);
-    s.translate(cx + Math.cos(a) * (PIT.r - 0.42), 0.46, cz + Math.sin(a) * (PIT.r - 0.42));
-    stones.push(tint(s, 0x8f897f, 0.12));
+  for (const [x, z] of spots) {
+    trough.push(new THREE.CylinderGeometry(1.15, 1.2, 0.55, 28, 1, true).translate(x, 0.275, z));
+    trough.push(new THREE.RingGeometry(0.98, 1.15, 28).rotateX(-Math.PI / 2).translate(x, 0.55, z));
+    trough.push(new THREE.CylinderGeometry(0.98, 0.98, 0.5, 28, 1, true).translate(x, 0.3, z));
+    soil.push(new THREE.CircleGeometry(0.98, 20).rotateX(-Math.PI / 2).translate(x, 0.47, z));
+    pl.palm(x, z, 8 + rnd() * 3.5);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.55, 12).translate(x, 0.275, z));
+    c.visible = false;
+    group.add(c);
+    colliders.push(c);
   }
-  g.add(merged(ctx, stones, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, vertexColors: true }), { color: true }));
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(PIT.r - 0.3, PIT.r - 0.3, 0.3, 24).translate(cx, 0.15, cz),
-    new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1 }));
-  inner.receiveShadow = true;
-  g.add(inner);
-  const logs = [];
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.25;
-    logs.push(new THREE.CylinderGeometry(0.07, 0.08, 0.9, 7).rotateZ(Math.PI / 2 - 0.35).rotateY(a).translate(cx + Math.cos(a) * 0.12, 0.42, cz + Math.sin(a) * 0.12));
+  const troughMat = skateConcreteMaterial();
+  troughMat.side = THREE.DoubleSide;
+  group.add(merged(ctx, trough, troughMat));
+  group.add(merged(ctx, soil, new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), { shadow: false }));
+
+  // Lampen ausserhalb des Geländers
+  const poles = [], heads = [];
+  acc = 0;
+  for (let i = 0; i < rail.length; i++) {
+    const p = rail[i], q = rail[(i + 1) % rail.length];
+    acc += Math.hypot(q.x - p.x, q.z - p.z);
+    if (acc < 17) continue;
+    acc = 0;
+    const x = p.x - p.nx * 1.0, z = p.z - p.nz * 1.0;
+    poles.push(new THREE.CylinderGeometry(0.07, 0.11, 7.5, 8).translate(x, 3.75, z));
+    poles.push(new THREE.CylinderGeometry(0.045, 0.045, 1.4, 6).rotateZ(Math.PI / 2).rotateY(Math.atan2(-p.nz, p.nx)).translate(x + p.nx * 0.65, 7.4, z + p.nz * 0.65));
+    heads.push(new THREE.BoxGeometry(0.55, 0.14, 0.28).rotateY(Math.atan2(-p.nz, p.nx)).translate(x + p.nx * 1.3, 7.33, z + p.nz * 1.3));
   }
-  g.add(merged(ctx, logs, new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 })));
-  const ember = new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff5a1a, emissiveIntensity: 2.2, roughness: 1 });
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.05, 16).translate(cx, 0.31, cz), ember));
-  const flames = [];
-  for (let k = 0; k < 6; k++) {
-    const a = k * 1.05, r = k ? 0.22 : 0;
-    flames.push(new THREE.ConeGeometry(0.13 + rnd() * 0.06, 0.45 + rnd() * 0.35, 7).translate(cx + Math.cos(a) * r, 0.62, cz + Math.sin(a) * r));
-  }
-  const flame = new THREE.Mesh(ctx.mergeGeometries(flames.map((f) => clean(f))),
-    new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-  g.add(flame);
-  // Collider: Ring (man springt drüber oder prallt ab)
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(PIT.r + 0.3, PIT.r + 0.3, 0.5, 20).translate(cx, 0.25, cz));
-  col.visible = false;
-  g.add(col);
-  colliders.push(col);
-  // Holzstühle (Adirondack-Art) rundherum
-  const chairs = [];
-  for (const a of [0.6, 2.3, 4.0, 5.3]) {
-    const px = cx + Math.cos(a) * (PIT.r + 1.5), pz = cz + Math.sin(a) * (PIT.r + 1.5);
-    const m = new THREE.Matrix4().makeRotationY(-a - Math.PI / 2).setPosition(px, 0, pz);
-    const parts = [
-      new THREE.BoxGeometry(0.62, 0.05, 0.6).rotateX(-0.12).translate(0, 0.36, 0),
-      new THREE.BoxGeometry(0.62, 0.8, 0.05).rotateX(-0.35).translate(0, 0.72, 0.34),
-      new THREE.BoxGeometry(0.1, 0.04, 0.7).translate(-0.36, 0.6, 0.02),
-      new THREE.BoxGeometry(0.1, 0.04, 0.7).translate(0.36, 0.6, 0.02),
-    ];
-    for (const [lx, lz] of [[-0.36, -0.28], [0.36, -0.28], [-0.36, 0.3], [0.36, 0.3]]) parts.push(new THREE.BoxGeometry(0.06, 0.6, 0.06).translate(lx, 0.3, lz));
-    for (const p of parts) chairs.push(p.applyMatrix4(m));
-  }
-  g.add(merged(ctx, chairs, new THREE.MeshStandardMaterial({ color: 0xeee6d6, roughness: 0.8 })));
-  return g;
+  group.add(merged(ctx, poles, new THREE.MeshStandardMaterial({ color: 0x5d646a, roughness: 0.5, metalness: 0.6 })));
+  group.add(merged(ctx, heads, new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.5, emissive: 0xfff1d0, emissiveIntensity: 0.15 })));
+  return { group, colliders };
 }
 
 // --------------------------------------------------------------------------
@@ -478,8 +452,6 @@ function nearRoad(x, z, pad) {
   return false;
 }
 
-// Hof in Weltkoordinaten (für den Boden-Shader)
-const YARD_W = [-HALF - 0.2, HALF + 0.2, -BACK - 0.2, -FRONT + 0.2];
 
 // --------------------------------------------------------------------------
 // Alles zusammen
@@ -487,57 +459,10 @@ const YARD_W = [-HALF - 0.2, HALF + 0.2, -BACK - 0.2, -FRONT + 0.2];
 function buildDecor(ctx) {
   const group = new THREE.Group();
   const colliders = [];
-  const bump = null;
-
-  const ramps = buildRamps(ctx, bump);
-  group.add(ramps.group);
-  colliders.push(...ramps.colliders);
-  group.add(buildFirePit(ctx, colliders));
-
-  // --- Holzzaun (Bretter, jedes etwas anders), Pfosten, Abdeckleiste
-  const boards = [], frame = [];
-  const fenceH = 2.0;
-  const runs = [[-HALF, -FRONT, HALF, -FRONT], [HALF, -FRONT, HALF, -BACK], [HALF, -BACK, -HALF, -BACK], [-HALF, -BACK, -HALF, -FRONT]];
-  for (const [x0, z0, x1, z1] of runs) {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const tx = (x1 - x0) / len, tz = (z1 - z0) / len;
-    const ang = Math.atan2(-tz, tx);
-    for (let s = 0; s < len; s += 0.15) {
-      const h = fenceH + (rnd() - 0.5) * 0.05;
-      const m = new THREE.Matrix4().makeRotationY(ang).setPosition(x0 + tx * (s + 0.07), h / 2, z0 + tz * (s + 0.07));
-      boards.push(tint(new THREE.BoxGeometry(0.14, h, 0.025).applyMatrix4(m), [0x6e4a30, 0x7a5236, 0x664429, 0x82593a][Math.floor(rnd() * 4)], 0.08));
-    }
-    for (let s = 0; s <= len; s += 2.4) frame.push(new THREE.BoxGeometry(0.12, fenceH + 0.12, 0.12).translate(x0 + tx * s, (fenceH + 0.12) / 2, z0 + tz * s));
-    for (const y of [0.35, fenceH - 0.35]) {
-      frame.push(new THREE.BoxGeometry(len, 0.1, 0.04).translate(0, 0, 0.035).applyMatrix4(new THREE.Matrix4().makeRotationY(ang).setPosition((x0 + x1) / 2, y, (z0 + z1) / 2)));
-    }
-    frame.push(new THREE.BoxGeometry(len + 0.2, 0.05, 0.16).applyMatrix4(new THREE.Matrix4().makeRotationY(ang).setPosition((x0 + x1) / 2, fenceH + 0.05, (z0 + z1) / 2)));
-    const col = new THREE.Mesh(new THREE.BoxGeometry(len + 0.3, fenceH, 0.3).applyMatrix4(new THREE.Matrix4().makeRotationY(ang).setPosition((x0 + x1) / 2, fenceH / 2, (z0 + z1) / 2)));
-    col.visible = false;
-    group.add(col);
-    colliders.push(col);
-  }
-  group.add(merged(ctx, boards, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, vertexColors: true }), { color: true }));
-  group.add(merged(ctx, frame, new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.9 })));
-
-  // --- Pflanzen im Hof (Töpfe am Zaun) und draussen
   const pl = plants(ctx);
-  const potSpots = [[-21.5, -1], [-21.5, 8], [-17, 41.5], [-9.5, 41.5], [12, 41.5], [21.5, 38], [21.5, 10], [21.5, 2], [-6, -4], [10, -4], [16, -4], [-21.5, 36]];
-  potSpots.forEach(([x, d], i) => {
-    pl.potPlant(x, -d, i % 3 === 1 ? 'agave' : 'bush');
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.6, 8).translate(x, 0.3, -d));
-    c.visible = false;
-    group.add(c);
-    colliders.push(c);
-  });
-  // Palmen im Hof (Ecken) – Stämme sind fest
-  for (const [x, d, h] of [[-21, 41, 9.5], [21, 1, 8.5], [-21.5, 4, 7.5], [20.5, 42, 10]]) {
-    pl.palm(x, -d, h);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 6).translate(x, 1.5, -d));
-    c.visible = false;
-    group.add(c);
-    colliders.push(c);
-  }
+  const park = buildPark(ctx, pl);
+  group.add(park.group);
+  colliders.push(...park.colliders);
 
   // --- Häuser: zuerst die Nachbarn rund um den Hof, dann das Quartier
   const hb = houseBuilder(ctx);
@@ -555,12 +480,12 @@ function buildDecor(ctx) {
   for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, r = 27 + rnd() * 20;
     const x = Math.cos(a) * r, z = -19 + Math.sin(a) * r * 1.05;
-    if (Math.abs(x) < HALF + 1.5 && z < -FRONT + 1.5 && z > -BACK - 1.5) continue;
+    if (parkSdf(x, z) < 3) continue;
     if (nearRoad(x, z, ROAD_W / 2 + 2.5)) continue;
     if (rnd() < 0.12) pl.bougain(x, z, 1 + rnd() * 0.5);
     else pl.bush(x, z, 0.8 + rnd() * 0.9);
   }
-  for (const [x, z, s] of [[-28, -10, 1.3], [-29, -32, 1.1], [30, -50, 1.2], [-26, -52, 1], [31, 2, 1.1], [0, -50, 1.2]]) pl.tree(x, z, s);
+  for (const [x, z, s] of [[-31, -12, 1.3], [-31.5, -32, 1.1], [30, -50, 1.2], [-26, -52, 1], [31, 2, 1.1], [0, -51, 1.2]]) pl.tree(x, z, s);
   pl.bougain(-34, 13, 1.4); pl.bougain(-44, 12, 1.2); pl.bougain(18, 9, 1.1);
   for (const [x, z, h] of [[-30, 18, 9], [30, 18, 9.5], [-28, -48, 8], [28, -48, 9], [44, -4, 10], [-46, -30, 8.5]]) pl.palm(x, z, h);
 
@@ -634,8 +559,7 @@ function buildDecor(ctx) {
   group.add(merged(ctx, pl.fronds, vc({ side: THREE.DoubleSide, roughness: 0.75 }), { color: true }));
   group.add(merged(ctx, pl.leaves, vc({ roughness: 0.9 }), { color: true }));
   group.add(merged(ctx, pl.bloom, vc({ roughness: 0.8 }), { color: true }));
-  group.add(merged(ctx, pl.pots, vc({ roughness: 0.85 }), { color: true }));
-  group.add(merged(ctx, pl.agave, vc({ roughness: 0.6 }), { color: true }));
+  for (const m of [merged(ctx, pl.pots, vc({ roughness: 0.85 }), { color: true }), merged(ctx, pl.agave, vc({ roughness: 0.6 }), { color: true })]) if (m) group.add(m);
 
   // --- Hügel: Föhren (Instanzen in Abschnitten)
   const pine = clean(new THREE.ConeGeometry(2.2, 6.5, 7).translate(0, 5.2, 0));
@@ -723,31 +647,36 @@ export const backyard = {
   style: 'Backyard park',
   level: 'Easy',
   alt: 40,
-  desc: 'A sunny backyard in Kerbside by the sea: pool bowl, wooden quarterpipes, a ramp with a deck, ledge, rail and a fire pit in the middle.',
-  width: HALF * 2,
+  desc: 'A huge concrete park in Kerbside by the sea: a giant clover bowl, a peanut bowl, a snake run, rolling hills, ledge and rail.',
+  width: 60,
   slope: 0,
   curve: [],
   sides: 'open',
-  start: 4,               // Startpunkt vorne im Hof (Kamera nicht hinter dem Zaun)
-  finish: 2000,           // freies Fahren: kein Ziel (Zaun rundherum)
+  start: 1,               // Startpunkt vorne im Park (Kamera noch im Park)
+  finish: 2000,           // freies Fahren: kein Ziel (Geländer rundherum)
   end: 80,
   bareFinish: true,
   noArch: true,
   features: [
-    box('l1', '01', 'Ledge', 8, 7, -5, { height: 0.45, width: 0.7, fixed: true }),
-    rail('r1', '02', 'Flat Rail', 10, 7, 6, { height: 0.42, noStep: true, fixed: true }),
+    box('l1', '01', 'Ledge', 4, 7, 3.5, { height: 0.45, width: 0.7, fixed: true }),
+    rail('r1', '02', 'Flat Rail', 3, 6, 9, { height: 0.42, noStep: true, fixed: true }),
   ],
   terrain: () => ({
     slope: () => 0,
     startSlope: 0,
-    // Bowl im Boden: innen tiefer; die Stufe liegt unter dem Deck (sichtbar bleibt das Deck).
-    // Draussen: Hügel, Strand, Meer (nur Kulisse, der Zaun hält den Fahrer im Hof)
+    // Park: Mulden tiefer (die Stufe liegt unter dem Deck-Streifen am Coping),
+    // Hügel als Gelände. Draussen: Hügel, Strand, Meer (Kulisse, Geländer hält den Fahrer drin)
     height: (u, d) => {
-      if (Math.abs(u) <= HALF + 2 && d >= FRONT - 2 && d <= BACK + 2) return bowlDist(u, d) < BOWL_RUN + BOWL.deck * 0.5 ? -BOWL.depth : 0;
-      return landHeight(u, d) * smooth(6, 40, Math.max(Math.abs(u) - HALF, FRONT - d, d - BACK));
+      const z = -d;
+      const sd = parkSdf(u, z);
+      if (sd < 1) {
+        const depth = bowlDepthAt(u, z, 0.6);
+        return depth ? -depth : parkSurface(u, z);
+      }
+      return landHeight(u, d) * smooth(6, 40, sd);
     },
-    segX: 200,
-    groundMaterial: (bump) => kerbsideGround(bump, YARD_W, SEA),
+    segX: 320,
+    groundMaterial: (bump) => kerbsideGround(bump, PARK, SEA),
     decor: buildDecor,
   }),
 };
