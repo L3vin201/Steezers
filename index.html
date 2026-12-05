@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261203-skate-stance"></script>
+  <script src="js/domain.js?v=20261205-skate-feel"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Skateboard Game in Your Browser</title>
   <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
@@ -85,13 +85,13 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/hud.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/theme.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/modern.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/ui.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/hudx.css?v=20261203-skate-stance">
-  <link rel="stylesheet" href="css/lodge.css?v=20261203-skate-stance">
+  <link rel="stylesheet" href="css/menu.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/hud.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/theme.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/modern.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/ui.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/hudx.css?v=20261205-skate-feel">
+  <link rel="stylesheet" href="css/lodge.css?v=20261205-skate-feel">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -790,24 +790,28 @@
         <span class="hx-left__best" id="hx-best"></span>
         <span class="hx-left__time" id="hx-time">0:00</span>
         <div class="hud__delta hx-delta" id="hud-delta"></div>
+        <ul class="hx-goals" id="hx-goals" aria-label="Goals"></ul>
       </div>
       <div class="hx-prog" id="hx-prog">
         <span class="hx-prog__line"><span class="hx-prog__fill" id="hx-prog-fill"></span><span class="hx-prog__marks" id="hx-prog-marks"></span><span class="hx-prog__dot" id="hx-prog-dot"></span></span>
         <b class="hx-prog__m" id="hx-prog-m">0 m</b>
         <span class="hx-prog__next" id="hx-next"></span>
       </div>
-      <div class="hx-trick" id="hud-trick" aria-live="polite">
-        <div class="hx-trick__chain" id="hx-chain"></div>
-        <div class="hx-trick__name" id="hud-trick-name"></div>
-        <div class="hx-trick__meta">
-          <span class="hx-tag" id="hud-trick-rating"></span>
-          <span class="hx-trick__pts" id="hud-trick-pts"></span>
+      <!-- Trick-Verlauf unten links (Wunsch des Besitzers, eigener Stil): frühere Tricks der Line grau,
+           aktueller gross, darunter die Line mit Multiplikator-Ring -->
+      <div class="hx-feed">
+        <ol class="hx-hist" id="hx-hist"></ol>
+        <div class="hx-trick" id="hud-trick" aria-live="polite">
+          <div class="hx-trick__chain" id="hx-chain"></div>
+          <div class="hx-trick__name" id="hud-trick-name"></div>
+          <div class="hx-trick__meta">
+            <span class="hx-trick__pts" id="hud-trick-pts"></span>
+            <span class="hx-tag" id="hud-trick-rating"></span>
+          </div>
         </div>
         <div class="hx-combo" id="hud-combo">
-          <span class="hx-lbl">Combo</span>
-          <span class="hx-combo__pot" id="hud-combo-pot">0</span>
-          <span class="hx-combo__mult" id="hud-combo-mult">×1</span>
-          <span class="hx-combo__timer"><span id="hud-combo-fill"></span></span>
+          <span class="hx-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="hx-ring__bg" cx="18" cy="18" r="15.5"/><circle class="hx-ring__fg" id="hud-combo-fill" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b class="hx-combo__mult" id="hud-combo-mult">×1</b></span>
+          <span class="hx-combo__txt"><span class="hx-lbl">Line</span><span class="hx-combo__pot" id="hud-combo-pot">0</span></span>
         </div>
       </div>
       <div class="hx-stat" id="hx-stat">
@@ -884,7 +888,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261203-skate-stance';
+        main.src = 'js/main.js?v=20261205-skate-feel';
         document.body.appendChild(main);
       }
       function tryAt(i) {

@@ -5,6 +5,7 @@
 // ==========================================================================
 
 import { touch } from './touch.js';
+import { gesture } from './gesture.js';
 
 // Tastenbelegung – Grundlage für die Steuerungs-Infotafel.
 // '/' trennt Alternativen, alle anderen Einträge sind einzelne Tasten.
@@ -17,6 +18,10 @@ export const BINDINGS = [
   { group: 'Air', action: 'Wind up before the ollie, steer to spin', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Air', action: 'Hold to frontflip or backflip', keys: ['W', '/', 'S'], pad: ['LS ↑↓'] },
   { group: 'Flip tricks', action: 'Tap to pop and flip, hold to keep flipping', keys: ['—'], pad: ['—'] },
+  { group: 'Flick tricks', action: 'Hold left mouse / right stick: pull down to crouch, flick up = ollie', keys: ['Left mouse'], pad: ['RS'] },
+  { group: 'Flick tricks', action: 'Down, then up-left = kickflip, up-right = heelflip', keys: ['Left mouse'], pad: ['RS'] },
+  { group: 'Flick tricks', action: 'Down, then left or right and back = pop shove-it', keys: ['Left mouse'], pad: ['RS'] },
+  { group: 'Flick tricks', action: 'Half circle over left = 360 flip, over right = varial flip', keys: ['Left mouse'], pad: ['RS'] },
   { group: 'Flip tricks', action: 'Kickflip', keys: ['Q'], pad: ['X'] },
   { group: 'Flip tricks', action: 'Pop Shove-it', keys: ['E'], pad: ['B'] },
   { group: 'Flip tricks', action: 'Heelflip', keys: ['F'], pad: ['Y'] },
@@ -27,7 +32,7 @@ export const BINDINGS = [
   { group: 'Rails & Ledges', action: 'Lean sideways to drop off', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Ledges', action: 'Hop on the obstacle (release), ollie off at the end', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'System', action: 'Restart the run', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
+  { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS press + move'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
@@ -319,6 +324,8 @@ class Input {
     let pause = this.pressed.has('Escape');
     let lookX = 0;
     let lookY = 0;
+    let padGX = 0;
+    let padGY = 0;
 
     const pad = this.gamepad;
     if (pad) {
@@ -339,9 +346,21 @@ class Input {
       }
       restartTap = restartTap || this.padEdges[PAD.SELECT];
       pause = pause || this.padEdges[PAD.START];
-      // rechter Stick: umschauen (losgelassen → Kamera zurück)
-      lookX = dz(pad.axes[2] || 0);
-      lookY = dz(pad.axes[3] || 0);
+      // rechter Stick: Trick-Gesten (gesture.js); umschauen nur mit gedrücktem Stick (R3)
+      if (b[11]) {
+        lookX = dz(pad.axes[2] || 0);
+        lookY = dz(pad.axes[3] || 0);
+      } else {
+        padGX = dz(pad.axes[2] || 0);
+        padGY = -dz(pad.axes[3] || 0);
+      }
+    }
+    // Gesten (Maus links ziehen / rechter Stick): laden = Hocke, Schnipp = Pop + Flip
+    const g = gesture.update(padGX, padGY);
+    if (g.jump) jump = true;
+    if (g.release) {
+      jump = false;
+      if (g.slot) flipTap = g.slot;
     }
     // Touch (Handy/Tablet): Stick wie der linke Controller-Stick
     if (touch.on) {
