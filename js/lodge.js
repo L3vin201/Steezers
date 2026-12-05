@@ -1,7 +1,7 @@
 // ==========================================================================
 // lodge.js – Pocket (früher «Lodge», Name + Rahmen-Bilder des Besitzers): überall dasselbe Gerät
 //
-// Zugeklappt: Leiste im Sticker-Rahmen. Offen: Skater-Handy mit Kabel, Inhalt im Bildschirm,
+// Zugeklappt: Leiste im Gummi-Rahmen. Offen: Handy mit Kabel, Inhalt im Bildschirm,
 // Apps unten als Leiste, Home-Knopf des Handys klappt zu.
 //
 // Unten die Player-Leiste (music-ui.js): Song, Fortschritt, Play/Weiter.
