@@ -7,15 +7,15 @@
 //
 // d = Meter bergab, x quer, z = −d.
 //   Start-Platz
-//   ↓  Ten Stair     10 Stufen: Hubba, Handrail, Flat-Down Rail, Gap Rail (Kicker)
-//   ↓  Kinked Set    7 + Absatz + 7: Hubba, Kink Rail, Down Box, Gap Rail (Kicker)
-//   ↓  Eighteen      18 Stufen: Hubba, Gnarly Rail, Snake Down
+//   ↓  Fourteen      14 Stufen: Hubba, Handrail, Flat-Down Rail, Gap Rail (Kicker)
+//   ↓  Twenty        20 Stufen: Hubba, Long Rail, Down Box, Gap Rail (Kicker)
+//   ↓  Twenty-Six    26 Stufen: Hubba, Gnarly Rail, Snake Down
 //   Holzrampe (Deck auf Gerüst): Drop-in, drei Tables (Kicker, Tisch, Landung)
 //   Auslauf, Ziel (GOAL)
 //
 // Die Sprünge sind so abgestimmt (Simulation mit den Werten aus player.js), dass
-// jeder Kicker mit ~10 m/s angefahren wird: Flug 1.5–2.1 s, 11–18 m weit, Landung
-// immer auf der Schräge (auch mit Ollie und vollem Anschieben). Ollie auf den
+// jeder Kicker mit 12.5–13.2 m/s abhebt (Tempo-Fenster an der Lippe, player.js):
+// Flug ~2.4 s, ~25 m weit, Landung immer auf der Schräge (auch mit Ollie). Ollie auf den
 // Kickern gedämpft (popScale), Kanten scharf (LINE.sharpLips).
 // Boden = Gelände (Profil); auf Treppen die unsichtbare Rampe über die
 // Stufenkanten, in der Holzrampe ist der Boden ausgeschnitten (Holzdeck darüber).
@@ -29,47 +29,49 @@ const TREAD = 0.5;
 
 // Gefälle bis zur Holzrampe [von d, bis d, Gefälle]
 const PROFILE = [
-  [-1e9, 8, 0],
-  [8, 40, 0.05],
-  [40, 46, 0.035],
-  [46, 51, STAIR],
-  [51, 90, 0.04],
-  [90, 93.5, STAIR],
-  [93.5, 96, 0.04],
-  [96, 99.5, STAIR],
-  [99.5, 140, 0.04],
-  [140, 149, STAIR],
-  [149, 178, 0.015],
+  [-1e9, -8, 0],
+  [-8, 40, 0.1],
+  [40, 46, 0.05],
+  [46, 53, STAIR],               // Fourteen
+  [53, 90, 0.08],
+  [90, 98, 0.05],
+  [98, 108, STAIR],              // Twenty
+  [108, 150, 0.08],
+  [150, 163, STAIR],             // Twenty-Six
+  [163, 190, 0.02],              // flacher Auslauf: ~12 m/s an der Drop-in-Kante
 ];
-// Holzrampe: Gefälle linear zwischen Stützstellen [d, Gefälle] (negativ = bergauf)
-const WOOD = [178, 327];
+// Holzrampe: Gefälle linear zwischen Stützstellen [d, Gefälle] (negativ = bergauf).
+// Per Simulation abgestimmt (Dez 2026): Kicker 35° (0.7), Lippe mit Tempo-Fenster
+// 12.5–13.2 m/s (player.js), Tisch 12 m, Landung 0.8 über 20 m → Flug ~2.4 s,
+// ~25 m weit, Landung immer auf der Schräge (auch mit Ollie, bis ~33 m).
+const WOOD = [190, 409.5];
 const KNOTS = [
-  [178, 0], [184, 0], [190.5, 0.85], [192.5, 0.85], [199.5, 0.05],          // Drop-in (weit gerundet: folgt bis ~10 m/s)
-  [205.5, 0.05], [209.5, -0.75], [212, -0.75], [212.01, 0], [218, 0],       // Kicker 1, Tisch
-  [220, 0.7], [230, 0.7], [236, -0.07], [246, -0.07],                         // Landung 1
-  [250, -0.75], [252.5, -0.75], [252.51, 0], [258.5, 0],                    // Kicker 2
-  [260.5, 0.7], [270.5, 0.7], [276.5, -0.07], [286.5, -0.07],                 // Landung 2
-  [290.5, -0.75], [293, -0.75], [293.01, 0], [299, 0],                      // Kicker 3
-  [301, 0.7], [311, 0.7], [317, 0.05], [327, 0.05], [333, -0.06], [440, -0.06], // Landung 3, Auslauf leicht bergauf
+  [190, 0], [196, 0], [212, 0.85], [217, 0.85], [224, 0.05],                // Drop-in (16 m gerundet: folgt bis ~13 m/s)
+  [228, 0.05], [232, -0.7], [234.5, -0.7], [234.51, 0], [246.5, 0],         // Kicker 1, Tisch
+  [248.5, 0.8], [268.5, 0.8], [276.5, -0.25], [288.5, -0.25],               // Landung 1, Anlauf bergauf (bremst)
+  [292.5, -0.7], [295, -0.7], [295.01, 0], [307, 0],                        // Kicker 2
+  [309, 0.8], [329, 0.8], [337, -0.25], [349, -0.25],                       // Landung 2
+  [353, -0.7], [355.5, -0.7], [355.51, 0], [367.5, 0],                      // Kicker 3
+  [369.5, 0.8], [389.5, 0.8], [397.5, 0.05], [409.5, 0.05], [415.5, -0.06], [700, -0.06], // Landung 3, Auslauf leicht bergauf
 ];
-const LIPS = [212, 252.5, 293];
-const KNUCKLES = [218, 258.5, 299];
+const LIPS = [234.5, 295, 355.5];
+const KNUCKLES = [246.5, 307, 367.5];
+const DROP = WOOD[0] + 6;      // Drop-in-Kante (Coping)
 const DECK = 8;                // halbe Breite der Holzrampe
-// Kicker auf die Gap-Rails (Lippe d, Spur x): vor Ten Stair und Kinked Set
-const GAP_KICKS = [{ x: 4.5, lip: 38 }, { x: 4.5, lip: 82 }];
+// Kicker auf die Gap-Rails (Lippe d, Spur x): vor Fourteen und Twenty
+const GAP_KICKS = [{ x: 4.5, lip: 38 }, { x: 4.5, lip: 90 }];
 
 const STAIRS = [
-  { name: 'Ten Stair', d0: 46, n: 10, x0: -11.1, x1: 8.5 },
-  { name: 'Kinked Set', d0: 90, n: 7, x0: -11.1, x1: 8.5 },
-  { name: 'Kinked Set', d0: 96, n: 7, x0: -11.1, x1: 8.5 },
-  { name: 'Eighteen', d0: 140, n: 18, x0: -11.1, x1: 8.5 },
+  { name: 'Fourteen', d0: 46, n: 14, x0: -11.1, x1: 8.5 },
+  { name: 'Twenty', d0: 98, n: 20, x0: -11.1, x1: 8.5 },
+  { name: 'Twenty-Six', d0: 150, n: 26, x0: -11.1, x1: 8.5 },
 ];
 const D_TOP = -14;
-const GOAL = 342;
-const D_END = 400;
+const GOAL = 424;
+const D_END = 482;
 // Wände (unsichtbar): [bis d, links x, rechts x]
 const WALLS = [
-  [178, -12, 12],
+  [WOOD[0], -12, 12],
   [WOOD[1], -DECK - 0.2, DECK + 0.2],
   [D_END + 2, -12, 12],
 ];
@@ -400,7 +402,7 @@ function buildRamp(S) {
     }
   }
   // Drop-in-Kante: Stahlrohr quer (Coping, nur Optik), Kanten der Kicker und Knuckles
-  steel.push(bar(new THREE.Vector3(-DECK, B(184) - 0.02, -184), new THREE.Vector3(DECK, B(184) - 0.02, -184), 0.045, 10));
+  steel.push(bar(new THREE.Vector3(-DECK, B(DROP) - 0.02, -DROP), new THREE.Vector3(DECK, B(DROP) - 0.02, -DROP), 0.045, 10));
   const stripe = (dA, dB) => paint.push(profileBody(-DECK, DECK, dA, dB, (d) => B(d) + 0.008, (d) => B(d) - 0.02, 0.5));
   for (const l of LIPS) stripe(l - 0.5, l);
   for (const k of KNUCKLES) stripe(k - 0.25, k + 0.25);
@@ -476,7 +478,7 @@ function buildLine() {
     },
   };
   S.env = makeYard();
-  const [T1, K1, K2, T3] = STAIRS;
+  const [T1, T2, T3] = STAIRS;
 
   // ---- Start-Platz -----------------------------------------------------------
   ledge(S, 'bench1', 'Bench', -8.5, 0.55, 12, 18, 0.45, { mat: S.mats.wood });
@@ -486,22 +488,21 @@ function buildLine() {
     S.trees.push([x, d, B(d) + 0.5]);
   }
 
-  // ---- Ten Stair ---------------------------------------------------------------
+  // ---- Fourteen ----------------------------------------------------------------
   stairSet(S, T1);
   ledge(S, 'hubba1', 'Hubba', -11.55, 0.9, T1.d0 - 2, T1.d0 + T1.n * TREAD + 1.5, 0.55, { edges: [1], step: 0.5 });
   stairRail(S, 'hand1', 'Handrail', -7, [T1], 0.58, 1.5);
   stairRail(S, 'flatdown', 'Flat-Down Rail', -2, [T1], 0.5, 4);
   gapRail(S, 'one', GAP_KICKS[0].x, GAP_KICKS[0].lip, [T1]);
 
-  // ---- Kinked Set (7 + Absatz + 7) -------------------------------------------
-  stairSet(S, K1);
-  stairSet(S, K2);
-  ledge(S, 'hubba2', 'Hubba', -11.55, 0.9, K1.d0 - 2, K2.d0 + K2.n * TREAD + 1.5, 0.6, { edges: [1], step: 0.5 });
-  stairRail(S, 'kink', 'Kink Rail', -6.5, [K1, K2], 0.6, 2);
-  ledge(S, 'downbox', 'Down Box', -1.5, 0.6, K1.d0 - 2.5, K2.d0 + K2.n * TREAD + 1.5, 0.42, { mat: S.mats.box, step: 0.5 });
-  gapRail(S, 'two', GAP_KICKS[1].x, GAP_KICKS[1].lip, [K1, K2]);
+  // ---- Twenty ----------------------------------------------------------------------
+  stairSet(S, T2);
+  ledge(S, 'hubba2', 'Hubba', -11.55, 0.9, T2.d0 - 2, T2.d0 + T2.n * TREAD + 1.5, 0.6, { edges: [1], step: 0.5 });
+  stairRail(S, 'long', 'Long Rail', -6.5, [T2], 0.6, 2);
+  ledge(S, 'downbox', 'Down Box', -1.5, 0.6, T2.d0 - 2.5, T2.d0 + T2.n * TREAD + 1.5, 0.42, { mat: S.mats.box, step: 0.5 });
+  gapRail(S, 'two', GAP_KICKS[1].x, GAP_KICKS[1].lip, [T2]);
 
-  // ---- Eighteen ----------------------------------------------------------------
+  // ---- Twenty-Six ----------------------------------------------------------------
   stairSet(S, T3);
   ledge(S, 'hubba3', 'Hubba', -11.55, 0.9, T3.d0 - 2, T3.d0 + T3.n * TREAD + 1.5, 0.6, { edges: [1], step: 0.5 });
   stairRail(S, 'gnarly', 'Gnarly Rail', -6.5, [T3], 0.62, 2.5);
@@ -515,7 +516,7 @@ function buildLine() {
     pts.push([-1, B(T3.d0 + len + 1.5) + h, T3.d0 + len + 1.5]);
     rail(S, 'snake', 'Snake Down', pts, { paint: true, postEvery: 2 });
   }
-  for (const [x, d] of [[-10.6, 160], [10.6, 166]]) {
+  for (const [x, d] of [[-10.6, 168], [10.6, 175]]) {
     ledge(S, 'tree' + x + d, 'Planter', x, 1.4, d - 0.7, d + 0.7, 0.5, { mat: S.mats.granite, edges: [] });
     S.trees.push([x, d, B(d) + 0.5]);
   }
@@ -569,11 +570,11 @@ function buildCity(S) {
   const cols = [0xd8c7ab, 0xc4ab8f, 0xe2d6c2, 0xb39c86, 0xcdb89a, 0xbfb6aa, 0xd9c09a, 0xa8b0b0, 0xc79f86, 0xe0cfb4];
   const awnCols = [0x2f5d50, 0x8c2f2a, 0x2c4466, 0xb9873a, 0x4a4a4a];
   const ground = (d) => (d > WOOD[0] && d < WOOD[1] ? env(d) : B(d));
-  const house = (x0, x1, d0, d1, h, front) => {
+  const house = (x0, x1, d0, d1, h, front, sink = 3) => {
     const lo = Math.min(ground(d0), ground(d1), ground((d0 + d1) / 2));
     const hi = Math.max(ground(d0), ground(d1));
     const top = hi + h;
-    const g = tint(slab(x0, x1, lo - 3, top, d0, d1), cols[Math.floor(rnd() * cols.length)], 0.06);
+    const g = tint(slab(x0, x1, lo - sink, top, d0, d1), cols[Math.floor(rnd() * cols.length)], 0.06);
     const n = g.attributes.position.count;
     g.setAttribute('base', new THREE.BufferAttribute(new Float32Array(n).fill(hi), 1));
     houses.push(g);
@@ -607,7 +608,7 @@ function buildCity(S) {
   }
   for (let x = -110; x < 110; x += 16 + rnd() * 10) {
     const dd = D_END + 45 + rnd() * 120;
-    house(x, x + 10 + rnd() * 8, dd, dd + 14, 22 + rnd() * 50, 0);
+    house(x, x + 10 + rnd() * 8, dd, dd + 14, 22 + rnd() * 50, 0, 80);   // Skyline: Fuss tief, steht nie in der Luft
   }
   group.add(mesh(houses, townFacadeMaterial(), { keep: ['color', 'base'] }));
   group.add(mesh(roofs, new THREE.MeshStandardMaterial({ color: 0x5b5d60, roughness: 0.9 })));
@@ -631,7 +632,7 @@ function buildCity(S) {
     }
   }
   group.add(mesh(poles, new THREE.MeshStandardMaterial({ color: 0x353b40, roughness: 0.5, metalness: 0.6 })));
-  group.add(mesh(heads, new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.5, emissive: 0xfff1d0, emissiveIntensity: 0.25 })));
+  group.add(mesh(heads, new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.5, emissive: 0xffd6e4, emissiveIntensity: 1.6 })));
 
   // Bäume: Planter an der Strasse, Baumgruppen im Hof neben der Rampe
   for (let d = WOOD[0] + 6; d < WOOD[1] - 4; d += 9 + rnd() * 6) {
@@ -677,7 +678,7 @@ export const gapyard = {
   num: '02',
   name: 'Gap Yard',
   city: 'Kerbside',
-  mood: 'street',
+  mood: 'pinkdusk',
   style: 'Stairs & big air',
   level: 'Hard',
   alt: 40,
@@ -698,14 +699,14 @@ export const gapyard = {
   features: [],
   terrain: () => ({
     slope: slopeAt,
-    startSlope: 0,
+    startSlope: 0.07,
     height: () => 0,
     maxSurfaceHeight: 8,
     segX: 90,
     rowStep: 0.5,          // Zeilen genau auf Treppenkanten und Kicker-Lippen (alle auf 0.5 m)
-    lips: LIPS.map((d) => ({ d, slope: 0.75 })),   // Absprungkanten (player.js)
+    lips: LIPS.map((d) => ({ d, slope: 0.7, vmin: 12.5, vmax: 13.2, face: 5 })),   // Absprungkanten + Tempo-Fenster (player.js)
     head: 40,
-    tail: 60,
+    tail: 220,
     // Ollie auf den Holz-Kickern gedämpft: sonst fliegt man über die Landung hinaus
     // Betonkeile: halber Ollie – flacher Flug, man kommt nahe am höchsten Punkt auf die Gap-Rail
     // (zu steil von oben rastet keine Rail ein)

@@ -142,6 +142,23 @@ Object.defineProperty(MOODS, 'street', {
   },
 });
 
+// Gap Yard (Wunsch des Besitzers, Dez 2026): pinker Abendhimmel – Sonne tief vor
+// dem Fahrer (die Line hinunter), Himmel oben violett, Horizont rosa, Schatten lila,
+// eigene Strassenlampen der Map leuchten (keine Flutlichtmasten).
+Object.defineProperty(MOODS, 'pinkdusk', {
+  enumerable: false,
+  value: {
+    label: 'Pink dusk',
+    sky: { top: 0x2a1f66, mid: 0x9a5aa8, horizon: 0xff8fb4, bottom: 0xf3b2c6, glow: 0xff9fc0, stars: 0.12, moon: 0, clouds: 0.5 },
+    sun: { dir: [-30, 12, -80], color: 0xffb0c0, intensity: 3.1 },
+    hemi: { sky: 0xb4a6e6, ground: 0xa87a8a, intensity: 0.8 },
+    fog: { color: 0xe69ab6, near: 170, far: 900 },
+    exposure: 0.95,
+    lamps: false,
+    ui: { a: '#FF5FA2', b: '#5B3FB8', c: '#FFD1E4', ink: '#2A0F2E' },
+  },
+});
+
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
 for (const [old, key] of Object.entries(MOOD_ALIAS)) {
   Object.defineProperty(MOODS, old, { value: MOODS[key], enumerable: false });
