@@ -4,7 +4,7 @@
 // Balance. DOM wird nur angefasst, wenn sich ein Wert wirklich ändert.
 // ==========================================================================
 
-const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
+const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash', walk: 'Walking' };
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
 import { BOARD_GRAB_NAMES } from './skateboard.js';
@@ -114,7 +114,7 @@ export class Hud {
       const now = performance.now();
       const dt = Math.min(0.1, Math.max(0, (now - (this._kmhT || now)) / 1000));
       this._kmhT = now;
-      const goal = Math.max(0, (player.shownSpeed ?? player.speed) * 3.6 * 1.2);
+      const goal = Math.max(0, (player.shownSpeed ?? player.speed) * 3.6);   // echte km/h (Wunsch des Besitzers)
       if (this._kmh == null) { this._kmh = goal; this._kmhV = 0; }
       // kritisch gedämpfte Feder: folgt flüssig, ohne Überschiessen
       // in kleinen Schritten (sonst wird die Feder bei wenigen Bildern pro
@@ -381,7 +381,7 @@ export class Hud {
 
     // Wechsel-Anzeige unten rechts: Luft = Airtime, Rail = Rail-Zeit, sonst Tempo
     const kmh = Math.max(0, this._kmhShown || 0);
-    let mode = 'speed', lbl = 'Speed', n = String(kmh), unit = 'km/h', bar = Math.min(1, kmh / 130), row = '';
+    let mode = 'speed', lbl = 'Speed', n = String(kmh), unit = 'km/h', bar = Math.min(1, kmh / 50), row = '';
     if (player.state === 'air' && player.airTime > 0.12) {
       const h = Math.max(0, player.pos.y - player.park.heightAt(player.pos.x, -player.pos.z));
       mode = 'air'; lbl = 'Air time'; n = player.airTime.toFixed(1); unit = 's';
