@@ -110,7 +110,7 @@ const SCENES = {
   skatestairs: {
     start: { d: +(process.env.D || 52), speed: +(process.env.SPEED || 6), lane: +(process.env.LANE || -4) },
     seq: [[+(process.env.T || 4), C()]],
-    shots: [[1.2, 'side'], [1.5, 'side'], [1.8, 'chase'], [3, 'chase']],
+    shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[1.2, 'side'], [1.5, 'side'], [1.8, 'chase'], [3, 'chase']],
   },
   // Skate: Ollie auf flachem Beton
   skateollie: {
@@ -252,10 +252,16 @@ const SCENES = {
           else if (cam === 'sideclose') { cam2.position.set(P.x - fwd.z * 2.2, P.y + 0.35, P.z + fwd.x * 2.2); cam2.lookAt(P.x, P.y + 0.25, P.z); }
           else if (cam === 'f34') { cam2.position.set(P.x + fwd.x * 2.6 - fwd.z * 2.6, P.y + 1.0, P.z + fwd.z * 2.6 + fwd.x * 2.6); cam2.lookAt(P.x, P.y + 0.7, P.z); }
           else if (cam === 'front') { cam2.position.set(P.x + fwd.x * 3.6, P.y + 1.1, P.z + fwd.z * 3.6); cam2.lookAt(P.x, P.y + 0.8, P.z); }
+          else if (cam.startsWith('w:')) {
+            // feste Kamera in der Map: w:x,höhe,d,blickX,blickHöhe,blickD (Höhen über dem Boden)
+            const [x, y, d, lx, ly, ld] = cam.slice(2).split(',').map(Number);
+            const H = (a, b) => game.park.heightAt(a, b);
+            cam2.position.set(x, H(x, d) + y, -d); cam2.lookAt(lx, H(lx, ld) + ly, -ld);
+          }
           cam2.aspect = innerWidth / innerHeight; cam2.updateProjectionMatrix();
           renderer.render(scene, cam2);
         }, s.cam);
-        const f = `${String(s.i).padStart(2, '0')}_${s.cam}_t${s.t.toFixed(2)}.png`;
+        const f = `${String(s.i).padStart(2, '0')}_${s.cam.startsWith('w:') ? 'w' : s.cam}_t${s.t.toFixed(2)}.png`;
         await page.screenshot({ path: path.join(out, f), timeout: 120000 });
       }
     }

@@ -325,7 +325,7 @@ export class Hud {
 
   _buildMarks() {
     this._marksFor = LINE.id;
-    const fin = LINE.finish || 1;
+    const fin = LINE.goal || LINE.finish || 1;   // Line-Maps: Ziel (goal)
     const html = [];
     for (const f of LINE.features) {
       if (!['kicker', 'rail', 'box', 'tube', 'stairs', 'wall'].includes(f.type)) continue;
@@ -370,7 +370,7 @@ export class Hud {
 
     // Fortschritt bis ins Ziel (links)
     if (LINE.id !== this._marksFor) this._buildMarks();
-    const fin = LINE.finish || 1;
+    const fin = LINE.goal || LINE.finish || 1;   // Line-Maps: Ziel (goal)
     const d = Math.max(0, player.d);
     const k = Math.max(0, Math.min(1, d / fin));
     this._set('prog', Math.round(k * 400), () => {
@@ -408,7 +408,7 @@ export class Hud {
       this.timeEl.classList.toggle('is-low', v >= 0 && v <= 10);
     });
     // Spots ohne Ziel: keine Fortschritt-Leiste
-    this._set('noProg', LINE.finish >= 1000, (v) => { const p = document.getElementById('hx-prog'); if (p) p.style.display = v ? 'none' : ''; });
+    this._set('noProg', (LINE.goal || LINE.finish) >= 1000, (v) => { const p = document.getElementById('hx-prog'); if (p) p.style.display = v ? 'none' : ''; });
 
     // Trick: live in der Luft / auf der Rail, nach der Landung der fertige Trick
     if (live) {

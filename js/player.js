@@ -3240,6 +3240,25 @@ export class Player {
     this._onTrans = !!support.trans;
     // Seitenwand einer Erhöhung/eines Hügels: abprallen statt hochteleportieren
     if (this._hitWall(wx, wz, h, wy)) h = this.groundAt(this.pos.x, this.pos.z, this.pos.y, this._n, support);
+    // Absprungkante im Gelände (LINE.terrain.lips, z. B. Holz-Kicker in Gap Yard): die
+    // Normalen des Geländes sind über die Kante gerundet – ohne das schnappt man auf den
+    // Tisch zurück. Beim Überfahren der Lippe mit der Richtung der Kicker-Fläche abheben.
+    const lips = LINE.terrain?.lips;
+    if (lips && this.vel.y > 0.3) {
+      const dA = -wz, dB = -this.pos.z;
+      for (const L of lips) {
+        if (!(dA < L.d && dB >= L.d)) continue;
+        if (L.x0 != null && (this.pos.x < L.x0 || this.pos.x > L.x1)) continue;
+        const sp = this.vel.length();
+        const hl = Math.hypot(this.vel.x, this.vel.z) || 1;
+        const rise = Math.max(0, L.slope * (-this.vel.z / hl));
+        this.vel.set(this.vel.x / hl, rise, this.vel.z / hl).normalize().multiplyScalar(sp);
+        this.pos.y = Math.max(this.pos.y, h + 0.003);
+        if (released) this._pop(this.normal);
+        this._takeoff(this.popped && released);
+        return;
+      }
+    }
     // Felskante (Freeride): der Boden fällt steiler als ~60° in Fahrtrichtung weg →
     // abheben. Sonst klebt man an der Kante, rutscht die Wand hinunter und verliert
     // das Vorwärtstempo (Ruck in der Luft, Wunsch des Besitzers)
@@ -3252,7 +3271,10 @@ export class Player {
       this._takeoff(this.popped && released);
       return;
     }
-    if (this.pos.y > h + ((0.04))) {
+    // Scharfe Kanten (LINE.sharpLips, z. B. Betonkeile in Gap Yard): wer nach oben fährt, hebt an der
+    // Kante sofort ab – sonst schnappt man bei wenig Tempo auf den Tisch zurück (kein Absprung)
+    const sharp = LINE.sharpLips && this.vel.y > 0.3 && h > this.park.heightAt(this.pos.x, -this.pos.z) + 0.01;   // nur auf Objekten (Keil), nicht im Gelände
+    if (this.pos.y > h + (sharp ? 0.002 : 0.04)) {
       // Reinrollen (Drop-in): ohne Sprung über das Coping in eine Rundung →
       // der Wand folgen statt drüber hinaus in den flachen Boden zu fliegen
       if (!released && this._rollIn()) {

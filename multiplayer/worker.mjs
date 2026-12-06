@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 const protocol = 'steezers.v1';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const parks = new Set(['hillstreet', 'plaza', 'backyard', 'skatepark', 'mega-ramp']);
+const parks = new Set(['hillstreet', 'gapyard', 'plaza', 'backyard', 'skatepark', 'mega-ramp']);
 const hostEvents = new Set(['park', 'kick', 'end']);
 const crewEvents = new Set(['chat', 'cg', 'bye', ...hostEvents]);
 const maxCrew = 8;
