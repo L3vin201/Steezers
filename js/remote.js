@@ -39,10 +39,20 @@ export const JOINT_POS = [true, false, false, false, false, false, true, false, 
 /** Eigener Fahrer → flaches Array (für den Versand) */
 export function captureRig(rig) {
   const arr = [];
+  let r = 0;
+  const w = r3(rig.walkBlend || 0);
   for (const [o, withPos] of riderPoseJoints(rig)) {
     if (!o) {
       // Reserved positions keep saved replays and older clients readable.
-      arr.push(0, 0, 0, 1, 0, 0, 0);
+      // Board tragen (Gehen): Platz 0 = Körper-Drehung + Anteil, Platz 1 = Board im Pivot-Raum
+      if (w > 0 && r === 0) {
+        const q = rig.body.quaternion;
+        arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w), w, 0, 0);
+      } else if (w > 0 && r === 1 && rig.board) {
+        const q = rig.board.quaternion, p = rig.board.position;
+        arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(p.x), r3(p.y), r3(p.z));
+      } else arr.push(0, 0, 0, 1, 0, 0, 0);
+      r++;
       continue;
     }
     const q = o.quaternion;
@@ -50,6 +60,25 @@ export function captureRig(rig) {
     if (withPos) arr.push(r3(o.position.x), r3(o.position.y), r3(o.position.z));
   }
   return arr;
+}
+
+/**
+ * Board tragen bei anderen Fahrern / Ghosts: slots = reservierte Plätze aus captureRig
+ * ([qx, qy, qz, qw, px, py, pz]). Vor syncRig aufrufen (placeBoard lässt das Board dann stehen).
+ */
+export function applyCarry(rig, s0, s1) {
+  const w = s0 ? s0[4] : 0;
+  if (w > 0.001 && s1) {
+    rig.walkBlend = w;
+    rig.body.quaternion.set(s0[0], s0[1], s0[2], s0[3]).normalize();
+    if (rig.board && rig.board.parent === rig.pivot) {
+      rig.board.quaternion.set(s1[0], s1[1], s1[2], s1[3]).normalize();
+      rig.board.position.set(s1[4], s1[5], s1[6]);
+    }
+  } else if (rig.walkBlend) {
+    rig.walkBlend = 0;
+    rig.body.rotation.set(0, rig.boardHeld ? 0 : (rig.goofy ? 1 : -1) * Math.PI / 2, 0);
+  }
 }
 
 const _q = new THREE.Quaternion();
@@ -209,9 +238,10 @@ class Remote {
     const jb = to ? to.j : null;
     if (ja) {
       let i = 0;
+      const slots = [];
       for (const [o, withPos] of this.joints) {
         if (i + 4 > ja.length) break;
-        if (!o) { i += 7; continue; }
+        if (!o) { slots.push(ja.slice(i, i + 7)); i += 7; continue; }
         _q.set(ja[i], ja[i + 1], ja[i + 2], ja[i + 3]);
         if (jb && i + 4 <= jb.length) {
           _q2.set(jb[i], jb[i + 1], jb[i + 2], jb[i + 3]);
@@ -225,6 +255,7 @@ class Remote {
           i += 3;
         }
       }
+      applyCarry(rig, slots[0], slots[1]);
     }
     this.fresh = false;
     this.rig.root.visible = true;
