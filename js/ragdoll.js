@@ -155,6 +155,21 @@ export class Ragdoll {
       const qw = obj.getWorldQuaternion(new THREE.Quaternion());
       off[key] = this._F[key].clone().invert().multiply(qw);
     }
+    // Reflexe: Richtung des Sturzes, Biegerichtung von Knie und Ellbogen (aus der Startpose)
+    this.fallDir = new THREE.Vector3(vel.x, 0, vel.z);
+    if (this.fallDir.lengthSq() < 0.01) this.fallDir.set(0, 0, -1);
+    this.fallDir.normalize();
+    const f = this._torsoFwd(_d);
+    const side = (h, k, ft) => Math.sign(_a.subVectors(this.p[k], _b.addVectors(this.p[h], this.p[ft]).multiplyScalar(0.5)).dot(f)) || 1;
+    this.kneeSign = { L: side(P.hipL, P.kneeL, P.footL), R: side(P.hipR, P.kneeR, P.footR) };
+    // Knie: beide gleich (die Mehrheit zählt, Fahrhaltung = Knie vorne)
+    if (this.kneeSign.L !== this.kneeSign.R) this.kneeSign.L = this.kneeSign.R = 1;
+    this.limbLen = {
+      legL: dist(P.hipL, P.kneeL) + dist(P.kneeL, P.footL), legR: dist(P.hipR, P.kneeR) + dist(P.kneeR, P.footR),
+      armL: dist(P.shL, P.elL) + dist(P.elL, P.haL), armR: dist(P.shR, P.elR) + dist(P.elR, P.haR),
+    };
+    this.legStart = { L: dist(P.hipL, P.footL), R: dist(P.hipR, P.footR) };
+    this.firstHit = -1;
     this.active = true;
     this.time = 0;
     this.contact.fill(0);
@@ -234,7 +249,7 @@ export class Ragdoll {
       }
       const tk = Math.max(0.025, 0.12 * Math.exp(-this.time * 1.4));
       for (let it = 0; it < 8; it++) {
-        if (it === 0) this._tone(tk);
+        if (it === 0) { this._tone(tk); this._reflex(h); }
         this._solve();
         if (it % 2 === 1 || it === 7) hit = Math.max(hit, this._collide(groundAt, h, it === 7));
       }
@@ -243,6 +258,95 @@ export class Ragdoll {
     const v = _a.subVectors(this.p[P.pelvis], this.o[P.pelvis]).length() / this._h;
     this.rest = v < 0.6 && this.contact[P.pelvis] | this.contact[P.spine] ? this.rest + dt : 0;
     return hit;
+  }
+
+  /** Vorderseite des Oberkörpers (Brust), Welt */
+  _torsoFwd(out) {
+    const p = this.p;
+    _a.subVectors(p[P.shR], p[P.shL]);
+    _b.subVectors(p[P.neck], p[P.pelvis]);
+    return out.crossVectors(_b, _a).normalize();
+  }
+
+  /**
+   * Schutzreflexe (aktive Ragdoll): ein Mensch fällt nicht wie ein Brett.
+   * Hände strecken sich in Fallrichtung zum Boden (abfangen), Knie und Ellbogen
+   * beugen sich, danach wird der Körper locker. Knie/Ellbogen knicken nie verkehrt.
+   */
+  _reflex(h) {
+    const p = this.p, t = this.time;
+    const sm = THREE.MathUtils.smoothstep;
+    const sinceHit = this.firstHit < 0 ? 0 : t - this.firstHit;
+    // stark während des Fallens, nach dem Aufprall langsam locker
+    const R = sm(t, 0.03, 0.15) * (1 - 0.7 * sm(sinceHit, 0.25, 1.2));
+    const pull = (i, j, goal, k) => {
+      _a.subVectors(p[j], p[i]);
+      const d = _a.length();
+      if (d < 1e-6) return;
+      _a.multiplyScalar((d - goal) / d * 0.5 * k);
+      p[i].add(_a); p[j].sub(_a);
+    };
+    // Beine leicht angewinkelt (Knie ~70°), Arme leicht gebeugt
+    // (nur strecken verhindern, nicht zusammenziehen: das würde den Körper nach unten reissen)
+    const bend = (i, j, goal, k) => { if (p[i].distanceTo(p[j]) > goal) pull(i, j, goal, k); };
+    bend(P.hipL, P.footL, this.limbLen.legL * 0.9, 0.05 * R);
+    bend(P.hipR, P.footR, this.limbLen.legR * 0.9, 0.05 * R);
+    bend(P.shL, P.haL, this.limbLen.armL * 0.85, 0.06 * R);
+    bend(P.shR, P.haR, this.limbLen.armR * 0.85, 0.06 * R);
+    // Beine tragen anfangs noch (Muskeln): der Körper sackt nicht in sich zusammen,
+    // sondern kippt über die Füsse – erst dann geben die Knie nach
+    const sup = 0.35 * (1 - sm(t, 0.25, 0.75));
+    if (sup > 0) {
+      for (const [hp, ft, key] of [[P.hipL, P.footL, 'L'], [P.hipR, P.footR, 'R']]) {
+        const goal = this.legStart[key] * 0.97;
+        if (p[hp].distanceTo(p[ft]) < goal) pull(hp, ft, goal, sup);
+      }
+    }
+    // Abfangen: bis zum ersten Aufprall greifen die Hände nach vorne-unten
+    if (this.firstHit < 0 || sinceHit < 0.15) {
+      const fwd = _d.copy(this.fallDir);
+      for (const [sh, ha] of [[P.shL, P.haL], [P.shR, P.haR]]) {
+        if (this.contact[ha]) continue;
+        _c.copy(p[sh]).addScaledVector(fwd, 0.32);
+        _c.y -= 0.5;
+        _a.subVectors(_c, p[ha]).multiplyScalar(0.05 * R);
+        this._inner(ha, _a);
+      }
+    }
+    // Scharniere: Knie nur nach vorne, Ellbogen nur nach hinten
+    const f = this._torsoFwd(_n);
+    const hinge = (a, m, b, sign, minOff) => {
+      _c.addVectors(p[a], p[b]).multiplyScalar(0.5);
+      const off = _a.subVectors(p[m], _c).dot(f) * sign;
+      if (off >= minOff) return;
+      const corr = (minOff - off) * 0.5;
+      p[m].addScaledVector(f, sign * corr);
+      p[a].addScaledVector(f, -sign * corr * 0.5);
+      p[b].addScaledVector(f, -sign * corr * 0.5);
+    };
+    // Hüfte: Oberschenkel nie weit hinter den Rumpf (kein Hohlkreuz-Hechtsprung);
+    // im Fallen ziehen die Knie unter den Körper (man fällt auf Knie und Hände)
+    const tuck = 0.22 * R * (1 - sm(sinceHit, 0.3, 0.9));
+    for (const k of [P.kneeL, P.kneeR]) {
+      const off = _a.subVectors(p[k], p[P.pelvis]).dot(f);
+      const minOff = Math.max(-0.04, tuck);
+      if (off >= minOff) continue;
+      const corr = (minOff - off) * (off < -0.04 ? 0.5 : 0.06);
+      this._inner(k, _a.copy(f).multiplyScalar(corr));
+    }
+    hinge(P.hipL, P.kneeL, P.footL, this.kneeSign.L, 0.03);
+    hinge(P.hipR, P.kneeR, P.footR, this.kneeSign.R, 0.03);
+    hinge(P.shL, P.elL, P.haL, -1, -0.02);
+    hinge(P.shR, P.elR, P.haR, -1, -0.02);
+  }
+
+  /** Muskel-Kraft auf einen Punkt: der Rest des Körpers trägt die Gegenkraft
+   *  (Schwerpunkt bleibt, der Körper wird nicht von aussen gezogen) */
+  _inner(i, v) {
+    const p = this.p;
+    p[i].add(v);
+    _b.copy(v).multiplyScalar(-1 / COUNT);
+    for (let j = 0; j < COUNT; j++) p[j].add(_b);
   }
 
   _tone(k) {
@@ -295,11 +399,12 @@ export class Ragdoll {
       const vn = _a.dot(_n);
       _b.copy(_a).addScaledVector(_n, -vn);         // tangential
       const tl = _b.length();
-      const fr = Math.min(tl, 0.55 * G * h * h * 3);  // Beton: μ ~0.55 (pro Unterschritt mehrmals)
+      const fr = Math.min(tl, 0.7 * G * h * h * 3);  // Beton/Kleider: μ ~0.7 (pro Unterschritt mehrmals)
       if (tl > 1e-9) _b.multiplyScalar(1 - fr / tl);
       const bounce = vn < 0 ? -vn * 0.12 : vn;
       o.copy(p).sub(_b).addScaledVector(_n, -bounce);
       if (final) this.contact[i] = 1;
+      if (this.firstHit < 0 && i !== P.footL && i !== P.footR) this.firstHit = this.time;
     }
     return hit;
   }

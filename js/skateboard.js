@@ -193,6 +193,7 @@ const _bE = new THREE.Euler();
 export function placeBoard(rig, ANKLE_H, PIVOT_Y, fitStance) {
   const b = rig.board;
   if (!b || !b.visible || b.parent !== rig.pivot) return;
+  if (rig.walkBlend > 0) return;   // Gehen: player.js legt das Board unter den Arm
   if (rig.boardHeld) {
     // Startseite/Locker: Board steht aufrecht neben dem Fahrer, rechte Hand oben am Board
     rig.arms.R.hand.getWorldPosition(_bA);
@@ -266,7 +267,7 @@ export function boardPose(rig, p) {
 export function boardUpperBody(rig) {
   const side = rig.goofy ? -1 : 1;
   const front = side * (rig.switchStance ? -1 : 1);
-  const riding = 1 - (rig.skatePushBlend || 0);
+  const riding = (1 - (rig.skatePushBlend || 0)) * (1 - (rig.walkBlend || 0));
   rig.torso.rotation.y += front * 0.48 * riding;
   rig.head.rotation.y = front * 0.96 * riding;
 }

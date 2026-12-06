@@ -67,6 +67,13 @@ const SCENES = {
     seq: [[3.4, C()]],
     shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[0.15, 'side'], [0.35, 'side'], [0.6, 'side'], [1.0, 'f34'], [1.6, 'chase'], [2.4, 'f34'], [3.3, 'chase']],
   },
+  // Skate: absteigen (G), Board unter dem Arm, gehen, rennen, kurve, wieder aufsteigen
+  skatewalk: {
+    start: { d: -12, speed: 4, lane: 3.5, switch: process.env.SWITCH === '1' },
+    seq: [[0.3, C()], [0.05, C({ carryTap: true })], [1.0, C()], [2.0, C({ pitch: 1 })], [1.5, C({ pitch: 1, slide: true })],
+      [0.8, C({ pitch: 1, slide: true, steer: 1 })], [0.05, C({ pitch: 1, carryTap: true })], [2, C()]],
+    shots: process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [[0.35, 'side'], [0.5, 'side'], [0.65, 'side'], [0.8, 'side'], [1.0, 'f34'], [2.2, 'side'], [3.0, 'f34'], [4.5, 'side'], [5.2, 'front'], [5.75, 'side'], [5.95, 'side'], [6.3, 'chase']],
+  },
   // Skate: aus 1.6 m quer gedreht aufkommen (Sturz seitlich)
   skatebailair: {
     start: { d: -12, speed: 7, lane: 3.5, drop: { h: 1.6, spin: 1.6 } },
@@ -215,6 +222,7 @@ const SCENES = {
         return { cx: +camera.position.x.toFixed(3), cy: +camera.position.y.toFixed(3), cz: +camera.position.z.toFixed(3), cdx: cd.x, cdy: cd.y, cdz: cd.z,
           spinVel: +p.spinVel.toFixed(2), state: p.state, ny: p.normal.y, nz: p.normal.z,
           ...(() => { const w = p.rig.pivot.getWorldPosition(new p.pos.constructor()); return { wx: w.x, wy: w.y, wz: w.z }; })(),
+          rd: p._ragdoll?.active ? [0, 5, 6, 7, 12, 13, 15].map((i) => [+p._ragdoll.p[i].y.toFixed(2), +(-p._ragdoll.p[i].z).toFixed(2)]) : null,
           rlat: p.state === 'rail' && p.rail ? (() => { const r = p.rail; const V = p.pos.constructor; const a = new V().subVectors(p.pos, r.a); const sx = a.dot(r.dir); const q = r.a.clone().addScaledVector(r.dir, sx); return [+(p.pos.x - q.x).toFixed(3), +(p.pos.y - q.y).toFixed(3), +(p.pos.z - q.z).toFixed(3)]; })() : null,
           rx: p.rig.root.position.x, ry: p.rig.root.position.y, rz: p.rig.root.position.z, vx: p.vel.x, vyy: p.vel.y, vz: p.vel.z, d: +p.d.toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), v: +p.speed.toFixed(2), vy: +p.vel.y.toFixed(2),
           bgap: p.rig.board && p.rig.board.visible && p.state === 'ground' ? [-0.6, 0, 0.6].map((z) => { const V = p.pos.constructor; const w = new V(0, 0, z).applyMatrix4(p.rig.board.matrixWorld); const g = p.groundAt(w.x, w.z, w.y + 0.5, new V()); return +((w.y - g) * 100).toFixed(1); }) : null,

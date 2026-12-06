@@ -261,6 +261,17 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
   Muskel-Spannung `tone` am Anfang, innere Dämpfung, kleiner Start-Stoss): 16 Verlet-Punkte mit Gelenkgrenzen, prallen am echten Boden
   ab (`player.groundAt`), Knie/Ellbogen bleiben Scharniere. Das Brett fliegt eigenständig weiter, rollt
   auf den Rädern, rutscht auf dem Rücken. Danach steht man dort auf, wo man liegt (kein Zurücksetzen).
+- **Sturz-Reflexe** (`_reflex` in ragdoll.js, Dez 2026): Beine tragen anfangs noch (kein Zusammensacken), Knie ziehen
+  unter den Körper, Hände greifen nach vorne-unten (abfangen), Knie nur nach vorne / Ellbogen nur nach hinten.
+  Muskel-Kräfte immer über `_inner` (Gegenkraft auf den ganzen Körper) – sonst zieht ein Reflex den Körper zu Boden.
+  Nach vorne: Füsse behalten 85 % Tempo, leichte Drehung über eine Schulter (abrollen statt Bauchklatscher).
+- **Tempo realistisch (Wunsch des Besitzers):** Anzeige = echte km/h (früher ×1.2). Anschieben: ein Tritt ≈ 1.2 m/s,
+  Anschieben bis ~22 km/h (`skatePushMax` 6.2), bergab etwas langsamer (`drag` 0.0054, `rollFriction` 0.018).
+- **Gehen mit Board** (Wunsch des Besitzers, Dez 2026, Taste **G** / L3, Zustand `walk`, `_stepOff`/`_stepOn`/
+  `_updateWalk`/`_updateWalkVisual` in player.js): Absteigen = Tail drücken, Board springt unter den rechten Arm,
+  man läuft mit dem Schwung aus. W gehen, Shift rennen, S zurück, Stufen bis 45 cm. G = Board vorne ablegen und
+  draufstehen, Lauftempo bleibt. `rig.walkBlend` schaltet `placeBoard` und `boardUpperBody` aus. Test: `skatewalk`.
+  Online-Fahrer sehen das Tragen noch nicht (Board/Körper-Drehung werden nicht übertragen).
 - **Keine Markierung/Startpunkt** (Entscheid des Besitzers: keine Open World, feste Parks).
 - **Line** (`tricks.js`): Tricks zählen sofort, dazu sammelt die Line (×1, jeder weitere Trick +0.5,
   max ×6). 3.2 s am Boden ohne Trick = Line-Bonus gebucht (Manual hält sie). Sturz/Respawn = nur der
@@ -279,7 +290,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail.
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatewalk` (Board tragen), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail.
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.

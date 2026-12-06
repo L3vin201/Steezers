@@ -237,8 +237,8 @@ export class Game {
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       player.update(h, c);
-      if (i === 0 && (c.respawn || c.jumpTap || c.flipTap)) {
-        c = { ...c, respawn: false, jumpTap: false, flipTap: null };
+      if (i === 0 && (c.respawn || c.jumpTap || c.flipTap || c.carryTap)) {
+        c = { ...c, respawn: false, jumpTap: false, flipTap: null, carryTap: false };
       }
     }
     // Figur einmal pro Bild (nach der Physik)

@@ -16,6 +16,8 @@ export const BINDINGS = [
   { group: 'Ground', action: 'Ollie: crouch (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Ground', action: 'Hold for manuals: forward = nose, back = rear. Steer once to pivot 180°.', keys: ['Shift'], pad: ['LB'] },
   { group: 'Ground', action: 'In a bowl: hold forward while you ollie up the wall to pop out onto the deck', keys: ['W', '+', 'Space'], pad: ['LS ↑', '+', 'RT'] },
+  { group: 'Ground', action: 'Step off and carry the board · drop it and ride on', keys: ['G'], pad: ['LS click'] },
+  { group: 'Walking', action: 'Walk (hold Shift to run), turn with A / D', keys: ['W', '+', 'Shift'], pad: ['LS', '+', 'LB'] },
   { group: 'Air', action: 'Wind up before the ollie, steer to spin', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Air', action: 'Hold to frontflip or backflip', keys: ['W', '/', 'S'], pad: ['LS ↑↓'] },
   { group: 'Flip tricks', action: 'Tap to pop and flip, hold to keep flipping', keys: ['—'], pad: ['—'] },
@@ -58,6 +60,7 @@ export const KEY_ACTIONS = [
   { id: 'japan', group: 'Flip tricks', ctx: 'ride', label: 'Heelflip', def: ['KeyF', null] },
   { id: 'tail', group: 'Flip tricks', ctx: 'ride', label: '360 Flip', def: ['KeyC', null] },
   { id: 'cross', group: 'Flip tricks', ctx: 'ride', label: 'Varial Flip', def: ['KeyV', null] },
+  { id: 'carry', group: 'Riding', ctx: 'ride', label: 'Step off · carry board / put it down', def: ['KeyG', null] },
   { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run', def: ['KeyR', null] },
 ];
 // fest belegt (nicht änderbar)
@@ -323,6 +326,7 @@ class Input {
     const grabHeld = new Set(GRAB_IDS.filter(tapped));
     let flipTap = GRAB_IDS.find(hit) ?? null;
     let restartTap = hit('respawn');
+    let carryTap = hit('carry');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
     let pause = this.pressed.has('Escape');
     let lookX = 0;
@@ -348,6 +352,7 @@ class Input {
         if (this.padEdges[button]) flipTap ??= slot;
       }
       restartTap = restartTap || this.padEdges[PAD.SELECT];
+      carryTap = carryTap || this.padEdges[10];   // linken Stick drücken (L3)
       pause = pause || this.padEdges[PAD.START];
       // rechter Stick: Trick-Gesten (gesture.js); umschauen nur mit gedrücktem Stick (R3)
       if (b[11]) {
@@ -383,7 +388,7 @@ class Input {
     for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
     const grab = this._grabSeq[0] || null;
     const grab2 = this._grabSeq[1] || null;
-    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, flipTap, restartTap: !!restartTap, pause: !!pause, lookX, lookY };
+    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, flipTap, restartTap: !!restartTap, carryTap: !!carryTap, pause: !!pause, lookX, lookY };
   }
 }
 
