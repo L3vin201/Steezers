@@ -278,9 +278,9 @@ export function facadeMaterial() {
  * dort liegen die sichtbaren Stufen, der Boden ist nur die Rampe über die Stufenkanten).
  * extra liefert hsHole(vec2 xd) > 0.5 = Loch, hsRoad(vec2 xd) < 0 = Asphalt, hsLane = Markierung.
  */
-export function hillGround(bump, extra) {
+export function hillGround(bump, extra, key = 'hill-ground') {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, bumpMap: bump, bumpScale: 0.06 });
-  return worldShader(mat, 'hill-ground', `
+  return worldShader(mat, key, `
     vec3 P = vKbW;
     vec2 xd = vec2(P.x, -P.z);
     if (hsHole(xd) > 0.5) discard;

@@ -334,6 +334,9 @@ export function setLine(def) {
     straightTo: def.straightTo ?? null,
     straightLandings: !!def.straightLandings,
     loopAt: def.loopAt ?? null,   // Line bergab: unten (stehen bleiben) zurück nach oben
+    goal: def.goal ?? null,       // Ziel der Line (Session endet dort, game.js)
+    goalReturn: def.goalReturn ?? null,   // Free Skate: s nach dem Ziel zurück nach oben
+    sharpLips: !!def.sharpLips,   // Kanten: sofort abheben (player.js)
     zigzag: def.zigzag || 0,   // sichtbare Kurven: gerade Abschnitte abwechselnd schräg (Neigung)   // ganze Landung eines Kickers gerade (keine Kurve in der Landung)   // bis hier (m) keine Kurven, z. B. Kurven nur im Finale
   });
   LINE.terrain = def.terrain ? def.terrain(def) : null;   // eigenes Gelände der Map (js/maps/…), sonst Pistenband

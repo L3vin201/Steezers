@@ -15,7 +15,8 @@
 //   D  Lower Square   Brunnen-Ring, Granitblöcke, Bank auf Sockel, lange Flat Bar
 //   ↓  Last Set       16 Stufen, zwei Handrails, Hubba, Bank
 //   E  Street end     Querstrasse mit Curbs, Quarterpipe am Ende
-// Unten (stehen bleiben) oder R: zurück nach oben (Session läuft weiter).
+// Ziel (GOAL) nach der Querstrasse: Session endet dort (Ranked). Free Skate: unten
+// stehen bleiben oder R = zurück nach oben.
 //
 // Boden = Gelände (baseHeight): auf Treppen ist es die Rampe über die
 // Stufenkanten (im Boden-Shader ausgeschnitten, darunter die sichtbaren Stufen).
@@ -24,6 +25,9 @@
 import * as THREE from 'three';
 import { hillGround, townFacadeMaterial, skateConcreteMaterial } from './materials.js';
 import { quarterpipe } from './transition.js';
+import { goalGate } from './goal.js';
+
+const GOAL = 364;          // Ziel: nach der Querstrasse, vor der Quarterpipe
 
 const STAIR = 0.34;            // Treppen: 17 cm Stufe auf 50 cm Tritt
 const TREAD = 0.5;
@@ -623,6 +627,7 @@ function buildDecor(ctx) {
   seed = 11;
   const S = buildLine(ctx);
   buildCity(S);
+  S.group.add(goalGate({ d: GOAL, x0: -10.3, x1: 10.3, ground: (x, d) => B(d), sub: 'Hill Street' }));
   S.group.userData.colliders = S.colliders;
   S.group.userData.rails = S.rails;
   return S.group;
@@ -661,7 +666,8 @@ export const hillstreet = {
   curve: [],
   sides: 'open',
   start: -6,
-  finish: 2000,           // kein Ziel: unten zurück nach oben
+  finish: 2000,           // (alter Ski-Zielbereich aus)
+  goal: GOAL,             // Ziel: Session endet hier (Ranked), Free Skate zeigt die Zeit
   end: D_END,
   loopAt: D_END - 30,     // unten stehen bleiben = zurück nach oben
   bareFinish: true,

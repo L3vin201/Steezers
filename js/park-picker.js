@@ -5,11 +5,15 @@ import { audio } from './audio.js';
 // Spots auf der Kerbside-Karte, in Prozent der Bildbreite und Bildhöhe.
 export const PARK_POINTS = {
   hillstreet: { x: 46, y: 48 },
+  gapyard: { x: 64, y: 62 },
 };
+
+// Mitgelieferte Bilder der Spots
+const PARK_IMAGES = { hillstreet: 'assets/maps/hillstreet.webp', gapyard: 'assets/maps/gapyard.webp' };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || (line.id === 'hillstreet' ? 'assets/maps/hillstreet.webp' : null);
+  return line.photo || parkPhoto(line.id) || PARK_IMAGES[line.id] || null;
 }
 
 class ParkPicker {
