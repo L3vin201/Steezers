@@ -61,6 +61,7 @@ const GradeShader = {
 const LOOKS = {
   skate: { bloom: [0.14, 0.45, 3.0], shadow: [0.46, 0.48, 0.58], high: [1.0, 0.93, 0.8], sat: 1.14, contrast: 1.06, vignette: 0.14 },   // Kerbside: warm, satt
   street: { bloom: [0.14, 0.45, 3.0], shadow: [0.52, 0.5, 0.52], high: [1.0, 0.94, 0.82], sat: 1.12, contrast: 1.07, vignette: 0.16 },   // Hill Street: warm, Schatten neutral
+  pinkdusk: { bloom: [0.22, 0.42, 2.8], shadow: [0.46, 0.36, 0.6], high: [1.0, 0.88, 0.9], sat: 1.22, contrast: 1.14, vignette: 0.22 },   // Gap Yard: pinker Abend, Schatten lila
   day: { bloom: [0.1, 0.4, 4.0], shadow: [0.5, 0.54, 0.6], high: [1.0, 0.99, 0.97], sat: 1.0, contrast: 1.0, vignette: 0.1 },   // sanfter, kühler (eine Farbwelt)
   sunrise: { bloom: [0.12, 0.45, 3.2], shadow: [0.46, 0.49, 0.56], high: [1.0, 0.95, 0.88], sat: 1.08, contrast: 1.06, vignette: 0.12 },
   sunset: { bloom: [0.22, 0.5, 2.2], shadow: [0.44, 0.44, 0.56], high: [1.0, 0.86, 0.72], sat: 1.1, contrast: 1.08, vignette: 0.2 },
