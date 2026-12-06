@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import { hillstreet } from './maps/hillstreet.js';
+import { gapyard } from './maps/gapyard.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -170,7 +171,7 @@ export * from './maps/parts.js';
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
 // Kerbside (Stadt des Spiels): Spots einzeln, keine Open World (Entscheid des Besitzers)
-export const LINES = [hillstreet];
+export const LINES = [hillstreet, gapyard];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

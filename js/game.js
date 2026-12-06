@@ -86,6 +86,8 @@ export class Game {
   /** Line bergab: wieder oben starten (Session, Punkte und Line laufen weiter) */
   backToTop() {
     this._loopT = 0;
+    this._goalHit = false;
+    this._lapT = 0;
     this.player.reset(LINE.start);
     this.chase.snap();
     this.hud.notify(LINE.name || 'Line', 'Back to the top', '');
@@ -166,6 +168,8 @@ export class Game {
     this.runJumps = 0;
     this._reported = false;
     this._finishTimer = 0;
+    this._goalHit = false;
+    this._lapT = 0;
     this.player.reset(LINE.start);
     this.player.events.length = 0;
     this.tricks.reset();
@@ -282,6 +286,29 @@ export class Game {
       this._loopT = player.speed < 1.2 ? (this._loopT || 0) + dt : 0;
       if (this._loopT > 1.2) this.backToTop();
     } else this._loopT = 0;
+
+    // Line-Maps mit Ziel (LINE.goal, Wunsch des Besitzers für Ranked): Session endet
+    // im Ziel (Ergebnis + Rangliste), Free Skate zeigt nur die Zeit von oben bis ins Ziel
+    if (LINE.goal != null && !this._reported) {
+      this._lapT = (this._lapT || 0) + dt;
+      if (!this._goalHit && player.d > LINE.goal && player.state !== 'crash' && player.state !== 'walk') {
+        this._goalHit = true;
+        const t = this._lapT;
+        const time = `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+        audio.play('finish');
+        if (this.sessionLive) {
+          this.hud.notify('Finish', time, '');
+          this._endSession();
+          return;
+        }
+        this.hud.notify('Finish', `${time} · free skate`, '');
+      } else if (this._goalHit && player.d < LINE.goal - 30) this._goalHit = false;   // wieder oben
+      // Free Skate: kurz nach dem Ziel automatisch wieder oben (LINE.goalReturn s)
+      if (this._goalHit && LINE.goalReturn && !this.sessionLive) {
+        this._goalT = (this._goalT || 0) + dt;
+        if (this._goalT > LINE.goalReturn) this.backToTop();
+      } else this._goalT = 0;
+    }
 
     // Nach dem Ziel: Zielbereich. In die Talstation fahren oder E = Lift
     if (player.finished && this.phase === 'run') {

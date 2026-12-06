@@ -25,6 +25,18 @@ hier steht, was für alle Sitzungen gilt.
   bleibt daran hängen). Unten: `loopAt` – stehen bleiben oder Restart = zurück nach oben (`game.backToTop`).
   Gelände: `terrain.rowStep` (feinere Zeilen für Treppen), `head`/`tail` (Länge vor/nach). Stimmung `street`
   (lines.js + post.js). Boden `hillGround`, Fassaden `townFacadeMaterial` in materials.js. Bild `assets/maps/hillstreet.webp`.
+- **Ziel (Wunsch des Besitzers, Ranked):** Line-Maps haben `goal` (d). In einer Session endet sie im Ziel
+  (Ergebnis + Rangliste, `game.js`), Free Skate zeigt «Finish m:ss.s», `goalReturn` = nach x s wieder oben.
+  Zieltor `js/maps/goal.js` (`goalGate`). HUD-Fortschritt nutzt `goal`. Hill Street: Ziel d 364.
+- Zweiter Spot: **Gap Yard** (`js/maps/gapyard.js`, Plan des Besitzers Dez 2026): Ten Stair (Hubba, Handrail,
+  Flat-Down Rail), Kinked Set 7+Absatz+7 (Hubba, Kink Rail, Down Box), Eighteen (Hubba, Gnarly Rail, Snake Down);
+  vor den ersten zwei Treppen Kicker (Betonkeil 0.7 m, Ollie dort ×0.55) über 1.8 m Lücke auf eine Gap Rail (0.75 m;
+  ab ~6 m/s sicher – wer zu steil von oben kommt, rastet nicht ein, der Rail-Anfang ist dann eine Wand). Danach
+  Drop-in (weit gerundet, folgt bis ~10 m/s) in eine Holzrampe auf Gerüst (`KNOTS` = Gefälle linear, Hof `makeYard`) mit drei Tables, Ziel d 342, Free Skate nach 3 s wieder oben (`goalReturn`).
+  Sprünge per Simulation abgestimmt: Kicker ~10 m/s, Flug 1.5–2.1 s, Landung immer auf der Schräge. Kanten
+  über `terrain.lips` (player.js: Abheben an der Lippe, sonst schnappt man wegen gerundeter Normalen zurück),
+  Ollie auf den Kickern gedämpft (`popScale`), `sharpLips` nur auf Objekten (Betonkeile). Neue Map-Felder in `setLine` (park.js) eintragen, sonst fehlen sie in `LINE`. Boden-Shader pro Map eigener
+  Cache-Schlüssel (`hillGround(bump, glsl, key)`).
 - Rundungen (`js/maps/transition.js`): Fläche ist Collider mit `userData.transition` + Normalen `pn` aus dem Kreis;
   der Fahrer folgt ihr bis senkrecht (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf
   Rundungen = **pumpen**. Drop-in über das Coping rollt in die Wand (`_rollIn`), Air von der Wand fliegt zurück
@@ -38,7 +50,7 @@ hier steht, was für alle Sitzungen gilt.
 - **Free Skate** beim Reinfahren (Punkte werden gezeigt, zählen nicht). Pausenmenü **Start session**
   = 2 Min (`game.startSession`), danach Ergebnis + Rangliste. **Flat-Tricks geben keine Punkte**
   (nur ab Rampe/Rundung/Erhöhtem oder mit Höhenunterschied, `_takeoffObs` in player.js).
-- Multiplayer-Worker kennt `hillstreet` (`multiplayer/worker.mjs`) – Worker neu deployen.
+- Multiplayer-Worker kennt `hillstreet` und `gapyard` (`multiplayer/worker.mjs`) – Worker neu deployen.
 - Eigene und Community-Parks: Park Builder (`js/parkbuilder.js`), Bausteine `js/maps/parts.js`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
@@ -292,7 +304,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
 
 ## Spiel und Daten
 
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatewalk` (Board tragen), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail.
+- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatewalk` (Board tragen), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail. Alle Szenen: `LINE=gapyard`, `SEQ` (eigene Eingaben), `AFTER` (Prüfung am Ende), Kamera `w:x,h,d,lx,lh,ld` (feste Kamera in der Map).
 - Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
 - Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
 - Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
