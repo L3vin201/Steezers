@@ -194,6 +194,8 @@ const SCENES = {
     if (st.crash) game.player._crash('aufprall');   // Testfall: direkt stürzen
   }, S.start);
 
+  // HIDEUI=1: Bilder ohne HUD/Menü (z. B. für Park-Vorschaubilder)
+  if (process.env.HIDEUI) await page.addStyleTag({ content: 'body > *:not(#scene) { visibility: hidden !important; }' });
   // Aufprall bei Landungen mitschreiben (senkrecht zur Landung, m/s)
   await page.evaluate(() => {
     const p = window.steezers.game.player; window.__imp = [];

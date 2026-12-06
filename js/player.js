@@ -3244,6 +3244,17 @@ export class Player {
     // Normalen des Geländes sind über die Kante gerundet – ohne das schnappt man auf den
     // Tisch zurück. Beim Überfahren der Lippe mit der Richtung der Kicker-Fläche abheben.
     const lips = LINE.terrain?.lips;
+    // Tempo-Fenster auf der Kicker-Fläche (L.vmin/L.vmax): grosse Sprünge landen so
+    // immer auf der Landung – zu schnell = Flachstück dahinter, zu langsam = Tisch.
+    if (lips) {
+      const dB = -this.pos.z;
+      for (const L of lips) {
+        if (L.vmax == null || dB < L.d - (L.face ?? 5) || dB > L.d) continue;
+        const sp = this.vel.length();
+        const want = Math.min(L.vmax, Math.max(L.vmin ?? 0, sp));
+        if (sp > 0.1 && Math.abs(want - sp) > 1e-3) this.vel.multiplyScalar(want / sp);
+      }
+    }
     if (lips && this.vel.y > 0.3) {
       const dA = -wz, dB = -this.pos.z;
       for (const L of lips) {
