@@ -43,6 +43,7 @@ function build() {
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="pause" aria-label="Pause">II</button>
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="restart" aria-label="Restart the run">↺</button>
       <button class="touch__btn touch__btn--sys touch__btn--grab-mode mono" type="button" data-tap="grab-mode" aria-pressed="false">Grab</button>
+      <button class="touch__btn touch__btn--sys touch__btn--carry mono" type="button" data-tap="carry" aria-label="Step off and carry the board, or put it down">Board</button>
     </div>
     <div class="touch__ctx">
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="cam" data-show="ride">Camera</button>

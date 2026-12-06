@@ -271,7 +271,9 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
   `_updateWalk`/`_updateWalkVisual` in player.js): Absteigen = Tail drücken, Board springt unter den rechten Arm,
   man läuft mit dem Schwung aus. W gehen, Shift rennen, S zurück, Stufen bis 45 cm. G = Board vorne ablegen und
   draufstehen, Lauftempo bleibt. `rig.walkBlend` schaltet `placeBoard` und `boardUpperBody` aus. Test: `skatewalk`.
-  Online-Fahrer sehen das Tragen noch nicht (Board/Körper-Drehung werden nicht übertragen).
+  Online-Fahrer/Replays sehen das Tragen: die 4 reservierten Pose-Plätze (`riderPoseJoints`, je 7 Zahlen) tragen
+  Platz 0 = Körper-Drehung + `walkBlend`, Platz 1 = Board-Lage (`captureRig`/`applyCarry` in remote.js, ghost.js);
+  alte Clients überspringen sie. Handy: Knopf «Board» oben (touch.js, `data-tap="carry"`).
 - **Keine Markierung/Startpunkt** (Entscheid des Besitzers: keine Open World, feste Parks).
 - **Line** (`tricks.js`): Tricks zählen sofort, dazu sammelt die Line (×1, jeder weitere Trick +0.5,
   max ×6). 3.2 s am Boden ohne Trick = Line-Bonus gebucht (Manual hält sie). Sturz/Respawn = nur der

@@ -381,6 +381,7 @@ class Input {
       for (const slot of GRAB_IDS) if (e.has(slot)) grabHeld.add(slot);
       flipTap ??= GRAB_IDS.find((slot) => e.has(slot)) ?? null;
       restartTap = restartTap || e.has('restart');
+      carryTap = carryTap || e.has('carry');
       pause = pause || e.has('pause');
     }
     // Reihenfolge merken: neu gedrückte hinten anhängen, losgelassene raus
