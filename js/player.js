@@ -37,10 +37,10 @@ export const TUNING = {
   gravity: 9.81,
   // Widerstände
   // Skate-Spiel (Beton): Rollen statt Gleiten, Anschieben bringt mehr Tempo
-  rollFriction: 0.016,  // Rollwiderstand Räder auf Beton (μ)
-  skatePushMax: 7.5,    // darüber wird mit dem gleichen Tritt kaum noch schneller gerollt
+  rollFriction: 0.018,  // Rollwiderstand Räder auf Beton (μ)
+  skatePushMax: 6.2,    // ~22 km/h: darüber bringt Anschieben nichts mehr (Wunsch des Besitzers: realistisch)
   skatePump: 3.2,       // Pumpen in der Rundung (m/s² mit W): Schwung in Bowl und Mini-Ramp (Wunsch des Besitzers: mehr Schwung)
-  skatePush: 7.2,       // maximale Beschleunigung beim Bodenkontakt (m/s²)
+  skatePush: 5.0,       // Beschleunigung beim Fusskontakt (m/s²): ein Tritt aus dem Stand ≈ 1.2 m/s
   skatePop: 3.05,
   skatePopCharge: 1.25,
   skateCoyote: 0.055,
@@ -59,7 +59,7 @@ export const TUNING = {
   skateFlipAssistTime: 0.84,
   skateFlipAssistAngle: THREE.MathUtils.degToRad(88),
   skateFlipAssistSpeed: 5.0, // rad/s
-  drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
+  drag: 0.0054,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   // Kante / Kurven
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
@@ -164,6 +164,7 @@ function checkpoints() {
 const L_THIGH = 0.44;
 const L_SHIN = 0.44;
 const ANKLE_H = 0.11;
+const WALK_FRONT = 0; // Körper-Drehung, bei der der Fahrer nach vorne (Gehrichtung) schaut
 const PIVOT_Y = 0.9; // Drehpunkt für Spins/Flips (ungefähr Hüfte)
 const _footAlign = new THREE.Vector3();
 
@@ -2584,6 +2585,8 @@ export class Player {
       this._looseBoard = null;
     }
     this._getUp = null;          // Aufstehen (recover) setzt das danach selbst
+    this.walk = null;
+    this.rig.walkBlend = 0;
     // Auf der Pistenmitte (oder einer Lane daneben), Blick entlang der Piste
     const x = this.park.centerX(d) + lane;
     this.pos.set(x, 0, -d);
@@ -2677,6 +2680,92 @@ export class Player {
     this.maxD = furthest;
     this._getUp = from;
     this.events.push({ type: 'getup' });
+  }
+
+  // ------------------------------------------------------------------------
+  // Gehen mit dem Board unter dem Arm (Wunsch des Besitzers: wie in echt, im Fluss)
+  // Absteigen: hinterer Fuss drückt das Tail, das Board springt in die Hand,
+  // man läuft mit dem Schwung aus. Aufsteigen: Board vorne ablegen, draufstehen,
+  // das Lauftempo bleibt.
+  // ------------------------------------------------------------------------
+
+  _stepOff() {
+    this.state = 'walk';
+    this.pushing = false;
+    this.pushPhase = 0;
+    this.charge = 0;
+    this.braking = 0;
+    this.walk = { mode: 'off', t: 0, blend: 0, speed: Math.hypot(this.vel.x, this.vel.z), step: 0, from: null };
+    this.events.push({ type: 'stepOff' });
+  }
+
+  _stepOn() {
+    const W = this.walk;
+    W.mode = 'on';
+    W.t = 0;
+    W.from = null;
+    this.events.push({ type: 'stepOn' });
+  }
+
+  _updateWalk(dt, c) {
+    const W = this.walk;
+    const T_OFF = 0.6, T_ON = 0.42;
+    W.t += dt;
+    if (W.mode === 'off') {
+      W.blend = ease(Math.min(1, W.t / T_OFF));
+      if (W.t >= T_OFF) {
+        W.mode = 'walk';
+        // switch abgestiegen: Blickrichtung = Gehrichtung, Board bleibt, wo es ist
+        if (this.switch) { this.switch = false; this.rig.deckReversed = !this.rig.deckReversed; }
+      }
+    } else if (W.mode === 'on') {
+      W.blend = 1 - ease(Math.min(1, W.t / T_ON));
+    } else W.blend = 1;
+
+    // Drehen: im Stand schnell, im Laufen etwas langsamer
+    const turn = (W.mode === 'on' ? 0.8 : lerp(3.4, 2.2, Math.min(1, W.speed / 3.5))) * (W.mode === 'off' ? W.blend : 1);
+    this.heading -= c.steer * turn * dt;
+    // Tempo: W = gehen, mit Shift rennen, S = rückwärts; nach dem Absteigen läuft man aus
+    let goal = c.pitch > 0.2 ? (c.slide ? 3.6 : 1.55) : c.pitch < -0.2 ? -0.7 : 0;
+    if (W.mode === 'on') goal = Math.max(W.speed, 0);
+    const acc = W.speed > goal ? (W.mode === 'off' ? 3.2 : 4.5) : 2.6;
+    W.speed = approach(W.speed, goal, acc * dt);
+
+    const hx = -Math.sin(this.heading), hz = -Math.cos(this.heading);
+    const ox = this.pos.x, oz = this.pos.z;
+    this.pos.x += hx * W.speed * dt;
+    this.pos.z += hz * W.speed * dt;
+    // Boden: Stufen bis ~45 cm gehen hoch, höher = Hindernis
+    const g = this.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5, this.normal);
+    if (g - this.pos.y > 0.45) {
+      this.pos.x = ox; this.pos.z = oz;
+      W.speed = 0;
+    } else if (g >= this.pos.y - 0.05 || this.vel.y >= 0 && g > this.pos.y - 0.3) {
+      this.pos.y = g;
+      this.vel.y = 0;
+    } else {
+      // Kante hinunter: fallen
+      this.vel.y -= TUNING.gravity * dt;
+      this.pos.y = Math.max(g, this.pos.y + this.vel.y * dt);
+      if (this.pos.y <= g) this.vel.y = 0;
+    }
+    this.vel.x = hx * W.speed;
+    this.vel.z = hz * W.speed;
+    this.normal.copy(UP);
+    W.step += Math.abs(W.speed) * dt;
+    this._keepInBounds(dt);
+    if (this.state !== 'walk') return;
+
+    if (W.mode === 'on' && W.t >= T_ON) {
+      // auf dem Board: das Lauftempo bleibt (aus dem Rennen aufspringen)
+      const sp = Math.min(4.2, Math.max(0, W.speed) + 0.35);
+      this.state = 'ground';
+      this.walk = null;
+      this.rig.walkBlend = 0;
+      this._landAge = 0.2;
+      this.vel.set(hx * sp, 0, hz * sp);
+      this.sinceGround = 0;
+    }
   }
 
   /** Respawn am letzten Feature, das man erreicht hat */
@@ -2803,7 +2892,14 @@ export class Player {
     this._queueSkateFlip(dt, c);
 
 
+    // Board unter den Arm / wieder hinlegen (Wunsch des Besitzers)
+    if (c.carryTap) {
+      if (this.state === 'ground' && !this.butter && this.normal.y > 0.9) this._stepOff();
+      else if (this.state === 'walk' && this.walk.mode === 'walk') this._stepOn();
+    }
+
     if (this.state === 'ground') this._updateGround(dt, c);
+    else if (this.state === 'walk') this._updateWalk(dt, c);
     else if (this.state === 'air') this._updateAir(dt, c);
     else if (this.state === 'rail') this._updateRail(dt, c);
     else this._updateCrash(dt);
@@ -3272,7 +3368,7 @@ export class Player {
     }
     const contact = THREE.MathUtils.smoothstep(this.pushPhase, 0.28, 0.37)
       * (1 - THREE.MathUtils.smoothstep(this.pushPhase, 0.63, 0.73));
-    const traction = 1 - 0.65 * THREE.MathUtils.smoothstep(speed, 1, T.skatePushMax);
+    const traction = 1 - 0.72 * THREE.MathUtils.smoothstep(speed, 1, T.skatePushMax);
     return contact * traction * T.skatePush * dt;
   }
 
@@ -3935,14 +4031,21 @@ export class Player {
     const vel = this._tmp3 = (this._tmp3 || new THREE.Vector3()).copy(this.vel);
     // kleiner Stoss nach oben: der Körper hebt kurz ab und kippt über das Brett
     // (klein: man stolpert vom Brett, kein Hechtsprung)
-    vel.y = Math.max(vel.y, 0) * 0.4 + (fall === 'front' ? 0.3 : 0.15);
+    vel.y = Math.max(vel.y, 0) * 0.4 + (fall === 'front' ? 0.05 : 0.15);
     const rd = this._ragdoll;
     // Drehung nur zum Teil: das Hängenbleiben der Füsse kippt den Körper schon
-    const spin = this._tmp4 = (this._tmp4 || new THREE.Vector3()).copy(this._cb.w).multiplyScalar(0.4);
+    const spin = this._tmp4 = (this._tmp4 || new THREE.Vector3()).copy(this._cb.w).multiplyScalar(fall === 'front' ? 0.55 : 0.4);
+    // nach vorne: etwas über eine Schulter drehen – man rollt ab statt flach auf den Bauch
+    if (fall === 'front') {
+      const yaw = this._crashYaw;
+      spin.x += -Math.sin(yaw) * this._crashSideSign * 1.1;
+      spin.z += -Math.cos(yaw) * this._crashSideSign * 1.1;
+    }
     rd.start(rig, vel, spin);
     // Füsse bleiben am Brett hängen (das stoppt am Hindernis/Boden): der Körper
     // kippt drüber – bei Stürzen nach vorne deutlich, sonst etwas
-    const keep = fall === 'front' ? 0.55 : fall === 'side' ? 0.75 : 0.8;
+    // Füsse kleben am Boden/Brett (nach vorne: der Körper fällt über die Füsse, kein Hechtsprung)
+    const keep = fall === 'front' ? 0.85 : fall === 'side' ? 0.7 : 0.8;
     for (const i of [3, 4, 5, 6]) {
       const v = this._tmp.subVectors(rd.p[i], rd.o[i]);
       rd.o[i].copy(rd.p[i]).addScaledVector(v, -keep);
@@ -4603,6 +4706,10 @@ export class Player {
       this._updateCrashVisual();
       return;
     }
+    if (this.state === 'walk') {
+      this._updateWalkVisual(dt, c);
+      return;
+    }
     rig.pivot.position.set(0, PIVOT_Y, 0);
 
     const onRail = this.state === 'rail';
@@ -5223,6 +5330,126 @@ export class Player {
       rig.root.position.y += this._boardLift;
       updateJoints(rig);
     }
+  }
+
+  /** Gehen: Schritte, Board unter dem rechten Arm, Übergänge vom/aufs Board */
+  _updateWalkVisual(dt, c) {
+    const rig = this.rig;
+    const W = this.walk;
+    const S = THREE.MathUtils.smoothstep;
+    const k = W.blend;
+    rig.walkBlend = Math.max(k, 1e-4);
+    rig.skatePushBlend = 0;
+    rig.skatePush = null;
+    rig.pushBoardY = null;
+    rig.flipState = null;
+    rig.boardGround = false;
+    rig.switchStance = this.switch;
+    rig.armFree = 0;
+    rig.root.position.copy(this.pos);
+    rig.pivot.position.set(0, PIVOT_Y, 0);
+    rig.pivot.quaternion.setFromAxisAngle(UP, this.heading + (this.switch ? Math.PI : 0));
+    this._smoothUp.copy(UP);
+    // Körper dreht vom Querstand nach vorne (etwas vor dem Board)
+    const side = rig.goofy ? 1 : -1;
+    const ride = side * Math.PI / 2;
+    const walkYaw = WALK_FRONT - (this.switch ? Math.PI : 0);
+    rig.body.rotation.y = ride + wrapAngle(walkYaw - ride) * ease(Math.min(1, k * 1.3));
+    rig.body.position.x = 0;
+
+    // Schritte: Phase läuft mit der zurückgelegten Strecke (Füsse rutschen nicht)
+    const sp = Math.abs(W.speed);
+    const run = S(sp, 1.9, 3.3);
+    const stride = lerp(1.3, 2.3, run);
+    W.phase = ((W.phase || 0) + W.speed * dt / stride + 1) % 1;
+    const ph = W.phase * Math.PI * 2;
+    W.amp = damp(W.amp || 0, Math.min(1, sp / 0.9), 8, dt);
+    const amp = W.amp;
+    const t = basePose();
+    const stepping = W.mode !== 'on';
+    const hipA = lerp(0.34, 0.6, run) * amp;
+    const kneeA = lerp(0.6, 1.35, run) * amp;
+    const leg = (o) => {
+      const hip = hipA * Math.sin(ph + o) + run * 0.12;
+      const swing = Math.max(0, Math.cos(ph + o));
+      return [hip, 0.1 + run * 0.22 + kneeA * swing * swing];
+    };
+    const [hL, kL] = leg(0);
+    const [hR, kR] = leg(Math.PI);
+    t.legDirect = stepping ? 1 : k;
+    t.hipL = hL; t.kneeL = kL; t.hipR = hR; t.kneeR = kR;
+    t.abdL = t.abdR = -BOARD_SPREAD;
+    t.rotL = t.rotR = 0;
+    t.crouch = stepping ? -0.13 - BOARD_CROUCH + run * 0.06 : t.crouch;
+    t.stance = stepping ? -BOARD_SPREAD * 0.5 : 0;
+    t.lean = stepping ? 0.04 + run * 0.2 + Math.max(0, W.speed - 2) * 0.02 : t.lean;
+    t.twist = stepping ? -0.14 * amp * Math.sin(ph) : 0;
+    // freier Arm pendelt gegen das Bein, der rechte hält das Board
+    const armA = lerp(0.35, 0.8, run) * amp;
+    if (stepping) {
+      t.lsx = armA * Math.sin(ph + Math.PI) + 0.05; t.lsz = -0.12; t.lel = 0.25 + run * 1.0;
+      t.rsx = 0.05; t.rsz = 0.42; t.rel = 1.05;
+    }
+    // Absteigen: kurz in die Knie (Tail drücken), dann aufrichten
+    if (W.mode === 'off') t.crouch += 0.25 * (1 - S(W.t, 0.15, 0.45));
+    this._blendPose(t, dt, W.mode === 'walk' ? 11 : 9);
+    this._headYaw = damp(this._headYaw || 0, THREE.MathUtils.clamp(-c.steer * 0.25, -0.4, 0.4), 6, dt);
+    rig.head.rotation.y = this._headYaw;
+    syncRig(rig, false);
+
+    // --- Board ---
+    const b = rig.board;
+    if (!b) return;
+    rig.root.updateMatrixWorld(true);
+    const top = b.userData.deckTop ?? 0.1;
+    const rev = this._q2.setFromAxisAngle(UP, rig.deckReversed ? Math.PI : 0);
+    // unter dem Arm: Deck senkrecht, Griptape zum Körper, Nose leicht nach unten
+    const sh = rig.arms.R.shoulder.getWorldPosition(this._tmp);
+    rig.pivot.worldToLocal(sh);
+    const out = Math.sign(sh.x) || 1;
+    const carryQ = (this._walkQ || (this._walkQ = new THREE.Quaternion()))
+      .setFromAxisAngle(AXIS_X, 0.22)
+      .multiply(this._q.setFromAxisAngle(AXIS_Z, out * Math.PI / 2))
+      .multiply(rev);
+    const carryP = (this._walkP || (this._walkP = new THREE.Vector3()))
+      .set(sh.x + out * (0.03 + top), sh.y - 0.28, sh.z + 0.04);
+    // auf dem Boden (Fahrstellung)
+    const toes = rig.goofy ? -1 : 1;
+    const groundP = this._tmp2.set(toes * 0.064, -PIVOT_Y + 0.003, 0);
+    const groundQ = (this._walkGQ || (this._walkGQ = new THREE.Quaternion())).copy(rev);
+    if (W.mode === 'off') {
+      if (!W.from) W.from = { p: b.position.clone(), q: b.quaternion.clone() };
+      const u = W.t / 0.6;
+      // Tail drücken: Nose kommt hoch (Drehung um das Tail)
+      const s = this.switch ? -1 : 1;
+      const pop = S(u, 0.02, 0.3) * 1.05;
+      const pp = this._walkPop || (this._walkPop = new THREE.Vector3());
+      const tail = this._walkTail || (this._walkTail = new THREE.Vector3());
+      tail.set(0, 0, 0.36 * s).applyQuaternion(W.from.q).add(W.from.p);
+      const popQ = this._walkPQ || (this._walkPQ = new THREE.Quaternion());
+      popQ.setFromAxisAngle(AXIS_X, pop * s).multiply(W.from.q);
+      pp.set(0, 0, 0.36 * s).applyQuaternion(popQ);
+      pp.subVectors(tail, pp);
+      // dann in die Hand und unter den Arm
+      const g = ease(S(u, 0.28, 1));
+      b.position.lerpVectors(pp, carryP, g);
+      b.position.y += Math.sin(Math.PI * g) * 0.12;
+      b.quaternion.slerpQuaternions(popQ, carryQ, g);
+    } else if (W.mode === 'on') {
+      const u = Math.min(1, W.t / 0.42);
+      const g = ease(u);
+      const s = this.switch ? -1 : 1;
+      // vor dem Körper ablegen, dann steht man drauf
+      b.position.lerpVectors(carryP, groundP, g);
+      b.position.z += -0.25 * s * Math.sin(Math.PI * g);
+      b.quaternion.slerpQuaternions(carryQ, groundQ, S(u, 0, 0.8));
+    } else {
+      b.position.copy(carryP);
+      b.quaternion.copy(carryQ);
+    }
+    b.updateMatrixWorld(true);
+    const wh = b.userData.wheels;
+    if (wh) for (const w of wh) w.rotation.x = this._wheelA || 0;
   }
 
   _grabPose(target) {
