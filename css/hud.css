@@ -687,6 +687,7 @@ body.is-replay-clean .grain, body.is-replay-clean .scene-fade { display: none; }
 }
 .touch__btn--sys { width: 40px; height: 40px; border-radius: var(--radius-control); font-size: 14px; letter-spacing: 0; }
 .touch__btn--grab-mode { width: 54px; font-size: 11px; }
+.touch__btn--carry { width: 54px; font-size: 11px; }
 .touch__btn--grab-mode[aria-pressed="true"] { background: var(--signal); color: var(--ink); }
 
 /* rechts: Pop gross, Grabs klein im Viertelkreis darum (oben/links) */

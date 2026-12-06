@@ -210,6 +210,7 @@ const SCENES = {
   let t = 0;
   let si = 0;
   const sorted = shots.map((s, i) => ({ t: s[0], cam: s[1], i })).sort((a, b) => a.t - b.t);
+  if (process.env.SEQ) S.seq = JSON.parse(process.env.SEQ).map(([d, o]) => [d, C(o)]);   // eigene Eingaben
   for (const [dur, c] of S.seq) {
     const n = Math.round(dur / DT);
     for (let k = 0; k < n; k++) {
@@ -353,5 +354,6 @@ const SCENES = {
   const line = await page.evaluate(() => { const t = window.steezers.game.tricks; const l = t.line; return l ? `${l.n} Tricks, ${l.pts} Punkte, ×${t.multiplier}` : '—'; });
   console.log(`Offene Line: ${line}`);
   if (errs.length) console.log('Fehler:\n' + errs.join('\n'));
+  if (process.env.AFTER) console.log('AFTER:', JSON.stringify(await page.evaluate(process.env.AFTER)));   // eigene Prüfung am Ende
   await browser.close();
 })();

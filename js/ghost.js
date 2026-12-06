@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { buildRider, syncRig } from './player.js';
 import { resolveOutfit, outfit } from './outfit.js';
-import { captureRig, riderPoseJoints, JOINT_POS, nameTag, disposeTag } from './remote.js';
+import { captureRig, riderPoseJoints, JOINT_POS, nameTag, disposeTag, applyCarry } from './remote.js';
 import { settings } from './settings.js';
 import { party } from './party.js';
 import { auth } from './auth.js';
@@ -465,13 +465,19 @@ class Ghost {
     slq(rig.pivot.quaternion, 0);
     let qo = 4;
     let fo = 7;
+    const slots = [];
     for (let j = 0; j < NJ; j++) {
       const [o, withPos] = joints[j];
-      if (!o) { qo += 4; fo += 3; continue; }
+      if (!o) {
+        const S = 1 / 32767;
+        slots.push([q[qa + qo] * S, q[qa + qo + 1] * S, q[qa + qo + 2] * S, q[qa + qo + 3] * S, L(fo), L(fo + 1), L(fo + 2)]);
+        qo += 4; fo += 3; continue;
+      }
       slq(o.quaternion, qo);
       qo += 4;
       if (withPos) { o.position.set(L(fo), L(fo + 1), L(fo + 2)); fo += 3; }
     }
+    applyCarry(rig, slots[0], slots[1]);
     syncRig(rig);
   }
 }
