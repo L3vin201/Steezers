@@ -1,5 +1,5 @@
 # Farbzonen für den Park-Fahrer (Modell des Besitzers aus Meshy, Dez 2026, ohne Textur).
-# Aufruf: python3 tools/meshy/build_zones_park.py tools/meshy <quelle.glb> assets/models/rider_park.glb
+# Aufruf: python3 tools/meshy/build_zones_park.py tools/meshy <quelle.glb> game/assets/models/rider_park.glb
 # Zonen wie SLOTS in player.js: 1 Jacke, 3 Hose, 4 Handschuhe, 5 Helm, 6 Glas, 7 Brillenrahmen,
 # 10 Schuhe, 11 Gesicht (Sturmhaube). Grenzen: Knochen-Gewichte + Höhe, an Helm/Brille/Gesicht,
 # Jackensaum und Hosensaum per Region-Wachstum entlang der Falten (seg.py).
