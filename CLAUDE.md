@@ -58,8 +58,15 @@ hier steht, was für alle Sitzungen gilt.
 - Ein Mesh (16978 Punkte), ohne Textur, Mixamo-Skelett **ohne** `mixamorig:`-Präfix, schaut nach +Z, 1.90 m.
 - Inhalt: Helm, Brille, Sturmhaube (Gesicht nie als Haut färben), Kapuzenjacke (Saum ~y 0.848), Baggy-Hose,
   Schuhe, Handschuhe.
-- Farbzonen im Attribut `_SLOTID`: 1 Jacke, 3 Hose, 4 Handschuhe, 5 Helm, 6 Glas, 7 Brillenrahmen,
-  10 Schuhe, 11 Sturmhaube.
+- **Farben wie das Vorlage-Bild des Besitzers** (die GLB selbst ist grau, ohne Textur): Jacke hellgrau mit
+  schwarzem Reissverschluss, Brust- und Handtaschen-Zippern und schwarzem Kapuzenfutter; Hose, Handschuhe,
+  Schuhe, Helm (matt), Sturmhaube schwarz; Brille rot-orange verspiegelt mit schwarzem Rahmen. **Kein Muster.**
+  Kleider matt (Rauheit ~0.9), nicht glänzend.
+- `rider_park.glb` hat **eine Fläche (Primitive) mit eigenem Material pro Zone**: jacket, trim (schwarze Details),
+  pants, gloves, helmet, lens, goggle_frame, boots, balaclava – plus Attribut `_SLOTID` (1 Jacke, 2 Details,
+  3 Hose, 4 Handschuhe, 5 Helm, 6 Glas, 7 Rahmen, 10 Schuhe, 11 Sturmhaube). Jedes Dreieck gehört genau einer
+  Zone (keine Zacken). Brille (`goggle.py`) und Zipper (`trim.py`) sind fein unterteilt und folgen glatten Linien.
+  Neu bauen: `python3 tools/meshy/build_zones_park.py tools/meshy tools/meshy/rider_park_src.glb assets/models/rider_park.glb`.
 - Kleidung neu formen nur aus der Lage (Rumpf-/Arm-/Beinachse), **nie aus der Normale** (an Nähten
   liegen Punkte doppelt → reisst auf). Immer clean: keine Löcher, keine Fäden.
 
