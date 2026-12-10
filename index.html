@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261210-ski"></script>
+  <script src="js/domain.js?v=20261210-ski2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steezers – Freestyle Ski Game in Your Browser</title>
   <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
@@ -16,14 +16,14 @@
   <meta property="og:site_name" content="Steezers">
   <meta property="og:title" content="Steezers – freestyle skiing in your browser">
   <meta property="og:description" content="Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
-  <meta property="og:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski">
+  <meta property="og:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Steezers – a freestyle skier in a park jacket next to the game logo">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Steezers – freestyle skiing in your browser">
   <meta name="twitter:description" content="Kickers, rails, grabs and party mode with friends. Free, no download.">
-  <meta name="twitter:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski">
+  <meta name="twitter:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski2">
   <meta name="theme-color" content="#0d1220">
   <!-- Google: was das ist (Spiel im Browser, gratis) -->
   <script type="application/ld+json">
@@ -32,8 +32,8 @@
     "@type": "VideoGame",
     "name": "Steezers",
     "url": "https://steezers.app/",
-    "image": "https://steezers.app/assets/og.jpg?v=20261210-ski",
-    "logo": "https://steezers.app/assets/logo/logo-512.png?v=20261210-ski",
+    "image": "https://steezers.app/assets/og.jpg?v=20261210-ski2",
+    "logo": "https://steezers.app/assets/logo/logo-512.png?v=20261210-ski2",
     "description": "Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.",
     "genre": ["Sports", "Skiing", "Freestyle"],
     "gamePlatform": ["Web browser", "PC", "Mobile"],
@@ -43,9 +43,9 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png?v=20261210-ski">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261210-ski">
-  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png?v=20261210-ski">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png?v=20261210-ski2">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261210-ski2">
+  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png?v=20261210-ski2">
 
   <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
   <style>
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/hud.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/theme.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/modern.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/ui.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/hudx.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/lodge.css?v=20261210-ski">
-  <link rel="stylesheet" href="css/pause.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/menu.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/hud.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/theme.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/modern.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/ui.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/hudx.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/lodge.css?v=20261210-ski2">
+  <link rel="stylesheet" href="css/pause.css?v=20261210-ski2">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -100,7 +100,7 @@
   <div class="boot" id="boot" role="status" aria-label="Loading Steezers">
     <div class="boot__center">
       <div class="boot__brand">
-        <img class="boot__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="">
+        <img class="boot__mark" src="assets/logo/mark-white.png?v=20261210-ski2" alt="">
         <span class="boot__name">Steezers</span>
       </div>
       <div class="boot__track" aria-hidden="true"><span class="boot__fill" id="boot-fill"></span></div>
@@ -559,9 +559,13 @@
       <div class="rx__main">
         <b class="rx__score" id="res-score">0</b>
         <ul class="rx__facts">
-          <li><b id="res-besttrick">—</b> best trick</li>
-          <li><b id="rx-mult">×1</b> max combo</li>
-          <li><b id="res-tricks">0</b> tricks</li>
+          <li hidden><b id="res-besttrick">—</b> best trick</li>
+          <li hidden><b id="rx-mult">×1</b> max combo</li>
+          <li hidden><b id="res-tricks">0</b> tricks</li>
+          <li><b id="rx-speed">0</b> km/h top</li>
+          <li><b id="rx-air">0.0</b> s air</li>
+          <li><b id="rx-jumps">0</b> jumps</li>
+          <li><b id="rx-falls">0</b> falls</li>
           <li><b id="rx-xp">+0</b> XP</li>
           <li class="rx__steez" id="res-steez" hidden><b id="res-steez-n">+0</b> Steez<em id="res-steez-parts"></em></li>
           <li class="rx__lvup" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></li>
@@ -635,7 +639,7 @@
     <!-- Seitenmenü -->
     <aside class="side quick-menu" id="side-panel" aria-labelledby="quick-close-title" hidden>
       <header class="qm__head">
-        <img class="qm__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="">
+        <img class="qm__mark" src="assets/logo/mark-white.png?v=20261210-ski2" alt="">
         <div class="qm__heading">
           <h2 id="quick-close-title">Menu</h2>
           <span class="qm__context">Steezers Lodge</span>
@@ -693,7 +697,7 @@
         <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
-      <img class="dock__mark" src="assets/logo/mark-white.png?v=20261210-ski" width="152" height="205" alt="Steezers">
+      <img class="dock__mark" src="assets/logo/mark-white.png?v=20261210-ski2" width="152" height="205" alt="Steezers">
       <!-- Steez und Level oben rechts (menu.js _renderAccount, home-cards.js) -->
       <div class="tb">
         <span class="tb__steez" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
@@ -855,7 +859,7 @@
         <span class="hud__pop-bar"><span class="hud__pop-fill" id="hud-pop-fill"></span></span>
         <span class="hud__pop-max mono">Max</span>
       </div>
-      <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span>Hold <b>R</b> Restart</span><span>Hold <b>Right mouse</b> Look around</span></div>
+      <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span><b>X</b> Marker</span><span><b>R</b> Back to marker</span><span>Hold <b>Right mouse</b> Look around</span></div>
       <div class="hud__restart" id="hud-restart" aria-hidden="true">
         <span class="hud__restart-ring"><span class="hud__restart-n">3</span></span>
         <span class="hud__restart-txt"><b>Restart run</b><span class="mono">let go to cancel</span></span>
@@ -895,7 +899,7 @@
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" role="status" hidden>
     <div class="loader__content">
-      <img class="loader__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="Steezers">
+      <img class="loader__mark" src="assets/logo/mark-white.png?v=20261210-ski2" alt="Steezers">
       <div class="loader__main">
         <p class="loader__sub" id="loader-line"></p>
         <h2 class="loader__title" id="loader-name"></h2>
@@ -934,7 +938,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261210-ski';
+        main.src = 'js/main.js?v=20261210-ski2';
         document.body.appendChild(main);
       }
       function tryAt(i) {
