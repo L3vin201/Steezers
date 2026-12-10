@@ -15,6 +15,13 @@ export const RELEASE_AT = '2026-11-28T17:00:00Z';
 
 export const ANNOUNCEMENTS = [
   {
+    id: 'snowboard',
+    date: '2026-11-28',
+    tag: 'New',
+    title: 'Snowboard is here!',
+    text: 'Switch between skis and snowboard in the Locker (Gear), choose Regular or Goofy. Same speed, same jumps, same points – only the tricks get snowboard names: Indy, Melon, Method, Stalefish, Frontside/Backside spins. Plus a cleaner Locker with tabs and 3 outfit slots.',
+  },
+  {
     id: 'release-1-0',
     kind: 'release',
     tag: 'Official release',
@@ -27,9 +34,9 @@ export const ANNOUNCEMENTS = [
     date: '2026-11-12',
     tag: 'Coming soon',
     title: 'Advent calendar',
-    text: 'Open a new door every day from 1 to 24 December.',
+    text: 'From 1 December the village gets ready for Christmas. Open a new door every day until the 24th – log in daily so you don\'t miss one.',
     images: [
-      { src: 'assets/bg/default/home.jpg', alt: 'The Steezers skatepark at sunset' },
+      { src: 'assets/news/advent.jpg', alt: 'The Steezers ski village at dusk with lit windows and falling snow' },
     ],
   },
 ];
@@ -37,38 +44,73 @@ export const ANNOUNCEMENTS = [
 // Patch Notes: new = neu dazugekommen, changed = verbessert/geändert
 export const UPDATES = [
   {
-    id: 'u-2026-12-05-backyard-bowl',
-    date: '2026-12-05',
-    title: 'Backyard bowl, coping grinds & new menus',
-    new: [
-      'Grind the coping of the Backyard bowl: 50-50, boardslide, nosegrind, 5-0 and more',
-      'All parks: Shift when landing on a rail = boardslide, W/S on the rail = nose or tail',
-      'Ollie out: hold W and ollie up the wall to pop out onto the deck',
-      'New How to play page (bottom left on Home)',
-    ],
-    changed: [
-      'Backyard: smoother drop-ins, stronger pumping, airs fly back into the wall, cleaner landings',
-      'Backyard: you can ride on the sand around the park, fewer small bumps in the bowl',
-      'New Home: weekly, challenges and daily shop at a glance, pick your game mode in a popup',
-      'New Locker: your rider in the middle, all parts and outfits around',
-      'New pause menu',
-    ],
-  },
-  {
     id: 'u-2026-11-29-new-scoring',
     date: '2026-11-29',
-    title: 'New scoring and smoother riding',
+    title: 'New scoring, new grabs, smoother game',
     new: [
       'Brand new scoring: no more combo streak – every trick counts right away, with much bigger scores',
       'More counts: grab type, hold time, big air (height + distance), late spins, switch, both spin directions, sweet spot landings, variety',
       'Points count up live while you are in the air',
       'Landings now matter: a clean landing (forward or switch) adds a green bonus, a bad one takes points off in red – and you see why (over-rotated, backseat, flat landing …)',
+      'Only real airs count: butters and small hops on the ground give no points',
       'Run bonus at the finish: Clean run and Variety',
+      'New grabs: Truck Driver (both hands on the tips) and Blunt, plus a bigger Iron Cross',
       'Performance overlay: press F3 while riding',
     ],
     changed: [
       'Much smoother game: faster ground checks, less work for the graphics card, fewer stutters',
+      'Safety and Tail grabs are replaced by Truck Driver and Blunt (same keys)',
       'XP and Steez per run stay the same as before',
+    ],
+  },
+  {
+    id: 'u-2026-11-28-air-feel',
+    date: '2026-11-28',
+    title: 'Spin boost & smoother landings',
+    new: [
+      'Spin boost: spins start a touch slower, then kick in hard – with a wide-angle camera punch',
+      'New setting «Speed effects» (Camera) to turn the camera punch off',
+    ],
+    changed: [
+      'Landings: less knee bend and arm flailing, skis spread a little',
+      'Tuck and pop charge: not as deep in the knees, poles stay outside the legs',
+      'Charging pop while steering: skis go wider, arms stay calm',
+    ],
+  },
+  {
+    id: 'u-2026-11-28-aurora-hills',
+    date: '2026-11-28',
+    title: 'Aurora Hills & riding feel',
+    new: [
+      'New map: Aurora Hills – Big Air at night under the northern lights, three snow hills, the last one huge',
+      'Christmas trees with lights along the course',
+      'New replay camera «Gameplay»: watch your run exactly as you played it',
+      'New tuck (hold W): upper body forward, hands on the knees',
+    ],
+    changed: [
+      'Camera at head height, closer to the rider',
+      'After a crash you get up right away and keep riding, no fade to black',
+      'Calmer landings: slightly over-rotated landings turn back instead of further',
+      'Rider: shorter upper body and arms',
+      'Rider in the menu stands still, centered and looks forward',
+      'Locker: only the starter patterns left, special patterns are shop items',
+    ],
+  },
+  {
+    id: 'u-2026-11-28-new-rider',
+    date: '2026-11-28',
+    title: 'New rider & cleaner style',
+    new: [
+      'New rider model with a cleaner look',
+      'New starter outfit: black & white chevron jacket, white pants, blue goggles',
+      'New home wallpaper',
+    ],
+    changed: [
+      'Upright freestyle stance, arms close to the body',
+      'Shorter skis and poles, poles point straight back',
+      'Riding switch: skis slightly staggered, looking over your shoulder',
+      'In the air: without input you turn into a clean landing (forward or switch) and look at your landing',
+      'No more baggy switch in the Locker – baggy fits are now special shop items (L3vin201, Park Rat, Kitty Lounge)',
     ],
   },
   {
@@ -77,23 +119,138 @@ export const UPDATES = [
     title: 'Smoother riding',
     changed: [
       'Your rider moves looser: arms and body swing with every turn, landing and jump',
+      'Freestyle stance instead of a racing tuck',
       'Cleaner air: arms stay close to your body and swing with your spins',
+      'Clean layout flips: long body, straight legs',
       'Smoother movement in the air, no more twitching',
       'Cleaner rails: no more pull onto the rail, no bump at the end',
       'New look for all popups',
     ],
   },
   {
+    id: 'u-2026-11-17-city-air',
+    date: '2026-11-17',
+    title: 'New park: City Air',
+    text: 'A big air in the middle of the city: drop in from the scaffold tower under the floodlights, hit the biggest kicker in Steezers and land in front of the crowd.',
+    new: [
+      'One XXXXXL kicker with a long table – no speed limit, go as big as you can',
+      'A tall scaffold ramp above a Swiss city at night, lights all the way to the horizon',
+      'The finish is a square full of fans, with houses all around',
+      'Take the glass elevator up the scaffold to ride again',
+    ],
+  },
+  {
+    id: 'u-2026-11-17-park-map',
+    date: '2026-11-17',
+    title: 'New park map',
+    changed: [
+      'A fresh, bright map when you hit Drop in',
+      'No bar at the bottom anymore – just a Back button top left',
+    ],
+  },
+  {
+    id: 'u-2026-11-15-glasshouse',
+    date: '2026-11-15',
+    title: 'New park: Glasshouse',
+    text: 'A giant indoor ski hall with a glass roof – our first indoor park.',
+    new: [
+      'Long jibs in a zigzag – ride one line through the whole hall or pick your feature',
+      'Sky rails, a snake rail and a gap tube – each with its own kicker',
+      'Jump onto the metal ball, mega rainbow on the big hill',
+      'Twin kickers M, XL and XXL – with an up tube on the first hill',
+    ],
+  },
+  {
     id: 'u-2026-11-15-replay-cams',
     date: '2026-11-15',
     title: 'Replay: new cameras & sharper export',
-    text: 'Automatic cuts and multiple replay camera angles.',
+    text: 'Your replays now look like a real ski edit.',
     new: [
-      'Auto camera – switches between a landing view and a side angle on rails',
+      'Auto camera – cuts like a ski edit: tripod at the landing, side angle on rails',
       'Lens camera – rides low, right behind you, wide angle',
     ],
     changed: [
       'Video export in 60 fps, sharper and with full graphics – perfect for TikTok',
+    ],
+  },
+  {
+    id: 'u-2026-11-15-timberline-rebuilt',
+    date: '2026-11-15',
+    title: 'Timberline rebuilt',
+    text: 'The forest run is now built into the terrain.',
+    new: [
+      'Jumps sit on natural edges with long landings down the slope',
+      'Three lines side by side all the way – long high rails, tubes, a hip, a spine and step-ups',
+      'A high rail right after the start and a long tube in the first landing',
+      'Twin-kicker drops to the finish',
+    ],
+    changed: [
+      'More realistic sounds – snow, rails, wind, and echo in the hall',
+      'The parks page is now a trail map',
+    ],
+  },
+  {
+    id: 'u-2026-11-14-graphics-timberline',
+    date: '2026-11-14',
+    title: 'New graphics settings and Timberline tweaks',
+    text: 'Smoother on every device, and better platforms in Timberline.',
+    changed: [
+      'Graphics settings are now Performance, Balanced and Quality – Performance is the new default',
+      'Timberline: the jib platforms are a bit lower and every rail has its own takeoff',
+      'Timberline: the rails and tubes on the platforms sit higher – you need a real pop to get on',
+    ],
+  },
+  {
+    id: 'u-2026-11-14-rails',
+    date: '2026-11-14',
+    title: 'Better rails and tubes',
+    text: 'Jibbing looks and feels a lot more real.',
+    changed: [
+      'Your skis now move on their own on rails and tubes – they flex when you land, work for balance and shift when you load a pop or spin',
+      'Smoother lock-on when you land on a rail',
+      'Skis spread a little when you pop',
+      'Riding switch stays upright, even when you go for speed',
+    ],
+  },
+  {
+    id: 'u-2026-11-14-jib-line',
+    date: '2026-11-14',
+    title: 'New jib line in Timberline',
+    text: 'The Mega Box is gone – three big jibs take its place.',
+    new: [
+      'Three high, shaped platforms with a jib on each: a kinked gap tube, a rainbow rail and a gap rail',
+      'The ramp up is the takeoff – send it straight onto the jib',
+      'Ride through the gaps between the platforms if you want to skip them',
+    ],
+  },
+  {
+    id: 'u-2026-11-14-forest-kickers',
+    date: '2026-11-14',
+    title: 'Timberline forest and new kickers',
+    text: 'A new forest and cleaner kickers.',
+    new: [
+      'Timberline has a new winter forest: tall bare trees with snow on the branches',
+    ],
+    changed: [
+      'Kicker hills are narrower with sharp, shaped edges',
+      'Longer tables and shorter, steeper landings',
+      'The forest edge in Timberline is more natural, with gaps and groups of trees',
+    ],
+  },
+  {
+    id: 'u-2026-11-14-snow-camera',
+    date: '2026-11-14',
+    title: 'New snow and camera update',
+    text: 'The hill looks and rides better.',
+    new: [
+      'Snow sparkles in the sun',
+      'Deep groomer corduroy on the piste, kickers and hills – now in Timberline too',
+    ],
+    changed: [
+      'Camera is closer, calmer and keeps you in the center',
+      'Camera sits slightly to the side so you see what\'s ahead',
+      'Camera pulls back a little in the air',
+      'A bit more speed and a stronger pole push',
     ],
   },
   {
@@ -118,9 +275,25 @@ export const UPDATES = [
       'Steez: earn them with every run and every level up, see them after each run',
       'Shop with daily items – look at every piece in 3D, try it on your rider, buy it',
       'First sets: Park Rat (oversize hoodie, low baggy pants, beanie helmet) and Night Glow (neon stripes that glow at night)',
+      'Skis: Flames and Steezers Logo',
       'Free in the Locker: Baggy jacket and Baggy pants in every color',
     ],
     changed: [],
+  },
+  {
+    id: 'u-2026-11-12-light',
+    date: '2026-11-12',
+    title: 'A new light on the mountain',
+    text: 'Clean white snow, soft blue shadows and real snowfall.',
+    new: [
+      'Snowfall rebuilt: every flake falls and drifts its own way, and they rush at you when you ride fast',
+    ],
+    changed: [
+      'New lighting: clean white snow and light blue shadows instead of pink and dark',
+      'Snow has a soft shine in the sun, rails shine silver',
+      'Sunset feels like evening again',
+      'Smoother on High graphics',
+    ],
   },
   {
     id: 'u-2026-11-12-domain',
@@ -136,6 +309,29 @@ export const UPDATES = [
     ],
   },
   {
+    id: 'u-2026-11-12',
+    date: '2026-11-12',
+    title: 'Ride feel & tricks',
+    text: 'The biggest gameplay update so far: the rider moves with the whole body and there are a lot more tricks to stack.',
+    new: [
+      'Butters: press, nose and tail butters – the skis bend and stay on the snow',
+      'Off-axis spins: cork, rodeo and misty',
+      'Switch grabs mid-air and hold double grabs',
+      'Lipslide and pretzel out on rails',
+      'Pop on rails, boxes and tubes',
+      'Levels and XP: 50 levels, XP from every run (account needed)',
+    ],
+    changed: [
+      'Rider moves with the whole body: wind-up with the arms, balance in the air, landing flex',
+      'Grabs reworked: real freeski shapes that adapt to the spin',
+      'Landings are more forgiving – only landing off your skis is a crash',
+      'Spins stop when you let go, less spin help on landing',
+      'Rails are always ridden to the end',
+      'Hold R for 2 seconds to restart the run (respawn button removed)',
+      'Cleaner menus: every page in the same look',
+    ],
+  },
+  {
     id: 'u-2026-11-10',
     date: '2026-11-10',
     title: 'Friends & crew',
@@ -146,7 +342,41 @@ export const UPDATES = [
       'Friends page works without an account',
     ],
     changed: [
+      'Skating push without poles, calmer arms',
       'Collar follows the jacket colour',
+    ],
+  },
+  {
+    id: 'u-2026-11-09',
+    date: '2026-11-09',
+    title: 'New rider',
+    text: 'A fresh rider model with a real freestyle stance.',
+    new: [
+      'New rider model with a removable neck gaiter and face',
+      'More realistic crash animation',
+    ],
+    changed: [
+      'Freestyle stance with a wider stance on jibs',
+      'Smaller, cleaner ski boots and parallel skis',
+      'Realistic rail locking',
+      'Park Builder: kickers reserve the space of their real hill',
+    ],
+  },
+  {
+    id: 'u-2026-11-08',
+    date: '2026-11-08',
+    title: 'Kickers, replay video & Skyline',
+    text: 'New kicker shape, a second park and replays you can save as video.',
+    new: [
+      'Skyline: a big air park',
+      'Save your replay as MP4 video (9:16 for TikTok or 16:9)',
+      'New start screen',
+    ],
+    changed: [
+      'Kickers: take-off on its own hill, level table, flatter landings',
+      'Realistic corduroy on the piste',
+      'Smoother spins and flips in the air',
+      'Clean, subtle transitions between screens',
     ],
   },
 ];
@@ -159,6 +389,12 @@ export const FIXES = [
       'Sleeves no longer stick to the body',
       'Clean edges on helmet, goggles, face and collar',
       'Pants legs no longer touch at the bottom',
+    ],
+  },
+  {
+    date: '2026-11-18',
+    items: [
+      'Replays and ghosts work again in City Air',
     ],
   },
   {
@@ -189,12 +425,38 @@ export const FIXES = [
     ],
   },
   {
+    date: '2026-11-12',
+    items: [
+      'Fixed dark rectangles over the mountains on High graphics',
+      'Skis no longer go into the kicker while charging a pop',
+      'No more sinking into a kicker during a butter',
+      'Popping on a kicker ramp no longer drops you through it',
+      'Rider and camera no longer jump when a butter ends',
+      'Boots stay in the bindings during grabs',
+      'Skis no longer go through the legs during grabs',
+      'Holding a grab into the landing is a crash again',
+      'Spins no longer keep going after you let go of the key',
+      'No more sudden super fast spins',
+      'No more hitches when a grab starts',
+    ],
+  },
+  {
     date: '2026-11-09',
     items: [
       'Fixed a hang when starting a run',
       'Fixed a black flicker at the start',
       'Fixed respawning in the wrong spot',
+      'Phone: spins and flips now match the keyboard exactly',
       'Removed the black line between goggles, face and collar',
+    ],
+  },
+  {
+    date: '2026-11-08',
+    items: [
+      'Boxes and tubes lock on in the air',
+      'Less flicker on features',
+      'Phone: spins and flips as fast as on PC',
+      'No more ridges on features in Timberline',
     ],
   },
 ];

@@ -1,5 +1,5 @@
 // ==========================================================================
-// goals.js – kleine Aufgaben oben links im HUD (Wunsch des Besitzers)
+// goals.js – Park-Aufgaben (Home-Karte «Challenges», Ski-Aufgaben)
 // Immer die nächsten drei offenen Aufgaben, erledigte bleiben pro Park
 // gespeichert (nur im Browser). Geprüft wird an den Meldungen des Trick-Systems.
 // ==========================================================================
@@ -7,14 +7,14 @@
 const STORE = 'steezers.goals.v1';
 
 const GOALS = [
-  { id: 'ollie', text: 'Ollie for 0.5 s', test: (f) => f.type === 'trick' && (f.airTime || 0) >= 0.5 },
-  { id: 'kickflip', text: 'Land a clean Kickflip', test: (f) => f.type === 'trick' && /Kickflip/.test(f.name) && f.landPts >= 0 },
-  { id: 'grind', text: 'Grind or slide for 1.5 s', test: (f) => f.type === 'trick' && (f.slideTime || 0) >= 1.5 },
-  { id: 'heelflip', text: 'Land a Heelflip', test: (f) => f.type === 'trick' && /Heelflip/.test(f.name) },
-  { id: 'line3', text: 'Bank a 3-trick line', test: (f) => f.type === 'bank' && f.count >= 3 },
-  { id: 'tre', text: 'Land a 360 Flip', test: (f) => f.type === 'trick' && /360 Flip/.test(f.name) },
-  { id: 'score', text: 'Score 25,000 in one run', test: (f, total) => total >= 25000 },
-  { id: 'line5', text: 'Bank a 5-trick line', test: (f) => f.type === 'bank' && f.count >= 5 },
+  { id: 'air1', text: 'Get 1 s of airtime', test: (f) => f.type === 'trick' && (f.airTime || 0) >= 1 },
+  { id: 'grab', text: 'Land a clean grab', test: (f) => f.type === 'trick' && f.landPts >= 0 && /Mute|Japan|Truck|Blunt|Iron|Indy|Melon|Method|Tail|Stalefish/.test(f.name) },
+  { id: 'rail', text: 'Slide a rail or box for 1.5 s', test: (f) => f.type === 'trick' && (f.slideTime || 0) >= 1.5 },
+  { id: 'spin360', text: 'Land a 360', test: (f) => f.type === 'trick' && f.landPts >= 0 && /\b(360|540|720|900|1080)\b/.test(f.name) },
+  { id: 'flip', text: 'Land a flip or cork', test: (f) => f.type === 'trick' && f.landPts >= 0 && /flip|Cork|Rodeo|Misty/i.test(f.name) },
+  { id: 'finish', text: 'Finish a run', test: (f) => f.type === 'finish' },
+  { id: 'spin720', text: 'Land a 720', test: (f) => f.type === 'trick' && f.landPts >= 0 && /\b(720|900|1080)\b/.test(f.name) },
+  { id: 'air2', text: 'Get 2 s of airtime', test: (f) => f.type === 'trick' && (f.airTime || 0) >= 2 },
 ];
 
 function load() {

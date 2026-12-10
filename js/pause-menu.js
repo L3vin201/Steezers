@@ -53,7 +53,7 @@ export class PauseMenu {
     const location = this.root.querySelector('.pause-map__location');
     location.firstChild.textContent = online ? 'Online · ' : 'You’re in ';
     location.querySelector('b').textContent = lineById(park).name;
-    this.root.querySelector('.pause-side__park').textContent = `${online ? 'Online · ' : ''}${lineById(park).name} · Kerbside`;
+    this.root.querySelector('.pause-side__park').textContent = `${online ? 'Online · ' : ''}${lineById(park).name}`;
     this.pick(park);
     this.show('');
   }

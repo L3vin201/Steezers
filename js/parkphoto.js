@@ -6,7 +6,7 @@
 // Gespeichert im Browser (klein, JPEG), höchstens die letzten 24 Parks.
 // ==========================================================================
 
-const KEY = 'steezers.parkphoto.v2';
+const KEY = 'steezers.parkphoto.v1';
 const MAX = 24;
 
 // einmal lesen und im Speicher halten (vorher bei jeder Park-Karte den ganzen

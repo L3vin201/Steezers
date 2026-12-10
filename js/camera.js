@@ -1,6 +1,6 @@
 // ==========================================================================
 // camera.js – Kameras
-// MenuCamera:  filmische Fahrt durch den Park (Intro eines Board-Movies).
+// MenuCamera:  filmische Fahrt durch den Park (Intro eines Ski-Movies).
 // ChaseCamera: Third-Person hinter dem Fahrer, weich nachgeführt.
 // ==========================================================================
 
@@ -47,15 +47,14 @@ export class MenuCamera {
 
   /** Kamerafahrt für die aktuelle Line neu aufbauen */
   rebuild(park) {
-    this.park = park;
     const pos = [];
     const look = [];
     for (const [[px, py, pd], [lx, ly, ld]] of buildShots()) {
       // x relativ zur Pistenmitte (Pisten haben Kurven)
       const wx = park.centerX(pd) + px;
       const lwx = park.centerX(ld) + lx;
-      pos.push(new THREE.Vector3(wx, park.surfaceHeightAt(wx, pd) + py, -pd));
-      look.push(new THREE.Vector3(lwx, park.surfaceHeightAt(lwx, ld) + ly, -ld));
+      pos.push(new THREE.Vector3(wx, park.heightAt(wx, pd) + py, -pd));
+      look.push(new THREE.Vector3(lwx, park.heightAt(lwx, ld) + ly, -ld));
     }
     this.posCurve = new THREE.CatmullRomCurve3(pos, false, 'centripetal');
     this.lookCurve = new THREE.CatmullRomCurve3(look, false, 'centripetal');
@@ -78,8 +77,6 @@ export class MenuCamera {
     // Leichtes Handkamera-Schwanken
     camera.position.x += Math.sin(t * 0.53) * 0.22 + Math.sin(t * 1.37) * 0.05;
     camera.position.y += Math.sin(t * 0.71) * 0.14;
-    const deck = this.park.deckHeightAt(camera.position.x, -camera.position.z);
-    if (deck != null) camera.position.y = Math.max(camera.position.y, deck + CLEARANCE);
 
     if (!this._smoothedLook) this._smoothedLook = this._look.clone();
     this._smoothedLook.lerp(this._look, 1 - Math.exp(-dt * 3));
@@ -166,10 +163,6 @@ export class ChaseCamera {
       const d = player.rail.dir;
       return Math.atan2(d.y, Math.hypot(d.x, d.z)) * 0.55;
     }
-    if (this.park.deckHeightAt(player.pos.x, -player.pos.z) != null) {
-      const n = player.normal;
-      return Math.atan2(-n.x * this.dir.x - n.z * this.dir.z, n.y);
-    }
 
     // Kurz vor dem Fahrer und weiter vorne messen. So dominiert weder eine
     // einzelne Bodenwelle noch die steile Kante der Schanze den Horizont.
@@ -193,7 +186,7 @@ export class ChaseCamera {
       this._kickGoal = (this._kickGoal || 0) * Math.exp(-dt * 0.6);
       this._kick = damp(this._kick || 0, this._kickGoal, this._kickGoal > (this._kick || 0) ? 9 : 3, dt);
       // Zeit bis zum Boden: in den letzten ~0.45 s sauber auf normal zurück
-      const agl = Math.max(0, player.pos.y - this.park.surfaceHeightAt(player.pos.x, -player.pos.z));
+      const agl = Math.max(0, player.pos.y - this.park.heightAt(player.pos.x, -player.pos.z));
       const ttg = agl / Math.max(2, -player.vel.y);
       const near = THREE.MathUtils.smoothstep(ttg, 0.08, 0.45);
       if (speedFx) kickFov = this._kick * near * FOV_KICK;
@@ -217,24 +210,13 @@ export class ChaseCamera {
         headingX * player.vel.x + headingZ * player.vel.z);
       motion.applyAxisAngle(UP, turnToVelocity * moving);
     }
-    if (snap) { this.dir.copy(motion); this._camW = 0; }
+    if (snap) this.dir.copy(motion);
     else if (player.state !== 'crash') {
       // Wrap in yaw so even a sharp reversal cannot collapse the direction.
       const cross = this.dir.z * motion.x - this.dir.x * motion.z;
       const turn = Math.atan2(cross, this.dir.dot(motion));
       const rate = air ? 2.2 * moving : THREE.MathUtils.lerp(1.4, 3.5, moving);
-      let w = (turn * (1 - Math.exp(-dt * rate))) / dt;
-      // Rampe/Bowl: oben an der Wand stehen bleiben (fakie zurück), danach weich
-      // hinter den Fahrer drehen – nicht in einem Ruck herum
-      const wall = player.state === 'ground' ? 1 - THREE.MathUtils.smoothstep(player.normal.y, 0.7, 0.97) : 0;
-      this._wall = damp(this._wall || 0, wall, wall > (this._wall || 0) ? 10 : 2.5, dt);
-      if (this._wall > 0.01) {
-        const maxW = THREE.MathUtils.lerp(4, 0.4, this._wall);
-        w = THREE.MathUtils.clamp(w, -maxW, maxW);
-      }
-      // nur auf Rampen geglättet, auf flachem Boden wie gehabt
-      this._camW = this._wall > 0.01 ? damp(this._camW || 0, w, 9, dt) : w;
-      this.dir.applyAxisAngle(UP, this._camW * dt);
+      this.dir.applyAxisAngle(UP, turn * (1 - Math.exp(-dt * rate)));
     }
 
     if (!this.orbiting) {
@@ -252,7 +234,7 @@ export class ChaseCamera {
     dist *= THREE.MathUtils.lerp(1, Math.cos(this.orbitPitch), orbit);
 
     // Vertikaler Anker mit Geschwindigkeitsvorsteuerung. Der begrenzte
-    // Nachlauf hält Fahrer und Board auch am Übergang in die Landung im Bild.
+    // Nachlauf hält Fahrer und Ski auch am Übergang in die Landung im Bild.
     const rise = THREE.MathUtils.clamp(player.vel.y, -32, 32);
     if (snap) this.anchorY = player.pos.y;
     else {
@@ -261,9 +243,8 @@ export class ChaseCamera {
       this.anchorY = THREE.MathUtils.clamp(this.anchorY, player.pos.y - lag, player.pos.y + lag);
     }
 
-    const raisedDeck = Boolean(LINE.terrain?.deckHeight);
-    const pitchGoal = THREE.MathUtils.clamp(this._travelPitch(player, travelSpeed), raisedDeck ? -0.92 : -0.34, raisedDeck ? 0.35 : 0.075);
-    this.pitch = snap ? pitchGoal : damp(this.pitch, pitchGoal, raisedDeck && !air ? 8 : 3, dt);
+    const pitchGoal = THREE.MathUtils.clamp(this._travelPitch(player, travelSpeed), -0.34, 0.075);
+    this.pitch = snap ? pitchGoal : damp(this.pitch, pitchGoal, 3, dt);
     const pitch = this.pitch * (1 - orbit);
     const c = Math.cos(pitch), s = Math.sin(pitch);
     const side = SIDE * (1 - orbit);
@@ -278,7 +259,7 @@ export class ChaseCamera {
     );
 
     // Der Zielpunkt liegt ungefähr auf Brusthöhe. Damit bleibt unten Platz
-
+    // für die Ski und oben Platz für die Strecke. In der Luft rückt er zur Mitte.
     const aimHeight = THREE.MathUtils.lerp(AIM_H - this.airBlend * 0.30, 1.02, orbit);
     this._target.set(
       player.pos.x - this.dir.x * aimHeight * s + sideX * 0.48,
@@ -289,11 +270,7 @@ export class ChaseCamera {
     this._target.x += camDir.x * AIM_AHEAD * (1 - orbit);
     this._target.z += camDir.z * AIM_AHEAD * (1 - orbit);
 
-    const terrain = this.park.heightAt(camera.position.x, -camera.position.z);
-    const deck = this.park.deckHeightAt(camera.position.x, -camera.position.z);
-    // Ist der Fahrer unterhalb einer Kante, die Kamera nicht auf deren Dach ziehen.
-    // Die Sichtlinie wird weiter unten stattdessen vor dem Hindernis begrenzt.
-    const floor = (deck != null && this._target.y >= deck ? Math.max(terrain, deck) : terrain) + CLEARANCE;
+    const floor = this.park.heightAt(camera.position.x, -camera.position.z) + CLEARANCE;
     const lift = Math.max(0, floor - camera.position.y);
     this.lift = snap ? lift : damp(this.lift, lift, lift > this.lift ? 18 : 7, dt);
 
@@ -320,7 +297,6 @@ export class ChaseCamera {
       const t = Math.max(0, floorGap + CLEARANCE);
       camera.position.y = floor + t * t / (4 * CLEARANCE);
     }
-    if (raisedDeck) this._keepDeckInView(camera.position, player);
     camera.lookAt(this._target);
     camera.rotateZ(this.roll);
 
@@ -335,22 +311,5 @@ export class ChaseCamera {
 
     this._needsSnap = false;
     this.focus.copy(player.pos);
-  }
-
-  _keepDeckInView(position, player) {
-    const {x, y, z} = this._target;
-    const dx = position.x - x, dy = position.y - y, dz = position.z - z;
-    const startDeck = this.park.deckHeightAt(x, -z);
-    const belowDeck = startDeck != null && y < startDeck - 0.34;
-    const count = Math.max(4, Math.ceil(Math.hypot(dx, dz) / 0.42));
-    for (let i = 1; i <= count; i++) {
-      const t = i / count;
-      const deck = this.park.deckHeightAt(x + dx * t, -(z + dz * t));
-      if (deck == null || (belowDeck ? y + dy * t < deck - 0.34 : y + dy * t > deck + 0.34)) continue;
-      const clear = (i - 1) / count;
-      const j = Math.max(clear, 0.05);
-      position.set(x + dx * j, Math.max(y + dy * j, player.pos.y + 0.85), z + dz * j);
-      break;
-    }
   }
 }

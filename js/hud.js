@@ -4,12 +4,12 @@
 // Balance. DOM wird nur angefasst, wenn sich ein Wert wirklich ändert.
 // ==========================================================================
 
-const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash', walk: 'Walking' };
+const STATE_LABELS = { ground: 'Ground', air: 'Air', rail: 'Rail', crash: 'Crash' };
 import { offAxisName } from './tricks.js';
 import { LINE } from './park.js';
-import { BOARD_GRAB_NAMES } from './skateboard.js';
-import { Goals } from './goals.js';
-
+import { BOARD_GRAB_NAMES } from './snowboard.js';
+// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
+const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 
 /** 12345 → "12,345" */
 const fmt = (n) => {
@@ -41,6 +41,7 @@ export class Hud {
     this.trickName = q('hud-trick-name');
     this.trickRating = q('hud-trick-rating');
     this.trickPts = q('hud-trick-pts');
+    this.liftHintEl = q('hud-lifthint');
     // neues HUD
     this.mapEl = q('hx-map');
     this.nextEl = q('hx-next');
@@ -58,9 +59,7 @@ export class Hud {
     this.progMarks = q('hx-prog-marks');
     this.progM = q('hx-prog-m');
     this._trickUntil = 0;
-    this.histEl = q('hx-hist');
-    this.goals = new Goals(q('hx-goals'));
-    this._hist = [];
+    this.liftCard = q('liftcard');
 
     this._last = {};
     this._shownScore = 0;
@@ -80,8 +79,6 @@ export class Hud {
   }
 
   resetScore() {
-    this._clearHist();
-    this.goals.setPark(LINE.id);
     this._shownScore = 0;
     this._last = {};
     this._trickUntil = 0;
@@ -114,7 +111,7 @@ export class Hud {
       const now = performance.now();
       const dt = Math.min(0.1, Math.max(0, (now - (this._kmhT || now)) / 1000));
       this._kmhT = now;
-      const goal = Math.max(0, (player.shownSpeed ?? player.speed) * 3.6);   // echte km/h (Wunsch des Besitzers)
+      const goal = Math.max(0, (player.shownSpeed ?? player.speed) * 3.6 * 1.2);
       if (this._kmh == null) { this._kmh = goal; this._kmhV = 0; }
       // kritisch gedämpfte Feder: folgt flüssig, ohne Überschiessen
       // in kleinen Schritten (sonst wird die Feder bei wenigen Bildern pro
@@ -131,7 +128,7 @@ export class Hud {
       const shown = Math.max(0, this._kmhShown);
       this._set('speed', shown, (v) => { this.speedEl.textContent = String(v); });
     }
-    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : ('Ledge')) : STATE_LABELS[player.state];
+    const base = player.state === 'rail' && player.rail?.kind !== 'rail' ? (player.rail.kind === 'tube' ? 'Tube' : 'Box') : STATE_LABELS[player.state];
     const label = base + (player.switch && (player.state === 'ground' || player.state === 'rail') ? ' · Switch' : '');
     this._set('state', label, (v) => {
       this.stateEl.textContent = v;
@@ -171,17 +168,15 @@ export class Hud {
         if (deg >= 180) parts.push(String(deg));
         if (flips > 0) parts.push(player.flip > 0 ? 'Front' : 'Back');
       }
-      // Board: Board-Namen (Indy, Melon …)
-      const GN = BOARD_GRAB_NAMES;
+      // Snowboard: Board-Namen (Indy, Melon …)
+      const GN = player.rig && player.rig.isBoard ? BOARD_GRAB_NAMES : GRAB_NAMES;
       if (player.grab) parts.push(GN[player.grab] + (player.grab2 ? ` + ${GN[player.grab2]}` : ''));
-      if (player.flipTrick) parts.push(GN[player.flipTrick.slot]);
       live = parts.join(' · ');
     } else if (player.state === 'ground' && player.butter && player.butter.time > 0.15) {
       // Butter live: Ende + bisher gedrehte Grad
       const B = player.butter;
       const deg = Math.floor(Math.abs(B.yaw) / Math.PI + 0.2) * 180;
-      const name = (B.pivot ? (B.end > 0 ? 'Nose Pivot' : 'Tail Pivot') : (B.end > 0 ? 'Nose Manual' : 'Manual'));
-      live = (name);
+      live = `${B.end > 0 ? 'Nose' : 'Tail'} Butter${deg ? ` ${deg}` : ''}`;
     }
     // Rail: aktueller Rail-Trick live (Boardslide, 270 On …)
     if (onRail && player.railLabel) live = player.railLabel;
@@ -191,10 +186,6 @@ export class Hud {
 
     // Score zählt sichtbar hoch/runter
     const target = tricks.total;
-    if (target !== this._total) {
-      this._total = target;
-      if (target >= 25000) this._goal({ type: 'score' });
-    }
     if (this._shownScore !== target) {
       const diff = target - this._shownScore;
       const step = Math.sign(diff) * Math.max(10, Math.abs(diff) * 0.12);
@@ -213,7 +204,7 @@ export class Hud {
         this._restart(this.comboMult, 'is-bump');
       });
       this._set('comboTime', Math.round(tricks.comboTimeLeft * 100) / 100, (v) => {
-        this.comboFill.style.strokeDashoffset = String(100 - v * 100);
+        this.comboFill.style.transform = `scaleX(${v})`;
       });
     } else {
       this._last.pot = undefined;
@@ -225,6 +216,85 @@ export class Hud {
   // Meldungen aus dem Trick-System
   // ------------------------------------------------------------------------
 
+  /** Hinweis im Zielbereich: zum Lift fahren */
+  /** R halten: Fortschritt zum Neustart (0 = ausgeblendet) */
+  setRestart(k) {
+    const el = this.restartEl || (this.restartEl = document.getElementById('hud-restart'));
+    if (!el) return;
+    const on = k > 0;
+    if (on !== this._restartOn) { el.classList.toggle('is-on', on); this._restartOn = on; }
+    if (on) {
+      el.style.setProperty('--k', Math.min(1, k).toFixed(3));
+      const left = Math.max(0, Math.ceil(3 * (1 - Math.min(1, k)) - 0.001));
+      const t = left > 0 ? `${left}` : '';
+      if (t !== this._restartTxt) { el.querySelector('.hud__restart-n').textContent = t; this._restartTxt = t; }
+    }
+  }
+
+  setLiftHint(on) {
+    this._set('liftHint', on, (v) => this.liftHintEl.classList.toggle('is-active', v));
+  }
+
+  /** Liftfahrt: Karte mit der letzten Fahrt links anzeigen */
+  showLiftCard(r, lineName) {
+    const q = (id) => this.liftCard.querySelector(`#${id}`);
+    const min = Math.floor(r.time / 60);
+    q('lc-line').textContent = lineName;
+    q('lc-time').textContent = `${min}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+    q('lc-score').textContent = fmt(r.score);
+    q('lc-badge').hidden = !r.newBest;
+    q('lc-tricks').textContent = String(r.trickCount);
+    q('lc-falls').textContent = String(r.falls);
+    q('lc-combo').textContent = String(r.perfect || 0);   // Perfect-Landungen (statt Max combo)
+    q('lc-best').textContent = fmt(r.best);
+    q('lc-besttrick').textContent = r.bestTrick || '—';
+    // Die besten Tricks (Stürze bleiben drin, damit man sieht, was es gekostet hat)
+    const list = r.tricks.filter((t) => t.quality !== 'bank' && t.quality !== 'bonus').sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 5);
+    q('lc-list').innerHTML = list.length
+      ? list.map((t) => `<li class="${t.quality === 'fail' ? 'is-fail' : ''}"><span>${t.name}</span><b>${t.points > 0 ? '+' : ''}${fmt(t.points)}</b></li>`).join('')
+      : '<li><span>No tricks this run</span><b>0</b></li>';
+    q('lc-progress').style.width = '0%';
+    this.el.classList.add('is-lift');
+    this.liftCard.classList.add('is-active');
+    this.setLiftHint(false);
+  }
+
+  /** Liftfahrt: nur ein Knopf zum Überspringen (mit Fortschritt) */
+  showLiftSkip(lineName, onSkip) {
+    if (!this.liftSkip) {
+      this.liftSkip = document.createElement('div');
+      this.liftSkip.className = 'liftskip';
+      this.liftSkip.innerHTML = `
+        <span class="liftskip__info mono"><span class="liftskip__line"></span> · Lift up</span>
+        <button class="liftskip__btn mono" type="button">Skip lift <b>Space</b></button>
+        <span class="liftskip__bar"><span class="liftskip__fill"></span></span>`;
+      this.el.appendChild(this.liftSkip);
+      this.liftSkip.querySelector('.liftskip__btn').addEventListener('click', () => { if (this._onSkip) this._onSkip(); });
+    }
+    this._onSkip = onSkip;
+    this.liftSkip.querySelector('.liftskip__line').textContent = lineName;
+    this.liftSkip.querySelector('.liftskip__fill').style.transform = 'scaleX(0)';
+    this.el.classList.add('is-lift');
+    this.liftSkip.classList.add('is-active');
+    this.setLiftHint(false);
+  }
+
+  hideLiftSkip() {
+    if (!this.liftSkip) return;
+    this.liftSkip.classList.remove('is-active');
+    this.el.classList.remove('is-lift');
+  }
+
+  setLiftProgress(k) {
+    this.liftCard.querySelector('#lc-progress').style.width = `${(k * 100).toFixed(1)}%`;
+    if (this.liftSkip) this.liftSkip.querySelector('.liftskip__fill').style.transform = `scaleX(${k.toFixed(3)})`;
+  }
+
+  hideLiftCard() {
+    this.el.classList.remove('is-lift');
+    this.liftCard.classList.remove('is-active');
+  }
+
   feed(f) {
     switch (f.type) {
       case 'trick': {
@@ -233,35 +303,17 @@ export class Hud {
         const plus = f.landPts >= 0;
         const land = `${plus ? '+' : '−'}${fmt(Math.abs(f.landPts))} ${f.landLabel}`;
         this._extras = (f.extras || []).join(' · ');
-        // frühere Tricks der Line wandern grau nach oben (max. 3)
-        if (this._curTrick && f.line > 1) this._pushHist(this._curTrick);
-        else this._clearHist();
-        this._curTrick = f.name;
         this._showTrick(f.name, land, `+${fmt(f.trickPts)}`, null, false, plus ? 'plus' : 'minus');
         this._restart(this.scoreEl, 'is-pulse');
-        this._goal(f);
         break;
       }
-      case 'flat':
-        // Flat-Trick: Name zeigen, keine Punkte
-        this._showTrick(f.name, 'Flat ground · no points', '', null, false, null);
-        break;
-      case 'lineLost':
-        this._delta(`Line lost · −${fmt(f.points)}`, true);
-        this._clearHist();
-        break;
-      case 'lineEnd':
-        this._clearHist();
-        break;
       case 'bonus':
         this._delta(`+${fmt(f.points)} · ${f.name}`, false);
         this._restart(this.scoreEl, 'is-pulse');
         break;
       case 'bank':
-        this._delta(`+${fmt(f.points)} · Line ×${f.multiplier}`, false);
+        this._delta(`+${fmt(f.points)}${f.count > 1 ? ` · Combo ×${f.multiplier}` : ''}`, false);
         this._restart(this.scoreEl, 'is-pulse');
-        this._clearHist();
-        this._goal(f);
         break;
       case 'fail': {
         const title = f.label === 'Respawn' ? 'Respawn' : this._crashReason;
@@ -276,24 +328,6 @@ export class Hud {
       default:
         break;
     }
-  }
-
-  _pushHist(name) {
-    this._hist.push(name);
-    if (this._hist.length > 3) this._hist.shift();
-    this.histEl.innerHTML = this._hist.map((n) => `<li>${n.replace(/</g, '&lt;')}</li>`).join('');
-  }
-
-  _clearHist() {
-    this._curTrick = null;
-    if (!this._hist.length) return;
-    this._hist = [];
-    this.histEl.innerHTML = '';
-  }
-
-  _goal(f) {
-    const done = this.goals.check(f, this._total || 0);
-    if (done) setTimeout(() => this._delta(`Goal done · ${done}`, false), 900);
   }
 
   /** Kurze Meldung im Trick-Feld (z. B. XP nach einem abgebrochenen Run) */
@@ -325,7 +359,7 @@ export class Hud {
 
   _buildMarks() {
     this._marksFor = LINE.id;
-    const fin = LINE.goal || LINE.finish || 1;   // Line-Maps: Ziel (goal)
+    const fin = LINE.finish || 1;
     const html = [];
     for (const f of LINE.features) {
       if (!['kicker', 'rail', 'box', 'tube', 'stairs', 'wall'].includes(f.type)) continue;
@@ -351,7 +385,6 @@ export class Hud {
       best = f;
       bestDist = dist;
     }
-    this._spotDist = best ? bestDist : Infinity;
     return best ? best.name : '';
   }
 
@@ -359,18 +392,16 @@ export class Hud {
     const now = performance.now();
     // oben links: Map + nächstes Feature
     this._set('map', LINE.name || '', (v) => { this.mapEl.textContent = v; });
-    // Spot: von weitem «Next …», dort angekommen gross nur der Name
     this._set('next', this._nextFeature(player), (v) => {
       this.nextEl.textContent = v;
       this.nextEl.classList.toggle('is-on', v !== '');
     });
-    this._set('here', this._spotDist < 10 || player.state === 'rail', (v) => this.nextEl.classList.toggle('is-here', v));
     // oben rechts: Bestwert
     this._set('best', tricks.best || 0, (v) => { this.bestEl.textContent = v > 0 ? `Best ${fmt(v)}` : ''; });
 
     // Fortschritt bis ins Ziel (links)
     if (LINE.id !== this._marksFor) this._buildMarks();
-    const fin = LINE.goal || LINE.finish || 1;   // Line-Maps: Ziel (goal)
+    const fin = LINE.finish || 1;
     const d = Math.max(0, player.d);
     const k = Math.max(0, Math.min(1, d / fin));
     this._set('prog', Math.round(k * 400), () => {
@@ -381,7 +412,7 @@ export class Hud {
 
     // Wechsel-Anzeige unten rechts: Luft = Airtime, Rail = Rail-Zeit, sonst Tempo
     const kmh = Math.max(0, this._kmhShown || 0);
-    let mode = 'speed', lbl = 'Speed', n = String(kmh), unit = 'km/h', bar = Math.min(1, kmh / 50), row = '';
+    let mode = 'speed', lbl = 'Speed', n = String(kmh), unit = 'km/h', bar = Math.min(1, kmh / 130), row = '';
     if (player.state === 'air' && player.airTime > 0.12) {
       const h = Math.max(0, player.pos.y - player.park.heightAt(player.pos.x, -player.pos.z));
       mode = 'air'; lbl = 'Air time'; n = player.airTime.toFixed(1); unit = 's';
@@ -389,7 +420,7 @@ export class Hud {
       row = `${h.toFixed(1)} m · ${kmh} km/h`;
     } else if (player.state === 'rail' && player.rail) {
       mode = 'rail';
-      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? (('Ledge')) : 'Rail';
+      lbl = player.rail.kind === 'tube' ? 'Tube' : player.rail.kind === 'box' ? 'Box' : 'Rail';
       n = (player.railTime || 0).toFixed(1); unit = 's';
       bar = Math.max(0, Math.min(1, player.railS / player.rail.len));
       row = `${kmh} km/h`;
@@ -400,15 +431,8 @@ export class Hud {
     this._set('statU', unit, (v) => { this.statU.textContent = v; });
     this._set('statBar', Math.round(bar * 200), () => { this.statFill.style.transform = `scaleX(${bar.toFixed(3)})`; });
     this._set('row', row, (v) => { this.rowA.textContent = v; });
-    // Session: Restzeit; sonst Free Skate (keine Zeit)
-    const ses = game && game.session;
-    const t = ses ? Math.max(0, Math.ceil(ses.left)) : -1;
-    this._set('time', t, (v) => {
-      this.timeEl.textContent = v < 0 ? 'Free skate' : `Session ${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
-      this.timeEl.classList.toggle('is-low', v >= 0 && v <= 10);
-    });
-    // Spots ohne Ziel: keine Fortschritt-Leiste
-    this._set('noProg', (LINE.goal || LINE.finish) >= 1000, (v) => { const p = document.getElementById('hx-prog'); if (p) p.style.display = v ? 'none' : ''; });
+    const t = game && Number.isFinite(game.runTime) ? game.runTime : 0;
+    this._set('time', Math.floor(t), (v) => { this.timeEl.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; });
 
     // Trick: live in der Luft / auf der Rail, nach der Landung der fertige Trick
     if (live) {
