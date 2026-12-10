@@ -87,7 +87,9 @@ func _physics_process(dt: float) -> void:
 		if log_t >= 0.1:
 			log_t = 0.0
 			print("t=%.2f mode=%s d=%.2f x=%.2f y=%.2f v=%.2f vy=%.2f yaw=%.0f surf=%s th=%.2f" % [clock, Rider.Mode.keys()[rider.mode], -rider.pos.z, rider.pos.x, rider.pos.y - park.height(rider.pos.x, rider.pos.z), rider.vel.length(), rider.vel.y, rad_to_deg(atan2(rider.body.z.x, rider.body.z.z)), rider.surface, rider.rail_theta])
-	if args.has("quit") and clock >= float(args.quit): get_tree().quit()
+	if args.has("quit") and clock >= float(args.quit):
+		if args.has("log"): print("foot_err max=%.3f m" % body.foot_err)
+		get_tree().quit()
 
 var perf_t := 0.0
 var perf_n := 0
@@ -132,9 +134,10 @@ func _process(dt: float) -> void:
 			"cbackq": cam.global_position = p + (r - f).normalized() * 2.6 + c
 			"hands": cam.global_position = p + (f * 0.6 + r).normalized() * 1.3 + Vector3(0, -0.2, 0)
 			"feet": cam.global_position = rider.pos + r * 1.3 + f * 0.3 + Vector3(0, 0.35, 0)
+			"feettop": cam.global_position = rider.pos - f * 1.2 + r * 0.5 + Vector3(0, 1.3, 0)
 		if fixed_cam == "pano" or fixed_cam == "forest":
 			pass
-		elif fixed_cam == "feet":
+		elif fixed_cam == "feet" or fixed_cam == "feettop":
 			cam.fov = 40.0
 			cam.look_at(rider.pos + Vector3(0, 0.15, 0))
 		elif fixed_cam.begins_with("c") or fixed_cam == "hands":
