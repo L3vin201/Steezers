@@ -38,7 +38,7 @@ export const TUNING = {
   snowFriction: 0.036,  // Gleitreibung Ski auf Schnee (μ) – flotter (schnelleres Gameplay)
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   tuckDrag: 0.0030,     // in der Hocke
-  speedCheck: 0.7,      // leichtes Anbremsen vor Kickern/Rails (m/s² max.), viel schwächer als früher
+  speedCheck: 0,  // kein magisches Anbremsen mehr (Realismus-Umbau): Tempo kontrolliert man selbst
   tuckOverspeed: 1.3,   // in der Hocke vor Kickern so viel schneller als ideal erlaubt
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
@@ -47,49 +47,52 @@ export const TUNING = {
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
-  airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
+  airBrakeMin: 1,  // Luftbremse aus (Realismus): kein Tempo wird in der Luft weggezaubert
   airBrakeT: 0.35,      // … nur in den ersten so vielen Sekunden nach dem Absprung
   // Stöcke
-  poleThrust: 5.8,      // Schub während des Durchziehens (m/s²) – schneller anfahren
-  pushMaxSpeed: 8.5,    // darüber bringen Stockschübe nichts mehr
+  poleThrust: 3.2,  // Stockschub realistisch (m/s²)
+  pushMaxSpeed: 5.5,  // Stockschübe bringen nur bis ~20 km/h etwas
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
-  popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
-  popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
-  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung
+  popBase: 1.0,  // Ollie ohne Aufladen (m/s nach oben), realistisch
+  popCharge: 0.9,  // zusätzlich bei voll geladen
+  groundPopExtra: 0.25,  // Pop auf der Piste: nur wenig mehr
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: THREE.MathUtils.degToRad(410),  // festes Drehtempo bei gehaltener Taste
+  spinMax: THREE.MathUtils.degToRad(380),  // Drehtempo aus dem Absprung (360 ≈ 1 s wie in echt)
   spinAccel: 48,        // weich anlaufen statt Ruck (~0.15 s bis voll, Wunsch des Besitzers: Tricks fliessen ineinander)
   flipMax: 4.95,        // rad/s solange W/S gehalten wird
   flipAccel: 28,
   spinStop: 380,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
-  flipAssist: 2.2,      // Landehilfe Flip (überall)
-  flipAssistRange: THREE.MathUtils.degToRad(65),
+  flipAssist: 0.9,  // nur kleine Landehilfe
+  flipAssistRange: THREE.MathUtils.degToRad(28),
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   airDrag: 0.0020,      // weniger Bremsen in der Luft
-  airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
-  hangTime: 0.30,       // so viel weniger Schwerkraft genau am höchsten Punkt
+  realAir: true,        // Realismus (Dez 2026): Drehung nur aus dem Absprung, danach bleibt der Drehimpuls
+  rotWindow: 0.22,      // s nach dem Absprung, in denen A/D/W/S die Drehung noch aufbauen
+  openUp: 0.55,         // Taste los = Körper öffnen: Drehung so viel langsamer (Trägheitsmoment)
+  airGravity: 1,  // echte Schwerkraft
+  hangTime: 0,  // kein Schweben am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
-  landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
+  landYaw: THREE.MathUtils.degToRad(32),  // bis hier steht man die Landung (Spin) noch
   landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
   landSpinSpeed: 0.48,  // Ausdrehen auf dem Schnee, unabhängig vom Tempo in der Luft
   landSpinMax: THREE.MathUtils.degToRad(187.2),
-  landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
+  landPitch: THREE.MathUtils.degToRad(28), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
   crashPitch: THREE.MathUtils.degToRad(72),
   railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
-  hardImpact: 20,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
+  hardImpact: 12,  // senkrecht zum Hang ab hier Sturz (m/s, ~7 m Fall aufs Flache)
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.035,   // höchstens ~2°/s Randhilfe ohne Lenkung
   crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
-  railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
-  boxFriction: 0.45,
+  railFriction: 0.9,  // Bremsen auf der Rail (m/s², μ≈0.09)
+  boxFriction: 1.4,
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railHopUp: 3.0,       // Hüpfer auf der Rail (kurz angetippt, ~0.45 m), man bleibt auf der Rail
@@ -3395,6 +3398,39 @@ export class Player {
   }
 
   /**
+   * Drehung in der Luft wie in echt (Realismus-Umbau Dez 2026): Spin und Flip
+   * entstehen nur im Absprung (A/D bzw. W/S schon vor oder kurz nach der Kante,
+   * `rotWindow`). Danach bleibt der Drehimpuls: Taste in Drehrichtung gehalten =
+   * kompakt (volles Tempo), losgelassen = Körper offen (`openUp`, langsamer).
+   * Kein automatisches Ausdrehen auf 180°-Stellungen – Landen ist Timing.
+   */
+  _realAirRotation(dt, steerIn, pitchIn) {
+    const T = TUNING;
+    const win = this.airTime < T.rotWindow;
+    const cork = steerIn !== 0 && pitchIn !== 0;
+    this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
+    if (win) {
+      this._spinL = null;
+      this._flipL = null;
+      if (steerIn) this.spinVel = approach(this.spinVel, -steerIn * T.spinMax, T.spinAccel * dt);
+      if (pitchIn) this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
+    } else {
+      if (this._spinL == null) this._spinL = this.spinVel;
+      if (this._flipL == null) this._flipL = this.flipVel;
+      const sCompact = steerIn !== 0 && Math.sign(-steerIn) === Math.sign(this._spinL);
+      const fCompact = pitchIn !== 0 && Math.sign(pitchIn) === Math.sign(this._flipL);
+      // Öffnen/Schliessen des Körpers ändert das Tempo nicht sofort (~0.15 s)
+      this.spinVel = damp(this.spinVel, this._spinL * (sCompact ? 1 : T.openUp), 7, dt);
+      this.flipVel = damp(this.flipVel, this._flipL * (fCompact ? 1 : T.openUp), 7, dt);
+    }
+    this.spin += this.spinVel * dt;
+    this.flip += this.flipVel * dt;
+    this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
+    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
+    if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
+  }
+
+  /**
    * Marker (Wunsch des Besitzers): eigener Restart-Punkt. Nur stehend am Boden
    * setzbar. Restart (R tippen) / nach dem Sturz zurück → dort stehend, Blick
    * wie beim Setzen. Ohne Marker = Start der Line.
@@ -3806,7 +3842,7 @@ export class Player {
       }
       // Big-Air-Schanze: Höchsttempo (sonst reicht die Landung nicht)
       const g = ramp || f;
-      if (g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
+      if (!T.realAir && g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
     }
 
     // --- Rückwärts rutschen = jetzt Switch fahren
@@ -4109,7 +4145,7 @@ export class Player {
     // (Höhe und Flugzeit bleiben). Wäre dafür zu viel nötig (viel zu schnell),
     // bremst sie gar nicht. Beim Landen kommt das Tempo zurück; Anzeige und
     // Kamera sehen davon nichts (shownSpeed).
-    if (this._kickF && !this._airBrakeOff && this.airTime <= T.airBrakeT) {
+    if (!T.realAir && this._kickF && !this._airBrakeOff && this.airTime <= T.airBrakeT) {
       const end = kickerLandEnd(this._kickF) - 3;
       const dL = this._predictLandD();
       if (dL > end) {
@@ -4137,96 +4173,99 @@ export class Player {
     const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
     const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
-    // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
-    const cork = steerIn !== 0 && pitchIn !== 0;
-    this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
-    // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
-    const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
-    let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
-    // Spin-Boost: Zeit seit Beginn der Drehung in diese Richtung
-    if (spinTarget !== 0) {
-      if (this._boostDir !== steerIn) { this._boostDir = steerIn; this._boostT = 0; this._boostFired = false; }
-      else this._boostT += dt;
-      spinTarget *= spinBoostK(this._boostT);
-      // Kamera-Stoss genau beim Hochschnellen
-      // Kamera-Stoss nur bei echten Sprüngen (Kicker oder hoch über dem Boden),
-      // nicht bei Spins aus einem kleinen Hüpfer am Boden (Wunsch des Besitzers)
-      if (!this._boostFired && this._boostT >= SPIN_SLOW_T) {
-        this._boostFired = true;
-        const high = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z) > 1.5;
-        if (this.kickerJump || high) this.fxKick = Math.max(this.fxKick || 0, 1);
-      }
-    } else if (!steerIn) this._boostDir = 0;
-    let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
-    // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
-    // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
-    // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
-    // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
-    // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
-    if (steerIn) this._spinGoal = null;
-    else if (!spinAgainst && this.airTime > 0.06) {
-      // Fliessend (Wunsch des Besitzers, wie aus einem Guss): kein harter Stopp mehr –
-      // der Spin läuft mit Schwung aus (SPIN_RELEASE_DECEL) und gleitet in einem Zug
-      // in die Stellung, bei der er natürlich anhalten würde (Vielfache von 180°)
-      if (this._spinGoal == null) {
-        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * SPIN_RELEASE_DECEL);
-        this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
-        // mit Schwung nie rückwärts drehen (sah wie Schaukeln aus): nächste Stellung in Drehrichtung
-        if (Math.abs(this.spinVel) > 3 && Math.sign(this._spinGoal - this.spin) !== Math.sign(this.spinVel)) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
-        // nicht näher als mit sanftem Bremsen erreichbar (sonst schiesst er drüber und dreht zurück)
-        if (Math.abs(this.spinVel) > 1) {
-          const minOff = (this.spinVel * this.spinVel) / (2 * SPIN_RELEASE_DECEL * 1.5);
-          while (Math.sign(this._spinGoal - this.spin) === Math.sign(this.spinVel) && Math.abs(this._spinGoal - this.spin) < minOff) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+    if (T.realAir) this._realAirRotation(dt, steerIn, pitchIn);
+    else {
+      // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
+      const cork = steerIn !== 0 && pitchIn !== 0;
+      this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
+      // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
+      const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
+      let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+      // Spin-Boost: Zeit seit Beginn der Drehung in diese Richtung
+      if (spinTarget !== 0) {
+        if (this._boostDir !== steerIn) { this._boostDir = steerIn; this._boostT = 0; this._boostFired = false; }
+        else this._boostT += dt;
+        spinTarget *= spinBoostK(this._boostT);
+        // Kamera-Stoss genau beim Hochschnellen
+        // Kamera-Stoss nur bei echten Sprüngen (Kicker oder hoch über dem Boden),
+        // nicht bei Spins aus einem kleinen Hüpfer am Boden (Wunsch des Besitzers)
+        if (!this._boostFired && this._boostT >= SPIN_SLOW_T) {
+          this._boostFired = true;
+          const high = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z) > 1.5;
+          if (this.kickerJump || high) this.fxKick = Math.max(this.fxKick || 0, 1);
         }
+      } else if (!steerIn) this._boostDir = 0;
+      let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+      // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
+      // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
+      // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+      // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
+      // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
+      if (steerIn) this._spinGoal = null;
+      else if (!spinAgainst && this.airTime > 0.06) {
+        // Fliessend (Wunsch des Besitzers, wie aus einem Guss): kein harter Stopp mehr –
+        // der Spin läuft mit Schwung aus (SPIN_RELEASE_DECEL) und gleitet in einem Zug
+        // in die Stellung, bei der er natürlich anhalten würde (Vielfache von 180°)
+        if (this._spinGoal == null) {
+          const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * SPIN_RELEASE_DECEL);
+          this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
+          // mit Schwung nie rückwärts drehen (sah wie Schaukeln aus): nächste Stellung in Drehrichtung
+          if (Math.abs(this.spinVel) > 3 && Math.sign(this._spinGoal - this.spin) !== Math.sign(this.spinVel)) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+          // nicht näher als mit sanftem Bremsen erreichbar (sonst schiesst er drüber und dreht zurück)
+          if (Math.abs(this.spinVel) > 1) {
+            const minOff = (this.spinVel * this.spinVel) / (2 * SPIN_RELEASE_DECEL * 1.5);
+            while (Math.sign(this._spinGoal - this.spin) === Math.sign(this.spinVel) && Math.abs(this._spinGoal - this.spin) < minOff) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+          }
+        }
+        const off = this._spinGoal - this.spin;
+        if (Math.abs(off) < 0.003) spinTarget = 0;
+        else {
+          // Bremskurve: v = √(2·a·Rest) – gleichmässig langsamer, genau in der Stellung bei 0
+          const brake = Math.min(Math.sqrt(2 * SPIN_RELEASE_DECEL * Math.abs(off)), Math.abs(off) * 9);
+          // rechtzeitig vor dem Aufsetzen fertig
+          const need = Math.abs(off) / Math.max(0.12, this._timeToLand() - 0.12);
+          const cap = Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX);
+          spinTarget = Math.sign(off) * Math.min(cap, Math.max(brake, need));
+        }
+        spinRate = SPIN_RELEASE_DECEL * 1.8;
       }
-      const off = this._spinGoal - this.spin;
-      if (Math.abs(off) < 0.003) spinTarget = 0;
-      else {
-        // Bremskurve: v = √(2·a·Rest) – gleichmässig langsamer, genau in der Stellung bei 0
-        const brake = Math.min(Math.sqrt(2 * SPIN_RELEASE_DECEL * Math.abs(off)), Math.abs(off) * 9);
-        // rechtzeitig vor dem Aufsetzen fertig
-        const need = Math.abs(off) / Math.max(0.12, this._timeToLand() - 0.12);
-        const cap = Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX);
-        spinTarget = Math.sign(off) * Math.min(cap, Math.max(brake, need));
-      }
-      spinRate = SPIN_RELEASE_DECEL * 1.8;
-    }
-    const previousSpinVel = this.spinVel;
-    const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
-    this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
-    // Teil des Frames im Anlauf/Auslauf integrieren, damit kurze Tipper bei
-    // 30 Hz gleich weit drehen wie bei 120 Hz.
-    this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
-    this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
-    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
-    // Drehung steht still → Richtung wieder frei
-    if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
+      const previousSpinVel = this.spinVel;
+      const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
+      this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
+      // Teil des Frames im Anlauf/Auslauf integrieren, damit kurze Tipper bei
+      // 30 Hz gleich weit drehen wie bei 120 Hz.
+      this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
+      this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
+      if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
+      // Drehung steht still → Richtung wieder frei
+      if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
 
-    // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
-    // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
-    const flipAgainst = pitchIn !== 0 && this._flipDir && Math.sign(pitchIn) !== this._flipDir;
-    const flipTooLate = false; // Flip darf jederzeit anfangen; nur Umkehren mitten im Flip ist gesperrt
-    if (flipAgainst) {
-      this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
-    } else if (pitchIn !== 0 && !flipTooLate) {
-      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
-      this._flipGoal = null;
-    } else if (this.airTime > 0.06) {
-      // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
-      // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
-      // wie beim Spin: nie schneller werden, weich in die aufrechte Stellung
-      const a = ALIGN_ACCEL;
-      const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
-      const goal = Math.round(ahead / TAU) * TAU;
-      const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
-      const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.15));
-      this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
-    } else {
-      this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
+      // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
+      // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
+      const flipAgainst = pitchIn !== 0 && this._flipDir && Math.sign(pitchIn) !== this._flipDir;
+      const flipTooLate = false; // Flip darf jederzeit anfangen; nur Umkehren mitten im Flip ist gesperrt
+      if (flipAgainst) {
+        this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
+      } else if (pitchIn !== 0 && !flipTooLate) {
+        this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
+        this._flipGoal = null;
+      } else if (this.airTime > 0.06) {
+        // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
+        // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
+        // wie beim Spin: nie schneller werden, weich in die aufrechte Stellung
+        const a = ALIGN_ACCEL;
+        const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
+        const goal = Math.round(ahead / TAU) * TAU;
+        const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
+        const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.15));
+        this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
+      } else {
+        this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
+      }
+      this.flip += this.flipVel * dt;
+      if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
+      if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
     }
-    this.flip += this.flipVel * dt;
-    if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
-    if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
 
     // Landehilfe kurz vor dem Aufsetzen nur um die Querachse (Flip).
     if (pitchIn === 0 && this.vel.y < 0) {

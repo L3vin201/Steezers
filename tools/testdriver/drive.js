@@ -94,6 +94,14 @@ const SCENES = {
     shots: 'every:1:side',
   },
   // Sunset Hills: vom Start geradeaus über alle drei Hügel (Tempo messen)
+  // Steezers Park (Einsteiger, Realismus): Mitte runter über Small Jump und Park Jump
+  park: {
+    line: 'steezerspark',
+    start: { d: +(process.env.PD || 20), speed: +(process.env.PS || 3), lane: +(process.env.PL || 0) },
+    // SEQ='[[1.5,{}],[0.3,{"steer":1,"jump":true}],[2,{"steer":1}]]' = eigene Eingaben
+    seq: process.env.SEQ ? JSON.parse(process.env.SEQ).map(([t, o]) => [t, C(o)]) : [[+(process.env.DUR || 45), C()]],
+    shots: [],
+  },
   sunset: {
     line: 'sunsethills',
     start: { d: 20, speed: 3, lane: 0 },

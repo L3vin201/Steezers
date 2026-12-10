@@ -4,6 +4,7 @@ import { audio } from './audio.js';
 
 // Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 export const PARK_POINTS = {
+  steezerspark: { x: 58, y: 62 },
   sunsethills: { x: 34, y: 40 },
 };
 

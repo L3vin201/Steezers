@@ -9,6 +9,21 @@ hier steht, was für alle Sitzungen gilt.
   der letzte Ski-Stand (Commit `2345130`, vor «Skate-Umbau Schritt 1»), die **UI bleibt die neue** (Home, Locker
   Entwurf A, dunkle Pause, Ergebnis Entwurf B, Pocket, `css/ui.css`). Alte Skate-Teile stehen in der Git-Geschichte.
 
+## Realismus-Umbau (Wunsch des Besitzers, 10. Dez 2026)
+
+- Ziel: realistisches Ski-Game (Grafik, Physik, Tempo, Verhalten), weg vom Arcade-Stil. Etappen: (1) Punkte weg +
+  Marker ✔ (2) Physik ✔ Grundlage (3) Rails ohne Einrasten, balancieren ohne UI (4) Beine/Füsse/Ski einzeln, lange
+  Übergänge (5) Einsteiger-Park ✔ (6) Grafik (7) neuer Skin (Meshy, Baggy-Hose) mit Kleidern im Wind.
+- **Keine Punkte** mehr im HUD/Ergebnis (CSS in hudx.css blendet Score/Combo/Wertung aus; Ergebnis = Fahrzeit,
+  Top-Tempo, Air, Sprünge, Stürze). **Marker:** X setzt (`player.setMarker`, Fähnchen `game._markerFlag`),
+  R tippen = zum Marker (sonst Start), R 2 s halten = neuer Run + Marker weg. Nach Sturz steht man dort auf.
+- **Physik** (`TUNING` in player.js): `realAir` – Spin/Flip nur im Absprung (`rotWindow` 0.22 s), danach bleibt
+  der Drehimpuls; Taste in Drehrichtung = kompakt, los = offen (`openUp` 0.55). Kein Auto-Ausdrehen, keine
+  Luftbremse, kein Speed-Check, keine Hang-Zeit, echte Schwerkraft, schwächerer Pop, Stockschub bis ~20 km/h.
+- **Steezers Park** (`js/maps/steezerspark.js`, erster Park, Standard): sanfter Hang, kurze Landungen (park.js baut
+  sonst 0.5-Gefälle über die ganze `landing`-Länge = viel Tempo), Boxen, Rails, Tube, Kicker XS/S. Test:
+  `node tools/testdriver/drive.js park` (PD/PS/PL/DUR, `SEQ` = eigene Eingaben als JSON).
+
 ## Maps: allgemein
 
 - Jede Map wird zuerst mit dem Besitzer geplant (grober Plan von ihm, dann

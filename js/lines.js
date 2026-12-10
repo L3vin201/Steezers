@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import { sunsethills, aurora } from './maps/sunsethills.js';
+import { steezerspark } from './maps/steezerspark.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -156,7 +157,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [sunsethills];
+export const LINES = [steezerspark, sunsethills];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
