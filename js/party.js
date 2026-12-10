@@ -455,9 +455,16 @@ class PartyService {
     // Ohne Empfänger im selben Park gibt es nichts zu senden.
     if (!this.members.some((m) => m.id !== this.myId && m.state !== 'lobby' && !m.away && m.park === this.myPark)) { this._sendT = SEND_EVERY; this._frames = []; return; }
     this._sendT += dt;
-    const idle = this.state === 'paused';
+    const lift = game.phase === 'lift' || game.phase === 'toLift';
+    const idle = lift || this.state === 'paused';
     if (this._sendT < (idle ? SEND_IDLE : SAMPLE_EVERY)) return;
     this._sendT = 0;
+    // Im Lift: für die anderen unsichtbar, bis man oben wieder rauskommt
+    if (lift) {
+      this._frames = [];
+      this._sendPos({ lift: 1, park: this.parkId });
+      return;
+    }
     const now = Date.now();
     const frames = this._frames || (this._frames = []);
     frames.push({ ...this._capture(game.player), ts: now });
@@ -495,12 +502,13 @@ class PartyService {
     if (p.gone || p.park !== this.parkId) { this.riders.delete(p.id); return; }
     const now = performance.now();
     const prev = this.riders.get(p.id);
+    if (p.lift) { this.riders.set(p.id, { id: p.id, lift: 1, park: p.park, at: now }); return; }
     if (!Array.isArray(p.f) || !p.f.length) return;
     // Uhr des Senders auf unsere umrechnen: kleinste Verzögerung merken,
     // langsam nachgeben (Uhren laufen nie ganz gleich)
     const est = p.t - now;
     const offset = prev && prev.offset !== undefined ? Math.max(est, prev.offset - 2) : est;
-    const buf = prev && prev.buf ? prev.buf : [];
+    const buf = prev && prev.buf && !prev.lift ? prev.buf : [];
     for (const fr of p.f) buf.push({ ...fr, ts: p.t + (fr.o || 0) });
     buf.sort((a, b) => a.ts - b.ts);
     while (buf.length > 24) buf.shift();

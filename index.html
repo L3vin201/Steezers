@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <!-- Umzug auf steezers.app: muss vor allen anderen Skripten laufen -->
-  <script src="js/domain.js?v=20261206-gapyard2"></script>
+  <script src="js/domain.js?v=20261210-ski"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Steezers – Skateboard Game in Your Browser</title>
-  <meta name="description" content="Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.">
+  <title>Steezers – Freestyle Ski Game in Your Browser</title>
+  <meta name="description" content="Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
   <!-- Google: die echte Adresse ist steezers.app (auch wenn die Seite über
        die alte Adresse oder einen Test-Link geöffnet wird) -->
   <link rel="canonical" href="https://steezers.app/">
@@ -14,16 +14,16 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://steezers.app/">
   <meta property="og:site_name" content="Steezers">
-  <meta property="og:title" content="Steezers – skateboarding in your browser">
+  <meta property="og:title" content="Steezers – freestyle skiing in your browser">
   <meta property="og:description" content="Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.">
-  <meta property="og:image" content="https://steezers.app/assets/og.jpg?v=20261130-skate">
+  <meta property="og:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Steezers skateboard logo over a skatepark at sunset">
+  <meta property="og:image:alt" content="Steezers – a freestyle skier in a park jacket next to the game logo">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Steezers – skateboarding in your browser">
+  <meta name="twitter:title" content="Steezers – freestyle skiing in your browser">
   <meta name="twitter:description" content="Kickers, rails, grabs and party mode with friends. Free, no download.">
-  <meta name="twitter:image" content="https://steezers.app/assets/og.jpg?v=20261130-skate">
+  <meta name="twitter:image" content="https://steezers.app/assets/og.jpg?v=20261210-ski">
   <meta name="theme-color" content="#0d1220">
   <!-- Google: was das ist (Spiel im Browser, gratis) -->
   <script type="application/ld+json">
@@ -32,10 +32,10 @@
     "@type": "VideoGame",
     "name": "Steezers",
     "url": "https://steezers.app/",
-    "image": "https://steezers.app/assets/og.jpg?v=20261130-skate",
-    "logo": "https://steezers.app/assets/logo/logo-512.png?v=20261130-skate",
-    "description": "Skateboarding in your browser. Kickflips, grinds and big airs on ledges, rails and ramps, skate with your crew and build your own park. Free, no download.",
-    "genre": ["Sports", "Skateboarding", "Freestyle"],
+    "image": "https://steezers.app/assets/og.jpg?v=20261210-ski",
+    "logo": "https://steezers.app/assets/logo/logo-512.png?v=20261210-ski",
+    "description": "Freestyle skiing in your browser. Spin, flip and grab over kickers and rails, ride with friends in party mode and build your own park. Free, no download.",
+    "genre": ["Sports", "Skiing", "Freestyle"],
     "gamePlatform": ["Web browser", "PC", "Mobile"],
     "applicationCategory": "Game",
     "operatingSystem": "Any",
@@ -43,9 +43,9 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png?v=20261130-skate">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261130-skate">
-  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png?v=20261130-skate">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo/favicon-64.png?v=20261210-ski">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261210-ski">
+  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png?v=20261210-ski">
 
   <!-- Startbildschirm: steht sofort (alles inline), bis Park und Fahrer geladen sind -->
   <style>
@@ -85,14 +85,14 @@
 
   <!-- ?v= bei jeder Änderung an CSS/JS hochzählen, sonst nimmt der Browser
        alte Dateien aus dem Cache (neues JS + altes CSS = kaputte Seite) -->
-  <link rel="stylesheet" href="css/menu.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/hud.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/theme.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/modern.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/ui.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/hudx.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/lodge.css?v=20261206-gapyard2">
-  <link rel="stylesheet" href="css/pause.css?v=20261206-gapyard2">
+  <link rel="stylesheet" href="css/menu.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/hud.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/theme.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/modern.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/ui.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/hudx.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/lodge.css?v=20261210-ski">
+  <link rel="stylesheet" href="css/pause.css?v=20261210-ski">
 
   <!-- Three.js fest gepinnt auf r160, Supabase (Accounts) wird nur bei Bedarf geladen -->
 </head>
@@ -100,7 +100,7 @@
   <div class="boot" id="boot" role="status" aria-label="Loading Steezers">
     <div class="boot__center">
       <div class="boot__brand">
-        <img class="boot__mark" src="assets/logo/mark-white.png?v=20261130-skate" alt="">
+        <img class="boot__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="">
         <span class="boot__name">Steezers</span>
       </div>
       <div class="boot__track" aria-hidden="true"><span class="boot__fill" id="boot-fill"></span></div>
@@ -200,7 +200,7 @@
         <div class="hm-modes__box">
           <header class="hm-modes__hd"><h2 id="hm-modes-title">Game mode</h2><button class="hm-modes__x" type="button" data-action="mode-close" aria-label="Close">✕</button></header>
           <button class="hm-modes__opt" type="button" data-action="ride-mode" data-mode="solo" aria-pressed="true">
-            <span><b>Solo</b><small>Skate alone – Free Skate or a 2-minute session</small></span><em id="hm-solo-count">— playing</em>
+            <span><b>Solo</b><small>Ride alone, from the top to the finish</small></span><em id="hm-solo-count">— playing</em>
           </button>
           <button class="hm-modes__opt" type="button" data-action="ride-mode" data-mode="public" aria-pressed="false">
             <span><b>Multiplayer</b><small>Public park with other riders</small></span><em id="hm-multiplayer-count">— playing</em>
@@ -209,7 +209,7 @@
             <span><b>Crew</b><small>Invite friends from your friends list</small></span><em>›</em>
           </button>
           <button class="hm-modes__opt" type="button" data-action="mode-park">
-            <span><b>Change park</b><small>Open the Kerbside map</small></span><em>›</em>
+            <span><b>Change park</b><small>Open the park map</small></span><em>›</em>
           </button>
         </div>
       </div>
@@ -217,12 +217,12 @@
       <dialog class="pp" id="pp" aria-labelledby="pp-title">
         <header class="pp__top">
           <button class="pp__link pp__back" type="button" data-pp="close"><span aria-hidden="true">←</span> Back</button>
-          <h2 class="pp__title" id="pp-title">Kerbside</h2>
+          <h2 class="pp__title" id="pp-title">Choose a park</h2>
           <button class="pp__link pp__more" type="button" data-pp="more">Community &amp; my parks</button>
         </header>
         <div class="pp__stage">
           <div class="pp__map">
-            <img class="pp__panorama" src="assets/maps/kerbside.webp" width="1672" height="941" loading="lazy" alt="">
+            <img class="pp__panorama" src="assets/maps/park-panorama.webp" width="1672" height="941" loading="lazy" alt="">
             <div id="pp-pins" role="group" aria-label="Parks"></div>
           </div>
         </div>
@@ -475,7 +475,6 @@
         <section class="pause-sec" aria-labelledby="pause-sec-ride">
           <h3 class="pause-sec__t" id="pause-sec-ride">Ride</h3>
           <div class="pause-sec__box">
-            <button class="menu__item pause-side__session" type="button" data-action="session"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span>Start session</span><kbd>2:00 · ranked</kbd></button>
             <button class="menu__item" type="button" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4.5v4h-4"/></svg><span>Restart</span></button>
             <button class="menu__item" type="button" data-action="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4m2.5.5v6l4.5-3z"/></svg><span>Replay</span></button>
           </div>
@@ -515,13 +514,13 @@
       <!-- Rechts daneben: Karte oder Freunde als dunkle Fläche (nur wenn gewählt) -->
       <div class="pause-menu__page pause-panel pause-map" id="pause-map" data-pause-page="map" hidden>
         <header class="pause-panel__head">
-          <h3>Kerbside</h3>
+          <h3>Parks</h3>
           <button class="menu__item pause-panel__close" type="button" data-action="pause-page" data-page="" aria-label="Close map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
         <div class="pause-map__stage">
           <div class="pause-map__art">
-            <img src="assets/maps/kerbside.webp" width="1672" height="941" loading="lazy" alt="">
-            <div class="pause-map__pins" role="group" aria-label="Kerbside parks"></div>
+            <img src="assets/maps/park-panorama.webp" width="1672" height="941" loading="lazy" alt="">
+            <div class="pause-map__pins" role="group" aria-label="Parks"></div>
           </div>
           <div class="pause-map__info">
             <p class="pause-map__location">You’re in <b></b></p>
@@ -544,12 +543,12 @@
     </section>
 
     <!-- ============ ERGEBNIS NACH DEM RUN ============ -->
-    <section class="screen screen--sub screen--results rs rx" data-screen="results" aria-label="Session results" data-mark="Results" hidden>
+    <section class="screen screen--sub screen--results rs rx" data-screen="results" aria-label="Run results" data-mark="Results" hidden>
       <!-- Ergebnis (Entwurf B des Besitzers, Dez 2026): Fahrer vor dem Park, Score riesig unten, Rang als Sticker -->
       <div class="rx__shade" aria-hidden="true"></div>
       <canvas class="rs__rider rx__rider" id="res-avatar" aria-label="Your rider"></canvas>
 
-      <p class="rx__kicker"><span class="js-line-name">Plaza</span> · <span id="res-mode">2:00 session</span></p>
+      <p class="rx__kicker"><span class="js-line-name">Plaza</span> · <span id="res-mode">Run complete</span></p>
 
       <div class="rx__stick" id="rx-stick" hidden>
         <span class="rx__stick-t" id="rx-stick-t">This week</span>
@@ -568,9 +567,8 @@
           <li class="rx__lvup" id="res-lvup" hidden>Level up <b id="res-lvup-n">2</b></li>
         </ul>
         <div class="rx__actions">
-          <button class="menu__item rx__btn rx__btn--main" type="button" data-action="again">New session</button>
+          <button class="menu__item rx__btn rx__btn--main" type="button" data-action="again">Ride again</button>
           <button class="menu__item rx__btn" type="button" data-action="replay">Replay</button>
-          <button class="menu__item rx__btn" type="button" data-action="free-skate">Free skate</button>
           <button class="menu__item rx__btn" type="button" data-action="main"><span class="row__label">Home</span></button>
         </div>
       </div>
@@ -637,7 +635,7 @@
     <!-- Seitenmenü -->
     <aside class="side quick-menu" id="side-panel" aria-labelledby="quick-close-title" hidden>
       <header class="qm__head">
-        <img class="qm__mark" src="assets/logo/mark-white.png?v=20261130-skate" alt="">
+        <img class="qm__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="">
         <div class="qm__heading">
           <h2 id="quick-close-title">Menu</h2>
           <span class="qm__context">Steezers Lodge</span>
@@ -695,7 +693,7 @@
         <button class="dock__tab" data-action="replays">Replays</button>
         <button class="dock__tab" data-action="news">News</button>
       </nav>
-      <img class="dock__mark" src="assets/logo/mark-white.png?v=20261130-skate" width="152" height="205" alt="Steezers">
+      <img class="dock__mark" src="assets/logo/mark-white.png?v=20261210-ski" width="152" height="205" alt="Steezers">
       <!-- Steez und Level oben rechts (menu.js _renderAccount, home-cards.js) -->
       <div class="tb">
         <span class="tb__steez" id="hub-steez" hidden><span class="sz-coin" aria-hidden="true">S</span><b>0</b></span>
@@ -815,28 +813,24 @@
         <span class="hx-left__best" id="hx-best"></span>
         <span class="hx-left__time" id="hx-time">0:00</span>
         <div class="hud__delta hx-delta" id="hud-delta"></div>
-        <ul class="hx-goals" id="hx-goals" aria-label="Goals"></ul>
       </div>
       <div class="hx-prog" id="hx-prog">
         <span class="hx-prog__line"><span class="hx-prog__fill" id="hx-prog-fill"></span><span class="hx-prog__marks" id="hx-prog-marks"></span><span class="hx-prog__dot" id="hx-prog-dot"></span></span>
         <b class="hx-prog__m" id="hx-prog-m">0 m</b>
         <span class="hx-prog__next" id="hx-next"></span>
       </div>
-      <!-- Trick-Verlauf unten links (Wunsch des Besitzers, eigener Stil): frühere Tricks der Line grau,
-           aktueller gross, darunter die Line mit Multiplikator-Ring -->
-      <div class="hx-feed">
-        <ol class="hx-hist" id="hx-hist"></ol>
-        <div class="hx-trick" id="hud-trick" aria-live="polite">
-          <div class="hx-trick__chain" id="hx-chain"></div>
-          <div class="hx-trick__name" id="hud-trick-name"></div>
-          <div class="hx-trick__meta">
-            <span class="hx-trick__pts" id="hud-trick-pts"></span>
-            <span class="hx-tag" id="hud-trick-rating"></span>
-          </div>
+      <div class="hx-trick" id="hud-trick" aria-live="polite">
+        <div class="hx-trick__chain" id="hx-chain"></div>
+        <div class="hx-trick__name" id="hud-trick-name"></div>
+        <div class="hx-trick__meta">
+          <span class="hx-tag" id="hud-trick-rating"></span>
+          <span class="hx-trick__pts" id="hud-trick-pts"></span>
         </div>
         <div class="hx-combo" id="hud-combo">
-          <span class="hx-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="hx-ring__bg" cx="18" cy="18" r="15.5"/><circle class="hx-ring__fg" id="hud-combo-fill" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b class="hx-combo__mult" id="hud-combo-mult">×1</b></span>
-          <span class="hx-combo__txt"><span class="hx-lbl">Line</span><span class="hx-combo__pot" id="hud-combo-pot">0</span></span>
+          <span class="hx-lbl">Combo</span>
+          <span class="hx-combo__pot" id="hud-combo-pot">0</span>
+          <span class="hx-combo__mult" id="hud-combo-mult">×1</span>
+          <span class="hx-combo__timer"><span id="hud-combo-fill"></span></span>
         </div>
       </div>
       <div class="hx-stat" id="hx-stat">
@@ -861,11 +855,38 @@
         <span class="hud__pop-bar"><span class="hud__pop-fill" id="hud-pop-fill"></span></span>
         <span class="hud__pop-max mono">Max</span>
       </div>
-      <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span><b>R</b> Restart</span><span>Hold <b>Right mouse</b> Look around</span></div>
+      <div class="hud__hint mono" id="hud-hint"><span><b>Esc</b> Pause</span><span>Hold <b>R</b> Restart</span><span>Hold <b>Right mouse</b> Look around</span></div>
+      <div class="hud__restart" id="hud-restart" aria-hidden="true">
+        <span class="hud__restart-ring"><span class="hud__restart-n">3</span></span>
+        <span class="hud__restart-txt"><b>Restart run</b><span class="mono">let go to cancel</span></span>
+      </div>
 
       <!-- Zielbereich: zum Lift -->
+      <div class="hud__lifthint mono" id="hud-lifthint">Ride into the coloured lift area <span class="hud__lifthint-or">or</span> <b>E</b> take the lift</div>
 
       <!-- Liftfahrt: letzte Fahrt links -->
+      <aside class="liftcard" id="liftcard" aria-live="polite">
+        <div class="liftcard__head mono"><span>Last run · <span id="lc-line">Ridgeline</span></span><span id="lc-time">0:00</span></div>
+        <div class="liftcard__score">
+          <span class="mono">Style score</span>
+          <b id="lc-score">0</b>
+          <span class="liftcard__badge mono" id="lc-badge">New personal best</span>
+        </div>
+        <dl class="liftcard__grid mono">
+          <div><dt>Tricks</dt><dd id="lc-tricks">0</dd></div>
+          <div><dt>Crashes</dt><dd id="lc-falls">0</dd></div>
+          <div><dt>Clean landings</dt><dd id="lc-combo">0</dd></div>
+          <div><dt>Best</dt><dd id="lc-best">0</dd></div>
+        </dl>
+        <div class="liftcard__besttrick"><span class="mono">Best trick</span><b id="lc-besttrick">—</b></div>
+        <ol class="liftcard__list mono" id="lc-list"></ol>
+        <div class="liftcard__foot mono">
+          <span>To the top</span>
+          <span class="liftcard__bar"><span id="lc-progress"></span></span>
+          <span class="liftcard__skip"><b>C</b> Camera</span>
+          <span class="liftcard__skip"><b>Space</b> Skip</span>
+        </div>
+      </aside>
     </div>
 
     <div class="fps mono" id="fps" hidden>-- FPS</div>
@@ -874,7 +895,7 @@
   <!-- Ladebildschirm vor dem Run -->
   <div class="loader" role="status" hidden>
     <div class="loader__content">
-      <img class="loader__mark" src="assets/logo/mark-white.png?v=20261130-skate" alt="Steezers">
+      <img class="loader__mark" src="assets/logo/mark-white.png?v=20261210-ski" alt="Steezers">
       <div class="loader__main">
         <p class="loader__sub" id="loader-line"></p>
         <h2 class="loader__title" id="loader-name"></h2>
@@ -913,7 +934,7 @@
         document.head.appendChild(map);
         var main = document.createElement('script');
         main.type = 'module';
-        main.src = 'js/main.js?v=20261206-gapyard2';
+        main.src = 'js/main.js?v=20261210-ski';
         document.body.appendChild(main);
       }
       function tryAt(i) {

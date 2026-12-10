@@ -16,13 +16,13 @@
 
 import { LINE } from './park.js';
 import { outfit } from './outfit.js';
-import { BOARD_GRAB_NAMES, SKATE_FLIPS, boardSpinSide } from './skateboard.js';
+import { BOARD_GRAB_NAMES, boardSpinSide } from './snowboard.js';
 
 // --------------------------------------------------------------------------
 // Punktetabellen – alles hier feintunen
 // --------------------------------------------------------------------------
 
-export const KIND_NAMES = ({ rail: 'Rail', box: 'Ledge', tube: 'Tube' });   // Skate: Box = Ledge
+export const KIND_NAMES = { rail: 'Rail', box: 'Box', tube: 'Tube' };
 
 /** Neue Punkte sind ~10× höher: XP/Steez rechnen mit Punkte ÷ SCORE_SCALE (Wirtschaft bleibt gleich) */
 export const SCORE_SCALE = 10;
@@ -84,7 +84,7 @@ const SCORING = {
     bad: { k: -0.6 },         // −60 %
     washout: { k: -0.8 },     // −80 % (Wunsch des Besitzers: viel Abzug möglich, aber nie alles)
   },
-  airMinTime: (0.25),   // Tricks am Boden geben nichts: erst ab so viel Flugzeit (Skate: Ollie auf flachem Beton reicht)
+  airMinTime: 0.8,           // Tricks am Boden / kleine Hüpfer geben nichts: erst ab so viel Flugzeit
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
   repeat: [1, 0.75, 0.5, 0.3],
   // Run-Boni im Ziel
@@ -98,17 +98,10 @@ const SCORING = {
 };
 
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
-// Board (Locker → Gear): gleiche Punkte, Board-Namen (skateboard.js)
-const onBoard = () => true;
+// Snowboard (Locker → Gear): gleiche Punkte, Snowboard-Namen (snowboard.js)
+const onBoard = () => !!(outfit.ids && outfit.ids.gear === 'board');
 const goofy = () => !!(outfit.ids && outfit.ids.stance === 'goofy');
-function gn(slot, seconds) {
-  const name = (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[slot];
-  const spec = SKATE_FLIPS[slot];
-  const count = spec ? Math.round(seconds / spec.T) : 0;
-  const prefix = count < 2 ? '' : count === 2 ? 'Double ' : count === 3 ? 'Triple ' : `${count}× `;
-  return prefix + name;
-}
-const grabMinimum = (slot) => slot.startsWith('grab-') ? 0.12 : SCORING.grabMinTime;
+const gn = (g) => (onBoard() ? BOARD_GRAB_NAMES : GRAB_NAMES)[g];
 const BEST_KEY = 'steezers.best.v1';
 
 /** Punkte für eine Drehung; Zwischenwerte (90er von Rails) werden interpoliert */
@@ -166,20 +159,19 @@ export function offAxisName(spin, flips) {
 }
 
 /** Grab-Teil des Namens: "Mute", "Mute to Japan" (Wechsel), "Mute + Japan" (Double) */
-function grabName(grabs, held) {
+function grabName(grabs) {
   if (!grabs.length) return '';
-  const name = (slot) => gn(slot, held[slot]);
-  if (grabs.double) return grabs.double.map(name).join(' + ');
-  return grabs.map(name).join(' to ');
+  if (grabs.double) return grabs.double.map(gn).join(' + ');
+  return grabs.map(gn).join(' to ');
 }
 
 /** Name eines Sprungs, z. B. "Switch 540 Mute", "Cork 720 Mute to Japan" oder "Rodeo 540 Japan + Safety" */
-function airTrickName(spin, flips, grab, isSwitch, spinDir) {
+function airTrickName(spin, flips, grabs, isSwitch, spinDir) {
   const parts = [];
   if (isSwitch) parts.push('Switch');
   const n = Math.abs(flips);
   const off = offAxisName(spin, flips);
-  // Board: Spins mit Frontside/Backside (z. B. "Backside 540", "Frontside Cork 720")
+  // Snowboard: Spins mit Frontside/Backside (z. B. "Backside 540", "Frontside Cork 720")
   const side = onBoard() && spin > 0 ? `${boardSpinSide(spinDir, goofy(), isSwitch)} ` : '';
   if (off) {
     parts.push(side + off);
@@ -187,15 +179,13 @@ function airTrickName(spin, flips, grab, isSwitch, spinDir) {
     if (n > 0) parts.push(`${n > 1 ? (n > 2 ? 'Triple ' : 'Double ') : ''}${flips < 0 ? 'Backflip' : 'Frontflip'}`);
     if (spin > 0) parts.push(side + String(spin));
   }
-  if (grab) parts.push(grab);
-  if (!spin && !n && !grab) parts.push('Straight Air');
+  const g = grabName(grabs);
+  if (g) parts.push(g);
+  if (!spin && !n && !g) parts.push('Straight Air');
   return parts.join(' ');
 }
 
 // ==========================================================================
-
-const LINE_WINDOW = 3.2;   // s am Boden ohne Trick, dann wird die Line gebucht
-const lineMult = (n) => Math.min(6, 1 + 0.5 * Math.max(0, n - 1));
 
 export class TrickSystem {
   constructor() {
@@ -208,8 +198,7 @@ export class TrickSystem {
     this.noScore = false;    // Admin-Teleport: Run zählt nicht
     this.tricks = [];        // alle Tricks + Stürze des Runs (für den Ergebnis-Screen)
     this.counts = new Map(); // wie oft welcher Trick schon kam
-    this.combo = null;       // Line-Topf fürs HUD: { pot } solange eine Line läuft
-    this.line = null;        // laufende Line: { pts, n, t }
+    this.combo = null;       // kein Combo-Topf mehr (neues System), bleibt für alte Abfragen null
     this.spinDirs = new Set(); // Drehrichtungen im Run (Bonus «Both ways»)
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
@@ -219,50 +208,18 @@ export class TrickSystem {
     this.finished = false;
   }
 
-  /** Line-Multiplikator (Tricks ohne Sturz hintereinander): 1 Trick = ×1, jeder weitere +0.5 */
-  get multiplier() { return this.line ? lineMult(this.line.n) : 1; }
+  /** Kein Multiplikator mehr (neues System) – für alte Abfragen immer 1 */
+  get multiplier() { return 1; }
 
-  /** Restzeit der Line (0..1): läuft nur am Boden ohne Trick ab */
-  get comboTimeLeft() { return this.line ? Math.max(0, this.line.t / LINE_WINDOW) : 0; }
+  get comboTimeLeft() { return 0; }
 
   /** Anzahl Perfect-Landungen im Run (Anzeige statt «Max combo») */
   get perfectCount() { return this.tricks.filter((t) => t.quality === 'perfect' || t.quality === 'clean').length; }   // saubere Landungen
 
   // ------------------------------------------------------------------------
 
-  /**
-   * Line (Wunsch des Besitzers, Idee aus Skate-Spielen): Tricks zählen sofort,
-   * dazu sammelt die Line. Am Boden ohne neuen Trick läuft die Zeit ab (Manual
-   * hält sie an), dann gibt es den Line-Bonus. Ein Sturz kostet nur den Bonus.
-   */
-  update(dt = 0, player = null) {
-    const L = this.line;
-    if (!L || this.finished) return;
-    const rolling = player && player.state === 'ground' && !player.butter;
-    if (rolling) L.t -= dt;
-    if (L.t <= 0) this._bankLine();
-  }
-
-  _bankLine() {
-    const L = this.line;
-    this.line = null;
-    this.combo = null;
-    if (!L) return;
-    const mult = lineMult(L.n);
-    const points = round10(L.pts * (mult - 1));
-    if (L.n < 2 || points <= 0) { this.feed.push({ type: 'lineEnd' }); return; }
-    this.total += points;
-    this.maxMult = Math.max(this.maxMult, mult);
-    this.tricks.push({ name: `Line ×${mult} · ${L.n} tricks`, points, quality: 'bonus' });
-    this.feed.push({ type: 'bank', points, count: L.n, multiplier: mult });
-  }
-
-  _loseLine() {
-    const L = this.line;
-    this.line = null;
-    this.combo = null;
-    if (L && L.n >= 2) this.feed.push({ type: 'lineLost', points: round10(L.pts * (lineMult(L.n) - 1)), count: L.n });
-    else if (L) this.feed.push({ type: 'lineEnd' });
+  update() {
+    // kein Combo-Fenster mehr: Tricks zählen sofort
   }
 
   onEvent(e) {
@@ -271,23 +228,19 @@ export class TrickSystem {
       case 'land':
         this._onLand(e);
         break;
+      case 'butter':
+        this._onButter(e);
+        break;
       case 'railOff':
         if (e.clean && e.time > 0.25) this._onRail(e);
         break;
       case 'crash':
-        this._loseLine();
         this._fail(SCORING.crashPenalty, 'Crash');
         break;
       case 'respawn':
-        this._loseLine();
         if (e.manual) this._fail(SCORING.respawnPenalty, 'Respawn');
         break;
-      case 'butter':
-        if (this.line) this.line.t = Math.max(this.line.t, LINE_WINDOW * 0.6);
-        this._onButter(e);
-        break;
       case 'finish':
-        this._bankLine();
         this._finish();
         break;
       default:
@@ -306,11 +259,6 @@ export class TrickSystem {
     }
     const a = this._airPoints(e, true);
     if (!a) return;
-    // Flat: Trick wird gezeigt, gibt aber keine Punkte (kein Spammen auf dem Boden)
-    if (e.obstacle === false) {
-      this.feed.push({ type: 'flat', name: a.name });
-      return;
-    }
     const land = this._landing(e);
     // Sweet Spot: sauber im steilen Teil gelandet
     let base = a.base;
@@ -335,9 +283,9 @@ export class TrickSystem {
     // Grabs in der Reihenfolge, in der sie kamen (nur lange genug gehaltene).
     // Längster = Haupt-Grab; weitere = Grab-Wechsel; zwei gleichzeitig = Double
     const held = e.grabs || {};
-    const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= grabMinimum(g));
+    const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= S.grabMinTime);
     const holdTime = grabs.reduce((m, g) => Math.max(m, held[g]), 0);
-    const dbl = Object.entries(e.doubles || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
+    const dbl = Object.entries(e.doubles || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
     if (dbl) grabs.double = dbl[0].split('+').sort((x, y) => grabs.indexOf(x) - grabs.indexOf(y));
     const mainGrab = grabs.length ? grabs[0] : null;
 
@@ -371,7 +319,7 @@ export class TrickSystem {
       if (this.spinDirs.size === 1 && !this.spinDirs.has(e.spinDir)) { base += S.bothWays; bonus.push('Both ways'); }
       if (commit) this.spinDirs.add(e.spinDir);
     }
-    const name = airTrickName(spin, flips, grabName(grabs, held), e.wasSwitch, e.spinDir);
+    const name = airTrickName(spin, flips, grabs, e.wasSwitch, e.spinDir);
     // Abwechslung: Wiederholung zählt weniger (auch live schon so angezeigt)
     const seen = this.counts.get(name) || 0;
     base *= S.repeat[Math.min(seen, S.repeat.length - 1)];
@@ -384,7 +332,6 @@ export class TrickSystem {
    */
   livePoints(player) {
     if (!player || player.state !== 'air' || this.finished) return 0;
-    if (player._takeoffObs === false && Math.abs(player.pos.y - (player._takeoffY ?? player.pos.y)) < 0.3) return 0;   // Flat
     const spin = Math.floor(Math.abs(player.spin - (player._spinStart ?? 0)) / Math.PI + 0.15) * 180;
     const flips = Math.round((player.flip || 0) / (Math.PI * 2) - 0.3 * Math.sign(player.flip || 0));
     const grabs = { ...(player.airGrabs || {}) };
@@ -452,10 +399,7 @@ export class TrickSystem {
     const S = SCORING;
     const board = e.board > e.fifty;
     const sw = !board && Math.abs(Math.abs(e.startOrient) - Math.PI) < 0.3;
-    // Skate: auf der Nose = Nosegrind / Noseslide, auf dem Tail = 5-0 / Tailslide
-    const press = e.nose >= e.tail ? [board ? 'Noseslide' : 'Nosegrind', e.nose] : [board ? 'Tailslide' : '5-0', e.tail];
-    // meistens auf einem Ende = eigener Grind statt Zusatz
-    const endGrind = press[1] > 0.25 && press[1] > e.time * 0.5;
+    const press = e.nose >= e.tail ? ['Nose Press', e.nose] : ['Tail Press', e.tail];
 
     let base = (e.kind === 'rail' ? S.rail : S.box) + e.time * S.slidePerSec;
     if (board) base *= e.lip ? S.lipslideFactor : S.boardslideFactor;
@@ -465,23 +409,22 @@ export class TrickSystem {
     if (e.spinIn >= 90) base += spinPoints(e.spinIn) * S.spinOnFactor;
 
     // Name: "270 On Boardslide Rail · Switch-up · Nose Press"
-    const grind = endGrind ? press[0] : board ? (e.lip ? 'Lipslide' : 'Boardslide') : '50-50';
-    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${grind} ${e.label || KIND_NAMES[e.kind] || 'Rail'}`;
+    let name = `${e.spinIn >= 90 ? `${e.spinIn} On ` : ''}${sw ? 'Switch ' : ''}${board ? (e.lip ? 'Lipslide' : 'Boardslide') : '50-50'} ${KIND_NAMES[e.kind] || 'Rail'}`;
     if (e.part > 0) name += ' · Gap';
     const swap = onBoard() ? 'Switch-up' : 'Swap';
     if (e.turned === 1) name += ` · ${swap}`;
     else if (e.turned === 2) name += ' · Switch-up';
     else if (e.turned > 2) name += ` · ${e.turned * 90} ${swap}`;
-    if (!endGrind && press[1] > 0.35) name += ` · ${press[0]}`;
+    if (press[1] > 0.35) name += ` · ${press[0]}`;
     // Grab im Pop auf der Rail
-    const rg = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((x, y) => y[1] - x[1])[0];
+    const rg = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
     if (rg) {
       base += S.grabBase + Math.min(rg[1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-      name += ` · ${gn(...rg)}`;
+      name += ` · ${gn(rg[0])}`;
     }
 
     // Ganz durchgezogen = perfekt, kurz angetippt = wackelig
-    const ratio = e.coping ? e.time / 1.4 : e.dist / e.len;   // Coping: nach Dauer
+    const ratio = e.dist / e.len;
     const quality = ratio > 0.85 ? 'perfect' : ratio < 0.35 ? 'sketchy' : 'clean';
     this._addTrick(name, base, quality, { slideTime: e.time });
   }
@@ -489,13 +432,13 @@ export class TrickSystem {
   /** Landung nach dem Absprung von einer Rail: Spin raus (90 / 270 / 450 Out) und Grabs */
   _onRailExit(e) {
     const S = SCORING;
-    const grabs = Object.entries(e.grabs || {}).filter(([slot, t]) => t >= grabMinimum(slot)).sort((a, b) => b[1] - a[1]);
+    const grabs = Object.entries(e.grabs || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1]);
     const grab = grabs.length ? grabs[0][0] : null;
     if (e.spin < 90 && !grab) return; // einfach runtergesprungen
     let base = spinPoints(e.spin) * S.spinOutFactor + e.airTime * S.airtimePerSec;
     if (e.pretzel) base *= S.pretzelFactor;
     if (grab) base += S.grabBase + Math.min(grabs[0][1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-    const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? gn(...grabs[0]) : ''].filter(Boolean).join(' ');
+    const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? gn(grab) : ''].filter(Boolean).join(' ');
     this._addTrick(name, base, this._landing(e), { airTime: e.airTime });
   }
 
@@ -528,19 +471,8 @@ export class TrickSystem {
     this.tricks.push(trick);
     if (!this.bestTrick || points > this.bestTrick.points) this.bestTrick = trick;
 
-    // in die Line
-    const L = this.line || (this.line = { pts: 0, n: 0, t: LINE_WINDOW });
-    L.pts += Math.max(0, points);
-    L.n += 1;
-    L.t = LINE_WINDOW;
-    this.combo = { pot: L.pts };
-
     this.feed.push({
       type: 'trick',
-      line: L.n,
-      lineMult: lineMult(L.n),
-      slideTime: extra.slideTime ?? null,
-      airTime: extra.airTime ?? null,
       name,
       points,
       trickPts,
@@ -550,6 +482,8 @@ export class TrickSystem {
       quality,
       repeat: seen > 0,
       multiplier: 1,
+      airTime: extra.airTime,       // für die Park-Aufgaben (goals.js)
+      slideTime: extra.slideTime,
     });
   }
 

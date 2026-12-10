@@ -13,14 +13,13 @@ import { lineById, loadLineId, MOODS } from './lines.js';
 import { registerStoredParks } from './parkbuilder.js';
 
 registerStoredParks();
+import { Snow } from './snow.js';
 import { hasParkPhoto, captureParkPhoto } from './parkphoto.js';
 import { MenuCamera } from './camera.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
-import { Avatar } from './avatar.js';
-import { loadRiderModel } from './player.js';
-import { loadSkateModel } from './skateboard.js';
-import { gesture } from './gesture.js';
+import { Avatar, KeyArt } from './avatar.js';
+import { loadRiderModel, loadSkiModel, loadPoleModel } from './player.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { auth } from './auth.js';
@@ -29,6 +28,7 @@ import { soundtrack } from './soundtrack.js';
 import { initMusicUI } from './music-ui.js';
 import { crewHome } from './crew-home.js';
 import { initHomeCards } from './home-cards.js';
+import { initAdvent } from './advent.js';
 import { parkPicker } from './park-picker.js';
 import { party, publicRide } from './party.js';
 import { RemoteRiders, PartyBoard } from './remote.js';
@@ -38,11 +38,12 @@ import { ghost } from './ghost.js';
 import { CrewChat } from './crew-chat.js';
 import { enableTouch, updateTouch, endTouchFrame } from './touch.js';
 import { VideoExport } from './videoexport.js';
+import { MenuVillage } from './menuvillage.js';
 import { holdPortraits } from './portrait.js';
 import { GATE } from './gate.js';
 import { levelInfo, fmtXp } from './xp.js';
 
-import { setMenuBg, showMenuBg, menuBgCovers } from './menubg.js';
+import { setMenuBg, showMenuBg, menuBgCovers, setLoaderBg, loaderHasImage } from './menubg.js';
 
 const ui = document.getElementById('ui');
 const canvas = document.getElementById('scene');
@@ -95,7 +96,7 @@ async function fontsReady() {
 const unlockAudio = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('steezers:run', () => auth.track('run_finish'));
-
+// jeder Run zählt (auch Neustart mit R und neuer Run nach dem Lift) – vorher
 // nur der Drop in, darum war die Finish-Rate zu hoch (bis über 100 %)
 window.addEventListener('steezers:runStart', () => auth.track(party.isCrew ? 'party_ride' : 'run_start'));
 window.addEventListener('keydown', unlockAudio);
@@ -269,8 +270,8 @@ function createRenderer() {
     // die Kantenglättung des Canvas hat dort nichts gebracht, aber Speicherbandbreite gekostet
     const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    // AgX: neutrales Weiss im Boden, Lichter laufen weich aus (ACES färbte
-    // Boden rosa/lila und machte Schatten zu dunkel)
+    // AgX: neutrales Weiss im Schnee, Lichter laufen weich aus (ACES färbte
+    // Schnee rosa/lila und machte Schatten zu dunkel)
     r.toneMapping = THREE.AgXToneMapping;
     r.toneMappingExposure = 1.2;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -430,13 +431,9 @@ async function boot() {
       publishRide(true);
     },
     onRestart: () => {
-      game.restart();
-    },
-    onSession: () => {
-      game.startSession(120);
-    },
-    onFreeSkate: () => {
-      game.freeSkate();
+      // nach dem Ziel ("Ride again"): mit dem Lift hoch, sonst neu am Start
+      if (game.phase === 'base') game.takeLift();
+      else game.restart();
     },
     // Replay aus der Pause oder nach dem Ziel; beim Verlassen zurück dorthin
     onReplay: (origin) => {
@@ -484,11 +481,11 @@ async function boot() {
 
   // Licht: kühler Himmel, warme tiefe Sonne
   const SUN_OFFSET = new THREE.Vector3(-62, 34, 22); // wird von der Stimmung gesetzt
-  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.concrete, 0.7);
+  const hemi = new THREE.HemisphereLight(COLORS.ice, COLORS.snow, 0.7);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.9);
 
-  // Himmel + daraus gerechnetes Umgebungslicht (weiche Reflexe auf Boden, Metall, Brille)
+  // Himmel + daraus gerechnetes Umgebungslicht (weiche Reflexe auf Schnee, Metall, Brille)
   const sky = buildSky(SUN_OFFSET);
   scene.add(sky);
   const envScene = new THREE.Scene();
@@ -523,6 +520,7 @@ async function boot() {
     scene.fog.near = mood.fog.near;
     scene.fog.far = mood.fog.far;
     renderer.toneMappingExposure = mood.exposure;
+    try { snow.setMood(mood); } catch (err) { /* Schneefall noch nicht gebaut */ }
     // Blende (Kamera-Schnitte, Respawn) in der Nebelfarbe des Parks statt immer weiss
     document.documentElement.style.setProperty('--scene-fog', `#${mood.fog.color.toString(16).padStart(6, '0')}`);
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -546,19 +544,27 @@ async function boot() {
   setLine(shownDef);
   // Rail-Modell (Stützen, Endkappen) vor dem Park laden; ohne Modell: gebaute Ständer
   await loadRailModel().catch((err) => console.warn('Rail model not loaded, using fallback', err));
-  // Das Menü zeigt ein Wallpaper. Der Park wird erst beim Drop-in gebaut.
+  // Mit Menü-Dorf ist der Park im Menü nicht zu sehen: erst beim Drop in bauen
   const deferPark = !new URLSearchParams(location.search).has('cam');
   const park = buildPark(scene, quality(), { defer: deferPark });
+  const snow = new Snow(scene, QUALITY.high.snow * 2);
   // Debug: ?cam=0.5 startet die Kamerafahrt in der Mitte
   const camStart = Number(new URLSearchParams(location.search).get('cam')) || 0;
   const menuCam = new MenuCamera(park, camStart);
+  // Startseite: Skidorf statt Kamerafahrt durch den Park (?cam=… zeigt weiter den Park)
+  const menuVillage = new URLSearchParams(location.search).has('cam') ? null : new MenuVillage(scene);
+  if (menuVillage) menuVillage.setMood(LINE.mood);
+  // Hintergrundbild der Menüs (assets/bg/…/home.jpg); ohne Bild bleibt das 3D-Dorf
   setMenuBg();
+  setLoaderBg();
   showMenuBg(mode === 'menu');
-  bootStep(62, 'Loading gear');
+  bootStep(62, 'Waxing skis');
   // Fahrer-Modell aus Blender laden (ohne Modell bleibt der Code-Fahrer)
+  // Fahrer- und Ski-Modell parallel laden (ohne Modell bleibt der Code-Fahrer bzw. -Ski)
   await Promise.all([
     loadRiderModel().catch((err) => console.warn('Rider model not loaded, using fallback', err)),
-    loadSkateModel().catch((err) => console.warn('Skateboard model not loaded, using fallback', err)),
+    loadSkiModel().catch((err) => console.warn('Ski model not loaded, using fallback', err)),
+    loadPoleModel().catch((err) => console.warn('Pole model not loaded, using fallback', err)),
   ]);
   bootStep(88, 'Fitting your rider');
   game = new Game({
@@ -645,9 +651,10 @@ async function boot() {
   let resAvatar = null;   // Ergebnis-Screen: eigener Fahrer vor der Sponsorenwand (erst beim ersten Ergebnis gebaut)
   let shopAvatar = null;
   let shopTry = null;
+  let keyArt = null;
   try {
     avatar = new Avatar(document.getElementById('avatar'), { dist: 3.75, carry: true, turn: 0, still: true });   // Home: Fahrer gross und vorne
-    lockerAvatar = new Avatar(document.getElementById('avatar-locker'), { dist: 3.4, carry: true, turn: 0, look: 0.74 });   // Locker: gross, von vorne, mit Board, drehbar (Wunsch des Besitzers)
+    lockerAvatar = new Avatar(document.getElementById('avatar-locker'), { dist: 3.4, carry: true, turn: 0 });   // Locker (Entwurf A): gross, von vorne, Ski in der Hand
     // Profilseite eines Freundes: sein Fahrer, gleich wie auf Home
     profAvatar = new Avatar(document.getElementById('prof-avatar'), { dist: 4.2, carry: true, outfitIds: {} });
     menu.friendsView.avatar = profAvatar;
@@ -656,6 +663,8 @@ async function boot() {
     accAvatar.setMood(MOODS[LINE.mood]);
     crewHome.setMood(MOODS[LINE.mood]);
     profAvatar.setMood(MOODS[LINE.mood]);
+    // Ladebildschirm im neuen Stil hat keinen 3D-Fahrer mehr (nur wenn das Canvas da ist)
+    if (document.getElementById('loader-rider')) keyArt = new KeyArt(document.getElementById('loader-rider'));
     // Shop: Teil am eigenen Fahrer (Canvas wird beim Öffnen des Shops gebaut)
     window.addEventListener('steezers:shop-try', (e) => {
       shopTry = e.detail;
@@ -672,6 +681,7 @@ async function boot() {
       shopAvatar.setPiece(shopTry.piece || null);
       shopAvatar.resize();
     });
+    if (keyArt) keyArt.setMood(MOODS[LINE.mood]);
     avatar.setMood(MOODS[LINE.mood]);
     avatar.rim.color.setHex(0xa8dbff);
     avatar.rim.intensity = 2.05;
@@ -689,7 +699,7 @@ async function boot() {
     if (resAvatar) resAvatar.render(dt);
   };
 
-  // Umgebungslicht vom Himmel: hellt Schatten im Boden hellblau auf (wie echt),
+  // Umgebungslicht vom Himmel: hellt Schatten im Schnee hellblau auf (wie echt),
   // Metall (Rails) spiegelt den Himmel deutlich
   const tuneEnv = () => scene.traverse((o) => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -708,8 +718,8 @@ async function boot() {
     if (!park.root) return;
     warmedDef = shownDef;
     const saved = [];
-    // ganze Szene (Park, Fahrer, Board, Boden, Himmel): im Menü ist vieles versteckt
-    // auch Partikel/Sprites/Linien (Landungs-Boden, Effekte) und alle
+    // ganze Szene (Park, Fahrer, Ski, Schnee, Himmel): im Menü ist vieles versteckt
+    // auch Partikel/Sprites/Linien (Landungs-Schnee, Effekte) und alle
     // Detailstufen (LOD) – sonst lädt/übersetzt die Grafikkarte sie erst beim
     // ersten Auftauchen während der Fahrt (Ruckler)
     const lods = [];
@@ -742,12 +752,16 @@ async function boot() {
   };
 
   selectLine = (id, now = false) => {
-    // Fahrer im Menü und im Locker im Licht des Parks
-    for (const r of [avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
+    // Fahrer im Menü, im Locker und auf dem Ladebildschirm im Licht des Parks
+    for (const r of [keyArt, avatar, lockerAvatar, profAvatar, accAvatar, crewHome]) if (r) r.setMood(MOODS[lineById(id).mood]);
     // eigene Parks: nach jeder Änderung im Builder neu aufbauen (neues def-Objekt)
     const def = lineById(id);
+    if (menuVillage) menuVillage.setMood(def.mood);
     if (def === shownDef && park.root) return;
-    if (deferPark && mode === 'menu' && !now) return;
+    // Im Menü steht das Dorf vor dem Park: den Park erst beim Losfahren bauen
+    // (hinter dem Ladebildschirm). Vorher wurde er bei jedem Seitenwechsel
+    // gebaut und vorgewärmt – das liess schwache Laptops sekundenlang hängen.
+    if (menuVillage && mode === 'menu' && !now) return;
     shownDef = def;
     park.load(def);
     menuCam.rebuild(park);
@@ -855,6 +869,7 @@ async function boot() {
     // Performance: Fahrer wirft keinen Schatten (sein Schatten hinkte sonst ein Bild hinterher)
     if (game && game.player && game.player.rig) game.player.rig.root.traverse((o) => { if (o.isMesh) o.castShadow = shadowEvery === 1; });
     renderer.shadowMap.needsUpdate = true;
+    snow.setCount(q.snow);
     park.setQuality(q);
   }
   applyQuality();
@@ -891,9 +906,7 @@ async function boot() {
   // --- Umschauen: rechte Maustaste halten und Maus bewegen -------------------
   // Maus wird dabei gefangen (Pointer Lock), damit sie nicht aus dem Fenster läuft.
   // Loslassen → Kamera gleitet zurück hinter den Fahrer.
-  const canLook = () => mode === 'game' && !game.paused && menu.inGame;
-  // Trick-Gesten mit der linken Maustaste (gesture.js)
-  gesture.attach(canvas, canLook);
+  const canLook = () => mode === 'game' && !game.paused && menu.inGame && game.phase !== 'lift';
   window.addEventListener('contextmenu', (e) => { if (mode === 'game') e.preventDefault(); });
   window.addEventListener('mousedown', (e) => {
     if (e.button !== 2 || !canLook()) return;
@@ -959,7 +972,7 @@ async function boot() {
     }
   });
   const liteCheck = (realDt) => {
-    if (!liteQ || autoQ || settings.get('quality') !== 'low' || mode !== 'game' || game.paused || menu.busy) return;
+    if (!liteQ || autoQ || settings.get('quality') !== 'low' || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
     if (liteQ.warm < 2) { liteQ.warm += realDt; return; }
     liteQ.t += realDt;
     liteQ.frames++;
@@ -975,7 +988,7 @@ async function boot() {
     liteQ = null;
   };
   const autoQuality = (realDt) => {
-    if (!autoQ || mode !== 'game' || game.paused || menu.busy) return;
+    if (!autoQ || mode !== 'game' || game.paused || menu.busy || game.phase === 'lift') return;
     // die ersten 2 s überspringen (Shader kompilieren, Laden)
     if (autoQ.warm < 2) { autoQ.warm += realDt; return; }
     autoQ.t += realDt;
@@ -998,7 +1011,7 @@ async function boot() {
   // --- Hauptschleife -----------------------------------------------------
   // dynamische Auflösung für konstant 60 FPS (dynres.js) – misst auch die GPU-Zeit
   const dynRes = createDynRes({ renderer, post });
-  const perfHud = createPerfHud({ renderer, scene, post, sky, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
+  const perfHud = createPerfHud({ renderer, scene, post, sky, snow, onResolution: (k) => { perfScale = k; applyResolution(); }, gpu: () => dynRes.gpuMs, dyn: dynRes });
   let singlePassAge = 1e9;
   let inGameClass = false;
   let last = performance.now();
@@ -1080,9 +1093,10 @@ async function boot() {
       // Lodge: beim Fahren oben rechts, im Pausenmenü oben links (Unterseiten der Pause: weg)
       lodge.sync(menu.busy || game.replay.active ? '' : game.paused ? (menu.current === 'pause' ? 'pause' : '') : menu.inGame ? 'game' : '');
       focus = game.replay.active ? game.replay.focus : game.focus;
-      fade = 0;
+      fade = game.replay.active ? 0 : game.fade;
     } else {
-      if (!deferPark) menuCam.update(dt, camera, elapsed);
+      if (menuVillage) menuVillage.update(dt, camera);
+      else menuCam.update(dt, camera, elapsed);
       if (menu.current === 'main' && !menu.inGame) {
         // in einer Crew: alle Fahrer der Crew statt nur dem eigenen
         if (crewHome.on) crewHome.render(dt);
@@ -1108,20 +1122,28 @@ async function boot() {
       if (shopAvatar && shopTry && menu.current === 'shop') shopAvatar.render(dt);
       if (menu.current === 'party') menu.partyView.renderFrame(dt);
       if (remotes.list.size) remotes.clear();
-      focus = menuCam.focus;
-      fade = deferPark ? 0 : menuCam.fade;
+      focus = menuVillage ? menuVillage.focus : menuCam.focus;
+      fade = menuVillage ? 0 : menuCam.fade;
     }
     perfHud.logicDone();
     // Klasse am body: wird gefahren (z. B. Uhren im Home ruhen dann, home-cards.js)
     if ((mode === 'game') !== inGameClass) { inGameClass = mode === 'game'; document.body.classList.toggle('is-ingame', inGameClass); }
     fadeEl.style.opacity = fade.toFixed(3);
     soundtrack.setDuck(mode === 'game' && !game.paused ? 0.8 : 1);
-    // Wallpaper und Vollbild-Pause verdecken die 3D-Szene.
-    const hidden3d = (mode === 'menu' && menuBgCovers())
-      || (mode === 'game' && game.paused && !menu.screens.pause.hidden);
+    // Ladebildschirm: Fahrer im Sprung
+    if (keyArt && !menu.loaderEl.hidden && !loaderHasImage()) keyArt.render(dt);
+
+    if (menuVillage) {
+      const inMenu = mode === 'menu';
+      menuVillage.setActive(inMenu);
+      if (park.root) park.root.visible = !inMenu;
+    }
+    // Menü mit Hintergrundbild: 3D-Szene ist verdeckt → nichts berechnen
+    const hidden3d = mode === 'menu' && menuBgCovers();
     canvas.style.visibility = hidden3d ? 'hidden' : '';
     if (!hidden3d) {
       park.update(dt, elapsed, camera.position);
+      snow.update(dt, camera.position, elapsed, renderer);
     }
     sky.position.copy(camera.position);
     sky.material.uniforms.time.value = performance.now() / 1000;
@@ -1185,8 +1207,12 @@ async function boot() {
   // Shader vorab übersetzen und ein paar Bilder rendern, solange der
   // Startbildschirm noch steht – sonst ruckelt der Übergang. Erst dann
   // ausblenden; das Menü-Intro startet, während der Startbildschirm verblasst.
-  if (!deferPark) warmPark();
-  menuCam.update(0, camera, 0);
+  // Ohne Menü-Dorf ist der Park im Menü zu sehen: dann schon jetzt vorwärmen.
+  // Mit Dorf erst beim Drop in (hinter dem Ladebildschirm) – die Seite ist so
+  // auf schwachen Geräten deutlich schneller im Menü.
+  if (!menuVillage) warmPark();
+  if (menuVillage) menuVillage.update(0, camera);
+  else menuCam.update(0, camera, 0);
   if (renderer.compile) renderer.compile(scene, camera);
   renderer.render(scene, camera);
   requestAnimationFrame((t) => {
@@ -1208,10 +1234,7 @@ async function boot() {
   }
   document.getElementById('hud-menu').addEventListener('click', pauseRide);
   document.getElementById('hud-friends').addEventListener('click', () => {
-    if (pauseRide()) {
-      menu.pauseMenu.show('friends');
-      menu.screens.pause.querySelector('[data-page="friends"]').focus();
-    }
+    if (pauseRide()) menu.friendsView.open(menu.screens.pause.querySelector('[data-action="fr-toggle"]'));
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRide(); });
 
@@ -1250,6 +1273,7 @@ async function boot() {
   // Lodge-Knopf sofort zeigen (nicht erst mit dem nächsten Bild – auf schwachen Geräten dauerte das)
   lodge.sync(menu.current === 'main' && !menu.inGame && !menu.busy ? 'home' : '');
   initHomeCards();
+  initAdvent();
   const kick = () => soundtrack.start();
   window.addEventListener('pointerdown', kick);
   window.addEventListener('keydown', (e) => {

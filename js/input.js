@@ -5,39 +5,35 @@
 // ==========================================================================
 
 import { touch } from './touch.js';
-import { gesture } from './gesture.js';
 
 // Tastenbelegung – Grundlage für die Steuerungs-Infotafel.
 // '/' trennt Alternativen, alle anderen Einträge sind einzelne Tasten.
 export const BINDINGS = [
-  { group: 'Ground', action: 'Push (kick push to get speed)', keys: ['W', '/', '↑'], pad: ['LS ↑'] },
-  { group: 'Ground', action: 'Brake (powerslide)', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
-  { group: 'Ground', action: 'Turn', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
-  { group: 'Ground', action: 'Ollie: crouch (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
-  { group: 'Ground', action: 'Hold for manuals: forward = nose, back = rear. Steer once to pivot 180°.', keys: ['Shift'], pad: ['LB'] },
-  { group: 'Ground', action: 'In a bowl: hold forward while you ollie up the wall to pop out onto the deck', keys: ['W', '+', 'Space'], pad: ['LS ↑', '+', 'RT'] },
-  { group: 'Ground', action: 'Step off and carry the board · drop it and ride on', keys: ['G'], pad: ['LS click'] },
-  { group: 'Walking', action: 'Walk (hold Shift to run), turn with A / D', keys: ['W', '+', 'Shift'], pad: ['LS', '+', 'LB'] },
-  { group: 'Air', action: 'Wind up before the ollie, steer to spin', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Air', action: 'Hold to frontflip or backflip', keys: ['W', '/', 'S'], pad: ['LS ↑↓'] },
-  { group: 'Flip tricks', action: 'Tap to pop and flip, hold to keep flipping', keys: ['—'], pad: ['—'] },
-  { group: 'Flick tricks', action: 'Hold left mouse / right stick: pull down to crouch, flick up = ollie', keys: ['Left mouse'], pad: ['RS'] },
-  { group: 'Flick tricks', action: 'Down, then up-left = kickflip, up-right = heelflip', keys: ['Left mouse'], pad: ['RS'] },
-  { group: 'Flick tricks', action: 'Down, then left or right and back = pop shove-it', keys: ['Left mouse'], pad: ['RS'] },
-  { group: 'Flick tricks', action: 'Half circle over left = 360 flip, over right = varial flip', keys: ['Left mouse'], pad: ['RS'] },
-  { group: 'Flip tricks', action: 'Kickflip', keys: ['Q'], pad: ['X'] },
-  { group: 'Flip tricks', action: 'Pop Shove-it', keys: ['E'], pad: ['B'] },
-  { group: 'Flip tricks', action: 'Heelflip', keys: ['F'], pad: ['Y'] },
-  { group: 'Flip tricks', action: '360 Flip', keys: ['C'], pad: ['RB'] },
-  { group: 'Flip tricks', action: 'Varial Flip', keys: ['V'], pad: ['LT'] },
-  { group: 'Grabs', action: 'Hold Shift or LB + a trick button in the air (Indy, Melon, Method, Tail Grab, Stalefish)', keys: ['Shift', '+', 'Q / E / F / C / V'], pad: ['LB', '+', 'X / B / Y / RB / LT'] },
-  { group: 'Rails & Ledges', action: 'Ollie onto the rail or ledge edge, straight for a grind or sideways for a slide', keys: ['—'], pad: ['—'] },
-  { group: 'Rails & Ledges', action: 'Hold while landing on it: slide with the long side of the board (boardslide)', keys: ['Shift'], pad: ['LB'] },
-  { group: 'Rails & Ledges', action: 'On the obstacle: forward = nose (nosegrind / noseslide), back = tail (5-0 / tailslide)', keys: ['W', '/', 'S'], pad: ['LS ↑↓'] },
-  { group: 'Rails & Ledges', action: 'Lean sideways to drop off', keys: ['A', 'D'], pad: ['LS ←→'] },
-  { group: 'Rails & Ledges', action: 'Hop on the obstacle (release), ollie off at the end', keys: ['Space'], pad: ['RT', '/', 'A'] },
-  { group: 'System', action: 'Restart the run', keys: ['R'], pad: ['Select'] },
-  { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS press + move'] },
+  { group: 'Ground', action: 'Accelerate / tuck (pole push when slow)', keys: ['W', '/', '↑'], pad: ['LS ↑'] },
+  { group: 'Ground', action: 'Brake (skis sideways)', keys: ['S', '/', '↓'], pad: ['LS ↓'] },
+  { group: 'Ground', action: 'Carve', keys: ['A', 'D', '/', '←', '→'], pad: ['LS ←→'] },
+  { group: 'Ground', action: 'Charge jump (hold), pop (release)', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Ground', action: 'Butter (hold): W nose, S tail, A/D spin on the snow', keys: ['Shift'], pad: ['LB'] },
+  { group: 'Air', action: 'Spin (hold, let go to stop clean)', keys: ['A', 'D'], pad: ['LS ←→'] },
+  { group: 'Air', action: 'Frontflip / backflip (hold, let go to stop)', keys: ['W', 'S'], pad: ['LS ↑↓'] },
+  { group: 'Air', action: 'Cork / rodeo / misty: spin + flip together', keys: ['A', 'D', '+', 'W', 'S'], pad: ['LS ↗↘'] },
+  { group: 'Grabs', action: 'Switch grabs in the air: let go, press the next one', keys: ['—'], pad: ['—'] },
+  { group: 'Grabs', action: 'Double grab: hold two grab keys', keys: ['—'], pad: ['—'] },
+  { group: 'Grabs', action: 'Mute (hold)', keys: ['Q'], pad: ['X'] },
+  { group: 'Grabs', action: 'Truck Driver: both hands on the tips (hold)', keys: ['E'], pad: ['B'] },
+  { group: 'Grabs', action: 'Japan (hold)', keys: ['F'], pad: ['Y'] },
+  { group: 'Grabs', action: 'Blunt: hand on the tail, ski straight up (hold)', keys: ['C'], pad: ['RB'] },
+  { group: 'Grabs', action: 'Iron Cross: skis crossed like an X (hold)', keys: ['V'], pad: ['LT'] },
+  { group: 'Rails & Boxes', action: 'Lock on is automatic. Spin in the air for a 270 on', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Lipslide: come from the side, tails over the rail first', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Pretzel: spin off against your spin on', keys: ['—'], pad: ['—'] },
+  { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
+  { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
+  { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
+  { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
+  { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
+  { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
+  { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
   { group: 'System', action: 'Pause', keys: ['Esc'], pad: ['Start'] },
   { group: 'Menu', action: 'Select / change', keys: ['↑', '↓', '←', '→'], pad: ['D-Pad', '/', 'LS'] },
   { group: 'Menu', action: 'Confirm / back', keys: ['Enter', '/', 'Esc'], pad: ['A', '/', 'B'] },
@@ -49,19 +45,20 @@ export const BINDINGS = [
 // beiden vorkommen (z. B. E = Safety-Grab beim Fahren, Lift im Ziel).
 // --------------------------------------------------------------------------
 export const KEY_ACTIONS = [
-  { id: 'forward', group: 'Riding', ctx: 'ride', label: 'Push', def: ['KeyW', 'ArrowUp'] },
-  { id: 'back', group: 'Riding', ctx: 'ride', label: 'Brake', def: ['KeyS', 'ArrowDown'] },
-  { id: 'left', group: 'Riding', ctx: 'ride', label: 'Turn / spin / swap left', def: ['KeyA', 'ArrowLeft'] },
-  { id: 'right', group: 'Riding', ctx: 'ride', label: 'Turn / spin / swap right', def: ['KeyD', 'ArrowRight'] },
-  { id: 'jump', group: 'Riding', ctx: 'ride', label: 'Ollie: crouch (hold), pop (release)', def: ['Space', null] },
-  { id: 'butter', group: 'Riding', ctx: 'ride', label: 'Manual on ground · grab modifier in air', def: ['ShiftLeft', 'ShiftRight'] },
-  { id: 'mute', group: 'Flip tricks', ctx: 'ride', label: 'Kickflip', def: ['KeyQ', null] },
-  { id: 'safety', group: 'Flip tricks', ctx: 'ride', label: 'Pop Shove-it', def: ['KeyE', null] },
-  { id: 'japan', group: 'Flip tricks', ctx: 'ride', label: 'Heelflip', def: ['KeyF', null] },
-  { id: 'tail', group: 'Flip tricks', ctx: 'ride', label: '360 Flip', def: ['KeyC', null] },
-  { id: 'cross', group: 'Flip tricks', ctx: 'ride', label: 'Varial Flip', def: ['KeyV', null] },
-  { id: 'carry', group: 'Riding', ctx: 'ride', label: 'Step off · carry board / put it down', def: ['KeyG', null] },
-  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run', def: ['KeyR', null] },
+  { id: 'forward', group: 'Riding', ctx: 'ride', label: 'Accelerate · frontflip', def: ['KeyW', 'ArrowUp'] },
+  { id: 'back', group: 'Riding', ctx: 'ride', label: 'Brake · backflip', def: ['KeyS', 'ArrowDown'] },
+  { id: 'left', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap left', def: ['KeyA', 'ArrowLeft'] },
+  { id: 'right', group: 'Riding', ctx: 'ride', label: 'Carve / spin / swap right', def: ['KeyD', 'ArrowRight'] },
+  { id: 'jump', group: 'Riding', ctx: 'ride', label: 'Charge jump (hold), pop (release)', def: ['Space', null] },
+  { id: 'butter', group: 'Riding', ctx: 'ride', label: 'Butter (hold)', def: ['ShiftLeft', 'ShiftRight'] },
+  { id: 'mute', group: 'Grabs', ctx: 'ride', label: 'Mute · Indy', def: ['KeyQ', null] },
+  { id: 'safety', group: 'Grabs', ctx: 'ride', label: 'Truck Driver · Melon', def: ['KeyE', null] },
+  { id: 'japan', group: 'Grabs', ctx: 'ride', label: 'Japan · Method', def: ['KeyF', null] },
+  { id: 'tail', group: 'Grabs', ctx: 'ride', label: 'Blunt · Tail', def: ['KeyC', null] },
+  { id: 'cross', group: 'Grabs', ctx: 'ride', label: 'Iron Cross · Stalefish', def: ['KeyV', null] },
+  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run (hold 2 s)', def: ['KeyR', null] },
+  { id: 'lift', group: 'System', ctx: 'base', label: 'Skip the lift ride', def: ['KeyE', 'Enter'] },
+  { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
 ];
 // fest belegt (nicht änderbar)
 const RESERVED = new Set(['Escape', 'Tab', 'MetaLeft', 'MetaRight']);
@@ -124,7 +121,6 @@ const REPEATABLE = new Set(['up', 'down', 'left', 'right']);
 
 // Standard-Gamepad-Layout (W3C "standard" mapping)
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const PAD_TRICKS = [[PAD.X, 'mute'], [PAD.B, 'safety'], [PAD.Y, 'japan'], [PAD.RB, 'tail'], [PAD.LT, 'cross']];
 const STICK_THRESHOLD = 0.55;
 const STICK_DEADZONE = 0.26; // grosszügig: alte Controller driften oft um 0.2
 const REPEAT_DELAY = 0.38;
@@ -319,20 +315,20 @@ class Input {
     let steer = (tapped('right') ? 1 : 0) - (tapped('left') ? 1 : 0);
     let pitch = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0);
     let jump = held('jump');
-    let jumpTap = hit('jump');
     let slide = held('butter');
     // Grabs: welche gehalten werden (Tastatur + Controller), in der Reihenfolge
     // des Drückens – der erste ist der Haupt-Grab, ein zweiter = Double Grab
-    const grabHeld = new Set(GRAB_IDS.filter(tapped));
-    let flipTap = GRAB_IDS.find(hit) ?? null;
-    let restartTap = hit('respawn');
-    let carryTap = hit('carry');
+    const grabHeld = new Set(GRAB_IDS.filter((g) => held(g)));
+    // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
+    const respawn = false;
+    let restartHold = held('respawn');
+    let lift = hit('lift') || this.pressed.has('NumpadEnter');
     // Überspringen (Liftfahrt): jeder dieser Tastendrücke, auch ganz kurz angetippt
+    let skip = lift || hit('jump');
     let pause = this.pressed.has('Escape');
+    let cam = hit('camera');
     let lookX = 0;
     let lookY = 0;
-    let padGX = 0;
-    let padGY = 0;
 
     const pad = this.gamepad;
     if (pad) {
@@ -345,30 +341,20 @@ class Input {
       if (Math.abs(lx) > Math.abs(steer)) steer = lx;
       if (Math.abs(ly) > Math.abs(pitch)) pitch = -ly;
       jump = jump || b[PAD.A] || b[PAD.RT];
-      jumpTap = jumpTap || this.padEdges[PAD.A] || this.padEdges[PAD.RT];
       slide = slide || b[PAD.LB];
-      for (const [button, slot] of PAD_TRICKS) {
-        if (b[button] || this.padEdges[button]) grabHeld.add(slot);
-        if (this.padEdges[button]) flipTap ??= slot;
-      }
-      restartTap = restartTap || this.padEdges[PAD.SELECT];
-      carryTap = carryTap || this.padEdges[10];   // linken Stick drücken (L3)
+      if (b[PAD.X]) grabHeld.add('mute');
+      if (b[PAD.B]) grabHeld.add('safety');
+      if (b[PAD.Y]) grabHeld.add('japan');
+      if (b[PAD.RB]) grabHeld.add('tail');
+      if (b[PAD.LT]) grabHeld.add('cross');
+      restartHold = restartHold || !!b[PAD.SELECT];
+      lift = lift || this.padEdges[PAD.UP];
+      skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
-      // rechter Stick: Trick-Gesten (gesture.js); umschauen nur mit gedrücktem Stick (R3)
-      if (b[11]) {
-        lookX = dz(pad.axes[2] || 0);
-        lookY = dz(pad.axes[3] || 0);
-      } else {
-        padGX = dz(pad.axes[2] || 0);
-        padGY = -dz(pad.axes[3] || 0);
-      }
-    }
-    // Gesten (Maus links ziehen / rechter Stick): laden = Hocke, Schnipp = Pop + Flip
-    const g = gesture.update(padGX, padGY);
-    if (g.jump) jump = true;
-    if (g.release) {
-      jump = false;
-      if (g.slot) flipTap = g.slot;
+      cam = cam || this.padEdges[PAD.Y];
+      // rechter Stick: umschauen (losgelassen → Kamera zurück)
+      lookX = dz(pad.axes[2] || 0);
+      lookY = dz(pad.axes[3] || 0);
     }
     // Touch (Handy/Tablet): Stick wie der linke Controller-Stick
     if (touch.on) {
@@ -377,19 +363,18 @@ class Input {
       jump = jump || touch.jump;
       if (touch.grab) grabHeld.add(touch.grab);
       const e = touch.edges;
-      jumpTap = jumpTap || e.has('jump');
-      for (const slot of GRAB_IDS) if (e.has(slot)) grabHeld.add(slot);
-      flipTap ??= GRAB_IDS.find((slot) => e.has(slot)) ?? null;
-      restartTap = restartTap || e.has('restart');
-      carryTap = carryTap || e.has('carry');
+      restartHold = restartHold || touch.respawnHeld;
+      lift = lift || e.has('lift');
+      skip = skip || lift || e.has('skip');
       pause = pause || e.has('pause');
+      cam = cam || e.has('cam');
     }
     // Reihenfolge merken: neu gedrückte hinten anhängen, losgelassene raus
     this._grabSeq = (this._grabSeq || []).filter((g) => grabHeld.has(g));
     for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
     const grab = this._grabSeq[0] || null;
     const grab2 = this._grabSeq[1] || null;
-    return { steer, pitch, jump: !!jump, jumpTap: !jump && !!jumpTap, slide: !!slide, grabMode: !!(slide || (touch.on && touch.grabMode)), grab, grab2, flipTap, restartTap: !!restartTap, carryTap: !!carryTap, pause: !!pause, lookX, lookY };
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
   }
 }
 

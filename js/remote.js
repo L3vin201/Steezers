@@ -18,15 +18,15 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
 
 /** Gelenke in fester Reihenfolge: [Knoten, mit Position?] */
-export function riderPoseJoints(rig) {
+function joints(rig) {
   const out = [[rig.hips, true], [rig.torso, false], [rig.head, false]];
   for (const S of ['L', 'R']) {
     const a = rig.arms[S];
-    out.push([a.shoulder, false], [a.elbow, false], [a.hand, false], [null, true]);
+    out.push([a.shoulder, false], [a.elbow, false], [a.hand, false], [a.pole, true]);
   }
   for (const S of ['L', 'R']) {
     const l = rig.legs[S];
-    out.push([l.hip, false], [l.knee, false], [l.ankle, false], [null, true]);
+    out.push([l.hip, false], [l.knee, false], [l.ankle, false], [l.ski, true]);
   }
   return out;
 }
@@ -39,47 +39,19 @@ export const JOINT_POS = [true, false, false, false, false, false, true, false, 
 /** Eigener Fahrer → flaches Array (für den Versand) */
 export function captureRig(rig) {
   const arr = [];
-  let r = 0;
-  const w = r3(rig.walkBlend || 0);
-  for (const [o, withPos] of riderPoseJoints(rig)) {
-    if (!o) {
-      // Reserved positions keep saved replays and older clients readable.
-      // Board tragen (Gehen): Platz 0 = Körper-Drehung + Anteil, Platz 1 = Board im Pivot-Raum
-      if (w > 0 && r === 0) {
-        const q = rig.body.quaternion;
-        arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w), w, 0, 0);
-      } else if (w > 0 && r === 1 && rig.board) {
-        const q = rig.board.quaternion, p = rig.board.position;
-        arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(p.x), r3(p.y), r3(p.z));
-      } else arr.push(0, 0, 0, 1, 0, 0, 0);
-      r++;
-      continue;
-    }
-    const q = o.quaternion;
+  for (const [o, withPos] of joints(rig)) {
+    // weggeflogene Ski (Sturz) hängen nicht mehr am Fuss: Grundstellung senden
+    const free = o.userData && o.userData.free;
+    const q = free ? _q0 : o.quaternion;
     arr.push(r3(q.x), r3(q.y), r3(q.z), r3(q.w));
-    if (withPos) arr.push(r3(o.position.x), r3(o.position.y), r3(o.position.z));
+    if (withPos) {
+      if (free) arr.push(0, r3(rig.skiY ?? -0.1), 0);
+      else arr.push(r3(o.position.x), r3(o.position.y), r3(o.position.z));
+    }
   }
   return arr;
 }
-
-/**
- * Board tragen bei anderen Fahrern / Ghosts: slots = reservierte Plätze aus captureRig
- * ([qx, qy, qz, qw, px, py, pz]). Vor syncRig aufrufen (placeBoard lässt das Board dann stehen).
- */
-export function applyCarry(rig, s0, s1) {
-  const w = s0 ? s0[4] : 0;
-  if (w > 0.001 && s1) {
-    rig.walkBlend = w;
-    rig.body.quaternion.set(s0[0], s0[1], s0[2], s0[3]).normalize();
-    if (rig.board && rig.board.parent === rig.pivot) {
-      rig.board.quaternion.set(s1[0], s1[1], s1[2], s1[3]).normalize();
-      rig.board.position.set(s1[4], s1[5], s1[6]);
-    }
-  } else if (rig.walkBlend) {
-    rig.walkBlend = 0;
-    rig.body.rotation.set(0, rig.boardHeld ? 0 : (rig.goofy ? 1 : -1) * Math.PI / 2, 0);
-  }
-}
+const _q0 = new THREE.Quaternion();
 
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
@@ -134,7 +106,7 @@ class Remote {
       const gh = Array.isArray(norm) ? norm.map(ghost) : ghost(norm);
       this.swaps.push([o, norm, gh, !!o.castShadow]);
     });
-    this.joints = riderPoseJoints(this.rig);
+    this.joints = joints(this.rig);
     this.name = member.name;
     this.ghost = '';
     this.tag = nameTag(member.name);
@@ -238,10 +210,8 @@ class Remote {
     const jb = to ? to.j : null;
     if (ja) {
       let i = 0;
-      const slots = [];
       for (const [o, withPos] of this.joints) {
         if (i + 4 > ja.length) break;
-        if (!o) { slots.push(ja.slice(i, i + 7)); i += 7; continue; }
         _q.set(ja[i], ja[i + 1], ja[i + 2], ja[i + 3]);
         if (jb && i + 4 <= jb.length) {
           _q2.set(jb[i], jb[i + 1], jb[i + 2], jb[i + 3]);
@@ -255,7 +225,6 @@ class Remote {
           i += 3;
         }
       }
-      applyCarry(rig, slots[0], slots[1]);
     }
     this.fresh = false;
     this.rig.root.visible = true;
@@ -386,7 +355,7 @@ export class RemoteRiders {
       r.setName(m.name);
       // im Lift oder länger nichts gehört (Tab im Hintergrund): ausblenden,
       // beim Wiederauftauchen direkt an die neue Stelle (kein Durchs-Bild-Gleiten)
-      if (now - d.at > 15000) {
+      if (d.lift || now - d.at > 15000) {
         r.rig.root.visible = false;
         r.fresh = true;
         continue;
