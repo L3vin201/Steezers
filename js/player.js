@@ -957,13 +957,26 @@ const RIDER_MODELS = {
     legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
     hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
   },
+  // Park-Fahrer (Modell des Besitzers aus Meshy, Dez 2026: Helm, Brille, Kapuzenjacke,
+  // Baggy-Hose). Ohne Textur: Farbzonen pro Punkt im Modell (Attribut _SLOTID,
+  // tools/meshy/build_zones_park.py), alles einfarbig, Form kommt vom Licht.
+  'rider_park.glb': {
+    slotRef: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    shinK: 1,
+    noFit: true,
+    shadeMin: 1,
+    vertexSlots: true,
+    flatCloth: true,
+    noFace: true,     // Gesicht ist eine Sturmhaube: nie Haut/Mund malen
+    wind: true,       // Jacke und Hose flattern im Fahrtwind (windShader)
+  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
     shinK: 1,
   },
 };
-const RIDER_URL = 'assets/models/rider_arctic.glb?v=4';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
+const RIDER_URL = 'assets/models/rider_park.glb?v=1';   // ?v hochzählen, wenn das Modell neu gebaut wird (Cache)
 
 /** Modell einmal laden (vor dem ersten buildRider). Schlägt es fehl, bleibt der Code-Fahrer. */
 export async function loadRiderModel(url = RIDER_URL) {
@@ -974,9 +987,32 @@ export async function loadRiderModel(url = RIDER_URL) {
   let rigged = false;
   model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
   let mixamo = false;
-  model.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
+  model.traverse((o) => { if (o.isBone && /^(mixamorig:?)?Hips$/.test(o.name)) mixamo = true; });
   model.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
-  if (mixamo) {
+  // Farbzonen schon im Modell (Attribut _SLOTID, z. B. rider_park.glb): keine Maske nötig.
+  // Ohne Textur: weisse 1×1-Textur als map, damit der Umfärbe-Shader (USE_MAP) greift.
+  let baked = false;
+  model.traverse((o) => {
+    const g = o.isMesh && o.geometry;
+    if (!g || !g.attributes._slotid) return;
+    g.setAttribute('slotId', g.attributes._slotid);
+    g.deleteAttribute('_slotid');
+    baked = true;
+    if (!o.material.map) {
+      const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+      white.colorSpace = THREE.SRGBColorSpace;
+      white.needsUpdate = true;
+      o.material.map = white;
+      o.material.color.setRGB(1, 1, 1);
+      o.material.needsUpdate = true;
+    }
+  });
+  if (baked) {
+    const m = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    m.needsUpdate = true;
+    model.userData.mask = m;
+  }
+  if (mixamo && !baked) {
     // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
     // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
     try {
@@ -995,7 +1031,7 @@ export async function loadRiderModel(url = RIDER_URL) {
   // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
   if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
   // stark zerstückelte UV-Karte (Snowbound): Farbzone pro Punkt statt aus dem Bild
-  if (mixamo && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
+  if (mixamo && !baked && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
   riderModel = model;
 }
 
@@ -2337,7 +2373,7 @@ function attachMixamo(rig) {
       o.material.envMapIntensity = 0.6;
       // Falten aus der Normal-Map nur andeuten: Stoff wirkt glatter, weniger zerknittert
       if (o.material.normalMap) o.material.normalScale.set(0.35, 0.35);
-      if (mask) rig.slotColors = recolorMaterial(o.material, mask);
+      if (mask) { rig.slotColors = recolorMaterial(o.material, mask); rig.noFace = !!(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.noFace); }
     }
   });
   rig.root.add(model);
@@ -2786,7 +2822,7 @@ export function applyOutfit(rig, o) {
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
-    if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
+    if (C.face) C.face.value = (rig.noFace || (o.gaiter && o.gaiter.none)) ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
     // Baggy-Schalter gibt es nicht mehr (Wunsch des Besitzers): Schnitt kommt nur vom Teil selbst
     if (C.fit) C.fit.value.set(0, 0);
