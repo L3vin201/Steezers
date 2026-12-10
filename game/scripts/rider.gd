@@ -16,9 +16,11 @@ const PIVOT := 1.3            # Drehen im Stand (rad/s)
 const GRIP_SNOW := 10.0
 const GRIP_BOX := 0.7
 const PUSH_MAX := 5.5         # bis zu diesem Tempo mit Stöcken anschieben
-const LAND_TOL := 0.61        # ~35°
+const LAND_TOL := 0.87        # ~50° – Landehilfe richtet den Rest aus
+const TILT_TOL := 0.8         # ~46° Schräglage bei der Landung
 const IMPACT_MAX := 11.0
 const SPIN_MAX := 7.5         # rad/s kompakt
+const SPIN_OPEN := 6.0        # rad/s offen (reicht für einen 180 aus dem Stand)
 const FLIP_MAX := 5.0
 const TAKEOFF_WIN := 0.22
 
@@ -58,6 +60,8 @@ var rail_cool := 0.0
 # Sturz
 var crash_t := 0.0
 var crash_spin := Vector3.ZERO
+var crash_side := 1.0
+var spin_dir := 0.0           # laufender Spin: +1 links, -1 rechts, 0 keiner
 
 # Marker / Neustart
 var marker_set := false
@@ -231,7 +235,7 @@ func _ground(dt: float) -> void:
 	if jump:
 		charge = minf(1.0, charge + dt / 0.45)
 	elif jump_prev and charge > 0.0:
-		vel += n * (1.2 + 1.4 * charge)
+		vel += n * (1.6 + 1.8 * charge)
 		takeoff_input = Vector2(steer, lean)
 		since_takeoff = 0.0
 		charge = 0.0
@@ -277,6 +281,7 @@ func _leave_ground(popped: bool) -> void:
 		since_takeoff = 0.0
 	spin_w = 0.0
 	flip_w = 0.0
+	spin_dir = 0.0
 	body = _ground_basis()
 
 # ---------------------------------------------------------------- Luft
@@ -292,9 +297,32 @@ func _air(dt: float) -> void:
 	if since_takeoff < TAKEOFF_WIN:
 		var sx := takeoff_input.x if absf(takeoff_input.x) > absf(steer) else steer
 		var sy := takeoff_input.y if absf(takeoff_input.y) > absf(lean) else lean
-		spin_w = -sx * SPIN_MAX * (1.6 if pivot_out else 1.0)
+		if pivot_out:
+			spin_w = -sx * SPIN_MAX * 1.6
+		elif absf(sx) > 0.3 and spin_dir == 0.0:
+			spin_dir = -signf(sx)
 		flip_w = -sy * FLIP_MAX * (0.0 if pivot_out else 1.0)
-	var rate := 1.0 if pivot_out else lerpf(0.55, 1.0, tuck)
+	var rate := 1.0 if pivot_out else lerpf(0.7, 1.0, tuck)      # Flip kompakt schneller
+	if spin_dir != 0.0 and not pivot_out:
+		var w := lerpf(SPIN_OPEN, SPIN_MAX, tuck)
+		var holding := since_takeoff < TAKEOFF_WIN or (absf(steer) > 0.3 and -signf(steer) == spin_dir)
+		spin_w = spin_dir * w
+		if not holding:
+			# bis zur nächsten halben Drehung (vorwärts oder switch zur Fahrtrichtung) fertig drehen
+			var vh := Vector3(vel.x, 0.0, vel.z)
+			var fw := -body.z
+			fw.y = 0.0
+			if vh.length() > 0.3 and fw.length() > 0.1:
+				var a := atan2(fw.cross(vh).y, fw.dot(vh))
+				var rem := fposmod(spin_dir * a, PI)
+				if rem < 0.12 or rem > PI - 0.02:
+					body = Basis(Vector3.UP, spin_dir * minf(rem, 0.12) if rem < 0.12 else 0.0) * body
+					spin_w = 0.0
+					spin_dir = 0.0
+				elif rem < w * dt:
+					body = Basis(Vector3.UP, spin_dir * rem) * body
+					spin_w = 0.0
+					spin_dir = 0.0
 	if pivot_out and spin_w != 0.0:
 		# Ski stoppen, sobald sie wieder in Fahrtrichtung zeigen (vor- oder rückwärts)
 		var vh := Vector3(vel.x, 0.0, vel.z)
@@ -307,7 +335,7 @@ func _air(dt: float) -> void:
 				spin_w = 0.0
 				since_takeoff = TAKEOFF_WIN
 	# Drehen um die Hochachse (Spin) und die Querachse (Flip)
-	body = Basis(Vector3.UP, spin_w * rate * dt) * body
+	body = Basis(Vector3.UP, spin_w * dt) * body
 	if flip_w != 0.0:
 		body = Basis(body.x.normalized(), flip_w * rate * dt) * body
 	else:
@@ -316,7 +344,7 @@ func _air(dt: float) -> void:
 		var up := body.y
 		var ax := up.cross(target)
 		if ax.length() > 0.001:
-			var ang := minf(up.angle_to(target), 0.7 * dt)
+			var ang := minf(up.angle_to(target), 1.6 * dt)
 			body = Basis(ax.normalized(), ang) * body
 	body = body.orthonormalized()
 	crouch = lerpf(crouch, 0.25 + 0.6 * tuck, 1.0 - exp(-6.0 * dt))
@@ -343,7 +371,7 @@ func _land(s: Dictionary) -> void:
 		mis = fh.angle_to(vh.normalized())
 		mis = minf(mis, PI - mis)   # vorwärts oder switch
 	var impact := -vel.dot(n)
-	if tilt > LAND_TOL:
+	if tilt > TILT_TOL:
 		_crash_now("Landed off balance")
 		return
 	if mis > LAND_TOL:
@@ -366,6 +394,7 @@ func _land(s: Dictionary) -> void:
 	crouch = clampf(0.3 + impact / 8.0, 0.0, 1.0)
 	spin_w = 0.0
 	flip_w = 0.0
+	spin_dir = 0.0
 	tuck = 0.0
 	body = _ground_basis()
 	if air_time > 0.6: toast.emit("")
@@ -518,7 +547,11 @@ func _rail(dt: float) -> void:
 func _crash_now(why: String) -> void:
 	mode = Mode.CRASH
 	crash_t = 0.0
-	crash_spin = Vector3(rng.randf_range(-3, 3), rng.randf_range(-2, 2), rng.randf_range(-3, 3))
+	crash_spin = Vector3.ZERO
+	spin_dir = 0.0
+	# auf die Seite, zu der der Schwung zieht (sonst zufällig)
+	var side_v := vel.dot(body.x)
+	crash_side = signf(side_v) if absf(side_v) > 0.5 else (1.0 if rng.randf() < 0.5 else -1.0)
 	toast.emit(why)
 	rail = {}
 
@@ -539,7 +572,14 @@ func _crash(dt: float) -> void:
 	pos += vel * dt
 	var s2 := surface_at(pos, pos.y + 0.6)
 	if pos.y < s2.h: pos.y = s2.h
-	body = (Basis.from_euler(crash_spin * dt) * body).orthonormalized()
+	# Körper kippt auf die Seite (um die Ski-Achse), Ski bleiben an den Füssen
+	var fh := -body.z
+	fh.y = 0.0
+	if fh.length() < 0.1: fh = Vector3(0, 0, -1)
+	fh = fh.normalized()
+	var yaw_b := Basis(Vector3.UP, atan2(-fh.x, -fh.z))
+	var target := yaw_b * Basis(Vector3(0, 0, 1), -crash_side * 1.3)
+	body = body.slerp(target.orthonormalized(), 1.0 - exp(-7.0 * dt)).orthonormalized()
 	if crash_t > 1.4 and vel.length() < 0.6:
 		mode = Mode.GETUP
 		crash_t = 0.0

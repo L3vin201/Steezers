@@ -131,8 +131,12 @@ func _process(dt: float) -> void:
 			"cquarter": cam.global_position = p + (f + r).normalized() * 2.6 + c
 			"cbackq": cam.global_position = p + (r - f).normalized() * 2.6 + c
 			"hands": cam.global_position = p + (f * 0.6 + r).normalized() * 1.3 + Vector3(0, -0.2, 0)
+			"feet": cam.global_position = rider.pos + r * 1.3 + f * 0.3 + Vector3(0, 0.35, 0)
 		if fixed_cam == "pano" or fixed_cam == "forest":
 			pass
+		elif fixed_cam == "feet":
+			cam.fov = 40.0
+			cam.look_at(rider.pos + Vector3(0, 0.15, 0))
 		elif fixed_cam.begins_with("c") or fixed_cam == "hands":
 			cam.fov = 40.0
 			cam.look_at(p + Vector3(0, -0.12, 0))
