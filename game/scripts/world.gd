@@ -80,12 +80,12 @@ func _terrain() -> void:
 	mat.set_shader_parameter("ell_axes", Park.BLEND_A)
 	var mid := MeshInstance3D.new()
 	mid.name = "TerrainMid"
-	mid.mesh = _grid(-1800.0, 1800.0, -1500.0, 2100.0, 10.0, 0.08, Rect2(-48.0, -64.0, 96.0, 728.0), mat)
+	mid.mesh = _grid(-1800.0, 1800.0, -1500.0, 2100.0, [20.0, 10.0, 10.0][Gfx.level], 0.08, Rect2(-48.0, -64.0, 96.0, 728.0), mat)
 	mid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mid)
 	# echte Berge: bis 12 km fein (40 m), dahinter grob (160 m)
 	var half := park.dem_n * park.dem_mpp * 0.5 - 300.0
-	var rings := [[12000.0, 40.0, Rect2(-1790.0, -1490.0, 3580.0, 3580.0)], [half, 160.0, Rect2(-11950.0, -11650.0, 23900.0, 23900.0)]]
+	var rings := [[12000.0, [120.0, 60.0, 40.0][Gfx.level], Rect2(-1790.0, -1490.0, 3580.0, 3580.0)], [half, 160.0, Rect2(-11950.0, -11650.0, 23900.0, 23900.0)]]
 	for ring in rings:
 		var r: float = ring[0]
 		var far := MeshInstance3D.new()
@@ -349,8 +349,13 @@ func _ramps() -> void:
 
 # ---------------------------------------------------------------- Wald
 
+var tree_near: Array[MultiMeshInstance3D] = []
+var tree_mid: Array[MultiMeshInstance3D] = []
+var tree_far: Array[MultiMeshInstance3D] = []
+
 func _trees() -> void:
 	var near := [Trees.near_mesh(1), Trees.near_mesh(2), Trees.near_mesh(3)]
+	var simple := [Trees.near_mesh(1, true), Trees.near_mesh(2, true), Trees.near_mesh(3, true)]
 	var far := Trees.far_mesh()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -358,7 +363,7 @@ func _trees() -> void:
 	var dens := FastNoiseLite.new()
 	dens.seed = 3
 	dens.frequency = 0.01
-	var CH := 60.0
+	var CH := 30.0
 	for i in 26000:
 		var d := rng.randf_range(-300.0, 950.0)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
@@ -382,10 +387,13 @@ func _trees() -> void:
 			all.append(e[0])
 		for v in 3:
 			if per[v].is_empty(): continue
-			_mm(near[v], per[v], 0.0, 170.0)
-		_mm(far, all, 160.0, 0.0)
+			tree_near.append(_mm(near[v], per[v]))
+			tree_mid.append(_mm(simple[v], per[v]))
+		tree_far.append(_mm(far, all))
+	apply_gfx(Gfx.level)
+	Gfx.changed.connect(apply_gfx)
 
-func _mm(mesh: Mesh, xfs: Array, begin: float, end: float) -> void:
+func _mm(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -393,13 +401,26 @@ func _mm(mesh: Mesh, xfs: Array, begin: float, end: float) -> void:
 	for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.visibility_range_begin = begin
-	mmi.visibility_range_end = end
-	mmi.visibility_range_begin_margin = 12.0 if begin > 0.0 else 0.0
-	mmi.visibility_range_end_margin = 12.0 if end > 0.0 else 0.0
-	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	if begin > 0.0: mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+	return mmi
+
+## Baum-Stufen nach Grafik-Stufe: voll → einfach → Silhouette
+func apply_gfx(level: int) -> void:
+	var a: float = Gfx.TREE_NEAR[level]
+	var b: float = Gfx.TREE_MID[level]
+	var fade := GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if level == 2 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	var m := 10.0 if level == 2 else 0.0
+	for n in tree_near: _range(n, 0.0, a, 0.0, m, fade, true)
+	for n in tree_mid: _range(n, a, b, m, m, fade, true)
+	for n in tree_far: _range(n, b, 0.0, m, 0.0, fade, false)
+
+func _range(n: GeometryInstance3D, begin: float, end: float, mb: float, me: float, fade: int, shadow: bool) -> void:
+	n.visibility_range_begin = begin
+	n.visibility_range_end = end
+	n.visibility_range_begin_margin = mb
+	n.visibility_range_end_margin = me
+	n.visibility_range_fade_mode = fade
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ---------------------------------------------------------------- Berge
 
