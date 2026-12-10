@@ -1,7 +1,7 @@
 # Hält das Supabase-Projekt wach.
 # Projekte im Gratis-Plan werden nach 7 Tagen ohne Aktivität pausiert.
 # Alle 3 Tage eine kleine Leseanfrage mit dem öffentlichen anon Key
-# (steht sowieso in js/config.js) – zählt als Aktivität.
+# (steht sowieso in supabase/config.txt) – zählt als Aktivität.
 name: Supabase keep-alive
 
 on:
@@ -19,8 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ping Supabase
         run: |
-          URL=$(grep -oP "SUPABASE_URL = '\K[^']+" js/config.js)
-          KEY=$(grep -oP "SUPABASE_ANON_KEY = '\K[^']+" js/config.js)
+          URL=$(grep -oP "SUPABASE_URL = '\K[^']+" supabase/config.txt)
+          KEY=$(grep -oP "SUPABASE_ANON_KEY = '\K[^']+" supabase/config.txt)
           if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "No Supabase config, nothing to do"; exit 0; fi
           code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/profiles?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
           echo "Supabase answered $code"
