@@ -56,9 +56,28 @@ for sx in (1,-1):
   sd+=ring(3,0.30,sx*0.15,0.15,10)
   sd+=[(10,(sx*0.165,0.02,0.20)),(10,(sx*0.165,0.03,-0.15)),(10,(sx*0.23,0.03,0.0)),(10,(sx*0.10,0.03,0.0)),(10,(sx*0.165,0.06,0.17))]
 lab=segment(P,N,I,mF,sd,k=40); m=lab[mF]>=0; slot[mF[m]]=lab[mF[m]]
-cols={1:(0.9,0.9,0.9),3:(0.2,0.3,0.8),4:(0.1,0.1,0.1),5:(0.9,0.2,0.2),6:(0.2,0.7,1),7:(1,0.8,0),10:(0.4,0.25,0.1),11:(0.2,0.8,0.3)}
-C=np.array([cols[s] for s in slot])
 out=sys.argv[3] if len(sys.argv)>3 else 'zones.glb'
-if out.endswith('zones.glb'): save(out,j,b,[('COLOR_0',C)])
-else: save(out,j,b,[('_SLOTID',slot.astype(np.float32))])
-from collections import Counter; print(Counter(slot.tolist()))
+from collections import Counter; print('Punkte',Counter(slot.tolist()))
+# Je Dreieck eine Zone, Inseln weg, dann eine Fläche pro Zone mit eigenem (mattem) Material
+from glb_split import tri_labels, clean_islands, write_split
+tl=tri_labels(I,slot,[6,7,11,5,4,10,3,1])
+tl=clean_islands(I,P,tl)
+# Brille: fein unterteilen und Glas/Rahmen nach glatter Umrisslinie
+from goggle import refine, classify
+prim=j['meshes'][0]['primitives'][0]
+attrs={k:np.ascontiguousarray(acc(v)) for k,v in prim['attributes'].items()}
+c=P[I].mean(1)
+sel=(c[:,0]>-0.12)&(c[:,0]<0.16)&(c[:,1]>1.66)&(c[:,1]<1.81)&(c[:,2]>0.0)
+attrs,I2,tl,start=refine(attrs,I,tl,sel,3)
+tl=classify(attrs['POSITION'].astype(float),I2,tl,start)
+# Helm reicht vorne nicht unter die Brille (links war ein weisser Zipfel auf der Wange)
+cc=attrs['POSITION'].astype(float)[I2].mean(1)
+tl[(tl==5)&(cc[:,1]<1.70)&(cc[:,2]>0.02)&(abs(cc[:,0]-0.015)<0.13)]=11
+print('Dreiecke nach Brille',Counter(tl.tolist()))
+print('Dreiecke',Counter(tl.tolist()))
+def M(c,r,m=0.0): return {'pbrMetallicRoughness':{'baseColorFactor':list(c)+[1],'metallicFactor':m,'roughnessFactor':r},'doubleSided':True}
+ZONES=[(1,'jacket',M((0.035,0.037,0.042),0.92)),(3,'pants',M((0.80,0.81,0.83),0.93)),
+       (4,'gloves',M((0.03,0.03,0.035),0.85)),(5,'helmet',M((0.85,0.86,0.87),0.5)),
+       (6,'lens',M((0.08,0.35,0.85),0.12,0.4)),(7,'goggle_frame',M((0.03,0.03,0.035),0.6)),
+       (10,'boots',M((0.85,0.86,0.87),0.55)),(11,'balaclava',M((0.025,0.025,0.03),0.95))]
+write_split(out,j,acc,tl,ZONES,attrs=attrs,I=I2)
