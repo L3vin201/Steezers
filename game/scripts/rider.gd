@@ -62,6 +62,7 @@ var crash_t := 0.0
 var crash_spin := Vector3.ZERO
 var crash_side := 1.0
 var spin_dir := 0.0           # laufender Spin: +1 links, -1 rechts, 0 keiner
+var realign := false          # nach Querlandung: Ski auf dem Schnee in Fahrtrichtung ausdrehen
 
 # Marker / Neustart
 var marker_set := false
@@ -195,6 +196,21 @@ func _ground(dt: float) -> void:
 	turn_rate = lerpf(turn_rate, w, 1.0 - exp(-10.0 * dt))
 	yaw -= turn_rate * dt
 
+	# nach Querlandung: Ski rutschen quer und drehen in Fahrtrichtung (vorwärts oder switch)
+	var slide := 0.0
+	if realign:
+		var vh := Vector3(vel.x, 0.0, vel.z)
+		var fw0 := ski_dir()
+		fw0.y = 0.0
+		if vh.length() < 0.5:
+			realign = false
+		else:
+			var a := atan2(fw0.cross(vh).y, fw0.dot(vh))
+			var dlt := a if absf(a) <= PI * 0.5 else a - signf(a) * PI
+			yaw += clampf(dlt, -3.2 * dt, 3.2 * dt)
+			slide = clampf(absf(dlt) / 0.8, 0.0, 1.0)
+			if absf(dlt) < 0.05: realign = false
+
 	# Ski-Achse in der Ebene der Oberfläche
 	var f := ski_dir()
 	f = (f - n * f.dot(n)).normalized()
@@ -214,6 +230,7 @@ func _ground(dt: float) -> void:
 		# Bremsen (Ski quer stellen)
 		skid = move_toward(skid, 1.0 if brake and speed > 0.5 else 0.0, dt * 4.0)
 		acc -= dir * skid * 4.2
+		acc -= dir * slide * 3.0           # quer rutschen bremst
 	else:
 		skid = move_toward(skid, 0.0, dt * 4.0)
 		# Stillstand: Haftreibung hält, wenn der Hang flach ist
@@ -229,6 +246,7 @@ func _ground(dt: float) -> void:
 	# Seitlicher Halt der Kanten (Carving)
 	var vl := vel.dot(side)
 	var grip := GRIP_BOX if surface == "box" else GRIP_SNOW
+	grip = lerpf(grip, 0.8, slide)          # beim Ausdrehen rutschen statt hart stoppen
 	vel -= side * vl * (1.0 - exp(-grip * dt))
 
 	# Absprung aufladen / Pop
@@ -374,9 +392,6 @@ func _land(s: Dictionary) -> void:
 	if tilt > TILT_TOL:
 		_crash_now("Landed off balance")
 		return
-	if mis > LAND_TOL:
-		_crash_now("Landed sideways")
-		return
 	if impact > IMPACT_MAX:
 		_crash_now("Too hard")
 		return
@@ -396,6 +411,7 @@ func _land(s: Dictionary) -> void:
 	flip_w = 0.0
 	spin_dir = 0.0
 	tuck = 0.0
+	realign = mis > 0.12
 	body = _ground_basis()
 	if air_time > 0.6: toast.emit("")
 
