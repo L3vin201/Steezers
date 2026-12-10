@@ -14,8 +14,8 @@ hier steht, was für alle Sitzungen gilt.
   Park-Builder, Test-Fahrer …) ist gelöscht und steht nur noch in der Git-Geschichte (letzter Stand vor dem
   Aufräumen: Commit `8c035e9`). Nicht wieder einbauen; Ideen daraus darf man nachschauen.
 - **Auch die UI wird komplett neu gemacht** (im Spiel, in Godot). Alte UI-Entwürfe sind keine Vorgabe mehr.
-- Geblieben sind: Fahrer-Skin `assets/models/rider_park.glb` (+ Werkzeuge in `tools/meshy/`), Ski
-  `assets/models/ski.glb`, Stöcke `assets/models/pole.glb`, Kicker-Modell `assets/models/kicker.glb`,
+- Geblieben sind: Fahrer-Skin `game/assets/models/rider_park.glb` (+ Werkzeuge in `tools/meshy/`), Ski
+  `game/assets/models/ski.glb`, Stöcke `game/assets/models/pole.glb`, Kicker-Modell `game/assets/models/kicker.glb`,
   die Supabase-Datenbank (`supabase/`) und die Website (`site/`).
 
 ## Aufbau des Repos
@@ -23,12 +23,22 @@ hier steht, was für alle Sitzungen gilt.
 - `site/` – **Homepage** des Spiels (statisch, kein Build-Tool): `index.html`, `privacy.html`, `css/site.css`,
   `img/` (Hero-Bild, freigestellter Fahrer `rider.webp`, og.jpg, Logos). Vercel kopiert `site/` nach `dist/`
   (`vercel.json`). Neue Seiten einfach in `site/` legen. Nach CSS-Änderungen `?v=` hochzählen.
-- `assets/models/` – Modelle fürs Spiel (GLB).
+- `game/assets/models/` – Modelle fürs Spiel (GLB, ohne Meshopt-Kompression – Godot liest die nicht).
 - `tools/meshy/` – Skin-Werkzeuge: `build_zones_park.py` teilt `rider_park_src.glb` in Farbzonen
   (Attribut `_SLOTID`, Dijkstra über die Kanten, Grenzen an Falten) → `rider_park.glb`.
 - `supabase/` – Datenbank-Schema und SQL. `config.txt` = URL + öffentlicher anon Key (liest auch der
   Keep-alive in `.github/workflows/`).
-- `game/` – kommt: das Godot-Projekt.
+- `game/` – das Godot-4.5-Projekt (Forward+, Physik 120 Hz). Skripte in `game/scripts/`:
+  `park.gd` (Steezers Park als Daten + Gelände-Formel `height(x,z)`, Kicker/Rails/Boxen/Anfahrten),
+  `world.gd` (Bild: Gelände, Kicker aus `kicker.glb`, Rails, Wald, Berge, Tore), `rider.gd` (eigene Physik:
+  Boden, Luft, Rail mit Balance-Pendel, Sturz, Aufstehen, Marker), `rider_body.gd` (Skin, Ski, Stöcke,
+  Haltung über Knochen), `chase_cam.gd`, `hud.gd`, `controls.gd` (Autoload `Ctl`), `main.gd`.
+  Koordinaten: d = Meter talwärts = −z, Y oben. Godot-Flächen: Vorderseite **im Uhrzeigersinn**.
+- Godot in der Cloud-Sitzung: Binary von GitHub-Releases (godotengine/godot), Export-Templates nach
+  `~/.local/share/godot/export_templates/<version>/`. Tests ohne Bild: `godot --headless --fixed-fps 120
+  --path game -- --d=150 --x=-6 --v=6 --log --quit=4 --sim="jump@0.8-1.15,steer:1@1.0-1.3"`.
+  Bilder: `xvfb-run -a godot --path game -- --shots="2.0:/pfad/a.png" --quit=2.2 --nohud [--cam=side|wide]`
+  (braucht `mesa-vulkan-drivers`).
 
 ## Homepage (Neudesign Dez 2026)
 
@@ -66,7 +76,7 @@ hier steht, was für alle Sitzungen gilt.
   pants, gloves, helmet, lens, goggle_frame, boots, balaclava – plus Attribut `_SLOTID` (1 Jacke, 2 Details,
   3 Hose, 4 Handschuhe, 5 Helm, 6 Glas, 7 Rahmen, 10 Schuhe, 11 Sturmhaube). Jedes Dreieck gehört genau einer
   Zone (keine Zacken). Brille (`goggle.py`) und Zipper (`trim.py`) sind fein unterteilt und folgen glatten Linien.
-  Neu bauen: `python3 tools/meshy/build_zones_park.py tools/meshy tools/meshy/rider_park_src.glb assets/models/rider_park.glb`.
+  Neu bauen: `python3 tools/meshy/build_zones_park.py tools/meshy tools/meshy/rider_park_src.glb game/assets/models/rider_park.glb`.
 - Kleidung neu formen nur aus der Lage (Rumpf-/Arm-/Beinachse), **nie aus der Normale** (an Nähten
   liegen Punkte doppelt → reisst auf). Immer clean: keine Löcher, keine Fäden.
 
