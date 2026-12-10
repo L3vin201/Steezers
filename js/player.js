@@ -3394,6 +3394,39 @@ export class Player {
     this.events.push({ type: 'respawn', manual });
   }
 
+  /**
+   * Marker (Wunsch des Besitzers): eigener Restart-Punkt. Nur stehend am Boden
+   * setzbar. Restart (R tippen) / nach dem Sturz zurück → dort stehend, Blick
+   * wie beim Setzen. Ohne Marker = Start der Line.
+   */
+  setMarker() {
+    if (this.state !== 'ground') return null;
+    this.marker = { x: this.pos.x, z: this.pos.z, heading: this.heading, sw: this.switch };
+    this.events.push({ type: 'marker' });
+    return this.marker;
+  }
+
+  clearMarker() {
+    this.marker = null;
+  }
+
+  toMarker() {
+    const m = this.marker;
+    if (!m) return false;
+    const furthest = this.maxD;
+    const d = -m.z;
+    this.reset(d, 0, m.x - this.park.centerX(d));
+    this.pos.x = m.x;
+    this.pos.z = m.z;
+    this.pos.y = this.groundAt(m.x, m.z, 50, this.normal);
+    this.heading = m.heading;
+    this.switch = !!m.sw;
+    this.vel.set(0, 0, 0);
+    this.maxD = furthest;
+    this.events.push({ type: 'respawn', manual: true });
+    return true;
+  }
+
   // ------------------------------------------------------------------------
   // Boden abfragen: Gelände + Features
   // ------------------------------------------------------------------------
