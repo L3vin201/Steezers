@@ -48,6 +48,7 @@ var flip_w := 0.0
 var tuck := 0.0
 var since_takeoff := 0.0
 var takeoff_input := Vector2.ZERO
+var lean_hold := 0.0          # wie lange W/S schon gehalten wird (lang gehalten = Anschieben, kein Flip)
 var pivot_out := false        # von der Rail: Ski schnell heraus drehen (Oberkörper schaut schon talwärts)
 
 # Rail
@@ -142,6 +143,7 @@ func ski_dir() -> Vector3:
 # ---------------------------------------------------------------- Takt
 
 func _physics_process(dt: float) -> void:
+	lean_hold = lean_hold + dt if absf(Ctl.lean()) > 0.3 else 0.0
 	_meta_input(dt)
 	match mode:
 		Mode.GROUND: _ground(dt)
@@ -254,7 +256,7 @@ func _ground(dt: float) -> void:
 		charge = minf(1.0, charge + dt / 0.45)
 	elif jump_prev and charge > 0.0:
 		vel += n * (1.6 + 1.8 * charge)
-		takeoff_input = Vector2(steer, lean)
+		takeoff_input = Vector2(steer, _flip_lean(lean))
 		since_takeoff = 0.0
 		charge = 0.0
 		_leave_ground(true)
@@ -262,7 +264,7 @@ func _ground(dt: float) -> void:
 		return
 	jump_prev = jump
 	crouch = lerpf(crouch, clampf(0.35 * absf(turn_rate) / 1.5 + charge * 0.8 + skid * 0.3, 0.0, 1.0), 1.0 - exp(-8.0 * dt))
-	takeoff_input = Vector2(steer, lean)
+	takeoff_input = Vector2(steer, _flip_lean(lean))
 
 	# Bewegen + an die Oberfläche halten oder abheben
 	var np := pos + vel * dt
@@ -283,6 +285,10 @@ func _ground(dt: float) -> void:
 	vel = vel - normal * vel.dot(normal)
 	body = _ground_basis()
 	_check_rail()
+
+## Flip nur bei frisch gedrücktem W/S (nicht wenn W schon lange zum Anschieben gehalten wird)
+func _flip_lean(lean: float) -> float:
+	return lean if absf(lean) > 0.5 and lean_hold < 0.4 else 0.0
 
 func _ground_basis() -> Basis:
 	var f := ski_dir()
@@ -314,7 +320,9 @@ func _air(dt: float) -> void:
 	# Drehimpuls nur im Absprung-Fenster
 	if since_takeoff < TAKEOFF_WIN:
 		var sx := takeoff_input.x if absf(takeoff_input.x) > absf(steer) else steer
-		var sy := takeoff_input.y if absf(takeoff_input.y) > absf(lean) else lean
+		var fl := _flip_lean(lean)
+		var sy := takeoff_input.y if absf(takeoff_input.y) > absf(fl) else fl
+		if spin_dir != 0.0 or absf(sx) > 0.3: sy = 0.0      # Spin hat Vorrang, kein ungewollter Flip
 		if pivot_out:
 			spin_w = -sx * SPIN_MAX * 1.6
 		elif absf(sx) > 0.3 and spin_dir == 0.0:

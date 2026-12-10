@@ -58,6 +58,7 @@ var arm_v := [Vector3.ZERO, Vector3.ZERO]
 var grab_s := 0.0
 var flip_s := 0.0
 var lift_s := 0.0
+var foot_err := 0.0            # grösster Abstand Schuh–Bindung (m), für Tests
 var prev_vel := Vector3.ZERO
 var prev_mode := 0
 var prev_charge := 0.0
@@ -534,6 +535,12 @@ func _pose(dt: float) -> void:
 			tt = _turn(acc, bn, tt, Basis(curl_axis, -sx * 0.35))
 	_apply(acc)
 	_poles()
+	# Prüfen: Schuh (Knöchel) wirklich auf dem Ski? (für Tests: foot_err)
+	for side in ["Left", "Right"]:
+		var by: float = ski_y[0 if side == "Left" else 1] + lift
+		var want: Vector3 = (gpos[side + "Foot"] as Vector3) + Vector3(0, by / SKIN_SCALE, 0)
+		var got := skel.get_bone_global_pose(bones[side + "Foot"]).origin
+		foot_err = maxf(foot_err, got.distance_to(want) * SKIN_SCALE)
 
 func _apply(acc: Dictionary) -> void:
 	for n in acc:
