@@ -11,8 +11,9 @@ const MU_SNOW := 0.05
 const MU_BOX := 0.09
 const MU_RAIL := 0.11
 const DRAG := 0.0034          # 0.5·ρ·CdA / m
-const CARVE_R := 9.0          # engster Carving-Radius (m)
-const PIVOT := 1.3            # Drehen im Stand (rad/s)
+const CARVE_R := 9.0          # engster Carving-Radius bei hohem Tempo (m)
+const CARVE_R_SLOW := 4.0     # engster Radius bei wenig Tempo (gerutscht)
+const PIVOT := 1.8            # Drehen im Stand (rad/s)
 const GRIP_SNOW := 10.0
 const GRIP_BOX := 0.7
 const PUSH_MAX := 5.5         # bis zu diesem Tempo mit Stöcken anschieben
@@ -22,7 +23,7 @@ const IMPACT_MAX := 11.0
 const SPIN_MAX := 7.5         # rad/s kompakt
 const SPIN_OPEN := 6.0        # rad/s offen (reicht für einen 180 aus dem Stand)
 const FLIP_MAX := 5.0
-const TAKEOFF_WIN := 0.22
+const TAKEOFF_WIN := 0.35
 
 signal toast(text: String)
 
@@ -192,10 +193,11 @@ func _ground(dt: float) -> void:
 	var speed := vel.length()
 
 	# Drehen: Carving-Radius bei Tempo, Drehen auf der Stelle langsam
-	var w := steer * maxf(speed / CARVE_R, PIVOT * (1.0 - smoothstep(1.0, 4.0, speed)) + speed / CARVE_R)
+	var R := lerpf(CARVE_R_SLOW, CARVE_R, smoothstep(4.0, 16.0, speed))
+	var w := steer * maxf(speed / R, PIVOT * (1.0 - smoothstep(1.0, 4.0, speed)) + speed / R)
 	w = clampf(w, -2.6, 2.6)
 	if surface == "box": w *= 0.25
-	turn_rate = lerpf(turn_rate, w, 1.0 - exp(-10.0 * dt))
+	turn_rate = lerpf(turn_rate, w, 1.0 - exp(-14.0 * dt))
 	yaw -= turn_rate * dt
 
 	# nach Querlandung: Ski rutschen quer und drehen in Fahrtrichtung (vorwärts oder switch)
@@ -233,6 +235,7 @@ func _ground(dt: float) -> void:
 		skid = move_toward(skid, 1.0 if brake and speed > 0.5 else 0.0, dt * 4.0)
 		acc -= dir * skid * 4.2
 		acc -= dir * slide * 3.0           # quer rutschen bremst
+		acc -= dir * absf(turn_rate) * speed * 0.06 * smoothstep(0.6, 1.6, absf(turn_rate))   # enge Kurve: Drift bremst
 	else:
 		skid = move_toward(skid, 0.0, dt * 4.0)
 		# Stillstand: Haftreibung hält, wenn der Hang flach ist
@@ -253,7 +256,7 @@ func _ground(dt: float) -> void:
 
 	# Absprung aufladen / Pop
 	if jump:
-		charge = minf(1.0, charge + dt / 0.45)
+		charge = minf(1.0, charge + dt / 0.3)
 	elif jump_prev and charge > 0.0:
 		vel += n * (1.6 + 1.8 * charge)
 		takeoff_input = Vector2(steer, _flip_lean(lean))
@@ -542,7 +545,7 @@ func _rail(dt: float) -> void:
 	var jump := Ctl.jump()
 	var popped := false
 	if jump:
-		charge = minf(1.0, charge + dt / 0.45)
+		charge = minf(1.0, charge + dt / 0.3)
 	elif jump_prev and charge > 0.0:
 		popped = true
 		vel += Vector3.UP * (1.0 + 1.0 * charge)
