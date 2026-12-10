@@ -10,7 +10,7 @@ extends Node3D
 const SKIN_SCALE := 0.95
 const THIGH := 0.375
 const SHIN := 0.357
-const STANCE := 0.152         # halber Abstand der Ski (Füsse hüftbreit)
+const STANCE := 0.175         # halber Abstand der Ski (Freestyle: etwas breiter als hüftbreit)
 # Ski: Länge bis Kopfhöhe (~1.80 m), breiter Park-Ski
 const SKI_LEN := 0.947
 const SKI_WIDE := 1.45
@@ -219,15 +219,15 @@ func _motion(dt: float) -> void:
 		var impact := maxf(0.0, -prev_vel.dot(rider.normal))
 		comp_v += 0.9 + impact * 0.75
 		fore_v -= impact * 0.25
-		for i in 2: arm_v[i] += Vector3(0.0, 0.6 + impact * 0.2, 0.8 + impact * 0.15)
+		for i in 2: arm_v[i] += Vector3(0.0, 0.5 + impact * 0.2, 0.45 + impact * 0.1)
 	if prev_mode == Rider.Mode.GROUND and air:
 		comp_v -= 3.0 + prev_charge * 3.0      # Pop: Beine strecken
-		for i in 2: arm_v[i] += Vector3(0.0, 0.7, 1.0)
+		for i in 2: arm_v[i] += Vector3(0.0, 0.45, 0.35)
 	if prev_mode == Rider.Mode.RAIL and mode != Rider.Mode.RAIL:
 		comp_v -= 1.5
 
 	# --- Einfedern
-	var ct := 0.22 + rider.crouch * 0.6
+	var ct := 0.16 + rider.crouch * 0.6
 	if ground:
 		ct += 0.12 * smoothstep(7.0, 16.0, speed)               # schneller = tiefer
 		ct += 0.25 * s_push * (0.5 - 0.5 * cos(t * 5.5))       # Stockschub
@@ -235,7 +235,7 @@ func _motion(dt: float) -> void:
 		var an := clampf(accel.dot(up), -25.0, 25.0)
 		comp_v += an * 0.06 * dt * 8.0                          # Wellen, Kicker-Übergang
 	if air:
-		var tuck := 0.38 + 0.35 * grab_s + 0.35 * flip_s
+		var tuck := 0.46 + 0.3 * grab_s + 0.35 * flip_s
 		ct = lerpf(0.12, tuck, smoothstep(0.05, 0.3, rider.air_time))   # erst strecken, dann anziehen
 	if mode == Rider.Mode.RAIL: ct = 0.32 + absf(rider.rail_theta) * 0.4
 	if mode == Rider.Mode.CRASH: ct = 0.75 + 0.15 * sin(t * 6.0)
@@ -315,7 +315,7 @@ func _motion(dt: float) -> void:
 			tgt.z -= rider.charge * 0.55                    # ausholen vor dem Pop
 			tgt.y += rider.charge * 0.1
 		if air:
-			tgt += Vector3(0.25 * sx, 0.12, 0.2) * (1.0 - grab_s) * (1.0 - flip_s)
+			tgt += Vector3(0.22 * sx, 0.04, -0.12) * (1.0 - grab_s) * (1.0 - flip_s)   # locker neben dem Körper
 		if mode == Rider.Mode.CRASH:
 			tgt = Vector3(0.6 * sx, 0.6 + 0.5 * sin(t * 9.0 + sx), 0.4 + 0.5 * cos(t * 7.0 + sx * 2.0))
 		# lockeres Pendeln
@@ -406,7 +406,9 @@ func _pose(dt: float) -> void:
 	var c := clampf(comp, -0.05, 1.05)
 	var hips_drop := 0.045 + 0.33 * c
 	var sway := sin(t * 0.55) * 0.025 * clampf(idle_t - 1.0, 0.0, 1.0)
-	var hips_off := Vector3(sway, -hips_drop + lift / SKIN_SCALE * 0.35, -(0.03 + 0.1 * c) + fore * 0.06)
+	var hips_off := Vector3(sway, -hips_drop + lift / SKIN_SCALE * 0.35, -(0.005 + 0.05 * c) + fore * 0.06)
+	# Kurve: Hüfte nach innen (Angulation), Beine kippen parallel statt A-Form
+	if not air and not crash: hips_off.x += -s_roll * 0.16
 	var bal := 0.0
 	if on_rail: bal = clampf(0.45 + absf(rider.rail_theta) * 1.4, 0.0, 1.0)
 	s_bal = lerpf(s_bal, bal, 1.0 - exp(-5.0 * dt))
@@ -414,7 +416,7 @@ func _pose(dt: float) -> void:
 	var reach := 0.0
 	for side in ["Left", "Right"]:
 		var by: float = ski_y[0 if side == "Left" else 1] + lift
-		var tg: Vector3 = (gpos[side + "Foot"] as Vector3) + Vector3(0, by / SKIN_SCALE, 0)
+		var tg := _foot_target(side, by)
 		var hp0: Vector3 = (gpos["Hips"] as Vector3) + hips_off + ((gpos[side + "UpLeg"] as Vector3) - (gpos["Hips"] as Vector3))
 		var Lmax: float = (((gpos[side + "Leg"] as Vector3) - (gpos[side + "UpLeg"] as Vector3)).length() + ((gpos[side + "Foot"] as Vector3) - (gpos[side + "Leg"] as Vector3)).length()) * 0.985
 		var dv := hp0 - tg
@@ -423,7 +425,7 @@ func _pose(dt: float) -> void:
 			var need := dv.y - sqrt(Lmax * Lmax - hz * hz)
 			reach = maxf(reach, need)
 	hips_off.y -= reach
-	var hp := 0.08 + 0.32 * c + fore * 0.18
+	var hp := 0.04 + 0.2 * c + fore * 0.16
 	var HR := _ry(sep * 0.22) * _rx(hp) * _rz(sway * 1.5)
 	skel.set_bone_pose_position(bones["Hips"], (gpos["Hips"] as Vector3) + hips_off)
 	_turn(acc, "Hips", Basis(), HR)
@@ -432,11 +434,10 @@ func _pose(dt: float) -> void:
 	# --- Beine (IK): Fuss bleibt auf dem Ski, Knie zeigt nach vorne
 	for side in ["Left", "Right"]:
 		var sxm := 1.0 if side == "Left" else -1.0
-		var foot: Vector3 = gpos[side + "Foot"]
 		var body_y: float = ski_y[0 if side == "Left" else 1] + lift
-		var target := foot + Vector3(0, body_y / SKIN_SCALE, 0)
+		var target := _foot_target(side, body_y)
 		var hip := hips_pos + HR * ((gpos[side + "UpLeg"] as Vector3) - (gpos["Hips"] as Vector3))
-		var hint := Vector3(0.1 * sxm - s_roll * 0.9, 0.0, 1.0)      # Knie zeigen in die Kurve
+		var hint := Vector3(0.12 * sxm - s_roll * 0.45, 0.0, 1.0)      # Knie zeigen in die Kurve
 		if crash: hint = Vector3(0.35 * sxm, 0.0, 1.0)
 		var r := _ik(hip, target, hint, side + "UpLeg", side + "Leg", side + "Foot", Vector3(0, 0, 1))
 		var A1: Basis = r[0]
@@ -449,7 +450,7 @@ func _pose(dt: float) -> void:
 	s_push = lerpf(s_push, rider.pushing, 1.0 - exp(-6.0 * dt))
 	var stroke := 0.5 - 0.5 * cos(t * 5.5)
 	var push := s_push * stroke
-	var sp := 0.05 + 0.4 * c + fore * 0.25 + grab_s * 0.45 + flip_s * 0.35 + push * 0.3 + breath * 0.012
+	var sp := 0.03 + 0.28 * c + fore * 0.22 + grab_s * 0.45 + flip_s * 0.35 + push * 0.3 + breath * 0.012
 	var ang := -s_roll * 0.7 if not air else 0.0
 	if on_rail: ang += rider.rail_theta * 0.5
 	if crash: sp += 0.2 * sin(t * 5.0)
@@ -475,9 +476,9 @@ func _pose(dt: float) -> void:
 		var sx := 1.0 if side == "Left" else -1.0
 		var off: Vector3 = arm[i]
 		# Grundhaltung im Brust-Raum (Modell: +X = links)
-		var up_arm := Vector3(0.24 * sx, -1.0, 0.16)          # hängt locker, leicht vor
-		var fore_a := Vector3(0.1 * sx, -0.72, 0.68)          # Ellbogen ~45° gebeugt
-		var pole_up := Vector3(-0.1 * sx, 0.82, 0.57)         # Spitze schräg hinten
+		var up_arm := Vector3(0.36 * sx, -0.92, 0.3)          # locker, Ellbogen leicht raus
+		var fore_a := Vector3(0.15 * sx, -0.45, 0.88)           # Hände vor dem Körper, Hüfthöhe
+		var pole_up := Vector3(-0.24 * sx, 0.6, 0.76)         # Spitzen schräg hinten und aussen
 		# Balance auf der Rail: Arme seitlich
 		up_arm = up_arm.lerp(Vector3(0.85 * sx, -0.55, 0.12), s_bal)
 		fore_a = fore_a.lerp(Vector3(0.75 * sx, -0.25, 0.55), s_bal)
@@ -538,9 +539,14 @@ func _pose(dt: float) -> void:
 	# Prüfen: Schuh (Knöchel) wirklich auf dem Ski? (für Tests: foot_err)
 	for side in ["Left", "Right"]:
 		var by: float = ski_y[0 if side == "Left" else 1] + lift
-		var want: Vector3 = (gpos[side + "Foot"] as Vector3) + Vector3(0, by / SKIN_SCALE, 0)
+		var want := _foot_target(side, by)
 		var got := skel.get_bone_global_pose(bones[side + "Foot"]).origin
 		foot_err = maxf(foot_err, got.distance_to(want) * SKIN_SCALE)
+
+## Ziel des Knöchels (Skelett-Raum): mitten auf dem Ski (Ski bei ±STANCE, Höhe by)
+func _foot_target(side: String, by: float) -> Vector3:
+	var f: Vector3 = gpos[side + "Foot"]
+	return Vector3((STANCE if side == "Left" else -STANCE) / SKIN_SCALE, f.y + by / SKIN_SCALE, f.z)
 
 func _apply(acc: Dictionary) -> void:
 	for n in acc:
