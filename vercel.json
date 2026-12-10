@@ -1,13 +1,7 @@
 {
-  "buildCommand": "node tools/vercel-static.mjs",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "rm -rf dist && cp -r site dist",
   "outputDirectory": "dist",
-  "functions": {
-    "api/entry.mjs": {
-      "includeFiles": "{index.html,onboarding.html}"
-    }
-  },
-  "rewrites": [
-    { "source": "/", "destination": "/api/entry" },
-    { "source": "/index.html", "destination": "/api/entry" }
-  ]
+  "cleanUrls": true
 }
