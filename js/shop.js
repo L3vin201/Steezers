@@ -17,14 +17,14 @@ import { OUTFIT_OPTIONS, outfit } from './outfit.js';
 import { partPreview, PIECES } from './portrait.js';
 import { auth } from './auth.js';
 
-const CATS = ([
+const CATS = [
   ['all', 'All'],
-  ['jacketPrint', 'Hoodies'],
+  ['jacketPrint', 'Jackets'],
   ['pantsPrint', 'Pants'],
-  ['headwear', 'Beanies'],
-  ['skis', 'Decks'],
-]);
-const KIND = ({ jacketPrint: 'Hoodie', pantsPrint: 'Pants', headwear: 'Beanie', skis: 'Deck', goggles: 'Goggles' });
+  ['headwear', 'Helmets'],
+  ['skis', 'Skis'],
+];
+const KIND = { jacketPrint: 'Jacket', pantsPrint: 'Pants', headwear: 'Helmet', skis: 'Skis', goggles: 'Goggles' };
 const RARITY = { common: 'Common', rare: 'Rare', epic: 'Epic', limited: 'Limited' };
 
 // Sortiment, falls der Server nicht erreichbar ist (gleich wie in schema.sql).
@@ -47,7 +47,7 @@ const FALLBACK = {
 };
 // Kurzer Text je Set (nur Anzeige)
 const SET_NOTE = {
-  parkrat: 'Oversize hoodie, low baggy pants, knit beanie',
+  parkrat: 'Oversize hoodie, low baggy pants, knit beanie helmet',
   nightglow: 'Dark tech fit with neon stripes that glow at night',
 };
 

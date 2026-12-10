@@ -16,16 +16,16 @@ export const touch = {
   pitch: 0,
   jump: false,
   grab: null,
-  grabMode: false,
-  edges: new Set(),        // Inputs tapped this frame
+  respawnHeld: false,
+  edges: new Set(),        // in diesem Frame angetippt: respawn, pause, lift, skip, cam
 };
 
-const TRICKS = [
-  ['mute', 'Kickflip', 'Indy'],
-  ['safety', 'Shove-it', 'Melon'],
-  ['japan', 'Heelflip', 'Method'],
-  ['tail', '360 Flip', 'Tail Grab'],
-  ['cross', 'Varial', 'Stalefish'],
+const GRABS = [
+  ['mute', 'Mute'],
+  ['safety', 'Truck'],
+  ['japan', 'Japan'],
+  ['tail', 'Blunt'],
+  ['cross', 'Cross'],
 ];
 
 let root = null;
@@ -41,16 +41,16 @@ function build() {
     <div class="touch__stick" aria-hidden="true"><span class="touch__knob"></span></div>
     <div class="touch__top">
       <button class="touch__btn touch__btn--sys mono" type="button" data-tap="pause" aria-label="Pause">II</button>
-      <button class="touch__btn touch__btn--sys mono" type="button" data-tap="restart" aria-label="Restart the run">↺</button>
-      <button class="touch__btn touch__btn--sys touch__btn--grab-mode mono" type="button" data-tap="grab-mode" aria-pressed="false">Grab</button>
-      <button class="touch__btn touch__btn--sys touch__btn--carry mono" type="button" data-tap="carry" aria-label="Step off and carry the board, or put it down">Board</button>
+      <button class="touch__btn touch__btn--sys mono" type="button" data-hold="respawn" aria-label="Hold to restart the run">↺</button>
     </div>
     <div class="touch__ctx">
       <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="cam" data-show="ride">Camera</button>
+      <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="skip" data-show="ride">Skip</button>
+      <button class="touch__btn touch__btn--ctx mono" type="button" data-tap="lift" data-show="hint">Lift</button>
     </div>
     <div class="touch__pad">
-      ${TRICKS.map(([id, name], i) => `<button class="touch__btn touch__btn--grab mono" type="button" data-grab="${id}" style="--i:${i}">${name}</button>`).join('')}
-      <button class="touch__btn touch__btn--pop mono" type="button" data-hold="jump">Ollie</button>
+      ${GRABS.map(([id, name], i) => `<button class="touch__btn touch__btn--grab mono" type="button" data-grab="${id}" style="--i:${i}">${name}</button>`).join('')}
+      <button class="touch__btn touch__btn--pop mono" type="button" data-hold="jump">Pop</button>
     </div>`;
   document.body.appendChild(root);
 
@@ -78,15 +78,10 @@ function down(e) {
     setKnob(0, 0);
     return;
   }
-  if (t.dataset.tap === 'grab-mode') {
-    setGrabMode(!touch.grabMode);
-    return;
-  }
   held.set(e.pointerId, t);
   t.classList.add('is-down');
   if (t.dataset.tap) touch.edges.add(t.dataset.tap);
-  if (t.dataset.grab) touch.edges.add(t.dataset.grab);
-  if (t.dataset.hold === 'jump') touch.edges.add('jump');
+  if (t.dataset.hold === 'jump') touch.edges.add('skip');   // Pop überspringt auch die Liftfahrt
   refresh();
 }
 
@@ -126,16 +121,9 @@ function setKnob(dx, dy) {
 function refresh() {
   const list = [...held.values()];
   touch.jump = list.some((t) => t.dataset.hold === 'jump');
+  touch.respawnHeld = list.some((t) => t.dataset.hold === 'respawn');
   const g = list.reverse().find((t) => t.dataset.grab);   // zuletzt gedrückter Grab zählt
   touch.grab = g ? g.dataset.grab : null;
-}
-
-function setGrabMode(on) {
-  touch.grabMode = on;
-  root.querySelector('[data-tap="grab-mode"]').setAttribute('aria-pressed', String(on));
-  for (const [slot, flip, grab] of TRICKS) {
-    root.querySelector(`[data-grab="${slot}"]`).textContent = on ? grab : flip;
-  }
 }
 
 /** alles loslassen (Pause, Menü) */
@@ -144,13 +132,10 @@ function release() {
   held.clear();
   stick = null;
   touch.steer = touch.pitch = 0;
-  touch.jump = false;
+  touch.jump = touch.respawnHeld = false;
   touch.grab = null;
   touch.edges.clear();
-  if (root) {
-    root.querySelector('.touch__stick').classList.remove('is-active');
-    setGrabMode(false);
-  }
+  if (root) root.querySelector('.touch__stick').classList.remove('is-active');
 }
 
 /**
@@ -164,7 +149,11 @@ export function updateTouch(active) {
     root.hidden = !active;
     if (!active) release();
   }
-
+  if (!active) return;
+  const hud = document.getElementById('hud');
+  const hint = document.getElementById('hud-lifthint');
+  const riding = !!(hud && hud.classList.contains('is-lift'));
+  root.dataset.ctx = riding ? 'ride' : hint && hint.classList.contains('is-active') ? 'hint' : '';
 }
 
 /** nach dem Auslesen: Antipp-Ereignisse gelten nur ein Bild */
@@ -190,7 +179,7 @@ export function enableTouch(on) {
   const bal = document.querySelector('.hud__balance-keys');
   if (bal) {
     if (!keyText.has('bal')) keyText.set('bal', bal.innerHTML);
-    bal.innerHTML = on ? '<b>Ollie</b> hop · stick to turn in the air · ollie off at the edge' : keyText.get('bal');
+    bal.innerHTML = on ? 'Stick <b>←→</b> swap · <b>↑↓</b> press · <b>Pop</b> hop · stick + <b>Pop</b> off' : keyText.get('bal');
   }
   if (on && !document.querySelector('.rotate-note')) {
     const n = document.createElement('div');

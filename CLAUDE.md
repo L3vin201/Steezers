@@ -3,6 +3,12 @@
 Arbeitsweise, Sprache und Kosten-Regeln stehen in der Aufgabe des Besitzers;
 hier steht, was für alle Sitzungen gilt.
 
+## Zurück zum Ski-Spiel (Entscheid des Besitzers, 10. Dez 2026)
+
+- Das Skate-Spiel (Kerbside, Hill Street, Gap Yard, Skateboard, Ragdoll …) ist verworfen. Spiel/Engine sind wieder
+  der letzte Ski-Stand (Commit `2345130`, vor «Skate-Umbau Schritt 1»), die **UI bleibt die neue** (Home, Locker
+  Entwurf A, dunkle Pause, Ergebnis Entwurf B, Pocket, `css/ui.css`). Alte Skate-Teile stehen in der Git-Geschichte.
+
 ## Maps: allgemein
 
 - Jede Map wird zuerst mit dem Besitzer geplant (grober Plan von ihm, dann
@@ -11,52 +17,41 @@ hier steht, was für alle Sitzungen gilt.
 - Prüfen: mit dem Test-Fahrer (keine Stürze, alle Rails rasten ein) UND mit
   Bildern aus mehreren Blickwinkeln, bevor ich es als fertig melde.
 
-## Maps: Kerbside (Entscheid des Besitzers, Dez 2026)
+## Maps: Neubau (Entscheid des Besitzers, Nov 2026)
 
-- Das Spiel spielt in der Stadt **Kerbside** mit einzelnen Spots/Parks – **keine Open World**.
-  Später evtl. weitere Städte. Alte Maps (Concrete Plaza, Mega Ramp) sind gelöscht.
-- Erster Spot: **Hill Street** (`js/maps/hillstreet.js`, Wunsch des Besitzers Dez 2026: eine lange Line durch die Stadt,
-  immer leicht bergab, ~1 Min von oben bis unten; Plaza wurde gelöscht – zu breit, zu kurz). Gefälle als Profil
-  (`PROFILE` → `terrain.slope`), Treppen in der Strasse (`STAIRS`, Stufen sichtbar, Rampe unsichtbar, Bank daneben).
-  Abschnitte: Start-Platz (Long Curb, Flat Bar, Manual Pad) → Seven Stair (Handrail, Hubba) → Market Street (Rainbow,
-  Bänke, Market Rail, Ledge-Wand) → Big Twelve (Big Rail, Handrail, Hubba) → Canal Walk (76 m Canal Ledge, Snake Rail,
-  Dock) → Double Set (Double Kink) → Fountain Square (Brunnen-Ring, Blöcke, Plinth, Kerbside Rail) → Last Set (16
-  Stufen, Gnarly Rail) → Strasse mit Curbs + Quarterpipe. **Handrails max. ~0.6 m** (Ollie reicht sonst nicht, man
-  bleibt daran hängen). Unten: `loopAt` – stehen bleiben oder Restart = zurück nach oben (`game.backToTop`).
-  Gelände: `terrain.rowStep` (feinere Zeilen für Treppen), `head`/`tail` (Länge vor/nach). Stimmung `street`
-  (lines.js + post.js). Boden `hillGround`, Fassaden `townFacadeMaterial` in materials.js. Bild `assets/maps/hillstreet.webp`.
-- **Ziel (Wunsch des Besitzers, Ranked):** Line-Maps haben `goal` (d). In einer Session endet sie im Ziel
-  (Ergebnis + Rangliste, `game.js`), Free Skate zeigt «Finish m:ss.s», `goalReturn` = nach x s wieder oben.
-  Zieltor `js/maps/goal.js` (`goalGate`). HUD-Fortschritt nutzt `goal`. Hill Street: Ziel d 364.
-- Zweiter Spot: **Gap Yard** (`js/maps/gapyard.js`, Plan des Besitzers Dez 2026, umgebaut: mehr Tempo, grosse Treppen
-  am Stück, pinker Himmel): Fourteen (Hubba, Handrail, Flat-Down Rail), Twenty (Hubba, Long Rail, Down Box),
-  Twenty-Six (Hubba, Gnarly Rail, Snake Down); Strasse Gefälle 0.1/0.08 (Start rollt, `startSlope` 0.07). Vor den
-  ersten zwei Treppen Kicker (Betonkeil 0.7 m, Ollie dort ×0.55) über 1.8 m Lücke auf eine Gap Rail (0.75 m; ab ~6 m/s
-  sicher – zu langsam = Rail-Anfang ist eine Wand). Danach Drop-in (16 m gerundet, folgt bis ~13 m/s) in eine
-  Holzrampe auf Gerüst (`KNOTS` = Gefälle linear, Hof `makeYard`) mit drei grossen Tables, Ziel d 424, Free Skate nach
-  3 s wieder oben (`goalReturn`). Sprünge per Simulation: Kicker 0.7, Tisch 12 m, Landung 0.8 über 20 m, Flug ~2–2.4 s,
-  ~20–25 m. **Tempo-Fenster an der Lippe** (`terrain.lips` mit `vmin`/`vmax`/`face`, player.js: auf den letzten 5 m
-  der Kicker-Fläche wird das Tempo auf 12.5–13.2 m/s gesetzt) – sonst landet man je nach Anlauf im Flachen (Meldung
-  des Besitzers). Kanten über `terrain.lips` (Abheben an der Lippe, sonst schnappt man wegen gerundeter Normalen
-  zurück), Ollie auf den Kickern gedämpft (`popScale`), `sharpLips` nur auf Objekten (Betonkeile). Stimmung
-  `pinkdusk` (lines.js + post.js, eigene Strassenlampen leuchten, keine Flutlichtmasten). Neue Map-Felder in
-  `setLine` (park.js) eintragen, sonst fehlen sie in `LINE`. Boden-Shader pro Map eigener Cache-Schlüssel
-  (`hillGround(bump, glsl, key)`).
-- Rundungen (`js/maps/transition.js`): Fläche ist Collider mit `userData.transition` + Normalen `pn` aus dem Kreis;
-  der Fahrer folgt ihr bis senkrecht (`_probeSurface` in player.js), fakie zurück, Air über das Coping. W auf
-  Rundungen = **pumpen**. Drop-in über das Coping rollt in die Wand (`_rollIn`), Air von der Wand fliegt zurück
-  (`_transAir`), Landehilfe an der Wand bis 100° (`transLandAssist`). W + Ollie an der Wand = Ollie out aufs Deck.
-- **Coping = Grind-Kante** (Ketten mit `coping: true`, `inward`), rastet auch schräg von der Wand ein.
-- **Grind-Arten (alle Parks):** längs = 50-50, Shift beim Aufkommen = Boardslide/Lipslide (lange Seite),
-  W/S auf der Rail = Nose/Tail (Nosegrind/5-0, quer Noseslide/Tailslide; `railPress`, Name in tricks.js `_onRail`).
-- Materialien der Spots: `js/maps/materials.js`. Startpunkt je Spot: `start` (d).
-- **Drop in** öffnet die Kerbside-Karte (`js/park-picker.js`, Pins in `PARK_POINTS`). Bild
-  `assets/maps/kerbside.svg` ist ein Platzhalter, bis das KI-Bild des Besitzers kommt.
-- **Free Skate** beim Reinfahren (Punkte werden gezeigt, zählen nicht). Pausenmenü **Start session**
-  = 2 Min (`game.startSession`), danach Ergebnis + Rangliste. **Flat-Tricks geben keine Punkte**
-  (nur ab Rampe/Rundung/Erhöhtem oder mit Höhenunterschied, `_takeoffObs` in player.js).
-- Multiplayer-Worker kennt `hillstreet` und `gapyard` (`multiplayer/worker.mjs`) – Worker neu deployen.
-- Eigene und Community-Parks: Park Builder (`js/parkbuilder.js`), Bausteine `js/maps/parts.js`.
+Alle alten Maps (Timberline, Skyline, Glasshouse, Shape Lab) und ihre Technik
+(Wald/Bäume, Skihalle, Bauminseln, Decks, Banks, Kugeln, Steilstücke,
+Gelände-Kicker, Lane-Schilder, Dorf-/Contest-/Festival-Deko) sind gelöscht.
+Geblieben: **Kicker (Modell), Rails, Boxen, Tubes** und **City Air komplett**
+(läuft live auf der Hinweis-Seite). Lift, Start/Ziel-Gebäude und Berge sind noch
+da (brauchen City Air und die Community-Parks). Neue Maps und neue Technik
+werden mit dem Besitzer geplant und neu gebaut.
+
+**Jede Map ist anders (Regel des Besitzers):** kein festes Schema für alle Maps –
+nicht immer drei Lines, nicht immer Kicker, nicht immer gleicher Flow, gleiche
+Bäume, Umgebung, Breite oder Steilheit. Jede Map wird so, wie sie sein muss.
+**Jede Map hat eine eigene Datei** in `js/maps/` (`sunsethills.js`);
+Bausteine (Kicker-Grössen, Rails, Boxen, Pillows …) in `js/maps/parts.js`,
+`lines.js` sammelt nur noch (`LINES`, Stimmungen, Auswahl).
+Eigenes Gelände: `terrain: (def) => ({ slope(d), height(u, d), decor(ctx),
+snowMaterial(bump), segX, rockFaces })` in der Map-Datei, park.js ruft das auf
+(sonst das alte Pistenband).
+
+**Aurora Hills** (id `sunsethills`, Map 1 für den Release, Plan/Zeichnung des Besitzers, `js/maps/sunsethills.js`):
+Big Air in der Nacht mit Polarlichtern (Stimmung `aurora` in der Map-Datei: dunkelblauer Himmel,
+grüne Vorhänge im Himmel-Shader `sky.aurora` in main.js, Mond, Flutlicht). Start flach, steil ins runde Tal, dann drei runde
+Schneehügel: der Absprung ist **in die Flanke gebaut** (`kicker(… { rampOnly, noHill, keepTerrain })`),
+man fliegt über die Kuppe und landet hinten den Hügel hinunter. Hügel 1 + 2 gross, Hügel 3 riesig.
+Gelände = Höhenprofil `PROFILE` (monotone kubische Kurve → `slopeAt`); `keepTerrain` lässt park.js
+das Gelände um den Absprung nicht verändern. Contest-Banden links/rechts (`decor` der Map →
+`LINE.decorFn`, Canvas-Schriftzug STEEZERS / BIG AIR), Anlauf ~80 m Fall bis ins erste Tal (kürzer, erster Sprung war zu weit), Weihnachtsbäume (`buildXmasTrees`: echte Baum-Modelle `treeGeometry`, vorne geschmückt mit warmer Lichterkette, roten/goldenen Kugeln, Stern; dahinter natürlicher Wald), Hügel 2 landet weiter oben (`BIG2`, kurze Landezone → mehr Schwung für den letzten), jede Kuppe tiefer als die vorherige, `dragK` 0.45 (wenig Luftwiderstand → 125–145 km/h), Absprünge 3.4 / 4.6 m, gut sichtbar (blaue Farblinie über der Lippe, orange Fähnchen an den Ecken), grosse Hügel mit steiler Rückseite (~0.72), Landezone (120 / 155 m: (`landing`, bei `keepTerrain` nur der steile Teil, = Ende der Luftbremse) → man landet immer im Hang, auch mit Vollgas. Ziel 945 m. Test-Fahrer-Szenen `sunset`, `sunsetfast`.
+Alle anderen Maps (Test Run, Sky Ridge, City Air) sind gelöscht (Entscheid des Besitzers);
+`js/city.js` und die Sky-Ridge-Sonderfälle in park.js/lift.js sind nur noch Technik-Reste.
+Multiplayer-Worker (`multiplayer/worker.mjs`) kennt nur noch `sunsethills` (muss neu deployt werden).
+
+**Old Town** ist gelöscht (Idee behalten: Street-Kurs Altstadt, goldene Stunde).
+Technik davon ist noch im Code: `path`, `tight`, `stairs`/`handrail`, `wallride`,
+`js/town.js`, `liftGap`.
 
 ## Kicker: Form ist fix (Entscheid des Besitzers)
 
@@ -67,7 +62,10 @@ Grösse, Breite und Länge (z. B. pro Kicker skalieren, Tisch/Landung länger).
 
 ## Shapes immer gekantet (Wunsch des Besitzers)
 
-Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
+Alle gebauten Schnee-Shapes (Kicker-Hügel, Erhöhungen für Rails/Tubes, Decks
+usw.) sind **schön gekantet**: steile Seitenwände, scharfe Kante oben, kein
+langer weicher Auslauf nach aussen. Breite: etwas breiter als das Feature
+darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })`.
 
 ## Arbeitsablauf (Wunsch des Besitzers)
 
@@ -133,7 +131,7 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Hintergrund, aktive Seite unterstrichen. Bei wenig Platz im linken Seitenmenü.
   Beim Fahren/Pause ist die Kopfzeile ausgeblendet.
 - **Home** (Neudesign des Besitzers, Dez 2026, eigener Stil – nicht Cork7 nachbauen): Rider gross in der Mitte
-  vor dem Skatepark. Rechts oben Farbblöcke: Weekly (weiss, Restzeit rot), darunter Challenges (hellgrün,
+  vor dem Skigebiet. Rechts oben Farbblöcke: Weekly (weiss, Restzeit rot), darunter Challenges (hellgrün,
   `goalStatus` aus goals.js, Park-Aufgaben) und Daily shop (violett, Bild + Preis). Unten rechts die ruhige
   dunkle Moduskarte (Anthrazit #1d2427): «Game mode · Park», Modus gross, Fahrerzahl, weisser **Drop in**
   (öffnet die Parkauswahl). Klick auf den Modus = Popup `#hm-modes` (dunkel, gewählter Modus weiss): Solo,
@@ -141,22 +139,22 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   In einer Crew zeigt die Karte «Crew». Unten links Lodge-Player und klein Privacy · How to play.
 - Seiten wie in den Entwürfen: Seitenkopf `.pg-hd` (grosser Titel + Untertitel).
   **Locker** (Entwurf A des Besitzers, Dez 2026, `_buildLocker` in menu.js, `.lkx` in ui.css): Fahrer gross in
-  der Mitte auf dem Park-Bild, links weisse Karten Clothing / Head / Board (Marker-Titel, getragene Namen, Teile
+  der Mitte auf dem Park-Bild, links weisse Karten Clothing / Head / Gear (Ski oder Snowboard, Stöcke) (Marker-Titel, getragene Namen, Teile
   als Kacheln), rechts Outfits (1–3, Save) + Extras (Randomize, Redeem code). Ein Teil öffnet rechts die
   Fläche mit allen Farben (× / Esc = zurück). Karten dunkel (Anthrazit #1d2427, Wunsch des Besitzers), die Karte mit dem offenen Teil wird weiss. Shop: grosses Set mit Fahrer, Today, alle Teile.
   Rankings: Parks als Reiter, Podest, Liste, rechts Weekly rewards.
   Replays: zwei Spalten, Bild links. News: links grosser Beitrag, rechts Liste.
   **Pause** (Wunsch des Besitzers, Dez 2026, `css/pause.css`, `js/pause-menu.js`): **dunkle** Seitenleiste links
   (Anthrazit #1d2427 wie die Moduskarte der Home, Farben als `--p-…` Variablen): Paused + Park, Resume (weiss),
-  dann Sektionen mit kleinem Titel und Kasten: **Ride** (Start session, Restart, Replay) · **Park & crew** (Change
+  dann Sektionen mit kleinem Titel und Kasten: **Ride** (Restart, Replay) · **Park & crew** (Change
   park, Friends) · **Options** (Settings, Controls) · **This run** (Punkte, Zahlen, Best trick) + Wochen-Challenge,
   unten Ton/Vollbild/Back to Home. Change park und Friends öffnen rechts daneben eine dunkle Fläche (Karte /
   Freundesliste), sonst bleibt das Spielbild sichtbar.
   Filmkorn ist dort aus.
   **Ergebnis** (Entwurf B des Besitzers, Dez 2026, `.rx` in ui.css, `openResults`/`_rsSticker` in menu.js): Fahrer
-  vor dem Park, oben «Park · 2:00 session», Score riesig unten (Marker), darunter eine Zeile (Best trick, Max combo,
-  Tricks, XP), schräger weisser Sticker = Wochenrang (Gast: «Personal best»), Knöpfe New session (weiss) · Replay ·
-  Free skate · Home. **Laufende Session = kein Restart** (`game.sessionLive`), max. 2 Min, dann Ergebnis.
+  vor dem Park, oben «Park · Run complete», Score riesig unten (Marker), darunter eine Zeile (Best trick, Max combo,
+  Tricks, XP), schräger weisser Sticker = Wochenrang (Gast: «Personal best»), Knöpfe Ride again (weiss, mit dem Lift hoch) · Replay ·
+  Home. Ergebnis kommt im Ziel (Ski-Stand: keine 2-Min-Session, kein Free Skate).
 - **Pocket** (früher «Lodge», Name + Rahmen-Bilder des Besitzers, Dez 2026; `js/lodge.js`, `js/music-ui.js`,
   `css/lodge.css` Block POCKET, Crew-Inhalt aus `js/crew-ui.js`): **überall dasselbe Gerät**. Zugeklappt = Leiste im
   Gummi-Rahmen `assets/ui/pocket-bar.webp` (Cover mit Equalizer, Titel, Play/Weiter; Home unten links über
@@ -170,25 +168,47 @@ Rampen und Erhöhungen haben steile Seitenwände und eine klar erkennbare Kante.
   Ungelesene Nachrichten als rote Zahl an der Leiste. T beim Fahren öffnet den Chat. Popups schliessen sich
   gegenseitig (Event `steezers:popup`).
 - **Menü-Fahrer** (`js/avatar.js`, Wunsch des Besitzers: aufrecht, nicht eingeknickt): Kürzung `torsoK`/`armK`
-  bleibt, Kamera und Stand wie gehabt; nur Beine gestreckt (`STAND_CROUCH` −0.13 hebt die Grundbeugung auf),
-  Oberkörper gerade, Board aufrecht neben dem Fahrer.
-- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (Beton-Skatepark im
-  Abendlicht; `BG_MODE` in `js/menubg.js`:
+  bleibt, Kamera und Stand wie gehabt; nur Beine gestreckt (`STAND_CROUCH` −0.13 hebt die Skischuh-Grundbeugung auf),
+  Oberkörper gerade, Stock-Arm gestreckt (`lsz` −0.34, `lel` 0.15), Stöcke ~10° zur Seite (`POLE_TILT` 0.17).
+- Menü-Hintergrund: immer `assets/bg/default/home.jpg` (gemaltes Skigebiet mit
+  Lifthütte und Nachmittagslicht; `BG_MODE` in `js/menubg.js`:
   'day' / 'night' / 'time', beim Bildtausch `BG_VER` hochzählen), auf Inhaltsseiten dunkler.
 - Neue Seiten/Popups **immer in diesem Stil** – nichts Eigenes erfinden.
 - **Einzelseiten** `privacy.html` und `howto.html` (How to play, Link unten links im Home) teilen `css/page.css`:
   weiss, schwarze Schrift, Titel Permanent Marker, Leiste oben. Neue Seiten in `tools/vercel-static.mjs` eintragen.
 
-## Fahrer und Board
 
-Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/models/skateboard.glb`. `js/player.js` steuert Physik, Posen und Grabs. `js/skateboard.js` lädt das Board und setzt Deckkontakt, Push-Fuss und Boardflips um. Am Sturz löst sich das Board vom Fahrer.
+## Fahrer-Modell (Nov 2026)
 
-## Skater-Modell clean (Dez 2026)
-
-- In der Maske von `rider_skater.glb` liegen Haare, Brauen und Augen in der **Jacken-Zone**. `hairShader`
-  (player.js, cfg `hair` in `RIDER_MODELS`) trennt das aus der Ruhelage: Mützenrand waagrecht (`brim`), Haare
-  in fester Haarfarbe, Haaransatz seitlich/hinten als glatte Linie, Augen = Original-Bemalung, Brauen = Haarfarbe.
-  Handgelenk (`wrist`, quer zum Unterarm) und Hosensaum (`hem`) als gerade Kanten statt Zacken pro Dreieck.
+- **Snowbound** (`assets/models/rider_snowbound.glb`, Modell des Besitzers aus Meshy):
+  Skelett selbst gebaut (`tools/blender/rig_rider.py`, Blender als Python-Modul,
+  Mixamo-Namen, Gewichte nach Lage + Bemalung), Textur ausgeblutet
+  (`tools/meshy/bleed_texture.py`), dann `repack_color.py` + `quantize.py`, zuletzt
+  Maske `tools/meshy/build_mask_snowbound.py` (ändert auch die Textur im GLB).
+  Optionen in `RIDER_MODELS`: `noFit` (keine Baggy-Verformung – der Schnitt ist im
+  Modell), `shadeMin`, `vertexSlots` (Farbzone pro Punkt, keine Sprenkel).
+- **Arctic** (`assets/models/rider_arctic.glb`, Nov 2026, aktuell im Spiel): Meshy-Modell
+  des Besitzers **mit Meshy-Skelett** (kein eigenes Riggen nötig): `bleed_texture.py` →
+  `repack_color.py` → `quantize.py` → `GOG=1.42 HELM=1.45 HELMB=1.53 WRIST=0.80 build_mask_snowbound.py` (Modell 1.70 m) → `fix_arm_weights.py`. `wristY` im Shader: gerade Grenze Fäustling/Ärmel.
+  `armMinK` 0.35 (Arme nah am Körper). Danach `fix_arm_weights.py`: Jacken-Seiten hängen im Meshy-Skelett an den Armen (Jacke wurde in der Mitte schmal wie eine Frauenjacke) → alles innen ausserhalb der gemessenen Ärmeldicke (je Stelle am Arm, ~5–10 cm) auf den Rumpf; Arme beim Fahren locker am Körper (`RIDE_POSE` sz 0.13, el 0.42), Oberkörper und Arme etwas kürzer (`torsoK` 0.92, `armK` 0.92 in `RIDER_MODELS`: Gelenk-Abstände kürzer + Knochen gestaucht), `legSpread` 0 + `hipWiden` 0.04 (Beine fast senkrecht, Hosenbeine berühren sich unten nicht). Ski 1.61 m
+  (`SKI_LEN_K`, Spitze etwa auf Kopfhöhe).
+- **Schultern rund** (Wunsch des Besitzers, von hinten waren sie eckig): `shoulderShader` (player.js, Option
+  `shoulder` in `RIDER_MODELS` Arctic) senkt Jacke + Kragen nach aussen zunehmend (bis 5.2 cm, lange weiche Übergänge – kein Einknick, vom Kragen schräg
+  abfallend) und rundet die Ecke ab – nur aus der Lage (Ruhestellung), Nähte bleiben zu. Stärker (7 cm) war zu viel.
+- **Kopf pro Bildpunkt** (`headZones` in `RIDER_MODELS`, `headZonesShader`): Helm, Brillenband,
+  Glas, Gesicht, Nacken/Haaransatz (→ Helmrand) und Kragen aus Bemalung + Lage – glatte Grenzen
+  statt Zacken pro Dreieck. Höhen für Arctic: top 1.585, band 1.43, hair 1.488.
+- **Kein Baggy-Schalter mehr** (Wunsch des Besitzers): im Locker ist alles normal geschnitten
+  (`jacketCut`/`pantsCut` bleiben nur in alten Outfits stehen, `slotFit` immer 0). Baggy sind nur
+  bestimmte Shop-Teile mit festem Schnitt: Jacke L3vin201 (8), Park Rat (11); Hose L3vin201 (8),
+  Park Rat (11), Kitty Lounge (13). Form für Arctic: `fitGeoShader` (glatt, ohne Falten, nur aus
+  der Lage: Bein-/Rumpf-/Armachse, `fitGeo` in `RIDER_MODELS`).
+- **Start-Outfit** (Wunsch des Besitzers): Schwarz-Weiss, viel Weiss – Jacke `snow` mit Muster
+  `chevron` (kind 14: Schultern schwarz, Spitze auf der Brust, helle Trennlinie), Hose
+  und Helm weiss, Kragen/Fäustlinge schwarz.
+- **Muster im Locker** (Wunsch des Besitzers): nur noch das Start-Muster `chevron` (Jacke) und `solid`
+  (Hose); alle anderen normalen Muster sind entfernt, es bleiben die exklusiven Shop-Teile.
+- Altes Modell `rider_sentinel.glb` und `rider_snowbound.glb` bleiben als Ersatz im Ordner.
 
 ## Neue Kleidung (Wunsch des Besitzers)
 
@@ -201,7 +221,7 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
   Jacke ↔ Hose weich. Prüfen mit Bildern von vorne, schräg und hinten.
 
 
-## Betrieb
+## Stand & Erfahrungen (für neue Sitzungen)
 
 - **Home in einer Crew** (Wunsch des Besitzers): statt Solo | Multiplayer nur EINE Moduskarte «Crew» (gleicher
   Stil, `hm-mode__btn--crew`, nur «Crew» + «3 riders · …», keine Profilbilder und kein «Join» (Wunsch des Besitzers)) –
@@ -271,49 +291,74 @@ Die aktiven Modelle liegen unter `assets/models/rider_skater.glb` und `assets/mo
   `crew_battle_results`. Steht alles in der Lodge.
 - **Online-Status mit Aktivität:** `auth.setActivity({ act, park, crew })` im
   `online`-Kanal (Presence), Freundesliste zeigt „In menu / Riding X · in a crew“.
+- **Fahrer-Darstellung (Wunsch des Besitzers):** locker und lebendig wie ein
+  Freestyler, nie wie ein Rennfahrer. Arme/Oberkörper federn weicher nach (Trägheit
+  in `_blendPose`, bleibt so), aufrechte Freestyle-Haltung (`RIDE_POSE`,
+  `SKI_LEAN_VIS`), in der Luft Arme locker (nicht steif anziehen, nicht hochreissen).
+  Seit dem neuen Fahrer (Nov 2026): aufrecht, Knie nur leicht gebeugt (`rideCrouch` 0.2),
+  Arme locker eng am Körper, Stöcke schräg nach hinten (Vorlage des Besitzers).
+  Hocke (W, Vorlage des Besitzers): nur leicht in die Knie (`TUCK_CROUCH` 0.3, Stöcke aussen an den Beinen vorbei `TUCK_PSPLAY` 0.5 – V egal), Pop laden ebenfalls nur halb (`POP_CROUCH` 0.45), nur der Oberkörper ist neu: vor mit rundem Rücken (`lean` 0.62), Hände vor dem Körper auf den Knien (`lsx` 0.62, `lsz` ±0.26 nach innen, `lel` 0.55; `rig.armFree` hebt dafür die Jacken-Abstand-Regel `armMin` auf). Landung unverändert.
+  Landung (Wunsch des Besitzers, nicht übertreiben): Knie am Boden höchstens `crouch` 0.7 (Grenze in `_blendPose`,
+  ausser Pop laden), Arme sacken kaum nach, Oberkörper geht etwas ein, Ski gehen auseinander (`stance`).
+  Pop laden: Arme nur leicht vor, Ski bleiben zusammen; nur mit A/D (Eindrehen) gehen die Ski leicht auseinander (`stance` +0.06, beim Pop `_popSpread` 0.4), Arme nur angedeutet (45 %).
+  Pop loslassen (Wunsch des Besitzers): explosiv strecken (`_popExt`: Hocke bis −0.05, in der Luft kurz schnellere
+  Haltungs-Feder `popRate` bis 34, Abklingen 4.2/s), Arme gehen etwas vom Körper weg zur Seite (`lsz` ±0.58), bleiben
+  aber unten (`lsx` 0.24). Test-Fahrer-Szene `popjump`.
+  Weniger robotisch (Wunsch des Besitzers): Pop laden etwas tiefer (`POP_CROUCH` 0.58), Hände an der Hüfte nah am Körper (`lsz` ±0.24, `lsx` 0.17); Unterarme hängen immer nach unten, Hände zeigen zum Boden (`FOREARM_DOWN` 0.8: Ellbogen-z dreht das Abspreizen der Schulter zurück, Grab-IK setzt es auf 0); Luft: Knie fast gestreckt, nur minimal gebeugt (`crouch` 0.2→0.1, `tuckLegs` ~0.08, auch im Spin; Strecken nach dem Pop klingt mit 5.5/s ab);
+  aus der Hocke lösen sich die Hände weich von den Knien (`tuckArm = tuck·(1−charge)`). Drehen in der Luft: Oberarme weiter
+  aussen (`lsz` ±0.78), Ellbogen gebeugt (`lel` 0.95) → Unterarme vorne-unten, nicht aussen; Kopf deutlich in die
+  Drehrichtung (`_poseSpin·0.12`, max 0.85). Landung etwas tiefer (Grenze `crouch` 0.7). Szene `tuckpop`.
+  Switch: Ski leicht versetzt (`SWITCH_LEAD` 0.15, der Ski auf der Blickseite führt), Blick über die Schulter.
+- **Luft ohne Eingabe** (Wunsch des Besitzers, clean): der Spin läuft zuerst normal aus, dann
+  dreht er langsam (`SPIN_ALIGN_MAX` 1.8 rad/s) auf die NÄCHSTE saubere Stellung (Vielfache von
+  180°, unter 90° zurück). Flip richtet sich wie bisher auf. Landung schräg: am Boden ruhig
+  ausdrehen, knapp überdreht zurück statt weiter (`LAND_BACK`). Kopf schaut in die Landung.
+- **Drehen fliessend** (Wunsch des Besitzers, «ineinander verflossen»): Spin läuft weich an (`spinAccel` 48),
+  runder Schub bis 1.12 × Tempo (`spinBoostK`, sin²-Bogen, keine Stufen). Loslassen: kein harter Stopp mehr –
+  läuft mit Schwung aus (`SPIN_RELEASE_DECEL` 15, Bremskurve √(2·a·Rest)) bis in die Stellung, wo er natürlich
+  anhält; mit Schwung nie rückwärts, nie näher als sanft erreichbar.
+- **Spin-Boost + Speed effects** (Wunsch des Besitzers): Schub siehe oben. Genau beim Hochschnellen (nur bei echten Sprüngen: Kicker oder > 1.5 m über dem Boden, nie bei Hüpfern am Boden) setzt der Fahrer
+  `fxKick`, die Kamera macht einen Weitwinkel-Stoss (`FOV_KICK` 7.5, Spitze ~6°, schnell auf, hält in der Luft,
+  in den letzten ~0.45 s vor dem Boden (Zeit bis Boden aus Höhe/Fallgeschwindigkeit) weich zurück, am Boden sofort normal).
+  Schalter «Speed effects» in den Einstellungen (Camera, `speedFx`, Standard an).
+- **Grabs (Wunsch des Besitzers, 5 Stück):** Mute, Japan, **Truck Driver** (Slot `safety`: beide Hände an
+  beiden Spitzen, zweite Hand über `second` → Arm-IK), **Blunt** (Slot `tail`: Hand ganz hinten am Ski-Ende,
+  Ski fast senkrecht neben dem Körper), **Iron Cross** (X in der Mitte an der Bindung: linker Fuss höher, sein Ski geht über den rechten Schuh; `yaw` −55). Die Slot-Namen
+  bleiben (gespeicherte Tasten, Replays), nur Pose und Name sind neu. Snowboard-Grabs unverändert.
+  Test-Fahrer-Szene `grabpose` (GRAB=…).
+- **Punktesystem (neu, Wunsch des Besitzers, `js/tricks.js`):** kein Streak/Combo-Topf mehr – jeder Trick
+  zählt sofort. Punkte ~10× höher (Top-Run Aurora ~200–400k). Zählt: Drehung/Flip/Off-Axis, Grab (Art: Truck
+  Driver/Blunt/Cross mehr wert, Haltedauer, Wechsel, Double, im Spin), Amplitude (Höhe + Weite als Faktor bis
+  +60 %, «Big air»), Airtime, Late Spin, Switch, «Both ways», «Sweet spot» (steil gelandet), Abwechslung (Repeat
+  weniger). Landung (Wunsch des Besitzers, keine Wörter wie Perfect/Sketchy): Trick-Punkte weiss, darunter
+  **grün** «+X Clean landing» (vorwärts/switch, +10/20 %) oder **rot** «−X Grund» (−30/−60/−80 %, nie alles; over-/under-rotated,
+  backseat, nose heavy, hard, flat landing; Daten aus `_land` in player.js). **Live:** `tricks.livePoints(player)`,
+  das HUD zählt die Punkte in der Luft hoch. Tricks am Boden (Butter, Hüpfer < `airMinTime` 0.8 s) geben nichts. Ziel: Clean run
+  +5000, Variety. Sturz und Respawn: keine Minuspunkte (nur der Sprung zählt nicht). **XP/Steez = Punkte ÷ `SCORE_SCALE` (10)** → Wirtschaft gleich. DB-Grenzen
+  (Wochenliste, Profil-Bestwerte) 10 Mio: `supabase/score_limit.sql` (vom Besitzer auszuführen).
+- **Replay-Kamera «Gameplay»** (Wunsch des Besitzers): das Replay nimmt pro Bild die echte Spielkamera
+  mit auf (Position, Drehung, Bildwinkel; `record(dt, camera)` nach `chase.update`) und spielt sie genau
+  so ab. Ghost-Replays ohne Kameraaufnahme fallen auf «Follow» zurück.
+- **Sturz → Aufstehen** (Wunsch des Besitzers): kein Abblenden. Nach `crashTime` steht er im selben
+  Bild auf (`recover`, `_getUp` blendet Liegelage → Fahrhaltung in `GETUP_T` 0.8 s, Ski gleiten vom
+  Liegeplatz an die Füsse), fährt mit dem Rest-Tempo weiter, mindestens `GETUP_SPEED` 7 m/s.
+- **Rails:** Einrasten nur über der Rail (Rail 0.42 m, Tube 0.62 m), Rest gleitet als
+  Feder, kein Vorschieben auf den Anfang, am Ende ohne Sprungtaste kein Stoss.
+- **Test-Fahrer:** die alten Szenen zielen auf gelöschte Maps (Test Run, Sky Ridge, City Air) –
+  neue Szenen für Sunset Hills anlegen.
+- **Ghost/Replay:** gespeicherte Best Runs, die nicht mehr beim Ziel enden (Park
+  umgebaut), gelten als veraltet und werden vom nächsten Run ersetzt (`stale` in `js/ghost.js`).
 
-## Skate-Gefühl (Dez 2026, Wunsch des Besitzers, Ideen aus Skate-Spielen, kein Nachbau)
+- **Hinweis-Seite „big update“** (`js/gate.js`): auf `main` `GATE = true` (nur Big Air als
+  reiner Gast), auf `dev` `GATE = false` (neues Menü testen). Beim Release-PR geht sie aus.
 
-- **Stürze = Ragdoll** (`js/ragdoll.js`, Dez 2026 gestrafft: Wirbelsäule steif, Knie/Füsse/Hände nie im Körper,
-  Muskel-Spannung `tone` am Anfang, innere Dämpfung, kleiner Start-Stoss): 16 Verlet-Punkte mit Gelenkgrenzen, prallen am echten Boden
-  ab (`player.groundAt`), Knie/Ellbogen bleiben Scharniere. Das Brett fliegt eigenständig weiter, rollt
-  auf den Rädern, rutscht auf dem Rücken. Danach steht man dort auf, wo man liegt (kein Zurücksetzen).
-- **Sturz-Reflexe** (`_reflex` in ragdoll.js, Dez 2026): Beine tragen anfangs noch (kein Zusammensacken), Knie ziehen
-  unter den Körper, Hände greifen nach vorne-unten (abfangen), Knie nur nach vorne / Ellbogen nur nach hinten.
-  Muskel-Kräfte immer über `_inner` (Gegenkraft auf den ganzen Körper) – sonst zieht ein Reflex den Körper zu Boden.
-  Nach vorne: Füsse behalten 85 % Tempo, leichte Drehung über eine Schulter (abrollen statt Bauchklatscher).
-- **Tempo realistisch (Wunsch des Besitzers):** Anzeige = echte km/h (früher ×1.2). Anschieben: ein Tritt ≈ 1.2 m/s,
-  Anschieben bis ~22 km/h (`skatePushMax` 6.2), bergab etwas langsamer (`drag` 0.0054, `rollFriction` 0.018).
-- **Gehen mit Board** (Wunsch des Besitzers, Dez 2026, Taste **G** / L3, Zustand `walk`, `_stepOff`/`_stepOn`/
-  `_updateWalk`/`_updateWalkVisual` in player.js): Absteigen = Tail drücken, Board springt unter den rechten Arm,
-  man läuft mit dem Schwung aus. W gehen, Shift rennen, S zurück, Stufen bis 45 cm. G = Board vorne ablegen und
-  draufstehen, Lauftempo bleibt. `rig.walkBlend` schaltet `placeBoard` und `boardUpperBody` aus. Test: `skatewalk`.
-  Online-Fahrer/Replays sehen das Tragen: die 4 reservierten Pose-Plätze (`riderPoseJoints`, je 7 Zahlen) tragen
-  Platz 0 = Körper-Drehung + `walkBlend`, Platz 1 = Board-Lage (`captureRig`/`applyCarry` in remote.js, ghost.js);
-  alte Clients überspringen sie. Handy: Knopf «Board» oben (touch.js, `data-tap="carry"`).
-- **Keine Markierung/Startpunkt** (Entscheid des Besitzers: keine Open World, feste Parks).
-- **Line** (`tricks.js`): Tricks zählen sofort, dazu sammelt die Line (×1, jeder weitere Trick +0.5,
-  max ×6). 3.2 s am Boden ohne Trick = Line-Bonus gebucht (Manual hält sie). Sturz/Respawn = nur der
-  Bonus weg.
-- **HUD** (`hud.js`, `css/hudx.css`): unten links Trick-Verlauf der Line (alte grau, aktueller gross mit
-  Wertung), darunter Ring = Restzeit der Line mit Multiplikator. Oben links drei Aufgaben
-  (`js/goals.js`, pro Park im Browser gespeichert). Oben Mitte Spot-Name (angekommen gross).
-- **Gesten** (`js/gesture.js`): linke Maus ziehen / rechter Stick: runter = laden, hoch = Ollie,
-  oben-links/-rechts = Kickflip/Heelflip, seitlich und zurück = Shove-it, Halbkreis links/rechts =
-  360 Flip/Varial. Tasten bleiben. Umschauen am Controller: rechten Stick drücken + bewegen.
-- **Realistischer (Wunsch des Besitzers):** Backflips nur mit viel Airtime (`skateBodyFlipMax` 5, Drehung nur im
-  Absprung-Fenster `skateBodyFlipWindow`), Spins max 6 rad/s. «Too hard» seltener: Landehilfe an Kanten (bis 30 cm
-  unter der Oberkante kommt man noch drauf, `_featureWalls`), Wand-Sturz ab 8.5 m/s (Luft +2.5), Landung ab 9.5 m/s.
-- **Haltung:** Knie klar gebeugt, Arme locker vom Körper, in der Kurve kippt der Oberkörper über
-  Zehen/Fersen (`TURN_LEAN`). Grinds bremsen wenig (`skateRailFriction` 0.55).
+## Open World: versucht und verworfen (Entscheid des Besitzers, Nov 2026)
 
-## Spiel und Daten
-
-- Nutze `tools/testdriver/drive.js` mit `skatepush`, `skateollie`, `skateflip`, `skaterail`, `skateledge`, `skateledgehit`, `skatecruise`, `skateline` (HUD/Line), `skatebail` oder `skatebailair` (Ragdoll), `skatewalk` (Board tragen), `skatebackflip` (H, HOLD: Flip-Tempo), `skateqp` (Quarterpipe unten, SPEED=8 = Air, OUT=1 = Ollie out), `skatestairs` (Seven Stair, D/LANE), `skatehill` (ganze Line, T/LANE), `skaterail` mit D/LANE/SPEED/JT für jede Rail. Alle Szenen: `LINE=gapyard`, `SEQ` (eigene Eingaben), `AFTER` (Prüfung am Ende), Kamera `w:x,h,d,lx,lh,ld` (feste Kamera in der Map), `HIDEUI=1` (Bilder ohne HUD, z. B. Park-Vorschau).
-- Beim Hop auf Rail oder Ledge sind Flips, Grabs und Grind-Wechsel möglich. Ein Absprung von der Rail erfolgt an der Endkante.
-- Für gespeicherte Outfits und Shop-Artikel bleibt der vorhandene Deck-Schlüssel `skis` gültig. Reservierte Felder in der Multiplayer-Pose erhalten die Kompatibilität mit bestehenden Aufnahmen.
-- Die Produktionssperre in `js/gate.js` prüft über `api/entry.mjs`, ob das angemeldete Konto in `public.admins` steht. Die Vorschau bleibt lokal und auf Vercel offen.
-- Für einen manuellen Datenreset mit erhaltenen Admin-Konten siehe `supabase/RESET.md`.
+Ein offener Berg (Skidorf im Kessel, Lifte, Pisten, Tiefschnee, Clips statt Replays,
+Community-Parks/Park-Builder gelöscht) wurde gebaut (PR #739–#743) und auf Wunsch des
+Besitzers **komplett rückgängig gemacht**: der Code ist wieder auf dem Stand vor dem Umbau
+(Aurora Hills, Community-Parks, Park-Builder, Replays wie vorher). Der Zweig `openworld` liegt
+noch auf GitHub, falls Teile später gebraucht werden. Nicht ohne Auftrag wieder einbauen.
 
 ## Als Nächstes (Wunsch des Besitzers)
 

@@ -7,8 +7,7 @@
 // Die Auswahl wird in localStorage gespeichert.
 // ==========================================================================
 
-import { hillstreet } from './maps/hillstreet.js';
-import { gapyard } from './maps/gapyard.js';
+import { sunsethills, aurora } from './maps/sunsethills.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -20,17 +19,6 @@ const STORAGE_KEY = 'steezers.line.v1';
  * ui: Farben für Karten, Parkkarte und Ladebildschirm (CSS)
  */
 export const MOODS = {
-  // Skate-Spiel: sonniger Nachmittag in der Stadt, kein Schneefall
-  // Kerbside: warmer, goldener Spätnachmittag am Meer (wie das Kartenbild des Besitzers)
-  skate: {
-    label: 'Golden afternoon',
-    sky: { top: 0x3f7cc4, mid: 0x8bb6dc, horizon: 0xf3d6a6, bottom: 0xf1dcb8, glow: 0xffd49a, stars: 0, moon: 0, clouds: 0.45 },
-    sun: { dir: [-52, 30, 30], color: 0xffd7a0, intensity: 3.6 },
-    hemi: { sky: 0x9cc3e6, ground: 0xc9a77a, intensity: 0.75 },
-    fog: { color: 0xe6cfa8, near: 160, far: 820 },
-    exposure: 1.02,
-    ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
-  },
   day: {
     label: 'Day',
     // klarer Wintertag: Sonne ~38° hoch und seitlich, kräftige Schatten,
@@ -40,6 +28,7 @@ export const MOODS = {
     hemi: { sky: 0x9cc3ea, ground: 0xd9dde1, intensity: 0.85 },
     fog: { color: 0xc4d5e5, near: 160, far: 750 },
     exposure: 0.98,
+    snow: 0.08,          // sonniger Tag: kaum Flocken
     ui: { a: '#1E7BE0', b: '#3FD0C9', c: '#BFE3FF', ink: '#0B2244' },
   },
   sunrise: {
@@ -82,6 +71,31 @@ export const MOODS = {
   },
 };
 
+// Skihalle: Tageslicht fällt durch das Glasdach (hoch, weich), helles Innenlicht,
+// leichter Hallendunst statt Bergnebel. Nicht aufzählbar (nur für die Halle).
+Object.defineProperty(MOODS, 'hall', {
+  enumerable: false,
+  value: {
+    label: 'Hall',
+    // Abenddämmerung draussen (durchs Glasdach), drinnen gedämpft und warm –
+    // wie der erste Stand, nur ganz wenig heller (Wunsch des Besitzers)
+    sky: { top: 0x16203d, mid: 0x3d3f63, horizon: 0xd88a5e, bottom: 0x24242e, glow: 0xffb27a, stars: 0.3, moon: 0, clouds: 0.25 },
+    sun: { dir: [-55, 16, 35], color: 0xffa868, intensity: 1.35 },
+    hemi: { sky: 0x5c6582, ground: 0x2e2f37, intensity: 0.9 },
+    fog: { color: 0x3c3a46, near: 110, far: 520 },
+    exposure: 1.16,
+    noSnow: true,
+    ui: { a: '#E39A5E', b: '#2A2F45', c: '#F3E3D3', ink: '#14161F' },
+  },
+});
+
+// Timberline (Wunsch des Besitzers: goldener Abend): tiefe warme Sonne von
+// schräg vorne, goldenes Licht auf dem Schnee, lange blaue Schatten, oben
+// tiefblauer Himmel, goldener Horizont. Nicht aufzählbar (nur für Timberline).
+
+// Aurora Hills: Nacht mit Polarlichtern, steht in js/maps/sunsethills.js
+Object.defineProperty(MOODS, 'aurora', { enumerable: false, value: aurora });
+
 Object.defineProperty(MOODS, 'goldenhour', {
   enumerable: false,
   value: {
@@ -93,19 +107,6 @@ Object.defineProperty(MOODS, 'goldenhour', {
     exposure: 0.96,
     lamps: false,
     ui: { a: '#F2A33A', b: '#3A2E6E', c: '#FFE0B0', ink: '#24170F' },
-  },
-});
-
-Object.defineProperty(MOODS, 'mega', {
-  enumerable: false,
-  value: {
-    label: 'Late afternoon',
-    sky: { top: 0x3d71a7, mid: 0x89b4d5, horizon: 0xe9c6a0, bottom: 0xe3caaa, glow: 0xffd295, stars: 0, moon: 0, clouds: 0.27 },
-    sun: { dir: [-47, 26, -18], color: 0xffe0b4, intensity: 3.45 },
-    hemi: { sky: 0xa9c9f0, ground: 0xb3a578, intensity: 1.06 },
-    fog: { color: 0xc4c9bd, near: 210, far: 880 },
-    exposure: 0.98,
-    ui: { a: '#D95E35', b: '#263B4F', c: '#F7DEC0', ink: '#1C252D' },
   },
 });
 
@@ -127,38 +128,6 @@ Object.defineProperty(MOODS, 'city', {
 
 // Alte Stimmungen (gespeicherte und geteilte Parks) → nächste Tageszeit.
 // Nicht aufzählbar: Auswahl und Listen zeigen nur die vier neuen.
-// Hill Street (enge Stadtstrasse): Sonne höher und von hinten die Strasse entlang,
-// Schatten warm statt blau (sonst liegt die halbe Strasse im blauen Schatten)
-Object.defineProperty(MOODS, 'street', {
-  enumerable: false,
-  value: {
-    label: 'Golden afternoon',
-    sky: { top: 0x3f7cc4, mid: 0x8bb6dc, horizon: 0xf3d6a6, bottom: 0xf1dcb8, glow: 0xffd49a, stars: 0, moon: 0, clouds: 0.45 },
-    sun: { dir: [-22, 50, 34], color: 0xffdcaa, intensity: 3.5 },
-    hemi: { sky: 0xc4cdd6, ground: 0xc9a77a, intensity: 0.95 },
-    fog: { color: 0xe6cfa8, near: 140, far: 620 },
-    exposure: 1.0,
-    ui: { a: '#E0641E', b: '#F2B53C', c: '#FFE3BF', ink: '#2B1A0B' },
-  },
-});
-
-// Gap Yard (Wunsch des Besitzers, Dez 2026): pinker Abendhimmel – Sonne tief vor
-// dem Fahrer (die Line hinunter), Himmel oben violett, Horizont rosa, Schatten lila,
-// eigene Strassenlampen der Map leuchten (keine Flutlichtmasten).
-Object.defineProperty(MOODS, 'pinkdusk', {
-  enumerable: false,
-  value: {
-    label: 'Pink dusk',
-    sky: { top: 0x2a1f66, mid: 0x9a5aa8, horizon: 0xff8fb4, bottom: 0xf3b2c6, glow: 0xff9fc0, stars: 0.12, moon: 0, clouds: 0.5 },
-    sun: { dir: [-30, 12, -80], color: 0xffb0c0, intensity: 3.1 },
-    hemi: { sky: 0xb4a6e6, ground: 0xa87a8a, intensity: 0.8 },
-    fog: { color: 0xe69ab6, near: 170, far: 900 },
-    exposure: 0.95,
-    lamps: false,
-    ui: { a: '#FF5FA2', b: '#5B3FB8', c: '#FFD1E4', ink: '#2A0F2E' },
-  },
-});
-
 export const MOOD_ALIAS = { golden: 'sunset', dusk: 'sunset', bluebird: 'day' };
 for (const [old, key] of Object.entries(MOOD_ALIAS)) {
   Object.defineProperty(MOODS, old, { value: MOODS[key], enumerable: false });
@@ -187,8 +156,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-// Kerbside (Stadt des Spiels): Spots einzeln, keine Open World (Entscheid des Besitzers)
-export const LINES = [hillstreet, gapyard];
+export const LINES = [sunsethills];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,

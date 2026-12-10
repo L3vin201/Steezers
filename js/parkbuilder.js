@@ -17,9 +17,9 @@ import {
 /** Hänge zur Auswahl: Form, Breite, Gefälle, Länge */
 export const SHAPES = {
   gentle: { label: 'Gentle', desc: 'Easy, flowing and calm. Great for jib lines and first parks.', width: 40, slope: 0.17, curve: [[18, 600, 0.3]], sides: 'trees', length: 700 },
-  classic: { label: 'Classic', desc: 'A flowing skate line with soft turns and room for ramps and rails.', width: 44, slope: 0.21, curve: [[24, 760, 0.4], [8, 260, 1.7]], sides: 'trees', length: 900 },
+  classic: { label: 'Classic', desc: 'A real slopestyle run with soft turns and room for everything.', width: 44, slope: 0.21, curve: [[24, 760, 0.4], [8, 260, 1.7]], sides: 'trees', length: 900 },
   wide: { label: 'Wide Open', desc: 'A huge open bowl. Build side by side lanes.', width: 64, slope: 0.23, curve: [[36, 980, 1.1]], sides: 'open', length: 950 },
-  steep: { label: 'Steep', desc: 'Fast and steep between banks. Made for big jumps.', width: 46, slope: 0.27, curve: [[20, 620, 2.4]], sides: 'bowl', length: 1000 },
+  steep: { label: 'Steep', desc: 'Fast and steep between snow walls. Made for big jumps.', width: 46, slope: 0.27, curve: [[20, 620, 2.4]], sides: 'bowl', length: 1000 },
   winding: { label: 'Winding', desc: 'A narrow run that snakes through the forest.', width: 36, slope: 0.2, curve: [[30, 420, 0], [8, 200, 1]], sides: 'trees', length: 850 },
 };
 export const SHAPE_KEYS = Object.keys(SHAPES);
@@ -177,7 +177,7 @@ export function toLine(spec) {
     num: 'C',
     name: spec.name || 'My Park',
     mood: canonicalMood(spec.mood),
-    style: kickers && jibs ? 'Ramps & rails' : kickers ? 'Jumps' : 'Jib park',
+    style: kickers && jibs ? 'Slopestyle' : kickers ? 'Jumps' : 'Jib park',
     level: levelOf(spec),
     alt: 2300,
     desc: `${spec.author ? `Built by ${spec.author}. ` : ''}${shape.label} slope with ${kickers} jump${kickers === 1 ? '' : 's'} and ${jibs} jib${jibs === 1 ? '' : 's'}.`,
@@ -185,6 +185,7 @@ export function toLine(spec) {
     slope: shape.slope,
     curve: shape.curve,
     sides: shape.sides,
+    lift: 1,
     finish: shape.length,
     end: shape.length + 90,
     features,

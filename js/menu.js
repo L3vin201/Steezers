@@ -39,23 +39,24 @@ const pad2 = (n) => String(n).padStart(2, '0');
 
 // Locker: Teile und ihre Abschnitte [Outfit-Schlüssel, Titel, Bildausschnitt]
 const LOCKER_PARTS = {
-  helmet: { label: 'Beanie', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
+  helmet: { label: 'Helmet', frame: 'helmet', sections: [['headwear', 'Color', 'helmet']] },
   goggles: { label: 'Goggles', frame: 'goggles', sections: [['goggles', 'Lens', 'goggles']] },
   skin: { label: 'Face', frame: 'skin', sections: [['skin', 'Skin tone', 'skin']] },
   gaiter: { label: 'Gaiter', frame: 'gaiter', sections: [['gaiter', 'Color', 'gaiter'], ['skin', 'Skin tone', 'gaiter']] },
-  jacket: { label: 'Hoodie', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
+  jacket: { label: 'Jacket', frame: 'jacket', sections: [['jacket', 'Color', 'jacket'], ['jacketPrint', 'Style', 'jacketPrint']] },
   gloves: { label: 'Gloves', frame: 'gloves', sections: [['gloves', 'Color', 'gloves']] },
   pants: { label: 'Pants', frame: 'pants', sections: [['pants', 'Color', 'pants'], ['pantsPrint', 'Style', 'pants']] },
-  boots: { label: 'Shoes', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
-  skis: { label: 'Deck', frame: 'skis', sections: [['skis', 'Deck color', 'skis'], ['stance', 'Stance', 'skis']] },
+  boots: { label: 'Boots', frame: 'boots', sections: [['boots', 'Color', 'boots']] },
+  // Gear (Wunsch des Besitzers: ein Fenster): Ski oder Snowboard, Stand, Farbe/Muster
+  skis: { label: 'Gear', frame: 'skis', sections: [['gear', 'Ski or snowboard', 'skis'], ['stance', 'Snowboard stance', 'skis'], ['skis', 'Color & pattern', 'skis']] },
+  poles: { label: 'Poles', frame: 'poles', sections: [['poles', 'Poles', 'poles']] },
 };
-
 // Locker-Tabs (Wunsch des Besitzers): wenige Karten pro Tab, Farben direkt darunter
-const LOCKER_TABS = ([
-  { id: 'head', label: 'Head', parts: ['helmet', 'skin'] },
-  { id: 'body', label: 'Body', parts: ['jacket', 'pants'] },
-  { id: 'gear', label: 'Gear', parts: ['skis', 'boots'] },
-]);
+const LOCKER_TABS = [
+  { id: 'head', label: 'Head', parts: ['helmet', 'goggles', 'gaiter'] },
+  { id: 'body', label: 'Body', parts: ['jacket', 'gloves', 'pants'] },
+  { id: 'gear', label: 'Gear', parts: ['skis', 'boots', 'poles'] },
+];
 // Outfit-Presets: 3 Plätze, im Browser und (eingeloggt) im Konto (auth.savePresets)
 const PRESET_KEY = 'steezers.outfitPresets.v1';
 function loadPresets() {
@@ -84,24 +85,23 @@ const WIPE_LABELS = {
 };
 
 // Ladebildschirm: Schritte und Tipps
-const TIPS = ([
-  'Tap Q, F, E, C or V to pop and flip the board. Hold to keep it spinning.',
-  'Hold W to push. Tap S to powerslide and scrub speed.',
-  'Ollie and line up with a rail or the edge of a ledge.',
+const TIPS = [
+  'Hold A/D or W/S in the air to spin or flip. Let go and you stop clean.',
+  'Too fast for the kicker? Tap S: skis sideways, speed out.',
+  'Rails and boxes lock on by themselves. Keep your balance with A/D.',
   'Mixing up your tricks scores more than repeating the same one.',
-  'Steer as you charge the ollie to start a spin with more momentum.',
-  'Use a ramp for frontflips and backflips. Hold W or S in the air, then release to slow the rotation.',
-  'Hold Shift + W for a nose manual or Shift + S for a manual.',
-]);
+  'A crash costs your whole combo. Sometimes clean beats big.',
+  'Hold grabs longer for more style, but let go before you land.',
+];
 // Tipps für Handy/Tablet (ohne Tastatur)
-const TOUCH_TIPS = ([
-  'Tap a trick button to pop and flip the board. Hold to keep it spinning.',
-  'Push the stick up to push, pull it back to foot brake.',
-  'Ollie and line up with a rail or the edge of a ledge.',
+const TOUCH_TIPS = [
+  'Push the stick left or right in the air to spin, up or down to flip. Let go and you stop clean.',
+  'Too fast for the kicker? Pull the stick back to brake.',
+  'Rails and boxes lock on by themselves. Tap Pop to hop and stay on the rail.',
   'Mixing up your tricks scores more than repeating the same one.',
-  'Move the stick left or right as you charge the ollie to wind up a spin.',
-  'In the air, hold the stick up for a frontflip or down for a backflip.',
-]);
+  'A crash costs your whole combo. Sometimes clean beats big.',
+  'Hold a grab button longer for more style, but let go before you land.',
+];
 const LOAD_MS = 2400;
 
 export class Menu {
@@ -575,22 +575,10 @@ export class Menu {
       case 'replay':
         this.openReplay();
         break;
-      case 'session':
-        // Session starten (2 Min, Rangliste)
-        this.resume();
-        if (this.opts.onSession) this.opts.onSession();
-        break;
       case 'restart':
-        this.resume(true);
-        break;
       case 'again':
-        // Ergebnis: neue Session (2 Min)
-        this.resume();
-        if (this.opts.onSession) this.opts.onSession();
-        break;
-      case 'free-skate':
-        this.resume();
-        if (this.opts.onFreeSkate) this.opts.onFreeSkate();
+        // Ergebnis «Ride again»: mit dem Lift hoch (main.js onRestart), sonst neu am Start
+        this.resume(true);
         break;
       case 'main':
         this.exitGame();
@@ -1040,11 +1028,6 @@ export class Menu {
     audio.ride(null);
     this._fillRunCard(stats);
     this._partyLabels();
-    // Laufende Session: kein Restart, keine neue Session (Wunsch des Besitzers)
-    for (const b of this.screens.pause.querySelectorAll('[data-action="restart"], [data-action="session"]')) {
-      b.disabled = !!(stats && stats.sessionLive);
-      b.title = b.disabled ? 'Session running – it ends after 2:00' : '';
-    }
     this.pauseMenu.reset(this.rideLineId || this.lineId, {
       testRide: this.returnTo === 'builder',
       online: publicRide.active || party.isCrew,
@@ -1099,7 +1082,7 @@ export class Menu {
       : '<li><span>No tricks this run</span><b>0</b></li>';
     q('rx-mult').textContent = `×${(r.maxMult || 1).toFixed(1).replace(/\.0$/, '')}`;
     q('rx-xp').textContent = `+${fmtXp(runXp({ score: r.score / SCORE_SCALE, finished: true, newBest: r.newBest }).total)}`;
-    q('res-mode').textContent = r.session ? `${Math.floor(r.session / 60)}:${String(r.session % 60).padStart(2, '0')} session` : 'Free skate';
+    q('res-mode').textContent = 'Run complete';
     this._xpRender(r);
     this._partyLabels();
     this.stack = ['results'];
@@ -1123,7 +1106,7 @@ export class Menu {
     };
     box.hidden = true;
     const park = this.rideLineId || this.lineId;
-    if (!auth.signedIn || !r.session) {
+    if (!auth.signedIn) {
       if (r.newBest) setTimeout(() => { if (tok === this._rsTok) show('Personal', 'Best', 'New record'); }, 1500);
       return;
     }
@@ -1143,12 +1126,12 @@ export class Menu {
     if (!wall) return;
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const items = [
-      '<img src="assets/logo/mark-white.png?v=20261130-skate" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261210-ski" alt="">',
       '<b>STEEZERS</b>',
       '<span>Style Open</span>',
       `<b>${esc(park)}</b>`,
       '<span>Season 26/27</span>',
-      '<img src="assets/logo/mark-white.png?v=20261130-skate" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261210-ski" alt="">',
       '<b>STEEZERS</b>',
     ];
     let html = '';
@@ -1575,12 +1558,16 @@ export class Menu {
       boots: '<path d="M3.5 16.5V12l5-1 3 3h4.5c2 0 4.5 1 4.5 2.5v1z"/><path d="M3.5 18.5h17"/>',
       helmet: '<path d="M4.5 15a7.5 7.5 0 0 1 15 0z"/><path d="M3.5 15h17v2.5h-17z"/>',
       skin: '<circle cx="12" cy="9" r="4"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
-      skis: '<rect x="9" y="2.5" width="6" height="19" rx="3"/><path d="M10.5 6.5h3M10.5 17.5h3"/>',
+      skis: '<path d="M7 21.5 9.5 3.5c.2-1 1.6-1 1.6 0L9.6 21.5zM14.4 21.5 12.9 3.5c0-1 1.4-1 1.6 0L17 21.5z"/>',
+      poles: '<path d="M8 3v18M16 3v18"/><circle cx="8" cy="18" r="1.6"/><circle cx="16" cy="18" r="1.6"/>',
+      goggles: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 10.5v3"/>',
+      gaiter: '<path d="M6 7h12v10H6z"/><path d="M6 11h12"/>',
+      gloves: '<path d="M7 20v-7.5L5 9.5l1.5-1 2.5 3V4.5c0-1 2-1 2 0V10V3.5c0-1 2-1 2 0V10V4.5c0-1 2-1 2 0V13c0 4-2 7-5.5 7z"/>',
     };
     const GROUPS = [
-      { title: 'Clothing', parts: ['jacket', 'pants', 'boots'] },
-      { title: 'Head', parts: ['helmet', 'skin'] },
-      { title: 'Board', parts: ['skis'] },
+      { title: 'Clothing', parts: ['jacket', 'gloves', 'pants', 'boots'] },
+      { title: 'Head', parts: ['helmet', 'goggles', 'gaiter'] },
+      { title: 'Gear', parts: ['skis', 'poles'] },
     ];
     wrap.innerHTML = `
       <div class="lkx__col lkx__col--l">
@@ -1631,7 +1618,7 @@ export class Menu {
       el.dataset.part = part;
       el.dataset.outfit = c.sections[0][0];
       el.title = c.label;
-      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[part] || ''}</svg><span class="lk-card__dot"></span><span class="lk-card__label">${part === 'skis' ? 'Deck' : c.label}</span><span class="lk-card__name" hidden></span>`;
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[part] || ''}</svg><span class="lk-card__dot"></span><span class="lk-card__label">${c.label}</span><span class="lk-card__name" hidden></span>`;
       return el;
     };
     for (const g of GROUPS) {
@@ -1764,10 +1751,13 @@ export class Menu {
         if (!so.exclusive && c.cut && outfit.ids[c.cut] === 'baggy') name = `Baggy · ${name}`;
       }
       if (card.dataset.part === 'skis') {
-        card.querySelector('.lk-card__label').textContent = ('Deck');
+        // Gear: Ski oder Snowboard (Karte heisst wie das gewählte Gerät)
+        card.querySelector('.lk-card__label').textContent = outfit.ids.gear === 'board' ? 'Snowboard' : 'Skis';
         const so = OUTFIT_OPTIONS.skis.options[outfit.index('skis')];
         name = so ? so.name : name;
       }
+      // Stöcke nur mit Ski
+      card.hidden = card.dataset.part === 'poles' && outfit.ids.gear === 'board';
       card.querySelector('.lk-card__name').textContent = name;
       card.title = `${card.querySelector('.lk-card__label').textContent}: ${name}`;
       const styleOpt = style ? OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])] : null;
@@ -1794,7 +1784,8 @@ export class Menu {
         const so = OUTFIT_OPTIONS[style[0]].options[outfit.index(style[0])];
         return so.exclusive ? so : null;
       };
-      const builtKey = `${this._lkEdit}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
+      if (this._lkEdit === 'poles' && ids.gear === 'board') { this._lkEdit = null; this._renderLocker(); return; }
+      const builtKey = `${this._lkEdit}|${ids.gear}|${[...outfit.owned].join(',')}|${c.sections.map(([k]) => (fixedBy(k) ? 'fixed' : '')).join(',')}`;
       if (this._lkBuilt !== builtKey) {
         this._lkBuilt = builtKey;
         // Kein Schalter Normal | Baggy mehr (Wunsch des Besitzers): im Locker ist alles
@@ -1804,7 +1795,7 @@ export class Menu {
             <button class="menu__item seg__btn" type="button" data-action="lk-cut" data-key="${c.cut}" data-value="${o.id}" role="tab">${o.name}</button>`).join('')}
           </div>` : '';
         // Snowboard-Stand nur, wenn Snowboard gewählt ist
-        body.innerHTML = cutSw + c.sections.map(([k, title, frame]) => {
+        body.innerHTML = cutSw + c.sections.filter(([k]) => k !== 'stance' || ids.gear === 'board').map(([k, title, frame]) => {
           const fixed = fixedBy(k);
           if (fixed) {
             return `
@@ -1835,7 +1826,6 @@ export class Menu {
       const k0 = c.sections[0][0];
       const f0 = fixedBy(k0);
       edit.querySelector('.lk__edit-name').textContent = `Wearing: ${f0 ? f0.name : OUTFIT_OPTIONS[k0].options[outfit.index(k0)].name.replace(/^Helmet /, '')}`;
-      if (this._lkEdit === 'skis') edit.querySelector('.lk__edit-label').textContent = 'Deck';
     }
     if (changed) {
       const saved = scr.querySelector('#lk-saved');

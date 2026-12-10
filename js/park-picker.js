@@ -2,18 +2,14 @@ import { LINES } from './lines.js';
 import { parkPhoto } from './parkphoto.js';
 import { audio } from './audio.js';
 
-// Spots auf der Kerbside-Karte, in Prozent der Bildbreite und Bildhöhe.
+// Positionen auf dem Panorama, in Prozent der Bildbreite und Bildhöhe.
 export const PARK_POINTS = {
-  hillstreet: { x: 46, y: 48 },
-  gapyard: { x: 64, y: 62 },
+  sunsethills: { x: 34, y: 40 },
 };
-
-// Mitgelieferte Bilder der Spots
-const PARK_IMAGES = { hillstreet: 'assets/maps/hillstreet.webp', gapyard: 'assets/maps/gapyard.webp' };
 
 /** Bild eines Parks (Foto aus dem Park, sonst Ersatzbild) */
 export function parkImage(line) {
-  return line.photo || parkPhoto(line.id) || PARK_IMAGES[line.id] || null;
+  return line.photo || parkPhoto(line.id) || 'assets/news/graphics-kicker.jpg';
 }
 
 class ParkPicker {
@@ -137,7 +133,7 @@ class ParkPicker {
   _render() {
     const line = this.lines[this.i];
     this.name.textContent = line.name;
-    this.style.textContent = line.style;
+    this.style.textContent = line.id === 'skyridge' ? 'Freestyle park' : line.style;
     this.pins.forEach((pin, index) => pin.setAttribute('aria-pressed', index === this.i));
   }
 }

@@ -3,7 +3,7 @@
 //
 // Ein Bild (Abendstimmung), unabhängig vom gewählten Park:
 //   assets/bg/<Satz>/home.jpg   (z. B. assets/bg/default/home.jpg)
-// Zurzeit immer home.jpg (Beton-Skatepark im Abendlicht).
+// Zurzeit immer home.jpg (gemaltes Skigebiet im Nachmittagslicht).
 // BG_MODE: 'day' = immer home.jpg, 'night' = immer night.jpg, 'time' = 19–6 Uhr Nacht.
 // Für eine Saison (z. B. Weihnachten) einen neuen Ordner anlegen und unten
 // BG_SET umstellen. Fehlt das Bild, bleibt das 3D-Dorf im Hintergrund.
@@ -11,7 +11,7 @@
 
 export const BG_SET = 'default';
 // beim Austausch eines Bildes hochzählen (sonst zeigt der Browser das alte aus dem Cache)
-const BG_VER = '20261130-skate-plaza';
+const BG_VER = '20261129-alpine-saddle';
 
 let el = null;
 let current = null;     // URL des gezeigten Bildes
@@ -83,4 +83,21 @@ function apply() {
   const on = shown && !!current;
   el.classList.toggle('is-on', on);
   document.body.classList.toggle('has-menu-bg', !!current);
+}
+
+/**
+ * Ladebildschirm im eigenen Stil (dunkel, Logo statt KI-Bild). Die Klasse
+ * has-img bleibt: dann rendert der 3D-Fahrer nicht (spart Leistung beim Laden).
+ */
+export async function setLoaderBg() {
+  const loader = document.querySelector('.loader');
+  if (!loader) return false;
+  loader.classList.add('has-img', 'is-brand');
+  return true;
+}
+
+/** Hat der Ladebildschirm ein Bild? (dann muss der 3D-Fahrer nicht rendern) */
+export function loaderHasImage() {
+  const loader = document.querySelector('.loader');
+  return !!(loader && loader.classList.contains('has-img'));
 }
