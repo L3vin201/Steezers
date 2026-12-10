@@ -39,6 +39,11 @@ hier steht, was für alle Sitzungen gilt.
   --path game -- --d=150 --x=-6 --v=6 --log --quit=4 --sim="jump@0.8-1.15,steer:1@1.0-1.3"`.
   Bilder: `xvfb-run -a godot --path game -- --shots="2.0:/pfad/a.png" --quit=2.2 --nohud [--cam=side|wide]`
   (braucht `mesa-vulkan-drivers`).
+- **Test-Builds (dev, intern):** `.github/workflows/game-dev-build.yml` baut bei jedem Push auf `dev`
+  `Steezers-dev.exe` + `game.pck` + `version.json` und legt sie in den Vorab-Release `dev-latest`
+  (nirgends verlinkt, nicht auf der Website). Das Spiel startet mit `scenes/boot.tscn`: prüft dort
+  `version.json`, lädt neuere `game.pck` nach `user://update/` und startet sich mit `--main-pack` neu.
+  Die .exe muss man nur neu laden, wenn sich die Godot-Version ändert. `build.json` setzt der Build.
 
 ## Homepage (Neudesign Dez 2026)
 
