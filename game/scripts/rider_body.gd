@@ -16,7 +16,7 @@ const SKI_LEN := 0.947
 const SKI_WIDE := 1.45
 const SKI_THICK := 1.15
 const BIND_TOP := (0.0335 + 0.0427) * SKI_THICK
-const BIND_Z := 0.12          # Mitte der Bindung im Ski-Modell (vor der Ski-Mitte)
+const BIND_Z := 0.12          # Mitte der Bindung im Ski-Modell (vor der Ski-Mitte) – wird beim Laden in die Mitte geschoben
 const BOOT_Z := -0.03         # Mitte des Schuhs (Körper-Raum, -Z = vorne)
 # Stock: ~1.24 m, Griff-Mitte im Modell
 const POLE_S := 0.65
@@ -91,6 +91,17 @@ func _ski() -> Node3D:
 	var m: Node3D = load("res://assets/models/ski.glb").instantiate()
 	m.rotation.y = PI * 0.5
 	m.scale = Vector3(SKI_LEN, SKI_THICK, SKI_WIDE)
+	# Freestyle-Montage: Bindung (alles über dem Belag-Deck im Bindungsbereich) in die Ski-Mitte schieben
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mesh_i := mi as MeshInstance3D
+		var src := mesh_i.mesh
+		var out := ArrayMesh.new()
+		for si in src.get_surface_count():
+			var arr := src.surface_get_arrays(si)
+			arr = _split_binding(arr)
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(si, src.surface_get_material(si))
+		mesh_i.mesh = out
 	m.position.y = 0.0427 * SKI_THICK
 	holder.add_child(m)
 	add_child(holder)
@@ -102,6 +113,37 @@ func _ski() -> Node3D:
 	for mi in holder.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = top
 	return holder
+
+## Dreiecke einzeln (ohne Index); erhöhte Dreiecke im Bindungsbereich = Bindung → um BIND_Z in die Mitte
+static func _split_binding(arr: Array) -> Array:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var ov := PackedVector3Array()
+	var on := PackedVector3Array()
+	var ou := PackedVector2Array()
+	for t in range(0, idx.size(), 3):
+		var c := (v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0
+		var bind := c.y > -0.024 and c.x > -0.2 and c.x < 0.55
+		for k in 3:
+			var i := idx[t + k]
+			ov.append(v[i] - Vector3(BIND_Z, 0, 0) if bind else v[i])
+			on.append(nr[i])
+			if uv.size() > 0: ou.append(uv[i])
+		if bind:
+			# alte Stelle flach auf Deck-Höhe zudecken (keine Löcher)
+			for k in 3:
+				var i := idx[t + k]
+				ov.append(Vector3(v[i].x, minf(v[i].y, -0.0262), v[i].z))
+				on.append(Vector3.UP)
+				if uv.size() > 0: ou.append(uv[i])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = ov
+	out[Mesh.ARRAY_NORMAL] = on
+	if ou.size() > 0: out[Mesh.ARRAY_TEX_UV] = ou
+	return out
 
 func _pole() -> Node3D:
 	# Ursprung des Halters = Griff-Mitte, +Y = Stock nach oben
@@ -355,7 +397,7 @@ func _pose(dt: float) -> void:
 	for s in [[ski_l, -1.0, 0], [ski_r, 1.0, 1]]:
 		var n: Node3D = s[0]
 		var sx: float = s[1]
-		n.position = Vector3(sx * STANCE, lift + ski_y[s[2]], BOOT_Z + BIND_Z * SKI_LEN)
+		n.position = Vector3(sx * STANCE, lift + ski_y[s[2]], BOOT_Z)
 		n.rotation = Vector3.ZERO
 	skin.position = Vector3(0, BIND_TOP, 0)
 

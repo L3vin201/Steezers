@@ -33,7 +33,11 @@ func _process(dt: float) -> void:
 	v.y = 0.0
 	var want := dir
 	if v.length() > 1.5: want = v.normalized()
-	elif rider.mode == Rider.Mode.GROUND: want = rider.ski_dir()
+	elif rider.mode == Rider.Mode.GROUND:
+		# langsam: hinter dem Fahrer bleiben, auch switch (nicht den Berg hinauf schauen)
+		var sd := rider.ski_dir()
+		sd.y = 0.0
+		want = sd.normalized() * (1.0 if sd.dot(dir) >= 0.0 else -1.0)
 	# in der Luft nicht mit den Drehungen mitdrehen
 	var k := 1.0 - exp(-(1.2 if rider.mode == Rider.Mode.AIR else 3.0) * dt)
 	dir = dir.lerp(want, k).normalized()
