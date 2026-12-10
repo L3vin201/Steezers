@@ -53,6 +53,19 @@ func _ready() -> void:
 		if sh[2] != "": fixed_cam = sh[2]; break
 	if fixed_cam != "": cam.set_process(false)
 	if args.has("nohud"): hud.visible = false
+	if args.has("perf"): RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	if args.has("off"): _perf_off(String(args.off))
+
+## Zum Messen Teile abschalten: --off=trees,shadow,ssao,glow,far,mid,inner,msaa,dress
+func _perf_off(list: String) -> void:
+	for k in list.split("+"):
+		match k:
+			"shadow": for n in find_children("*", "DirectionalLight3D", true, false): n.shadow_enabled = false
+			"ssao": for n in find_children("*", "WorldEnvironment", true, false): n.environment.ssao_enabled = false
+			"glow": for n in find_children("*", "WorldEnvironment", true, false): n.environment.glow_enabled = false
+			"msaa": get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+			"trees": for n in world.find_children("*", "MultiMeshInstance3D", true, false): n.visible = false
+			_: var n := world.find_child(k, true, false); if n: n.visible = false
 
 func _parse_sim(s: String) -> void:
 	Ctl.use_sim = true
@@ -76,7 +89,24 @@ func _physics_process(dt: float) -> void:
 			print("t=%.2f mode=%s d=%.2f x=%.2f y=%.2f v=%.2f vy=%.2f yaw=%.0f surf=%s th=%.2f" % [clock, Rider.Mode.keys()[rider.mode], -rider.pos.z, rider.pos.x, rider.pos.y - park.height(rider.pos.x, rider.pos.z), rider.vel.length(), rider.vel.y, rad_to_deg(atan2(rider.body.z.x, rider.body.z.z)), rider.surface, rider.rail_theta])
 	if args.has("quit") and clock >= float(args.quit): get_tree().quit()
 
-func _process(_dt: float) -> void:
+var perf_t := 0.0
+var perf_n := 0
+
+func _process(dt: float) -> void:
+	if args.has("perf"):
+		perf_n += 1
+		if perf_n >= 5:
+			var now := Time.get_ticks_usec() / 1e6
+			perf_t = now - perf_t
+			var vp := get_viewport().get_viewport_rid()
+			print("fps=%.1f cpu=%.1fms gpu=%.1fms prims=%d draws=%d objs=%d" % [perf_n / perf_t,
+				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_gpu(vp),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+			perf_t = now
+			perf_n = 0
 	if fixed_cam != "":
 		var p := rider.pos + Vector3(0, 1.0, 0)
 		var f := rider.ski_dir()
@@ -135,8 +165,6 @@ func _environment() -> void:
 	env.tonemap_exposure = 1.25
 	env.tonemap_white = 6.0
 	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.4
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.04
@@ -158,8 +186,8 @@ func _environment() -> void:
 	sun.light_energy = 2.0
 	sun.light_color = Color(1.0, 0.97, 0.92)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 140.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_blur = 1.0
 	sun.light_angular_distance = 0.6
 	add_child(sun)
+	Gfx.apply_env(env, sun)
+	Gfx.changed.connect(func(_l): Gfx.apply_env(env, sun))

@@ -16,6 +16,7 @@ boot_splash/show_image=false
 [autoload]
 
 Ctl="*res://scripts/controls.gd"
+Gfx="*res://scripts/gfx.gd"
 
 [display]
 

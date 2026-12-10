@@ -68,6 +68,16 @@ func _build_pause(font: Font) -> void:
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(item[1])
 		v.add_child(b)
+		if item[0] == "New run":
+			var g := Button.new()
+			g.custom_minimum_size = Vector2(260, 44)
+			g.add_theme_font_override("font", font)
+			g.add_theme_font_size_override("font_size", 18)
+			g.text = "Graphics: " + Gfx.NAMES[Gfx.level]
+			g.pressed.connect(func():
+				Gfx.set_level((Gfx.level + 1) % 3)
+				g.text = "Graphics: " + Gfx.NAMES[Gfx.level])
+			v.add_child(g)
 	pause_box.visible = false
 	add_child(pause_box)
 

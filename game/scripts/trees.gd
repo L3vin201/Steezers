@@ -17,8 +17,9 @@ static func trunk_material() -> StandardMaterial3D:
 	m.roughness = 0.95
 	return m
 
-## Naher Baum: Stamm + Etagen aus Zweigen, jeder Zweig 2 Stücke (hängt, Spitze leicht hoch)
-static func near_mesh(seed: int) -> ArrayMesh:
+## Naher Baum: Stamm + Etagen aus Zweigen, jeder Zweig 2 Stücke (hängt, Spitze leicht hoch).
+## simple = mittlere Distanz: halb so viele Etagen, Zweig aus einem Stück (~5x weniger Dreiecke).
+static func near_mesh(seed: int, simple := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var st := SurfaceTool.new()
@@ -29,15 +30,15 @@ static func near_mesh(seed: int) -> ArrayMesh:
 	while y < H - 0.25:
 		var tt := (y - h0) / (H - h0)
 		var r := rmax * pow(1.0 - tt, 0.92) + 0.25
-		var n := 6 if tt < 0.7 else 5
+		var n := (6 if tt < 0.7 else 5) - (1 if simple else 0)
 		var off := rng.randf() * TAU
 		for i in n:
 			var az := off + TAU * i / n + rng.randf_range(-0.25, 0.25)
 			var droop := lerpf(0.42, 0.12, tt) + rng.randf_range(-0.08, 0.08)
-			_branch(st, Vector3(0, y, 0), az, r * rng.randf_range(0.85, 1.08), droop, rng)
-		y += lerpf(0.5, 0.3, tt) * rng.randf_range(0.8, 1.2)
+			_branch(st, Vector3(0, y, 0), az, r * rng.randf_range(0.85, 1.08) * (1.06 if simple else 1.0), droop, rng, simple)
+		y += lerpf(0.5, 0.3, tt) * rng.randf_range(0.8, 1.2) * (2.2 if simple else 1.0)
 	# Spitze
-	_branch(st, Vector3(0, H - 0.6, 0), 0.0, 0.5, -1.2, rng)
+	_branch(st, Vector3(0, H - 0.6, 0), 0.0, 0.5, -1.2, rng, simple)
 	# gekreuzte Silhouetten innen (füllen Lücken am Stamm)
 	for k in 2:
 		_silhouette(st, PI * 0.5 * k + 0.4, 0.15)
@@ -46,7 +47,7 @@ static func near_mesh(seed: int) -> ArrayMesh:
 	# Stamm
 	var tr := SurfaceTool.new()
 	tr.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 7
+	var sides := 4 if simple else 7
 	for s in sides:
 		var a0 := TAU * s / sides
 		var a1 := TAU * (s + 1) / sides
@@ -66,7 +67,7 @@ static func near_mesh(seed: int) -> ArrayMesh:
 	m.surface_set_material(1, trunk_material())
 	return m
 
-static func _branch(st: SurfaceTool, base: Vector3, az: float, L: float, droop: float, rng: RandomNumberGenerator) -> void:
+static func _branch(st: SurfaceTool, base: Vector3, az: float, L: float, droop: float, rng: RandomNumberGenerator, simple := false) -> void:
 	var out := Vector3(cos(az), 0, sin(az))
 	var side := Vector3(-out.z, 0, out.x)
 	var w := L * 0.62
@@ -81,14 +82,18 @@ static func _branch(st: SurfaceTool, base: Vector3, az: float, L: float, droop: 
 	var col := Color(snow, rng.randf(), 0.0)
 	var pts := [base, mid, tip]
 	var us: Array[float] = [0.0, 0.55, 1.0]
+	if simple:
+		pts = [base, tip]
+		us = [0.0, 1.0]
+		w *= 1.25
 	var nrm_up := (Vector3.UP * 0.7 + out * 0.6).normalized()
-	for seg in 2:
+	for seg in pts.size() - 1:
 		var a: Vector3 = pts[seg]
 		var b: Vector3 = pts[seg + 1]
 		var ua: float = us[seg] * 0.5
 		var ub: float = us[seg + 1] * 0.5
 		var wa: float = w * (0.35 + 0.65 * us[seg])
-		var wb: float = w * (0.35 + 0.65 * us[seg + 1]) * (0.75 if seg == 1 else 1.0)
+		var wb: float = w * (0.35 + 0.65 * us[seg + 1]) * (0.75 if seg == pts.size() - 2 else 1.0)
 		var A0: Vector3 = a - sv * wa * 0.5
 		var A1: Vector3 = a + sv * wa * 0.5
 		var B0: Vector3 = b - sv * wb * 0.5
