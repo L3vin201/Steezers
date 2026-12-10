@@ -20,6 +20,7 @@ const BIND_Z := 0.12          # Mitte der Bindung im Ski-Modell (vor der Ski-Mit
 const BOOT_Z := -0.03         # Mitte des Schuhs (Körper-Raum, -Z = vorne)
 # Stock: ~1.24 m, Griff-Mitte im Modell
 const POLE_S := 0.65
+const POLE_THIN := 0.62       # Stock dünner als das Modell (nur quer)
 const POLE_GRIP := Vector3(0.115, 0.80, 0.03)
 
 const FINGERS := ["Index", "Middle", "Ring", "Pinky"]
@@ -106,8 +107,9 @@ func _pole() -> Node3D:
 	# Ursprung des Halters = Griff-Mitte, +Y = Stock nach oben
 	var holder := Node3D.new()
 	var m: Node3D = load("res://assets/models/pole.glb").instantiate()
-	m.scale = Vector3.ONE * POLE_S
-	m.position = -POLE_GRIP * POLE_S
+	var sc := Vector3(POLE_S * POLE_THIN, POLE_S, POLE_S * POLE_THIN)
+	m.scale = sc
+	m.position = -POLE_GRIP * sc
 	holder.add_child(m)
 	add_child(holder)
 	var pm := StandardMaterial3D.new()
@@ -137,7 +139,11 @@ func _process(dt: float) -> void:
 		b = b * Basis(Vector3(0, 0, 1), -s_roll)
 		b = b * Basis(Vector3.UP, -s_skid * 1.1)
 	s_basis = s_basis.slerp(b.orthonormalized(), 1.0 - exp(-25.0 * dt)) if rider.mode != Rider.Mode.CRASH else b
-	global_transform = Transform3D(s_basis, rider.global_transform * rider.pos)
+	var at := rider.global_transform * rider.pos
+	if rider.mode == Rider.Mode.CRASH or rider.mode == Rider.Mode.GETUP:
+		# liegend: Ski auf der Kante → etwas anheben, damit sie nicht im Schnee stecken
+		at.y += 0.13 * clampf(1.0 - s_basis.y.normalized().y, 0.0, 1.0) / 0.73
+	global_transform = Transform3D(s_basis, at)
 	_motion(dt)
 	_pose(dt)
 	prev_vel = rider.vel
@@ -350,7 +356,7 @@ func _pose(dt: float) -> void:
 		var n: Node3D = s[0]
 		var sx: float = s[1]
 		n.position = Vector3(sx * STANCE, lift + ski_y[s[2]], BOOT_Z + BIND_Z * SKI_LEN)
-		n.rotation = Vector3(0.0, sx * 0.25, 0.0) if crash else Vector3.ZERO
+		n.rotation = Vector3.ZERO
 	skin.position = Vector3(0, BIND_TOP, 0)
 
 	# --- Becken: tiefer und zurück beim Einfedern, kippt vor, dreht mit dem Oberkörper
@@ -362,6 +368,18 @@ func _pose(dt: float) -> void:
 	if on_rail: bal = clampf(0.45 + absf(rider.rail_theta) * 1.4, 0.0, 1.0)
 	s_bal = lerpf(s_bal, bal, 1.0 - exp(-5.0 * dt))
 	if on_rail: hips_off.x += -rider.rail_theta * 0.12
+	var reach := 0.0
+	for side in ["Left", "Right"]:
+		var by: float = ski_y[0 if side == "Left" else 1] + lift
+		var tg: Vector3 = (gpos[side + "Foot"] as Vector3) + Vector3(0, by / SKIN_SCALE, 0)
+		var hp0: Vector3 = (gpos["Hips"] as Vector3) + hips_off + ((gpos[side + "UpLeg"] as Vector3) - (gpos["Hips"] as Vector3))
+		var Lmax: float = (((gpos[side + "Leg"] as Vector3) - (gpos[side + "UpLeg"] as Vector3)).length() + ((gpos[side + "Foot"] as Vector3) - (gpos[side + "Leg"] as Vector3)).length()) * 0.985
+		var dv := hp0 - tg
+		var hz := Vector2(dv.x, dv.z).length()
+		if hz < Lmax:
+			var need := dv.y - sqrt(Lmax * Lmax - hz * hz)
+			reach = maxf(reach, need)
+	hips_off.y -= reach
 	var hp := 0.08 + 0.32 * c + fore * 0.18
 	var HR := _ry(sep * 0.22) * _rx(hp) * _rz(sway * 1.5)
 	skel.set_bone_pose_position(bones["Hips"], (gpos["Hips"] as Vector3) + hips_off)
