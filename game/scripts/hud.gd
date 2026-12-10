@@ -37,6 +37,16 @@ func setup(r: Rider) -> void:
 	help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help.position = Vector2(28, -118)
 	add_child(help)
+	var bl := Label.new()
+	var bi := FileAccess.get_file_as_string("res://build.json")
+	var j: Variant = JSON.parse_string(bi) if bi != "" else null
+	bl.text = "dev build %d" % int(j.build) if j is Dictionary and j.has("build") else "dev"
+	bl.add_theme_font_override("font", font)
+	bl.add_theme_font_size_override("font_size", 12)
+	bl.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	bl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	bl.position = Vector2(-110, -26)
+	add_child(bl)
 	_build_pause(font)
 
 func _build_pause(font: Font) -> void:
