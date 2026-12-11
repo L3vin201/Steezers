@@ -1,0 +1,86 @@
+// ==========================================================================
+// crew-home.js – Crew auf der Startseite (Wunsch des Besitzers)
+//
+// Ist man in einer Crew (2–8 Fahrer), stehen statt dem eigenen Fahrer alle
+// Fahrer der Crew in ihren Skins nebeneinander, mit Name und Aktivität
+// ("In menu", "Riding City Air", "Paused · …"). Nutzt die Lineup-Ansicht
+// (eigener 3D-Renderer, erst gebaut, wenn man das erste Mal in einer Crew ist).
+// ==========================================================================
+
+import { party } from './party.js';
+import { auth } from './auth.js';
+import { outfit, resolveOutfit } from './outfit.js';
+import { CrewStage } from './avatar.js';
+import { MOODS, lineById } from './lines.js';
+
+function parkName(id) {
+  try {
+    const l = lineById(id);
+    if (l && l.id === id) return l.name;
+  } catch (err) { /* unbekannt */ }
+  return 'Community park';
+}
+
+function where(m) {
+  if (m.away) return 'Reconnecting …';
+  if (!m.park || m.state === 'lobby') return 'In menu';
+  return `${m.state === 'paused' ? 'Paused · ' : 'Riding '}${parkName(m.park)}`;
+}
+
+class CrewHome {
+  constructor() {
+    this.box = document.getElementById('crewshow');
+    this.screen = this.box ? this.box.closest('[data-screen]') : null;
+    this.lineup = null;
+    this.preview = null;   // Testliste (nur für Bilder/Tests)
+    this.mood = null;
+    if (!this.box) return;
+    party.subscribe(() => this.update());
+    auth.subscribe(() => this.update());
+    outfit.subscribe(() => this.update());
+  }
+
+  /** Liste der Fahrer (eigener Fahrer mit dem aktuellen Outfit) */
+  _list() {
+    if (this.preview) return this.preview;
+    if (!party.active || !auth.signedIn || party.members.length < 2) return null;
+    const me = party.myId;
+    return [...party.members]
+      .sort((a, b) => (b.id === me) - (a.id === me) || (b.host - a.host) || a.name.localeCompare(b.name))
+      .map((m) => ({ ...m, me: m.id === me, host: !!m.host, riding: !!m.park && m.state !== 'lobby' && !m.away, outfit: m.id === me ? { ...outfit.ids } : m.outfit, status: where(m) }));
+  }
+
+  get on() { return !!(this.box && !this.box.hidden); }
+
+  update() {
+    if (!this.box) return;
+    const list = this._list();
+    const show = !!list;
+    this.box.hidden = !show;
+    if (this.screen) this.screen.classList.toggle('has-crew', show);
+    if (!show) return;
+    if (!this.lineup) {
+      try { this.lineup = new CrewStage(this.box.querySelector('#crew-lineup'), this.box.querySelector('#crew-lineup-tags')); }
+      catch { this.box.hidden = true; if (this.screen) this.screen.classList.remove('has-crew'); return; }
+      if (this.mood) this.lineup.setMood(this.mood);
+    }
+    this.lineup.setMembers(list, resolveOutfit);
+  }
+
+  setMood(mood) {
+    this.mood = mood;
+    if (this.lineup) this.lineup.setMood(mood);
+  }
+
+  render(dt) {
+    if (this.on && this.lineup) this.lineup.render(dt);
+  }
+
+  /** Test: Crew mit n Fahrern zeigen (ohne echte Crew), null = aus */
+  test(list) {
+    this.preview = list;
+    this.update();
+  }
+}
+
+export const crewHome = new CrewHome();

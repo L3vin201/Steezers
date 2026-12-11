@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light;
+  background: #fff;
+  color: #111;
+  font: 400 15px/1.5 Inter, system-ui, sans-serif;
+  --gate-display: 'Permanent Marker', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.gate {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.gate__in { width: min(100%, 640px); text-align: center; }
+
+.gate__logo {
+  display: block;
+  width: clamp(48px, 10vh, 76px);
+  height: auto;
+  margin-inline: auto;
+  filter: brightness(0);
+}
+
+.gate__title {
+  margin: clamp(16px, 4vh, 30px) 0 clamp(20px, 5vh, 38px);
+  font: 400 clamp(30px, 7vw, 62px)/1.08 var(--gate-display);
+  text-wrap: balance;
+}
+
+button, input { font: inherit; }
+
+.gate__play {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 11px 20px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gate__play:hover:not(:disabled) { background: #f1f1f1; }
+button:disabled { opacity: .6; cursor: wait; }
+
+button:focus-visible, input:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 3px;
+}
+
+.gate-account {
+  width: min(390px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(16px, 5vw, 24px);
+  color: #111;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.gate-account::backdrop { background: rgb(0 0 0 / 30%); }
+.gate-account__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gate-account h2 { margin: 0; font: 400 28px/1.15 var(--gate-display); }
+.gate-account form, .gate-account label { display: grid; gap: 6px; }
+.gate-account form { gap: 14px; margin-top: 16px; }
+.gate-account label[hidden] { display: none; }
+
+.gate-account input {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 10px;
+  color: #111;
+  background: #fff;
+  border: 1px solid #767676;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+#gate-account-close, #gate-account-mode {
+  min-height: 44px;
+  background: transparent;
+  color: #111;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#gate-account-close { min-width: 44px; padding: 4px; font-size: 24px; }
+#gate-account-mode { text-decoration: underline; text-underline-offset: .2em; }
+#gate-account-status { margin: 0; }
+#gate-account-status:empty { display: none; }
