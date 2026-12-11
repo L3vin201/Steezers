@@ -494,7 +494,7 @@ export class Game {
       crowd,
       lift: 1 - THREE.MathUtils.smoothstep(this._liftNear, 8, 45),
       pole: player.poling && ground ? player.poleT : -1,
-      space: 'open',
+      space: LINE.hall ? 'hall' : LINE.sides === 'forest' ? 'forest' : 'open',
     };
   }
 

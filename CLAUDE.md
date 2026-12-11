@@ -7,6 +7,8 @@ hier steht, was für alle Sitzungen gilt.
 
 - Godot/PC-Version, Realismus-Umbau (keine Punkte, Marker, Steezers Park) und Park-Skin sind verworfen.
   Stand = Commit `ca1fb1f` (Ski-Spiel vor dem Skate-Umbau + neue UI), alter Fahrer `rider_arctic.glb`.
+- **Timberline** (`js/maps/timberline.js`) und **Glasshouse** (`js/maps/glasshouse.js`, Skihalle `js/hall.js`) sind
+  zurück (Stand vor dem Löschen im Nov); dafür ist die Map-Technik (Decks, Banks, Kugel, Halle, Wald) wieder in park.js.
 - **Early Access:** auf steezers.app kommt jedes Konto mit bestätigter E-Mail rein (`js/gate.js`: `OWNER_ONLY = false`).
 - Supabase: Spielerdaten wurden früher mit `reset_player_data.sql` geleert (Gratis-Plan, kein Backup → nicht
   wiederherstellbar). Shop-Katalog und Exklusiv-Teile wurden am 11. Dez wieder eingetragen.
