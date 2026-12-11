@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy – Steezers</title>
+  <meta name="robots" content="noindex">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png?v=20261210-ski">
+  <link rel="stylesheet" href="css/page.css?v=20261205-pages">
+</head>
+<body>
+<header class="bar">
+  <a class="bar__brand" href="./">Steezers</a>
+  <nav class="bar__nav"><a href="howto.html">How to play</a><a href="privacy.html" aria-current="page">Privacy</a><a class="btn" href="./">Back to the game</a></nav>
+</header>
+<main>
+  <h1>Privacy</h1>
+  <p class="lead">What data Steezers uses, where it goes, and how to delete it. Short and plain.</p>
+
+  <div class="box">
+    <b>In short:</b> you can play without an account, and then nothing about you is stored on our side.
+    With an account we store your email, rider name, outfit, scores and the things you create, so they
+    follow you to every device. No ads, no tracking, no selling of data. You can delete your account and
+    all its data yourself at any time.
+  </div>
+
+  <h2>Playing without an account</h2>
+  <p>Your settings, key layout, outfit and best scores are kept only in your own browser (local storage). They never
+  leave your device. You can remove them by clearing the site data in your browser.</p>
+  <p>We do not use cookies or tracking, and no analytics service.</p>
+
+  <h2>With an account</h2>
+  <p>When you create an account, these things are stored:</p>
+  <table>
+    <thead><tr><th>What</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Email address and password (stored only as a secure hash)</td><td>To sign in. Your email is never shown to other players.</td></tr>
+      <tr><td>Rider name, rider number, outfit</td><td>Shown to other players (friends, party, leaderboards).</td></tr>
+      <tr><td>Best scores and riding stats</td><td>Leaderboards and your profile. Stats are visible to you and your friends.</td></tr>
+      <tr><td>Friends and friend requests</td><td>The friends list.</td></tr>
+      <tr><td>Parties and invites</td><td>Party mode. During a party your position on the slope is sent live to the other riders in it and is not saved.</td></tr>
+      <tr><td>Parks you build and publish</td><td>Community parks, visible to everyone.</td></tr>
+      <tr><td>Unlocked exclusive gear</td><td>So only you can wear it.</td></tr>
+      <tr><td>Your key layout</td><td>So your controls are the same on every device. Only you can see it.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Anonymous usage counts</h2>
+  <p>To see how many people play, the game adds 1 to a few counters per day: page visits, players
+  today (counted once per day per browser, using a small note in your browser's local storage), first
+  visits, runs started and finished, replays watched and visits from a phone. Only the totals per day
+  are stored. No IP address, no account and nothing else that points to you is saved with them.</p>
+
+  <h2>Where the data goes</h2>
+  <ul>
+    <li><b>Supabase</b> stores account data, crew invitations and chat history and provides sign-in. It also handles live crew connections in versions configured to use Supabase for those connections.</li>
+    <li><b>Cloudflare</b> relays live presence, rider names and poses in multiplayer and crew rooms. In private crews it also relays chat and crew game events.</li>
+    <li><b>The website host</b> delivers the game files. Like every web server it sees your IP address when your browser loads the page.</li>
+    <li><b>jsDelivr</b> (cdn.jsdelivr.net) delivers the 3D engine and the database library. Your browser connects to it and it sees your IP address.</li>
+    <li><b>Google Fonts</b> (fonts.googleapis.com, fonts.gstatic.com) delivers the fonts. Your browser connects to Google and Google sees your IP address.</li>
+  </ul>
+  <p>We do not pass your data to anyone else and do not use it for advertising.</p>
+
+  <h2>Delete your data</h2>
+  <p>Signed in, open <b>Account</b> and press <b>Delete account</b>. This deletes your account with your
+  profile, stats, friends, parties, parks, unlocked gear and key layout right away. It cannot be undone.</p>
+  <p>Without an account, clear the site data of Steezers in your browser.</p>
+
+  <h2>Your rights</h2>
+  <p>You can see and change your data in the game, and delete it at any time as described above.
+  Depending on where you live (for example Switzerland or the EU) you have further rights, such as getting
+  a copy of your data. For anything else, contact us through the channel where you found Steezers.</p>
+
+  <h2>Age</h2>
+  <p>If you are under 16, ask a parent before you create an account. You can always play without one.</p>
+
+  <h2>Changes</h2>
+  <p>If this notice changes, the new version is published on this page.</p>
+
+  <p class="foot">Last updated: November 2026</p>
+</main>
+</body>
+</html>
