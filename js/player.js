@@ -38,7 +38,7 @@ export const TUNING = {
   snowFriction: 0.036,  // Gleitreibung Ski auf Schnee (μ) – flotter (schnelleres Gameplay)
   drag: 0.0046,         // Luftwiderstand aufrecht (k in a = k·v²) – bestimmt das Endtempo (~13 % schneller, Maps sind dafür länger)
   tuckDrag: 0.0030,     // in der Hocke
-  speedCheck: 0,  // kein magisches Anbremsen mehr (Realismus-Umbau): Tempo kontrolliert man selbst
+  speedCheck: 0.7,      // leichtes Anbremsen vor Kickern/Rails (m/s² max.), viel schwächer als früher
   tuckOverspeed: 1.3,   // in der Hocke vor Kickern so viel schneller als ideal erlaubt
   // Kante / Kurven
   carveRadius: 12,      // Kurvenradius bei voll aufgekantetem Ski (m)
@@ -47,52 +47,52 @@ export const TUNING = {
   carveLoss: 0.035,     // kleiner Tempoverlust auf sauberer Kante pro Radiant
   skidFriction: 0.55,   // Bremswirkung beim Rutschen (μ quer)
   brakeDecel: 5.5,      // Bremsen mit quergestellten Ski (m/s²)
-  airBrakeMin: 1,  // Luftbremse aus (Realismus): kein Tempo wird in der Luft weggezaubert
+  airBrakeMin: 0.65,    // Luftbremse (Kicker): höchstens so viel Vorwärtstempo wegnehmen, sonst gar nicht
   airBrakeT: 0.35,      // … nur in den ersten so vielen Sekunden nach dem Absprung
   // Stöcke
-  poleThrust: 3.2,  // Stockschub realistisch (m/s²)
-  pushMaxSpeed: 5.5,  // Stockschübe bringen nur bis ~20 km/h etwas
+  poleThrust: 5.8,      // Schub während des Durchziehens (m/s²) – schneller anfahren
+  pushMaxSpeed: 8.5,    // darüber bringen Stockschübe nichts mehr
   poleRate: 1.4,        // Schübe pro Sekunde
   // Absprung
-  popBase: 1.0,  // Ollie ohne Aufladen (m/s nach oben), realistisch
-  popCharge: 0.9,  // zusätzlich bei voll geladen
-  groundPopExtra: 0.25,  // Pop auf der Piste: nur wenig mehr
+  popBase: 1.2,         // Ollie ohne Aufladen (m/s nach oben)
+  popCharge: 1.4,       // zusätzlich bei voll geladen (Wunsch des Besitzers: Pop war zu stark)
+  groundPopExtra: 0.6,  // nur Pop auf der Piste: zusätzliche Höhe bei voller Ladung
   chargeTime: 0.5,
   coyote: 0.14,         // Pop zählt noch so lange nach der Kante
   // Rotation (Drehimpuls)
-  spinMax: THREE.MathUtils.degToRad(380),  // Drehtempo aus dem Absprung (360 ≈ 1 s wie in echt)
+  spinMax: THREE.MathUtils.degToRad(410),  // festes Drehtempo bei gehaltener Taste
   spinAccel: 48,        // weich anlaufen statt Ruck (~0.15 s bis voll, Wunsch des Besitzers: Tricks fliessen ineinander)
   flipMax: 4.95,        // rad/s solange W/S gehalten wird
   flipAccel: 28,
   spinStop: 380,       // kurzes Auslaufen beim Loslassen oder Gegenlenken (rad/s²)
-  flipAssist: 0.9,  // nur kleine Landehilfe
-  flipAssistRange: THREE.MathUtils.degToRad(28),
+  flipAssist: 2.2,      // Landehilfe Flip (überall)
+  flipAssistRange: THREE.MathUtils.degToRad(65),
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   airDrag: 0.0020,      // weniger Bremsen in der Luft
-  realAir: true,        // Realismus (Dez 2026): Drehung nur aus dem Absprung, danach bleibt der Drehimpuls
-  rotWindow: 0.22,      // s nach dem Absprung, in denen A/D/W/S die Drehung noch aufbauen
-  openUp: 0.55,         // Taste los = Körper öffnen: Drehung so viel langsamer (Trägheitsmoment)
-  airGravity: 1,  // echte Schwerkraft
-  hangTime: 0,  // kein Schweben am höchsten Punkt
+  realAir: false,       // Realismus-Luft aus (Wunsch des Besitzers, Dez 2026: fühlte sich zu langsam an)
+  rotWindow: 0.22,      // nur mit realAir: s nach dem Absprung, in denen A/D/W/S die Drehung aufbauen
+  openUp: 0.55,         // nur mit realAir: Taste los = Drehung so viel langsamer
+  airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
+  hangTime: 0.30,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
   // Landung
-  landYaw: THREE.MathUtils.degToRad(32),  // bis hier steht man die Landung (Spin) noch
+  landYaw: THREE.MathUtils.degToRad(40),   // bis hier gilt die Landung als sauber (Spin)
   landSpinTolerance: THREE.MathUtils.degToRad(6), // fast gerade: kein weiterer halber Spin
   landSpinSpeed: 0.48,  // Ausdrehen auf dem Schnee, unabhängig vom Tempo in der Luft
   landSpinMax: THREE.MathUtils.degToRad(187.2),
-  landPitch: THREE.MathUtils.degToRad(28), // bis hier gilt die Landung als sauber (Flip)
+  landPitch: THREE.MathUtils.degToRad(35), // bis hier gilt die Landung als sauber (Flip)
   // Sturz nur, wenn man nicht auf den Ski landet (Kopf/Rücken/Nase voran).
   // Unter-/überdreht auf den Ski: man rutscht kurz und dreht sich gerade.
   crashPitch: THREE.MathUtils.degToRad(72),
   railFlipMax: THREE.MathUtils.degToRad(40), // mehr Flip-Neigung beim Aufkommen auf der Rail = Sturz
-  hardImpact: 12,  // senkrecht zum Hang ab hier Sturz (m/s, ~7 m Fall aufs Flache)
+  hardImpact: 20,       // senkrechte Aufprallgeschwindigkeit, ab der man stürzt (m/s) – darunter wackelig, aber gestanden
   offPiste: 12,         // so weit (m) kommt man neben die Piste, dann ist der Wald im Weg
   deepSnow: 4.5,        // max. Bremsen im Tiefschnee neben der Piste (m/s²)
   pisteAssist: 0.035,   // höchstens ~2°/s Randhilfe ohne Lenkung
   crashTime: 1.5,      // nach so vielen Sekunden steht man wieder auf (dort, wo man liegt)
   // Rails & Boxen
-  railFriction: 0.9,  // Bremsen auf der Rail (m/s², μ≈0.09)
-  boxFriction: 1.4,
+  railFriction: 0.2,    // Bremsen auf der Rail (m/s²) – Schwung bleibt
+  boxFriction: 0.45,
   railTurnRate: 10,     // Swap durch Antippen (rad/s) – ein 90°-Schritt ~0.2 s
   wallCrash: 7,         // Aufpralltempo (m/s) gegen ein Gebäude, ab dem man stürzt
   railHopUp: 3.0,       // Hüpfer auf der Rail (kurz angetippt, ~0.45 m), man bleibt auf der Rail

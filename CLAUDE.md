@@ -7,6 +7,8 @@ hier steht, was für alle Sitzungen gilt.
 
 - Der Godot-Neustart als PC-Spiel ist verworfen (steht in der Git-Geschichte, letzter Stand Commit `e3824d7`).
   Steezers ist wieder das **Browser-Spiel** (Stand `8c035e9`) mit der neuen UI.
+- Physik wieder flotter (11. Dez): `TUNING` wie vor dem Realismus-Umbau (Pop, Stockschub, Hang-Zeit, Landehilfe,
+  Auto-Ausdrehen), `realAir: false`; Steezers Park etwas steiler.
 - Fahrer ist wieder der **alte Fahrer** `rider_arctic.glb` (nicht `rider_park.glb`).
 - **Early Access:** Auf steezers.app kommt jedes Konto mit bestätigter E-Mail rein (`js/gate.js`:
   `OWNER_ONLY = false`). Ohne Konto: Seite «Steezers Early Access» mit Anmelden / Konto erstellen.
