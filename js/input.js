@@ -30,8 +30,7 @@ export const BINDINGS = [
   { group: 'Rails & Boxes', action: 'Swap 90° (tap twice = switch-up)', keys: ['A', 'D'], pad: ['LS ←→'] },
   { group: 'Rails & Boxes', action: 'Hop on the rail (tap), you stay on it', keys: ['Space'], pad: ['RT', '/', 'A'] },
   { group: 'Rails & Boxes', action: 'Pop off at the end: hold (A/D in the air = 270 out)', keys: ['Space'], pad: ['A'] },
-  { group: 'System', action: 'Set marker', keys: ['X'], pad: ['D-Pad ↓'] },
-  { group: 'System', action: 'Back to marker (tap) · new run (hold 2 s)', keys: ['R'], pad: ['Select'] },
+  { group: 'System', action: 'Restart the run (hold 2 s)', keys: ['R'], pad: ['Select'] },
   { group: 'System', action: 'Skip the lift ride', keys: ['E', '/', 'Space'], pad: ['D-Pad ↑', '/', 'A'] },
   { group: 'System', action: 'Change the camera on the lift', keys: ['C'], pad: ['Y'] },
   { group: 'System', action: 'Look around (hold, let go to snap back)', keys: ['Right mouse'], pad: ['RS'] },
@@ -57,8 +56,7 @@ export const KEY_ACTIONS = [
   { id: 'japan', group: 'Grabs', ctx: 'ride', label: 'Japan · Method', def: ['KeyF', null] },
   { id: 'tail', group: 'Grabs', ctx: 'ride', label: 'Blunt · Tail', def: ['KeyC', null] },
   { id: 'cross', group: 'Grabs', ctx: 'ride', label: 'Iron Cross · Stalefish', def: ['KeyV', null] },
-  { id: 'marker', group: 'System', ctx: 'ride', label: 'Set marker (restart point)', def: ['KeyX', null] },
-  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Back to marker (tap) · new run (hold 2 s)', def: ['KeyR', null] },
+  { id: 'respawn', group: 'System', ctx: 'ride', label: 'Restart run (hold 2 s)', def: ['KeyR', null] },
   { id: 'lift', group: 'System', ctx: 'base', label: 'Skip the lift ride', def: ['KeyE', 'Enter'] },
   { id: 'camera', group: 'System', ctx: 'base', label: 'Lift camera', def: ['KeyC', null] },
 ];
@@ -321,7 +319,7 @@ class Input {
     // Grabs: welche gehalten werden (Tastatur + Controller), in der Reihenfolge
     // des Drückens – der erste ist der Haupt-Grab, ein zweiter = Double Grab
     const grabHeld = new Set(GRAB_IDS.filter((g) => held(g)));
-    // R / Select / ↺: tippen = zum Marker (game.js), halten = ganzer Run neu
+    // Kein Respawn per Taste mehr: R / Select / ↺ nur halten = ganzer Run neu
     const respawn = false;
     let restartHold = held('respawn');
     let lift = hit('lift') || this.pressed.has('NumpadEnter');
@@ -329,7 +327,6 @@ class Input {
     let skip = lift || hit('jump');
     let pause = this.pressed.has('Escape');
     let cam = hit('camera');
-    let marker = hit('marker');
     let lookX = 0;
     let lookY = 0;
 
@@ -355,7 +352,6 @@ class Input {
       skip = skip || lift || this.padEdges[PAD.A];
       pause = pause || this.padEdges[PAD.START];
       cam = cam || this.padEdges[PAD.Y];
-      marker = marker || this.padEdges[PAD.DOWN];
       // rechter Stick: umschauen (losgelassen → Kamera zurück)
       lookX = dz(pad.axes[2] || 0);
       lookY = dz(pad.axes[3] || 0);
@@ -372,14 +368,13 @@ class Input {
       skip = skip || lift || e.has('skip');
       pause = pause || e.has('pause');
       cam = cam || e.has('cam');
-      marker = marker || e.has('marker');
     }
     // Reihenfolge merken: neu gedrückte hinten anhängen, losgelassene raus
     this._grabSeq = (this._grabSeq || []).filter((g) => grabHeld.has(g));
     for (const g of grabHeld) if (!this._grabSeq.includes(g)) this._grabSeq.push(g);
     const grab = this._grabSeq[0] || null;
     const grab2 = this._grabSeq[1] || null;
-    return { steer, pitch, jump: !!jump, slide: !!slide, grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, marker: !!marker, lookX, lookY };
+    return { steer, pitch, jump: !!jump, slide: !!slide, grab, grab2, respawn: !!respawn, restartHold: !!restartHold, pause: !!pause, lift: !!lift, skip: !!skip, cam: !!cam, lookX, lookY };
   }
 }
 

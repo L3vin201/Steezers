@@ -606,12 +606,3 @@ body:has(.lodge-wrap.in-game:not([hidden])) #hud-party[hidden] + .cchat--hud { t
 .perfhud[hidden] { display: none; }
 .perfhud b { font-size: 14px; }
 .perfhud s { opacity: 0.45; }
-
-/* Keine Punkte mehr (Wunsch des Besitzers, Dez 2026): Score, Bestwert, Punkte,
-   Wertung und Combo sind aus. Es bleiben Park, Zeit, Trick-Name und Tempo. */
-#hud .hx-left__score,
-#hud .hx-left__best,
-#hud .hx-delta,
-#hud .hx-trick__pts,
-#hud .hx-tag,
-#hud .hx-combo { display: none !important; }

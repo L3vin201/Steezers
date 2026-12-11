@@ -1087,14 +1087,8 @@ export class Menu {
     this._partyLabels();
     this.stack = ['results'];
     this._show('results');
-    // Keine Punkte mehr (Wunsch des Besitzers): gross steht die Fahrzeit, darunter echte Werte
-    q('res-score').textContent = `${Math.floor(r.time / 60)}:${(r.time % 60).toFixed(1).padStart(4, '0')}`;
-    q('res-badge').hidden = true;
-    q('rx-stick').hidden = true;
-    q('rx-speed').textContent = String(Math.round(r.topSpeed || 0));
-    q('rx-air').textContent = (r.airTime || 0).toFixed(1);
-    q('rx-jumps').textContent = String(r.jumps || 0);
-    q('rx-falls').textContent = String(r.falls || 0);
+    this._rsSticker(r);
+    this._rsCount(q('res-score'), r.score, q('res-badge'), r.newBest);
   }
 
   /**
@@ -1132,12 +1126,12 @@ export class Menu {
     if (!wall) return;
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const items = [
-      '<img src="assets/logo/mark-white.png?v=20261210-ski" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261211-back" alt="">',
       '<b>STEEZERS</b>',
       '<span>Style Open</span>',
       `<b>${esc(park)}</b>`,
       '<span>Season 26/27</span>',
-      '<img src="assets/logo/mark-white.png?v=20261210-ski" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261211-back" alt="">',
       '<b>STEEZERS</b>',
     ];
     let html = '';

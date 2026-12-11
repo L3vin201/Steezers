@@ -17,7 +17,6 @@ import { MOODS } from './lines.js';
 const LAYOUTS = {
   oldtown: { base: null, top: null },
   sunsethills: { base: null, top: 'hut' },         // Sunset Hills: Starthütte oben
-  steezerspark: { base: null, top: 'hut' },        // Steezers Park: Starthütte oben
 };
 
 function rng(seed) {

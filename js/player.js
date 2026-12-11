@@ -69,9 +69,6 @@ export const TUNING = {
   flipAssistRange: THREE.MathUtils.degToRad(65),
   flipOpenUp: 12,       // Loslassen: Strecken bremst den Flip (rad/s²)
   airDrag: 0.0020,      // weniger Bremsen in der Luft
-  realAir: false,       // Realismus-Luft aus (Wunsch des Besitzers, Dez 2026: fühlte sich zu langsam an)
-  rotWindow: 0.22,      // nur mit realAir: s nach dem Absprung, in denen A/D/W/S die Drehung aufbauen
-  openUp: 0.55,         // nur mit realAir: Taste los = Drehung so viel langsamer
   airGravity: 1.08,     // in der Luft etwas stärker: man fliegt weniger hoch (Wunsch des Besitzers)
   hangTime: 0.30,       // so viel weniger Schwerkraft genau am höchsten Punkt
   hangSpeed: 5,         // bis zu dieser Steig-/Fallgeschwindigkeit (m/s) wirkt die Hang-Zeit
@@ -957,19 +954,6 @@ const RIDER_MODELS = {
     legSpread: 0,     // fast senkrecht (Modell: Beine 0.08 rad gespreizt)
     hipWiden: 0.04,   // m je Seite: Hosenbeine berühren sich unten nicht
   },
-  // Park-Fahrer (Modell des Besitzers aus Meshy, Dez 2026: Helm, Brille, Kapuzenjacke,
-  // Baggy-Hose). Ohne Textur: Farbzonen pro Punkt im Modell (Attribut _SLOTID,
-  // tools/meshy/build_zones_park.py), alles einfarbig, Form kommt vom Licht.
-  'rider_park.glb': {
-    slotRef: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    shinK: 1,
-    noFit: true,
-    shadeMin: 1,
-    vertexSlots: true,
-    flatCloth: true,
-    noFace: true,     // Gesicht ist eine Sturmhaube: nie Haut/Mund malen
-    wind: true,       // Jacke und Hose flattern im Fahrtwind (windShader)
-  },
   // tools/meshy/build_mask_sentinel.py
   'rider_sentinel.glb': {
     slotRef: [1, 0.7902, 0.02, 0.02, 0.02, 0.02, 0.5972, 0.7454, 1, 1, 0.68, 0.02, 0.02],
@@ -987,32 +971,9 @@ export async function loadRiderModel(url = RIDER_URL) {
   let rigged = false;
   model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.some((b) => b.name === 'shoulder_L')) rigged = true; });
   let mixamo = false;
-  model.traverse((o) => { if (o.isBone && /^(mixamorig:?)?Hips$/.test(o.name)) mixamo = true; });
+  model.traverse((o) => { if (o.isBone && /^mixamorig:?Hips$/.test(o.name)) mixamo = true; });
   model.userData.kind = mixamo ? 'mixamo' : rigged ? 'rigged' : /lowpoly/.test(url) ? 'lowpoly' : 'blender';
-  // Farbzonen schon im Modell (Attribut _SLOTID, z. B. rider_park.glb): keine Maske nötig.
-  // Ohne Textur: weisse 1×1-Textur als map, damit der Umfärbe-Shader (USE_MAP) greift.
-  let baked = false;
-  model.traverse((o) => {
-    const g = o.isMesh && o.geometry;
-    if (!g || !g.attributes._slotid) return;
-    g.setAttribute('slotId', g.attributes._slotid);
-    g.deleteAttribute('_slotid');
-    baked = true;
-    if (!o.material.map) {
-      const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-      white.colorSpace = THREE.SRGBColorSpace;
-      white.needsUpdate = true;
-      o.material.map = white;
-      o.material.color.setRGB(1, 1, 1);
-      o.material.needsUpdate = true;
-    }
-  });
-  if (baked) {
-    const m = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-    m.needsUpdate = true;
-    model.userData.mask = m;
-  }
-  if (mixamo && !baked) {
+  if (mixamo) {
     // Farbzonen-Maske (gleiche UVs wie die Textur): sagt pro Texel, ob er
     // Jacke, Hose, Helm … ist – damit lässt sich das bemalte Modell umfärben
     try {
@@ -1031,7 +992,7 @@ export async function loadRiderModel(url = RIDER_URL) {
   // Anpassungen nur für Modelle, die sie brauchen (weite Hose, grosse Schuhe)
   if (mixamo && cfg.fixes) { cutLegWeb(model); slimShins(model); shrinkBoots(model); }
   // stark zerstückelte UV-Karte (Snowbound): Farbzone pro Punkt statt aus dem Bild
-  if (mixamo && !baked && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
+  if (mixamo && cfg.vertexSlots && model.userData.mask) bakeVertexSlots(model, model.userData.mask.image);
   riderModel = model;
 }
 
@@ -2054,7 +2015,7 @@ function recolorMaterial(mat, mask) {
             // Schattierung der Bemalung behalten (bei dunklen Zonen gedämpft, sonst rauscht es)
             // shadeMin je Modell: fast flach bemalte Modelle (Snowbound) – einzelne
             // dunkle Pixel an den Rändern der UV-Flecken werden sonst zu Sprenkeln
-            float s = mix(1.0, clamp(l / ref, ${((riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shadeMin) || 0.5).toFixed(3)}, 1.6), ref < 0.05 ? 0.35 : 1.0);
+            float s = mix(1.0, clamp(l / ref, ${(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.shadeMin) || 0.5}, 1.6), ref < 0.05 ? 0.35 : 1.0);
             if (cuffFix) s = 1.0;
             // flatCloth je Modell: Kleidung, Helm, Band, Schuhe einfarbig und glatt (keine
             // Körnung der Bemalung) – die Form kommt nur noch vom Licht (clean)
@@ -2373,7 +2334,7 @@ function attachMixamo(rig) {
       o.material.envMapIntensity = 0.6;
       // Falten aus der Normal-Map nur andeuten: Stoff wirkt glatter, weniger zerknittert
       if (o.material.normalMap) o.material.normalScale.set(0.35, 0.35);
-      if (mask) { rig.slotColors = recolorMaterial(o.material, mask); rig.noFace = !!(riderModel && riderModel.userData.cfg && riderModel.userData.cfg.noFace); }
+      if (mask) rig.slotColors = recolorMaterial(o.material, mask);
     }
   });
   rig.root.add(model);
@@ -2822,9 +2783,7 @@ export function applyOutfit(rig, o) {
     C[8].setHex(o.skin.color);
     if (o.boots) C[10].setHex(o.boots.color);
     if (o.gaiter && C[11]) C[11].setHex(o.gaiter.color);
-    // Park-Fahrer: Gesicht ist eine Sturmhaube – nie Haut zeigen; ohne Halstuch schwarz
-    if (rig.noFace && C[11] && (!o.gaiter || o.gaiter.none)) C[11].setHex(0x141414);
-    if (C.face) C.face.value = (!rig.noFace && o.gaiter && o.gaiter.none) ? 1 : 0;
+    if (C.face) C.face.value = o.gaiter && o.gaiter.none ? 1 : 0;
     if (C.pattern) C.pattern.set(o.jacketPrint ? o.jacketPrint.kind : 0, o.pantsPrint ? o.pantsPrint.kind : 0, o.headwear.design || 0);
     // Baggy-Schalter gibt es nicht mehr (Wunsch des Besitzers): Schnitt kommt nur vom Teil selbst
     if (C.fit) C.fit.value.set(0, 0);
@@ -3435,72 +3394,6 @@ export class Player {
     this.events.push({ type: 'respawn', manual });
   }
 
-  /**
-   * Drehung in der Luft wie in echt (Realismus-Umbau Dez 2026): Spin und Flip
-   * entstehen nur im Absprung (A/D bzw. W/S schon vor oder kurz nach der Kante,
-   * `rotWindow`). Danach bleibt der Drehimpuls: Taste in Drehrichtung gehalten =
-   * kompakt (volles Tempo), losgelassen = Körper offen (`openUp`, langsamer).
-   * Kein automatisches Ausdrehen auf 180°-Stellungen – Landen ist Timing.
-   */
-  _realAirRotation(dt, steerIn, pitchIn) {
-    const T = TUNING;
-    const win = this.airTime < T.rotWindow;
-    const cork = steerIn !== 0 && pitchIn !== 0;
-    this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
-    if (win) {
-      this._spinL = null;
-      this._flipL = null;
-      if (steerIn) this.spinVel = approach(this.spinVel, -steerIn * T.spinMax, T.spinAccel * dt);
-      if (pitchIn) this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
-    } else {
-      if (this._spinL == null) this._spinL = this.spinVel;
-      if (this._flipL == null) this._flipL = this.flipVel;
-      const sCompact = steerIn !== 0 && Math.sign(-steerIn) === Math.sign(this._spinL);
-      const fCompact = pitchIn !== 0 && Math.sign(pitchIn) === Math.sign(this._flipL);
-      // Öffnen/Schliessen des Körpers ändert das Tempo nicht sofort (~0.15 s)
-      this.spinVel = damp(this.spinVel, this._spinL * (sCompact ? 1 : T.openUp), 7, dt);
-      this.flipVel = damp(this.flipVel, this._flipL * (fCompact ? 1 : T.openUp), 7, dt);
-    }
-    this.spin += this.spinVel * dt;
-    this.flip += this.flipVel * dt;
-    this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
-    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
-    if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
-  }
-
-  /**
-   * Marker (Wunsch des Besitzers): eigener Restart-Punkt. Nur stehend am Boden
-   * setzbar. Restart (R tippen) / nach dem Sturz zurück → dort stehend, Blick
-   * wie beim Setzen. Ohne Marker = Start der Line.
-   */
-  setMarker() {
-    if (this.state !== 'ground') return null;
-    this.marker = { x: this.pos.x, z: this.pos.z, heading: this.heading, sw: this.switch };
-    this.events.push({ type: 'marker' });
-    return this.marker;
-  }
-
-  clearMarker() {
-    this.marker = null;
-  }
-
-  toMarker() {
-    const m = this.marker;
-    if (!m) return false;
-    const furthest = this.maxD;
-    const d = -m.z;
-    this.reset(d, 0, m.x - this.park.centerX(d));
-    this.pos.x = m.x;
-    this.pos.z = m.z;
-    this.pos.y = this.groundAt(m.x, m.z, 50, this.normal);
-    this.heading = m.heading;
-    this.switch = !!m.sw;
-    this.vel.set(0, 0, 0);
-    this.maxD = furthest;
-    this.events.push({ type: 'respawn', manual: true });
-    return true;
-  }
-
   // ------------------------------------------------------------------------
   // Boden abfragen: Gelände + Features
   // ------------------------------------------------------------------------
@@ -3880,7 +3773,7 @@ export class Player {
       }
       // Big-Air-Schanze: Höchsttempo (sonst reicht die Landung nicht)
       const g = ramp || f;
-      if (!T.realAir && g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
+      if (g && g.maxSpeed && vf > g.maxSpeed) vf -= Math.min(vf - g.maxSpeed, 6 * dt);
     }
 
     // --- Rückwärts rutschen = jetzt Switch fahren
@@ -4183,7 +4076,7 @@ export class Player {
     // (Höhe und Flugzeit bleiben). Wäre dafür zu viel nötig (viel zu schnell),
     // bremst sie gar nicht. Beim Landen kommt das Tempo zurück; Anzeige und
     // Kamera sehen davon nichts (shownSpeed).
-    if (!T.realAir && this._kickF && !this._airBrakeOff && this.airTime <= T.airBrakeT) {
+    if (this._kickF && !this._airBrakeOff && this.airTime <= T.airBrakeT) {
       const end = kickerLandEnd(this._kickF) - 3;
       const dL = this._predictLandD();
       if (dL > end) {
@@ -4211,99 +4104,96 @@ export class Player {
     const steerIn = this._steerLock ? 0 : digital(c.steer, 0.35);
     const pitchIn = this._pitchLock ? 0 : digital(c.pitch, 0.5);
 
-    if (T.realAir) this._realAirRotation(dt, steerIn, pitchIn);
-    else {
-      // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
-      const cork = steerIn !== 0 && pitchIn !== 0;
-      this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
-      // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
-      const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
-      let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
-      // Spin-Boost: Zeit seit Beginn der Drehung in diese Richtung
-      if (spinTarget !== 0) {
-        if (this._boostDir !== steerIn) { this._boostDir = steerIn; this._boostT = 0; this._boostFired = false; }
-        else this._boostT += dt;
-        spinTarget *= spinBoostK(this._boostT);
-        // Kamera-Stoss genau beim Hochschnellen
-        // Kamera-Stoss nur bei echten Sprüngen (Kicker oder hoch über dem Boden),
-        // nicht bei Spins aus einem kleinen Hüpfer am Boden (Wunsch des Besitzers)
-        if (!this._boostFired && this._boostT >= SPIN_SLOW_T) {
-          this._boostFired = true;
-          const high = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z) > 1.5;
-          if (this.kickerJump || high) this.fxKick = Math.max(this.fxKick || 0, 1);
-        }
-      } else if (!steerIn) this._boostDir = 0;
-      let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
-      // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
-      // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
-      // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
-      // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
-      // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
-      if (steerIn) this._spinGoal = null;
-      else if (!spinAgainst && this.airTime > 0.06) {
-        // Fliessend (Wunsch des Besitzers, wie aus einem Guss): kein harter Stopp mehr –
-        // der Spin läuft mit Schwung aus (SPIN_RELEASE_DECEL) und gleitet in einem Zug
-        // in die Stellung, bei der er natürlich anhalten würde (Vielfache von 180°)
-        if (this._spinGoal == null) {
-          const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * SPIN_RELEASE_DECEL);
-          this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
-          // mit Schwung nie rückwärts drehen (sah wie Schaukeln aus): nächste Stellung in Drehrichtung
-          if (Math.abs(this.spinVel) > 3 && Math.sign(this._spinGoal - this.spin) !== Math.sign(this.spinVel)) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
-          // nicht näher als mit sanftem Bremsen erreichbar (sonst schiesst er drüber und dreht zurück)
-          if (Math.abs(this.spinVel) > 1) {
-            const minOff = (this.spinVel * this.spinVel) / (2 * SPIN_RELEASE_DECEL * 1.5);
-            while (Math.sign(this._spinGoal - this.spin) === Math.sign(this.spinVel) && Math.abs(this._spinGoal - this.spin) < minOff) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
-          }
-        }
-        const off = this._spinGoal - this.spin;
-        if (Math.abs(off) < 0.003) spinTarget = 0;
-        else {
-          // Bremskurve: v = √(2·a·Rest) – gleichmässig langsamer, genau in der Stellung bei 0
-          const brake = Math.min(Math.sqrt(2 * SPIN_RELEASE_DECEL * Math.abs(off)), Math.abs(off) * 9);
-          // rechtzeitig vor dem Aufsetzen fertig
-          const need = Math.abs(off) / Math.max(0.12, this._timeToLand() - 0.12);
-          const cap = Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX);
-          spinTarget = Math.sign(off) * Math.min(cap, Math.max(brake, need));
-        }
-        spinRate = SPIN_RELEASE_DECEL * 1.8;
+    // Beim Cork bleibt der Spin gleich schnell, der Flip läuft etwas langsamer.
+    const cork = steerIn !== 0 && pitchIn !== 0;
+    this._corkT = cork ? (this._corkT || 0) + dt : Math.max(0, (this._corkT || 0) - dt);
+    // Gegenlenken bremst den laufenden Spin, bis die Taste losgelassen wird.
+    const spinAgainst = steerIn !== 0 && this._spinDir && -steerIn !== this._spinDir;
+    let spinTarget = !steerIn || spinAgainst ? 0 : -steerIn * T.spinMax;
+    // Spin-Boost: Zeit seit Beginn der Drehung in diese Richtung
+    if (spinTarget !== 0) {
+      if (this._boostDir !== steerIn) { this._boostDir = steerIn; this._boostT = 0; this._boostFired = false; }
+      else this._boostT += dt;
+      spinTarget *= spinBoostK(this._boostT);
+      // Kamera-Stoss genau beim Hochschnellen
+      // Kamera-Stoss nur bei echten Sprüngen (Kicker oder hoch über dem Boden),
+      // nicht bei Spins aus einem kleinen Hüpfer am Boden (Wunsch des Besitzers)
+      if (!this._boostFired && this._boostT >= SPIN_SLOW_T) {
+        this._boostFired = true;
+        const high = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z) > 1.5;
+        if (this.kickerJump || high) this.fxKick = Math.max(this.fxKick || 0, 1);
       }
-      const previousSpinVel = this.spinVel;
-      const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
-      this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
-      // Teil des Frames im Anlauf/Auslauf integrieren, damit kurze Tipper bei
-      // 30 Hz gleich weit drehen wie bei 120 Hz.
-      this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
-      this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
-      if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
-      // Drehung steht still → Richtung wieder frei
-      if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
-
-      // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
-      // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
-      const flipAgainst = pitchIn !== 0 && this._flipDir && Math.sign(pitchIn) !== this._flipDir;
-      const flipTooLate = false; // Flip darf jederzeit anfangen; nur Umkehren mitten im Flip ist gesperrt
-      if (flipAgainst) {
-        this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
-      } else if (pitchIn !== 0 && !flipTooLate) {
-        this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
-        this._flipGoal = null;
-      } else if (this.airTime > 0.06) {
-        // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
-        // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
-        // wie beim Spin: nie schneller werden, weich in die aufrechte Stellung
-        const a = ALIGN_ACCEL;
-        const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
-        const goal = Math.round(ahead / TAU) * TAU;
-        const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
-        const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.15));
-        this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
-      } else {
-        this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
+    } else if (!steerIn) this._boostDir = 0;
+    let spinRate = spinTarget === 0 ? T.spinStop : T.spinAccel;
+    // Tasten los (Wunsch des Besitzers): nicht schräg in der Luft stehen bleiben,
+    // sondern weich in die nächste saubere Landestellung drehen (vorwärts oder
+    // switch, Vielfache von 180°) – in Drehrichtung, knapp überdreht zurück
+    // Zuerst läuft der Spin wie gewohnt aus (kein Weiterdrehen mit vollem Tempo),
+    // dann dreht er langsam auf die NÄCHSTE Stellung dort, wo er stehen bleibt
+    if (steerIn) this._spinGoal = null;
+    else if (!spinAgainst && this.airTime > 0.06) {
+      // Fliessend (Wunsch des Besitzers, wie aus einem Guss): kein harter Stopp mehr –
+      // der Spin läuft mit Schwung aus (SPIN_RELEASE_DECEL) und gleitet in einem Zug
+      // in die Stellung, bei der er natürlich anhalten würde (Vielfache von 180°)
+      if (this._spinGoal == null) {
+        const stop = this.spin + this.spinVel * Math.abs(this.spinVel) / (2 * SPIN_RELEASE_DECEL);
+        this._spinGoal = Math.round(stop / Math.PI) * Math.PI;
+        // mit Schwung nie rückwärts drehen (sah wie Schaukeln aus): nächste Stellung in Drehrichtung
+        if (Math.abs(this.spinVel) > 3 && Math.sign(this._spinGoal - this.spin) !== Math.sign(this.spinVel)) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+        // nicht näher als mit sanftem Bremsen erreichbar (sonst schiesst er drüber und dreht zurück)
+        if (Math.abs(this.spinVel) > 1) {
+          const minOff = (this.spinVel * this.spinVel) / (2 * SPIN_RELEASE_DECEL * 1.5);
+          while (Math.sign(this._spinGoal - this.spin) === Math.sign(this.spinVel) && Math.abs(this._spinGoal - this.spin) < minOff) this._spinGoal += Math.sign(this.spinVel) * Math.PI;
+        }
       }
-      this.flip += this.flipVel * dt;
-      if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
-      if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
+      const off = this._spinGoal - this.spin;
+      if (Math.abs(off) < 0.003) spinTarget = 0;
+      else {
+        // Bremskurve: v = √(2·a·Rest) – gleichmässig langsamer, genau in der Stellung bei 0
+        const brake = Math.min(Math.sqrt(2 * SPIN_RELEASE_DECEL * Math.abs(off)), Math.abs(off) * 9);
+        // rechtzeitig vor dem Aufsetzen fertig
+        const need = Math.abs(off) / Math.max(0.12, this._timeToLand() - 0.12);
+        const cap = Math.max(Math.abs(this.spinVel), SPIN_ALIGN_MAX);
+        spinTarget = Math.sign(off) * Math.min(cap, Math.max(brake, need));
+      }
+      spinRate = SPIN_RELEASE_DECEL * 1.8;
     }
+    const previousSpinVel = this.spinVel;
+    const rampTime = Math.min(dt, Math.abs(spinTarget - previousSpinVel) / spinRate);
+    this.spinVel = approach(previousSpinVel, spinTarget, spinRate * dt);
+    // Teil des Frames im Anlauf/Auslauf integrieren, damit kurze Tipper bei
+    // 30 Hz gleich weit drehen wie bei 120 Hz.
+    this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
+    this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
+    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
+    // Drehung steht still → Richtung wieder frei
+    if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
+
+    // Flip: Richtung nach dem Anlaufen fest (kein Frontflip → Backflip), und
+    // neu anfangen nur kurz nach dem Absprung (wie in echt: Flip kommt vom Absprung)
+    const flipAgainst = pitchIn !== 0 && this._flipDir && Math.sign(pitchIn) !== this._flipDir;
+    const flipTooLate = false; // Flip darf jederzeit anfangen; nur Umkehren mitten im Flip ist gesperrt
+    if (flipAgainst) {
+      this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * 1.3 * dt);
+    } else if (pitchIn !== 0 && !flipTooLate) {
+      this.flipVel = approach(this.flipVel, pitchIn * T.flipMax * (cork ? 0.9 : 1), T.flipAccel * dt);
+      this._flipGoal = null;
+    } else if (this.airTime > 0.06) {
+      // losgelassen: sofort aufrichten (auch kopfüber) – auf die nächste
+      // aufrechte Stellung in Flip-Richtung, rechtzeitig vor dem Aufsetzen
+      // wie beim Spin: nie schneller werden, weich in die aufrechte Stellung
+      const a = ALIGN_ACCEL;
+      const ahead = this.flip + Math.sign(this.flipVel) * (this.flipVel * this.flipVel) / (2 * a);
+      const goal = Math.round(ahead / TAU) * TAU;
+      const need = Math.abs(goal - this.flip) / Math.max(0.12, this._timeToLand() - 0.12);
+      const cap = Math.max(Math.abs(this.flipVel), 3, Math.min(need, T.flipMax * 1.15));
+      this.flipVel = approach(this.flipVel, this._alignVel(goal - this.flip, cap), a * dt);
+    } else {
+      this.flipVel = approach(this.flipVel, 0, T.flipOpenUp * dt);
+    }
+    this.flip += this.flipVel * dt;
+    if (!this._flipDir && Math.abs(this.flipVel) > 1.2) this._flipDir = Math.sign(this.flipVel);
+    if (this._flipDir && Math.abs(this.flipVel) < 0.4 && !flipAgainst) this._flipDir = 0;
 
     // Landehilfe kurz vor dem Aufsetzen nur um die Querachse (Flip).
     if (pitchIn === 0 && this.vel.y < 0) {
