@@ -18,7 +18,7 @@ const smooth = (a, b, x) => {
 };
 
 // Gefälle (Abfall pro Meter): flacher Start, sanfter Park-Hang, flacher Auslauf
-const slopeAt = (d) => 0.035 + 0.07 * smooth(10, 40, d) - 0.07 * smooth(500, 540, d);
+const slopeAt = (d) => 0.045 + 0.1 * smooth(10, 40, d) - 0.1 * smooth(500, 540, d);   // etwas steiler: mehr Tempo (Wunsch des Besitzers)
 
 // Kleine Rails: tief (Einsteiger), grössere etwas höher
 const LOW = { height: 0.55 };
