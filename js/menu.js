@@ -1126,12 +1126,12 @@ export class Menu {
     if (!wall) return;
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const items = [
-      '<img src="assets/logo/mark-white.png?v=20261211-back" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261211-maps" alt="">',
       '<b>STEEZERS</b>',
       '<span>Style Open</span>',
       `<b>${esc(park)}</b>`,
       '<span>Season 26/27</span>',
-      '<img src="assets/logo/mark-white.png?v=20261211-back" alt="">',
+      '<img src="assets/logo/mark-white.png?v=20261211-maps" alt="">',
       '<b>STEEZERS</b>',
     ];
     let html = '';

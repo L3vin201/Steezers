@@ -42,3 +42,18 @@ export const handrail = (id, num, start, length, x, extra = {}) => rail(id, num,
 // Powder: Pillow (runder Schneehügel). Klippen/Abschwünge: freeride.drops (js/freeride.js)
 export const pillow = (id, d, x, r = 4, height = 1.6) => ({ id, type: 'pillow', num: '', name: 'Pillow', start: d, length: 1, d, x, r, height });
 export const WIDE = { width: 1.4 };
+
+// --- Bausteine für Timberline und Glasshouse (zurück, Wunsch des Besitzers Dez 2026)
+// Baumstamm: liegt flach im Schnee (Rail aus Holz, ohne Böcke und Rampe)
+export const log = (id, num, name, start, length, x = 0, extra = {}) => rail(id, num, name, start, length, x, { log: true, height: 0.42, radius: 0.17, ...extra });
+// Bank: Steilkurve, Wand auf der Seite side (-1 links, 1 rechts), Höhe am Rand
+export const bank = (id, start, length, side = 'auto', height = 3) => ({ id, type: 'bank', num: '', name: 'Bank', start, length, side, height, x: 0 });
+// Deck: erhöhte Schneeplattform (Rampe hoch, flach, Kante hinten)
+export const deck = (id, start, length, x = 0, extra = {}) => ({ id, type: 'deck', num: '', name: 'Deck', start, length, height: 1.3, width: 5, x, ...extra });
+// Rail auf einem Deck: startet auf der Plattform und führt über die Kante nach unten
+export const deckRail = (id, num, name, start, length, x, deckH = 1.3, extra = {}) => rail(id, num, name, start, length, x, {
+  onDeck: true, profile: [[0, deckH + 0.5], [0.42, deckH + 0.5], [1, 0.7]], ...extra,
+});
+export const DOWN_FLAT_DOWN = [[0, 1.2], [0.3, 0.8], [0.65, 0.8], [1, 0.3]];  // runter, flach, runter
+export const MEGA_FAT = { radius: 0.17, height: 0.95, friction: 0.9 };   // richtig dicke Rohre (Mega-Rails)
+export const NARROW = { width: 0.4 };
