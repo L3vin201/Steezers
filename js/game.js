@@ -102,51 +102,10 @@ export class Game {
   }
 
   restart() {
-    // Restart = zurück zum Marker (falls gesetzt), sonst neuer Run am Start
-    if (!this.toMarker()) this._newRun();
+    this._newRun();
     this.fade = 0;
     this._fadeDir = 0;
     this.paused = false;
-  }
-
-  /** Marker setzen (X): eigener Restart-Punkt, sichtbar als Fähnchen im Schnee */
-  setMarker() {
-    if (this.phase !== 'run') return;
-    const m = this.player.setMarker();
-    if (!m) { this.hud.notify && this.hud.notify('Marker', 'Stand on the snow to set it', ''); return; }
-    const flag = this._markerFlag();
-    const y = this.player.groundAt(m.x, m.z, 50, this._tmpA);
-    flag.position.set(m.x, y, m.z);
-    flag.rotation.y = m.heading;
-    flag.visible = true;
-    audio.play && audio.play('tick');
-    this.hud.notify && this.hud.notify('Marker set', 'R = back here', '');
-  }
-
-  /** Zum Marker zurück (mit kurzer Blende). false = kein Marker gesetzt */
-  toMarker() {
-    if (!this.player.marker || this.phase !== 'run') return false;
-    this.paused = false;
-    this._fadeThen(() => {
-      this.player.toMarker();
-      this.player.events.length = 0;
-      this.chase.snap();
-    });
-    return true;
-  }
-
-  _markerFlag() {
-    if (this._flag) return this._flag;
-    const g = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.6 }));
-    pole.position.y = 0.55;
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.2), new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.8, side: THREE.DoubleSide }));
-    cloth.position.set(0.17, 0.98, 0);
-    g.add(pole, cloth);
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.scene.add(g);
-    this._flag = g;
-    return g;
   }
 
   /** Werte für die Run-Karte im Pausenmenü */
@@ -270,20 +229,13 @@ export class Game {
         this._rStart = 0;
         this._rLock = true;               // erst nach Loslassen wieder
         this.hud.setRestart(0);
-        this.player.clearMarker();        // ganz neu: Marker weg
-        if (this._flag) this._flag.visible = false;
         this._fadeThen(() => this._newRun());
       }
     } else {
-      // kurz getippt (losgelassen vor 0.4 s): zurück zum Marker, ohne Marker an den Start
-      if (!controls.restartHold && this._rStart && this._rHold < 0.4 && this.phase === 'run') {
-        if (!this.toMarker()) this._fadeThen(() => this._newRun());
-      }
       if (!controls.restartHold) this._rLock = false;
       this._rHold = 0;
       this._rStart = 0;
     }
-    if (controls.marker) this.setMarker();
     this.hud.setRestart(this._rHold > 0.25 ? (this._rHold - 0.25) / (RESTART_HOLD - 0.25) : 0);
 
     // Im Sessellift: keine Fahrphysik, eigene Kamera
