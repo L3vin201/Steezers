@@ -160,7 +160,8 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   park, Friends) · **Options** (Settings, Controls) · **This run** (Punkte, Zahlen, Best trick) + Wochen-Challenge,
   unten Ton/Vollbild/Back to Home. Change park und Friends öffnen rechts daneben eine dunkle Fläche (Karte /
   Freundesliste), sonst bleibt das Spielbild sichtbar.
-  Filmkorn ist dort aus.
+  Filmkorn ist dort aus. **Handy quer** (`max-height: 520px`, Ende von pause.css): kompakt wie früher, alles ohne
+  Scrollen – Kopf in einer Zeile, Resume, Kacheln in zwei Spalten, Punkte als eine Zeile, unten Ton/Vollbild/Home.
   **Ergebnis** (Entwurf B des Besitzers, Dez 2026, `.rx` in ui.css, `openResults`/`_rsSticker` in menu.js): Fahrer
   vor dem Park, oben «Park · Run complete», Score riesig unten (Marker), darunter eine Zeile (Best trick, Max combo,
   Tricks, XP), schräger weisser Sticker = Wochenrang (Gast: «Personal best»), Knöpfe Ride again (weiss, mit dem Lift hoch) · Replay ·
@@ -336,7 +337,7 @@ darauf, nicht viel mehr. Erhöhungen: `deck(…, { sharp: true, noFence: true })
   Ski fast senkrecht neben dem Körper), **Iron Cross** (X in der Mitte an der Bindung: linker Fuss höher, sein Ski geht über den rechten Schuh; `yaw` −55). Die Slot-Namen
   bleiben (gespeicherte Tasten, Replays), nur Pose und Name sind neu. Snowboard-Grabs unverändert.
   Test-Fahrer-Szene `grabpose` (GRAB=…).
-- **Punktesystem (neu, Wunsch des Besitzers, `js/tricks.js`):** kein Streak/Combo-Topf mehr – jeder Trick
+- **Punktesystem: wieder das alte mit Combo** (Entscheid des Besitzers, 11. Dez 2026: Tricks laufen in einen Combo-Topf mit Multiplikator, Anzeige «Combo» / «Max combo»). Der folgende Eintrag beschreibt das verworfene System ohne Combo: **Punktesystem (verworfen, `js/tricks.js`):** kein Streak/Combo-Topf mehr – jeder Trick
   zählt sofort. Punkte ~10× höher (Top-Run Aurora ~200–400k). Zählt: Drehung/Flip/Off-Axis, Grab (Art: Truck
   Driver/Blunt/Cross mehr wert, Haltedauer, Wechsel, Double, im Spin), Amplitude (Höhe + Weite als Faktor bis
   +60 %, «Big air»), Airtime, Late Spin, Switch, «Both ways», «Sweet spot» (steil gelandet), Abwechslung (Repeat

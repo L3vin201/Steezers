@@ -199,9 +199,6 @@
 #hud .hx-tag:empty { display: none; }
 #hud .hx-tag.is-perfect { background: var(--hx-acc); color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink), 0 0 0 3px var(--hx-acc); }
 #hud .hx-tag.is-sketchy { background: rgba(11, 13, 18, 0.78); color: #fff; }
-/* Landung (Wunsch des Besitzers): grün = Bonus dazugerechnet, rot = Abzug */
-#hud .hx-tag.is-plus { background: #1fbf6a; color: #04140b; }
-#hud .hx-tag.is-minus { background: #e5484d; color: #fff; }
 
 /* Combo-Topf: eigene Zeile, sichtbar solange die Combo läuft */
 #hud .hx-combo {
