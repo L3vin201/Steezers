@@ -8,6 +8,8 @@
 // ==========================================================================
 
 import { sunsethills, aurora } from './maps/sunsethills.js';
+import { timberline } from './maps/timberline.js';
+import { glasshouse } from './maps/glasshouse.js';
 
 const STORAGE_KEY = 'steezers.line.v1';
 
@@ -156,7 +158,7 @@ export * from './maps/parts.js';
 // Besitzers) – Features, Gelände, Umgebung und Stimmung, so wie die Map sein
 // muss. Kein gemeinsames Schema (keine erzwungenen Lines/Breiten/Bäume).
 // Community- und eigene Parks (Park Builder) sind davon nicht betroffen.
-export const LINES = [sunsethills];
+export const LINES = [sunsethills, timberline, glasshouse];
 
 // Schnelleres Gameplay (Wunsch des Besitzers): das Tempo ist ~13 % höher,
 // darum sind alle offiziellen Maps deutlich länger gezogen – Abstände,
@@ -165,10 +167,14 @@ export const LINES = [sunsethills];
 const MAP_STRETCH = 1.35;   // deutlich länger (Wunsch des Besitzers: 1.15 war kaum zu merken)
 function stretchLine(L, k) {
   const s = (v) => Math.round(v * k * 10) / 10;
+  L.treeScale = k;   // gleich dichter Wald auf der längeren Strecke
   L.finish = Math.round(L.finish * k);   // ganze Meter (wird auf der Karte angezeigt)
   L.end = s(L.end);
+  for (const key of ['steeps', 'wide']) if (L[key]) L[key] = L[key].map(([a, b, ...r]) => [s(a), s(b), ...r]);
   if (L.inrun) L.inrun = [s(L.inrun[0]), s(L.inrun[1]), ...L.inrun.slice(2)];
   if (L.curve) L.curve = L.curve.map(([amp, wl, ph]) => [amp, s(wl), ph]);
+  if (L.islands) L.islands = L.islands.map((i) => ({ ...i, d: s(i.d) }));
+  if (L.hall) L.hall = { ...L.hall, from: s(L.hall.from), to: s(L.hall.to), bridges: (L.hall.bridges || []).map(s) };
   for (const f of L.features) {
     if (f.type === 'kicker') { f.lip = s(f.lip); continue; }
     if (f.d != null) f.d = s(f.d);
@@ -197,8 +203,16 @@ export function registerLine(def) {
   CUSTOM.set(def.id, def);
   return def;
 }
+export function customLines() {
+  return [...CUSTOM.values()];
+}
+
 export function lineById(id) {
   return CUSTOM.get(id) || LINES.find((l) => l.id === id) || LINES[0];
+}
+
+export function moodOf(line) {
+  return MOODS[line.mood];
 }
 
 /** Gespeicherte Auswahl */

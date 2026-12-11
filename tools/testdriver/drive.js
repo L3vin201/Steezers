@@ -25,6 +25,13 @@ const C = (o = {}) => ({ steer: 0, pitch: 0, jump: false, grab: null, respawn: f
 // Eine Szene: Start (d, Tempo, Spur), dann Abschnitte mit Dauer und Eingabe.
 // shots: Zeitpunkte (s ab Start) und Kamera für Bilder.
 const SCENES = {
+  // beliebige Map geradeaus: LINE=timberline PD=20 PS=5 PL=0 DUR=40
+  anyline: {
+    line: process.env.LINE || 'sunsethills',
+    start: { d: +(process.env.PD || 20), speed: +(process.env.PS || 5), lane: +(process.env.PL || 0) },
+    seq: [[+(process.env.DUR || 40), C()]],
+    shots: (process.env.SHOTS || '').split(',').filter(Boolean).map((t) => [+t, process.env.CAM || 'chase']),
+  },
   // S-Kurven auf dem flacheren Mittelteil
   carve: {
     start: { d: 290, speed: 12, lane: 10 },
