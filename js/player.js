@@ -3979,10 +3979,6 @@ export class Player {
     this.popped = popped;
     this.sinceGround = 0;
     this.airTime = 0;
-    // Punkte (tricks.js): Höhe über Boden, Weite und Beginn der Drehung messen
-    this._airMaxH = 0;
-    this._takeoffX = this.pos.x; this._takeoffZ = this.pos.z;
-    this._spinStartT = null;
     this.spin = 0;
     this._spinGoal = null;
     this.flip = 0;
@@ -4081,10 +4077,6 @@ export class Player {
     const T = TUNING;
     this.sinceGround += dt;
     this.airTime += dt;
-    {
-      const agl = this.pos.y - this.park.heightAt(this.pos.x, -this.pos.z);
-      if (agl > (this._airMaxH || 0)) this._airMaxH = agl;
-    }
 
     // Pop kurz nach der Kante zählt noch
     if (this.jumpHeld && !c.jump && !this.popped && this.sinceGround < T.coyote) {
@@ -4197,7 +4189,7 @@ export class Player {
     // 30 Hz gleich weit drehen wie bei 120 Hz.
     this.spin += (previousSpinVel + this.spinVel) * 0.5 * rampTime + this.spinVel * (dt - rampTime);
     this._lastSpinDir = Math.sign(this.spinVel) || this._lastSpinDir;
-    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) { this._spinDir = Math.sign(this.spinVel); if (this._spinStartT == null) this._spinStartT = this.airTime; }
+    if (!this._spinDir && Math.abs(this.spinVel) > 1.5) this._spinDir = Math.sign(this.spinVel);
     // Drehung steht still → Richtung wieder frei
     if (this._spinDir && Math.abs(this.spinVel) < 0.4 && !spinAgainst) this._spinDir = 0;
 
@@ -4344,15 +4336,6 @@ export class Player {
       doubles: { ...(this.airDouble || {}) },
       airTime: this.airTime,
       wasSwitch: this.switch,
-      // für das Punktesystem (tricks.js)
-      height: this._airMaxH || 0,
-      dist: Math.hypot(this.pos.x - (this._takeoffX ?? this.pos.x), this.pos.z - (this._takeoffZ ?? this.pos.z)),
-      spinStart: this._spinStartT != null && this.airTime > 0 ? this._spinStartT / this.airTime : null,
-      yawK: offYaw0 / T.landYaw,           // 1 = Grenze «sauber» beim Spin
-      pitchK: Math.abs(pitch) / T.landPitch,
-      overRot: spinDeg % 180 < 90,         // überdreht (sonst unterdreht)
-      pitchSign: Math.sign(pitch),
-      slopeY: n.y,                          // Landehang: 1 = flach
     };
 
     // Sturz, wenn man nicht auf den Ski landet (Kopf/Rücken voran), viel zu

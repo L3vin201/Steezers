@@ -1,17 +1,15 @@
 // ==========================================================================
-// tricks.js – Trick-Erkennung und Punkte (neues System, Wunsch des Besitzers)
+// tricks.js – Trick-Erkennung und Style-Score
 //
-// - Kein Streak/Combo-Topf mehr: jeder Trick zählt sofort nach der Landung.
-// - Viel höhere Punkte (~10× früher) und viel mehr, was zählt: Drehung, Flip,
-//   Grab (Art, Haltedauer, Wechsel, Double), Amplitude (Höhe + Weite als Faktor), Airtime, Late Spin,
-//   Switch, beide Drehrichtungen, Sweet Spot (steil gelandet), Abwechslung.
-// - Landung: sauber (vorwärts oder switch) = grüner Bonus dazu, sonst roter Abzug
-//   vom Trick mit Grund (over-/under-rotated, backseat, nose heavy, hard, flat landing).
-//   Intern Stufen perfect/clean/sketchy/bad/washout, angezeigt werden nur ± Punkte.
-// - Tricks am Boden (Butter, kleine Hüpfer) geben nichts: erst ab airMinTime Flugzeit.
-// - Live: livePoints(player) – das HUD zählt die Punkte in der Luft hoch.
-// - Am Ziel: Run-Boni (Clean run, Variety).
-// XP und Steez rechnen mit Punkte ÷ SCORE_SCALE (gleich viel wie vorher).
+// Prinzip (Risiko gegen Belohnung):
+// - Jeder gelandete Trick bekommt Punkte: Rotation, Flip, Grab (+ Haltedauer),
+//   Airtime, Switch – multipliziert mit Landequalität und Abwechslung.
+// - Tricks wandern zuerst in den COMBO-TOPF. Der Topf wächst mit jedem Trick
+//   und bekommt einen Multiplikator (Flow).
+// - Gutgeschrieben wird der Topf erst, wenn die Combo endet: zu lange ohne
+//   Trick oder Ziel. Bremsen beendet die Combo nicht (Wunsch des Besitzers:
+//   mit mehr Tempo muss man öfter bremsen dürfen).
+// - Sturz = Topf weg + Strafpunkte. Wer zu viel will, verliert alles.
 // ==========================================================================
 
 import { LINE } from './park.js';
@@ -24,79 +22,63 @@ import { BOARD_GRAB_NAMES, boardSpinSide } from './snowboard.js';
 
 export const KIND_NAMES = { rail: 'Rail', box: 'Box', tube: 'Tube' };
 
-/** Neue Punkte sind ~10× höher: XP/Steez rechnen mit Punkte ÷ SCORE_SCALE (Wirtschaft bleibt gleich) */
-export const SCORE_SCALE = 10;
-
 const SCORING = {
   // Spin (Grad → Punkte); darüber wird linear weitergerechnet
-  spin: { 0: 0, 180: 1000, 360: 2500, 540: 4500, 720: 7000, 900: 10000, 1080: 14000 },
-  spinOver1080: 4500,        // je weitere 180°
-  frontflip: 6000,
-  backflip: 6500,
+  spin: { 0: 0, 180: 100, 360: 250, 540: 450, 720: 700, 900: 1000, 1080: 1400 },
+  frontflip: 600,
+  backflip: 650,
   flipSpinBonus: 1.25,       // Flip + Spin kombiniert (Backflip 180 …)
   offAxisBonus: 1.4,         // echte schräge Achse: Cork, Rodeo, Misty (ab 360 Drehung)
-  // Grabs: Grundwert je Grab-Art (die starken zählen mehr), Haltedauer, Wechsel, Double
-  grabBase: 1500,
-  grabKind: { mute: 1, japan: 1.2, safety: 1.35, tail: 1.3, cross: 1.25 },   // safety = Truck Driver, tail = Blunt
-  grabHoldMax: 3500,         // zusätzlich bei voller Haltedauer
+  // Butter (am Boden auf Spitze/Ende drehen) – hält die Combo am Leben
+  butterBase: 120,
+  butterSpinFactor: 0.8,     // Anteil der Spin-Punkte
+  butterPerSec: 60,          // gehaltene Zeit (Nose/Tail Press auf dem Schnee)
+  butterTimeMax: 2,
+  // Grabs: Wechsel und Double
+  grabSwitch: 180,           // jeder weitere Grab im selben Sprung (Mute to Japan)
+  grabDouble: 260,           // zwei Grabs gleichzeitig (mind. grabMinTime)
+  // Rails
+  lipslideFactor: 1.6,       // Lipslide (Enden zuerst über die Rail) statt Boardslide 1.4
+  pretzelFactor: 1.35,       // gegen die Drehrichtung von der Rail
+  grabBase: 150,
+  grabHoldMax: 350,          // zusätzlich bei voller Haltedauer
   grabHoldFull: 1.5,         // Sekunden bis volle Haltedauer
   grabMinTime: 0.2,          // kürzer gilt nicht als Grab
-  grabSwitch: 1800,          // jeder weitere Grab im selben Sprung (Mute to Japan)
-  grabDouble: 2600,          // zwei Grabs gleichzeitig
-  grabInSpin: 0.25,          // Grab während einer Drehung ab 360: +25 % auf den Grab
-  // Sprung selbst
-  straightAirMin: 0.8,       // Sekunden Airtime für "Straight Air"
-  straightAir: 1000,
-  airtimePerSec: 150,
-  // Amplitude: grosse Sprünge machen den Trick mehr wert (Faktor), ersetzen ihn aber nicht
-  ampHeight: 1 / 40,         // +2.5 % je Meter Höhe über dem Boden
-  ampDist: 1 / 400,          // +0.25 % je Meter Weite
-  ampMax: 0.6,               // höchstens +60 %
-  switchFactor: 1.2,         // switch abgesprungen
-  lateSpin: 0.15,            // Drehung erst nach 35 % der Flugzeit begonnen: +15 % auf die Drehung
-  lateFrom: 0.35,
-  bothWays: 2500,            // erste Drehung in die andere Richtung im Run
-  sweetSpot: 0.1,            // im steilen Teil gelandet (+10 %)
-  sweetSlopeY: 0.92,         // Hang steiler als ~23°
-  // Butter (am Boden auf Spitze/Ende drehen)
-  butterBase: 1200,
-  butterSpinFactor: 0.8,
-  butterPerSec: 600,
-  butterTimeMax: 2,
-  // Rails
-  lipslideFactor: 1.6,
-  pretzelFactor: 1.35,
-  rail: 2200,
-  box: 1500,
-  slidePerSec: 1400,
+  grabExtra: 100,            // jeder weitere, andere Grab im selben Sprung
+  straightAirMin: 0.6,       // Sekunden Airtime für "Straight Air"
+  straightAir: 50,
+  airtimePerSec: 40,
+  switchFactor: 1.2,
+  // Rails & Boxen
+  rail: 220,
+  box: 150,
+  slidePerSec: 140,
   boardslideFactor: 1.4,
-  railTurn: 1700,            // je 90° Drehung auf der Rail (Swap / Switch-up)
-  pressPerSec: 2200,
-  pressMax: 2,
-  spinOnFactor: 0.9,
-  spinOutFactor: 0.8,
-  // Landung (Wunsch des Besitzers, keine Wörter wie Perfect/Sketchy mehr): sauber
-  // gelandet (vorwärts oder switch) = grüner Bonus dazu, sonst roter Abzug vom Trick
+  railTurn: 170,             // je 90° Drehung auf der Rail (Swap / Switch-up)
+  pressPerSec: 220,          // Nose-/Tail-Press halten
+  pressMax: 2,               // Sekunden, die beim Press zählen
+  spinOnFactor: 0.9,         // 270 On usw.: Anteil der Spin-Punkte
+  spinOutFactor: 0.8,        // 270 Out usw.
+  // Landung
   landing: {
-    perfect: { k: 0.2 },      // sehr sauber: +20 %
-    clean: { k: 0.1 },        // sauber: +10 %
-    sketchy: { k: -0.3 },     // −30 %
-    bad: { k: -0.6 },         // −60 %
-    washout: { k: -0.8 },     // −80 % (Wunsch des Besitzers: viel Abzug möglich, aber nie alles)
+    perfect: { factor: 1.2, label: 'Perfect' },
+    clean: { factor: 1.0, label: 'Clean' },
+    sketchy: { factor: 0.6, label: 'Sketchy' },
   },
-  airMinTime: 0.8,           // Tricks am Boden / kleine Hüpfer geben nichts: erst ab so viel Flugzeit
   // Abwechslung: gleicher Trick erneut → weniger (1., 2., 3., 4.+ Mal)
-  repeat: [1, 0.75, 0.5, 0.3],
-  // Run-Boni im Ziel
-  cleanRun: 5000,            // kein Sturz, keine Bad/Washout-Landung
-  varietyPer: 1000,          // je verschiedenem Trick (ab dem zweiten)
-  varietyMax: 10000,
+  repeat: [1, 0.7, 0.45, 0.25],
+  // Combo
+  comboStep: 0.5,            // +0.5x pro zusätzlichem Trick in der Combo
+  comboMax: 5,
+  comboWindow: 6,            // Sekunden am Boden ohne Trick → Combo wird gebucht
+  brakeEndsCombo: 0.35,      // so lange bremsen → Combo wird gebucht
   // Strafen
-  crashPenalty: 0,           // Sturz: keine Minuspunkte (Wunsch des Besitzers), nur der Sprung zählt nicht
-  railFallPenalty: 2000,
-  respawnPenalty: 0,         // Respawn: keine Minuspunkte (Wunsch des Besitzers)
+  crashPenalty: 300,
+  railFallPenalty: 200,
+  respawnPenalty: 100,
 };
 
+// Slots bleiben (gespeicherte Tasten, Replays), Ski-Grabs neu (Wunsch des Besitzers): safety = Truck Driver, tail = Blunt
 const GRAB_NAMES = { mute: 'Mute', safety: 'Truck Driver', japan: 'Japan', tail: 'Blunt', cross: 'Iron Cross' };
 // Snowboard (Locker → Gear): gleiche Punkte, Snowboard-Namen (snowboard.js)
 const onBoard = () => !!(outfit.ids && outfit.ids.gear === 'board');
@@ -108,7 +90,7 @@ const BEST_KEY = 'steezers.best.v1';
 function spinPoints(deg) {
   const t = SCORING.spin;
   if (deg in t) return t[deg];
-  if (deg > 1080) return t[1080] + ((deg - 1080) / 180) * SCORING.spinOver1080;
+  if (deg > 1080) return t[1080] + ((deg - 1080) / 180) * 450;
   const lo = Math.floor(deg / 180) * 180;
   return t[lo] + (t[lo + 180] - t[lo]) * ((deg - lo) / 180);
 }
@@ -198,8 +180,9 @@ export class TrickSystem {
     this.noScore = false;    // Admin-Teleport: Run zählt nicht
     this.tricks = [];        // alle Tricks + Stürze des Runs (für den Ergebnis-Screen)
     this.counts = new Map(); // wie oft welcher Trick schon kam
-    this.combo = null;       // kein Combo-Topf mehr (neues System), bleibt für alte Abfragen null
-    this.spinDirs = new Set(); // Drehrichtungen im Run (Bonus «Both ways»)
+    this.combo = null;       // { pot, count, names[] }
+    this.groundTime = 0;
+    this.brakeTime = 0;
     this.feed = [];          // Meldungen fürs HUD, wird vom Spiel geleert
     this.bestTrick = null;
     this.maxMult = 1;        // höchster gebuchter Combo-Multiplikator
@@ -208,18 +191,29 @@ export class TrickSystem {
     this.finished = false;
   }
 
-  /** Kein Multiplikator mehr (neues System) – für alte Abfragen immer 1 */
-  get multiplier() { return 1; }
+  /** Aktueller Combo-Multiplikator */
+  get multiplier() {
+    if (!this.combo) return 1;
+    return Math.min(SCORING.comboMax, 1 + (this.combo.count - 1) * SCORING.comboStep);
+  }
 
-  get comboTimeLeft() { return 0; }
-
-  /** Anzahl Perfect-Landungen im Run (Anzeige statt «Max combo») */
-  get perfectCount() { return this.tricks.filter((t) => t.quality === 'perfect' || t.quality === 'clean').length; }   // saubere Landungen
+  /** Restzeit der Combo 0..1 (für die kleine Zeitleiste im HUD) */
+  get comboTimeLeft() {
+    if (!this.combo) return 0;
+    return Math.max(0, 1 - this.groundTime / SCORING.comboWindow);
+  }
 
   // ------------------------------------------------------------------------
 
-  update() {
-    // kein Combo-Fenster mehr: Tricks zählen sofort
+  update(dt, player, controls) {
+    if (!this.combo || this.finished) return;
+    if (player.state === 'ground') {
+      this.groundTime += dt;
+      // Bremsen beendet die Combo nicht mehr (nur noch das Zeitfenster)
+      if (this.groundTime > SCORING.comboWindow) this._bank('Combo');
+    } else if (player.state === 'air' || player.state === 'rail') {
+      this.groundTime = 0;
+    }
   }
 
   onEvent(e) {
@@ -253,30 +247,11 @@ export class TrickSystem {
   // ------------------------------------------------------------------------
 
   _onLand(e) {
+    const S = SCORING;
     if (e.fromRail) {
       this._onRailExit(e);
       return;
     }
-    const a = this._airPoints(e, true);
-    if (!a) return;
-    const land = this._landing(e);
-    // Sweet Spot: sauber im steilen Teil gelandet
-    let base = a.base;
-    if ((land.quality === 'perfect' || land.quality === 'clean') && e.slopeY != null && e.slopeY < SCORING.sweetSlopeY && e.airTime > 1) {
-      base *= 1 + SCORING.sweetSpot;
-      a.bonus.push('Sweet spot');
-    }
-    this._addTrick(a.name, base, land, { grabTime: a.holdTime, airTime: e.airTime, bonus: a.bonus, landedSwitch: !!e.switch });
-  }
-
-  /**
-   * Punkte eines Sprungs ohne Landung (auch live in der Luft, siehe livePoints).
-   * commit = Drehrichtung für «Both ways» merken (nur bei der echten Landung).
-   */
-  _airPoints(e, commit) {
-    const S = SCORING;
-    // Tricks am Boden / kleine Hüpfer geben nichts (Wunsch des Besitzers)
-    if ((e.airTime || 0) < S.airMinTime) return null;
     const spin = Math.max(0, e.spin);
     const flips = e.flips;
 
@@ -285,103 +260,35 @@ export class TrickSystem {
     const held = e.grabs || {};
     const grabs = (e.grabOrder && e.grabOrder.length ? e.grabOrder : Object.keys(held)).filter((g) => (held[g] || 0) >= S.grabMinTime);
     const holdTime = grabs.reduce((m, g) => Math.max(m, held[g]), 0);
-    const dbl = Object.entries(e.doubles || {}).filter(([, t]) => t >= S.grabMinTime).sort((x, y) => y[1] - x[1])[0];
-    if (dbl) grabs.double = dbl[0].split('+').sort((x, y) => grabs.indexOf(x) - grabs.indexOf(y));
+    const dbl = Object.entries(e.doubles || {}).filter(([, t]) => t >= S.grabMinTime).sort((a, b) => b[1] - a[1])[0];
+    if (dbl) grabs.double = dbl[0].split('+').sort((a, b) => grabs.indexOf(a) - grabs.indexOf(b));
     const mainGrab = grabs.length ? grabs[0] : null;
 
-    // Drehung + Flip
-    let move = spinPoints(spin) + Math.abs(flips) * (flips < 0 ? S.backflip : S.frontflip);
-    if (spin > 0 && flips !== 0) move *= offAxisName(spin, flips) ? S.offAxisBonus : S.flipSpinBonus;
-    const bonus = [];
-    // Late: Drehung erst spät im Sprung begonnen
-    if (spin >= 360 && e.spinStart != null && e.spinStart >= S.lateFrom) {
-      move *= 1 + S.lateSpin;
-      bonus.push('Late');
-    }
-    // Grab: Art, Haltedauer, Wechsel, Double, im Spin gegriffen
-    let grabPts = 0;
+    let base = spinPoints(spin);
+    base += Math.abs(flips) * (flips < 0 ? S.backflip : S.frontflip);
+    if (spin > 0 && flips !== 0) base *= offAxisName(spin, flips) ? S.offAxisBonus : S.flipSpinBonus;
     if (mainGrab) {
-      grabPts = S.grabBase * (S.grabKind[mainGrab] || 1) + Math.min(holdTime, S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
-      grabPts += (grabs.length - 1) * S.grabSwitch;
-      if (grabs.double) grabPts += S.grabDouble;
-      if (spin >= 360) grabPts *= 1 + S.grabInSpin;
+      base += S.grabBase + Math.min(holdTime, S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
+      base += (grabs.length - 1) * S.grabSwitch;
+      if (grabs.double) base += S.grabDouble;
     }
-    let base = move + grabPts;
-    if (base === 0) base = S.straightAir;
-    // Sprung selbst: Airtime dazu, Höhe und Weite als Faktor (Amplitude)
+    if (base === 0) {
+      // Kleine Hüpfer sind kein Trick (zählen aber auch nicht gegen die Combo)
+      if (e.airTime < S.straightAirMin) return;
+      base = S.straightAir;
+    }
     base += e.airTime * S.airtimePerSec;
-    const amp = Math.min(S.ampMax, (e.height || 0) * S.ampHeight + (e.dist || 0) * S.ampDist);
-    base *= 1 + amp;
-    if (amp > 0.35) bonus.push('Big air');
-    if (e.wasSwitch) base *= S.switchFactor;
-    // beide Drehrichtungen im Run gezeigt
-    if (spin >= 180 && e.spinDir) {
-      if (this.spinDirs.size === 1 && !this.spinDirs.has(e.spinDir)) { base += S.bothWays; bonus.push('Both ways'); }
-      if (commit) this.spinDirs.add(e.spinDir);
-    }
+
+    const quality = this._landingQuality(e.sloppiness, e.impact);
     const name = airTrickName(spin, flips, grabs, e.wasSwitch, e.spinDir);
-    // Abwechslung: Wiederholung zählt weniger (auch live schon so angezeigt)
-    const seen = this.counts.get(name) || 0;
-    base *= S.repeat[Math.min(seen, S.repeat.length - 1)];
-    return { base, name, bonus, holdTime };
-  }
-
-  /**
-   * Live-Punkte in der Luft (HUD zählt sie hoch): was der Sprung bis jetzt
-   * wert ist, ohne Landung. 0 = noch nichts (zu kurz in der Luft).
-   */
-  livePoints(player) {
-    if (!player || player.state !== 'air' || this.finished) return 0;
-    const spin = Math.floor(Math.abs(player.spin - (player._spinStart ?? 0)) / Math.PI + 0.15) * 180;
-    const flips = Math.round((player.flip || 0) / (Math.PI * 2) - 0.3 * Math.sign(player.flip || 0));
-    const grabs = { ...(player.airGrabs || {}) };
-    const a = this._airPoints({
-      spin,
-      flips: Math.abs(flips) > 0 ? flips : 0,
-      grabs,
-      grabOrder: player.airGrabOrder || [],
-      doubles: player.airDouble || {},
-      airTime: Math.max(player.airTime, SCORING.airMinTime),   // live schon ab dem Absprung zeigen
-      wasSwitch: player.switch,
-      spinDir: Math.sign(player.spin) || 0,
-      height: player._airMaxH || 0,
-      dist: Math.hypot(player.pos.x - (player._takeoffX ?? player.pos.x), player.pos.z - (player._takeoffZ ?? player.pos.z)),
-      spinStart: player._spinStartT != null && player.airTime > 0 ? player._spinStartT / player.airTime : null,
-    }, false);
-    return a ? round10(a.base) : 0;
-  }
-
-  /**
-   * Landung bewerten (Wunsch des Besitzers: schlechte Landungen geben Abzug).
-   * Grösster Fehler bestimmt die Stufe und den Grund.
-   */
-  _landing(e) {
-    const imp = e.impact || 0;
-    const parts = [
-      [e.yawK ?? e.sloppiness ?? 0, e.overRot ? 'over-rotated' : 'under-rotated'],
-      [e.pitchK ?? 0, e.pitchSign > 0 ? 'nose heavy' : 'backseat'],
-      [(imp - 8) / 9, 'hard landing'],
-    ].sort((a, b) => b[0] - a[0]);
-    let [s, reason] = parts[0];
-    // flach gelandet nach einem grossen Sprung (Knöchel): mindestens Sketchy, hoch = Bad
-    const flat = e.slopeY != null && e.slopeY > 0.985 && e.airTime > 1 && (e.height || 0) > 2.5;
-    if (flat) {
-      const fs = (e.height || 0) > 4 ? 0.9 : 0.65;
-      if (fs > s) { s = fs; reason = 'flat landing'; }
-    }
-    let quality;
-    if (s < 0.25 && imp < 14.5) quality = 'perfect';
-    else if (s < 0.6) quality = 'clean';
-    else if (s < 0.85) quality = 'sketchy';
-    else if (s < 1.1) quality = 'bad';
-    else quality = 'washout';
-    return { quality, reason: quality === 'perfect' || quality === 'clean' ? null : reason };
+    this._addTrick(name, base * (e.wasSwitch ? S.switchFactor : 1), quality, {
+      grabTime: holdTime,
+      airTime: e.airTime,
+    });
   }
 
   /** Butter am Boden: Drehung auf Spitze/Ende (oder länger gehaltener Press) */
   _onButter(e) {
-    // Tricks am Boden geben nichts mehr (Wunsch des Besitzers)
-    if (e) return;
     const S = SCORING;
     const t = Math.min(e.time, S.butterTimeMax);
     const base = S.butterBase + spinPoints(e.deg) * S.butterSpinFactor + t * S.butterPerSec;
@@ -390,6 +297,11 @@ export class TrickSystem {
     this._addTrick(name, base, e.deg > 0 ? 'clean' : 'clean', { slideTime: null });
   }
 
+  _landingQuality(sloppiness = 0, impact = 0) {
+    if (sloppiness > 0.6 || impact > 19) return 'sketchy';
+    if (sloppiness < 0.25 && impact < 14.5) return 'perfect';
+    return 'clean';
+  }
 
   // ------------------------------------------------------------------------
   // Rails & Boxen
@@ -439,35 +351,29 @@ export class TrickSystem {
     if (e.pretzel) base *= S.pretzelFactor;
     if (grab) base += S.grabBase + Math.min(grabs[0][1], S.grabHoldFull) / S.grabHoldFull * S.grabHoldMax;
     const name = [e.pretzel ? `Pretzel ${e.spin} Out` : e.spin >= 90 ? `${e.spin} Out` : 'Pop Out', grab ? gn(grab) : ''].filter(Boolean).join(' ');
-    this._addTrick(name, base, this._landing(e), { airTime: e.airTime });
+    this._addTrick(name, base, this._landingQuality(e.sloppiness, e.impact), { airTime: e.airTime });
   }
 
   // ------------------------------------------------------------------------
   // Combo, Buchung, Strafen
   // ------------------------------------------------------------------------
 
-  /**
-   * Trick buchen: voller Trick-Wert + Landung (grün dazu oder rot ab, Wunsch des Besitzers).
-   * land = { quality, reason } oder nur die Stufe als Text (Rails).
-   */
-  _addTrick(name, base, land, extra = {}) {
+  _addTrick(name, base, quality, extra) {
     const S = SCORING;
-    const L0 = typeof land === 'string' ? { quality: land, reason: null } : land;
-    const quality = L0.quality;
     const seen = this.counts.get(name) || 0;
     this.counts.set(name, seen + 1);
-    const trickPts = round10(base);
-    const k = (S.landing[quality] || S.landing.clean).k;
-    const landPts = round10(trickPts * k);
-    const points = trickPts + landPts;
-    this.total += points;
-    // Text der Landungszeile: grün «Clean landing» / rot mit Grund
-    const good = landPts >= 0;
-    const landLabel = good
-      ? (extra.slideTime != null ? 'Clean slide' : extra.landedSwitch ? 'Clean switch landing' : 'Clean landing')
-      : (L0.reason || (extra.slideTime != null ? 'short slide' : 'sketchy landing'));
+    const repeatF = S.repeat[Math.min(seen, S.repeat.length - 1)];
+    const landing = S.landing[quality];
+    const points = round10(base * landing.factor * repeatF);
 
-    const trick = { name, points, trickPts, landPts, landLabel, quality, reason: good ? null : landLabel, repeat: seen, ...extra };
+    if (!this.combo) this.combo = { pot: 0, count: 0, names: [] };
+    this.combo.pot += points;
+    this.combo.count += 1;
+    this.combo.names.push(name);
+    this.groundTime = 0;
+    this.brakeTime = 0;
+
+    const trick = { name, points, quality, repeat: seen, ...extra };
     this.tricks.push(trick);
     if (!this.bestTrick || points > this.bestTrick.points) this.bestTrick = trick;
 
@@ -475,41 +381,38 @@ export class TrickSystem {
       type: 'trick',
       name,
       points,
-      trickPts,
-      landPts,
-      landLabel,
-      extras: (extra.bonus || []).concat(seen > 0 ? ['Repeat'] : []),
+      rating: landing.label,
       quality,
       repeat: seen > 0,
-      multiplier: 1,
+      multiplier: this.multiplier,
       airTime: extra.airTime,       // für die Park-Aufgaben (goals.js)
       slideTime: extra.slideTime,
     });
   }
 
-  /** Run-Bonus im Ziel (erscheint in der Trick-Liste) */
-  _bonus(name, points) {
-    if (points <= 0) return;
+  _bank(reason) {
+    if (!this.combo) return;
+    const mult = this.multiplier;
+    const points = round10(this.combo.pot * mult);
     this.total += points;
-    this.tricks.push({ name, points, quality: 'bonus' });
-    this.feed.push({ type: 'bonus', name, points });
+    this.maxMult = Math.max(this.maxMult, mult);
+    if (this.combo.count > 1) this.tricks.push({ name: `Combo ×${mult}`, points, quality: 'bank' });
+    this.feed.push({ type: 'bank', points, multiplier: mult, count: this.combo.count, reason });
+    this.combo = null;
+    this.groundTime = 0;
+    this.brakeTime = 0;
   }
 
   _fail(penalty, label) {
+    const lost = this.combo ? round10(this.combo.pot * this.multiplier) : 0;
+    this.combo = null;
     this.total -= penalty;
-    this.tricks.push({ name: label, points: -penalty, quality: 'fail', lost: 0 });
-    this.feed.push({ type: 'fail', label, penalty, lost: 0 });
+    this.tricks.push({ name: label, points: -penalty, quality: 'fail', lost });
+    this.feed.push({ type: 'fail', label, penalty, lost });
   }
 
   _finish() {
-    const S = SCORING;
-    if (!this.noScore) {
-      const real = this.tricks.filter((t) => t.quality !== 'fail' && t.quality !== 'bonus');
-      const clean = !this.tricks.some((t) => t.quality === 'fail' || t.quality === 'bad' || t.quality === 'washout');
-      if (clean && real.length) this._bonus('Clean run', S.cleanRun);
-      const kinds = new Set(real.map((t) => t.name)).size;
-      if (kinds > 1) this._bonus(`Variety · ${kinds} tricks`, Math.min(S.varietyMax, (kinds - 1) * S.varietyPer));
-    }
+    this._bank('Finish');
     this.finished = true;
     const newBest = !this.noScore && this.total > this.best;   // Admin-Teleport: zählt nicht
     if (newBest) {
